@@ -1,0 +1,42 @@
+{
+  "source": "User-supplied once-a-scribble.html",
+  "font": "Satoshi by Deni Anggara, Indian Type Foundry; embedded font preserved from source",
+  "assets": [
+    {
+      "file": "napkin.webp",
+      "source": "once-a-scribble.html",
+      "originalAsset": "napkin",
+      "mime": "image/webp"
+    },
+    {
+      "file": "notebook.webp",
+      "source": "once-a-scribble.html",
+      "originalAsset": "notebook",
+      "mime": "image/webp"
+    },
+    {
+      "file": "email.webp",
+      "source": "once-a-scribble.html",
+      "originalAsset": "email",
+      "mime": "image/webp"
+    },
+    {
+      "file": "whiteboard.webp",
+      "source": "once-a-scribble.html",
+      "originalAsset": "whiteboard",
+      "mime": "image/webp"
+    },
+    {
+      "file": "phone.webp",
+      "source": "once-a-scribble.html",
+      "originalAsset": "phone",
+      "mime": "image/webp"
+    },
+    {
+      "file": "sticky.webp",
+      "source": "once-a-scribble.html",
+      "originalAsset": "sticky",
+      "mime": "image/webp"
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+.plans-guide__overlay { position:fixed; inset:0; z-index:1100; background:rgb(0 0 0 / .58); backdrop-filter:blur(5px); animation:plans-shade-in .25s both; }
+.plans-guide { box-sizing:border-box; position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:1101; width:min(1120px,88vw); max-height:calc(100svh - 64px); overflow:auto; padding:clamp(40px,4.5vw,76px); border:1px solid #41ed98; border-radius:clamp(28px,3vw,56px); background:#fafafa; color:#013f17; font-family:'Satoshi',sans-serif; animation:plans-card-in .35s cubic-bezier(.22,1,.36,1) both; }
+.plans-guide { padding-top:calc(clamp(40px,4.5vw,76px) + 24px); }
+.plans-guide:focus { outline:none; }
+.plans-guide__read { width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:clamp(32px,4vw,64px); border:0; padding:0; background:none; color:inherit; font:500 clamp(22px,1.8vw,32px)/1.4 'Satoshi',sans-serif; text-align:left; cursor:pointer; }
+.plans-guide__copy { display:flex; flex-direction:column; gap:clamp(24px,2.4vw,40px); min-width:0; }
+.plans-guide__copy h2 { margin:0; font:inherit; }
+#plans-guide-description { max-width:25ch; }
+.plans-guide__hint { margin:0; color:#82938a; font-size:clamp(14px,1.1vw,18px); }
+.plans-guide__read img { display:block; width:clamp(176px,19.5vw,300px); max-height:48svh; object-fit:contain; }
+.plans-guide__close { position:absolute; top:clamp(20px,2vw,32px); right:calc(clamp(40px,4.5vw,76px) - 8px); display:grid; place-items:center; width:44px; height:44px; padding:12px; border:0; border-radius:50%; background:#41ed98; color:#fff; cursor:pointer; }
+.plans-guide__close svg { display:block; width:20px; height:20px; }
+.plans-guide__close:hover { background:#2ddd88; }
+.plans-guide button:focus-visible { outline:2px solid #013f17; outline-offset:4px; }
+.plans-guide__read:focus-visible { border-radius:8px; }
+.plans-guide[data-closing='true'] { animation:plans-card-out .35s ease-in both; pointer-events:none; }
+.plans-guide__overlay[data-closing='true'] { animation:plans-shade-out .35s both; }
+.plans-guide-shelf .support-shelf { position:fixed; z-index:35; right:2.8vw; bottom:1.9svh; margin:0; }
+body:has(.plans-preview) .plans-guide-shelf { visibility:hidden; }
+@keyframes plans-card-in { from { opacity:0; transform:translate(-50%,-47%) scale(.98); } }
+@keyframes plans-card-out { to { opacity:0; transform:translate(-50%,-53%) scale(.98); } }
+@keyframes plans-shade-in { from { opacity:0; } }
+@keyframes plans-shade-out { to { opacity:0; } }
+@media(max-width:600px) {
+ .plans-guide { width:calc(100vw - 32px); padding:72px 24px 28px; border-radius:28px; }
+ .plans-guide__close { top:12px; right:16px; }
+ .plans-guide__read { grid-template-columns:1fr; gap:24px; font-size:20px; }
+ .plans-guide__copy { gap:20px; }
+ .plans-guide__read img { width:110px; max-height:24svh; justify-self:center; }
+ .plans-guide-shelf .support-shelf { --shelf-height:64px; --cover-height:140px; --rise:80px; width:110px; right:16px; bottom:16px; }
+}
+@media(prefers-reduced-motion:reduce) { .plans-guide,.plans-guide__overlay { animation-duration:.01ms!important; } }
+
+/* Match the featured guide to the same desktop canvas as the plans editor. */
+@media(min-width:761px) {
+ .plans-guide-shelf .support-shelf {
+  --plan-unit:min(.048828125vw,.0790513834svh);
+  --shelf-height:calc(120 * var(--plan-unit));
+  --cover-height:calc(269 * var(--plan-unit));
+  --cover-width:calc(var(--cover-height) * .6914498141);
+  --rise:calc(88 * var(--plan-unit));
+  left:calc(50% + 755 * var(--plan-unit)); right:auto;
+  bottom:calc(50% - 605.5 * var(--plan-unit)); width:var(--cover-width); height:var(--shelf-height);
+ }
+ .plans-guide-shelf .support-shelf[data-first] { --rise:calc(88 * var(--plan-unit)); }
+ .plans-guide-shelf .support-shelf__book { width:calc(var(--shelf-height) * .6914498141); margin-left:calc(var(--shelf-height) * -.3457249071); }
+ .plans-guide-shelf .support-shelf__anchor,.plans-guide-shelf .support-shelf__cover-hit { width:100%; left:0; }
+ .plans-guide-shelf .support-shelf__cover-hit span { top:calc(100% + 26 * var(--plan-unit)); font-size:calc(18 * var(--plan-unit)); }
+ .plans-guide-shelf .support-shelf:not([data-book-phase='shelved']) .support-shelf__bar { opacity:0; }
+ body:has(.plans-editor[data-plan-count='3']) .plans-guide-shelf .support-shelf { --cover-height:calc(200 * var(--plan-unit)); left:calc(50% + 885 * var(--plan-unit)); }
+}

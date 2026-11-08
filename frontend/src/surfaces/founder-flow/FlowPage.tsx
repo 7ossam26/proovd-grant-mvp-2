@@ -33,20 +33,21 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useLayoutEffect,
   useRef,
-  useState,
   type ReactNode,
 } from 'react';
 import { useNavigate } from 'react-router';
 import {
   founderFlowPath,
+  FOUNDER_FLOW_PAGES,
 } from '@proovd/shared';
 import { Button } from '../../components/Button.js';
 import { pageExit, relayIn } from '../../components/anim.js';
 import { useProovdMotion } from '../../motion/MotionProvider.js';
 import { HelpDrawer } from './HelpDrawer.js';
+import { SupportBookshelf } from './SupportBookshelf.js';
+import './flow-back.css';
 import { SetupChangeRequests } from '../founder/SetupChangeRequests.js';
 
 export { HelpDrawer } from './HelpDrawer.js';
@@ -62,28 +63,6 @@ export { HelpDrawer } from './HelpDrawer.js';
  */
 let pendingDirection: 1 | -1 = 1;
 let transitionGuardTimer: number | null = null;
-
-const PHONE_OR_TABLET_QUERY =
-  '(max-width: 1024px), (hover: none) and (pointer: coarse)';
-
-function usePhoneOrTablet(): boolean {
-  const [matches, setMatches] = useState(() =>
-    typeof window.matchMedia === 'function'
-      ? window.matchMedia(PHONE_OR_TABLET_QUERY).matches
-      : false,
-  );
-
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return;
-    const media = window.matchMedia(PHONE_OR_TABLET_QUERY);
-    const update = () => setMatches(media.matches);
-    update();
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, []);
-
-  return matches;
-}
 
 /**
  * Which way THIS page's relay runs, for a page that owns its own entrance.
@@ -167,7 +146,6 @@ interface FlowPageProps {
 export function FlowPage({ pageId, param, meta, badge, children }: FlowPageProps) {
   const navigate = useNavigate();
   const stageRef = useRef<HTMLDivElement>(null);
-  const phoneOrTablet = usePhoneOrTablet();
 
   // Content under `data-*` motion attributes changes with the page, so the
   // runtime has to be re-bound (DNA §6). Skipping this is how animations die
@@ -219,26 +197,14 @@ export function FlowPage({ pageId, param, meta, badge, children }: FlowPageProps
     [navigate, param],
   );
 
+  const pageIndex = FOUNDER_FLOW_PAGES.findIndex((page) => page.id === pageId);
+  const hasBackNavigation = pageIndex >= FOUNDER_FLOW_PAGES.findIndex((page) => page.id === 'positioning') && pageId !== 'password';
+  const fallbackBack = ['application-review', 'live'].includes(pageId) ? FOUNDER_FLOW_PAGES[pageIndex - 1] : undefined;
+
   return (
     <FlowNavContext.Provider value={{ leave, leaveToPage, swapToPage, param }}>
-      <main className="ff" data-flow-page={pageId}>
-        <section
-          className="ff-device-gate"
-          aria-labelledby="ff-device-gate-title"
-          hidden={!phoneOrTablet}
-        >
-          <img
-            className="ff-device-gate__mark"
-            src="/assets/proovd-logo.svg"
-            alt="Proovd"
-          />
-          <div className="ff-device-gate__body">
-            <h1 id="ff-device-gate-title">We want you to have a great experience</h1>
-            <p>To claim your invite please open this link from your desktop</p>
-          </div>
-        </section>
-
-        <div className="ff__stage" ref={stageRef} hidden={phoneOrTablet}>
+      <main className="ff" data-flow-page={pageId} data-back-navigation={hasBackNavigation || undefined}>
+        <div className="ff__stage" ref={stageRef}>
           <div className="ff__top">
             {/* Not a link. A draft address is not a site, and the way out of a
                 Founder's own half-finished form should not be the brand. */}
@@ -258,6 +224,7 @@ export function FlowPage({ pageId, param, meta, badge, children }: FlowPageProps
           </div>
 
           <div className="ff__body">{children}</div>
+          {fallbackBack && <button type="button" className="ff-flow__back" aria-label={`Back to ${fallbackBack.title}`} onClick={() => leaveToPage(fallbackBack.id, -1)}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Back</button>}
 
           {['voice', 'threshold', 'faqs', 'rewards'].includes(pageId) ? (
             <SetupChangeRequests campaignId={param} floating />
@@ -277,6 +244,7 @@ export function FlowPage({ pageId, param, meta, badge, children }: FlowPageProps
             </div>
           ) : null}
         </div>
+        <SupportBookshelf pageId={pageId} param={param} />
       </main>
     </FlowNavContext.Provider>
   );

@@ -130,14 +130,6 @@ export const FOUNDER_FLOW_PAGES: readonly FounderFlowPage[] = [
     stage: 1,
   },
   {
-    id: 'campaign-type',
-    path: '/draft/:token/campaign-type',
-    param: 'token',
-    title: 'Campaign type',
-    help: 'An Idea Campaign tests demand before you build. A Product Campaign pre-sells something that already exists. The choice locks when you submit the form.',
-    stage: 1,
-  },
-  {
     id: 'email',
     path: '/draft/:token/email',
     param: 'token',
@@ -154,45 +146,11 @@ export const FOUNDER_FLOW_PAGES: readonly FounderFlowPage[] = [
     stage: 1,
   },
   {
-    /*
-      The reference's `probConfirm` — its `vetting` screen at `vStep` 0, which
-      is exactly where its `type` screen sends somebody once the code lands
-      (`this.step({si:this.I('vetting'), vStep:0})`). Its own DOCS entry is
-      `{t:'Confirm the basics', b:'Last look at the problem and the solution
-      before the rest of the questions build on them.'}`; the title is verbatim
-      and the line is narrowed to the one answer this screen shows, because
-      §9 has one Problem and the reference asks the pair.
-    */
-    id: 'confirm-problem',
-    path: '/draft/:token/confirm-problem',
+    id: 'draft-password',
+    path: '/draft/:token/password',
     param: 'token',
-    title: 'Confirm the basics',
-    help: 'Last look at the problem before the rest of the questions build on it. Change it here if it is not right any more.',
-    stage: 1,
-  },
-  {
-    /*
-      The same screen at `vStep` 1 — built 2026-08-20, by explicit product
-      direction, from the reference's own `[data-pconfirm]`.
-
-      One component there, two pages here. The reference's `isProbConfirm` is
-      `n==='vetting' && !vReviewing && vStep<2`, so both the problem and the
-      solution are `probConfirm`, and every difference between them is a
-      ternary on `vStep`: `pcHead`, `pcText`, `pcCta`, and which answer
-      `setProbText`/`stillMine` write. A register whose entries are ADDRESSES
-      cannot hold one page at two, so the pair is two entries — which is also
-      what lets the drawer name and mark them separately, and what lets Back
-      from here land on the problem exactly as `back()`'s `vStep>0` branch
-      does.
-
-      The DOCS entry is shared there and covers both answers; the title is
-      narrowed to this one for the same reason the problem's line was.
-    */
-    id: 'confirm-solution',
-    path: '/draft/:token/confirm-solution',
-    param: 'token',
-    title: 'Confirm the solution',
-    help: 'Last look at the solution before the rest of the questions build on it. Change it here if it is not right any more.',
+    title: 'Set your password',
+    help: 'Choose a password and enter it a second time.',
     stage: 1,
   },
   {
@@ -358,14 +316,6 @@ export const FOUNDER_FLOW_PAGES: readonly FounderFlowPage[] = [
     stage: 5,
   },
   {
-    id: 'faqs',
-    path: '/campaigns/:campaignId/setup/faqs',
-    param: 'campaignId',
-    title: 'Your FAQs',
-    help: 'The questions people ask before they pre-order, answered in your words. They render on your public page exactly as you write them.',
-    stage: 5,
-  },
-  {
     id: 'rewards',
     path: '/campaigns/:campaignId/setup/rewards',
     param: 'campaignId',
@@ -374,32 +324,35 @@ export const FOUNDER_FLOW_PAGES: readonly FounderFlowPage[] = [
     stage: 5,
   },
   {
-    id: 'payouts',
-    path: '/campaigns/:campaignId/setup/payouts',
+    id: 'faqs',
+    path: '/campaigns/:campaignId/setup/faqs',
     param: 'campaignId',
-    title: 'How you get paid',
-    help: 'Your campaign takes payments through a Stripe account in your name. Stripe asks for your ID, bank and tax details directly — Proovd never sees them.',
+    title: 'Your FAQs',
+    help: 'The questions people ask before they pre-order, answered in your words. They render on your public page exactly as you write them.',
     stage: 5,
   },
   {
-    /*
-      `setup/review` is Last look. This is the other kind of review — §15's,
-      of the campaign — so it gets its own address rather than a parameter on
-      one somebody may have bookmarked.
-    */
-    id: 'in-review',
-    path: '/campaigns/:campaignId/setup/in-review',
+    id: 'community',
+    path: '/campaigns/:campaignId/setup/community',
     param: 'campaignId',
-    title: 'Your campaign in review',
-    help: 'Where your campaign stands between being submitted and going live: our review, your Creators’ decisions, and the coordinated launch.',
+    title: 'Your Backer community',
+    help: 'Choose a community and save its public link for your Backers, or skip this optional step.',
     stage: 5,
   },
   {
     id: 'live',
     path: '/campaigns/:campaignId/setup/live',
     param: 'campaignId',
-    title: 'Your campaign is live',
-    help: 'The campaign launch handoff, followed by securing your Founder account and opening its dashboard.',
+    title: 'Choose your affiliates',
+    help: 'Meet the affiliates in the parade, then continue to view your creator matches.',
+    stage: 5,
+  },
+  {
+    id: 'creator-matches',
+    path: '/campaigns/:campaignId/setup/creator-matches',
+    param: 'campaignId',
+    title: 'Your creator matches',
+    help: 'Browse your creator matches, review their profiles, and choose who you want to work with.',
     stage: 5,
   },
   {

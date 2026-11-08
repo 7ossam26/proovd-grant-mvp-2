@@ -263,6 +263,7 @@ export async function approveReview(
           sku: r.sku,
           title: r.title,
           priceCents: r.priceCents.toString(),
+          afterLaunchPriceCents: r.afterLaunchPriceCents?.toString() ?? null,
           contents: r.contents,
           fulfillmentCommitment: r.fulfillmentCommitment,
           delivery: r.delivery,

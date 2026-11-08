@@ -59,6 +59,7 @@ import { policyVersions } from '../db/schema/policies.js';
 import { inArray } from 'drizzle-orm';
 import { revealPreparingCampaign, type HandoffDeps } from '../affiliates/handoff.js';
 import { notifyInvitationClaimed } from '../notifications/operational.js';
+import { hasDraftPassword, saveDraftPassword } from '../vetting/draft-password.js';
 
 export function createVettingRouter(
   db: Database,
@@ -209,9 +210,7 @@ export function createVettingRouter(
       ...(str('problem') !== undefined ? { problem: str('problem') } : {}),
       ...(str('solution') !== undefined ? { solution: str('solution') } : {}),
       ...(str('competition') !== undefined ? { competition: str('competition') } : {}),
-      // §9 step 1 is the Founder's own again (2026-08-18). Admin's route stays
-      // beside it; whichever writes last is what submission locks, and the
-      // history records each with the supplier that actually wrote it.
+      // Accept the legacy key for compatibility; the service only allows Idea.
       ...(str('selectedType') !== undefined
         ? { selectedType: str('selectedType') as CampaignTypeValue | null }
         : {}),
@@ -323,6 +322,7 @@ export function createVettingRouter(
           ...state,
           campaignId: state!.campaignId,
           signedIn: req.authUser?.role === 'founder',
+          passwordReady: await hasDraftPassword(db, draftId, state!.campaignId),
         });
         return;
       }
@@ -352,6 +352,7 @@ export function createVettingRouter(
       ...state,
       campaignId: claimed.campaignId,
       signedIn: claimed.setCookie.length > 0,
+      passwordReady: await hasDraftPassword(db, draftId, claimed.campaignId),
     });
   });
 
@@ -597,6 +598,7 @@ export function createVettingRouter(
 
     res.json({
       profile,
+      passwordPrepared: await hasDraftPassword(db, draftId, profile.campaignId),
       founderSessionAuthorized:
         req.founderFlowSession !== undefined || req.authUser?.role === 'founder',
       // §10's acceptances, with the version each would cite. A document still in
@@ -612,6 +614,33 @@ export function createVettingRouter(
           status: row?.status ?? 'missing',
         };
       }),
+    });
+  });
+
+  router.post(`${base}/password`, draft, json, async (req, res) => {
+    const draftId = draftIdOf(req, res);
+    if (!draftId) return;
+    // Read the real account session independently of the draft-scoped cookie.
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+    const result = await saveDraftPassword(db, auth, {
+      draftId,
+      password: typeof req.body?.password === 'string' ? req.body.password : '',
+      ...(session?.user.role === 'founder' ? { founderUserId: session.user.id } : {}),
+    });
+    if (result === 'saved') {
+      res.json({ ok: true });
+      return;
+    }
+    const signIn = result === 'sign_in_required';
+    res.status(signIn ? 401 : 422).json({
+      error: result,
+      title: signIn ? 'Sign in to set this account’s password' : 'Your password was not saved',
+      whatHappened: signIn
+        ? 'This invitation already has an account. Its draft session cannot change the account password.'
+        : 'Use a password between 12 and 128 characters.',
+      next: signIn
+        ? 'Use the browser where you are already signed in to set your password, or reset it by email.'
+        : 'Try again. Your answers are still saved.',
     });
   });
 

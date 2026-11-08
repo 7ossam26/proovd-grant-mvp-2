@@ -117,17 +117,9 @@ export const PRINCIPAL_FLOWS = [
       // campaign path. Restated from `FOUNDER_FLOW_PAGES` like the rest of
       // this list, and drift-tested against it.
       '/draft/:token/reach',
-      '/draft/:token/campaign-type',
       '/draft/:token/email',
       '/draft/:token/code',
-      // The reference's `probConfirm`, built 2026-08-20 between the code and
-      // Positioning — the last look at the problem before the rest of the
-      // questions build on it. Restated from `FOUNDER_FLOW_PAGES` like the
-      // rest of this list, and drift-tested against it.
-      '/draft/:token/confirm-problem',
-      // The same reference component at `vStep` 1 — the last look at the
-      // solution, built 2026-08-20 between the problem and Positioning.
-      '/draft/:token/confirm-solution',
+      '/draft/:token/password',
       '/draft/:token/positioning',
     ],
     keyboardPathRequired: true,
@@ -186,21 +178,18 @@ export const PRINCIPAL_FLOWS = [
   },
   {
     key: 'founder_page_build',
-    label: 'The four build steps, payout setup, and campaign review',
+    label: 'Campaign setup and the dashboard handoff',
     specRef: '§14.3, §14.4, §15, §17',
     audience: 'founder',
-    // Founder Flow v2 Session F (2026-08-19). Its own entry rather than six
-    // more routes on `founder_build`: that flow is the campaign-build SURFACE,
-    // which a Founder returns to for the whole life of a campaign, and this is
-    // the sequence they walk once. The sweep stubs different reads for each,
-    // including the later Stripe payout handoff.
+    // The onboarding walk ends at the dashboard handoff. Payout setup and the
+    // intermediate campaign-review screen are retired redirect URLs.
     routes: [
       '/campaigns/:campaignId/setup/voice',
       '/campaigns/:campaignId/setup/threshold',
-      '/campaigns/:campaignId/setup/faqs',
       '/campaigns/:campaignId/setup/rewards',
-      '/campaigns/:campaignId/setup/payouts',
-      '/campaigns/:campaignId/setup/in-review',
+      '/campaigns/:campaignId/setup/faqs',
+      '/campaigns/:campaignId/setup/community',
+      '/campaigns/:campaignId/setup/live',
       '/campaigns/:campaignId/setup/password',
     ],
     keyboardPathRequired: true,

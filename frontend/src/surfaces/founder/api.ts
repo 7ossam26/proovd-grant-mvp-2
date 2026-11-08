@@ -165,6 +165,7 @@ export interface SocialState {
 
 export interface WorkspaceState {
   campaignId: string;
+  businessName?: string | null;
   campaignStatus: string;
   listingPaid: boolean;
   items: ItemState[];
@@ -176,6 +177,7 @@ export interface WorkspaceState {
     notes: string | null;
     approved: boolean;
     logos: AssetState[];
+    logoUrl?: string | null;
   };
   story: { text: string | null; approved: boolean };
   visuals: AssetState[];
@@ -221,6 +223,7 @@ export interface WorkspacePatch {
   brandColors?: string | null;
   brandTypography?: string | null;
   brandNotes?: string | null;
+  brandLogoUrl?: string | null;
   storyText?: string | null;
   resumeStep?: string;
   brandApproved?: boolean;
@@ -559,6 +562,16 @@ export const bookInterview = (
     body: JSON.stringify(input),
   });
 
+export const rescheduleInterview = (
+  campaignId: string,
+  bookingId: string,
+  scheduledAt: string,
+): Promise<{ workspace: WorkspaceState }> =>
+  call(`${base(campaignId)}/interview/${encodeURIComponent(bookingId)}/reschedule`, {
+    method: 'POST',
+    body: JSON.stringify({ scheduledAt }),
+  });
+
 export const cancelInterview = (
   campaignId: string,
   bookingId: string,
@@ -719,6 +732,7 @@ export interface RewardPackageView {
   sku: string;
   title: string;
   priceCents: string;
+  afterLaunchPriceCents?: string | null;
   contents: string;
   fulfillmentCommitment: string;
   delivery: string;
@@ -848,6 +862,7 @@ export const saveRewardPackage = (
     sku: string;
     title: string;
     priceCents: string;
+    afterLaunchPriceCents?: string | null;
     contents: string;
     fulfillmentCommitment: string;
     delivery: string;
@@ -940,6 +955,7 @@ export interface CampaignPreview {
     sku: string;
     title: string;
     priceCents: string;
+    afterLaunchPriceCents?: string | null;
     contents: string[];
     delivery: string;
     fulfillment: string;

@@ -301,11 +301,9 @@ describe('the Founder onboarding flow', () => {
   });
 
   it('holds only the pages that exist', () => {
-    // Twenty-six were planned; the current routed sequence has twenty-seven
-    // distinct pages after splitting the confirm and branding beats, restoring
-    // Match, and keeping the later build, payout, and review screens explicit.
-    // The durable password step is explicit; only live-status remains retired.
-    expect(FOUNDER_FLOW_PAGES).toHaveLength(29);
+    // Password follows email verification; duplicate problem/solution confirms
+    // are retired. The later campaign setup sequence remains explicit.
+    expect(FOUNDER_FLOW_PAGES).toHaveLength(27);
   });
 
   it('addresses a page by the parameter its own auth regime has', () => {
@@ -317,18 +315,13 @@ describe('the Founder onboarding flow', () => {
     }
   });
 
-  it('keeps the listing fee before the later Stripe payout handoff', () => {
-    // The shipped Founder walk pays the listing fee before the page-build
-    // screens, then hands the completed build to Stripe payout onboarding.
-    const payouts = founderFlowIndex('payouts');
-    const fee = founderFlowIndex('fee');
-    expect(payouts).toBeGreaterThan(-1);
-    expect(payouts).toBeGreaterThan(fee);
-    expect(founderFlowPage('payouts')?.stage).toBe(5);
+  it('continues from community to the dashboard handoff without payout or review screens', () => {
+    const ids = FOUNDER_FLOW_PAGES.map(page => page.id);
+    expect(ids).not.toContain('payouts');
+    expect(ids).not.toContain('in-review');
+    expect(ids[founderFlowIndex('community') + 1]).toBe('live');
     expect(founderFlowPage('fee')?.stage).toBe(4);
-    // Both remain after Last look, which is where the optional answers end.
-    expect(payouts).toBeGreaterThan(founderFlowIndex('last-look'));
-    expect(fee).toBeGreaterThan(founderFlowIndex('last-look'));
+    expect(founderFlowIndex('fee')).toBeGreaterThan(founderFlowIndex('last-look'));
   });
 
   it('offers a jump only where the parameter carries over', () => {

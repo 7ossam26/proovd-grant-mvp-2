@@ -12,6 +12,8 @@
  * re-hardcoded; colours are read from CSS custom properties, never literals.
  */
 
+import { REACH_CAMERA_TILT, REACH_RINGS, reachSceneUnit, reachClearanceUnit } from './reach-layout.js';
+
 // The vendored runtime is plain JS on window; gsap is likewise a global.
 type GSAP = {
   set: (t: unknown, v: Record<string, unknown>) => unknown;
@@ -78,6 +80,25 @@ type GSAP = {
 function gsap(): GSAP | null {
   const g = (window as unknown as { gsap?: GSAP }).gsap;
   return g ?? null;
+}
+
+/** Expand one social card by taking its neighbor's space, preserving icon scale. */
+export function socialCardsResize(pair: HTMLElement, active: number | null): () => void {
+  const g = gsap();
+  const cards = Array.from(pair.children) as HTMLElement[];
+  if (!g || reduced()) {
+    pair.style.removeProperty('column-gap');
+    cards.forEach(card => { card.style.removeProperty('flex-basis'); card.style.removeProperty('opacity'); });
+    return () => {};
+  }
+  g.killTweensOf([pair, ...cards]);
+  g.to(pair, { columnGap:active === null ? '2.6%' : '0%', duration:.48, ease:'power3.inOut' });
+  cards.forEach((card, index) => {
+    g.to(card, { flexBasis:active === null ? '48.7%' : active === index ? '100%' : '0%', opacity:active === null || active === index ? 1 : 0, duration:.48, ease:'power3.inOut' });
+  });
+  const content = pair.querySelector('[data-social-editor]');
+  if (content) g.fromTo(content, { opacity:0, x:12 }, { opacity:1, x:0, duration:.3, delay:.12, ease:'power2.out', clearProps:'opacity,transform' });
+  return () => { g.killTweensOf([pair, ...cards]); if (content) g.killTweensOf(content); };
 }
 
 export function reduced(): boolean {
@@ -1187,6 +1208,49 @@ function revealHead(
  * been built: it is where the surface measures its scroll rail, because the
  * rail's geometry is only true once the field is at its real size.
  */
+/** Screenshot-matched problem review: one GSAP sequence, no detached text clones.
+ * Keep geometry in CSS so resizing and mobile text reflow never fight a tween. */
+export function problemReviewIntro(root: HTMLElement | null): () => void {
+  const g = gsap();
+  if (!g || !root || !motionLive()) return () => {};
+  const pick = (name: string) => root.querySelector<HTMLElement>(`[data-prob-part="${name}"]`);
+  const head = pick('head');
+  const panel = pick('panel');
+  const field = pick('field');
+  const edit = pick('edit');
+  const cta = pick('cta');
+  const sticker = head?.querySelector('img');
+  const parts = [head, panel, field, edit, cta, sticker].filter(Boolean);
+  const clear = () => g.set(parts, { clearProps: 'opacity,visibility,transform,transformOrigin' });
+  const tl = g.timeline({ onComplete: clear });
+  if (head) tl.fromTo(head, { autoAlpha: 0, y: 20 }, {
+    autoAlpha: 1, y: 0, duration: refDur(0.65), ease: 'power4.out',
+  }, 0);
+  if (sticker) tl.fromTo(sticker, { scale: 0.7, rotation: -10 }, {
+    scale: 1, rotation: 0, duration: refDur(0.7), ease: 'back.out(1.35)',
+  }, refDur(0.12));
+  if (panel) tl.fromTo(panel, { autoAlpha: 0, scaleX: 0.94, y: 18 }, {
+    autoAlpha: 1, scaleX: 1, y: 0, duration: refDur(0.75), ease: 'power4.out',
+  }, refDur(0.16));
+  for (const [element, delay] of [[field, 0.3], [edit, 0.43], [cta, 0.49]] as const) {
+    if (element) tl.fromTo(element, { autoAlpha: 0, y: 12 }, {
+      autoAlpha: 1, y: 0, duration: refDur(0.6), ease: 'power4.out',
+    }, refDur(delay));
+  }
+  // Background tabs and a reduced-motion setting changed mid-intro must not
+  // leave the form hidden. Cleanup also makes StrictMode replay deterministic.
+  const finish = () => { tl.kill(); g.killTweensOf(parts); clear(); };
+  const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const onMotion = () => { if (media?.matches) finish(); };
+  media?.addEventListener('change', onMotion);
+  const fallback = window.setTimeout(finish, 2000);
+  return () => {
+    window.clearTimeout(fallback);
+    media?.removeEventListener('change', onMotion);
+    finish();
+  };
+}
+
 export function problemIntro(
   root: HTMLElement | null,
   onSettled: () => void,
@@ -2626,10 +2690,6 @@ export const REACH_TARGET = 10000;
  * derived from the viewport — that is what makes the composition hold its
  * proportions at any window size instead of only at the authored one.
  */
-const REACH_RINGS = [
-  { t: 90, y: 0, l: 0, s: 109, r: 131 },
-  { t: 83, y: 18, l: 7, s: 122, r: 120 },
-] as const;
 
 interface ReachRing {
   R: number;
@@ -2714,8 +2774,8 @@ export function reachIntro(
     clock += dt > 0.05 ? 0.05 : dt || 0;
     const T = clock;
     const DEG = 57.29578;
-    const sa = -0.24192; // sin of the fixed -14deg tilt
-    const ca = 0.9703; //  cos of the same
+    const sa = -Math.sin(REACH_CAMERA_TILT * Math.PI / 180);
+    const ca = Math.cos(REACH_CAMERA_TILT * Math.PI / 180);
     for (let i = 0; i < cards.length; i++) {
       const p = cards[i]!;
       const el = els[i];
@@ -2757,17 +2817,13 @@ export function reachIntro(
         'deg) scale(' +
         (ring.base * p.pop).toFixed(3) +
         ')';
-      if (p.ri) {
-        const zw = y * sa + z * ca;
-        const far = zw < 0 ? -zw / ring.R : 0;
-        const op = Math.round((1 - 0.34 * (0.6 + 0.4 * far)) * 20) / 20;
-        if (p.op !== op) {
-          p.op = op;
-          el.style.opacity = String(op);
-        }
-      } else if (p.op !== 1) {
-        p.op = 1;
-        el.style.opacity = '1';
+      const zw = y * sa + z * ca;
+      const far = zw < 0 ? -zw / ring.R : 0;
+      const depthOpacity = p.ri ? 1 - 0.34 * (0.6 + 0.4 * far) : 1;
+      const op = Math.round(depthOpacity * 20) / 20;
+      if (p.op !== op) {
+        p.op = op;
+        el.style.opacity = String(op);
       }
     }
   };
@@ -2782,9 +2838,15 @@ export function reachIntro(
     const vw = stage.clientWidth || 900;
     const vh = stage.clientHeight || 600;
     const narrow = vw <= 700 || vw / vh < 1.1;
-    const unit = narrow
-      ? Math.min(vh * 0.62, vw * 1.2 * 0.96)
-      : Math.min(vh, vw / (924 / 540)) * 0.96;
+    const textWidth = head?.offsetWidth ?? 0;
+    const textHeight = head?.offsetHeight ?? 0;
+    const baseUnit = reachSceneUnit(vw, vh, textWidth, textHeight);
+    // Clearance follows the rendered headline at every width, including
+    // landscape tablets wider than the typography breakpoint.
+    const unit = reachClearanceUnit(baseUnit, textWidth, textHeight);
+    // Increase angular travel on smaller screens, without rushing the count
+    // or altering the circular paths, phone sizes or ring proportions.
+    const orbitSpeed = vw <= 600 ? 6 : vw <= 1024 ? 2.5 : vw < 1280 ? 1.5 : 1;
     const cardW = unit * 0.074;
     const cardH = (cardW * 8.97) / 7.4;
     stage.style.perspective = (1.75 * unit).toFixed(0) + 'px';
@@ -2801,7 +2863,7 @@ export function reachIntro(
         cy: Math.cos(yaw),
         sy: Math.sin(yaw),
         lift: (unit * d.l) / 100,
-        spd: (r % 2 ? -1 : 1) * (0.15 - 0.025 * r),
+        spd: (r % 2 ? -1 : 1) * (0.15 - 0.025 * r) * orbitSpeed,
         base,
         cap: Math.max(4, Math.floor((2 * Math.PI * R) / (cardW * base * 1.02))),
       };
@@ -2810,7 +2872,8 @@ export function reachIntro(
     // Distribute the cards across the rings in proportion to circumference,
     // then push the remainder into whichever ring has the most room. The two
     // guarded loops are the reference's own, counts and all.
-    const total = Math.min(narrow ? 26 : 40, els.length);
+    // Use all 40 slots on phones to tighten gaps without changing the orbits.
+    const total = Math.min(narrow && vw > 700 ? 26 : 40, els.length);
     const sum = rings.reduce((a, r) => a + r.R, 0);
     const counts = rings.map((r) =>
       Math.min(r.cap, Math.max(4, Math.round((total * r.R) / sum))),
@@ -2855,10 +2918,11 @@ export function reachIntro(
       const n = counts[ri]!;
       for (let k = 0; k < n; k++) {
         const old = prev[i];
-        next.push({
+        // Keep existing objects: active GSAP tweens hold these references.
+        next.push(Object.assign(old ?? {}, {
           ri,
           ring,
-          a: ri * 0.63 + (k / n) * Math.PI * 2,
+          a: old ? old.a + (old.ring.spd - ring.spd) * clock : ri * 0.63 + (k / n) * Math.PI * 2,
           rot: (reachRnd(i + 99) - 0.5) * 10,
           pop: old ? old.pop : 0,
           popped: old ? old.popped : false,
@@ -2866,7 +2930,7 @@ export function reachIntro(
           op: -1,
           vis: -1,
           thr: 0,
-        });
+        }) as ReachCard);
         i++;
       }
     });
@@ -2891,7 +2955,7 @@ export function reachIntro(
     }
     cards = next;
     group.style.transform =
-      'translateY(' + (-unit * 0.03).toFixed(1) + 'px) rotateX(-14deg)';
+      'translateY(' + (-unit * 0.03).toFixed(1) + 'px) rotateX(-' + REACH_CAMERA_TILT + 'deg)';
     frame(0);
   };
 
@@ -2910,11 +2974,19 @@ export function reachIntro(
   layout();
   const onResize = () => layout();
   window.addEventListener('resize', onResize);
+  // Font loading, number formatting and wrapping can change the protected area.
+  const headlineObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+    layout();
+  });
+  if (head) headlineObserver?.observe(head);
 
   const g = gsap();
   if (!g || !motionLive()) {
     finish();
-    return () => window.removeEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      headlineObserver?.disconnect();
+    };
   }
 
   /* The centring is NOT in this tween, and that is a departure from the
@@ -3006,6 +3078,7 @@ export function reachIntro(
     g.ticker.remove(tick);
     tl.kill();
     window.removeEventListener('resize', onResize);
+    headlineObserver?.disconnect();
     for (const p of cards) g.killTweensOf(p);
   };
 }

@@ -110,7 +110,7 @@ const WORKSPACE_FEE = {
     'captured campaign rewards if your campaign succeeds; that is not part of this total.',
 };
 
-function mount(listing: Record<string, unknown>, quote: unknown = QUOTE) {
+function mount(listing: Record<string, unknown>, quote: unknown = QUOTE, search = '') {
   handlers.push((url, init) => {
     if (url.endsWith('/listing/checkout') && init?.method === 'POST') {
       return { status: 200, body: { checkout: quote } };
@@ -157,7 +157,7 @@ function mount(listing: Record<string, unknown>, quote: unknown = QUOTE) {
     return undefined;
   });
   const router = createMemoryRouter(appRoutes, {
-    initialEntries: [`/campaigns/${CAMPAIGN}/setup/fee`],
+    initialEntries: [`/campaigns/${CAMPAIGN}/setup/fee${search}`],
   });
   return render(<RouterProvider router={router} />);
 }
@@ -170,23 +170,22 @@ function mount(listing: Record<string, unknown>, quote: unknown = QUOTE) {
  */
 async function openPaySheet(user: ReturnType<typeof userEvent.setup>) {
   await waitFor(() =>
-    expect(screen.getByRole('heading', { name: /please pay/i })).toBeInTheDocument(),
+    expect(screen.getByRole('heading', { name: /Last look[.]/i })).toBeInTheDocument(),
   );
-  await user.click(screen.getByRole('button', { name: /^pay & start/i }));
+  await user.click(screen.getByRole('button', { name: /^Checkout$/i }));
   await screen.findByRole('dialog');
 }
 
-/** The A.5 block, straight from the Spec — the same source the shared test uses. */
-function specConsentBody(): string {
+/** Preserved A.5 copy — the same independent fixture the shared test uses. */
+function consentCopyBody(): string {
   const here = dirname(fileURLToPath(import.meta.url));
-  const spec = readFileSync(
-    join(here, '..', '..', '..', '..', 'docs', 'spec', 'Proovd-MVP-Engineering-Implementation-Spec-v1_0.md'),
-    'utf8',
-  );
-  const start = spec.indexOf('## A.5 Listing-fee consent');
-  const fenceStart = spec.indexOf('```text', start);
-  const fenceEnd = spec.indexOf('```', fenceStart + 7);
-  return spec.slice(fenceStart + 7, fenceEnd).split('[ ]')[0]!.trim();
+  const copy = JSON.parse(
+    readFileSync(
+      join(here, '..', '..', '..', '..', 'shared', 'src', 'checkout', '__fixtures__', 'consent-copy.json'),
+      'utf8',
+    ),
+  ) as { listing: string };
+  return copy.listing.split('[ ]')[0]!.trim();
 }
 
 const eligible = {
@@ -239,8 +238,8 @@ describe('the pre-payment surface (§13, §33.3.5)', () => {
     const consent = await screen.findByTestId('listing-consent');
     const rendered = consent.textContent ?? '';
 
-    // The Spec's own words, with only [SUBTOTAL] and [TOTAL] substituted.
-    const expected = specConsentBody()
+    // The preserved wording, with only [SUBTOTAL] and [TOTAL] substituted.
+    const expected = consentCopyBody()
       .replaceAll('[SUBTOTAL]', '31.00')
       .replaceAll('[TOTAL]', '33.48');
 
@@ -295,7 +294,7 @@ describe('the pre-payment surface (§13, §33.3.5)', () => {
     expect(document.querySelector('.ff-fee__page')?.hasAttribute('inert')).toBe(true);
     // Help is not lost by keeping it to one: HELP is in the flow's top bar on
     // every page, which is where §27.1's sixth question is answered.
-    expect(screen.getByRole('button', { name: /^help$/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^help$/i }).length).toBeGreaterThan(0);
   });
 
   it('keeps the newsletter consent unchecked and separate (§28.4)', async () => {
@@ -405,8 +404,14 @@ const paid = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('after payment (§24.6, §31.6)', () => {
-  it('shows the itemised record and offers the free cancellation while it is open', async () => {
+  it('shows the sky welcome when reopening a paid campaign without a return parameter', async () => {
     mount(paid());
+    expect(await screen.findByRole('region', { name: 'Payment received' })).toBeInTheDocument();
+    expect(screen.getByText('We got your payment!')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /paid\. now build it/i })).not.toBeInTheDocument();
+  });
+  it('shows the itemised record and offers the free cancellation while it is open', async () => {
+    mount(paid(), QUOTE, '?listing=record');
 
     // UPDATED 2026-08-21: the paid state keeps the reference's composition, so
     // §24.6's itemisation and §31.6's control are behind `See what you paid`.
@@ -440,6 +445,8 @@ describe('after payment (§24.6, §31.6)', () => {
           freeCancellationDeadlineAt: new Date(Date.now() - 3600_000).toISOString(),
         },
       }),
+      QUOTE,
+      '?listing=record',
     );
 
     const user = userEvent.setup();

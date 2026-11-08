@@ -12,6 +12,7 @@ import {
   type OpennessState,
 } from '../founder/api.js';
 import { FlowPage, HelpDrawer, useFlowNav } from './FlowPage.js';
+import './creator-payment.css';
 
 const STAGE_WIDTH = 2496;
 const STAGE_HEIGHT = 1542;
@@ -226,7 +227,7 @@ function ArrowButton({ direction, onClick }: { direction: 'left' | 'right'; onCl
 }
 
 function PaymentExplainer({ campaignId }: { campaignId: string }) {
-  const { swapToPage } = useFlowNav();
+  const { swapToPage, param } = useFlowNav();
   const stage = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -250,21 +251,31 @@ function PaymentExplainer({ campaignId }: { campaignId: string }) {
   useLayoutEffect(() => {
     const el = stage.current;
     if (!el) return;
-    const fit = () => { el.style.transform = `translate(-50%, -50%) scale(${fittedScale()})`; };
+    const fit = () => { el.style.transform = `translate(-50%, -50%) scale(${Math.min(window.innerWidth / 2048, window.innerHeight / 1265)})`; };
     fit();
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
   }, []);
 
   return (
-    <section className="ff-paypick ff-paypick--explainer" data-pay="1">
-      <ReferenceChrome backLabel="Back to Creator match" />
-      <div className="ff-paypick__stage" data-page-stage="1" ref={stage}>
-        <div className="ff-paypick__explainer-column">
-          <img className="ff-paypick__explainer-art" data-anim="art" src="/assets/pie-cursor.webp" alt="" />
-          <h1 className="ff-paypick__explainer-title" data-anim="head">Creators earn an agreed share<br />of captured pre-orders</h1>
-          {error ? <p className="ff-paypick__error" role="alert">{error}</p> : null}
-          <button type="button" className="ff-paypick__explainer-cta" data-anim="cta" disabled={busy} onClick={() => void continueToReviewOrFee()}>{busy ? 'Continuing…' : 'I understand'}</button>
+    <section className="ff-payment-split" data-pay="1" aria-label="How each sale is shared">
+      <div className="ff-payment-split__stage" data-page-stage="1" ref={stage}>
+        <header className="ff-payment-split__top">
+          <img src="/assets/proovd-logo.svg" alt="Proovd" />
+          <HelpDrawer pageId="creator-payment" param={param} trigger={<button type="button" className="ff-payment-split__help">HELP</button>} />
+        </header>
+        <div className="ff-payment-split__content">
+          <div className="ff-payment-split__bar" aria-label="You keep 57%, Creators 35%, Proovd 8%">
+            <span>You keep 57%</span><span>Creators 35%</span><span>Proovd 8%</span>
+          </div>
+          <h1>Creators and proovd make a cut on each sale driven to your campaign</h1>
+          <div className="ff-payment-split__shares">
+            <figure><div><img src="/assets/payment-founder-cake.png" alt="" /></div><figcaption><strong>57%</strong><span>You keep</span></figcaption></figure>
+            <figure><div><img src="/assets/payment-creator-cake.png" alt="" /></div><figcaption><strong>35%</strong><span>Creators</span></figcaption></figure>
+            <figure><div><img src="/assets/payment-proovd-cake.png" alt="" /></div><figcaption><strong>8%</strong><span>Proovd</span></figcaption></figure>
+          </div>
+          {error ? <p className="ff-payment-split__error" role="alert">{error}</p> : null}
+          <button type="button" className="ff-payment-split__cta" disabled={busy} onClick={() => void continueToReviewOrFee()}>{busy ? 'Continuing.' : 'I understand'}</button>
         </div>
       </div>
     </section>

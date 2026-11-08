@@ -21,7 +21,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { axe } from 'jest-axe';
@@ -31,22 +31,19 @@ import {
   FOUNDER_FLOW_PAGES,
   OBJECTLESS_CTA_LABELS,
   LISTING_FEE_CHECKOUT_CANCELED,
-  NOTHING_HERE_IS_A_TIMER,
-  ROSTER_CHIPS_ARE_RECORDED,
   LISTING_FEE_LOCKED_AFTER_PAYMENT,
   LISTING_FEE_NEWSLETTER_LABEL,
-  payoutDiscountLine,
-  payoutSavedLine,
   SEPARATE_FIVE_PERCENT_NOTE,
-  STRIPE_PREPARE_ITEMS,
   founderAnswerLabel,
   founderFlowPath,
   resolveListingFeeConsent,
 } from '@proovd/shared';
-import { invalidateSession } from '../../lib/session.js';
+import { invalidateSession, readSession } from '../../lib/session.js';
 import { appRoutes } from '../../routes.js';
+import { canSkipEmailForLocalTesting } from './localEmailTesting.js';
 import { clearDraftFlowCache } from '../draft/api.js';
 import { clearFounderWorkspaceCache } from '../founder/api.js';
+import * as founderApi from '../founder/api.js';
 import {
   readReferenceDraft,
   resolvePitchDemoMode,
@@ -207,14 +204,14 @@ const at = (id: string) => {
 };
 
 const ANSWERED = {
-  selectedType: 'pre_launch',
+  selectedType: 'pre_build',
   problem: 'Benches are lit from the ceiling, so the board sits in a shadow.',
   solution: 'A clamp lamp with a magnetic arm that holds its position.',
   completeness: { problem: true, solution: true, competition: false },
 };
 
-describe('the phone and tablet handoff', () => {
-  it('asks the Founder to claim the invite from a desktop', async () => {
+describe('phone and tablet access', () => {
+  it('keeps every onboarding page accessible without a desktop handoff', async () => {
     vi.spyOn(window, 'matchMedia').mockImplementation(
       (query: string) =>
         ({
@@ -228,22 +225,17 @@ describe('the phone and tablet handoff', () => {
           dispatchEvent: () => false,
         }) as MediaQueryList,
     );
-    stubLanding();
-
-    renderAt(at('invite'));
-
-    await screen.findByRole('heading', {
-      name: 'We want you to have a great experience',
-    });
-    expect(
-      screen.getByText('To claim your invite please open this link from your desktop'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Proovd' })).toHaveAttribute(
-      'src',
-      '/assets/proovd-logo.svg',
-    );
-    expect(screen.queryByRole('button', { name: /open my form/i })).not.toBeInTheDocument();
-  });
+    for (const page of FOUNDER_FLOW_PAGES) {
+      handlers = [];
+      stubAllRegimes();
+      const view = renderAt(at(page.id));
+      await waitFor(() => expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1));
+      expect(screen.queryByRole('heading', { name: 'We want you to have a great experience' })).toBeNull();
+      expect(view.container.querySelector('.ff-device-gate')).toBeNull();
+      expect(view.container.querySelector('.ff__stage[hidden]')).toBeNull();
+      view.unmount();
+    }
+  }, 60_000);
 });
 
 
@@ -264,30 +256,27 @@ describe('the flow is a sequence of pages', () => {
     }
   }, 60_000);
 
-  it('walks invite → problem → solution → campaign type, and back again', async () => {
+  it('walks invite, problem, solution and reach straight to email, without a Back control', async () => {
     const user = userEvent.setup();
     stubLanding();
+    stubClaim();
     stubVetting(ANSWERED);
     renderAt(at('invite'));
 
-    // DELIBERATELY UPDATED (2026-08-20): screen 1 was rebuilt to the supplied
-    // reference and its control is the reference's own `Check info`. What this
-    // walk asserts — that the front door leads to the problem page and the
-    // sequence walks both ways — is unchanged.
-    await user.click(await screen.findByRole('button', { name: /check info/i }));
+    // The supplied invitation's CTA still opens the existing Problem step.
+    await user.click(await screen.findByRole('button', { name: /accept invite/i }));
     await screen.findByRole('heading', { name: /this is how we understood your.*problem/i });
 
-    await user.click(await screen.findByRole('button', { name: /continue to your solution/i }));
+    await user.click(await screen.findByRole('button', { name: 'Confirm Problem' }));
     await screen.findByRole('heading', { name: /this is how we understood your.*solution/i });
 
-    await user.click(await screen.findByRole('button', { name: /continue to your reach/i }));
+    await user.click(await screen.findByRole('button', { name: 'Confirm Solution' }));
     await screen.findByRole('heading', { name: /new people/i });
 
-    await user.click(await screen.findByRole('button', { name: /accept invite/i }));
-    await screen.findByRole('heading', { name: /working on a/i });
+    expect(screen.queryByRole('button', { name: /accept invite/i })).not.toBeInTheDocument();
+    await screen.findByRole('heading', { name: /verify your email/i }, { timeout: 3000 });
 
-    await user.click(await screen.findByRole('button', { name: /back to your reach/i }));
-    await screen.findByRole('heading', { name: /new people/i });
+    expect(screen.queryByRole('button', { name: /back/i })).toBeNull();
   }, 30_000);
 
   it('renders no persistent chrome — no site header, no footer, no progress bar', async () => {
@@ -355,6 +344,45 @@ describe('the help drawer', () => {
    ══════════════════════════════════════════════════════════════════════════ */
 
 describe('confirming what Proovd understood', () => {
+  it.each(['problem', 'solution'] as const)('keeps the %s review usable on phones and restores its confirmation after editing', async (answer) => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      matches: true, media: query, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {},
+      addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    }) as MediaQueryList);
+    const user = userEvent.setup();
+    stubVetting(ANSWERED);
+    const confirmLabel = answer === 'problem' ? 'Confirm Problem' : 'Confirm Solution';
+    renderAt(at(answer));
+    await screen.findByRole('heading', { name: new RegExp(`this is how we understood your ${answer}`, 'i') });
+    expect(screen.queryByRole('heading', { name: 'We want you to have a great experience' })).toBeNull();
+    expect(screen.getByRole('button', { name: confirmLabel })).toBeEnabled();
+    await user.click(screen.getByRole('textbox'));
+    expect(screen.getByRole('textbox')).toHaveFocus();
+    expect(screen.getByRole('textbox')).not.toHaveAttribute('readonly');
+    expect(screen.queryByRole('button', { name: confirmLabel })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('textbox')).toHaveAttribute('readonly');
+    expect(screen.getByRole('button', { name: confirmLabel })).toBeEnabled();
+    expect(requests.every((request) => request.method === 'GET')).toBe(true);
+  });
+
+  it('saves solution edits only to the solution and confirms onward to reach', async () => {
+    const user = userEvent.setup();
+    stubVetting(ANSWERED);
+    renderAt(at('solution'));
+    const box = await screen.findByRole('textbox', { name: 'How we understood your solution' });
+    await user.click(box);
+    await user.clear(box);
+    await user.type(box, 'A brighter adjustable lamp.');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm Solution' }));
+    await screen.findByRole('heading', { name: /new people/i });
+    const saves = requests.filter((request) => request.method === 'PATCH');
+    expect(saves.some((request) => request.body?.['solution'] === 'A brighter adjustable lamp.')).toBe(true);
+    expect(saves.every((request) => !Object.hasOwn(request.body ?? {}, 'problem'))).toBe(true);
+  });
+
   it('shows the supplied answer read-only without adding provenance copy', async () => {
     stubVetting({
       ...ANSWERED,
@@ -467,7 +495,7 @@ describe('confirming what Proovd understood', () => {
     renderAt(at('problem'));
     await screen.findByRole('heading', { level: 1 });
 
-    await user.click(screen.getByRole('button', { name: 'Continue to your solution' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm Problem' }));
 
     // Still here, and told why — never an inert button and never a silent one.
     expect(await screen.findByRole('alert')).toHaveTextContent(/cannot be skipped/i);
@@ -493,8 +521,8 @@ describe('confirming what Proovd understood', () => {
 
     await user.click(screen.getByRole('button', { name: 'edit' }));
     await user.type(screen.getByRole('textbox'), 'Benches are lit from the ceiling.');
-    await user.click(screen.getByRole('button', { name: 'Confirm' }));
-    await user.click(screen.getByRole('button', { name: 'Continue to your solution' }));
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm Problem' }));
 
     // Straight back, not on to Your solution.
     await waitFor(() =>
@@ -506,138 +534,23 @@ describe('confirming what Proovd understood', () => {
   });
 });
 
-/* ══════════════════════════════════════════════════════════════════════════
-   Screen 4 — the campaign path, which locks nothing
-
-   REWRITTEN 2026-08-20 with the screen, which was rebuilt to the reference's
-   own `[data-kind]` pager (two arrows, one card, one `Select`, then a confirm
-   stage of two rows). The `Choice` radio group these tests were written
-   against no longer exists, so asserting against it would be asserting the
-   absence of the rebuild.
-
-   What they were PROTECTING survives, and is what they still assert: both
-   paths are explained before either is chosen (§9), the answer is written and
-   changeable, and NOTHING here locks anything (§33.1.7). One assertion is
-   deliberately gone — see the note on the lock test.
-   ══════════════════════════════════════════════════════════════════════════ */
-
-describe('the campaign path', () => {
-  /** The card on show: its headline, its sentence, and the sticker beside it. */
-  const card = () => ({
-    head: screen.getByRole('heading', { level: 1 }).textContent ?? '',
-    body: document.querySelector('.ff-kind__body')?.textContent ?? '',
-  });
-  const pageTo = async (user: ReturnType<typeof userEvent.setup>, dir: 'next' | 'previous') =>
-    user.click(screen.getByRole('button', { name: new RegExp(`show the ${dir} campaign type`, 'i') }));
-
-  it('explains each path in plain language before either is chosen (§9)', async () => {
-    const user = userEvent.setup();
-    stubVetting({ problem: 'p', solution: 's' });
-    renderAt(at('campaign-type'));
-    await screen.findByRole('heading', { level: 1 });
-
-    // The reference opens on the Idea card. Both its headline and its own
-    // sentence are on the page before anything is chosen.
-    expect(card().head).toContain('working on an');
-    expect(card().body).toContain('Idea campaigns');
-    expect(card().body).toContain('turn it into a product');
-
-    // And the other one is one arrow away — the reference's answer to "explain
-    // before it is chosen" on a stage that cannot hold both at once.
-    await pageTo(user, 'next');
-    await waitFor(() => expect(card().head).toContain('working on a...'));
-    expect(card().body).toContain('Product campaigns');
-    expect(card().body).toContain('founding-member pre-sale');
-
-    // It wraps, so either arrow reaches either card.
-    await pageTo(user, 'next');
-    await waitFor(() => expect(card().body).toContain('Idea campaigns'));
+describe('the retired campaign type screen', () => {
+  it('redirects old links straight to email without asking for a campaign type', async () => {
+    stubLanding();
+    stubClaim();
+    stubVetting(ANSWERED);
+    renderAt(`/draft/${TOKEN}/campaign-type`);
+    await screen.findByRole('heading', { name: /verify your email/i });
+    expect(document.querySelector('.ff-kind')).toBeNull();
+    expect(requests.some((request) => request.body && 'selectedType' in request.body)).toBe(false);
   });
 
-  it('opens on Admin’s discovery answer, and the Founder’s own choice supersedes it', async () => {
-    const user = userEvent.setup();
-    const read = stubVetting({ ...ANSWERED, selectedType: 'pre_build' });
-    renderAt(at('campaign-type'));
-    await screen.findByRole('heading', { level: 1 });
-
-    expect(card().body).toContain('Idea campaigns');
-
-    // Paging alone writes nothing — the reference sets the answer at `Select`,
-    // and looking at a card is not choosing it.
-    await pageTo(user, 'next');
-    await waitFor(() => expect(card().body).toContain('Product campaigns'));
-    expect(read()['selectedType']).toBe('pre_build');
-
-    await user.click(screen.getByRole('button', { name: /^select$/i }));
-    await waitFor(() => expect(read()['selectedType']).toBe('pre_launch'));
-  });
-
-  it('locks nothing: it writes the answer and never a locked type (§33.1.7)', async () => {
-    const user = userEvent.setup();
-    const read = stubVetting(ANSWERED);
-    renderAt(at('campaign-type'));
-    await screen.findByRole('heading', { level: 1 });
-
-    await user.click(screen.getByRole('button', { name: /^select$/i }));
-    await waitFor(() => expect(read()['selectedType']).toBe('pre_launch'));
-
-    // The lock is at SUBMISSION and this page is not it. Nothing here writes
-    // `lockedType`, writes `typeLockedAt`, or submits.
-    //
-    // The permanence warning this test used to assert is deliberately no
-    // longer on the screen: the reference's `[data-kind]` does not draw one,
-    // and `CAMPAIGN_TYPE_LOCK_WARNING`'s own register entry says it is shown
-    // "at the campaign-path step and again before submission" — the second of
-    // which is where it now renders alone, which is also the only moment it is
-    // true. What the rule actually requires is asserted here instead, which is
-    // that this screen cannot lock anything.
-    expect(read()['lockedType']).toBeNull();
-    expect(read()['typeLockedAt']).toBeNull();
-    for (const request of requests) {
-      expect(request.url).not.toMatch(/\/submit$/);
-      if (request.body) expect(Object.keys(request.body)).not.toContain('lockedType');
-    }
-  });
-
-  it('confirms the chosen path on a second stage, and the rows can still change it', async () => {
-    const user = userEvent.setup();
-    const read = stubVetting(ANSWERED);
-    renderAt(at('campaign-type'));
-    await screen.findByRole('heading', { level: 1 });
-
-    await user.click(screen.getByRole('button', { name: /^select$/i }));
-
-    // The pick stage's controls leave the tab order with it, and the confirm
-    // stage's arrive: two rows and one `Confirm`.
-    const chosen = await screen.findByRole('button', { name: /i have a product/i });
-    await waitFor(() => expect(chosen.getAttribute('aria-pressed')).toBe('true'));
-    const other = screen.getByRole('button', { name: /i have an idea/i });
-    expect(other.getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByRole('button', { name: /^confirm$/i })).toBeTruthy();
-
-    // `rowPick`: the answer is still changeable here, and it writes.
-    await user.click(other);
-    await waitFor(() => expect(read()['selectedType']).toBe('pre_build'));
-    expect(other.getAttribute('aria-pressed')).toBe('true');
-  });
-
-  it('goes back to the two cards without losing the answer', async () => {
-    const user = userEvent.setup();
-    stubVetting({ ...ANSWERED, selectedType: 'pre_build' });
-    renderAt(at('campaign-type'));
-    await screen.findByRole('heading', { level: 1 });
-
-    await user.click(screen.getByRole('button', { name: /^select$/i }));
-    await screen.findByRole('button', { name: /^confirm$/i });
-
-    await user.click(screen.getByRole('button', { name: /back to campaign choices/i }));
-
-    // The pick stage again, showing the card that was chosen — not reset to
-    // the first one.
-    await screen.findByRole('button', { name: /^select$/i });
-    expect(card().body).toContain('Idea campaigns');
-  });
-});
+  it('removes the Back control from email confirmation', async () => {
+    stubClaim();
+    renderAt(at('email'));
+    await screen.findByRole('heading', { name: /verify your email/i });
+    expect(screen.queryByRole('button', { name: /back/i })).toBeNull();
+  });});
 
 /* ══════════════════════════════════════════════════════════════════════════
    What the reference draws and the Spec forbids
@@ -689,29 +602,23 @@ describe('the refusals', () => {
     ).toHaveLength(1);
   });
 
-  // DELIBERATELY INVERTED (2026-08-20), by explicit product direction. This
-  // used to assert the meta slot rendered the invitation record's own
-  // `expected_setup_time`, and nothing at all when that was blank. The
-  // reference hardcodes `~3 mins` and the instruction was to take its copy
-  // verbatim; the record is a paragraph, and a paragraph in that slot squeezed
-  // HELP out of its own width. The reversal is recorded in InviteClaim.tsx.
-  it('renders the reference time estimate, whatever the record says', async () => {
-    stubLanding({ expectedSetupTime: null });
-    const view = renderAt(at('invite'));
-    await screen.findByRole('heading', { level: 1 });
-    expect(screen.getByText('~3 mins')).toBeTruthy();
-    view.unmount();
-
-    // The field is still collected and still stored. This screen no longer
-    // renders it, so a long one can never reach the row.
-    handlers = [];
-    stubLanding({
-      expectedSetupTime: 'About 20 to 30 minutes to tell us about the product.',
-    });
-    renderAt(at('invite'));
-    await screen.findByRole('heading', { level: 1 });
-    expect(screen.getByText('~3 mins')).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/20 to 30 minutes/i);
+  it('personalizes the supplied invitation and supports a narrow viewport', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      matches: true, media: query, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {},
+      addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    }) as MediaQueryList);
+    stubLanding({ recipientName: 'Rana', productName: 'North Star', expectedSetupTime: null });
+    // Use a fresh token so the landing cache cannot reuse another test's draft.
+    renderAt(founderFlowPath('invite', 'r'.repeat(43)));
+    await screen.findByRole('heading', { name: /Rana, let.s get North Star off the ground/i });
+    expect(screen.queryByRole('heading', { name: 'We want you to have a great experience' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Accept Invite' })).toBeEnabled();
+    expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms');
+    expect(screen.getByRole('link', { name: 'Privacy Policy.' })).toHaveAttribute('href', '/privacy');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'HELP' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Claiming your invitation');
+    expect(requests.every((request) => request.method === 'GET')).toBe(true);
   });
 
   it('never renders an internal name (§3.1)', async () => {
@@ -792,7 +699,7 @@ describe('§33.11 the flow is operable', () => {
     renderAt(at('problem'));
     await screen.findByRole('heading', { level: 1 });
 
-    const forward = screen.getByRole('button', { name: /continue to your solution/i });
+    const forward = screen.getByRole('button', { name: 'Confirm Problem' });
     forward.focus();
     await user.keyboard('{Enter}');
     await screen.findByRole('heading', { name: /this is how we understood your.*solution/i });
@@ -909,13 +816,86 @@ function stubCode(accept = '418306') {
 }
 
 describe('the address', () => {
+  it.each([
+    [true, 'development', 'localhost', true],
+    [true, 'development', '127.0.0.1', true],
+    [true, 'development', '[::1]', true],
+    [false, 'production', 'localhost', false],
+    [true, 'production', 'localhost', false],
+    [true, 'test', 'localhost', false],
+    [true, 'development', 'app.proovd.co', false],
+    [true, 'development', 'localhost.example.com', false],
+  ] as const)('limits the local skip to development on loopback (%s, %s, %s)', (dev, mode, hostname, expected) => {
+    expect(canSkipEmailForLocalTesting({ dev, mode, hostname })).toBe(expected);
+  });
+
+  it('continues locally after saving the email without sending or claiming verification', async () => {
+    vi.stubEnv('DEV', true);
+    vi.stubEnv('MODE', 'development');
+    try {
+      const user = userEvent.setup();
+      const read = stubClaim();
+      stubVetting(ANSWERED);
+      renderAt(at('email'));
+      const field = await screen.findByRole('textbox', { name: 'Your email address' });
+      await user.clear(field);
+      await user.type(field, 'local-founder@example.com');
+      await user.click(screen.getByRole('button', { name: 'Confirm email' }));
+      await screen.findByRole('heading', { name: /six digit code/i });
+      expect(screen.getByText('local-founder@example.com.')).toBeInTheDocument();
+      await user.click(screen.getByLabelText('Digit 1 of 6'));
+      await user.keyboard('000000');
+      await screen.findByRole('heading', { name: /don’t lose your progress/i });
+      const profile = read()['profile'] as { fields: { email: { value: string } }; emailOwnership: string };
+      expect(profile.fields.email.value).toBe('local-founder@example.com');
+      expect(profile.emailOwnership).not.toBe('code_verified');
+      expect(requests.some((request) => request.url.includes('/email-code'))).toBe(false);
+      expect(requests.some((request) => request.body && 'emailOwnership' in request.body)).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('lets the pencil open the native email field and sends only after edits are saved', async () => {
+    const user = userEvent.setup();
+    const read = stubClaim();
+    const asked = stubCode();
+    renderAt(at('email'));
+    await user.click(await screen.findByRole('button', { name: 'Edit email address' }));
+    const input = screen.getByRole('textbox', { name: 'Your email address' });
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute('inputmode', 'email');
+    await user.clear(input);
+    await user.type(input, 'a.long.founder.address@example.com');
+    await user.click(screen.getByRole('button', { name: 'Confirm email' }));
+    await waitFor(() => expect(asked).toHaveLength(1));
+    expect((read()['profile'] as { fields: { email: { value: string } } }).fields.email.value)
+      .toBe('a.long.founder.address@example.com');
+    const saved = requests.findIndex((request) => request.body?.['email'] === 'a.long.founder.address@example.com');
+    expect(saved).toBeGreaterThanOrEqual(0);
+    expect(requests.findIndex((request) => request.url.endsWith('/email-code'))).toBeGreaterThan(saved);
+  });
+
+  it('keeps the address and retry action visible when a code cannot be sent', async () => {
+    const user = userEvent.setup();
+    stubClaim();
+    handlers.push((url) => url.endsWith('/email-code')
+      ? { status: 503, body: { error: 'unavailable' } }
+      : undefined);
+    renderAt(at('email'));
+    await user.click(await screen.findByRole('button', { name: 'Confirm email' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('We could not send your code. Please try again.');
+    expect(screen.getByRole('textbox', { name: 'Your email address' })).toHaveValue('rowan@example.com');
+    expect(screen.getByRole('button', { name: 'Confirm email' })).toBeEnabled();
+  });
+
   it('restores an existing Founder session and does not ask for email verification again', async () => {
     stubClaim({ emailOwnership: 'code_verified' }, DRAFT_POLICIES, true);
     stubVetting(ANSWERED);
     renderAt(at('email'));
 
     expect(
-      await screen.findByRole('heading', { name: /you confirmed this was the problem/i }),
+      await screen.findByRole('heading', { name: /lets talk about your competitors/i }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /confirm email/i })).toBeNull();
   });
@@ -986,27 +966,58 @@ describe('the address', () => {
     stubClaim();
     renderAt(at('email'));
     await screen.findByRole('heading', { level: 1 });
-    // The reference draws `Back` bottom-left and nothing else — no wordmark, no
-    // HELP, no message badge. `FlowPage`'s top bar is hidden for this page the
-    // way it is for screens 1–4 and 6 (`.ff[data-flow-page='email'] .ff__top`),
-    // so it leaves the tab order too; that is a stylesheet fact and jsdom loads
-    // no stylesheet, which is why it is not asserted here. What IS asserted is
-    // the control's accessible name: the visible word is the reference's own,
-    // and §33.11.4's objectless-CTA rule is answered by the name.
-    expect(screen.getByRole('button', { name: /back to campaign type/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /back/i })).toBeNull();
     // No badge is asked for at all, which is a fact about the markup.
     expect(screen.queryByRole('button', { name: /reading for this step/i })).toBeNull();
   });
 });
 
 describe('the six-digit code', () => {
+  it('rejects incorrect local codes and keeps resend local before accepting 000000', async () => {
+    vi.stubEnv('DEV', true);
+    vi.stubEnv('MODE', 'development');
+    try {
+      const user = userEvent.setup();
+      const read = stubClaim();
+      stubVetting(ANSWERED);
+      renderAt(at('code'));
+      await user.click(await screen.findByLabelText('Digit 1 of 6'));
+      await user.paste('111111');
+      expect(await screen.findByRole('alert')).toHaveTextContent(/may have been mistyped/i);
+      expect(screen.getByLabelText('Digit 1 of 6')).toHaveValue('');
+      await user.click(screen.getByRole('button', { name: /^resend$/i }));
+      expect(await screen.findByRole('status')).toHaveTextContent('Use 000000 to continue testing.');
+      expect(screen.getByRole('button', { name: /resend again in/ })).toBeDisabled();
+      await user.click(screen.getByLabelText('Digit 1 of 6'));
+      await user.paste('000000');
+      await screen.findByRole('heading', { name: /don’t lose your progress/i });
+      expect(requests.some((request) => request.url.includes('/email-code'))).toBe(false);
+      expect((read()['profile'] as { emailOwnership: string }).emailOwnership).not.toBe('code_verified');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('accepts a native one-time-code autofill without dropping digits or submitting twice', async () => {
+    stubClaim();
+    stubCode();
+    stubVetting(ANSWERED);
+    renderAt(at('code'));
+    const input = await screen.findByLabelText('Digit 1 of 6');
+    expect(input).toHaveAttribute('autocomplete', 'one-time-code');
+    fireEvent.change(input, { target: { value: '418306' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await screen.findByRole('heading', { name: /don’t lose your progress/i });
+    expect(requests.filter((request) => request.url.endsWith('/email-code/verify'))).toHaveLength(1);
+  });
+
   it('restores an existing Founder session and skips the code on Back, Forward, or reopen', async () => {
     stubClaim({ emailOwnership: 'code_verified' }, DRAFT_POLICIES, true);
     stubVetting(ANSWERED);
     renderAt(at('code'));
 
     expect(
-      await screen.findByRole('heading', { name: /you confirmed this was the problem/i }),
+      await screen.findByRole('heading', { name: /lets talk about your competitors/i }),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText('Digit 1 of 6')).toBeNull();
   });
@@ -1044,6 +1055,7 @@ describe('the six-digit code', () => {
     }
     // §1.4, on the screen most likely to read as a sign-in.
     expect(document.body.textContent).toMatch(/creates no account/i);
+    expect(screen.queryByRole('button', { name: /back/i })).toBeNull();
   });
 
   it('advances on the sixth digit', async () => {
@@ -1054,8 +1066,8 @@ describe('the six-digit code', () => {
     renderAt(at('code'));
     await user.click(await screen.findByLabelText('Digit 1 of 6'));
     await user.keyboard('418306');
-    await screen.findByRole('heading', { name: /you confirmed this was the problem/i });
-    expect(document.querySelector('[data-flow-page]')).toHaveAttribute('data-flow-page', 'confirm-problem');
+    await screen.findByRole('heading', { name: /don’t lose your progress/i });
+    expect(document.querySelector('[data-flow-page]')).toHaveAttribute('data-flow-page', 'draft-password');
   });
 
   it('takes a pasted code, because that is how people enter one', async () => {
@@ -1066,8 +1078,8 @@ describe('the six-digit code', () => {
     renderAt(at('code'));
     await user.click(await screen.findByLabelText('Digit 1 of 6'));
     await user.paste('418306');
-    await screen.findByRole('heading', { name: /you confirmed this was the problem/i });
-    expect(document.querySelector('[data-flow-page]')).toHaveAttribute('data-flow-page', 'confirm-problem');
+    await screen.findByRole('heading', { name: /don’t lose your progress/i });
+    expect(document.querySelector('[data-flow-page]')).toHaveAttribute('data-flow-page', 'draft-password');
   });
 
   it('offers a real control as well as the auto-advance (§28.5)', async () => {
@@ -1164,7 +1176,119 @@ describe('the six-digit code', () => {
   });
 });
 
+describe('the draft password design', () => {
+  it('stays on password setup and explains a failed save', async () => {
+    stubClaim();
+    handlers.push((url) => url.endsWith('/password') ? { status: 503, body: {
+      error: 'unavailable', title: 'Your password was not saved', whatHappened: 'Please try again.',
+    } } : undefined);
+    renderAt(at('draft-password'));
+    await userEvent.type(await screen.findByLabelText('New Password'), 'Testing!12345');
+    await userEvent.type(screen.getByLabelText('One more time'), 'Testing!12345');
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your password was not saved');
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
+    expect(document.querySelector('[data-flow-page]')).toHaveAttribute('data-flow-page', 'draft-password');
+  });
+
+  it('requires account sign-in to change a claimed account password', async () => {
+    stubClaim();
+    handlers.push((url) => url.endsWith('/password') ? { status: 401, body: {
+      error: 'sign_in_required', title: 'Sign in to set this account’s password',
+    } } : undefined);
+    renderAt(at('draft-password'));
+    await userEvent.type(await screen.findByLabelText('New Password'), 'Testing!12345');
+    await userEvent.type(screen.getByLabelText('One more time'), 'Testing!12345');
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute('href', `/signin?next=${encodeURIComponent(at('draft-password'))}`);
+    expect(screen.getByRole('link', { name: 'Reset your password' })).toHaveAttribute('href', '/reset-password');
+  });
+
+  it('updates requirements, toggles both fields, and keeps credentials out of requests', async () => {
+    const user = userEvent.setup();
+    stubClaim();
+    renderAt(at('draft-password'));
+    const password = await screen.findByLabelText('New Password');
+    const confirmation = screen.getByLabelText('One more time');
+    expect(password).toHaveAttribute('type', 'password');
+    await user.type(password, 'Testing');
+    const requirements = screen.getByRole('list', { name: 'Password requirements' });
+    expect(within(requirements).getAllByRole('listitem').filter(item => item.getAttribute('data-met') === 'true')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+    await user.type(password, '!12345');
+    expect(screen.queryByRole('list', { name: 'Password requirements' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    await user.type(confirmation, 'Different!');
+    await user.tab();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Those passwords do not match.');
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(password).toHaveAttribute('type', 'text');
+    expect(confirmation).toHaveAttribute('type', 'text');
+    await user.clear(confirmation);
+    await user.type(confirmation, 'Testing!12345');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
+    await user.clear(password);
+    expect(screen.getByRole('list', { name: 'Password requirements' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+    expect(requests.some(request => String(JSON.stringify(request.body)).includes('Testing!'))).toBe(false);
+    expect(screen.queryByRole('button', { name: /back/i })).toBeNull();
+  });
+  it('saves the password before continuing, only after both fields match', async () => {
+    vi.stubEnv('DEV', true);
+    vi.stubEnv('MODE', 'development');
+    try {
+      const user = userEvent.setup();
+      stubClaim();
+      stubVetting(ANSWERED);
+      handlers.push((url, init) => url.endsWith('/password') && init?.method === 'POST'
+        ? { status: 200, body: { ok: true } } : undefined);
+      renderAt(at('draft-password'));
+      await user.type(await screen.findByLabelText('New Password'), 'Testing!12345');
+      await user.type(screen.getByLabelText('One more time'), 'Testing!12345');
+      await user.click(screen.getByRole('button', { name: 'Continue' }));
+      await screen.findByRole('heading', { name: /lets talk about your competitors/i });
+      expect(requests.filter(request => request.body?.password)).toEqual([
+        { url: `/api/draft/${TOKEN}/password`, method: 'POST', body: { password: 'Testing!12345' } },
+      ]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
 describe('positioning', () => {
+  it('keeps saved answers visible when the browser has no account session, rather than redirecting', async () => {
+    handlers.push((url) => url.includes('/vetting/submit')
+      ? { status: 200, body: { ...vettingState(ANSWERED), submittedAt: '2026-11-07T12:00:00Z', signedIn: false } }
+      : url.startsWith('/api/account/me') ? { status: 401, body: { error: 'unauthorized' } } : undefined);
+    stubVetting(ANSWERED);
+    renderAt(at('positioning'));
+    await userEvent.type(await screen.findByLabelText(/who else is solving this/i), 'Spreadsheets, mostly.');
+    await userEvent.click(screen.getByRole('button', { name: /next/i }));
+    expect(await screen.findByRole('link', { name: 'Sign in to continue' })).toHaveAttribute('href', `/signin?next=${encodeURIComponent(at('positioning'))}`);
+    expect(document.querySelector('[data-flow-page]')).toHaveAttribute('data-flow-page', 'positioning');
+    expect(screen.getByRole('textbox')).toHaveValue('Spreadsheets, mostly.');
+  });
+
+  it.each(['confirm-problem', 'confirm-solution'])('redirects the retired %s URL to positioning', async (step) => {
+    stubVetting(ANSWERED);
+    renderAt(at('positioning').replace('/positioning', `/${step}`));
+    await screen.findByLabelText(/who else is solving this/i);
+    expect(document.querySelector('[data-flow-page]')).toHaveAttribute('data-flow-page', 'positioning');
+  });
+
+  it('offers Back to password setup without a message badge', async () => {
+    stubClaim();
+    stubVetting(ANSWERED);
+    renderAt(at('positioning'));
+    await screen.findByLabelText(/who else is solving this/i);
+    expect(screen.getByRole('button', { name: /back/i })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /pages you have answered/i })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /back/i }));
+    expect(await screen.findByRole('heading', { name: /lose your progress/i })).toBeInTheDocument();
+  });
+
   it('hard-stops an unauthorized direct middle-step URL before Founder content renders', async () => {
     handlers.push((url) =>
       /\/api\/draft\/[^/]+\/vetting$/.test(url)
@@ -1182,7 +1306,7 @@ describe('positioning', () => {
     );
     renderAt(at('positioning'));
 
-    expect(await screen.findByRole('heading', { name: /open this link/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /link seems to have broken/i })).toBeInTheDocument();
     expect(screen.queryByLabelText(/positioning/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /next|back/i })).toBeNull();
   });
@@ -1226,16 +1350,23 @@ describe('positioning', () => {
     // flow on 2026-08-20, so submission continues to Your visuals with the
     // campaign id the submit response carries. Match now comes after Details.
     const user = userEvent.setup();
+    let accountCreated = false;
+    handlers.push((url) => url.startsWith('/api/account/me') && !accountCreated
+      ? { status: 401, body: { error: 'unauthorized' } }
+      : undefined);
+    expect(await readSession()).toEqual({ status: 'anonymous' });
     // Registered BEFORE `stubVetting`, whose matcher is `url.includes('/vetting')`
     // and would otherwise answer the submit with the unsubmitted state.
-    handlers.push((url, init) =>
-      url.includes('/vetting/submit') && init?.method === 'POST'
-        ? {
+    handlers.push((url, init) => {
+      if (url.includes('/vetting/submit') && init?.method === 'POST') {
+        accountCreated = true;
+        return {
             status: 200,
             body: { ...vettingState(ANSWERED), submittedAt: '2026-08-18T12:00:00.000Z' },
-          }
-        : undefined,
-    );
+          };
+      }
+      return undefined;
+    });
     stubVetting(ANSWERED);
     stubStage3();
     renderAt(at('positioning'));
@@ -1261,7 +1392,7 @@ describe('positioning', () => {
       The second, reported the same day and REWRITTEN here: the answer it gave
       was to navigate to the page owning the empty answer. Walking forward from
       there arrives back here — problem → solution → reach → campaign type →
-      email → code → the two confirms → positioning — so Next went round for
+      email → code → password → positioning — so Next went round for
       ever and `visuals` was never reached. The guard is still right; §9 submits
       all three together and `submitVetting` refuses a short set by name. What
       it owes is the reason, said here, beside the links that were always on
@@ -1277,9 +1408,10 @@ describe('positioning', () => {
     renderAt(at('positioning'));
 
     const next = await screen.findByRole('button', { name: /next/i });
-    expect(next).toBeEnabled();
+    expect(next).toBeDisabled();
 
     await user.type(screen.getByRole('textbox'), 'Spreadsheets, mostly.');
+    expect(next).toBeEnabled();
     await user.click(next);
 
     // Still here, and the one message says what it blocks rather than only
@@ -1331,7 +1463,7 @@ describe('positioning', () => {
       continuous = false;
       interimResults = false;
       lang = '';
-      onresult = null;
+      onresult: ((event: unknown) => void) | null = null;
       onerror = null;
       onend: (() => void) | null = null;
       onaudiostart: (() => void) | null = null;
@@ -1366,12 +1498,25 @@ describe('positioning', () => {
       return row;
     });
 
+    expect(firstRow?.closest('[data-rec="on"]')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: /next/i })).toBeNull();
+    act(() => recognitions[0]?.onresult?.({ resultIndex: 0, results: [
+      { isFinal: true, length: 1, 0: { transcript: 'My direct competitors are x, y, z. My indirect competitors are' } },
+      { isFinal: false, length: 1, 0: { transcript: '1, 2, 3.' } },
+    ] }));
+    expect(container.querySelector('.ff-position__transcript span')).toHaveTextContent('1, 2, 3.');
+    await user.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(container.querySelector('.ff-position__level')).toHaveTextContent('PAUSED');
+    await user.click(screen.getByRole('button', { name: 'Resume' }));
+
     await user.click(container.querySelector('button.is-retry')!);
 
     await waitFor(() => expect(recognitions).toHaveLength(2));
     expect(recognitions[0]?.aborted).toBe(true);
     expect(container.querySelector('[data-rec-row]')).toBe(firstRow);
     expect(container.querySelector('[data-say-row]')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByRole('button', { name: /say it instead/i })).toBeInTheDocument();
   });
 });
 
@@ -1512,6 +1657,7 @@ function stubWorkspace(initial: Record<string, unknown> = {}) {
       // are not echoed: §9's rule is that the caller's state is the only copy
       // of what was typed, and a suite that echoed them would never catch a
       // surface reading them back.
+      if ('brandLogoUrl' in patch) state = { ...state, brand: { ...(state['brand'] as object), logoUrl: patch['brandLogoUrl'] } };
       if ('brandApproved' in patch) {
         state = { ...state, brand: { ...(state['brand'] as object), approved: patch['brandApproved'] } };
       }
@@ -1604,6 +1750,22 @@ describe('the five §12 answers (10–14)', () => {
     expect(screen.queryByRole('button', { name: /mark (this )?(as )?done/i })).toBeNull();
   });
 
+  it('personalizes the logo page and saves and removes its own logo link', async () => {
+    const user = userEvent.setup();
+    stubStage3({ businessName: 'Datalink' });
+    renderAt(at('branding'));
+    await screen.findByRole('heading', { name: /Lets see Datalink/ });
+    const add = screen.getByRole('button', { name: 'Add' });
+    expect(add).toBeDisabled();
+    await user.type(screen.getByRole('textbox', { name: /paste a link to your logo/i }), 'https://example.com/logo.svg');
+    expect(add).toBeEnabled();
+    await user.click(add);
+    expect(await screen.findByRole('link', { name: 'https://example.com/logo.svg' })).toHaveAttribute('href', 'https://example.com/logo.svg');
+    await user.click(screen.getByRole('button', { name: 'Remove logo link' }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'https://example.com/logo.svg' })).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Back to Your visuals' })).toBeInTheDocument();
+  });
+
   it('keeps an empty branding answer as an empty upload state', async () => {
     stubStage3();
     renderAt(at('branding'));
@@ -1633,6 +1795,57 @@ describe('the five §12 answers (10–14)', () => {
 
     expect(input).not.toBeDisabled();
     expect(click).toHaveBeenCalledOnce();
+  });
+
+  it.each(['stored', 'rejected', 'failed'] as const)('celebrates only a verified product upload: %s', async (result) => {
+    const user = userEvent.setup();
+    stubStage3({ uploadsAvailable: true });
+    const animate = vi.fn();
+    vi.spyOn(founderApi, 'fileChecksum').mockResolvedValue('a'.repeat(64));
+    vi.spyOn(founderApi, 'requestUpload').mockResolvedValue({ assetId: 'new-visual', url: 'https://storage.example/upload', requiredHeaders: {}, expiresAt: '2027-01-01' });
+    const put = vi.spyOn(founderApi, 'putToStorage');
+    if (result === 'failed') put.mockRejectedValue(new Error('Upload failed'));
+    else put.mockResolvedValue(undefined);
+    const verify = vi.spyOn(founderApi, 'verifyUpload').mockResolvedValue({ workspace: workspaceState({ uploadsAvailable: true, visuals: [{ id: 'new-visual', filename: 'product.png', contentType: 'image/png', state: result === 'stored' ? 'stored' : 'rejected', rejection: null, approved: false, width: 800, height: 800, byteSize: '1000' }] }) as unknown as founderApi.WorkspaceState });
+    vi.spyOn(founderApi, 'removeAsset').mockResolvedValue({ workspace: workspaceState() as unknown as founderApi.WorkspaceState });
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList);
+    renderAt(at('visuals'));
+    await screen.findByRole('heading', { level: 1 });
+    (document.querySelector('.ff-product__pill') as HTMLElement).animate = animate;
+    await user.upload(screen.getByLabelText('Choose a product file'), new File(['image'], 'product.png', { type: 'image/png' }));
+    if (result === 'failed') {
+      await screen.findByRole('alert');
+      expect(verify).not.toHaveBeenCalled();
+    } else {
+      await screen.findByText(result === 'stored' ? /uploaded successfully/ : /checked. See the file status/);
+      expect(verify).toHaveBeenCalledOnce();
+    }
+    expect(animate).toHaveBeenCalledTimes(result === 'stored' ? 1 : 0);
+  });
+
+  it.each([false, true])('keeps the actual saving highlighted after approval (reduced motion: %s)', async (reducedMotion) => {
+    const user = userEvent.setup();
+    const visual = { id: 'discount-visual', filename: 'product.png', contentType: 'image/png', state: 'stored', rejection: null, approved: false, width: 800, height: 800, byteSize: '1000' };
+    const originalFee = workspaceState().fee as founderApi.FeeState;
+    const awaitingApproval = { visuals: [visual], fee: { ...originalFee, discountLines: [] } };
+    stubStage3(awaitingApproval);
+    const animate = vi.fn();
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: reducedMotion } as MediaQueryList);
+    vi.spyOn(founderApi, 'setAssetApproval').mockResolvedValue({ workspace: workspaceState({ visuals: [{ ...visual, approved: true }], fee: { ...originalFee, discountLines: [{ item: 'visuals', discountCents: '275' }] } }) as unknown as founderApi.WorkspaceState });
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+    const view = renderAt(at('visuals'));
+    await screen.findByText(/Discount ready/);
+    expect(screen.queryByText(/\$[\d.]+ saved/)).not.toBeInTheDocument();
+    const badge = document.querySelector('.ff-product__pill') as HTMLElement;
+    badge.animate = animate;
+    await user.click(screen.getByRole('button', { name: 'View' }));
+    await user.click(screen.getByRole('checkbox', { name: /approved for use on my campaign/i }));
+    await waitFor(() => expect(badge).toHaveTextContent('$2.75 saved'));
+    expect(badge).toHaveTextContent('$2.75');
+    expect(badge).toHaveAttribute('data-discount', 'earned');
+    expect(animate).toHaveBeenCalledTimes(reducedMotion ? 0 : 1);
+    view.unmount();
   });
 
   it('saves a product link and renders the server copy', async () => {
@@ -1712,16 +1925,68 @@ describe('the five §12 answers (10–14)', () => {
           controlsConfirmed: false,
           checkedAt: '2026-08-18T10:00:00.000Z',
         },
+        {
+          id:'website-1', url:'https://proovd.example', platform:'proovd.example',
+          handle:null, accessible:true, rejection:null, controlsConfirmed:true, checkedAt:null,
+        },
       ],
     });
     renderAt(founderFlowPath('socials', 'camp-social-reference'));
     await screen.findByRole('heading', { level: 1 });
 
-    expect(screen.getAllByRole('button', { name: 'Add' })).toHaveLength(4);
+    expect(screen.getByRole('button', { name:'Edit Instagram link' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name:'Edit Website link' })).toHaveTextContent('proovd.example');
+    expect(screen.getAllByRole('button', { name:/^Add (X|Discord) link$/ })).toHaveLength(2);
     expect(screen.queryByText('I control this profile')).toBeNull();
     expect(screen.queryByText('Check it again')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
     expect(screen.queryByText('That is not a web address we can open.')).toBeNull();
+  });
+
+  it('expands a social card, saves it before celebrating, and restores its neighbor', async () => {
+    stubStage3();
+    let finish = () => {};
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    handlers.unshift(async (url, init) => {
+      if (!url.endsWith('/socials') || init?.method !== 'POST') return undefined;
+      await pending;
+      return { status:200, body:{ workspace:workspaceState({ socials:[{ id:'ig-new', url:'https://instagram.com/seif', platform:'instagram.com', handle:'seif', accessible:true, rejection:null, controlsConfirmed:true, checkedAt:null }] }) } };
+    });
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches:false } as MediaQueryList);
+    renderAt(at('socials'));
+    await screen.findByRole('heading', { name:'Links to your socials?' });
+    const animate = vi.fn();
+    (document.querySelector('.ff-socials__pill') as HTMLElement).animate = animate;
+    await userEvent.click(screen.getByRole('button', { name:'Add Instagram link' }));
+    expect(screen.queryByRole('button', { name:'Add X link' })).toBeNull();
+    expect(screen.getByRole('button', { name:'Add Discord link' })).toBeVisible();
+    await userEvent.type(screen.getByRole('textbox', { name:'Instagram link' }), 'https://instagram.com/seif');
+    await userEvent.click(screen.getByRole('button', { name:'Add' }));
+    expect(animate).not.toHaveBeenCalled();
+    expect(requests.find(request => request.url.endsWith('/socials') && request.method === 'POST')?.body?.['url']).toBe('https://instagram.com/seif');
+    finish();
+    await screen.findByRole('button', { name:'Edit Instagram link' });
+    expect(screen.getByText('@seif')).toBeVisible();
+    expect(screen.getByRole('button', { name:'Add X link' })).toBeVisible();
+    await waitFor(() => expect(animate).toHaveBeenCalledTimes(1));
+    await userEvent.click(screen.getByRole('button', { name:'Edit Instagram link' }));
+    await userEvent.clear(screen.getByRole('textbox', { name:'Instagram link' }));
+    await userEvent.click(screen.getByRole('button', { name:'Cancel Instagram edit' }));
+    expect(screen.getByText('@seif')).toBeVisible();
+    expect(requests.some(request => request.method === 'DELETE')).toBe(false);
+  });
+
+  it('keeps a failed social link editable without celebrating', async () => {
+    stubStage3();
+    handlers.unshift((url, init) => url.endsWith('/socials') && init?.method === 'POST' ? { status:422, body:{ error:'invalid_social', title:'Invalid link' } } : undefined);
+    renderAt(at('socials'));
+    await userEvent.click(await screen.findByRole('button', { name:'Add Website link' }));
+    await userEvent.type(screen.getByRole('textbox', { name:'Website link' }), 'example.com');
+    await userEvent.click(screen.getByRole('button', { name:'Add' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('We could not save that link.');
+    expect(screen.getByRole('textbox', { name:'Website link' })).toHaveValue('example.com');
+    expect(document.querySelector('.ff-socials__discount')).toBeVisible();
+    expect(document.querySelector('.ff-socials__pill')).toHaveAttribute('data-discount','optional');
   });
 
   it('keeps the interview picker visible without inventing an unavailable embed', async () => {
@@ -1729,10 +1994,10 @@ describe('the five §12 answers (10–14)', () => {
     renderAt(at('interview'));
     await screen.findByRole('heading', { level: 1 });
     expect(screen.getByRole('heading', { name: /book your founder interview/i })).toBeInTheDocument();
-    expect(document.querySelector('.ff-int__embed')).toBeNull();
+    expect(document.querySelector('.ff-interview__embed')).toBeNull();
   });
 
-  it('saves the interview as soon as both a provider and time are selected', async () => {
+  it('selects interview dates and times by scrolling, and saves only on Next', async () => {
     const user = userEvent.setup();
     stubStage3();
     handlers.push((url, init) => {
@@ -1741,23 +2006,73 @@ describe('the five §12 answers (10–14)', () => {
     });
     renderAt(at('interview'));
     await screen.findByRole('heading', { level: 1 });
-
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Interview timezone' }), 'America/New_York');
     await user.click(screen.getByRole('button', { name: 'Google Meet' }));
-    await user.click(
-      within(screen.getByRole('group', { name: 'Pick a time' })).getAllByRole('button')[0]!,
-    );
+    const dates = screen.getByRole('listbox', { name: 'Pick a date' });
+    const times = screen.getByRole('listbox', { name: 'Pick a time' });
+    for (const wheel of [dates, times]) {
+      vi.spyOn(wheel.firstElementChild!, 'getBoundingClientRect').mockReturnValue({ height:58 } as DOMRect);
+    }
+    const scrollTo = vi.fn();
+    dates.scrollTo = scrollTo;
+    const clock = vi.spyOn(performance, 'now');
+    clock.mockReturnValue(0);
+    fireEvent.wheel(dates, { deltaY:5000 });
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top:58 }));
+    clock.mockReturnValue(100);
+    fireEvent.wheel(dates, { deltaY:5000 });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    clock.mockReturnValue(300);
+    fireEvent.wheel(dates, { deltaY:5000 });
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    clock.mockRestore();
+    fireEvent.scroll(dates, { target:{ scrollTop:14 * 58 } });
+    expect(within(dates).getAllByRole('option').at(-1)).toHaveAttribute('aria-selected', 'true');
+    fireEvent.scroll(times, { target:{ scrollTop:8 * 58 } });
+    expect(within(times).getByRole('option', { name:'5:00 PM' })).toHaveAttribute('aria-selected', 'true');
+    // Moving backwards must keep all options in order and update the slot.
+    fireEvent.scroll(times, { target:{ scrollTop:2 * 58 } });
+    expect(within(times).getByRole('option', { name:'11:00 AM' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(times).getAllByRole('option')).toHaveLength(8);
+    expect(requests.some((request) => request.method === 'POST' && request.url.endsWith('/interview'))).toBe(false);
+    await user.click(screen.getByRole('button', { name:'Next - your story' }));
+    await waitFor(() => expect(requests.some((request) => request.method === 'POST' && request.url.endsWith('/interview'))).toBe(true));
+    const body = requests.find((request) => request.method === 'POST' && request.url.endsWith('/interview'))!.body!;
+    expect(body['meetingProvider']).toBe('google_meet');
+    expect(body['timezone']).toBe('America/New_York');
+    expect(new Intl.DateTimeFormat('en-GB', { timeZone:'America/New_York', hour:'2-digit', hourCycle:'h23' }).format(new Date(body['scheduledAt'] as string))).toBe('11');
+  });
 
-    await waitFor(() =>
-      expect(
-        requests.some(
-          (request) =>
-            request.method === 'POST' &&
-            request.url.endsWith('/interview') &&
-            request.body?.['meetingProvider'] === 'google_meet' &&
-            typeof request.body?.['scheduledAt'] === 'string',
-        ),
-      ).toBe(true),
-    );
+  it.each(['selected', 'confirmed'])('keeps a %s interview scrollable and reschedules on Next', async (status) => {
+    stubStage3({ interview: {
+      ...(workspaceState()['interview'] as object),
+      booking:{ id:'booking-edit', status, scheduledAt:'2030-03-12T15:00:00.000Z', timezone:'UTC', provider:'google_meet', link:null, interviewer:null },
+    } });
+    handlers.unshift((url, init) => url.endsWith('/interview/booking-edit/reschedule') && init?.method === 'POST'
+      ? { status:200, body:{ workspace:workspaceState() } } : undefined);
+    renderAt(at('interview'));
+    const times = await screen.findByRole('listbox', { name:'Pick a time' });
+    expect(times).toHaveAttribute('aria-disabled', 'false');
+    vi.spyOn(times.firstElementChild!, 'getBoundingClientRect').mockReturnValue({ height:58 } as DOMRect);
+    fireEvent.scroll(times, { target:{ scrollTop:7 * 58 } });
+    expect(within(times).getByRole('option', { name:'4:00 PM' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('New time selected. Press Next to save.')).toBeVisible();
+    expect(requests.some((request) => request.method === 'POST')).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name:'Next - your story' }));
+    await waitFor(() => expect(requests.some((request) => request.url.endsWith('/interview/booking-edit/reschedule') && request.body?.['scheduledAt'] === '2030-03-12T16:00:00.000Z')).toBe(true));
+    expect(requests.some((request) => request.method === 'POST' && request.url.endsWith('/interview'))).toBe(false);
+  });
+
+  it('leaves an unchanged saved interview alone on Next', async () => {
+    stubStage3({ interview: {
+      ...(workspaceState()['interview'] as object),
+      booking:{ id:'booking-unchanged', status:'selected', scheduledAt:'2030-03-12T15:30:00.000Z', timezone:'UTC', provider:'zoom', link:null, interviewer:null },
+    } });
+    renderAt(at('interview'));
+    await screen.findByRole('listbox', { name:'Pick a time' });
+    await userEvent.click(screen.getByRole('button', { name:'Next - your story' }));
+    await screen.findByRole('heading', { name:'We want to know your Story' });
+    expect(requests.some((request) => request.method === 'POST')).toBe(false);
   });
 
   it('does not render a saved-interview banner or cancel control', async () => {
@@ -1833,6 +2148,37 @@ describe('the five §12 answers (10–14)', () => {
     );
   });
 
+  it('celebrates a Story only after the first successful save', async () => {
+    stubStage3();
+    let finish = () => {};
+    const saved = new Promise<void>((resolve) => { finish = resolve; });
+    handlers.unshift(async (url, init) => {
+      if (url.endsWith('/workspace') && init?.method === 'PATCH') {
+        await saved;
+        return { status:200, body:{ workspace:workspaceState() } };
+      }
+      return undefined;
+    });
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches:false } as MediaQueryList);
+    renderAt(at('story'));
+    const story = await screen.findByRole('textbox', { name:'Your story' });
+    expect(story).toHaveAttribute('placeholder', 'So it all started when...');
+    const badge = document.querySelector('.ff-story-v2__pill') as HTMLElement;
+    const animate = vi.fn();
+    badge.animate = animate;
+    expect(badge.parentElement).not.toBeVisible();
+    fireEvent.change(story, { target:{ value:'We started by solving our own problem.' } });
+    await waitFor(() => expect(requests.some((request) => request.method === 'PATCH')).toBe(true));
+    expect(animate).not.toHaveBeenCalled();
+    finish();
+    await waitFor(() => expect(animate).toHaveBeenCalledTimes(1));
+    expect(badge.parentElement).toBeVisible();
+    expect(screen.queryByText('$2 saved')).not.toBeInTheDocument();
+    fireEvent.change(story, { target:{ value:'We started by solving our own problem. Then others asked for it.' } });
+    await waitFor(() => expect(requests.filter((request) => request.method === 'PATCH')).toHaveLength(2));
+    expect(animate).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the visual approval and removes the branding-upload approval control', async () => {
     const user = userEvent.setup();
     const visual = {
@@ -1859,7 +2205,9 @@ describe('the five §12 answers (10–14)', () => {
     });
 
     const visuals = renderAt(at('visuals'));
-    await screen.findByText('campaign.jpg');
+    await screen.findByRole('button', { name: 'View' });
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+    await user.click(screen.getByRole('button', { name: 'View' }));
     const visualApproval = screen.getByRole('checkbox', {
       name: /approved for use on my campaign/i,
     });
@@ -1893,13 +2241,87 @@ describe('the five §12 answers (10–14)', () => {
     });
     renderAt(at('color'));
 
-    await screen.findByRole('heading', { name: /more about your brand/i });
+    await screen.findByRole('heading', { name: /show us your colors/i });
     expect(screen.queryByRole('textbox', { name: 'Typography or style' })).not.toBeInTheDocument();
     expect(
       screen.queryByRole('checkbox', {
         name: /approve this brand direction for my campaign/i,
       }),
     ).not.toBeInTheDocument();
+  });
+
+  it('saves a color before celebrating, prevents duplicates, and removes it', async () => {
+    stubStage3();
+    let finish = () => {};
+    const saved = new Promise<void>((resolve) => { finish = resolve; });
+    handlers.unshift(async (url, init) => {
+      if (url.endsWith('/workspace') && init?.method === 'PATCH') {
+        await saved;
+        return { status: 200, body: { workspace: workspaceState() } };
+      }
+      return undefined;
+    });
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList);
+    renderAt(at('color'));
+    await screen.findByRole('heading', { name: 'Show us your colors!' });
+    const animate = vi.fn();
+    (document.querySelector('.ff-colors__pill') as HTMLElement).animate = animate;
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByRole('button', { name: 'Remove #FFE2A3' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove #FFE2A3' }).parentElement).toHaveAttribute('data-palette-slot', '1');
+    expect(screen.getByRole('button', { name: 'Add' }).parentElement).toHaveAttribute('data-palette-slot', '2');
+    expect(animate).not.toHaveBeenCalled();
+    finish();
+    await waitFor(() => expect(animate).toHaveBeenCalledTimes(1));
+    expect(requests.some((request) => request.body?.['brandColors'] === '#FFE2A3 - ')).toBe(true);
+    expect(screen.queryByText('$2 saved')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByText('This color is already in your palette.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove #FFE2A3' }));
+    await waitFor(() => expect(requests.some((request) => request.body?.['brandColors'] === '')).toBe(true));
+  });
+
+  it('saves gradient stops and opacity together and restores them as one palette entry', async () => {
+    stubStage3();
+    const view = renderAt(at('color'));
+    await screen.findByRole('heading', { name: 'Show us your colors!' });
+    await userEvent.click(screen.getByRole('tab', { name: 'Gradient' }));
+    fireEvent.change(screen.getByRole('slider', { name: 'Gradient angle' }), { target: { value: '135' } });
+    expect(screen.getByText('135°')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit gradient stop 2' }));
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Colour code' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Colour code' }), '013F17');
+    await userEvent.clear(screen.getByRole('spinbutton', { name: 'Color opacity' }));
+    await userEvent.type(screen.getByRole('spinbutton', { name: 'Color opacity' }), '50');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    const gradient = 'linear-gradient(135deg, #FFE2A3, #013F1780)';
+    await waitFor(() => expect(requests.some((request) => request.body?.['brandColors'] === `${gradient} - `)).toBe(true));
+    expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(1);
+    view.unmount();
+    clearFounderWorkspaceCache();
+    handlers.unshift((url) => url.endsWith('/workspace') ? { status: 200, body: { workspace: workspaceState({ brand: { colors: `${gradient} - `, typography: null, notes: null, approved: false, logos: [] } }) } } : undefined);
+    renderAt(at('color'));
+    expect(await screen.findByRole('button', { name: `Remove ${gradient.toUpperCase()}` })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(1);
+  });
+
+  it('keeps a failed color save visible without celebrating and rejects invalid codes', async () => {
+    stubStage3();
+    handlers.unshift((url, init) => url.endsWith('/workspace') && init?.method === 'PATCH' ? { status: 422, body: { title: 'Could not save this color', whatHappened: 'Please try again.' } } : undefined);
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList);
+    renderAt(at('color'));
+    await screen.findByRole('heading', { name: 'Show us your colors!' });
+    const animate = vi.fn();
+    (document.querySelector('.ff-colors__pill') as HTMLElement).animate = animate;
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Colour code' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Colour code' }), 'nope');
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Colour code' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Colour code' }), '41ED98');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(await screen.findByRole('button', { name: 'Retry save' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove #41ED98' })).toBeInTheDocument();
+    expect(animate).not.toHaveBeenCalled();
   });
 
   it('walks the sequence forward and back, naming each destination', async () => {
@@ -1917,87 +2339,36 @@ describe('the five §12 answers (10–14)', () => {
     // Its visible word is the reference's `Next`; the accessible name adds the
     // destination, which is the half §33.11.4 is actually about.
     await user.click(screen.getByRole('button', { name: 'Next — your brand' }));
-    await screen.findByRole('heading', { name: /more about your brand/i });
+    await screen.findByRole('heading', { name: /lets see .*logo/i });
 
     await user.click(screen.getByRole('button', { name: 'Back to Your visuals' }));
     await screen.findByRole('heading', { name: /we want to see your product/i });
   });
 
-  it('ends the sequence at Last look', async () => {
+  it('continues from Socials directly to Your details', async () => {
     const user = userEvent.setup();
     stubStage3();
     renderAt(at('socials'));
     await screen.findByRole('heading', { level: 1 });
-    await user.click(screen.getByRole('button', { name: 'Continue to Last look' }));
-    await screen.findByRole('heading', { name: /last look/i });
+    await user.click(screen.getByRole('button', { name: 'Continue to Your details' }));
+    await screen.findByLabelText('Username:');
   });
 });
 
-describe('Last look (15)', () => {
-  it('shows all eight answers, and the fee the server computed', async () => {
+describe('Details replaces the review screen', () => {
+  it('renders the details form at the existing review address', async () => {
     stubStage3();
     renderAt(at('last-look'));
-    await screen.findByRole('heading', { name: /last look/i });
-
-    for (const entry of FOUNDER_ANSWER_SEQUENCE) {
-      expect(screen.getByText(founderAnswerLabel(entry)), entry.key).toBeInTheDocument();
-    }
-    expect(screen.getByText('$33')).toBeInTheDocument();
-    // Nothing computed here: the reference's FEE_BASE / FEE_PER / FEE_FLOOR are
-    // three §6 settings and every amount arrives already worked out. The
-    // sentence is the reference's own `lastLookNote`, with the per-item amount
-    // read from the server rather than from its hardcoded `$2`.
-    expect(
-      screen.getByText(/bonus answers left, each one drops the fee \$2\./i),
-    ).toBeInTheDocument();
+    expect(await screen.findByLabelText('Username:')).toHaveValue('rowanbuilds');
+    expect(screen.queryByRole('heading', { name: /last look/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Match me with creators' })).toBeInTheDocument();
   });
 
-  it('offers no way to change a §9 answer, because there is no address left', async () => {
+  it('returns to Socials without looping back to itself', async () => {
     stubStage3();
     renderAt(at('last-look'));
-    await screen.findByRole('heading', { name: /last look/i });
-
-    // §9's route is behind the draft token and §10's claim invalidated it.
-    // Not a disabled button — no button at all, which is what the reference's
-    // own clickable card becomes when there is nowhere for it to go.
-    for (const entry of FOUNDER_ANSWER_SEQUENCE.filter((e) => e.owner === 'vetting')) {
-      const label = founderAnswerLabel(entry);
-      expect(screen.queryByRole('button', { name: new RegExp(`^${label}`, 'i') })).toBeNull();
-    }
-    expect(screen.getAllByText(/submitted with your answers/i).length).toBe(3);
-  });
-
-  it('returns here when an answer is opened from here, and says so', async () => {
-    const user = userEvent.setup();
-    stubStage3();
-    renderAt(at('last-look'));
-    await screen.findByRole('heading', { name: /last look/i });
-
-
-    const brandLabel = founderAnswerLabel(
-      FOUNDER_ANSWER_SEQUENCE.find((entry) => entry.key === 'branding')!,
-    );
-    // The reference's card is a title and a tag, and that pair is its name.
-    await user.click(screen.getByRole('button', { name: new RegExp(`^${brandLabel}`, 'i') }));
-    await screen.findByRole('heading', { name: /more about your brand/i });
-
-    // Branding is one two-screen answer. The first screen keeps the supplied
-    // Back destination; Next carries the review return through the colour step.
-    expect(screen.getByRole('button', { name: 'Back to Your visuals' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Next — choose your brand colours' }));
-    await waitFor(() =>
-      expect(document.querySelector('[data-flow-page="color"]')).not.toBeNull(),
-    );
-    await user.click(screen.getByRole('button', { name: 'Next — back to Last look' }));
-    await screen.findByRole('heading', { name: /last look/i });
-  });
-
-  it('carries the return through a reload of the edited page', async () => {
-    stubStage3();
-    renderAt(`${at('branding')}?from=review`);
-    await screen.findByRole('heading', { level: 1 });
-    expect(screen.getByRole('button', { name: 'Back to Your visuals' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Next — choose your brand colours' })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to Your socials' }));
+    await screen.findByRole('heading', { name: 'Links to your socials?' });
   });
 });
 
@@ -2177,8 +2548,8 @@ function paidListing(overrides: Record<string, unknown> = {}) {
  * that used to read the page directly open the sheet first.
  */
 async function openPaySheet() {
-  await screen.findByRole('heading', { name: /please pay/i });
-  await userEvent.click(screen.getByRole('button', { name: /^pay & start/i }));
+  await screen.findByRole('heading', { name: /Last look[.]/i });
+  await userEvent.click(screen.getByRole('button', { name: /^Checkout$/i }));
   await screen.findByRole('dialog');
 }
 
@@ -2193,98 +2564,26 @@ function stubMoney(payouts: Record<string, unknown> = {}, listing: Record<string
   stubWorkspace();
 }
 
-describe('how you get paid (25)', () => {
-  it('names what Stripe will ask for, and collects none of it', async () => {
-    stubMoney();
-    renderAt(at('payouts'));
-    await screen.findByRole('heading', { name: /setup how you get paid/i });
-
-    for (const item of STRIPE_PREPARE_ITEMS) {
-      expect(screen.getByText(item.label)).toBeInTheDocument();
-    }
-    // §11 forbids reproducing provider-controlled fields; §5.3 says Proovd
-    // stores statuses and IDs and never full bank details; §13 forbids storing
-    // identity documents. The absence IS the enforcement, so it is asserted as
-    // an absence rather than by checking what a field is named.
-    const page = document.querySelector('.ff') as HTMLElement;
-    expect(page.querySelectorAll('input')).toHaveLength(0);
-    expect(page.querySelectorAll('select')).toHaveLength(0);
-    expect(page.querySelectorAll('textarea')).toHaveLength(0);
-  });
-
-  it('opens Stripe rather than a form of our own', async () => {
-    const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign });
-    stubMoney();
-    renderAt(at('payouts'));
-    await screen.findByRole('heading', { name: /setup how you get paid/i });
-
-    await userEvent.click(screen.getByRole('button', { name: /take me to stripe/i }));
-    await waitFor(() =>
-      expect(requests.some((r) => r.url.endsWith('/api/founder/payouts/link') && r.method === 'POST')).toBe(true),
-    );
-    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://connect.stripe.example/x'));
-  });
-
-  it('keeps the supplied Continue label while naming its campaign-review destination', async () => {
-    stubMoney({ state: 'complete', listingFeeEligible: true });
+describe('retired payout and review screens', () => {
+  it.each([
+    ['payouts', 'not_started'],
+    ['payouts', 'complete'],
+    ['payouts', 'under_review'],
+    ['in-review', 'not_started'],
+  ])('redirects %s (%s) to the dashboard handoff without changing campaign state', async (path, state) => {
     stubStage5({ campaignStatus: 'pending_review' });
-    renderAt(at('payouts'));
-    await screen.findByRole('heading', { name: /all set to get paid/i });
+    stubMoney({ state });
+    const router = createMemoryRouter(appRoutes, {
+      initialEntries: [`/campaigns/${CAMPAIGN}/setup/${path}`],
+    });
+    render(<RouterProvider router={router} />);
 
-    const forward = screen.getByRole('button', { name: /continue to campaign review/i });
-    expect(forward).toBeInTheDocument();
-    expect(forward.textContent?.trim()).toBe('Continue');
-
-    await userEvent.click(forward);
-    await screen.findByRole('heading', { name: /where your campaign stands/i });
-  });
-
-  it('offers a restricted account a support path and no way to PAY', async () => {
-    stubMoney({ state: 'restricted', canResume: false, disabledReason: 'rejected.fraud' });
-    renderAt(at('payouts'));
-    await screen.findByText(/Stripe cannot continue with this account/i);
-
-    // §13: "no misleading ability to pay the listing fee", and no retry either —
-    // looping somebody through onboarding that will fail again is §1.4's
-    // failure with a spinner on it.
-    //
-    // DELIBERATELY NARROWED (2026-08-21): this walked every button and refused
-    // the whole vocabulary, which also refused a control that merely LEAVES.
-    // The skip added this day is small, tertiary, sits under the row, and names
-    // no payment — the §13 property is that nothing here offers to pay or to
-    // retry onboarding, not that the page is a dead end. `Skip for now` is
-    // exempted by name so a `Pay now` or a `Resume with Stripe` added later
-    // still fails.
-    for (const control of screen.getAllByRole('button')) {
-      const label = (control.textContent ?? '').trim().toLowerCase();
-      if (label === 'skip for now') continue;
-      expect(label).not.toMatch(/pay|listing fee|stripe|finish|resume|try again/);
-    }
-    expect(screen.queryByRole('link', { name: /listing fee/i })).not.toBeInTheDocument();
-    // The raw provider reason never reaches the Founder (§25.6, §33.9.11).
-    expect(document.body.textContent).not.toContain('rejected.fraud');
-  });
-
-  it('offers no payment or forward action while Stripe is still reviewing', async () => {
-    // `listingFeeEligible` is true only for a COMPLETE account, so the fee page
-    // refuses for this one too — what §1.4 forbids is a control that IMPLIES
-    // the payment will go through, and screen 20's refusal is a named state
-    // with the way back on it rather than a dead end.
-    //
-    // DELIBERATELY INVERTED (2026-08-21): the second half asserted no forward
-    // control existed at all. What it protected survives as the stronger half —
-    // no visible label anywhere on the page names the listing fee, so nothing
-    // here reads as an offer to pay.
-    stubMoney({ state: 'under_review', pendingVerification: ['individual.verification.document'] });
-    renderAt(at('payouts'));
-    await screen.findByText(/Stripe is checking your details/i);
-
-    for (const control of screen.getAllByRole('button')) {
-      expect((control.textContent ?? '').toLowerCase()).not.toContain('listing fee');
-    }
-
-    expect(screen.queryByRole('button', { name: /skip|continue|pay|listing fee/i })).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /You.re about to choose from your 6 affiliates!/ })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(at('live'));
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(document.body.textContent).not.toMatch(/how you get paid|all set to get paid|campaign in review|where your campaign stands/i);
+    expect(requests.some(request => /payouts|roster/.test(request.url))).toBe(false);
+    expect(requests.every(request => request.method === 'GET')).toBe(true);
   });
 });
 
@@ -2311,12 +2610,12 @@ describe('the listing fee (20)', () => {
         : undefined,
     );
     renderAt(at('fee'));
-    await screen.findByRole('heading', { name: /please pay/i });
+    await screen.findByRole('heading', { name: /Last look[.]/i });
 
     // UPDATED 2026-08-21 for the 1:1 rebuild: the hero is the reference's own
     // `${{ feeNow }}` — a literal `$` and the server's amount — so what is
     // asserted is the same fact in the shape the screen now renders it.
-    const hero = document.querySelector('.ff-fee__amount') as HTMLElement;
+    const hero = document.querySelector('.ff-fee-summary__total b, .ff-fee__amount') as HTMLElement;
     expect(hero.textContent).toBe('$29');
     expect(document.body.textContent).not.toContain('25.00');
   });
@@ -2351,13 +2650,13 @@ describe('the listing fee (20)', () => {
         : undefined,
     );
     renderAt(at('fee'));
-    await screen.findByRole('heading', { name: /please pay/i });
+    await screen.findByRole('heading', { name: /Last look[.]/i });
 
-    expect(screen.getByText(payoutSavedLine('$0'))).toBeInTheDocument();
+    expect(screen.getByText('−$0')).toBeInTheDocument();
     // `payCanLower` is the server's `remainingDiscountCents`, not
     // `subtotal − floor`: the reference's subtraction is its own cap and floor
     // coinciding rather than the rule.
-    expect(screen.getByText(payoutDiscountLine('$8'))).toBeInTheDocument();
+    expect(screen.getByText('$8 away from the lowest fee')).toBeInTheDocument();
   });
 
   it('shows the base line and each earned saving on its own labeled line (§13)', async () => {
@@ -2398,7 +2697,7 @@ describe('the listing fee (20)', () => {
 
     expect(screen.queryByRole('button', { name: /agree and pay/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /work out my total/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /finish setting up payouts/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /get help with payout setup/i })).toBeInTheDocument();
   });
 
   it('offers a restricted account no payment control at all (§13)', async () => {
@@ -2474,7 +2773,7 @@ describe('the listing fee (20)', () => {
     // the deadline itself is on the screen in the chrome.
     await screen.findByRole('heading', { name: /paid\. now build it/i });
 
-    const total = document.querySelector('.ff-fee__amount') as HTMLElement;
+    const total = document.querySelector('.ff-fee-summary__total b, .ff-fee__amount') as HTMLElement;
     expect(total.textContent).toBe('$35.72');
     expect(document.body.textContent).toMatch(/whole amount back/i);
 
@@ -2492,7 +2791,7 @@ describe('the listing fee (20)', () => {
   it('says nothing was charged when Stripe sends somebody back (§30)', async () => {
     stubMoney({ state: 'complete', listingFeeEligible: true });
     renderAt(`${at('fee')}?listing=canceled`);
-    await screen.findByRole('heading', { name: /please pay/i });
+    await screen.findByRole('heading', { name: /Last look[.]/i });
 
     expect(screen.getByText(LISTING_FEE_CHECKOUT_CANCELED)).toBeInTheDocument();
   });
@@ -2507,42 +2806,15 @@ describe('what Session E moved', () => {
     renderAt(`/campaigns/${CAMPAIGN}/workspace`);
     // The fee page rendered, which is the whole claim — the memory router the
     // suite drives never touches `window.location`.
-    await screen.findByRole('heading', { name: /please pay/i });
-    expect(screen.getByText(payoutSavedLine('$2'))).toBeInTheDocument();
+    await screen.findByRole('heading', { name: /Last look[.]/i });
+    expect(screen.getByText('−$2')).toBeInTheDocument();
   });
 
-  it('sends Last look’s All good to the Founder details handoff', async () => {
+  it('continues from the replacement review screen to creator matching', async () => {
     stubStage3();
     renderAt(at('last-look'));
-    await screen.findByRole('heading', { name: /last look/i });
-
-    await userEvent.click(screen.getByRole('button', { name: 'All good' }));
-    await waitFor(() =>
-      expect(document.querySelector('[data-flow-page="details"]')).not.toBeNull(),
-    );
-  });
-
-  it('carries §12’s high-effort note onto Last look, neutrally', async () => {
-    stubStage3({
-      highEffort: {
-        visualsCompleted: true,
-        brandingCompleted: false,
-        interviewScheduledOrConfirmed: false,
-        highEffort: false,
-        calculatedAt: '2026-08-18T10:00:00.000Z',
-      },
-    });
-    renderAt(at('last-look'));
-    await screen.findByRole('heading', { name: /last look/i });
-
-    // §12: "Present the criteria neutrally, not as a quality judgment."
-    // The supplied Last look composition omits the internal high-effort
-    // calculation entirely, so no verdict or implementation vocabulary leaks.
-    const body = document.body.textContent ?? '';
-    expect(body.toLowerCase()).not.toContain('high effort');
-    expect(body.toLowerCase()).not.toContain('low effort');
-    expect(body.toLowerCase()).not.toContain('poor');
-    expect(body.toLowerCase()).not.toContain('judgement');
+    await userEvent.click(await screen.findByRole('button', { name: 'Match me with creators' }));
+    await screen.findByRole('heading', { name: '4 Affiliates' });
   });
 
   it('prefills the onboarding username and lets the Founder correct it', async () => {
@@ -2574,6 +2846,16 @@ describe('what Session E moved', () => {
 
     expect(await screen.findByRole('heading', { name: '4 Affiliates' })).toBeInTheDocument();
     expect(screen.getByText('4 Community owners')).toBeInTheDocument();
+  });
+
+  it('goes back from Match with Enter without advancing to payment', async () => {
+    stubStage3();
+    renderAt(at('match'));
+    const back = await screen.findByRole('button', { name: 'Back to Your details' });
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(await screen.findByLabelText('Username:')).toBeInTheDocument();
+    expect(requests.some((request) => request.url.endsWith('/fixed-payment-openness'))).toBe(false);
   });
 
   it('stacks different affiliate types without a middle-dot separator', async () => {
@@ -2738,6 +3020,7 @@ function stubBuild(initial: Record<string, unknown> = {}, options: BuildStubOpti
       sku: String(body['sku'] ?? ''),
       title: String(body['title'] ?? ''),
       priceCents: String(body['priceCents'] ?? ''),
+      afterLaunchPriceCents: body['afterLaunchPriceCents'] ?? null,
       contents: String(body['contents'] ?? ''),
       fulfillmentCommitment: String(body['fulfillmentCommitment'] ?? ''),
       delivery: String(body['delivery'] ?? ''),
@@ -2812,7 +3095,22 @@ function stubStage5(
     }
     return undefined;
   });
-  stubBuild(build, buildOptions);
+  const readBuild = stubBuild(build, buildOptions);
+  handlers.push((url) => /\/dashboard$/.test(url) ? {
+    status: 200,
+    body: { dashboard: {
+      campaignId: CAMPAIGN,
+      status: readBuild().campaignStatus,
+      type: 'pre_build',
+      campaignLiveAt: null,
+      campaignCloseAt: null,
+      listingPaidAt: '2026-08-23T12:00:00.000Z',
+      highEffort: false,
+      title: 'Test campaign',
+      founderName: 'Rowan',
+      founderEmail: 'rowan@example.com',
+    } },
+  } : undefined);
   handlers.push((url) =>
     /\/roster$/.test(url)
       ? {
@@ -2838,6 +3136,7 @@ function stubStage5(
         }
       : undefined,
   );
+  return readBuild;
 }
 
 describe('how Creators are paid (18)', () => {
@@ -2869,7 +3168,7 @@ describe('how Creators are paid (18)', () => {
     );
     const sent = requests.find((r) => r.url.includes('fixed-payment-openness') && r.method === 'PUT');
     expect(sent!.body).toEqual({ stance: 'not_open' });
-    await screen.findByRole('heading', { name: /please pay/i });
+    await screen.findByRole('heading', { name: /Last look[.]/i });
   });
 
   it('holds a campaign at Application Review when the Admin requirement is on', async () => {
@@ -2880,8 +3179,8 @@ describe('how Creators are paid (18)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Select' }));
 
     expect(await screen.findByRole('heading', { name: 'Application in review' })).toBeInTheDocument();
-    expect(screen.getByText(/reviewing the information/i)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: /please pay/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/reviewing your Idea/i)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Last look[.]/i })).not.toBeInTheDocument();
   });
 
   it('does not show Creator payment again after Application Review has started', async () => {
@@ -2941,7 +3240,7 @@ describe('how Creators are paid (18)', () => {
     );
     renderAt(at('creator-payment'));
 
-    expect(await screen.findByRole('heading', { name: /please pay/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Last look[.]/i })).toBeInTheDocument();
     expect(
       screen.queryByRole('heading', { name: 'Open to an optional fixed Creator payment' }),
     ).not.toBeInTheDocument();
@@ -2977,14 +3276,14 @@ describe('how Creators are paid (18)', () => {
       await screen.findByRole('heading', { name: 'Your application is approved' }),
     ).toBeInTheDocument();
     expect(document.querySelector('.ff-application-review')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Continue to listing fee' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Jump In' })).toBeInTheDocument();
   });
 
   it('gives an Idea campaign the reference explainer and continuation instead of the picker', async () => {
     stubStage5({}, { applicable: false, campaignType: 'pre_build' });
     stubMoney({ state: 'complete', listingFeeEligible: true });
     renderAt(at('creator-payment'));
-    await screen.findByRole('heading', { name: /creators earn an agreed share.*of captured pre-orders/i });
+    await screen.findByRole('heading', { name: /Creators and proovd make a cut on each sale driven to your campaign/i });
 
     expect(screen.queryByText('Choose your creator payment structure')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'I understand' })).toBeInTheDocument();
@@ -3037,7 +3336,7 @@ describe('the build steps (23–26)', () => {
       build: { ...BUILD_FIELDS, brandVoice: 'Fun' },
     });
     renderAt(at('voice'));
-    await screen.findByRole('heading', { name: /where your campaign stands/i });
+    await screen.findByRole('heading', { name: /You.re in!/ });
 
     expect(document.querySelector('[data-flow-page="voice"]')).toBeNull();
     expect(
@@ -3052,7 +3351,7 @@ describe('the build steps (23–26)', () => {
       build: { ...BUILD_FIELDS, brandVoice: 'Fun' },
     });
     renderAt(at('voice'));
-    await screen.findByRole('heading', { name: /where your campaign stands/i });
+    await screen.findByRole('heading', { name: /You.re in!/ });
 
     expect(
       requests.some((request) => request.method === 'PATCH' && /\/build$/.test(request.url)),
@@ -3070,6 +3369,13 @@ describe('the build steps (23–26)', () => {
     const input = screen.getByLabelText(/order goal in us dollars/i);
     expect(input).toBeInTheDocument();
 
+    await userEvent.type(input, '12');
+    expect(input).toHaveValue('12');
+    await userEvent.type(input, '{ArrowLeft}3');
+    expect(input).toHaveValue('132');
+    await userEvent.tab();
+    expect(input).toHaveValue('$132');
+    await userEvent.clear(input);
     await userEvent.type(input, '499');
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Minimum $500');
@@ -3110,16 +3416,25 @@ describe('the build steps (23–26)', () => {
   // stacked card list. What the test was protecting is unchanged and is what it
   // still asserts: the preview renders what is typed, from the same values.
   // The reference's own placeholder is what stands there before anything is.
-  it('previews an FAQ as it is typed, over the reference placeholder', async () => {
+  it('previews the authored FAQ and keeps it when returning to editing', async () => {
     stubStage5();
     renderAt(at('faqs'));
-    await screen.findByRole('heading', { name: /add your faq/i });
-
-    const preview = document.querySelector('.ff-faq__card') as HTMLElement;
-    expect(within(preview).getByText('You’ll see FAQ 1 here')).toBeInTheDocument();
-
+    await screen.findByRole('heading', { name: 'Edit your FAQs.' });
     await userEvent.type(screen.getByLabelText(/FAQ 1 Title/i), 'When will I get it?');
-    expect(within(preview).getByText('When will I get it?')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/FAQ 1 Body/i), 'March 2027.');
+    await userEvent.click(screen.getByRole('switch', { name: 'Preview Live' }));
+    const preview = screen.getByRole('region', { name: 'FAQ live preview' });
+    expect(within(preview).getByRole('heading', { name: 'A few things worth knowing.' })).toBeVisible();
+    expect(within(preview).getByText('When will I get it?')).toBeVisible();
+    expect(within(preview).getByText('March 2027.')).not.toBeVisible();
+    const question = within(preview).getByText('When will I get it?');
+    await userEvent.click(question);
+    expect(within(preview).getByText('March 2027.')).toBeVisible();
+    await userEvent.click(question);
+    expect(within(preview).getByText('March 2027.')).not.toBeVisible();
+    expect(screen.queryByLabelText(/FAQ 1 Title/i)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('switch', { name: 'Preview Live' }));
+    expect(screen.getByLabelText(/FAQ 1 Title/i)).toHaveValue('When will I get it?');
   });
 
   it('waits for an in-flight FAQ save and restores it after returning to the page', async () => {
@@ -3128,9 +3443,11 @@ describe('the build steps (23–26)', () => {
       releaseSave = resolve;
     });
     stubStage5({}, {}, false, { beforeFaqSave: () => saveGate });
+    stubMoney();
     const user = userEvent.setup();
-    renderAt(at('faqs'));
-    await screen.findByRole('heading', { name: /add your faq/i });
+    const router = createMemoryRouter(appRoutes, { initialEntries: [at('faqs')] });
+    render(<RouterProvider router={router} />);
+    await screen.findByRole('heading', { name: 'Edit your FAQs.' });
 
     await user.type(screen.getByLabelText(/FAQ 1 Title/i), 'When will I get it?');
     await user.type(screen.getByLabelText(/FAQ 1 Body/i), 'March 2027.');
@@ -3138,33 +3455,125 @@ describe('the build steps (23–26)', () => {
       expect(requests.some((request) => request.url.endsWith('/build/faqs'))).toBe(true),
     );
 
-    await user.click(screen.getByRole('button', { name: /next.*backer rewards/i }));
-    expect(screen.getByRole('heading', { name: /add your faq/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: 'Edit your FAQs.' })).toBeInTheDocument();
 
     releaseSave();
-    await screen.findByRole('heading', { name: /backer rewards/i });
-    await user.click(screen.getByRole('button', { name: /back to your faqs/i }));
+    await screen.findByRole('heading', { name: 'Backers need a community' });
+    await act(async () => { await router.navigate(-1); });
 
     expect(await screen.findByLabelText(/FAQ 1 Title/i)).toHaveValue('When will I get it?');
     expect(screen.getByLabelText(/FAQ 1 Body/i)).toHaveValue('March 2027.');
   });
 
-  it('converts a typed price to integer cents exactly once', async () => {
+  it('opens and closes community links, validates them, and restores a saved link', async () => {
+    stubStage5();
+    const page = renderAt(at('community'));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Discord' }));
+    await user.click(screen.getByRole('button', { name: 'Save community link' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Paste a link first.');
+    expect(requests.filter(request => request.method === 'PATCH')).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Change community' }));
+    expect(screen.queryByLabelText('Community link for Discord')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'YouTube' }));
+    await user.click(screen.getByRole('button', { name: 'Close community link' }));
+    await user.click(screen.getByRole('button', { name: 'Discord' }));
+    await user.type(screen.getByLabelText('Community link for Discord'), 'discord.gg/proovd');
+    await user.click(screen.getByRole('button', { name: 'Save community link' }));
+    await screen.findByRole('button', { name: 'Continue' }, { timeout: 2500 });
+    expect(requests).toContainEqual(expect.objectContaining({ method: 'PATCH', body: { communityUrl: 'https://discord.gg/proovd' } }));
+    expect(screen.getByRole('button', { name: 'Discord, saved' })).toBeVisible();
+    page.unmount();
+    renderAt(at('community'));
+    await user.click(await screen.findByRole('button', { name: 'Discord, saved' }));
+    expect(screen.getByLabelText('Community link for Discord')).toHaveValue('https://discord.gg/proovd');
+  });
+
+  it('keeps an unsaved community link editable when the save fails', async () => {
+    stubStage5();
+    handlers.unshift((url, init) => /\/build$/.test(url) && init?.method === 'PATCH' ? { status: 503, body: { title: 'Unavailable' } } : undefined);
+    renderAt(at('community'));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Reddit' }));
+    await user.type(screen.getByLabelText('Community link for Reddit'), 'https://reddit.com/r/proovd');
+    await user.click(screen.getByRole('button', { name: 'Save community link' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('We couldn’t save your link. Please try again.');
+    expect(screen.getByLabelText('Community link for Reddit')).toHaveValue('https://reddit.com/r/proovd');
+    expect(screen.getByRole('button', { name: 'Save community link' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
+  });
+
+  it.each([null, 'https://discord.gg/proovd'])('continues from community (%s) to the dashboard handoff and back without a write', async (communityUrl) => {
+    stubStage5({ build: { ...BUILD_FIELDS, communityUrl } });
+    renderAt(at('community'));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: communityUrl ? 'Continue' : 'Skip' }));
+    expect(await screen.findByRole('heading', { name: /You.re about to choose from your 6 affiliates!/ })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: /back to your backer community/i }));
+    expect(await screen.findByRole('heading', { name: 'Backers need a community' })).toBeVisible();
+    expect(requests.every(request => request.method === 'GET')).toBe(true);
+  });
+
+  it('saves both plan prices in cents and continues without a delivery date', async () => {
     stubStage5();
     renderAt(at('rewards'));
-    await screen.findByRole('heading', { name: /backer rewards/i });
+    await userEvent.click(await screen.findByRole('button', { name: 'Close guide recommendation' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.type(screen.getByLabelText('Plan name'), 'Founding Edition');
+    await userEvent.type(screen.getByLabelText('Plan price'), '120.5');
+    await userEvent.type(screen.getByLabelText('After launch price'), '250.75');
+    await userEvent.type(screen.getByLabelText('Feature 1'), 'One lamp.');
+    await userEvent.type(screen.getByLabelText('Plan description'), 'For early supporters.');
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(requests.some((r) => r.url.endsWith('/build/rewards'))).toBe(true));
+    const sent = requests.find((r) => r.url.endsWith('/build/rewards'))!;
+    expect(sent.body).toMatchObject({priceCents:'12050',afterLaunchPriceCents:'25075',delivery:''});
+    expect(screen.queryByLabelText('Plan delivery')).not.toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Edit your FAQs.' });
+  });
 
-    await userEvent.type(screen.getByLabelText('Reward title'), 'Founding Edition');
-    await userEvent.type(screen.getByLabelText('Reward price'), '120.5');
-    await userEvent.type(screen.getByLabelText('Reward description'), 'One lamp.');
-    await userEvent.type(screen.getByLabelText('Delivered by'), '0327');
-    await userEvent.click(screen.getByRole('button', { name: /1\/3 add rewards/i }));
+  it('adds suggested FAQ questions, saves separate rows and removes a saved row', async () => {
+    const state = stubStage5();
+    handlers.push((url, init) => /\/build\/faqs\/faq-1$/.test(url) && init?.method === 'DELETE'
+      ? { status: 200, body: { removed: true } } : undefined);
+    renderAt(at('faqs'));
+    await screen.findByRole('heading', { name: 'Edit your FAQs.' });
+    await userEvent.click(screen.getByRole('button', { name: 'When will I get access?' }));
+    expect(screen.getByLabelText('FAQ 1 Title')).toHaveValue('When will I get access?');
+    expect(screen.getByLabelText('FAQ 1 Body')).toHaveFocus();
+    fireEvent.change(screen.getByLabelText('FAQ 1 Body'), { target: { value: 'When the campaign ships.' } });
+    await userEvent.click(screen.getByRole('button', { name: 'What if the funding goal isn’t reached?' }));
+    fireEvent.change(screen.getByLabelText('FAQ 2 Body'), { target: { value: 'Your reservation is refunded.' } });
+    await waitFor(() => expect(state()['faqs']).toHaveLength(2), { timeout: 2500 });
+    expect(state()['faqs']).toEqual(expect.arrayContaining([
+      expect.objectContaining({ question: 'When will I get access?', answer: 'When the campaign ships.' }),
+      expect.objectContaining({ question: 'What if the funding goal isn’t reached?', answer: 'Your reservation is refunded.' }),
+    ]));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete FAQ 1' }));
+    await waitFor(() => expect(screen.queryByLabelText('FAQ 2 Title')).not.toBeInTheDocument());
+    expect(screen.getByLabelText('FAQ 1 Title')).toHaveValue('What if the funding goal isn’t reached?');
+    expect(requests.some(request => request.method === 'DELETE' && request.url.endsWith('/build/faqs/faq-1'))).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Add a question' }));
+    expect(screen.getByLabelText('FAQ 2 Title')).toHaveValue('');
+    expect(screen.getByLabelText('FAQ 2 Title')).toHaveFocus();
+  });
 
-    await waitFor(() =>
-      expect(requests.some((r) => r.url.includes('/build/rewards'))).toBe(true),
-    );
-    const sent = requests.find((r) => r.url.includes('/build/rewards'))!;
-    expect((sent.body as Record<string, unknown>)['priceCents']).toBe('12050');
+  it('keeps an FAQ editable if deleting it fails and blocks incomplete navigation', async () => {
+    stubStage5();
+    handlers.push((url, init) => /\/build\/faqs\/faq-1$/.test(url) && init?.method === 'DELETE'
+      ? { status: 500, body: { error: 'delete_failed' } } : undefined);
+    renderAt(at('faqs'));
+    await screen.findByRole('heading', { name: 'Edit your FAQs.' });
+    fireEvent.change(screen.getByLabelText('FAQ 1 Title'), { target: { value: 'When?' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Add a question and answer');
+    expect(screen.getByLabelText('FAQ 1 Body')).toHaveFocus();
+    fireEvent.change(screen.getByLabelText('FAQ 1 Body'), { target: { value: 'Soon.' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Delete FAQ 1' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('couldn’t remove');
+    expect(screen.getByLabelText('FAQ 1 Title')).toHaveValue('When?');
+    expect(screen.getByLabelText('FAQ 1 Body')).toHaveValue('Soon.');
   });
 
   it('waits for a reward save and restores the reward after returning to the page', async () => {
@@ -3214,67 +3623,30 @@ describe('the build steps (23–26)', () => {
     expect(document.body.textContent).not.toMatch(/your campaign is (built|ready|complete)/i);
   });
 
-  it('continues into the flow rather than ending at the campaign build', async () => {
-    // The last step's only forward control used to leave the flow for
-    // `/campaigns/:id/build`, and nothing in the product navigated into
-    // `in-review` — so it was an unreachable island and no Founder ever arrived
-    // at the dashboard handoff.
-    // The reference's own chain is build → `campreview` → `live`.
-    const user = userEvent.setup();
-    stubStage5();
-    stubMoney();
-    renderAt(at('rewards'));
-    await screen.findByRole('heading', { name: /backer rewards/i });
-
-    for (let index = 1; index <= 3; index += 1) {
-      await user.type(screen.getByLabelText('Reward title'), `Reward ${index}`);
-      await user.type(screen.getByLabelText('Reward description'), `Description ${index}`);
-      await user.type(screen.getByLabelText('Reward price'), `${20 + index}`);
-      await user.type(screen.getByLabelText('Delivered by'), '0327');
-      await user.click(screen.getByRole('button', { name: new RegExp(`${index}\\/3 add rewards`, 'i') }));
-    }
-    await screen.findByRole('heading', { name: /setup how you get paid/i });
-  });
-});
-
-describe('the two waiting states (19, 26)', () => {
-  it('says where the campaign stands, and never advances on its own', async () => {
-    stubStage5({ campaignStatus: 'pending_review' });
-    renderAt(at('in-review'));
-    await screen.findByRole('heading', { name: /where your campaign stands/i });
-
-    expect(screen.getByText(/with our review team/i)).toBeInTheDocument();
-    expect(screen.getByText(NOTHING_HERE_IS_A_TIMER)).toBeInTheDocument();
-    expect(screen.queryByText(/demo walkthrough/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /continue to launch/i })).not.toBeInTheDocument();
-
-    // The reference auto-advances after five seconds. Nothing here does.
-    const before = document.body.textContent;
-    await new Promise((r) => setTimeout(r, 120));
-    expect(document.body.textContent).toBe(before);
-  });
-
-  it('renders the roster as recorded states, not as an animation', async () => {
-    stubStage5({ campaignStatus: 'approved' });
-    renderAt(at('in-review'));
-    await screen.findByRole('heading', { name: /where your campaign stands/i });
-
-    expect(screen.getByText(ROSTER_CHIPS_ARE_RECORDED)).toBeInTheDocument();
-    expect(screen.getByText('@nolan')).toBeInTheDocument();
-    expect(screen.getByText('Accepted')).toBeInTheDocument();
-    // A Creator nobody has heard from is shown waiting, with §14.5's own word —
-    // never flipped to accepted on a timer.
-    expect(screen.getByText('Reviewing')).toBeInTheDocument();
-  });
 
 });
 
 describe('the founder dashboard handoff', () => {
-  it('shows the approval handoff before password setup', async () => {
-    stubStage5({ campaignStatus: 'live' });
+  it('shows the supplied affiliate parade, then creator matches, then the connected dashboard', async () => {
+    stubStage5();
+    handlers.unshift((url) => url.endsWith('/roster') ? { status: 200, body: { roster: { creators: [{
+      associationId: 'creator-1', handle: '@creator-one', audienceMetric: '96K', bio: 'Creator profile.',
+      lockedTerms: { totalPercent: 10, fixedPaymentCents: null }, openProposal: null,
+    }] } } } : undefined);
     renderAt(`/campaigns/${CAMPAIGN}/setup/live`);
 
-    expect(await screen.findByRole('heading', { name: 'You’re in!' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /You.re about to choose from your 6 affiliates!/ })).toBeInTheDocument();
+    const images = document.querySelectorAll<HTMLImageElement>('.affiliates-parade__img img');
+    expect(Array.from(images, image => image.getAttribute('src'))).toEqual(
+      Array.from({ length: 6 }, (_, index) => `/assets/affiliates-parade/affiliate-${index + 1}.webp`),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Take me to matches' }));
+    expect(await screen.findByRole('heading', { name: '@creator-one' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Finalize' }));
+    const frame = await screen.findByTitle<HTMLIFrameElement>('Founder dashboard');
+    expect(new URL(frame.src).pathname).toBe('/founder-dashboard-final.html');
+    expect(new URL(frame.src).searchParams.get('campaign')).toBe(CAMPAIGN);
+    expect(requests.every(request => request.method === 'GET')).toBe(true);
   });
 
   it('redirects the password URL to the connected dashboard intro', async () => {

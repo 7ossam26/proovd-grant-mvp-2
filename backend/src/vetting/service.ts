@@ -1,51 +1,7 @@
 /**
- * Pre-account vetting — Spec §9, §23.1.
- *
- * ── The 2026-08-10 deviation was WITHDRAWN on 2026-08-18 ───────────────────
- * The Founder answers three questions behind a draft token — Problem, Solution,
- * and Positioning — and chooses their own campaign path, with every keystroke
- * saved. That is §9 as written, and it is a *reversion*: the 2026-08-10 change
- * that moved the path to Admin, dropped Competition and asked for an amount of
- * views instead has been withdrawn by the same kind of product direction that
- * introduced it. `shared/src/vetting/steps.ts` states all four reversions.
- *
- * Admin's `setCampaignPath` STAYS. It is how a path is set from discovery, and
- * the Founder's screen arrives pre-selected from it; the Founder's own answer
- * supersedes, and the 0052 history trigger records each with the supplier that
- * actually wrote it rather than assuming Proovd did. Submission still locks the
- * type permanently and moves the campaign to `vetting_submitted`, exactly as
- * §9's lock requires — nothing about the 0007 trigger changed in either
- * direction.
- *
- * `views_range` is retired from COLLECTION only: no step, no save key, no
- * surface asks it. The column, its CHECK, its history and every stored answer
- * survive, because a record is not made wrong by a later product decision.
- *
- * ── Nothing here takes a campaign id or a draft id from a caller ────────────
- * Every entry point takes the draft id the *verified token* produced, exactly
- * as `routes/draft.ts` does. §33.1.1's "grants no other access" survives only
- * while that stays true, so the routes never accept an id and this module never
- * offers a lookup by one.
- *
- * ── A save writes only what it was given ────────────────────────────────────
- * §9: "A failed save never clears valid fields." The obvious implementation of
- * autosave — send the whole form, let the server replace the row — turns one
- * dropped field in one request into deleted work. So a save carries only the
- * keys the Founder actually touched, `undefined` means "not in this request",
- * and no code path below can write a NULL over text that already exists except
- * the retention sweep, which is supposed to.
- *
- * ── Competition, again ──────────────────────────────────────────────────────
- * There is no `prefill` parameter for it here, no column for it in the table,
- * and a CHECK constraint pinning its supplier. Three locks, because §9 states
- * the rule twice and §33.1.5 tests it: it is the one field that proves the
- * Founder did their own thinking.
- *
- * ── Submission is a conditional UPDATE, not a check-then-write ──────────────
- * The type lock and the lifecycle transition both land in WHERE clauses. Two
- * concurrent submissions therefore produce one lock and one transition, and the
- * loser gets a safe refusal rather than a second `campaign_status_history` row
- * claiming the campaign entered `vetting_submitted` twice.
+ * Founder vetting: new and unsubmitted campaigns use the Idea path automatically.
+ * Existing submitted campaign types remain immutable, including legacy Product
+ * campaigns. Answers retain autosave provenance and submission locks the record.
  */
 
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
@@ -75,15 +31,7 @@ export const VETTING_STEPS = VETTING_ANSWER_STEPS;
 
 export type VettingStep = (typeof VETTING_STEPS)[number];
 
-/**
- * Where a Founder can be, which is not the same list as what they answer.
- *
- * The campaign path is a screen with a stored answer (`selected_type`) and no
- * text, so it is a position but not an "answer step". Keeping the two lists
- * apart is what lets a Founder who stopped on the path screen resume there
- * instead of one screen past it — the failure the 2026-08-10 mapping produced
- * the moment the path screen came back.
- */
+/** Accept old saved positions; campaign_path is normalized to problem. */
 export const VETTING_RESUME_POSITIONS = ['campaign_path', ...VETTING_ANSWER_STEPS] as const;
 
 export type VettingResumePosition = (typeof VETTING_RESUME_POSITIONS)[number];
@@ -119,8 +67,7 @@ export interface VettingState {
   draftId: string;
   campaignId: string;
   /**
-   * The campaign path. Chosen by the Founder (§9 step 1), and pre-selected from
-   * Admin's discovery answer where one exists. Freely changeable until submit.
+   * Idea for every unsubmitted draft; historical submitted types are preserved.
    */
   selectedType: CampaignTypeValue | null;
   problem: string | null;
@@ -170,12 +117,11 @@ function present(value: string | null): boolean {
  * maps there too: §10's result follows the last answer, and resuming *at* a
  * result the server may not have would be resuming at a blank screen.
  *
- * `campaign_path` maps to itself now. Until 2026-08-18 it mapped to `problem`,
- * which was right while the Founder had no path screen and became wrong the
- * moment one came back: it resumed a Founder one screen past where they stopped.
+ * `campaign_path` now maps to `problem`, the first active answer screen.
  */
 function normaliseResumeStep(value: string | null): VettingResumePosition | null {
   if (value === null) return null;
+  if (value === 'campaign_path') return 'problem';
   if ((VETTING_RESUME_POSITIONS as readonly string[]).includes(value)) {
     return value as VettingResumePosition;
   }
@@ -263,8 +209,37 @@ export async function ensureVetting(
 
   await db
     .insert(campaignVetting)
-    .values({ draftId, campaignId: draft.campaignId, updatedBy: actor })
+    .values({
+      draftId,
+      campaignId: draft.campaignId,
+      selectedType: 'pre_build',
+      typeChosenAt: new Date(),
+      updatedBy: actor,
+    })
     .onConflictDoNothing({ target: campaignVetting.draftId });
+
+  // Normalize older drafts only while the campaign is still unsubmitted and
+  // unlocked. Guard in SQL so a concurrent submission cannot be overwritten.
+  await db
+    .update(campaignVetting)
+    .set({
+      selectedType: 'pre_build',
+      typeChosenAt: new Date(),
+      updatedBy: 'system:idea-campaign-default',
+    })
+    .where(and(
+      eq(campaignVetting.draftId, draftId),
+      isNull(campaignVetting.submittedAt),
+      isNull(campaignVetting.anonymisedAt),
+      sql`${campaignVetting.selectedType} is distinct from 'pre_build'`,
+      sql`exists (
+        select 1 from ${campaigns}
+        where ${campaigns.id} = ${campaignVetting.campaignId}
+          and ${campaigns.type} is null
+          and ${campaigns.typeLockedAt} is null
+          and ${campaigns.status} = 'invited_draft'
+      )`,
+    ));
 
   return readVetting(db, draftId);
 }
@@ -296,7 +271,7 @@ export interface SaveVettingInput {
   problem?: string | null;
   solution?: string | null;
   competition?: string | null;
-  /** §9 step 1, the Founder's own answer. Supersedes Admin's discovery value. */
+  /** Compatibility input: only the automatic Idea type is accepted. */
   selectedType?: CampaignTypeValue | null;
   resumeStep?: VettingResumePosition;
   actor: string;
@@ -342,25 +317,17 @@ export async function saveVetting(
     };
   }
 
-  if (input.selectedType !== undefined && input.selectedType !== null) {
-    if (!CAMPAIGN_TYPES.includes(input.selectedType)) {
-      return {
-        ok: false,
-        message: 'That is not one of the two campaign paths.',
-        next: 'Choose one of the options shown. Nothing was changed.',
-      };
-    }
+  if (input.selectedType !== undefined && input.selectedType !== 'pre_build') {
+    return {
+      ok: false,
+      message: 'All new campaigns are Idea Campaigns.',
+      next: 'Continue with your answers. The campaign type is assigned automatically.',
+    };
   }
 
   const now = new Date();
   const patch: Record<string, unknown> = { lastSavedAt: now, updatedBy: input.actor };
 
-  if (input.selectedType !== undefined) {
-    // §9 locks the type at SUBMISSION, not here. Until then this is a draft
-    // answer the Back button may revisit as often as the Founder likes.
-    patch['selectedType'] = input.selectedType;
-    patch['typeChosenAt'] = input.selectedType === null ? null : now;
-  }
   if (input.resumeStep !== undefined) {
     if (!(VETTING_RESUME_POSITIONS as readonly string[]).includes(input.resumeStep)) {
       return {
@@ -369,7 +336,7 @@ export async function saveVetting(
         next: 'Nothing was changed.',
       };
     }
-    patch['resumeStep'] = input.resumeStep;
+    patch['resumeStep'] = normaliseResumeStep(input.resumeStep);
   }
 
   applyProvenance(patch, 'problem', input.problem, current.problem, current.provenance.problem, now);
@@ -533,62 +500,21 @@ export type SetCampaignPathResult =
   | { ok: true; state: VettingState }
   | { ok: false; message: string };
 
-/**
- * Admin's half of the simplified flow: the campaign path is decided from
- * discovery, on the draft, before the Founder submits — the Founder no longer
- * chooses it. It stays freely changeable until submission, which is the moment
- * §9's permanent lock still happens (`submitVetting` writes `campaigns.type`
- * and the 0007 trigger keeps it immutable from then on).
- */
+/** Compatibility endpoint for callers that still explicitly set the Idea type. */
 export async function setCampaignPath(
   db: Database,
   draftId: string,
   input: { type: CampaignTypeValue | null; actor: string },
 ): Promise<SetCampaignPathResult> {
-  if (input.type !== null && !CAMPAIGN_TYPES.includes(input.type)) {
-    return { ok: false, message: 'That is not one of the two campaign paths.' };
-  }
-
   const current = await ensureVetting(db, draftId, input.actor);
   if (!current) return { ok: false, message: 'That draft is no longer available.' };
-  if (current.submittedAt) {
-    return {
-      ok: false,
-      message:
-        'This Founder has submitted their answers, so the campaign type is locked. A wrong type is archived and a new setup begins — it is never switched in place.',
-    };
+  if (current.submittedAt || current.typeLockedAt || current.lockedType) {
+    return { ok: false, message: 'The campaign type is locked after submission.' };
   }
-  if (current.selectedType === input.type) {
-    return { ok: true, state: current };
+  if (input.type !== 'pre_build') {
+    return { ok: false, message: 'All new campaigns are Idea Campaigns.' };
   }
-
-  const now = new Date();
-
-  await db.transaction(async (tx) => {
-    await tx
-      .update(campaignVetting)
-      .set({
-        selectedType: input.type,
-        typeChosenAt: input.type === null ? null : now,
-        updatedBy: input.actor,
-      })
-      .where(eq(campaignVetting.draftId, draftId));
-
-    await tx.insert(auditEvents).values({
-      actor: input.actor,
-      targetType: 'campaign_vetting',
-      targetId: draftId,
-      action: 'vetting.campaign_path_set',
-      internalReason:
-        'campaign path set by Admin from discovery (simplified flow); locks at Founder submission',
-      customerExplanation: null,
-      priorValue: { selectedType: current.selectedType },
-      newValue: { selectedType: input.type },
-    });
-  });
-
-  const state = await readVetting(db, draftId);
-  return state ? { ok: true, state } : { ok: false, message: 'That draft is no longer available.' };
+  return { ok: true, state: current };
 }
 
 /* ── Submission and the type lock (§9, §23.1, §33.1.7) ────────────────────── */
@@ -619,7 +545,7 @@ export async function submitVetting(
   draftId: string,
   actor: string,
 ): Promise<SubmitResult> {
-  const current = await readVetting(db, draftId);
+  const current = await ensureVetting(db, draftId, actor);
   if (!current) {
     return {
       ok: false,
@@ -646,20 +572,7 @@ export async function submitVetting(
     };
   }
 
-  // §9 step 1 is the Founder's again (2026-08-18), and submission is the moment
-  // it locks — so a submission cannot happen before it is answered. It is not
-  // in `completeness`, because it is a choice rather than something typed, so
-  // it is reported by name in `missing` and the message names the screen.
-  if (!current.selectedType) {
-    return {
-      ok: false,
-      message: 'You have not chosen a campaign path yet.',
-      next: 'Go back and pick whether you have an idea or a product. Everything you have written is saved.',
-      missing: ['campaign_path'],
-    };
-  }
-
-  const type = current.selectedType;
+  const type = 'pre_build';
   const now = new Date();
 
   const outcome = await db.transaction(async (tx) => {
@@ -964,11 +877,12 @@ export async function archiveAndRestartVetting(
 
     const newDraftId = newDraft[0]!.id;
 
-    // Empty. The Founder answers again, and Admin sets the campaign path
-    // again — which is the point: the previous choice produced the wrong lock.
+    // Fresh answers and the automatic Idea path; no old campaign data is copied.
     await tx.insert(campaignVetting).values({
       draftId: newDraftId,
       campaignId: newCampaignId,
+      selectedType: 'pre_build',
+      typeChosenAt: now,
       updatedBy: input.actor,
     });
 

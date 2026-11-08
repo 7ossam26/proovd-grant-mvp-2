@@ -107,7 +107,7 @@ export const FIXED_PAYMENT_PERCENT_SETTINGS = {
 
 export interface BuildFlowStep {
   /** The flow page id, and the register key. */
-  id: 'voice' | 'threshold' | 'faqs' | 'rewards';
+  id: 'voice' | 'threshold' | 'faqs' | 'rewards' | 'community';
   /** Which campaign models reach it. §14.4's threshold is Idea-only. */
   models: readonly ('idea' | 'product')[];
   /** The §14.4 ingredient it writes. */
@@ -129,8 +129,9 @@ export const BUILD_FLOW_STEPS: readonly BuildFlowStep[] = [
     models: ['idea', 'product'],
     writes: 'campaign_build.order_threshold | campaign_build.internal_target_cents',
   },
-  { id: 'faqs', models: ['idea', 'product'], writes: 'campaign_faqs' },
   { id: 'rewards', models: ['idea', 'product'], writes: 'campaign_reward_packages' },
+  { id: 'faqs', models: ['idea', 'product'], writes: 'campaign_faqs' },
+  { id: 'community', models: ['idea', 'product'], writes: 'campaign_build.community_url' },
 ];
 
 /** Which of the four this campaign walks. */

@@ -1,0 +1,51 @@
+.ff-goal { background:#fff; }
+.ff-goal__stage { width:2048px; height:1265px; }
+.ff-goal__column { top:376px; left:650px; width:748px; transform:none; }
+.ff-goal__note { font-size:40px; line-height:56px; letter-spacing:0; }
+.ff-goal__sub { margin-top:14px; font-size:20px; line-height:28px; }
+.ff-goal__panel,.ff-goal__panel[data-empty='true'] { width:748px; height:182px; margin-top:67px; border:0; border-radius:26px; background:#f1f3f2; }
+.ff-goal__panel:focus-within { outline:none; }
+.ff-goal__input { padding:28px 58px; font-size:88px; font-weight:700; }
+.ff-goal__placeholder { padding:16px 26px; }
+.ff-goal__example { font-size:24px; font-weight:700; }
+.ff-goal__example-value { position:absolute; left:58px; top:50px; margin:0; font-size:88px; font-weight:700; }
+.ff-goal__minimum { position:absolute; right:32px; bottom:16px; font-size:24px; font-weight:700; }
+.ff-goal__body { width:738px; margin:44px 0 0; font-size:26px; font-weight:300; line-height:1.4; letter-spacing:0; }
+.ff-goal__continue { width:748px; height:90px; margin-top:48px; border-radius:20px; font-size:34px; }
+.ff-goal__hint { margin-top:24px; font-size:24px; }
+.ff-goal__back { display:inline-flex; }
+.ff-goal__top { top:7.5vh; left:4.2vw; right:7.7vw; }
+.ff-goal__logo { width:142px; }
+.ff-goal__help { border:0; padding:0; min-height:0; background:none; text-decoration:underline; color:#41ed98; font:900 20px/1.4 'Satoshi',sans-serif; }
+.ff-goal__guide { position:absolute; left:1753px; top:837px; width:221px; padding:0; border:0; background:none; cursor:pointer; }
+.ff-goal__guide img { display:block; width:221px; height:319px; object-fit:fill; }
+.ff-goal__guide span { display:block; margin-top:20px; color:#a2afa8; font:400 18px/1.5 'Satoshi',sans-serif; }
+@media(max-width:600px) {
+ .ff-goal { overflow:auto; }
+ .ff-goal__stage { position:relative; inset:auto; width:100%; height:auto; min-height:100svh; transform:none!important; padding:160px 24px 40px; display:flex; flex-direction:column-reverse; }
+ .ff-goal__column { position:relative; inset:auto; width:100%; }
+ .ff-goal__note { font-size:28px; }
+ .ff-goal__panel,.ff-goal__panel[data-empty='true'] { width:100%; height:150px; margin-top:36px; }
+ .ff-goal__input,.ff-goal__example-value { font-size:56px; }
+ .ff-goal__body { width:100%; font-size:20px; margin-top:28px; }
+ .ff-goal__minimum { font-size:18px; }
+ .ff-goal__continue { width:100%; height:64px; font-size:26px; }
+ .ff-goal__guide { position:relative; inset:auto; width:130px; align-self:flex-end; margin-top:32px; }
+ .ff-goal__guide img { width:130px; height:auto; }
+ .ff-goal__guide span { font-size:14px; }
+}
+
+@media(min-width:601px) {
+ .ff-goal__column { left:575px; top:330px; width:898px; }
+ .ff-goal__note { font-size:48px; line-height:67px; }
+ .ff-goal__sub { font-size:24px; line-height:34px; }
+ .ff-goal__panel,.ff-goal__panel[data-empty='true'] { width:898px; height:218px; margin-top:70px; }
+ .ff-goal__input { font-size:106px; }
+ .ff-goal__example-value { font-size:106px; top:60px; }
+ .ff-goal__example,.ff-goal__minimum { font-size:28px; }
+ .ff-goal__body { width:886px; font-size:31px; margin-top:48px; }
+ .ff-goal__continue { width:898px; height:100px; font-size:38px; }
+}
+.ff-goal__input:focus { outline:none; box-shadow:none; }
+.ff-goal__input:focus-visible { outline:2px solid #a2afa8; outline-offset:4px; border-radius:26px; }
+.ff[data-flow-page='threshold'] > .support-shelf { z-index:35; }

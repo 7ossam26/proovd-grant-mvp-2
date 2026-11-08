@@ -142,10 +142,7 @@ export function Directory({ onOpenFounder }: Props) {
       }
     }
     try {
-      await setCampaignPath(
-        created.draftId,
-        values.campaign === 'Product Campaign' ? 'pre_launch' : 'pre_build',
-      );
+      await setCampaignPath(created.draftId, 'pre_build');
     } catch {
       unsaved.push('the expected campaign path');
     }

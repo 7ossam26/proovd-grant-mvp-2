@@ -69,6 +69,7 @@ export interface CampaignPreview {
     sku: string;
     title: string;
     priceCents: string;
+    afterLaunchPriceCents?: string | null;
     contents: string[];
     delivery: string;
     fulfillment: string;
@@ -206,6 +207,7 @@ export async function buildCampaignPreview(
       sku: r.sku,
       title: r.title,
       priceCents: r.priceCents.toString(),
+      afterLaunchPriceCents: r.afterLaunchPriceCents?.toString() ?? null,
       contents: r.contents.split('\n').filter((line) => line.trim().length > 0),
       delivery: r.delivery,
       fulfillment: r.fulfillmentCommitment,

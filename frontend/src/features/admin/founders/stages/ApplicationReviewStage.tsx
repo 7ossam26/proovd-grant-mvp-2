@@ -44,7 +44,6 @@ import {
   prefillVetting,
   requestApplicationChange,
   saveFounderPrefills,
-  setCampaignPath,
   updateFounderField,
   type FounderPrefillPatch,
 } from '../api.js';
@@ -80,7 +79,6 @@ import {
 
 type EditSpec =
   | { kind: 'field'; fieldKey: string }
-  | { kind: 'path' }
   | { kind: 'vetting'; answer: 'problem' | 'solution' }
   | {
       kind: 'prefill';
@@ -88,14 +86,7 @@ type EditSpec =
       options?: readonly { id: string; label: string }[];
     };
 
-/** The two campaign paths, in the customer-facing words (§3). */
-const CAMPAIGN_PATHS = [
-  { id: 'pre_launch', label: 'Product Campaign' },
-  { id: 'pre_build', label: 'Idea Campaign' },
-] as const;
-
 const EDITS: Record<string, EditSpec> = {
-  campaign_choice: { kind: 'path' },
   email_verification: { kind: 'field', fieldKey: 'email' },
   phone: { kind: 'field', fieldKey: 'phone' },
   dob: { kind: 'field', fieldKey: 'dob' },
@@ -116,7 +107,6 @@ const EDITS: Record<string, EditSpec> = {
 /** The chooser a row's edit dialog offers, where the value is chosen not typed. */
 function editOptions(key: string): readonly { id: string; label: string }[] | undefined {
   const spec: EditSpec | undefined = EDITS[key];
-  if (spec?.kind === 'path') return CAMPAIGN_PATHS;
   return spec?.kind === 'prefill' ? spec.options : undefined;
 }
 
@@ -191,9 +181,6 @@ export function ApplicationReviewStage({ detail, panel, onSaved }: StageProps) {
   const saveEdit = (row: SharedRow, value: string, reason: string) => {
     const spec: EditSpec | undefined = EDITS[row.key];
     void run(() => {
-      if (spec?.kind === 'path') {
-        return setCampaignPath(draftId, value === '' ? null : (value as 'pre_build' | 'pre_launch'));
-      }
       if (spec?.kind === 'vetting') {
         return spec.answer === 'problem'
           ? prefillVetting(draftId, { problem: value })
@@ -333,9 +320,11 @@ export function ApplicationReviewStage({ detail, panel, onSaved }: StageProps) {
   const group2 = answerRows.map((row) =>
     withActions(
       row,
-      isProse(row.key)
-        ? [editAction(row), requestAction(row), viewAction(row), downloadAction(row)]
-        : [editAction(row), requestAction(row)],
+      row.key === 'campaign_choice'
+        ? []
+        : isProse(row.key)
+          ? [editAction(row), requestAction(row), viewAction(row), downloadAction(row)]
+          : [editAction(row), requestAction(row)],
     ),
   );
 
@@ -510,11 +499,9 @@ export function ApplicationReviewStage({ detail, panel, onSaved }: StageProps) {
           /* A chooser's value is its register id, not the label the row shows —
              otherwise the select opens on nothing and a save writes a blank. */
           initialValue={
-            open.row.key === 'campaign_choice'
-              ? (overview.vetting.campaignTypeSelectedRaw ?? '')
-              : open.row.key === 'affiliate_type'
-                ? (p.prefills?.affiliateType ?? '')
-                : (open.row.value ?? '')
+            open.row.key === 'affiliate_type'
+              ? (p.prefills?.affiliateType ?? '')
+              : (open.row.value ?? '')
           }
           options={editOptions(open.row.key)}
           reasonRequired={reasonRequired}

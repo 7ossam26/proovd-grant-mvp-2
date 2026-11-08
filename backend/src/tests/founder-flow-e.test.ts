@@ -281,7 +281,7 @@ async function claimedFounder(
       problem: 'Cancelled appointments go unfilled because nobody has time to call the list.',
       solution: 'A waitlist that texts the next person the moment a slot opens.',
       competition: 'A paper list by the front desk, and doing nothing.',
-      selectedType: 'pre_launch',
+      selectedType: 'pre_build',
     })
     .expect(200);
   await request(h.app).post(`/api/draft/${token}/vetting/submit`).send({}).expect(201);

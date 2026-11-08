@@ -784,3 +784,22 @@ describe('preview (§15) — collects no payment information', () => {
       .expect(404);
   });
 });
+
+
+describe('plan after-launch pricing', () => {
+  it('persists both prices, allows no delivery date, and rejects an inverted discount', async () => {
+    const j = await paidJourney('afterlaunch');
+    const url = `/api/founder/campaigns/${j.campaignId}/build/rewards`;
+    const reward = {sku:'LAUNCH',title:'Launch plan',priceCents:'12050',afterLaunchPriceCents:'25075',contents:'One lamp',fulfillmentCommitment:'For early supporters'};
+    const saved = await request(h.app).put(url).set('cookie',j.founder.cookie).send(reward).expect(200);
+    expect(saved.body.package).toMatchObject({priceCents:'12050',afterLaunchPriceCents:'25075',delivery:''});
+    const read = await request(h.app).get(`/api/founder/campaigns/${j.campaignId}/build`).set('cookie',j.founder.cookie).expect(200);
+    expect(read.body.rewardPackages).toEqual(expect.arrayContaining([expect.objectContaining({id:saved.body.package.id,afterLaunchPriceCents:'25075'})]));
+    await request(h.app).put(url).set('cookie',j.founder.cookie).send({...reward,packageId:saved.body.package.id,afterLaunchPriceCents:'10000'}).expect(422);
+    const legacy = {...reward,packageId:saved.body.package.id,afterLaunchPriceCents:undefined};
+    const kept = await request(h.app).put(url).set('cookie',j.founder.cookie).send(legacy).expect(200);
+    expect(kept.body.package.afterLaunchPriceCents).toBe('25075');
+    const cleared = await request(h.app).put(url).set('cookie',j.founder.cookie).send({...reward,packageId:saved.body.package.id,afterLaunchPriceCents:null}).expect(200);
+    expect(cleared.body.package.afterLaunchPriceCents).toBeNull();
+  });
+});

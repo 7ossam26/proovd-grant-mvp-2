@@ -21,11 +21,8 @@
  * §1.4's failure with a celebration on it.
  *
  * ── But it is not where the flow ENDS ───────────────────────────────────────
- * That control was the last step's only forward control until 2026-08-20, and
- * it leaves the flow: nothing in the product navigated into `in-review`, so
- * `in-review` was an unreachable island and no Founder ever arrived at the
- * dashboard handoff. The primary continues to `in-review` and the build page
- * stays one control to the left of it.
+ * The primary control continues to the dashboard handoff. The campaign build
+ * overview stays available beside it.
  */
 
 import type { ReactNode } from 'react';
@@ -105,7 +102,7 @@ export function BuildStepPage({
  *
  * The last step carries two forward controls and they go to different places:
  * the campaign build, where the server's own list of what is still missing
- * lives, and `in-review`, which is the next page of the flow.
+ * lives, and the dashboard handoff, which is the next page of the flow.
  */
 export function buildStepNav(build: BuildFlowState, stepId: string): ReactNode {
   return <BuildStepNav build={build} stepId={stepId} />;
@@ -135,24 +132,15 @@ function BuildStepNav({ build, stepId }: { build: BuildFlowState; stepId: string
         </Button>
         {last ? (
           <>
-            {/* Session F's destination, kept — the server's own list of what is
-                still missing — but as the SECONDARY control, because it leaves
-                the flow and the flow has three pages after this one. */}
+            {/* The build overview remains available beside the flow handoff. */}
             <Button
               tier="secondary"
               onClick={() => leave(`/campaigns/${encodeURIComponent(param)}/build`)}
             >
               See what is left on your campaign
             </Button>
-            {/* The reference's own next beat: its last build step goes to
-                `campreview`. Ours is `in-review`, and until this edge existed
-                nothing in the product navigated into it, so the flow ended here
-                and no Founder ever reached the dashboard handoff. `in-review`
-                reads §23.1 rather than deciding it, so a
-                campaign that is still `affiliate_response_and_build` is told
-                exactly that and offered the build page again. */}
-            <Button tier="primary" onClick={() => leaveToPage('payouts')}>
-              Set up how you get paid
+            <Button tier="primary" onClick={() => leaveToPage('live')}>
+              Continue to your dashboard
             </Button>
           </>
         ) : (

@@ -79,6 +79,7 @@ import {
   BRAND_VOICE_WORDS_SHORT,
   brandVoiceChipAffixes,
   composeBrandVoice,
+  founderDashboardPath,
   founderFlowPath,
   parseBrandVoice,
 } from '@proovd/shared';
@@ -94,10 +95,11 @@ import { isReferenceWalkthrough } from './referenceWalkthrough.js';
    `fitStages()` for a page it treats as ordinary: the stage's own size as the
    divisors and `pageScale` alone. */
 
-const FIT_W = 2496;
-const FIT_H = 1542;
+import './brand-voice.css';
+const FIT_W = 2048;
+const FIT_H = 1265;
 /** The prototype's `pageScale` prop default. */
-const PAGE_SCALE = 0.78;
+const PAGE_SCALE = 1;
 
 function stageScale(): number {
   return Math.min(window.innerWidth / FIT_W, window.innerHeight / FIT_H) * PAGE_SCALE;
@@ -119,7 +121,7 @@ const RELAY = ['note', 'hint', 'panel', 'cta'] as const;
 /* Verbatim, from `[data-voice]`'s `kindWide` branch and its two sheets. */
 const NOTE = 'Brand Voice and tone';
 const ADD_MORE = '+ add more';
-const CTA_LABEL = 'Continue';
+const CTA_LABEL = 'Next';
 const REPLACE_TITLE = 'Select the replacement';
 const ADD_TITLE_TAIL = 'is also:';
 const ADD_TITLE_HINT = 'Select one or multiple';
@@ -162,14 +164,12 @@ export function VoiceStep() {
     return <SurfaceLoading subject="your campaign page" reference="Your campaign" />;
   }
 
-  // The reference's `scVoice` is true only while `pageStatus === 'draft'`.
-  // Do not render a read-only imitation of that screen for a campaign already
-  // in review; send it to the lifecycle screen instead.
+  // Locked campaigns return to the dashboard, which owns their recorded status.
   if (
     !EDITABLE_STATUSES.includes(build.state.campaignStatus) &&
     !isReferenceWalkthrough(campaignId)
   ) {
-    return <Navigate to={founderFlowPath('in-review', campaignId)} replace />;
+    return <Navigate to={founderDashboardPath(campaignId)} replace />;
   }
 
   return (
@@ -248,7 +248,7 @@ function VoiceScreen({
     } finally {
       setBusy(false);
     }
-    swapToPage('threshold', 1);
+    swapToPage('rewards', 1);
   }
 
   const status = describeSaveState(build.autosave.state);
@@ -265,8 +265,8 @@ function VoiceScreen({
       <button
         type="button"
         className="ff-vc__back"
-        aria-label="Back to your listing fee"
-        onClick={() => leave(founderFlowPath('fee', campaignId), -1)}
+        aria-label="Back to your order goal"
+        onClick={() => leave(founderFlowPath('threshold', campaignId), -1)}
       >
         <svg
           viewBox="0 0 24 24"
@@ -370,7 +370,7 @@ function VoiceScreen({
             type="button"
             className="ff-vc__cta"
             data-stage-anim="cta"
-            aria-label="Continue to your order goal"
+            aria-label="Continue to plans"
             onClick={() => void goOn()}
             disabled={busy}
           >

@@ -547,7 +547,7 @@ describe('the six-digit code', () => {
 
     await founder
       .patch(`/api/draft/${invited.raw}/vetting`)
-      .send({ selectedType: 'pre_launch', problem: 'Persisted problem', resumeStep: 'solution' })
+      .send({ selectedType: 'pre_build', problem: 'Persisted problem', resumeStep: 'solution' })
       .expect(200);
     const refreshed = await founder.get(`/api/draft/${invited.raw}/vetting`).expect(200);
     expect(refreshed.body.problem).toBe('Persisted problem');
@@ -588,6 +588,13 @@ describe('the six-digit code', () => {
       .send({})
       .expect(201);
     expect(submitted.body.signedIn).toBe(true);
+
+    // The verified draft cookie must never become an account password reset.
+    const flowCookie = setCookies.map(value => value.split(';')[0]!).join('; ');
+    await request(h.app).post(`/api/draft/${invited.raw}/password`)
+      .set('Cookie', flowCookie).send({ password: 'Cannot-reset-with-draft-only!' }).expect(401);
+    await founder.post(`/api/draft/${invited.raw}/password`)
+      .send({ password: 'Owner-chosen-password-123!' }).expect(200);
 
     expect(await h.db.select().from(campaignDrafts).where(eq(campaignDrafts.id, invited.draftId))).toHaveLength(1);
     expect(await h.db.select().from(campaignVetting).where(eq(campaignVetting.draftId, invited.draftId))).toHaveLength(1);

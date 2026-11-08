@@ -42,6 +42,7 @@
 
 import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
+import { draftCredentials } from '../db/schema/draft-credentials.js';
 import type { TokenService } from '../auth/token-service.js';
 import {
   founderProspects,
@@ -131,6 +132,7 @@ export async function anonymiseDraft(
 ): Promise<{ tokensRevoked: number; prospectAnonymised: boolean }> {
   return db.transaction(async (tx) => {
     const revoked = await tokens.revokeDraftTokens(due.draftId, 'draft_anonymised', tx);
+    await tx.delete(draftCredentials).where(eq(draftCredentials.draftId, due.draftId));
 
     // The draft's own personalised content.
     await tx

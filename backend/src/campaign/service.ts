@@ -361,6 +361,7 @@ export interface RewardPackageInput {
   sku: string;
   title: string;
   priceCents: string;
+  afterLaunchPriceCents?: string | null;
   contents: string;
   fulfillmentCommitment: string;
   delivery: string;
@@ -398,7 +399,18 @@ export async function upsertRewardPackage(
     };
   }
 
+  const afterLaunch = input.reward.afterLaunchPriceCents;
+  if (afterLaunch != null && (!/^\d+$/.test(afterLaunch) || BigInt(afterLaunch) < BigInt(input.reward.priceCents))) {
+    return {
+      ok: false,
+      code: 'invalid_value',
+      message: 'The after-launch price must be at least the preorder price.',
+      next: 'Update the after-launch price and try again.',
+    };
+  }
+
   const values = {
+    ...(afterLaunch !== undefined ? { afterLaunchPriceCents: afterLaunch === null ? null : BigInt(afterLaunch) } : {}),
     campaignId: input.campaignId,
     sku: input.reward.sku.slice(0, 200),
     title: input.reward.title.slice(0, 500),

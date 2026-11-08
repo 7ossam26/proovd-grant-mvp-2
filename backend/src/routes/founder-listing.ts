@@ -295,7 +295,12 @@ export function createFounderListingRouter(deps: FounderListingDeps): Router {
       // Never expose the fake-pay write in a live money mode or a deployment
       // that did not explicitly enable it.
       if (!simulatedPaymentsEnabled || gateway.mode !== 'test') {
-        notFound(res);
+        res.status(409).json({
+          error: 'simulated_payments_disabled',
+          title: 'Demo checkout is unavailable',
+          whatHappened: 'Demo checkout is not enabled on this server.',
+          next: 'Enable simulated listing payments on the local test server, or turn off frontend demo mode to use real checkout.',
+        });
         return;
       }
 

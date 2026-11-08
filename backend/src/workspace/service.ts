@@ -576,6 +576,7 @@ export interface WorkspacePatch {
   brandColors?: string | null;
   brandTypography?: string | null;
   brandNotes?: string | null;
+  brandLogoUrl?: string | null;
   storyText?: string | null;
   resumeStep?: string;
   /** §12's completing act for Branding. Its own key, never bundled. */
@@ -615,6 +616,7 @@ export async function saveWorkspace(
 
     if (patch.resumeStep !== undefined) changes.resumeStep = patch.resumeStep;
     if (patch.brandNotes !== undefined) changes.brandNotes = patch.brandNotes;
+    if (patch.brandLogoUrl !== undefined) changes.brandLogoUrl = patch.brandLogoUrl;
 
     // Editing approved content revokes the approval. The approval was of the
     // text they read, not of the field it lived in (§12: "unapproved drafts…

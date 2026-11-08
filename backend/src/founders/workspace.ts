@@ -1724,7 +1724,7 @@ async function composeVetting(db: Database, ctx: FounderContext): Promise<Vettin
     // changeable until the Founder submits — which is when it locks above.
     campaignTypeSelected: campaignTypeLabel(row?.selectedType ?? null),
     campaignTypeSelectedRaw: (row?.selectedType as 'pre_build' | 'pre_launch' | null) ?? null,
-    campaignTypeEditable: draft !== null && !campaign?.typeLockedAt && !row?.submittedAt,
+    campaignTypeEditable: false,
     /** The draft the campaign-path control writes against. */
     draftId: draft?.id ?? null,
     answers: answers.map((answer) => ({

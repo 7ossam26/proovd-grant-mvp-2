@@ -1,0 +1,348 @@
+/* Visuals copied from once-a-scribble.html; scoped to the invitation. */
+
+  /* Layout: a centred intro (headline, then the morphing picture) that hands off to the founder invite page,
+     whose background is the same pictures scattered around the edges. */
+  /* Scribble Satoshi by Deni Anggara, Indian Type Foundry (fontshare.com). */
+  @font-face {
+    font-family: "Scribble Satoshi";
+    src: url(/assets/scribble-invite/satoshi.woff2) format("woff2");
+    font-weight: 300 900;
+    font-style: normal;
+    font-display: block;
+  }
+  .scribble-invite {
+    --paper: #fafafa;      /* the invite page's near-white */
+    --ink: #002d0f;        /* Proovd dark green */
+    --mint: #41ed98;       /* brand mint */
+    --mint-fill: #eaffe1;  /* pale fill inside the Accept Invite letters */
+    --muted: #9b9b9b;      /* terms line */
+    --font: "Scribble Satoshi", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    color-scheme: light;
+  }
+  .scribble-invite *, .scribble-invite *::before, .scribble-invite *::after { box-sizing: border-box; }
+  .scribble-invite {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font);
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    overflow: hidden;
+  }
+
+  /* ---------- intro ---------- */
+  .scribble-invite .intro {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(10px, 2.6vh, 26px);
+    padding-block: clamp(12px, 3vh, 32px);
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .scribble-invite .intro.is-done { pointer-events: none; }
+
+  .scribble-invite .headline {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 52rem;
+    margin: 0;
+    display: grid;
+    justify-items: center;
+    row-gap: 0.06em;
+    text-align: center;
+    color: var(--ink);
+    transition: opacity 260ms ease, transform 380ms cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  .scribble-invite .headline.is-pending { visibility: hidden; }
+  .scribble-invite .headline.is-leaving { opacity: 0; transform: translateY(-14px); }
+  .scribble-invite .lead {
+    max-width: min(100%, 15em);
+    font: 500 clamp(24px, 2.4vw + 12px, 44px)/1.12 var(--font);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .scribble-invite .lead .w {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(0.45em);
+    animation: scribble-rise 460ms cubic-bezier(0.2, 0.9, 0.25, 1.15) forwards;
+    animation-delay: calc(var(--i) * 40ms);
+  }
+  @keyframes scribble-rise { to { opacity: 1; transform: none; } }
+
+  /* The sentence finishes under the picture: every phrase is stacked here and only the current one shows. */
+  .scribble-invite .slot {
+    position: relative;
+    z-index: 1;
+    display: block;
+    flex: none;
+    width: 100%;
+    max-width: 52rem;
+    height: 1.25em;
+    margin: 0;
+    font: 500 clamp(24px, 2.4vw + 12px, 44px)/1.15 var(--font);
+    letter-spacing: -0.02em;
+    text-align: center;
+    color: var(--ink);
+    --swap-fade: 160ms;
+    --swap-move: 320ms;
+    transition: opacity 260ms ease, transform 380ms cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  .scribble-invite .slot.is-pending { visibility: hidden; }
+  .scribble-invite .slot.is-leaving { opacity: 0; transform: translateY(14px); }
+  .scribble-invite .phrase {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateY(0.35em);
+    transition: opacity var(--swap-fade) ease, transform var(--swap-move) cubic-bezier(0.2, 0.9, 0.25, 1.2);
+  }
+  .scribble-invite .phrase.is-past { transform: translateY(-0.35em); }
+  .scribble-invite .phrase.is-on { opacity: 1; transform: none; transition-delay: calc(var(--swap-fade) * 0.3); }
+
+  .scribble-invite .stage {
+    position: relative;
+    flex: none;
+    width: min(100%, 520px);
+    height: clamp(220px, 50vh, 440px);
+  }
+  /* The canvas overhangs the stage so squash, stretch and bounce never get clipped. */
+  .scribble-invite .stage canvas { position: absolute; top: -14%; left: -14%; display: block; width: 128%; height: 128%; }
+  .scribble-invite .stage.is-gone canvas { visibility: hidden; }
+
+  /* ---------- scattered pictures ---------- */
+  .scribble-invite .scatter { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+  .scribble-invite .bit {
+    position: absolute;
+    left: 0;
+    top: 0;
+    max-width: none;
+    opacity: 0;
+    transform-origin: 50% 50%;
+    will-change: transform, opacity;
+    -webkit-user-drag: none;
+    user-select: none;
+  }
+
+  /* ---------- invite page ---------- */
+  .scribble-invite .invite {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    pointer-events: none;
+    visibility: hidden;
+  }
+  .scribble-invite .invite.is-on { visibility: visible; }
+  .scribble-invite .invite.is-on > * { pointer-events: auto; }
+  .scribble-invite .invite-title {
+    margin: 0;
+    max-width: 22em;
+    font: 500 clamp(22px, 2.4vw + 8px, 56px)/1.15 var(--font);
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    text-align: center;
+    text-wrap: balance;
+  }
+  /* The sentence comes in word by word with the same motion as the intro's opening line ("Every great
+     company starts as an idea on…"): each word rises a little and fades in with a slight overshoot, one
+     quickly after another, so the page answers the intro in its own voice. Accept Invite still moves as one. */
+  .scribble-invite .invite-title { visibility: hidden; }
+  .scribble-invite .invite-title.is-in, .scribble-invite .invite-title.is-shown { visibility: visible; }
+  .scribble-invite .invite-title .brand { color: var(--mint); }
+  .scribble-invite .t-group { white-space: nowrap; }   /* on narrow screens the only line break falls before "off the ground." */
+  .scribble-invite .invite-title .tw { display: inline-block; }
+  .scribble-invite .invite-title.is-in .tw {
+    animation: scribble-word-rise 460ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+    animation-delay: calc(var(--i) * 40ms);
+  }
+  @keyframes scribble-word-rise { from { opacity: 0; transform: translateY(0.45em); } }
+  /* Then the last word is retyped through the scraps (ground, napkin, whiteboard, …) and back to ground.
+     The word sits in a box whose width glides between the words' widths, so the centred line never jumps
+     while letters come and go. Where the longest version would not fit on one line, the sentence breaks
+     before "off the" from the start, so the break never moves mid-word. The caret is the text's own colour. */
+  .scribble-invite .invite-title { position: relative; }
+  .scribble-invite .invite-title.is-split .t-group + .t-group { display: block; }
+  .scribble-invite .t-word { display: inline-block; white-space: pre; text-align: left; }
+  .scribble-invite .t-caret { display: inline-block; position: relative; width: 0; height: 0; }
+  .scribble-invite .t-caret::after {
+    content: "";
+    position: absolute;
+    left: 0.03em;
+    bottom: -0.14em;
+    width: 0.065em;
+    height: 0.94em;
+    border-radius: 0.03em;
+    background: var(--ink);
+    opacity: 0;
+  }
+  .scribble-invite .t-caret.is-solid::after { opacity: 1; }
+  .scribble-invite .t-caret.is-blink::after { opacity: 1; animation: scribble-caret-blink 1s steps(1, end) infinite; }
+  .scribble-invite .t-caret.is-gone::after { transition: opacity 240ms ease; }
+  @keyframes scribble-caret-blink { 50% { opacity: 0; } }
+  .scribble-invite .t-measure { position: absolute; left: 0; top: 0; visibility: hidden; white-space: pre; pointer-events: none; }
+
+  /* Accept Invite: a mint outline layer under a pale fill layer, moving as one piece. */
+  .scribble-invite .accept {
+    position: relative;
+    display: inline-grid;
+    margin: clamp(22px, 6vh, 72px) 0 0;
+    padding: 0.1em 0.16em;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    font: 900 clamp(40px, min(6.4vw + 10px, 11vw), 132px)/1 var(--font);
+    letter-spacing: -0.02em;
+    transition: transform 220ms cubic-bezier(0.3, 1.5, 0.5, 1);
+    visibility: hidden;
+  }
+  .scribble-invite .accept.is-in, .scribble-invite .accept.is-idle { visibility: visible; }
+  .scribble-invite .acc-layer { grid-area: 1 / 1; white-space: nowrap; pointer-events: none; }
+  .scribble-invite .acc-stroke { color: var(--mint); -webkit-text-stroke: 0.18em var(--mint); }
+  .scribble-invite .acc-fill { color: var(--mint-fill); }
+  /* Sticker shimmer: a soft sheen of light with no hard edges, clipped to the letters and their outline so
+     it only ever lands on the sticker. It first crosses just after the button lands, then every 4.5s, easing
+     in and out. Hovering sends one more across. The extra padding lets the light reach the outline around
+     descenders; the matching negative margin keeps the layer exactly in place. */
+  .scribble-invite .acc-shine, .scribble-invite .acc-hover {
+    padding: 0.4em;
+    margin: -0.4em;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    -webkit-text-stroke: 0.18em transparent;
+    -webkit-background-clip: text;
+    background-clip: text;
+    background-repeat: no-repeat;
+    background-size: 250% 100%;
+    background-position: 100% 0;
+    background-image: linear-gradient(115deg,
+      rgba(255, 255, 255, 0) 41%,
+      rgba(255, 255, 255, 0.035) 43%,
+      rgba(255, 255, 255, 0.11) 45%,
+      rgba(255, 255, 255, 0.26) 47%,
+      rgba(255, 255, 255, 0.42) 48.6%,
+      rgba(255, 255, 255, 0.5) 50%,
+      rgba(255, 255, 255, 0.42) 51.4%,
+      rgba(255, 255, 255, 0.26) 53%,
+      rgba(255, 255, 255, 0.11) 55%,
+      rgba(255, 255, 255, 0.035) 57%,
+      rgba(255, 255, 255, 0) 59%);
+  }
+  /* The same declaration in both states, so the loop carries on uninterrupted when the button goes idle. */
+  .scribble-invite .accept.is-in .acc-shine, .scribble-invite .accept.is-idle .acc-shine { animation: scribble-acc-glint 4.5s cubic-bezier(0.45, 0, 0.25, 1) 0.42s infinite; }
+  @keyframes scribble-acc-glint {
+    0% { background-position: 100% 0; }
+    24% { background-position: 0% 0; }
+    100% { background-position: 0% 0; }
+  }
+  /* Hover uses a transition, not an animation, so leaving the button never sends a second sweep. */
+  @media (hover: hover) {
+    .scribble-invite .accept.is-idle:hover .acc-hover { background-position: 0% 0; transition: background-position 1s cubic-bezier(0.45, 0, 0.25, 1); }
+  }
+
+  /* Accept Invite pops in, as one piece: it grows from small, overshoots a touch past full size and
+     springs back to settle (follow-through). Opacity runs on its own short curve. */
+  .scribble-invite .accept.is-in { transform-origin: 50% 55%; animation: scribble-accept-pop 640ms both, scribble-accept-fade 150ms ease-out both; }
+  @keyframes scribble-accept-pop {
+    0% { transform: scale(0.3); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+    55% { transform: scale(1.1); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+    78% { transform: scale(0.97); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+    100% { transform: none; }
+  }
+  @keyframes scribble-accept-fade { from { opacity: 0; } }
+  @media (hover: hover) { .scribble-invite .accept.is-idle:hover { transform: scale(1.04); } }
+  .scribble-invite .accept.is-idle:active { transform: scale(0.96); transition-duration: 90ms; }
+  .scribble-invite .accept:focus-visible { outline: 3px solid var(--ink); outline-offset: 8px; border-radius: 4px; }
+
+  .scribble-invite .terms {
+    margin: clamp(16px, 4.6vh, 52px) 0 0;
+    font: 500 clamp(12px, 0.3vw + 9px, 15px)/1.4 var(--font);
+    color: var(--muted);
+    text-align: center;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 500ms ease, transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .scribble-invite .terms.is-on { opacity: 1; transform: none; }
+  .scribble-invite .terms a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .scribble-invite .terms a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 2px; }
+
+  /* HELP: a small underlined word in the top-right corner, no border. */
+  .scribble-invite .help {
+    position: fixed;
+    z-index: 3;
+    top: calc(max(16px, 2.4vh) + env(safe-area-inset-top, 0px));
+    right: calc(max(20px, 2vw) + env(safe-area-inset-right, 0px));
+    padding: 8px 4px;
+    border: 0;
+    background: transparent;
+    color: var(--mint);
+    font: 800 13px/1 var(--font);
+    letter-spacing: 0.06em;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1.5px;
+    cursor: pointer;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 420ms ease, visibility 0s linear 420ms;
+  }
+  .scribble-invite .help.is-on { opacity: 1; visibility: visible; transition: opacity 420ms ease; }
+  .scribble-invite .help:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+  /* Phones only: the sentence and Accept Invite are larger and scale with the screen width, the terms are
+     smaller and a lighter grey, broken after "Proovd’s" with each link kept whole, and HELP is a touch smaller. */
+  .scribble-invite .terms .m-br { display: none; }
+  @media (max-width: 639.98px) {
+    .scribble-invite .invite-title { font-size: clamp(26px, 7.5vw, 33px); }
+    .scribble-invite .accept { font-size: clamp(34px, 12vw, 52px); }
+    .scribble-invite .terms { font-size: 9px; color: #b8b8b8; }
+    .scribble-invite .terms .m-br { display: block; }
+    .scribble-invite .terms a { white-space: nowrap; }
+    .scribble-invite .help { top: calc(max(14px, 1.8vh) + env(safe-area-inset-top, 0px)); font-size: 11px; }
+  }
+
+  /* Landing straight on the page (reduced motion or no WebGL): no entrance. */
+  .scribble-invite .invite.is-static .terms, .scribble-invite .help.is-static { transition: none; }
+
+  .scribble-invite .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .scribble-invite .lead .w { animation: none; opacity: 1; transform: none; }
+    .scribble-invite .phrase, .scribble-invite .headline, .scribble-invite .slot, .scribble-invite .terms, .scribble-invite .help, .scribble-invite .accept { transition: none; }
+    .scribble-invite .accept, .scribble-invite .invite-title, .scribble-invite .invite-title .tw, .scribble-invite .acc-shine, .scribble-invite .t-caret::after { animation: none !important; }
+    .scribble-invite .acc-hover, .scribble-invite .t-word { transition: none !important; }
+  }
+
+.scribble-invite { position: fixed; inset: 0; isolation: isolate; }
+.ff[data-flow-page="invite"] .ff__stage { padding: 0; gap: 0; }
+.ff[data-flow-page="invite"] .ff__body { padding: 0; max-width: none; }
+
+/* Real invitation names may be longer than the reference's Mohab / Datalink. */
+.scribble-invite .invite-title { max-width: min(22em, 100%); }
+.scribble-invite .t-group { white-space: normal; }
+.scribble-invite .t-group + .t-group { white-space: nowrap; }
+.scribble-invite .invite-title .tw { max-width: 100%; overflow-wrap: anywhere; }

@@ -131,12 +131,8 @@ export function CreateFounderDialog({ onSubmit, onClose, onRefuse }: Props) {
             </datalist>
           </label>
           <label>
-            <span>Expected campaign path</span>
-            <select name="campaign" defaultValue="Idea Campaign">
-              <option>Idea Campaign</option>
-              <option>Product Campaign</option>
-            </select>
-            <small>The Founder still confirms the final choice.</small>
+            <span>Campaign type</span>
+            <input name="campaign" value="Idea Campaign" readOnly />
           </label>
           <label>
             <span>Owner</span>

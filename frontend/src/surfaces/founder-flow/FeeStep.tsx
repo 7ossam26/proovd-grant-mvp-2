@@ -143,6 +143,9 @@ import {
 } from '../founder/api.js';
 import { FlowPage, flowDirection, useFlowNav } from './FlowPage.js';
 import { useSetupWorkspace } from './useSetup.js';
+import { FeeSummary } from './FeeSummary.js';
+import { PaymentWelcome } from './PaymentWelcome.js';
+import './fee-summary.css';
 import { PITCH_DEMO, startReferenceWalkthrough } from './referenceWalkthrough.js';
 
 /* ── The stage ─────────────────────────────────────────────────────────────
@@ -298,6 +301,8 @@ export function FeeStep() {
         fee={setup.state.fee}
         canceled={params.get('listing') === 'canceled'}
         onChange={reload}
+        businessName={setup.state.businessName}
+        showPaymentRecord={params.get('listing') === 'record'}
       />
     </FlowPage>
   );
@@ -313,14 +318,18 @@ function FeeScreen({
   fee,
   canceled,
   onChange,
+  businessName,
+  showPaymentRecord,
 }: {
   campaignId: string;
   listing: ListingState;
   fee: FeeState | null;
   canceled: boolean;
   onChange: () => Promise<void>;
+  businessName?: string | null;
+  showPaymentRecord: boolean;
 }) {
-  const { leaveToPage } = useFlowNav();
+  const { leave, leaveToPage } = useFlowNav();
 
   const root = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -339,6 +348,7 @@ function FeeScreen({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<FounderError | null>(null);
 
+  const [welcome, setWelcome] = useState(false);
   const payment = listing.payment ?? null;
   const paid = listing.paid && payment !== null;
   const refunded = listing.refund != null;
@@ -350,7 +360,7 @@ function FeeScreen({
     const el = stage.current;
     if (!el) return;
     const fit = () => {
-      el.style.transform = `translate(-50%, -50%) scale(${stageScale()})`;
+      el.style.transform = `translate(-50%, -50%) scale(${paid ? stageScale() : Math.min(window.innerWidth / 2048, window.innerHeight / 1265)})`;
     };
     fit();
     window.addEventListener('resize', fit);
@@ -403,7 +413,7 @@ function FeeScreen({
     try {
       await recordSimulatedListingPayment(campaignId);
       startReferenceWalkthrough(campaignId);
-      leaveToPage('voice');
+      setWelcome(true);
     } catch (e: unknown) {
       if (e instanceof FounderRequestError) setError(e.detail);
     } finally {
@@ -511,7 +521,7 @@ function FeeScreen({
                 ? 'Contact support and a person here will go through it with you.'
                 : taxOff
                   ? 'Nothing you have done is affected. We will email you when payment opens.'
-                  : 'Set up your payouts first. Everything in your campaign is saved.'
+                  : 'Contact support to finish your payout setup. Everything in your campaign is saved.'
             }
             owner={restricted || taxOff ? 'Proovd' : 'You'}
             nextUpdate="When your payout setup is complete"
@@ -519,8 +529,8 @@ function FeeScreen({
               restricted || taxOff ? (
                 NO_ACTION
               ) : (
-                <Button tier="primary" onClick={() => leaveToPage('payouts', -1)}>
-                  Finish setting up payouts
+                <Button tier="primary" onClick={() => leave('/support')}>
+                  Get help with payout setup
                 </Button>
               )
             }
@@ -564,6 +574,8 @@ function FeeScreen({
 
   /* ── The reference's screen ─────────────────────────────────────────────── */
 
+  if (welcome || (paid && !showPaymentRecord)) return <PaymentWelcome businessName={businessName} onContinue={() => leaveToPage('threshold')} />;
+
   const remaining = fee ? BigInt(fee.remainingDiscountCents) : 0n;
   /** `payCanLower: this.fee() > this.FEE_FLOOR` — the server's answer to it. */
   const canLower = !paid && remaining > 0n;
@@ -577,7 +589,8 @@ function FeeScreen({
   return (
     <Shell rootRef={root} inert={sheetOpen}>
       <div className="ff-fee__page" inert={sheetOpen}>
-      <div className="ff-fee__stage" data-page-stage="1" ref={stage}>
+      <div className={paid ? "ff-fee__stage" : "ff-fee__stage ff-fee-summary-stage"} data-page-stage="1" ref={stage}>
+        {!paid && fee ? <FeeSummary fee={fee} busy={busy} onCheckout={() => { if (PITCH_DEMO) void recordDemoPayment(); else startPaying(); }} /> : <>
         <div className="ff-fee__column">
           <h1 className="ff-fee__head" data-stage-anim="head">
             {paid ? 'Paid. Now build it.' : 'You’re in. Please Pay...'}
@@ -635,7 +648,7 @@ function FeeScreen({
             disabled={busy}
             onClick={() => {
               if (paid) {
-                leaveToPage('voice');
+                setWelcome(true);
               } else if (PITCH_DEMO) {
                 void recordDemoPayment();
               } else {
@@ -645,7 +658,7 @@ function FeeScreen({
           >
             {paid ? 'Start your campaign page' : 'Pay & Start'}
           </button>
-        </div>
+        </div></>}
       </div>
 
       {/* Absolutely positioned in the chrome, so nothing below can move a

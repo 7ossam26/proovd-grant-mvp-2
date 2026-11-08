@@ -146,6 +146,7 @@ export function startSpeech(handlers: {
    */
   onListening: () => void;
   onText: (heard: string) => void;
+  onInterim?: (text: string) => void;
   onRefused: (reason: SpeechRefusal) => void;
   onEnded: () => void;
 }): SpeechSession | null {
@@ -240,6 +241,7 @@ export function startSpeech(handlers: {
       else interim = join(interim, text);
     }
     handlers.onText(join(settled, interim));
+    handlers.onInterim?.(interim);
   };
 
   recognition.onerror = (event) => {

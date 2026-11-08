@@ -134,6 +134,7 @@ export const campaignWorkspace = pgTable(
     brandColors: text('brand_colors'),
     brandTypography: text('brand_typography'),
     brandNotes: text('brand_notes'),
+    brandLogoUrl: text('brand_logo_url'),
     /** §12: "and Founder-approved". The completing act for the direction. */
     brandApprovedAt: timestamp('brand_approved_at', { withTimezone: true }),
     brandApprovedBy: text('brand_approved_by'),

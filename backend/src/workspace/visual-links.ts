@@ -6,7 +6,7 @@ export type AddVisualLinkResult =
   | { ok: true; id: string; url: string }
   | { ok: false; code: 'url_malformed' | 'url_duplicate'; message: string };
 
-function normalizedWebUrl(raw: string): string | null {
+export function normalizedWebUrl(raw: string): string | null {
   const value = raw.trim();
   if (!value || value.length > 2_048) return null;
   try {

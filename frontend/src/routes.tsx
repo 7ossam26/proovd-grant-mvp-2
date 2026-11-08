@@ -63,8 +63,7 @@ import {
 } from './features/public/campaign/FollowAction.js';
 import { EmailStep } from './surfaces/founder-flow/EmailStep.js';
 import { CodeStep } from './surfaces/founder-flow/CodeStep.js';
-import { ConfirmProblem } from './surfaces/founder-flow/ConfirmProblem.js';
-import { ConfirmSolution } from './surfaces/founder-flow/ConfirmSolution.js';
+import { DraftPasswordStep } from './surfaces/founder-flow/DraftPasswordStep.js';
 import { PositioningStep } from './surfaces/founder-flow/PositioningStep.js';
 import { VisualsStep } from './surfaces/founder-flow/VisualsStep.js';
 import { BrandingStep } from './surfaces/founder-flow/BrandingStep.js';
@@ -72,19 +71,18 @@ import { ColorStep } from './surfaces/founder-flow/ColorStep.js';
 import { InterviewStep } from './surfaces/founder-flow/InterviewStep.js';
 import { StoryStep } from './surfaces/founder-flow/StoryStep.js';
 import { SocialsStep } from './surfaces/founder-flow/SocialsStep.js';
-import { LastLook } from './surfaces/founder-flow/LastLook.js';
 import { DetailsStep } from './surfaces/founder-flow/DetailsStep.js';
 import { MatchStep } from './surfaces/founder-flow/MatchStep.js';
-import { PayoutsStep } from './surfaces/founder-flow/PayoutsStep.js';
 import { FeeStep } from './surfaces/founder-flow/FeeStep.js';
 import { VoiceStep } from './surfaces/founder-flow/VoiceStep.js';
 import { CreatorPaymentStep } from './surfaces/founder-flow/CreatorPaymentStep.js';
 import { ApplicationReviewStep } from './surfaces/founder-flow/ApplicationReviewStep.js';
 import { ThresholdStep } from './surfaces/founder-flow/ThresholdStep.js';
 import { FaqsStep } from './surfaces/founder-flow/FaqsStep.js';
+import { CommunityStep } from './surfaces/founder-flow/CommunityStep.js';
+import { CreatorMatchesStep } from './surfaces/founder-flow/CreatorMatchesStep.js';
 import { RewardsStep } from './surfaces/founder-flow/RewardsStep.js';
-import { InReviewRoute } from './surfaces/founder-flow/InReviewReferenceStep.js';
-import { LiveRoute } from './surfaces/founder-flow/LiveReferenceStep.js';
+import { AffiliatesParadeStep } from './surfaces/founder-flow/AffiliatesParadeStep.js';
 
 /**
  * `/draft/:token/vetting` — retired by Founder Flow v2 Session C.
@@ -151,6 +149,12 @@ function WorkspaceRedirect() {
 function FounderSetupTailRedirect() {
   const { campaignId = '' } = useParams();
   return <Navigate to={`${founderDashboardPath(campaignId)}?entry=complete`} replace />;
+}
+
+/** Retired payout and review URLs continue to the remaining setup handoff. */
+function RetiredFounderSetupRedirect() {
+  const { campaignId = '' } = useParams();
+  return <Navigate to={founderFlowPath('live', campaignId)} replace />;
 }
 
 /**
@@ -474,27 +478,17 @@ const rootChildren: RouteObject[] = [
     element: <FounderDraftRoute><CodeStep /></FounderDraftRoute>,
   },
   {
-    /*
-      The reference's `probConfirm` — its `vetting` screen at `vStep` 0, which
-      is where its `type` screen goes once the code lands. Built 2026-08-20 by
-      product direction, for the problem alone. Not `ConfirmAnswer`: that is
-      the reference's `[data-problem]`, a different composition over the same
-      record. See `ConfirmProblem.tsx`.
-    */
-    path: 'draft/:token/confirm-problem',
-    element: <FounderDraftRoute><ConfirmProblem /></FounderDraftRoute>,
+    path: 'draft/:token/password',
+    element: <FounderDraftRoute><DraftPasswordStep /></FounderDraftRoute>,
   },
   {
-    /*
-      The same reference component at `vStep` 1 — the last look at the
-      solution. Built 2026-08-20 by product direction, between the problem and
-      Positioning, which is where `stillMine`'s `afterSection({vStep:
-      st.vStep+1})` puts it. Two addresses because a page here is an address;
-      one component there because every difference is a ternary on `vStep`.
-      See `ConfirmSolution.tsx`.
-    */
+    // Retired confirmation URLs continue at the next active step.
+    path: 'draft/:token/confirm-problem',
+    element: <FounderDraftRoute><DraftVettingRedirect /></FounderDraftRoute>,
+  },
+  {
     path: 'draft/:token/confirm-solution',
-    element: <FounderDraftRoute><ConfirmSolution /></FounderDraftRoute>,
+    element: <FounderDraftRoute><DraftVettingRedirect /></FounderDraftRoute>,
   },
   {
     path: 'draft/:token/positioning',
@@ -816,7 +810,7 @@ const rootChildren: RouteObject[] = [
   },
   {
     path: 'campaigns/:campaignId/setup/review',
-    element: <LastLook />,
+    element: <DetailsStep />,
   },
   {
     /*
@@ -871,22 +865,25 @@ const rootChildren: RouteObject[] = [
     element: <RewardsStep />,
   },
   {
+    path: 'campaigns/:campaignId/setup/community',
+    element: <CommunityStep />,
+  },
+  {
     path: 'campaigns/:campaignId/setup/payouts',
-    element: <PayoutsStep />,
+    element: <RetiredFounderSetupRedirect />,
   },
   {
-    /*
-      `setup/review` is Last look; this is the other kind of review — §15's, of
-      the campaign — so it has its own address rather than a parameter on one
-      somebody may have bookmarked.
-    */
     path: 'campaigns/:campaignId/setup/in-review',
-    element: <InReviewRoute />,
+    element: <RetiredFounderSetupRedirect />,
   },
   {
-    // The approval handoff precedes the supplied dashboard's password screen.
+    // The supplied affiliate parade follows Community at this existing URL.
     path: 'campaigns/:campaignId/setup/live',
-    element: <LiveRoute />,
+    element: <AffiliatesParadeStep />,
+  },
+  {
+    path: 'campaigns/:campaignId/setup/creator-matches',
+    element: <CreatorMatchesStep />,
   },
   {
     // The supplied dashboard starts with its own password setup. Existing

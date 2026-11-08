@@ -1,0 +1,164 @@
+/*
+  All sizes are taken from the Figma frame and expressed as a fraction of the frame width (--fw),
+  so the layout keeps the exact proportions of the design at any screen size.
+  --fw is the full viewport width on desktop (limited by height on very wide screens),
+  and gets larger on phones so the headline stays readable.
+*/
+/* The supplied full-screen composition owns the viewport inside the flow. */
+.ff[data-flow-page='live']:has(.affiliates-parade) .ff__top { display: none; }
+
+.affiliates-parade {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+.affiliates-parade, .affiliates-parade *, .affiliates-parade *::before,
+.affiliates-parade *::after { box-sizing: border-box; }
+
+.affiliates-parade__stage {
+  --fw: min(100vw, 162svh);
+  --parade-font: 'Satoshi', 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
+  --parade-bg: #ffffff;
+  --parade-text: #000000;
+  --parade-green: #41ed98;
+  --parade-cta-text: #fafafa;
+
+  /* headline size + line spacing (the Figma frame uses ~2.6; tighter makes the letters part more) */
+  --parade-fs: calc(var(--fw) * 0.0394);
+  --parade-leading: 1.15;
+
+  /* image size in the parade */
+  --parade-img-h: calc(var(--fw) * 0.1);
+  --parade-img-ratio: 1 / 1;
+  --parade-img-radius: 0; /* the affiliate pictures already have rounded corners */
+
+  position: relative;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--parade-bg);
+  color: var(--parade-text);
+  font-family: var(--parade-font);
+}
+
+@media (max-width: 760px) {
+  .affiliates-parade__stage {
+    --fw: min(178vw, 162svh);
+  }
+}
+
+.affiliates-parade__content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  top: calc(var(--fw) * 0.016); /* the design sits slightly below centre */
+  z-index: 1;
+}
+
+/* ---- headline ---------------------------------------------------------- */
+.affiliates-parade__title {
+  margin: 0;
+  color: var(--parade-text);
+  font-size: var(--parade-fs);
+  font-weight: 400;
+  line-height: var(--parade-leading);
+  letter-spacing: 0;
+  text-align: center;
+  font-kerning: normal;
+}
+
+.affiliates-parade__line {
+  display: block;
+  white-space: nowrap;
+}
+
+.affiliates-parade__baseline {
+  /* zero-size marker: its bottom edge sits exactly on the line's baseline (used for measuring) */
+  display: inline-block;
+  width: 0;
+  height: 0;
+}
+
+.affiliates-parade__word {
+  display: inline-block;
+}
+
+.affiliates-parade__char {
+  display: inline-block;
+  will-change: transform;
+}
+
+/* ---- button ------------------------------------------------------------ */
+.affiliates-parade__cta {
+  /* keeps the button at the design's distance from the second line, whatever the line spacing */
+  margin-top: calc(var(--fw) * 0.0309 + (var(--fw) * 0.10375 - var(--parade-fs) * var(--parade-leading)) / 2);
+  width: calc(var(--fw) * 0.4956);
+  height: calc(var(--fw) * 0.04975);
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--fw) * 0.00975);
+  background: var(--parade-green);
+  /* Figma: inner shadow X 0, Y 6.81, blur 27.92, #FFFFFF 75% */
+  box-shadow: inset 0 calc(var(--fw) * 0.001364) calc(var(--fw) * 0.005594) rgba(255, 255, 255, 0.75);
+  color: var(--parade-cta-text);
+  font-family: inherit;
+  font-size: calc(var(--fw) * 0.0204);
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: filter 0.2s ease, transform 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.affiliates-parade__cta:hover {
+  filter: brightness(1.04);
+}
+
+.affiliates-parade__cta:active {
+  transform: scale(0.985);
+}
+
+.affiliates-parade__cta:focus-visible {
+  outline: 2px solid #000;
+  outline-offset: 3px;
+}
+
+/* ---- image track ----------------------------------------------------- */
+.affiliates-parade__track {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.affiliates-parade__img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  height: var(--parade-img-h);
+  aspect-ratio: var(--parade-img-ratio);
+  border-radius: var(--parade-img-radius);
+  overflow: hidden;
+  transform: scale(0);
+  will-change: transform;
+}
+
+.affiliates-parade__img img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .affiliates-parade__char, .affiliates-parade__img { will-change: auto; }
+  .affiliates-parade__cta { transition: none; }
+}

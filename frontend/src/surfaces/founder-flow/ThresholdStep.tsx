@@ -17,9 +17,11 @@ import { SurfaceLoading } from '../../features/public/states.js';
 import { FlowPage, flowDirection, useFlowNav } from './FlowPage.js';
 import { useBuildFlow, type BuildFlowState } from './useBuild.js';
 
-const FIT_W = 2496;
-const FIT_H = 1542;
-const PAGE_SCALE = 0.78;
+import './order-goal.css';
+
+const FIT_W = 2048;
+const FIT_H = 1265;
+const PAGE_SCALE = 1;
 const RELAY = ['note', 'sub', 'panel', 'cta'] as const;
 
 function stageScale(): string {
@@ -74,6 +76,7 @@ function GoalScreen({
     return model === 'idea' ? String(stored) : String(Math.round(Number(stored) / 100));
   }, [model, stored]);
   const [digits, setDigits] = useState(initial);
+  const [editing, setEditing] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [limitError, setLimitError] = useState<'minimum' | 'maximum' | null>(null);
   const amount = Number(digits || 0);
@@ -116,7 +119,7 @@ function GoalScreen({
       return;
     }
     void build.autosave.flush();
-    swapToPage('faqs');
+    swapToPage('voice');
   }, [amount, build.autosave, empty, swapToPage]);
 
   useEffect(() => {
@@ -131,11 +134,11 @@ function GoalScreen({
 
   return (
     <div className="ff-goal" ref={root}>
-      <button type="button" className="ff-goal__back" aria-label="Back to your brand voice"
-        onClick={() => { void build.autosave.flush(); swapToPage('voice', -1); }}>
+      <button type="button" className="ff-goal__back" aria-label="Back to campaign setup introduction"
+        onClick={() => { void build.autosave.flush(); swapToPage('fee', -1); }}>
         <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor"
           strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M15 5 8 12l7 7" />
+          <path d="M20 12H4m7-7-7 7 7 7" />
         </svg>
         Back
       </button>
@@ -154,8 +157,8 @@ function GoalScreen({
               aria-label="Order goal in US dollars"
               aria-invalid={limitError !== null}
               aria-describedby={limitError ? 'goalLimitError' : undefined}
-              value={empty ? '' : `$${amount.toLocaleString('en-US')}`}
-              onChange={(event) => write(event.currentTarget.value)} />
+              value={editing ? digits : empty ? '' : `$${amount.toLocaleString('en-US')}`}
+              onFocus={() => setEditing(true)} onBlur={() => setEditing(false)} onChange={(event) => write(event.currentTarget.value)} />
             {empty ? (
               <span className="ff-goal__placeholder" aria-hidden="true">
                 <span className="ff-goal__example">Ex:</span>
@@ -164,7 +167,7 @@ function GoalScreen({
               </span>
             ) : null}
           </div>
-          {empty ? <p className="ff-goal__body">This should be high enough that you and the affiliates are excited, and low enough that you and the backers belive its achievable.</p> : null}
+          {empty ? <p className="ff-goal__body">It should be high enough to excite you and the affiliates, but low enough for you and the backers to believe it&rsquo;s achievable.</p> : null}
           {limitError ? (
             <span id="goalLimitError" className="ff-goal__hint" role="alert">
               {limitError === 'minimum' ? 'Minimum $500' : 'Maximum $50K'}

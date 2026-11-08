@@ -1,86 +1,3 @@
-/**
- * Screen 16 — Your details — Founder Flow v2.
- *
- * BUILT FROM SCRATCH 2026-08-21 to the supplied reference
- * (`Proovd Founder Flow v2.dc.html`, `[data-hello]` / `kindWide`), on the terms
- * every 1:1 screen in this flow ships under: the reference outranks the design
- * system HERE, and nowhere else. It is inserted where the reference puts it —
- * Last look's `allGood` is `{si: I('intake')}`, and `intake` is this page.
- *
- * ── The layout model is the reference's, literally ─────────────────────────
- * `position: fixed; inset: 0; overflow: hidden` around a fixed 2496x1542 stage
- * scaled to the viewport by `fitStages()`:
- *
- *     let s = min(innerWidth/2496, innerHeight/1542) * (pageScale || .78);
- *     if (!hero && c === 'intake') s *= .92;   // "the details card runs tall"
- *
- * Verified in a browser against the reference: at 1280x800 its stage matrix
- * reads `0.368`, and `min(1280/2496, 800/1542) * .78 * .92` is `0.36800`.
- * Nothing here reflows; the stage scales instead, which is why the composition
- * is identical at every viewport (§33.11.1). `isClaimPhone()` returns `false`
- * in the reference — "one composition everywhere: the phone posture stays off"
- * — so its `kindPhone` branch is dead code and this is what every viewport
- * gets, exactly as there.
- *
- * ── The relay order is the reference's own list, not document order ────────
- * `verifyIntro` maps a fixed sequence — `pill, head, field, boxes, note, fee,
- * sub, hint, panel, art, art2, cta, edit` — over the page and relays whatever
- * it finds. Three exist here, and in that order they are `panel, art, cta`,
- * which is NOT the order they appear in the markup. Sampled frame by frame
- * against the reference: panel starts at 12ms, art at 96ms, cta at 179ms —
- * the 0.085s stagger over the mapped list. `cta` is a child of `panel` and is
- * relayed anyway, because the reference relays both.
- *
- * ── The greeting is an `h1`, and that is the one semantic departure ────────
- * The reference draws this page with no heading element at all: its greeting
- * is a `<span>`, and a person arriving here from a bookmark has nothing naming
- * the page (§33.11.2). It is an `h1` with `margin: 0`, `font-weight: 700` and
- * `line-height: normal` — the project's `h1..h6` globals reset — so the box it
- * occupies is identical to the reference's span, measured. Nothing about the
- * picture changes; what changes is that a screen reader can find the page.
- *
- * ── The Admin username is a starting value ─────────────────────────────────
- * The reference labels this row `Username`. Admin prepares that value in the
- * “Saved for onboarding” section; this screen shows it in the same understated
- * input treatment as the phone number so the Founder can confirm it unchanged
- * or correct it before continuing.
- *
- * ── Next is not gated; Enter is, and the reference does both ───────────────
- * `helloNext` advances unconditionally, so the visible control never refuses.
- * `enterAdvance` is a different path — a document-level keydown that runs
- * `ctaState()` first, and this page's entry is
- *
- *     const ok = p.name.trim() && p.phone.trim() && age !== null && age >= 18;
- *     return { show: true, label: 'Continue', blocked: !ok };
- *
- * so a stray Enter with the form half-filled does nothing while the button
- * beside it would have worked. That asymmetry is deliberate there and is kept:
- * a keystroke is not a decision, and this is the last data-entry screen before
- * the Match beat and payout setup. It also bails inside a textarea, with the
- * help drawer open, or with the calendar open — the reference's own three
- * exemptions.
- *
- * The 18+ arithmetic is `dobAge()`'s, and it decides ONLY that keystroke. §10
- * collects the date and lists the 18+ representation separately, as something
- * the Founder states; Proovd derives no age and never claims to have verified
- * one, and nothing on the server reads this number.
- *
- * The gate's first term is the one place this cannot be literal. The prototype
- * initialises `profile.name` to `''` and gives this screen no name INPUT — the
- * value it shows is a display fallback — so `p.name.trim()` is never satisfied
- * and Enter is dead there, verified by pressing it. Here the name comes from
- * the record and is normally present, so the rule is reproduced and the gap it
- * has in the prototype is not: reproducing "Enter never works" would be
- * reproducing a missing input rather than a behaviour.
- *
- * ── Back goes to Last look, and the reference's own answer is an artefact ──
- * There, Last look is `vetting` with `vReviewing` set, so `back()` falls
- * through to `si - 1` and lands on the last vetting ANSWER rather than on the
- * review somebody actually came from. In this product every page is an address
- * and `vReviewing` does not exist, so the linear convention wins — the same
- * decision `ConfirmProblem` records for the same reason.
- */
-
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { StatePanel, NO_ACTION } from '../../components/index.js';
@@ -95,6 +12,9 @@ import {
   stageRelayIn,
 } from '../../components/anim.js';
 import { FlowPage, HelpDrawer, flowDirection, useFlowNav } from './FlowPage.js';
+import './details.css';
+import { DetailsBirthday } from './DetailsBirthday.js';
+import { DetailsPhone } from './DetailsPhone.js';
 import { preloadMatchArtwork } from './MatchStep.js';
 import {
   fetchFounderDetails,
@@ -102,24 +22,6 @@ import {
   FounderRequestError,
   type FounderDetails,
 } from '../founder/api.js';
-
-/* ── The stage ─────────────────────────────────────────────────────────────
-   `fitStages()`, including the branch that names this screen. */
-
-const FIT_W = 2496;
-const FIT_H = 1542;
-/** The prototype's `pageScale` prop default. */
-const PAGE_SCALE = 0.78;
-/** `if (!hero && c === 'intake') s *= .92;` — "the details card runs tall". */
-const INTAKE_SCALE = 0.92;
-
-function stageScale(): number {
-  return (
-    Math.min(window.innerWidth / FIT_W, window.innerHeight / FIT_H) *
-    PAGE_SCALE *
-    INTAKE_SCALE
-  );
-}
 
 /** `verifyIntro`'s fixed list, filtered to what this page has. */
 const RELAY = ['panel', 'art', 'cta'] as const;
@@ -132,11 +34,10 @@ const RELAY = ['panel', 'art', 'cta'] as const;
 const GREETING = 'Good to have you!';
 const NAME_LABEL = 'Username:';
 const PHONE_LABEL = 'Phone Number:';
-const PHONE_PLACEHOLDER = '+1 (---) ------';
 const DOB_LABEL = 'Birthdate:';
 const DOB_EMPTY = 'Pick your date of birth';
 const CLEAR = 'Clear';
-const CTA_LABEL = 'Next';
+const CTA_LABEL = 'Match me';
 /** Not the reference's — it has a record in memory and no username to be missing. */
 const NAME_ABSENT = 'Not on file yet';
 
@@ -289,7 +190,6 @@ function Screen({
 }) {
   const { leave, leaveToPage, swapToPage } = useFlowNav();
   const root = useRef<HTMLDivElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
 
   // Read once, during the first render: `FlowPage` resets the module value in
   // its own layout effect, and a later re-render would read the reset.
@@ -312,19 +212,6 @@ function Screen({
     setPhone(details.phone ?? '');
     setDob(details.dateOfBirth);
   }
-
-  // `fitStages`, for this screen. First, so the first paint is already at the
-  // right scale — and on resize, because the reference refits there too.
-  useLayoutEffect(() => {
-    const el = stage.current;
-    if (!el) return;
-    const fit = () => {
-      el.style.transform = `translate(-50%, -50%) scale(${stageScale()})`;
-    };
-    fit();
-    window.addEventListener('resize', fit);
-    return () => window.removeEventListener('resize', fit);
-  }, [details]);
 
   // The relay. It waits for the record, because the panel cannot travel before
   // there is a panel.
@@ -375,7 +262,7 @@ function Screen({
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' || event.isComposing) return;
       const active = document.activeElement;
-      if (active instanceof HTMLTextAreaElement) return;
+      if (active instanceof HTMLTextAreaElement || active?.closest('[role=combobox]') || active?.closest('[role=listbox]')) return;
       if (active?.closest('[role="dialog"]')) return;
       if (document.querySelector('[data-cal]')) return;
 
@@ -396,8 +283,8 @@ function Screen({
       <button
         type="button"
         className="ff-hl__back"
-        aria-label="Back to Last look"
-        onClick={() => leaveToPage('last-look', -1)}
+        aria-label="Back to Your socials"
+        onClick={() => leaveToPage('socials', -1)}
       >
         <svg
           viewBox="0 0 24 24"
@@ -453,17 +340,17 @@ function Screen({
           <SurfaceLoading subject="your details" reference="Your account" />
         </div>
       ) : (
-        <div className="ff-hl__stage" data-page-stage="1" ref={stage}>
+        <div className="ff-hl__stage" data-page-stage="1">
           <div className="ff-hl__grid">
             <img
               className="ff-hl__art"
               data-stage-anim="art"
-              src="/assets/avatar.webp"
+              src="/assets/founder-diving.png"
               alt=""
             />
 
             <div className="ff-hl__panel" data-stage-anim="panel">
-              <h1 className="ff-hl__greet">{GREETING}</h1>
+              <h1 className="ff-hl__greet">{details.name?.trim() ? `Good to have you, ${details.name.trim().split(/\s+/)[0]}!` : GREETING}</h1>
 
               <div className="ff-hl__row ff-hl__row--name">
                 <label className="ff-hl__label" htmlFor="ff-hl-username">
@@ -487,20 +374,12 @@ function Screen({
                 <label className="ff-hl__label" htmlFor="ff-hl-phone">
                   {PHONE_LABEL}
                 </label>
-                <input
-                  id="ff-hl-phone"
-                  className="ff-hl__input"
-                  type="tel"
-                  placeholder={PHONE_PLACEHOLDER}
-                  value={phone ?? ''}
-                  onChange={(event) => setPhone(event.target.value)}
-                  onBlur={() => {
-                    if ((phone ?? '') !== (details.phone ?? '')) void save({ phone });
-                  }}
-                />
+                <DetailsPhone value={phone ?? ''} onChange={setPhone} onBlur={() => {
+                  if ((phone ?? '') !== (details.phone ?? '')) void save({ phone });
+                }} />
               </div>
 
-              <DobRow
+              <DetailsBirthday
                 value={dob}
                 onPick={(iso) => {
                   setDob(iso);
@@ -512,7 +391,7 @@ function Screen({
                 type="button"
                 className="ff-hl__cta"
                 data-stage-anim="cta"
-                aria-label="Next — your creator match"
+                aria-label="Match me with creators"
                 onClick={advance}
               >
                 {CTA_LABEL}
@@ -724,8 +603,8 @@ function DobRow({
             width="46"
             height="46"
             fill="none"
-            stroke="#41ED98"
-            strokeWidth="2.2"
+            stroke="currentColor"
+            strokeWidth="1.4"
             strokeLinecap="round"
             strokeLinejoin="round"
             aria-hidden="true"
@@ -979,3 +858,4 @@ function DobRow({
     </>
   );
 }
+

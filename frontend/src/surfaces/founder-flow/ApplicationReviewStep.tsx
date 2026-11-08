@@ -10,6 +10,7 @@ import {
   type FounderApplicationReviewState,
 } from '../founder/api.js';
 import { FlowPage, HelpDrawer, useFlowNav } from './FlowPage.js';
+import './application-review.css';
 
 type Gsap = {
   set: (target: unknown, vars: Record<string, unknown>) => void;
@@ -21,10 +22,10 @@ type Gsap = {
   killTweensOf: (target: unknown) => void;
 };
 
-const STAGE_WIDTH = 2496;
-const STAGE_HEIGHT = 1542;
-const PAGE_SCALE = 0.78;
-const REVIEW_SCALE = 1.06;
+const STAGE_WIDTH = 2048;
+const STAGE_HEIGHT = 1265;
+const PAGE_SCALE = 1;
+const REVIEW_SCALE = 1;
 
 function stageScale(): number {
   return (
@@ -121,18 +122,18 @@ export function ApplicationReviewStep() {
     explanation ??
     (approved
       ? 'The required review is complete, so your listing-fee step is now unlocked.'
-      : 'A person here is reviewing the information you submitted.');
+      : outcome === 'waiting' ? 'We’re reviewing your Idea this won’t take long' : 'A person here is reviewing the information you submitted.');
   const next = approved
-    ? 'Continue to your listing fee.'
+    ? ''
     : resubmittable
       ? 'Make the requested changes, then resubmit this application.'
-      : 'We will email you when the review changes.';
+      : outcome === 'waiting' ? 'Our Team will reach out to you as soon as we approve you for the next steps' : 'We will email you when the review changes.';
 
   return (
     <FlowPage pageId="application-review" param={campaignId}>
       <ApplicationReviewScreen
         heading={heading}
-        detail={detail}
+        detail={approved ? '' : detail}
         next={next}
         action={
           approved ? (
@@ -142,7 +143,7 @@ export function ApplicationReviewStep() {
               tier="primary"
               onClick={() => void navigate(founderFlowPath('fee', campaignId))}
             >
-              Continue to listing fee
+              Jump In
             </Button>
           ) : resubmittable ? (
             <Button
@@ -239,6 +240,7 @@ function ApplicationReviewScreen({
 
   return (
     <section className="ff-application-review" data-reviewwait="1">
+      <div className="ff-application-review__stage" data-page-stage="1" ref={stageRef}>
       <header className="ff-application-review__top">
         <img
           src="/assets/proovd-logo.svg"
@@ -256,7 +258,7 @@ function ApplicationReviewScreen({
         />
       </header>
 
-      <div className="ff-application-review__stage" ref={stageRef}>
+
         <div className="ff-application-review__lockup">
           <img
             data-review-anim="grow"
@@ -267,12 +269,12 @@ function ApplicationReviewScreen({
           <h1 data-review-anim="copy" className="ff-application-review__head">
             {heading}
           </h1>
-          <p data-review-anim="copy" className="ff-application-review__sub">
+          {detail && <p data-review-anim="copy" className="ff-application-review__sub">
             {detail}
-          </p>
-          <p data-review-anim="copy" className="ff-application-review__note">
+          </p>}
+          {next && <p data-review-anim="copy" className="ff-application-review__note">
             {next}
-          </p>
+          </p>}
           {action}
         </div>
       </div>

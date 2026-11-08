@@ -183,7 +183,7 @@ function Body({ payouts }: { payouts: PayoutState }) {
 
   // The reference swaps the state immediately and lets the arriving screen
   // relay in from the left. There is no outgoing fade on this Back action.
-  const back = () => swapToPage('rewards', -1);
+  const back = () => swapToPage('community', -1);
 
   if (demoComplete || payouts.state === 'complete') {
     return (
@@ -321,7 +321,7 @@ function ReferenceShell({ children, onBack }: { children: ReactNode; onBack: () 
       <button
         type="button"
         className="ff-payout-ref__back"
-        aria-label="Back to your Backer rewards"
+        aria-label="Back to your community"
         onClick={onBack}
       >
         <svg

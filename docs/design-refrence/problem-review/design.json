@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 2,
+  "title": "Problem and solution review",
+  "scope": {
+    "surface": "Problem and solution reviews after invitation",
+    "mode": "Operate",
+    "surfaceOnly": true,
+    "replacesGlobalDesignSystem": false,
+    "visualAuthority": "User-supplied problem-screen screenshots and Figma frame measurements",
+    "tokenSource": "DESIGN.md frontmatter",
+    "implementation": [
+      "frontend/src/surfaces/founder-flow/ConfirmAnswer.tsx",
+      "frontend/src/surfaces/founder-flow/problem-review.css",
+      "frontend/src/components/anim.ts#problemReviewIntro"
+    ]
+  },
+  "referenceGeometry": {
+    "viewport": { "width": 2048, "height": 1265 },
+    "column": { "left": 489, "width": 1070 },
+    "frame": { "topApprox": 377, "heightApprox": 522 },
+    "confirmation": { "topApprox": 945, "heightApprox": 118 },
+    "figmaFrame": {
+      "outerWidth": 2610, "outerHeight": 1272, "outerRadius": 78,
+      "inset": 52, "innerWidth": 2506, "innerHeight": 1168, "innerRadius": 36
+    }
+  },
+  "extensions": {
+    "breakpoints": [
+      { "name": "reflow-width", "value": "max-width: 900px" },
+      { "name": "reflow-height", "value": "max-height: 600px" }
+    ],
+    "responsiveLayout": {
+      "condition": "Either breakpoint triggers reflow",
+      "desktopColumn": "min(52.25vw, 84.6svh, 1070px)",
+      "reflowColumn": "min(100%, 640px)",
+      "reflowFrameHeight": "max(340px, 48.7356cqw)",
+      "reflowBodySize": "clamp(18px, 3.7383cqw, 24px)",
+      "reflowEditSize": "112px by 44px; 20px label",
+      "shortViewport": "Vertical scrolling preserves readable text and accessible controls"
+    },
+    "shadows": [
+      { "name": "frame-inset", "value": "inset 0.3831cqw 0 1.7395cqw rgb(255 255 255 / 64%), inset -0.3831cqw 0 1.7395cqw rgb(255 255 255 / 19%)" },
+      { "name": "confirmation-inset", "value": "inset 0 0.3065cqw 1.2567cqw rgb(255 255 255 / 75%)" }
+    ],
+    "motion": {
+      "engine": "Existing GSAP runtime; one problemReviewIntro timeline",
+      "durationUnit": "seconds before existing refDur runtime scaling",
+      "heading": { "at": 0, "duration": 0.65, "ease": "power4.out" },
+      "sticker": { "at": 0.12, "duration": 0.7, "ease": "back.out(1.35)" },
+      "frame": { "at": 0.16, "duration": 0.75, "ease": "power4.out" },
+      "field": { "at": 0.3, "duration": 0.6, "ease": "power4.out" },
+      "edit": { "at": 0.43, "duration": 0.6, "ease": "power4.out" },
+      "confirmation": { "at": 0.49, "duration": 0.6, "ease": "power4.out" },
+      "editHeadlineDuration": 0.42,
+      "ctaCollapseDuration": 0.5,
+      "ctaCollapseEase": "cubic-bezier(.22,1,.36,1)",
+      "fallbackMilliseconds": 2000,
+      "reducedMotion": "Skip intro; disable CTA transition; finish active intro when preference changes",
+      "cleanup": "Kill timeline and tweens, clear staged inline properties, clear timeout, remove motion preference listener",
+      "geometry": "CSS owns layout; animation uses opacity and transforms"
+    }
+  },
+  "behavior": {
+    "text": "Dynamic saved answer for each field; never replace with screenshot sample text",
+    "stickers": { "problem": "/assets/sticker-problem.webp", "solution": "/assets/sticker-solution.webp" },
+    "background": "Proovd white #FAFAFA on both pages and answer sheets",
+    "edit": "Click the answer text or edit button to enter editing; Done restores the read state, preserving autosave and focus behavior; no extra textarea focus ring",
+    "editFrame": { "outerDesignSize": [2610, 1272], "innerDesignSize": [2506, 1168], "uniformDesignInset": 52, "outerRadiusPx": 9.5, "innerRadiusPx": 0, "maximumColumnWidthPx": 1210, "morphSeconds": 0.55, "mobile": "Maintain readable reflow and scale the uniform inset with frame width" },
+    "confirmProblem": "Existing empty-answer validation, save flush and navigation including return to positioning",
+    "hiddenCta": "Collapsed while editing, aria-hidden, tabIndex -1",
+    "solutionChanged": true,
+    "confirmSolution": "Save solution independently and continue to reach; preserve return-to-positioning behavior",
+    "invitationChangedByThisWork": false,
+    "backendChanged": false
+  },
+  "verification": {
+    "implementerReportedMeasurements": [
+      { "viewport": "2048x1265", "frame": { "x": 489, "y": 378.09, "width": 1070, "height": 521.47 }, "cta": { "x": 489, "y": 945.03, "width": 1070, "height": 118.06 } },
+      { "viewport": "390x844", "scrollWidth": 390, "scrollHeight": 844, "frameLeft": 16, "frameRight": 374, "frameHeight": 340.14 },
+      { "viewport": "1024x400", "columnWidth": 640, "bodyFontSize": 23.925, "editFontSize": 20, "horizontalOverflow": false, "verticalScroll": true }
+    ],
+    "independentReview": "Source and numeric review only; no independent screenshot or browser inspection",
+    "responsiveFinding": "resolved",
+    "focusedChecks": { "passed": 16, "failed": 0, "source": "solution-review-results.json" },
+    "productionBuild": "passed; final build includes the short-viewport fix, as reported by the implementing agent"
+  }
+}

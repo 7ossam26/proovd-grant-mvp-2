@@ -198,3 +198,4 @@ export * from './backer-data.js';
 // Admin content edit.
 export * from './admin-founder-panel.js';
 export * from './setup-change-requests.js';
+export * from './draft-credentials.js';

@@ -1,205 +1,53 @@
-/**
- * Book your founder interview — Founder Flow v2, the reference's `[data-sched]`.
- *
- * REBUILT FROM SCRATCH 2026-08-20 against the supplied reference
- * (`Proovd Founder Flow v2.dc.html`, `[data-sched]` / `kindWide`) and its
- * screenshot. The surface that stood here was Session D's `AnswerPage` layout —
- * a trail line, the optional tag, the question as the heading, a booking `Card`
- * and two `StatePanel`s. None of that is left. What replaced it is the
- * reference's own composition: a pill, one headline, three platform tiles, four
- * time chips, and one `Next`.
- *
- * ── The picker is no longer refused, and the reason it was is now moot ─────
- * `FOUNDER_FLOW_ABSENCES` carried an entry refusing these tiles and chips,
- * because "a picker of our own is a second scheduler". Building it made that
- * entry untrue, so it is removed rather than left standing — a register saying
- * an element is absent while the page renders it is worse than no register (the
- * `EmailStep` precedent).
- *
- * It is not a second scheduler, and the thing that decides that is which STATUS
- * it can write. `POST .../interview` → `recordBooking` always writes
- * `selected`, and §12 is explicit that a slot somebody picked and nobody
- * confirmed does not complete the item. `confirmed` is reachable only from the
- * Cal.com webhook or from an Admin reconciling a missed delivery (tech-stack
- * §12, and Phase 09's own trap — don't leave `confirmed` reachable only by
- * webhook). So the tiles and chips are the SELECTION half of the model this
- * product already had, and the route they drive has existed since Phase 09a
- * with no frontend caller at all — reachable only from the Admin workspace.
- *
- * ── The layout model is the reference's, not an approximation of it ────────
- * Authored once on a fixed 2496x1542 stage and scaled to the viewport by
- * `fitStages()`:
- *
- *     let s = Math.min(innerWidth/2496, innerHeight/1542) * (pageScale || .78);
- *
- * No branch of that function names this screen — `c` is `vetting` and
- * `vReviewing` is false at `vStep` 5 — so it takes `pageScale` alone. Every
- * child below carries the reference's own pixel value on that stage: a 44px
- * pill under 26/46 padding, a 121px headline 72px below it, a 110px gap to the
- * panel, 260px tiles in a 30px grid, 130px chips in a 26px grid, 62px between
- * the two sections, and a 165px CTA 130px down. Nothing reflows; the stage
- * scales, which is why the composition is identical at every viewport.
- *
- * `isClaimPhone()` returns `false` in the reference — one composition
- * everywhere — so its `kindPhone` branch is dead code there and this is what
- * every viewport gets, exactly as there.
- *
- * ── The column's width comes from a sentence that is not on this screen ────
- * The reference's own first child is the VISUALS headline, measured and thrown
- * away, so the stage-3 screens share one column width. Reproduced verbatim
- * rather than replaced with the number it computes to, because the number is a
- * font measurement: a hardcoded width would be right on this machine and wrong
- * the moment the face is revised. `aria-hidden`, `visibility:hidden` and
- * `height:0` are all three of its own, so it is in no accessibility tree and
- * takes no space.
- *
- * ── The four slots are the reference's labels over real instants ───────────
- * `this.SLOTS=['Tue 10:00','Wed 14:00','Thu 09:30','Fri 16:00']` — a mock, with
- * no date behind it. `recordBooking` needs a real `scheduledAt`, so each label
- * resolves to the NEXT occurrence of that weekday and time in the viewer's own
- * zone. The visible copy is the reference's, byte for byte; the accessible name
- * carries the date it resolved to, because `Tue 10:00` alone does not say which
- * Tuesday and a screen reader has nothing else to go on.
- *
- * They are computed from a fixed clock captured once on mount rather than read
- * per render: `new Date()` inside the map would let a chip's instant move
- * between the render that displayed it and the click that books it.
- *
- * ── The bell carries a count of reading, never a count of messages ─────────
- * The reference's is `mailCount: 2 + Math.max(0, vStep - 3)` — four at `vStep`
- * 5, which is what the screenshot shows. There is no inbox in this product and
- * an unread count over a message system that does not exist is §1.4's failure
- * with a number on it. The badge carries the number of reading cards the drawer
- * actually holds, derived from `FOUNDER_FLOW_PAGES`, and the control opens that
- * drawer — which is what the reference's does too.
- *
- * It does not shake. The reference loops it every six seconds for as long as
- * the page is open; `FlowPage` has recorded since Session B that an element
- * moving indefinitely to draw attention is the pattern DNA §5.10 and §30 name,
- * whatever it opens.
- *
- * ── §12's lock ────────────────────────────────────────────────────────────
- * After the listing fee is paid the calculation and its evidence lock, and the
- * server refuses a write. The reference has no such state; the record says so
- * and offers nothing rather than offering a control the server will refuse.
- */
-
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+/** Interview selection uses the existing booking endpoint; confirmation and discounts stay server-owned. */
+import { useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
-import { founderFlowIndex, founderFlowPath, type MeetingProvider } from '@proovd/shared';
+import type { MeetingProvider } from '@proovd/shared';
 import { SurfaceLoading } from '../../features/public/states.js';
 import { StatePanel, NO_ACTION } from '../../components/index.js';
-import { stageRelayIn } from '../../components/anim.js';
-import {
-  bookInterview,
-  FounderRequestError,
-  type WorkspaceState,
-} from '../founder/api.js';
+import { bookInterview, rescheduleInterview, FounderRequestError, type WorkspaceState } from '../founder/api.js';
 import { InterviewEmbed } from '../founder/InterviewBooking.js';
-import { FlowPage, HelpDrawer, flowDirection, useFlowNav } from './FlowPage.js';
+import { FlowPage, HelpDrawer, useFlowNav } from './FlowPage.js';
 import { useSetupWorkspace } from './useSetup.js';
+import { DiscountPill } from './DiscountPill.js';
+import { InterviewWheel } from './InterviewWheel.js';
+import './interview.css';
 
-/* ── The stage ─────────────────────────────────────────────────────────────
-   `fitStages()` for a page it treats as ordinary: the stage's own size as the
-   divisors and `pageScale` alone. */
-
-const FIT_W = 2496;
-const FIT_H = 1542;
-/** The prototype's `pageScale` prop default. */
-const PAGE_SCALE = 0.78;
-
-function stageScale(): number {
-  return Math.min(window.innerWidth / FIT_W, window.innerHeight / FIT_H) * PAGE_SCALE;
-}
-
-/**
- * The reference's own relay order for this screen, out of `verifyIntro`'s fixed
- * list `pill, head, field, boxes, note, fee, sub, hint, panel, art, art2, cta,
- * edit`. Passed to `stageRelayIn` rather than read from the DOM, because the
- * 0.085s stagger follows THAT order and not document order.
- */
-const RELAY = ['pill', 'head', 'panel', 'cta'] as const;
-
-/**
- * `this.PLATFORMS`, in the reference's own order, against this product's own
- * stored values.
- *
- * The reference's ids are `meet` / `zoom` / `teams`; the stored values are
- * `MEETING_PROVIDERS` — `google_meet` / `zoom` / `microsoft_teams` — so the id
- * is this product's and the LABEL is the reference's, which is the one place
- * the two disagree: `MEETING_PROVIDER_LABELS` spells the third one
- * `Microsoft Teams` and the reference's tile says `Teams`.
- *
- * The reference wins on the label, because the brief for this screen is a
- * reproduction and the tile word is part of the composition. Both names are the
- * same product written long and short, so nothing is misleading and neither is
- * an internal name (§3.1).
- */
 const PLATFORMS = [
   { id: 'google_meet', icon: 'meet', label: 'Google Meet' },
   { id: 'zoom', icon: 'zoom', label: 'Zoom' },
   { id: 'microsoft_teams', icon: 'teams', label: 'Teams' },
-] as const satisfies readonly { id: MeetingProvider; icon: string; label: string }[];
-
-/**
- * `this.SLOTS`, verbatim, plus the weekday and time each one names.
- *
- * `day` is `Date.getDay()` — Sunday 0. The label is the reference's own string
- * and the pair beside it is what makes an instant out of it; they are declared
- * together so a label cannot drift from the time it resolves to.
- */
-const SLOTS = [
-  { label: 'Tue 10:00', day: 2, hour: 10, minute: 0 },
-  { label: 'Wed 14:00', day: 3, hour: 14, minute: 0 },
-  { label: 'Thu 09:30', day: 4, hour: 9, minute: 30 },
-  { label: 'Fri 16:00', day: 5, hour: 16, minute: 0 },
 ] as const;
-
-/**
- * The four slots as real instants, all inside ONE week and in the order the
- * reference draws them.
- *
- * The obvious reading — "the next Tuesday, the next Wednesday, …" — resolves
- * each label independently, and on a Friday that puts `Fri 16:00` four days
- * BEFORE `Tue 10:00` while the chips still read left to right Tue, Wed, Thu,
- * Fri. A time picker whose options are not in time order is a booking somebody
- * makes by mistake, so the week is anchored once: the first label decides it,
- * and the rest are day offsets from there. `SLOTS` is in ascending weekday
- * order, so every offset is forward and every instant is after the anchor —
- * which is itself strictly in the future.
- *
- * Local, because the label is local: `Tue 10:00` means ten in the morning where
- * the Founder is, and the record stores their zone beside the instant for
- * exactly that reason. Built from the `{y, m, d}` parts rather than by adding
- * milliseconds, so a slot that crosses a DST boundary still lands at the hour
- * on its own face.
- */
-function resolveSlots(now: Date): { label: string; at: Date }[] {
-  const first = SLOTS[0];
-  const anchor = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate(),
-    first.hour,
-    first.minute,
-    0,
-    0,
-  );
-  let ahead = (first.day - anchor.getDay() + 7) % 7;
-  if (ahead === 0 && anchor.getTime() <= now.getTime()) ahead = 7;
-  anchor.setDate(anchor.getDate() + ahead);
-
-  return SLOTS.map((slot) => {
-    const at = new Date(anchor);
-    at.setDate(at.getDate() + (slot.day - first.day));
-    at.setHours(slot.hour, slot.minute, 0, 0);
-    return { label: slot.label, at };
-  });
+const ZONES = [
+  ['America/New_York', 'New York'], ['America/Los_Angeles', 'Los Angeles'],
+  ['Europe/London', 'London'], ['Europe/Berlin', 'Berlin'], ['Africa/Cairo', 'Cairo'],
+  ['Asia/Dubai', 'Dubai'], ['Asia/Kolkata', 'India'], ['Asia/Singapore', 'Singapore'],
+  ['Australia/Sydney', 'Sydney'], ['UTC', 'UTC'],
+];
+const HOURS = [10, 11, 12, 13, 14, 15, 16, 17];
+function dateKey(at: Date, timezone: string) {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: timezone, year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(at);
+  const part = (type: string) => parts.find((value) => value.type === type)!.value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
 }
-
-/** Whether a booking still occupies the slot — `recordBooking` refuses a second. */
-const LIVE = new Set(['selected', 'confirmed']);
-
+function dateLabel(key: string) {
+  return new Intl.DateTimeFormat('en-US', { timeZone:'UTC', weekday:'short', month:'short', day:'numeric' }).format(new Date(`${key}T12:00:00Z`));
+}
+function timeLabel(hour: number) { return `${hour % 12 || 12}:00 ${hour < 12 ? 'AM' : 'PM'}`; }
+/** Resolve wall-clock time in the chosen zone, including its offset on that date. */
+function scheduledInstant(key: string, hour: number, timezone: string) {
+  const wall = Date.parse(`${key}T${String(hour).padStart(2, '0')}:00:00Z`);
+  let instant = wall;
+  const formatter = new Intl.DateTimeFormat('en-GB', { timeZone:timezone, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23' });
+  for (let pass = 0; pass < 3; pass++) {
+    const parts = formatter.formatToParts(new Date(instant));
+    const n = (type: string) => Number(parts.find((value) => value.type === type)!.value);
+    const represented = Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second'));
+    const correction = wall - represented;
+    instant += correction;
+    if (!correction) break;
+  }
+  return new Date(instant);
+}
 export function InterviewStep() {
   const { campaignId = '' } = useParams();
   const setup = useSetupWorkspace(campaignId);
@@ -235,381 +83,118 @@ export function InterviewStep() {
   );
 }
 
-/** Split from the loader so `useFlowNav` — which only exists under `FlowPage` — is available. */
-function InterviewScreen({
-  campaignId,
-  state,
-  refresh,
-}: {
-  campaignId: string;
-  state: WorkspaceState;
+function InterviewScreen({ campaignId, state, refresh }: {
+  campaignId: string; state: WorkspaceState;
   refresh: (promise: Promise<{ workspace: WorkspaceState }>) => Promise<void>;
 }) {
-  const { leave, leaveToPage } = useFlowNav();
+  const { leaveToPage } = useFlowNav();
   const [params] = useSearchParams();
   const fromReview = params.get('from') === 'review';
-
-  const root = useRef<HTMLDivElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-
-  // Read once, during the first render: `FlowPage` resets the module value in
-  // its own layout effect, and a later re-render would read the reset.
-  const direction = useRef<1 | -1 | null>(null);
-  if (direction.current === null) direction.current = flowDirection();
-
   const interview = state.interview;
   const booking = interview.booking;
-  const live = booking !== null && LIVE.has(booking.status);
-  const locked = state.listingPaid;
-
-  /* The chips' instants. One clock, captured on mount — see the header. */
   const [now] = useState(() => new Date());
-  const slots = useMemo(() => resolveSlots(now), [now]);
-
-  /* `st.ans.interview.platform` and `.slot`. Seeded from a live booking where
-     one matches, so returning to the page shows what was booked rather than an
-     empty picker — and left empty where it does not, because a tile selected
-     against a booking it does not describe is worse than none. */
-  const [platform, setPlatform] = useState<MeetingProvider | null>(
-    () =>
-      (PLATFORMS.find((p) => p.id === booking?.provider)?.id as MeetingProvider | undefined) ??
-      null,
-  );
-  const [slotLabel, setSlotLabel] = useState<string | null>(() => {
-    if (!booking?.scheduledAt) return null;
-    const at = new Date(booking.scheduledAt);
-    return slots.find((s) => s.at.getTime() === at.getTime())?.label ?? null;
-  });
-
+  const [timezone, setTimezone] = useState(booking?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+  const [platform, setPlatform] = useState<MeetingProvider | null>((PLATFORMS.find((entry) => entry.id === booking?.provider)?.id) ?? null);
+  const [day, setDay] = useState<string | null>(booking?.scheduledAt ? dateKey(new Date(booking.scheduledAt), timezone) : null);
+  const [hour, setHour] = useState<number | null>(booking?.scheduledAt ? Number(new Intl.DateTimeFormat('en-GB', { timeZone:timezone, hour:'2-digit', hourCycle:'h23' }).format(new Date(booking.scheduledAt))) : null);
   const [busy, setBusy] = useState(false);
-  const savingBooking = useRef<Promise<boolean> | null>(null);
-  const [said, setSaid] = useState('');
   const [failure, setFailure] = useState<string | null>(null);
+  const [selectedHere, setSelectedHere] = useState(false);
+  const [celebration, setCelebration] = useState(0);
+  const saving = useRef<Promise<boolean> | null>(null);
+  const live = selectedHere || !!booking && ['selected', 'confirmed'].includes(booking.status);
+  const locked = state.listingPaid;
+  const disabled = busy || locked;
+  const bookedDay = booking?.scheduledAt ? dateKey(new Date(booking.scheduledAt), timezone) : null;
+  const bookedHour = booking?.scheduledAt ? Number(new Intl.DateTimeFormat('en-GB', { timeZone:timezone, hour:'2-digit', hourCycle:'h23' }).format(new Date(booking.scheduledAt))) : null;
+  const timeChanged = live && (day !== bookedDay || hour !== bookedHour);
+  const days = useMemo(() => {
+    const today = new Date(`${dateKey(now, timezone)}T12:00:00Z`);
+    return Array.from({ length:14 }, (_, index) => {
+      const at = new Date(today); at.setUTCDate(at.getUTCDate() + index + 1);
+      const key = at.toISOString().slice(0,10);
+      return { key, label:index === 0 ? 'Tomorrow' : dateLabel(key) };
+    });
+  }, [now, timezone]);
+  const zones = ZONES.some(([value]) => value === timezone) ? ZONES : [[timezone, timezone.replaceAll('_',' ')], ...ZONES];
 
-  // `fitStages`, for this screen. First, so the first paint is already at the
-  // right scale — and on resize, because the reference refits there too.
-  useLayoutEffect(() => {
-    const el = stage.current;
-    if (!el) return;
-    const fit = () => {
-      el.style.transform = `translate(-50%, -50%) scale(${stageScale()})`;
-    };
-    fit();
-    window.addEventListener('resize', fit);
-    return () => window.removeEventListener('resize', fit);
-  }, []);
-
-  // The entrance — `verifyIntro`'s `runRelay`, which is all this screen gets:
-  // it has no `[data-anim="grow"]`, no cupids, no `[data-flourish]`, and it is
-  // neither `[data-lastlook]` nor `[data-paynow]`, so every one of that
-  // function's earlier branches is false.
-  useLayoutEffect(() => stageRelayIn(root.current, direction.current ?? 1, RELAY), []);
-
-  const bookable = !locked && !live;
-
-  /** Why a chip or tile cannot be operated, in the words that name which. */
-  const blockedBecause = locked
-    ? 'Your listing fee is paid, so this is locked as it was checked.'
-    : live
-      ? 'There is already an interview on this campaign. Cancel it below to pick another time.'
-      : null;
-
-  const pick = useCallback(
-    (run: () => void) => {
-      if (blockedBecause) {
-        setSaid(blockedBecause);
-        return;
-      }
-      setFailure(null);
-      run();
-    },
-    [blockedBecause],
-  );
-
-  /**
-   * `schedNext:()=>this.afterSection({vStep:6})` — Your story, or Last look
-   * when the step was opened from there.
-   *
-   * The reference always advances, because its picker records nothing. This one
-   * records first when there is something to record, and does NOT advance on a
-   * refusal: telling somebody they had booked a time when the server declined
-   * it is the §1.4 failure this whole screen is careful about. Everything else
-   * — nothing chosen, nothing bookable, a booking already live — advances, as
-   * there. §12 makes the answer optional and skipping it costs nothing else.
-   */
-  const saveBooking = useCallback(
-    (
-      selectedPlatform: MeetingProvider,
-      chosen: { label: string; at: Date },
-    ): Promise<boolean> => {
-      if (!bookable) return Promise.resolve(false);
-      if (savingBooking.current) return savingBooking.current;
-
-      setBusy(true);
-      setFailure(null);
-      const work = refresh(
-        bookInterview(campaignId, {
-          meetingProvider: selectedPlatform,
-          scheduledAt: chosen.at.toISOString(),
-          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-        }),
-      )
-        .then(() => true)
-        .catch((error: unknown) => {
-          /* The server's refusals are §27.1-shaped and name the booking state
-             that stopped it. The bare `title` is a heading; what a Founder can
-             act on is the pair under it. Falling back to a sentence of our own
-             rather than `error.message`, which is that same title. */
-          const detail =
-            error instanceof FounderRequestError
-              ? [error.detail.whatHappened, error.detail.next].filter(Boolean).join(' ')
-              : '';
-          setFailure(
-            detail ||
-              'We could not record that time. Nothing has been booked and nothing else on this page has changed.',
-          );
-          return false;
-        })
-        .finally(() => {
-          savingBooking.current = null;
-          setBusy(false);
-        });
-      savingBooking.current = work;
-      return work;
-    },
-    [bookable, campaignId, refresh],
-  );
-
-  const next = useCallback(async () => {
-    const go = () => leave(founderFlowPath(fromReview ? 'last-look' : 'story', campaignId), 1);
-    const chosen = slots.find((s) => s.label === slotLabel);
-    if (!bookable || !platform || !chosen) {
-      go();
-      return;
+  async function save(selectedPlatform: MeetingProvider, selectedDay: string, selectedHour: number) {
+    if (disabled) return false;
+    if (saving.current) return saving.current;
+    setBusy(true); setFailure(null);
+    const at = scheduledInstant(selectedDay, selectedHour, timezone);
+    const work = refresh(live && booking
+      ? rescheduleInterview(campaignId, booking.id, at.toISOString())
+      : bookInterview(campaignId, { meetingProvider:selectedPlatform, scheduledAt:at.toISOString(), timezone }))
+      .then(() => { setSelectedHere(true); setCelebration((value) => value + 1); return true; })
+      .catch((error: unknown) => {
+        const detail = error instanceof FounderRequestError ? [error.detail.whatHappened, error.detail.next].filter(Boolean).join(' ') : '';
+        setFailure(detail || 'We could not save that time. Please try again.');
+        return false;
+      }).finally(() => { setBusy(false); saving.current = null; });
+    saving.current = work;
+    return work;
+  }
+  function pickPlatform(value: MeetingProvider) {
+    setPlatform(value); setFailure(null);
+  }
+  function pickDay(value: string | null) {
+    setDay(value); setFailure(null);
+  }
+  function pickHour(value: string | null) {
+    setHour(value === null ? null : Number(value)); setFailure(null);
+  }
+  async function next() {
+    if (saving.current) { if (!await saving.current) return; }
+    else if (!locked && (!live || timeChanged)) {
+      if (live && (!day || hour === null)) { setFailure('Choose a date and time before continuing.'); return; }
+      if (platform && day && hour !== null && !await save(platform, day, hour)) return;
     }
-    if (await saveBooking(platform, chosen)) go();
-  }, [bookable, platform, slotLabel, slots, campaignId, leave, fromReview, saveBooking]);
-
-  // Announce a refusal once it renders, so it is not only a visible sentence.
-  useEffect(() => {
-    if (failure) setSaid(failure);
-  }, [failure]);
-
-  const readingCount = founderFlowIndex('interview') + 1;
-  return (
-    <div className="ff-int" ref={root}>
-      {/* The reference's own control, bottom-left. `back()` at `vStep` 5 goes to
-          `vStep` 4 with `brandStage='colors'` — which is Your brand colours,
-          not the logo screen before it. That page did not exist when this screen
-          was rebuilt, so Back pointed at `branding`; it points at `color` now.
-          Or to Last look when the step was opened from there, which is this
-          product's own `?from=review` contract. Its label names where it goes
-          only to a screen reader: the visible word is the reference's own
-          `Back`. */}
-      <button
-        type="button"
-        className="ff-int__back"
-        aria-label={fromReview ? 'Back to Last look' : 'Back to Your brand colours'}
-        onClick={() => leaveToPage(fromReview ? 'last-look' : 'color', -1)}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          width="11"
-          height="11"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M15 5 8 12l7 7" />
-        </svg>
-        Back
-      </button>
-
-      <div className="ff-int__top">
-        {/* Not a link. A campaign's own half-finished form is not a site, and
-            the way out of one should not be the brand. */}
-        <img className="ff-int__logo" src="/assets/proovd-logo.svg" alt="Proovd" />
-        <HelpDrawer
-          pageId="interview"
-          param={campaignId}
-          trigger={
-            <button type="button" className="ff-int__help">
-              Help
-            </button>
-          }
-        />
-      </div>
-
-      {/* The reference's mail bell, bottom-right, opening the same drawer HELP
-          does. See the header for what its number is and is not. */}
-      <HelpDrawer
-        pageId="interview"
-        param={campaignId}
-        trigger={
-          <button
-            type="button"
-            className="ff-int__mailbtn"
-            aria-label={`Help and reading — ${readingCount} pages`}
-          >
-            <span className="ff-int__mail" aria-hidden="true">
-              <img src="/assets/mail.webp" alt="" />
-              <span className="ff-int__mailcount">{readingCount}</span>
-            </span>
-          </button>
-        }
-      />
-
-      <div className="ff-int__stage" data-page-stage="1" ref={stage}>
-        <div className="ff-int__col">
-          {/* See the header. The visuals headline, measured and discarded, so
-              the stage-3 screens share one column width. */}
-          <span aria-hidden="true" className="ff-int__measure">
-            We want to see your product...
-          </span>
-
-          {/* §12 calls this optional and worth a discount, and the reference
-              says both in one pill. The amount is NOT restated: the reference
-              hardcodes `$2` and §6 makes it `listing_fee_item_discount_cents`,
-              so it renders what the server computed and nothing when there is
-              no calculation to read (Phase 06's rule). */}
-          <span className="ff-int__pill" data-stage-anim="pill">
-            {state.fee?.itemDiscountCents
-              ? `optional: $${(Number(state.fee.itemDiscountCents) / 100).toFixed(
-                  Number(state.fee.itemDiscountCents) % 100 === 0 ? 0 : 2,
-                )} discount`
-              : 'optional: lowers your listing fee'}
-          </span>
-
-          <h1 className="ff-int__head" data-stage-anim="head">
-            Book your founder interview
-          </h1>
-
-          <div className="ff-int__panel" data-stage-anim="panel">
-            <span className="ff-int__label" id="ff-int-how">
-              Choose how to meet
-            </span>
-            <div className="ff-int__tiles" role="group" aria-labelledby="ff-int-how">
-              {PLATFORMS.map((entry) => {
-                const on = platform === entry.id;
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    className={on ? 'ff-int__tile is-on' : 'ff-int__tile'}
-                    aria-pressed={on}
-                    aria-disabled={blockedBecause ? true : undefined}
-                    onClick={() =>
-                      pick(() => {
-                        setPlatform(entry.id);
-                        const chosen = slots.find((slot) => slot.label === slotLabel);
-                        if (chosen) void saveBooking(entry.id, chosen);
-                      })
-                    }
-                  >
-                    <span className="ff-int__icon" aria-hidden="true">
-                      <PlatformIcon kind={entry.icon} />
-                    </span>
-                    <span className="ff-int__tilelabel">{entry.label}</span>
-                  </button>
-                );
+    leaveToPage(fromReview ? 'last-look' : 'story', 1);
+  }
+  const dateOptions = days.map((entry) => ({ value:entry.key, label:entry.label, accessibleLabel:dateLabel(entry.key) }));
+  // Keep the saved row in place while scrolling away from it, including dates
+  // outside the current two-week window. Removing it would shift every slot.
+  if (bookedDay && !dateOptions.some((entry) => entry.value === bookedDay)) dateOptions.unshift({ value:bookedDay, label:dateLabel(bookedDay), accessibleLabel:dateLabel(bookedDay) });
+  return <div className="ff-interview">
+    <header className="ff-interview__top">
+      <img src="/assets/proovd-logo.svg" alt="Proovd" />
+      <HelpDrawer pageId="interview" param={campaignId} trigger={<button type="button" className="ff-interview__help">Help</button>} />
+    </header>
+    <div className="ff-interview__content">
+      <DiscountPill fee={state.fee} item="interview" className="ff-interview__pill" celebration={celebration} />
+      <h1>Book your founder interview</h1>
+      <div className="ff-interview__scheduler">
+        <div className="ff-interview__platforms" role="group" aria-label="Choose how to meet">
+          {PLATFORMS.map((entry) => <button key={entry.id} type="button" aria-label={entry.label} title={entry.label} aria-pressed={platform === entry.id} disabled={disabled || live} onClick={() => pickPlatform(entry.id)}><PlatformIcon kind={entry.icon} /></button>)}
+        </div>
+        <div className="ff-interview__calendar">
+          <div className="ff-interview__settings">
+            <select aria-label="Interview duration" defaultValue="30" disabled={disabled}><option value="30">30 min</option></select>
+            <select aria-label="Interview timezone" value={timezone} disabled={disabled || live} onChange={(event) => { setTimezone(event.target.value); setDay(null); setHour(null); setFailure(null); }}>
+              {zones.map(([zone, label]) => {
+                const short = new Intl.DateTimeFormat('en-US', { timeZone:zone, timeZoneName:'short' }).formatToParts(now).find((part) => part.type === 'timeZoneName')?.value;
+                return <option key={zone} value={zone}>{label} ({short})</option>;
               })}
-            </div>
-
-            <span className="ff-int__label ff-int__label--time" id="ff-int-when">
-              Pick a time
-            </span>
-            <div className="ff-int__slots" role="group" aria-labelledby="ff-int-when">
-              {slots.map((slot) => {
-                const on = slotLabel === slot.label;
-                return (
-                  <button
-                    key={slot.label}
-                    type="button"
-                    className={on ? 'ff-int__slot is-on' : 'ff-int__slot'}
-                    aria-pressed={on}
-                    aria-disabled={blockedBecause ? true : undefined}
-                    /* The reference's `Tue 10:00` does not say which Tuesday,
-                       and a screen reader has nothing else to go on. */
-                    aria-label={slot.at.toLocaleString(undefined, {
-                      weekday: 'long',
-                      month: 'long',
-                      day: 'numeric',
-                      hour: 'numeric',
-                      minute: '2-digit',
-                    })}
-                    onClick={() =>
-                      pick(() => {
-                        setSlotLabel(slot.label);
-                        if (platform) void saveBooking(platform, slot);
-                      })
-                    }
-                  >
-                    {slot.label}
-                  </button>
-                );
-              })}
-            </div>
+            </select>
           </div>
-
-          <button
-            type="button"
-            className="ff-int__cta"
-            data-stage-anim="cta"
-            aria-label={fromReview ? 'Next — back to Last look' : 'Next — your story'}
-            disabled={busy}
-            onClick={() => void next()}
-          >
-            Next
-          </button>
-
-          {/* Absolutely positioned under the column, in the room the
-              composition already leaves, so no reference box moves for any of
-              it. Everything here is a state the reference does not have: it
-              holds its answer in memory and has nothing to record, refuse or
-              lock. */}
-          <div className="ff-int__state">
-            {failure ? <p className="ff-int__failline">{failure}</p> : null}
-
-            {blockedBecause && !live ? (
-              <p className="ff-int__note">{blockedBecause}</p>
-            ) : null}
-
-            {/* §12's own mechanism, where a Founder can reach it. The picker
-                records the selection; this is where the provider confirms it,
-                and `embed.available` is false while Cal.com is unconfigured. */}
-            {interview.embed.available &&
-            interview.embed.eventTypeLink &&
-            interview.embed.reference &&
-            !live ? (
-              <details className="ff-int__embed">
-                <summary>Book it on the calendar instead</summary>
-                <InterviewEmbed
-                  eventTypeLink={interview.embed.eventTypeLink}
-                  reference={interview.embed.reference}
-                />
-              </details>
-            ) : null}
+          <div className="ff-interview__wheels">
+            <div className="ff-interview__selection" aria-hidden="true" />
+            <InterviewWheel label="Pick a date" options={dateOptions} value={day} disabled={disabled} onChange={pickDay} />
+            <InterviewWheel label="Pick a time" options={HOURS.map((value) => ({ value:String(value), label:timeLabel(value) }))} value={hour === null ? null : String(hour)} disabled={disabled} onChange={pickHour} />
           </div>
-
-          <p className="ff-int__live sr-only" role="status" aria-live="polite">
-            {said}
-          </p>
         </div>
       </div>
+      <div className="ff-interview__status" role="status" aria-live="polite">
+        {busy ? 'Saving your time...' : failure ? failure : locked ? 'Your listing fee is paid, so your interview selection is locked.' : timeChanged ? 'New time selected. Press Next to save.' : live ? booking?.status === 'confirmed' ? 'Your interview is confirmed.' : 'Time selected. Awaiting confirmation.' : ''}
+        {failure && platform && day && hour !== null && <button type="button" onClick={() => void save(platform,day,hour)}>Try again</button>}
+      </div>
+      <button type="button" className="ff-interview__next" aria-label={fromReview ? 'Next - back to Last look' : 'Next - your story'} disabled={busy} onClick={() => void next()}>Next</button>
+      {interview.embed.available && interview.embed.eventTypeLink && interview.embed.reference && !live && !locked && <details className="ff-interview__embed"><summary>Book it on the calendar instead</summary><InterviewEmbed eventTypeLink={interview.embed.eventTypeLink} reference={interview.embed.reference} /></details>}
     </div>
-  );
+    <button type="button" className="ff-interview__back" disabled={busy} aria-label={fromReview ? 'Back to Last look' : 'Back to Your brand colours'} onClick={() => leaveToPage(fromReview ? 'last-look' : 'color', -1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Back</button>
+  </div>;
 }
-
-/**
- * The three brand marks, from the reference's own inline SVG.
- *
- * Inline rather than files, exactly as there: they are three shapes on one
- * screen and a request each is three round trips for something that never
- * changes. Every path, viewBox and fill below is the reference's.
- */
 function PlatformIcon({ kind }: { kind: string }) {
   if (kind === 'meet') {
     return (
@@ -630,10 +215,7 @@ function PlatformIcon({ kind }: { kind: string }) {
     return (
       <svg viewBox="0 0 48 48" width="92" height="92" aria-hidden="true">
         <rect width="48" height="48" rx="11" fill="#2D8CFF" />
-        <path
-          fill="#fff"
-          d="M11 18.5A2.5 2.5 0 0 1 13.5 16h13a2.5 2.5 0 0 1 2.5 2.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 11 29.5zm21 2.2l4.2-2.7c.5-.32 1.3-.3 1.3.55v10.9c0 .85-.8.87-1.3.55L32 27.3z"
-        />
+        <text x="24" y="28" textAnchor="middle" fill="#fff" fontFamily="Arial,sans-serif" fontSize="13" letterSpacing="-.6">zoom</text>
       </svg>
     );
   }

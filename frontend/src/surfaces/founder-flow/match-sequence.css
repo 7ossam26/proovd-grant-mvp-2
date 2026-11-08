@@ -1,0 +1,21 @@
+.match-sequence { position:fixed; inset:0; overflow:hidden; background:#fff; color:#013f17; font-family:'Satoshi',sans-serif; }
+.match-sequence__header { position:absolute; top:7.5%; left:4.25%; right:7.7%; display:flex; align-items:center; justify-content:space-between; z-index:5; }
+.match-sequence__header>img { width:clamp(100px,6.93vw,142px); }
+.match-sequence__help { padding:8px 0; border:0; background:transparent; color:#41ed98; font:900 clamp(14px,.98vw,20px)/1.2 'Satoshi',sans-serif; text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+.match-sequence__intro { position:absolute; inset:0; display:grid; place-items:center; }
+.match-sequence__intro>img { width:min(43vw,78vh); height:auto; }
+.match-sequence__result { position:absolute; inset:0; visibility:hidden; }
+.match-sequence[data-phase=result] .match-sequence__result { visibility:visible; }
+.match-sequence[data-phase=result] .match-sequence__intro { visibility:hidden; }
+.match-sequence__copy { position:absolute; top:32.6%; left:50%; transform:translateX(-50%); width:65%; text-align:center; }
+.match-sequence__row { display:flex; align-items:center; justify-content:center; gap:3.2vw; }
+.match-sequence__row h1 { margin:0; font-size:clamp(40px,6.25vw,128px); font-weight:900; line-height:1.2; white-space:nowrap; }
+.match-sequence__types { text-align:left; font-size:clamp(14px,1.27vw,26px); line-height:1.6; }
+.match-sequence__types p { margin:0 0 .65em; }
+.match-sequence__subtitle { margin:3.4vw 0 0; font-size:clamp(20px,1.95vw,40px); font-weight:500; }
+.match-sequence__cupid { position:absolute; bottom:-17%; width:30%; }
+.match-sequence__cupid img { width:100%; }
+.match-sequence__cupid--left { left:-4.5%; }
+.match-sequence__cupid--right { right:-4.5%; }
+.match-sequence__cupid--right img { transform:scaleX(-1); }
+@media(max-width:700px) { .match-sequence__intro>img { width:90vw; } .match-sequence__copy { width:90%; top:32%; } .match-sequence__row { flex-direction:column; gap:20px; } .match-sequence__row h1 { font-size:48px; white-space:normal; } .match-sequence__types { font-size:18px; text-align:center; } .match-sequence__subtitle { font-size:23px; margin-top:28px; } .match-sequence__cupid { width:55%; bottom:-5%; } }

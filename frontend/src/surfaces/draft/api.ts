@@ -80,6 +80,7 @@ export interface FieldProvenance {
 }
 
 export interface VettingState {
+  passwordReady?: boolean;
   draftId: string;
   campaignId: string;
   /** §9 step 1, the Founder's own choice; pre-selected from Admin's where set. */
@@ -264,6 +265,7 @@ export interface ClaimPolicy {
 }
 
 export interface ClaimView {
+  passwordPrepared?: boolean;
   profile: ClaimProfileState;
   policies: ClaimPolicy[];
   /** Restored by the server from the draft-scoped HttpOnly session cookie. */
@@ -307,6 +309,14 @@ export const fetchClaim = async (token: string): Promise<ClaimView> => {
   const claim = await call<ClaimView>(`${base(token)}/claim`);
   claimCache.set(token, claim);
   return claim;
+};
+
+/** Explicit credential submission only; never sent through draft autosave. */
+export const saveDraftPassword = async (token: string, password: string): Promise<void> => {
+  await call(`${base(token)}/password`, {
+    method: 'POST', body: JSON.stringify({ password }),
+  });
+  claimCache.delete(token);
 };
 
 export const saveClaim = async (

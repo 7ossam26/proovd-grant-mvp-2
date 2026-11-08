@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 2,
+  "title": "Scribble invitation landing",
+  "scope": {
+    "route": "/draft/:token",
+    "surfaceOnly": true,
+    "replacesGlobalDesignSystem": false,
+    "originalSource": "C:/Users/seifs/Downloads/once-a-scribble.html",
+    "tokenSource": "DESIGN.md frontmatter",
+    "implementation": "frontend/src/surfaces/founder-flow/scribble-invitation.js",
+    "integration": "Native React component with scoped CSS and TypeScript declaration"
+  },
+  "assets": {
+    "directory": "frontend/public/assets/scribble-invite",
+    "files": [
+      "napkin.webp",
+      "notebook.webp",
+      "email.webp",
+      "whiteboard.webp",
+      "phone.webp",
+      "sticky.webp",
+      "satoshi.woff2"
+    ],
+    "verification": "All seven extracted assets matched the source embedded bytes by SHA-256"
+  },
+  "extensions": {
+    "breakpoints": [
+      { "name": "phone-layout", "value": "width < 640px" },
+      { "name": "phone-css", "value": "max-width: 639.98px" }
+    ],
+    "responsiveTypography": {
+      "phoneTitle": "clamp(26px, 7.5vw, 33px)",
+      "phoneAccept": "clamp(34px, 12vw, 52px)",
+      "phoneTerms": "9px",
+      "phoneHelp": "11px"
+    },
+    "motion": {
+      "source": "Original HTML constants preserved in scribble-invitation.js",
+      "unit": "seconds unless stated otherwise",
+      "intro": {
+        "passes": 2,
+        "startAt": 0.45,
+        "holds": { "first": 1.0, "second": 1.1, "floor": 0.06, "ratio": 0.6 },
+        "maxMorph": 0.26,
+        "finalMorph": 0.2,
+        "land": 0.45
+      },
+      "handoff": { "pause": 0.15, "stagger": 0.02, "firstDelay": 0.06, "duration": 0.65 },
+      "inviteBeatsFromScatterStart": {
+        "titleAt": 0.4,
+        "acceptAt": 1.08,
+        "termsAt": 1.48,
+        "helpAt": 1.63,
+        "doneAt": 1.78
+      },
+      "wordCycle": { "startAt": 2.6, "deleteEach": 0.045, "typeEach": 0.058, "gap": 0.12 },
+      "acceptPop": 0.64,
+      "acceptSheenPeriod": 4.5,
+      "reducedMotion": "Static invitation at startup; replay disabled",
+      "fallback": "Static invitation when WebGL is unavailable or image/engine setup fails"
+    }
+  },
+  "behavior": {
+    "personalization": ["draft.recipientName", "draft.productName"],
+    "validation": "Validate draft before rendering; keyed route subtree isolates token changes",
+    "accept": "Existing Problem step for the current draft token",
+    "help": "Existing invitation help drawer",
+    "terms": "/terms",
+    "privacy": "/privacy",
+    "laterOnboardingDesktopGate": "Preserved",
+    "backendChanged": false,
+    "claimBehaviorChanged": false,
+    "consentBehaviorChanged": false
+  },
+  "verification": {
+    "implementerVisualChecks": [
+      { "viewport": "1280x720", "device": "desktop" },
+      { "viewport": "390x844", "device": "mobile", "note": "Title overflow corrected and checked" }
+    ],
+    "independentReview": "Source and behavior only; no independent browser inspection or screenshots",
+    "testSuiteSuccessClaim": false
+  }
+}

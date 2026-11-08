@@ -1,3 +1,4 @@
+import { DiscountPill } from './DiscountPill.js';
 /**
  * The shell every §12 answer renders inside — Founder Flow v2, Session D.
  *
@@ -243,7 +244,7 @@ function Body({
       {/* §12 calls these optional and worth a discount each. Both halves are
           facts a Founder is entitled to before spending time on the step. */}
       <p className="ff-answer__optional" data-anim="note">
-        <Tag variant="mint">Optional</Tag>{' '}
+        <DiscountPill fee={setup.state.fee} item={itemKey} className="ff-answer__pill" />{' '}
         {discount
           ? `Finishing this takes ${formatUsd(BigInt(discount))} off your listing fee.`
           : 'Finishing this lowers your listing fee.'}

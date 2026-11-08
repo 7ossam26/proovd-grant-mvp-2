@@ -61,16 +61,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { founderFlowPath } from '@proovd/shared';
 import { Measure, Section, StatePanel } from '../../components/index.js';
-import { reachCtaIn, reachIntro } from '../../components/anim.js';
+import { reachIntro } from '../../components/anim.js';
 import {
   fetchDraftLanding,
   type DraftLanding,
 } from '../../features/admin/api.js';
 import { LinkUnavailable } from '../LinkUnavailable.js';
-import { FlowPage, useFlowNav } from './FlowPage.js';
+import { FlowPage } from './FlowPage.js';
 
-/** The reference renders forty; `reachLayout` hides the ones a narrow viewport
- *  cannot hold, which is why they are all in the DOM and none is conditional. */
+/** Keep forty slots available; layout selects each viewport's ring density. */
 const PHONE_SLOTS = 40;
 
 export function ReachStep() {
@@ -133,44 +132,25 @@ function ReachScreen({
   viewsCount: number | null;
 }) {
   const navigate = useNavigate();
-  const { leave } = useFlowNav();
   const root = useRef<HTMLDivElement>(null);
-  const cta = useRef<HTMLButtonElement>(null);
+  const [finished, setFinished] = useState(false);
 
-  /** The reference's `reachCta`: the button does not exist until the orbit
-   *  has collapsed, which is why this is state rather than an opacity. */
-  const [ctaShown, setCtaShown] = useState(false);
-
-  // The whole screen: layout, ticker, count, pop, collapse, then the CTA.
+  // The whole screen: layout, ticker, count, pop, then collapse.
   // Mount only — re-running it would restart the count under somebody.
   useLayoutEffect(() => {
-    return reachIntro(root.current, () => setCtaShown(true), viewsCount ?? 0);
+    return reachIntro(root.current, () => setFinished(true), viewsCount ?? 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The reference's `setState` callback: the button's own arrival, run on the
-  // render that put it in the DOM.
-  useLayoutEffect(() => {
-    if (ctaShown) reachCtaIn(cta.current);
-  }, [ctaShown]);
-
-  /**
-   * `reachNext`, and it is an INSTANT cut rather than a fade.
-   *
-   * `pageGo` fades `[data-claim-stage],[data-page-stage]` before it steps.
-   * This screen has neither — it is fluid, not staged — so `querySelector`
-   * returns null there and the reference goes straight to `go()`. Using
-   * `leave()` here would introduce a 200ms fade the reference does not have,
-   * on the one transition in the flow that has none, so this navigates
-   * directly and the campaign path runs its own `kindIntro` on arrival.
-   *
-   * `leave` is still what `FlowPage` hands this screen and is deliberately
-   * unused for that reason; the direction it would have set is `1`, which is
-   * what a fresh navigation already leaves it at.
-   */
-  function next() {
-    void navigate(founderFlowPath('campaign-type', token));
-  }
+  // A brief reading beat replaces the redundant second invitation button.
+  // Unmounting cancels the handoff, including when navigating away via HELP.
+  useEffect(() => {
+    if (!finished) return;
+    const timer = window.setTimeout(() => {
+      void navigate(founderFlowPath('email', token));
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [finished, navigate, token]);
 
   return (
     <div className="ff-reach" ref={root}>
@@ -205,17 +185,6 @@ function ReachScreen({
         &nbsp;new people
       </h1>
 
-      {ctaShown ? (
-        <button
-          type="button"
-          className="ff-reach__cta"
-          data-reach-cta="1"
-          ref={cta}
-          onClick={next}
-        >
-          Accept invite
-        </button>
-      ) : null}
     </div>
   );
 }

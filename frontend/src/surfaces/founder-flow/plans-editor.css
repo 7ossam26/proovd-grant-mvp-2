@@ -1,0 +1,86 @@
+/* Desktop measurements follow the 2048 x 1265 reference as one proportional canvas. */
+.plans-editor {
+ --plan-unit:min(.048828125vw,.0790513834svh);
+ --plan-width:calc(585.12 * var(--plan-unit));
+ --plan-gap:calc(40 * var(--plan-unit));
+ position:fixed; inset:0; z-index:25; overflow:auto; background:#fafafa;
+ color:#013f17; font-family:'Satoshi',sans-serif;
+}
+.plans-editor *, .plans-editor *::before { box-sizing:border-box; }
+.plans-editor button { font-family:inherit; cursor:pointer; }
+.plans-editor button:disabled { cursor:default; }
+.plans-editor p { max-width:none; }
+.plans-editor button:focus-visible { outline:2px solid #013f17; outline-offset:4px; }
+.plans-editor__canvas { position:absolute; left:50%; top:50%; width:calc(2048 * var(--plan-unit)); height:calc(1265 * var(--plan-unit)); transform:translate(-50%,-50%); }
+.plans-editor__header { position:absolute; z-index:1; top:calc(95 * var(--plan-unit)); left:calc(87 * var(--plan-unit)); right:calc(158 * var(--plan-unit)); display:flex; justify-content:space-between; align-items:flex-start; }
+.plans-editor__header img { display:block; width:calc(142 * var(--plan-unit)); transform:translateY(calc(-7 * var(--plan-unit))); }
+.plans-editor__header button { border:0; padding:0; background:none; color:#41ed98; font-weight:900; text-decoration:underline; text-underline-offset:calc(4 * var(--plan-unit)); font-size:calc(20 * var(--plan-unit)); line-height:1.2; }
+.ff[data-back-navigation] .plans-editor button.plans-editor__back { display:none !important; }
+.plans-editor__stage { position:absolute; inset:0; }
+.plans-editor__preview { --toggle-width:calc(104 * var(--plan-unit)); --toggle-height:calc(48 * var(--plan-unit)); --toggle-thumb:calc(40 * var(--plan-unit)); --toggle-inset:calc(4 * var(--plan-unit)); position:fixed; z-index:65; top:calc(50% - 536.5 * var(--plan-unit)); left:calc(50% - 27 * var(--plan-unit)); transform:translateX(-50%); display:flex; flex-direction:row; gap:calc(14 * var(--plan-unit)); align-items:center; height:auto; padding:0; font-size:calc(34 * var(--plan-unit)); line-height:1.3; white-space:nowrap; border:0; background:none; color:inherit; }
+/* The switch remains mounted and focused in both editing and live preview. */
+.plans-editor__preview > span:first-child { flex:none; width:var(--toggle-width); height:var(--toggle-height); border-radius:999px; background:#ebebeb; padding:var(--toggle-inset); transition:background-color .18s ease; }
+.plans-editor__preview > span:first-child::before { content:''; display:block; width:var(--toggle-thumb); height:calc(var(--toggle-height) - 2 * var(--toggle-inset)); border-radius:999px; background:#fff; box-shadow:0 1px 3px #0002; transition:transform .18s ease; }
+.plans-editor__preview[aria-checked='true'] > span:first-child { background:#41ed98; }
+.plans-editor__preview[aria-checked='true'] > span:first-child::before { transform:translateX(calc(var(--toggle-width) - var(--toggle-thumb) - 2 * var(--toggle-inset))); }
+.plans-editor__preview-layout { display:contents; }
+.plans-editor[data-preview='true'] .plans-editor__preview-layout { position:fixed; inset:0; z-index:60; display:flex; flex-direction:column; align-items:center; gap:24px; padding:24px 5vw; overflow:auto; background:#fafafa; }
+.plans-editor[data-preview='true'] .plans-editor__preview { --toggle-width:68px; --toggle-height:38px; --toggle-thumb:30px; --toggle-inset:4px; position:relative; top:auto; left:auto; transform:none; flex:none; margin-top:auto; gap:12px; font-size:22px; }
+.plans-editor[data-preview='true'] .plans-preview { position:relative; inset:auto; flex:none; width:100%; margin-bottom:auto; padding:0; overflow:visible; }
+.plans-editor__board { position:absolute; top:calc(222 * var(--plan-unit)); left:calc(997 * var(--plan-unit)); width:fit-content; transform:translateX(-50%); }
+.plans-editor__cards { display:flex; align-items:stretch; gap:var(--plan-gap); }
+.plans-editor__card { --plan-unit:min(.0517578125vw,.0837944664svh); position:relative; flex:none; width:calc(552 * var(--plan-unit)); height:calc(802 * var(--plan-unit)); padding:calc(40 * var(--plan-unit)) calc(30 * var(--plan-unit)) calc(66 * var(--plan-unit)); border:0; border-radius:calc(48 * var(--plan-unit)); display:flex; flex-direction:column; color:#555; background:#f9f9f9; }
+.plans-editor__outline { position:absolute; inset:0; width:100%; height:100%; color:#727772; pointer-events:none; }
+.plans-editor__highlight { color:#5797ff; font-size:calc(20 * var(--plan-unit)); line-height:calc(28 * var(--plan-unit)); margin-bottom:calc(52 * var(--plan-unit)); }
+.plans-editor input,.plans-editor textarea { min-width:0; background:transparent; border:1px solid #d6d6d6; color:#013f17; border-radius:calc(12 * var(--plan-unit)); font:400 calc(22 * var(--plan-unit))/1.4 'Satoshi',sans-serif; padding:calc(12 * var(--plan-unit)) calc(14 * var(--plan-unit)); box-shadow:none; }
+.plans-editor input:focus,.plans-editor textarea:focus { outline:none; border-color:#a2afa8; }
+.plans-editor input:focus-visible,.plans-editor textarea:focus-visible { outline:2px solid #a2afa8; outline-offset:2px; }
+.plans-editor input::placeholder,.plans-editor textarea::placeholder { color:#a2afa8; opacity:1; }
+.plans-editor .plans-editor__name { flex:none; width:100%; height:calc(66 * var(--plan-unit)); font-size:calc(30 * var(--plan-unit)); }
+.plans-editor__price { flex:none; display:flex; align-items:center; gap:calc(8 * var(--plan-unit)); height:calc(77 * var(--plan-unit)); margin-top:0; font-size:calc(60 * var(--plan-unit)); line-height:1; }
+.plans-editor__price input { width:calc(125 * var(--plan-unit)); height:100%; border-radius:calc(22 * var(--plan-unit)); border-color:#a2afa8; font-size:calc(36 * var(--plan-unit)); }
+.plans-editor__includes { flex:none; font-size:calc(18 * var(--plan-unit)); line-height:calc(25 * var(--plan-unit)); margin:calc(28 * var(--plan-unit)) 0 calc(19 * var(--plan-unit)); }
+.plans-editor__perks { flex-shrink:1; min-height:calc(60 * var(--plan-unit)); max-height:calc(174 * var(--plan-unit)); overflow:auto; scrollbar-width:thin; scrollbar-color:#a2afa8 transparent; }
+.plans-editor__perks > div { display:grid; grid-template-columns:calc(20 * var(--plan-unit)) minmax(0,1fr) calc(24 * var(--plan-unit)); gap:calc(22 * var(--plan-unit)); align-items:center; margin-bottom:calc(8 * var(--plan-unit)); font-size:calc(24 * var(--plan-unit)); }
+.plans-editor__perks > div:last-child { margin-bottom:0; }
+.plans-editor__perks > div > span { text-align:center; }
+.plans-editor__perks input { width:100%; height:calc(60 * var(--plan-unit)); }
+.plans-editor__perks button { border:0; background:none; padding:0; color:#777; font-size:calc(22 * var(--plan-unit)); }
+.plans-editor__add-perk { flex:none; align-self:flex-start; margin:calc(20 * var(--plan-unit)) 0 0 calc(37 * var(--plan-unit)); border:0; background:none; color:#555; font-size:calc(20 * var(--plan-unit)); font-weight:500; line-height:calc(32 * var(--plan-unit)); padding:0; }
+.plans-editor__bottom { flex:none; margin-top:auto; padding-top:calc(20 * var(--plan-unit)); }
+.plans-editor__bottom textarea { display:block; width:100%; height:calc(88 * var(--plan-unit)); padding:calc(14 * var(--plan-unit)) calc(20 * var(--plan-unit)); font-size:calc(20 * var(--plan-unit)); resize:vertical; overflow:auto; scrollbar-width:thin; }
+.plans-editor__add { position:absolute; top:calc(328 * var(--plan-unit)); left:calc(100% + 90 * var(--plan-unit)); display:grid; place-items:center; width:calc(98 * var(--plan-unit)); height:calc(98 * var(--plan-unit)); padding:calc(20 * var(--plan-unit)); border:1px solid #41ed98; border-radius:calc(34 * var(--plan-unit)); background:none; color:#41ed98; }
+.plans-editor__add svg { width:100%; height:100%; stroke-width:2.5; }
+.plans-editor__next { position:absolute; top:calc(1128 * var(--plan-unit)); left:calc(692 * var(--plan-unit)); width:calc(610 * var(--plan-unit)); height:calc(82 * var(--plan-unit)); padding:0; border:0; border-radius:calc(14 * var(--plan-unit)); background:#41ed98; color:#fff; font-size:calc(28 * var(--plan-unit)); font-weight:700; box-shadow:inset 0 calc(3 * var(--plan-unit)) calc(8 * var(--plan-unit)) #ffffff80; }
+.plans-editor__next:disabled { background:#a2afa8; opacity:1; }
+.plans-editor__delete { position:absolute; top:calc(32 * var(--plan-unit)); right:calc(24 * var(--plan-unit)); display:grid; place-items:center; width:calc(40 * var(--plan-unit)); height:calc(40 * var(--plan-unit)); padding:calc(10 * var(--plan-unit)); background:#013f17; border:0; border-radius:50%; color:#fff; }
+.plans-editor__delete:hover:not(:disabled) { background:#07552b; }
+.plans-editor__delete svg { width:100%; height:100%; }
+.plans-editor__error { position:fixed; z-index:81; bottom:12px; left:50%; transform:translateX(-50%); background:#fff; padding:12px; color:#a12424; }
+@media(max-width:760px) {
+ .plans-editor { --plan-unit:.7px; --plan-width:100%; --plan-gap:24px; }
+ .plans-editor__canvas { position:relative; left:auto; top:auto; width:100%; height:auto; min-height:100%; transform:none; }
+ .plans-editor__header { top:28px; left:24px; right:24px; }
+ .plans-editor__header img { width:100px; }
+ .plans-editor__header button { font-size:14px; }
+ .plans-editor__stage { position:relative; padding:158px 20px 32px; display:flex; flex-direction:column; align-items:center; }
+ .plans-editor__preview { --toggle-width:68px; --toggle-height:38px; --toggle-thumb:30px; --toggle-inset:4px; top:100px; left:50%; transform:translateX(-50%); gap:12px; font-size:22px; }
+ .plans-editor__board { position:relative; top:auto; left:auto; transform:none; width:100%; max-width:400px; margin-top:32px; }
+ .plans-editor__cards { flex-direction:column; }
+ .plans-editor__card { --plan-unit:.74px; width:100%; }
+ .plans-editor__name { font-size:22px; }
+ .plans-editor__add { position:static; width:64px; height:64px; margin:24px auto 0; }
+ .plans-editor__next { position:static; width:100%; max-width:400px; height:56px; margin-top:28px; font-size:22px; }
+}
+
+/* Carry the live pricing hierarchy into the editable cards. */
+.plans-editor__card[data-highlighted='true'] { background:#fcfffd; }
+.plans-editor__card[data-highlighted='true'] .plans-editor__outline { color:#41ed98; }
+.plans-editor__card[data-highlighted='true'] .plans-editor__outline rect { stroke-dasharray:none; stroke-width:2; }
+.plans-editor__card[data-highlighted='true'] .plans-editor__highlight { color:#00754e; font-weight:500; }
+@media(prefers-reduced-motion:reduce) { .plans-editor__preview > span:first-child,.plans-editor__preview > span:first-child::before { transition:none; } }
+
+.plans-editor__prices { flex:none; display:grid; grid-template-columns:1fr 1fr; gap:calc(24 * var(--plan-unit)); margin-top:calc(27 * var(--plan-unit)); }
+.plans-editor__price-field { display:flex; flex-direction:column; gap:calc(8 * var(--plan-unit)); min-width:0; font-size:calc(18 * var(--plan-unit)); line-height:1.4; }
+.plans-editor__price--regular { color:#7f8e86; }
+.plans-editor__price-field input { max-width:calc(100% - 42 * var(--plan-unit)); }

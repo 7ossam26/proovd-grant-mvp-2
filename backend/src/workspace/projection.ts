@@ -25,6 +25,7 @@
 import { desc, eq } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
 import { campaigns } from '../db/schema/domain.js';
+import { campaignDrafts, founderProspects } from '../db/schema/invitations.js';
 import { campaignVetting } from '../db/schema/vetting.js';
 import { TRANSCRIPTION_UNAVAILABLE } from '../transcription/index.js';
 import {
@@ -193,6 +194,7 @@ function assetViews(rows: WorkspaceRows, purpose: 'visual' | 'logo') {
 
 export interface FounderWorkspaceView {
   campaignId: string;
+  businessName: string | null;
   campaignStatus: string;
   /** True once Phase 11 has charged. The whole surface goes read-only. */
   listingPaid: boolean;
@@ -205,6 +207,7 @@ export interface FounderWorkspaceView {
     notes: string | null;
     approved: boolean;
     logos: ReturnType<typeof assetViews>;
+    logoUrl: string | null;
   };
   story: { text: string | null; approved: boolean };
   visuals: ReturnType<typeof assetViews>;
@@ -304,6 +307,10 @@ export async function readFounderWorkspace(
     .where(eq(campaigns.id, input.campaignId))
     .limit(1);
 
+  const [business] = await db.select({ name: founderProspects.businessName })
+    .from(campaignDrafts).innerJoin(founderProspects, eq(founderProspects.id, campaignDrafts.prospectId))
+    .where(eq(campaignDrafts.campaignId, input.campaignId)).limit(1);
+
   const [fee, highEffort, config, vetting] = await Promise.all([
     feeView(db, input.campaignId),
     highEffortView(db, input.campaignId),
@@ -326,6 +333,7 @@ export async function readFounderWorkspace(
 
   return {
     campaignId: input.campaignId,
+    businessName: business?.name ?? null,
     campaignStatus: campaign?.status ?? 'unknown',
     listingPaid: campaign?.listingPaidAt !== null && campaign?.listingPaidAt !== undefined,
     items: ordered.map(itemView),
@@ -337,6 +345,7 @@ export async function readFounderWorkspace(
       notes: rows.workspace.brandNotes,
       approved: rows.workspace.brandApprovedAt !== null,
       logos: assetViews(rows, 'logo'),
+      logoUrl: rows.workspace.brandLogoUrl,
     },
     story: {
       text: rows.workspace.storyText,
@@ -432,6 +441,7 @@ export async function readAdminWorkspace(db: Database, campaignId: string) {
         colors: rows.workspace.brandColors,
         typography: rows.workspace.brandTypography,
         notes: rows.workspace.brandNotes,
+        logoUrl: rows.workspace.brandLogoUrl,
         approved: rows.workspace.brandApprovedAt !== null,
       },
       story: {

@@ -451,15 +451,14 @@ async function claimedFounder(
     h.sentEmails.messages[before]!.text,
   )![1]!;
 
-  // The Founder chooses their own path again (Session A's reversion), so the
-  // walk uses their route rather than Admin's.
+  // New campaigns use the automatic Idea path.
   await request(h.app)
     .patch(`/api/draft/${raw}/vetting`)
     .send({
       problem: 'Cancelled appointments go unfilled because nobody has time to call the list.',
       solution: 'A waitlist that texts the next person the moment a slot opens.',
       competition: 'A paper list by the front desk, and doing nothing.',
-      selectedType: 'pre_launch',
+      selectedType: 'pre_build',
     })
     .expect(200);
   await request(h.app).post(`/api/draft/${raw}/vetting/submit`).send({}).expect(201);

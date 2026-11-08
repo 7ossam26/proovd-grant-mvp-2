@@ -60,6 +60,7 @@ import {
 import { policyVersions } from '../db/schema/policies.js';
 import { auditEvents, idempotencyKeys } from '../db/schema/integrity.js';
 import { user as userTable } from '../db/schema/auth.js';
+import { draftCredentials } from '../db/schema/draft-credentials.js';
 import { isAtLeastFounderAge, isCalendarDate } from './age.js';
 
 /**
@@ -996,6 +997,27 @@ export async function claimAndSignIn(
     setCookie = [];
   }
 
+  // The earlier password screen stores only Better Auth's hash. Keep the
+  // library-issued session, then replace the random bootstrap credential with
+  // the Founder's chosen one before returning that session to the browser.
+  await db.transaction(async tx => {
+    await tx.select({ id: campaignDrafts.id }).from(campaignDrafts)
+      .where(eq(campaignDrafts.id, input.draftId)).for('update');
+    const [prepared] = await tx.select().from(draftCredentials)
+      .where(eq(draftCredentials.draftId, input.draftId));
+    if (prepared) {
+      const ctx = await auth.$context;
+      await ctx.internalAdapter.updatePassword(claimed.userId, prepared.passwordHash);
+      await tx.insert(auditEvents).values({
+        actor: `user:${claimed.userId}`, targetType: 'campaign', targetId: claimed.campaignId,
+        action: 'founder.password_set',
+        internalReason: 'Applied the password prepared by the Founder before competitors submission.',
+        customerExplanation: 'You set your Proovd password.',
+        newValue: { credentialChosenByFounder: true },
+      });
+      await tx.delete(draftCredentials).where(eq(draftCredentials.draftId, input.draftId));
+    }
+  });
   return { ok: true, campaignId: claimed.campaignId, userId: claimed.userId, setCookie };
 }
 

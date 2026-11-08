@@ -1,9 +1,9 @@
 /**
  * Appendix A.5 — exact-text and resolution tests.
  *
- * The template is compared against the Spec's own appendix file, the same way
- * the §27.8 contact block and the A.1 trust strip are pinned: an "improvement"
- * to this text is a defect, and the suite is where that fact lives.
+ * The expected copy is preserved in a test fixture independently of the
+ * implementation. Removing the superseded specification must not weaken
+ * these checks or change the existing customer-facing wording.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -18,42 +18,30 @@ import {
 } from './consent.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const SPEC_PATH = join(
-  here,
-  '..',
-  '..',
-  '..',
-  'docs',
-  'spec',
-  'Proovd-MVP-Engineering-Implementation-Spec-v1_0.md',
-);
+const CONSENT_COPY_PATH = join(here, '__fixtures__', 'consent-copy.json');
 
-/** The A.5 code block, exactly as the Spec ships it. */
-function specConsentBlock(): string {
-  const spec = readFileSync(SPEC_PATH, 'utf8');
-  const start = spec.indexOf('## A.5 Listing-fee consent');
-  expect(start, 'the Spec must contain Appendix A.5').toBeGreaterThan(-1);
-  const fenceStart = spec.indexOf('```text', start);
-  const fenceEnd = spec.indexOf('```', fenceStart + 7);
-  return spec.slice(fenceStart + 7, fenceEnd).trim();
+/** Existing A.5 copy, retained as a regression expectation. */
+function consentCopyBlock(): string {
+  const copy = JSON.parse(readFileSync(CONSENT_COPY_PATH, 'utf8')) as { listing: string };
+  return copy.listing;
 }
 
 describe('Appendix A.5 is exact text', () => {
-  it('the consent body is verbatim from the Spec', () => {
-    const block = specConsentBlock();
+  it('the consent body matches the preserved copy', () => {
+    const block = consentCopyBlock();
     // The block also carries the optional checkbox and the action; the body is
     // everything before the checkbox line.
     const body = block.split('[ ]')[0]!.trim();
     expect(LISTING_FEE_CONSENT_TEMPLATE.trim()).toBe(body);
   });
 
-  it('the newsletter consent and the action are verbatim from the Spec', () => {
-    const block = specConsentBlock();
-    // The Spec wraps the label across two lines; compare with wrapping folded.
+  it('the newsletter consent and the action match the preserved copy', () => {
+    const block = consentCopyBlock();
+    // The fixture wraps the label across two lines; compare with wrapping folded.
     const folded = block.replace(/\s+/g, ' ');
     expect(folded).toContain(LISTING_FEE_NEWSLETTER_LABEL.replace(/\s+/g, ' '));
     expect(block).toContain(`[${LISTING_FEE_PAY_ACTION_TEMPLATE}]`);
-    // (optional; unchecked by default) — §28.4, and the Spec says so inline.
+    // The preserved copy explicitly marks the checkbox optional and unchecked.
     const checkboxLine = block.split('\n').find((l) => l.startsWith('[ ]'));
     expect(checkboxLine).toContain('(optional; unchecked by default)');
   });

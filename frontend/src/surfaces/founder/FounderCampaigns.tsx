@@ -65,17 +65,15 @@ const DESTINATION: Record<CampaignStatus, { path: string; label: string }> = {
   // Before the campaign is built. Founder Flow v2 Session D put the five §12
   // answers on their own pages with Last look as the review over all eight, so
   // the account-claimed state opens THAT — that is where the work is at that
-  // point. Session E gave the two money states a page each, and they open the
-  // one they are named after: §23.1 orders them the same way the flow does,
-  // stripe_onboarding_pending before listing_fee_pending, because
-  // `beginListingCheckout` refuses without a complete `founder_seller`.
+  // point. The standalone payout-setup screen is retired; that state opens
+  // the dashboard. Listing-fee eligibility is still checked by the server.
   //
   // The two pre-account states are present because the type demands they be —
   // a Founder cannot be signed in while their campaign is `invited_draft`.
   invited_draft: { path: 'setup/review', label: 'Open your campaign answers' },
   vetting_submitted: { path: 'setup/review', label: 'Open your campaign answers' },
   account_claimed: { path: 'setup/review', label: 'Open your campaign answers' },
-  stripe_onboarding_pending: { path: 'setup/payouts', label: 'Finish setting up payouts' },
+  stripe_onboarding_pending: { path: 'home', label: 'Open your campaign dashboard' },
   listing_fee_pending: { path: 'setup/fee', label: 'Pay your listing fee' },
 
   // Building the page and answering review.

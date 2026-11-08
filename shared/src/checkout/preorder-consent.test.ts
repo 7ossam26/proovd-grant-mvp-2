@@ -1,10 +1,9 @@
 /**
  * Appendix A.3 (Idea) and A.4 (Product) — exact-text and resolution tests.
  *
- * These are the consent under which a saved card is later charged (Phase 15's
- * trap), so they are pinned to the Spec's own appendix the same way A.5, the
- * §27.8 contact block, and the A.1 trust strip are: an "improvement" to this
- * text is a defect, and the suite is where that fact lives.
+ * These are the existing consent texts under which a saved card is later
+ * charged. Their independent regression fixture preserves the wording checks
+ * after removal of the superseded specification.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -25,31 +24,22 @@ import {
 } from './preorder-consent.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const SPEC_PATH = join(
-  here,
-  '..',
-  '..',
-  '..',
-  'docs',
-  'spec',
-  'Proovd-MVP-Engineering-Implementation-Spec-v1_0.md',
-);
+const CONSENT_COPY_PATH = join(here, '__fixtures__', 'consent-copy.json');
 
-function specBlock(heading: string): string {
-  const spec = readFileSync(SPEC_PATH, 'utf8');
-  const start = spec.indexOf(heading);
-  expect(start, `the Spec must contain "${heading}"`).toBeGreaterThan(-1);
-  const fenceStart = spec.indexOf('```text', start);
-  const fenceEnd = spec.indexOf('```', fenceStart + 7);
-  return spec.slice(fenceStart + 7, fenceEnd).trim();
+function consentCopyBlock(kind: 'idea' | 'product'): string {
+  const copy = JSON.parse(readFileSync(CONSENT_COPY_PATH, 'utf8')) as Record<
+    'idea' | 'product',
+    string
+  >;
+  return copy[kind];
 }
 
 const fold = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 describe('Appendix A.3 (Idea) is exact text', () => {
-  const block = specBlock('## A.3 Idea Campaign consent');
+  const block = consentCopyBlock('idea');
 
-  it('the consent body is verbatim from the Spec', () => {
+  it('the consent body matches the preserved copy', () => {
     const body = block.split('[ ]')[0]!.trim();
     expect(IDEA_CONSENT_TEMPLATE.trim()).toBe(body);
   });
@@ -72,9 +62,9 @@ describe('Appendix A.3 (Idea) is exact text', () => {
 });
 
 describe('Appendix A.4 (Product) is exact text', () => {
-  const block = specBlock('## A.4 Product Campaign consent');
+  const block = consentCopyBlock('product');
 
-  it('the consent body is verbatim from the Spec', () => {
+  it('the consent body matches the preserved copy', () => {
     const body = block.split('[ ]')[0]!.trim();
     expect(PRODUCT_CONSENT_TEMPLATE.trim()).toBe(body);
   });

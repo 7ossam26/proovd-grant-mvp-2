@@ -1569,7 +1569,7 @@ export function createAdminFoundersRouter({
       res.status(422).json({
         error: 'campaign_path_rejected',
         title: 'That could not be saved',
-        whatHappened: 'That is not one of the two campaign paths.',
+        whatHappened: 'All new campaigns are Idea Campaigns.',
         next: 'Nothing has changed.',
       });
       return;

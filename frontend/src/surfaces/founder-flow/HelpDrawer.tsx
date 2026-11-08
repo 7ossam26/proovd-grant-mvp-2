@@ -25,10 +25,6 @@ const HELP: Readonly<Record<string, HelpTopic>> = {
     title: 'Audience reach',
     body: 'Record the audience information you can support. Proovd uses it for Creator recruitment and campaign planning.',
   },
-  'campaign-type': {
-    title: 'Campaign type',
-    body: 'Choose Idea Campaign when the order threshold determines whether cards are charged. Choose Product Campaign when every active pre-order is charged at close.',
-  },
   email: {
     title: 'Your account email',
     body: 'Use the email address you will keep access to. We send a verification code before linking the claimed invitation to your account.',
@@ -37,13 +33,9 @@ const HELP: Readonly<Record<string, HelpTopic>> = {
     title: 'Email verification',
     body: 'Enter the latest code sent to your account email. Requesting another code makes the earlier one unusable.',
   },
-  'confirm-problem': {
-    title: 'Confirm the problem',
-    body: 'Check the wording before later campaign sections build on it. Correct anything that changes what a Backer would understand.',
-  },
-  'confirm-solution': {
-    title: 'Confirm the solution',
-    body: 'Check that this says what the product does without promising work or outcomes you cannot support.',
+  'draft-password': {
+    title: 'Your password',
+    body: 'Choose a password that meets all four requirements and enter it again to confirm.',
   },
   positioning: {
     title: 'Positioning',
@@ -109,17 +101,17 @@ const HELP: Readonly<Record<string, HelpTopic>> = {
     title: 'Reward packages',
     body: 'Each package needs an exact price, included digital items, fulfilment method, and delivery commitment.',
   },
-  payouts: {
-    title: 'Stripe onboarding',
-    body: 'Stripe opens its own hosted onboarding. Proovd never asks you to enter bank, tax, or identity-document details into this page.',
-  },
-  'in-review': {
-    title: 'Campaign review',
-    body: 'This page reads the stored campaign and Creator-roster state. It changes only when the Founder, a Creator, or Proovd records the next real action.',
+  community: {
+    title: 'Your Backer community',
+    body: 'Choose where your community lives and save its public link. Backers can use the link to join. You can skip this step or change the link later.',
   },
   live: {
-    title: 'Campaign live',
-    body: 'Once launch is recorded, your campaign dashboard shows the live campaign state and the actions that belong to you.',
+    title: 'Choose your affiliates',
+    body: 'Continue to view your creator matches and affiliate offers.',
+  },
+  'creator-matches': {
+    title: 'Your creator matches',
+    body: 'Browse the creator profiles with Previous, Next, or their avatars. Accept or pass on a proposal, then finalize to continue to your dashboard.',
   },
 };
 
@@ -127,6 +119,8 @@ const GENERAL_HELP: HelpTopic = {
   title: 'Founder onboarding help',
   body: 'Nothing on this page is public until the campaign passes review and launch is recorded. Contact Proovd if the stored state does not match what happened.',
 };
+
+export function helpTopic(pageId: string): HelpTopic { return HELP[pageId] ?? GENERAL_HELP; }
 
 export function HelpDrawer({
   pageId,

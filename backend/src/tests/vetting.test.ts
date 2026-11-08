@@ -60,6 +60,7 @@ import {
 } from '../db/schema/vetting.js';
 import { policyVersions } from '../db/schema/policies.js';
 import { user as userTable } from '../db/schema/auth.js';
+import { draftCredentials } from '../db/schema/draft-credentials.js';
 import { TOKEN_REJECTION_STATUS } from '../auth/token-rejection.js';
 import {
   VETTING_ANSWER_STEPS,
@@ -180,7 +181,7 @@ function setPath(draftId: string, type: 'pre_build' | 'pre_launch') {
  */
 async function completeVetting(
   invited: Invited,
-  type: 'pre_build' | 'pre_launch' = 'pre_launch',
+  type: 'pre_build' = 'pre_build',
 ): Promise<Record<string, unknown>> {
   const raw = invited.raw;
   await request(h.app).patch(`/api/draft/${raw}/vetting`).send({ selectedType: type }).expect(200);
@@ -196,13 +197,46 @@ async function completeVetting(
 }
 
 describe('Founder Flow authorization survives invite consumption', () => {
+  it('persists a hashed draft password and lets a separate browser sign in after submission', async () => {
+    const invited = await invite('prepared-password');
+    const founder = request.agent(h.app);
+    const password = 'Prepared-password-123!';
+    await founder.post(`/api/draft/${invited.raw}/password`).send({ password: 'short' }).expect(422);
+    await founder.post(`/api/draft/${invited.raw}/password`).send({ password }).expect(200);
+    const [prepared] = await h.db.select().from(draftCredentials)
+      .where(eq(draftCredentials.draftId, invited.draftId));
+    expect(prepared?.passwordHash).not.toBe(password);
+    const ctx = await h.auth.$context;
+    expect(await ctx.password.verify({ hash: prepared!.passwordHash, password })).toBe(true);
+    const view = await founder.get(`/api/draft/${invited.raw}/claim`).expect(200);
+    expect(view.body.passwordPrepared).toBe(true);
+    expect(JSON.stringify(view.body)).not.toContain(prepared!.passwordHash);
+    await founder.patch(`/api/draft/${invited.raw}/vetting`).send(ANSWERS).expect(200);
+    const submitted = await founder.post(`/api/draft/${invited.raw}/vetting/submit`).send({}).expect(201);
+    expect(submitted.body.passwordReady).toBe(true);
+    await founder.get('/api/account/me').expect(200);
+    expect(await h.db.select().from(draftCredentials).where(eq(draftCredentials.draftId, invited.draftId))).toHaveLength(0);
+
+    const secondBrowser = request.agent(h.app);
+    await secondBrowser.post('/api/auth/sign-in/email').send({ email: invited.email, password }).expect(200);
+    await secondBrowser.get('/api/account/me').expect(200);
+    await secondBrowser.post(`/api/draft/${invited.raw}/vetting/submit`).send({}).expect(200);
+
+    // Repair the old walkthrough account through its OWN authenticated session.
+    const changed = 'Changed-password-456!';
+    await founder.post(`/api/draft/${invited.raw}/password`).send({ password: changed }).expect(200);
+    await request(h.app).post('/api/auth/sign-in/email').send({ email: invited.email, password: changed }).expect(200);
+    await request(h.app).post('/api/auth/sign-in/email').send({ email: invited.email, password }).expect(401);
+    await request(h.app).post(`/api/draft/${invited.raw}/password`).send({ password }).expect(TOKEN_REJECTION_STATUS);
+  });
+
   it('reopens claimed draft routes with the owning Founder session only', async () => {
     const invited = await invite('claimed-session-resume');
     const founder = request.agent(h.app);
 
     await founder
       .patch(`/api/draft/${invited.raw}/vetting`)
-      .send({ selectedType: 'pre_launch', ...ANSWERS })
+      .send({ ...ANSWERS })
       .expect(200);
     const submitted = await founder
       .post(`/api/draft/${invited.raw}/vetting/submit`)
@@ -314,7 +348,7 @@ describe('the §9 sequence is stated once', () => {
     expect([...VIEWS_RANGES]).toEqual([...VIEWS_RANGE_IDS]);
   });
 
-  it('offers exactly the two campaign paths §4 defines, to the Founder and to Admin', () => {
+  it('retains both stored campaign types §4 defines, to the Founder and to Admin', () => {
     expect(CAMPAIGN_PATH_CHOICES.map((c) => c.type).sort()).toEqual([...CAMPAIGN_TYPES].sort());
   });
 
@@ -340,7 +374,7 @@ describe('§33.1.4 the vetting sequence', () => {
     const { raw } = await invite('open');
     const res = await request(h.app).get(`/api/draft/${raw}/vetting`).expect(200);
 
-    expect(res.body.selectedType).toBeNull();
+    expect(res.body.selectedType).toBe('pre_build');
     expect(res.body.problem).toBeNull();
     expect(res.body.solution).toBeNull();
     expect(res.body.competition).toBeNull();
@@ -368,9 +402,6 @@ describe('§33.1.4 the vetting sequence', () => {
     expect(first.body.completeness.problem).toBe(true);
   });
 
-  // DELIBERATELY INVERTED (2026-08-18). This tested the amount-of-views answer,
-  // which §9 never asked for and which is retired from collection. What it
-  // tests now is the answer that took its place in the sequence.
   it('saves the Positioning answer, always as the Founder’s own words', async () => {
     const { raw } = await invite('positioning');
 
@@ -386,37 +417,19 @@ describe('§33.1.4 the vetting sequence', () => {
     expect(saved.body.provenance.competition.prefilledText).toBeNull();
   });
 
-  // DELIBERATELY INVERTED (2026-08-18). §9 step 1 is the Founder's again.
-  it('saves the campaign path from the Founder’s own route, and refuses a third value', async () => {
+  it('assigns Idea automatically and rejects Product, clearing, or unknown types', async () => {
     const { raw } = await invite('founder-path');
-
-    const saved = await request(h.app)
-      .patch(`/api/draft/${raw}/vetting`)
-      .send({ selectedType: 'pre_build' })
-      .expect(200);
-    expect(saved.body.selectedType).toBe('pre_build');
-    // Nothing is locked yet — the lock is at submission (§9, §33.1.7), which
-    // is what makes the flow's own Back button safe.
-    expect(saved.body.lockedType).toBeNull();
-    expect(saved.body.typeLockedAt).toBeNull();
-
-    // Changing their mind is ordinary, and is what the Back button does.
-    const changed = await request(h.app)
-      .patch(`/api/draft/${raw}/vetting`)
-      .send({ selectedType: 'pre_launch' })
-      .expect(200);
-    expect(changed.body.selectedType).toBe('pre_launch');
-
-    const refused = await request(h.app)
-      .patch(`/api/draft/${raw}/vetting`)
-      .send({ selectedType: 'pre_something_else' })
-      .expect(422);
-    expect(refused.body.whatHappened).toMatch(/not one of the two campaign paths/i);
-
+    const initial = await request(h.app).get(`/api/draft/${raw}/vetting`).expect(200);
+    expect(initial.body.selectedType).toBe('pre_build');
+    expect(initial.body.lockedType).toBeNull();
+    for (const selectedType of ['pre_launch', null, 'pre_something_else']) {
+      const refused = await request(h.app).patch(`/api/draft/${raw}/vetting`)
+        .send({ selectedType }).expect(422);
+      expect(refused.body.whatHappened).toMatch(/all new campaigns are Idea Campaigns/i);
+    }
     const after = await request(h.app).get(`/api/draft/${raw}/vetting`).expect(200);
-    expect(after.body.selectedType).toBe('pre_launch');
+    expect(after.body.selectedType).toBe('pre_build');
   });
-
   it('restores the latest saved draft on a later visit (§9, DNA §5.12)', async () => {
     const { raw } = await invite('restore');
 
@@ -540,12 +553,10 @@ describe('§33.1.4 the vetting sequence', () => {
       .patch(`/api/draft/${raw}/vetting`)
       .send({ competition: ANSWERS.competition })
       .expect(200);
-    // Admin's discovery answer, then the Founder's own. Both recorded.
-    await setPath(draftId, 'pre_build').expect(200);
-    await request(h.app)
-      .patch(`/api/draft/${raw}/vetting`)
-      .send({ selectedType: 'pre_launch' })
-      .expect(200);
+    await h.db.update(campaignVetting).set({
+      selectedType: 'pre_launch', updatedBy: `draft:${draftId}`,
+    }).where(eq(campaignVetting.draftId, draftId));
+    await request(h.app).get(`/api/draft/${raw}/vetting`).expect(200);
 
     const rows = await h.db
       .select()
@@ -595,51 +606,46 @@ describe('§33.1.4 the vetting sequence', () => {
     expect(state.body.lockedType).toBeNull();
   });
 
-  // DELIBERATELY INVERTED (2026-08-18). It used to assert that the refusal
-  // owned the wait — correct while the path was Admin's alone. It is the
-  // Founder's step again, so the refusal names the screen they have not
-  // answered rather than telling them to wait for us. §27.1 works both ways:
-  // an owner is named either way, and naming the wrong one is the failure.
-  it('refuses to submit with no campaign path, and names it as the Founder step', async () => {
-    const { raw } = await invite('no-path');
-    await request(h.app).patch(`/api/draft/${raw}/vetting`).send({ problem: ANSWERS.problem }).expect(200);
-    await request(h.app).patch(`/api/draft/${raw}/vetting`).send({ solution: ANSWERS.solution }).expect(200);
-    await request(h.app)
-      .patch(`/api/draft/${raw}/vetting`)
-      .send({ competition: ANSWERS.competition })
-      .expect(200);
-
-    const res = await request(h.app).post(`/api/draft/${raw}/vetting/submit`).send({}).expect(422);
-    expect(res.body.whatHappened).toMatch(/not chosen a campaign path/i);
-    expect(res.body.missing).toEqual(['campaign_path']);
-
-    const state = await request(h.app).get(`/api/draft/${raw}/vetting`).expect(200);
-    expect(state.body.submittedAt).toBeNull();
-    expect(state.body.lockedType).toBeNull();
+  it('submits as Idea without ever choosing a campaign type', async () => {
+    const { raw, draftId } = await invite('no-path');
+    await request(h.app).patch(`/api/draft/${raw}/vetting`).send(ANSWERS).expect(200);
+    // A draft saved before the chooser was retired may still have no type.
+    await h.db.update(campaignVetting).set({ selectedType: null, typeChosenAt: null })
+      .where(eq(campaignVetting.draftId, draftId));
+    const submitted = await request(h.app).post(`/api/draft/${raw}/vetting/submit`).send({}).expect(201);
+    expect(submitted.body.selectedType).toBe('pre_build');
+    expect(submitted.body.lockedType).toBe('pre_build');
+    expect(submitted.body.submittedAt).toBeTruthy();
+  });
+  it('normalizes old Product drafts while preserving their answers and valid resume position', async () => {
+    const invited = await invite('path-founder');
+    await request(h.app).patch(`/api/draft/${invited.raw}/vetting`).send(ANSWERS).expect(200);
+    await h.db.update(campaignVetting).set({ selectedType: 'pre_launch', resumeStep: 'campaign_path' })
+      .where(eq(campaignVetting.draftId, invited.draftId));
+    const state = await request(h.app).get(`/api/draft/${invited.raw}/vetting`).expect(200);
+    expect(state.body.selectedType).toBe('pre_build');
+    expect(state.body.problem).toBe(ANSWERS.problem);
+    expect(state.body.solution).toBe(ANSWERS.solution);
+    expect(state.body.competition).toBe(ANSWERS.competition);
+    expect(state.body.resumeStep).toBe('problem');
   });
 
-  // DELIBERATELY INVERTED (2026-08-18). It IS writable again — §9 step 1.
-  it('the campaign path is writable by the Founder, and Admin supplies a pre-selection', async () => {
-    const invited = await invite('path-founder');
-
-    // Admin's discovery answer arrives first; the Founder's screen is
-    // pre-selected from it.
-    await setPath(invited.draftId, 'pre_build').expect(200);
-    const preselected = await request(h.app)
-      .get(`/api/draft/${invited.raw}/vetting`)
-      .expect(200);
-    expect(preselected.body.selectedType).toBe('pre_build');
-
-    // And the Founder's own answer supersedes it.
-    await request(h.app)
-      .patch(`/api/draft/${invited.raw}/vetting`)
-      .send({ selectedType: 'pre_launch' })
-      .expect(200);
-
+  it('preserves a historical submitted Product campaign', async () => {
+    const invited = await invite('legacy-product');
+    await request(h.app).patch(`/api/draft/${invited.raw}/vetting`).send(ANSWERS).expect(200);
+    const lockedAt = new Date();
+    // Seed the historical state directly: new submissions cannot create it.
+    await h.db.update(campaignVetting).set({ selectedType: 'pre_launch', submittedAt: lockedAt })
+      .where(eq(campaignVetting.draftId, invited.draftId));
+    await h.db.update(campaigns).set({ type: 'pre_launch', typeLockedAt: lockedAt, status: 'vetting_submitted' })
+      .where(eq(campaigns.id, invited.campaignId));
     const state = await request(h.app).get(`/api/draft/${invited.raw}/vetting`).expect(200);
     expect(state.body.selectedType).toBe('pre_launch');
+    expect(state.body.lockedType).toBe('pre_launch');
+    expect(state.body.typeLockedAt).toBe(lockedAt.toISOString());
+    await request(h.app).patch(`/api/draft/${invited.raw}/vetting`)
+      .send({ selectedType: 'pre_build' }).expect(422);
   });
-
   it('grants no access to anything but this draft', async () => {
     // §33.1.1's guarantee has to survive these routes. A draft token is still
     // not a session and still reaches exactly one record.
@@ -658,7 +664,7 @@ describe('§33.1.4 the vetting sequence', () => {
    The Admin campaign path (simplified flow)
    ══════════════════════════════════════════════════════════════════════════ */
 
-describe('Admin’s campaign path stays, and stays changeable until submission', () => {
+describe('the automatic Idea campaign path in Admin', () => {
   it('is set on the draft and rendered read-only to the Founder', async () => {
     const invited = await invite('path-set');
     await setPath(invited.draftId, 'pre_build').expect(200);
@@ -668,26 +674,16 @@ describe('Admin’s campaign path stays, and stays changeable until submission',
     expect(state.body.lockedType).toBeNull();
   });
 
-  it('can be changed before submission, and the change is audited', async () => {
+  it('does not allow Admin to switch a draft to Product or clear its type', async () => {
     const invited = await invite('path-change');
     await setPath(invited.draftId, 'pre_build').expect(200);
-    await setPath(invited.draftId, 'pre_launch').expect(200);
-
+    const refused = await setPath(invited.draftId, 'pre_launch').expect(422);
+    expect(refused.body.whatHappened).toMatch(/all new campaigns are Idea Campaigns/i);
+    await request(h.app).put(`/api/admin/founders/${invited.draftId}/campaign-path`)
+      .set('cookie', admin.cookie).send({ campaignPath: null }).expect(422);
     const state = await request(h.app).get(`/api/draft/${invited.raw}/vetting`).expect(200);
-    expect(state.body.selectedType).toBe('pre_launch');
-
-    const events = await h.db
-      .select()
-      .from(auditEvents)
-      .where(
-        and(
-          eq(auditEvents.targetId, invited.draftId),
-          eq(auditEvents.action, 'vetting.campaign_path_set'),
-        ),
-      );
-    expect(events.length).toBeGreaterThanOrEqual(2);
+    expect(state.body.selectedType).toBe('pre_build');
   });
-
   it('refuses a value that is not one of the two paths', async () => {
     const invited = await invite('path-invalid');
     const res = await request(h.app)
@@ -695,7 +691,7 @@ describe('Admin’s campaign path stays, and stays changeable until submission',
       .set('cookie', admin.cookie)
       .send({ campaignPath: 'crowdfunding' })
       .expect(422);
-    expect(res.body.whatHappened).toMatch(/not one of the two campaign paths/i);
+    expect(res.body.whatHappened).toMatch(/all new campaigns are Idea Campaigns/i);
   });
 
   it('refuses after submission — the lock is §9’s, unchanged', async () => {
@@ -765,9 +761,6 @@ describe('§33.1.5 Competition cannot be prefilled (the guarantees outlive the q
     expect(row!.competitionSupplier).toBeNull();
   });
 
-  // DELIBERATELY INVERTED (2026-08-18). It IS collected again — §9 step 4 —
-  // and the point of §33.1.5 is that the never-prefill guarantee holds while
-  // the question is being asked, which is when it matters.
   it('the Founder route accepts a competition answer, always as the Founder’s', async () => {
     const { draftId, raw } = await invite('founder-competition');
     await request(h.app)
@@ -819,9 +812,6 @@ describe('§33.1.5 Competition cannot be prefilled (the guarantees outlive the q
    ══════════════════════════════════════════════════════════════════════════ */
 
 describe('§33.1.6 the possible-creator result is a record, not a gate', () => {
-  // DELIBERATELY INVERTED (2026-08-18). §10's screen is back, so its read is
-  // back with it. What did NOT come back is the GATE — see
-  // `the claim opens without any recorded result`, which is unchanged.
   it('the founder-facing result route renders a recorded, positive result', async () => {
     const invited = await invite('signal-route');
     await completeVetting(invited);
@@ -926,7 +916,7 @@ describe('§33.1.7 the campaign type locks at vetting', () => {
 
   it('makes the answers and the type read-only afterwards', async () => {
     const invited = await invite('locked-readonly');
-    await completeVetting(invited, 'pre_launch');
+    await completeVetting(invited, 'pre_build');
 
     const res = await request(h.app)
       .patch(`/api/draft/${invited.raw}/vetting`)
@@ -1008,7 +998,7 @@ describe('§33.1.7 the campaign type locks at vetting', () => {
       .select()
       .from(campaignVetting)
       .where(eq(campaignVetting.campaignId, replacement));
-    expect(freshVetting!.selectedType).toBeNull();
+    expect(freshVetting!.selectedType).toBe('pre_build');
     expect(freshVetting!.problemText).toBeNull();
     expect(freshVetting!.competitionText).toBeNull();
     expect(freshVetting!.solutionText).toBeNull();
@@ -1038,7 +1028,7 @@ describe('§33.1.7 the campaign type locks at vetting', () => {
 
   it('archiving is recorded with actor, reason, prior and new value (§25.6)', async () => {
     const invited = await invite('archive-audit');
-    await completeVetting(invited, 'pre_launch');
+    await completeVetting(invited, 'pre_build');
     await request(h.app)
       .post(`/api/admin/campaigns/${invited.campaignId}/archive-and-restart`)
       .set('cookie', admin.cookie)
@@ -1056,7 +1046,7 @@ describe('§33.1.7 the campaign type locks at vetting', () => {
       );
     expect(event!.actor).toBe(`user:${admin.id}`);
     expect(event!.internalReason).toMatch(/wrong path/i);
-    expect((event!.priorValue as { type?: string }).type).toBe('pre_launch');
+    expect((event!.priorValue as { type?: string }).type).toBe('pre_build');
   });
 
   it('refuses to archive a campaign with no locked type', async () => {

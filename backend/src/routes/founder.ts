@@ -38,6 +38,8 @@
  */
 
 import { Router } from 'express';
+import { and, eq, isNull } from 'drizzle-orm';
+import { campaignAssets } from '../db/schema/workspace.js';
 import express from 'express';
 import type { Database } from '../db/client.js';
 import type { Auth } from '../auth/auth.js';
@@ -73,7 +75,7 @@ import {
 } from '../workspace/service.js';
 import { readFounderWorkspace } from '../workspace/projection.js';
 import { requestUpload, verifyUpload, setAssetApproval, removeAsset } from '../workspace/uploads.js';
-import { addVisualLink, removeVisualLink } from '../workspace/visual-links.js';
+import { addVisualLink, removeVisualLink, normalizedWebUrl } from '../workspace/visual-links.js';
 import {
   addSocialProfile,
   recheckSocialProfile,
@@ -539,6 +541,15 @@ export function createFounderRouter(config: FounderRouterConfig): Router {
       if (typography !== undefined) patch.brandTypography = typography;
       const notes = text('brandNotes');
       if (notes !== undefined) patch.brandNotes = notes;
+      const logoUrl = text('brandLogoUrl');
+      if (logoUrl !== undefined) {
+        const normalized = logoUrl === null ? null : normalizedWebUrl(logoUrl);
+        if (logoUrl !== null && !normalized) {
+          res.status(422).json({ error: 'url_malformed', title: 'Enter a valid http or https logo link.' });
+          return;
+        }
+        patch.brandLogoUrl = normalized;
+      }
       const story = text('storyText');
       if (story !== undefined) patch.storyText = story;
       if (typeof body['resumeStep'] === 'string') patch.resumeStep = body['resumeStep'];
@@ -599,6 +610,29 @@ export function createFounderRouter(config: FounderRouterConfig): Router {
       });
     },
   );
+
+  // Preview only verified assets owned by the authenticated campaign owner.
+  router.get(`${FOUNDER_PATH}/campaigns/:campaignId/uploads/:assetId/view`, founder, async (req, res) => {
+    const campaignId = await resolve(req, res);
+    if (!campaignId) return;
+    const [asset] = await db.select().from(campaignAssets).where(and(
+      eq(campaignAssets.id, String(req.params['assetId'])),
+      eq(campaignAssets.campaignId, campaignId),
+      eq(campaignAssets.state, 'stored'),
+      isNull(campaignAssets.removedAt),
+    )).limit(1);
+    if (!asset) { notFound(res); return; }
+    try {
+      const object = await storage.getObject(asset.storageKey);
+      res.setHeader('Content-Type', asset.contentType);
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+      res.send(object.body);
+    } catch {
+      res.status(503).json({ error: 'preview_unavailable', title: 'This preview could not be loaded. Try again.' });
+    }
+  });
 
   /**
    * Reads the object back and decides what it is (§12's objective check).

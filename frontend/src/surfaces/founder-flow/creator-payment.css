@@ -1,0 +1,48 @@
+/* Supplied 2048 × 1265 reference; all desktop positions use its canvas. */
+.ff-payment-split { position:fixed; inset:0; z-index:25; overflow:auto; background:#fff; color:#000; font-family:'Satoshi',sans-serif; }
+.ff-payment-split__stage { position:absolute; left:50%; top:50%; width:2048px; height:1265px; transform-origin:center; }
+.ff-payment-split__top { position:absolute; top:90px; left:87px; right:158px; display:flex; justify-content:space-between; align-items:flex-start; }
+.ff-payment-split__top img { width:142px; height:38px; object-fit:contain; }
+.ff-payment-split__help { padding:0; min-height:30px; border:0; background:none; color:#41ed98; font:900 20px/1.5 'Satoshi',sans-serif; text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+.ff-payment-split__content { position:absolute; top:294px; left:332px; width:1384px; }
+.ff-payment-split__bar { display:grid; grid-template-columns:753px 475px 146px; gap:5px; height:75px; }
+.ff-payment-split__bar span { display:flex; align-items:center; padding:0 24px; border-radius:20px; font-size:22px; font-weight:700; white-space:nowrap; }
+.ff-payment-split__bar span:nth-child(1) { color:#fff; background:#013f17; }
+.ff-payment-split__bar span:nth-child(2) { background:#d1ffbf; padding-left:21px; }
+.ff-payment-split__bar span:nth-child(3) { color:#013f17; background:rgb(65 237 152 / 15%); padding-left:21px; }
+.ff-payment-split__content h1 { margin:28px 0 0; font-size:28px; line-height:1.4; font-weight:400; color:#555; letter-spacing:0; }
+.ff-payment-split__shares { display:flex; justify-content:space-between; margin-top:98px; }
+.ff-payment-split__shares figure { margin:0; width:350px; }
+.ff-payment-split__shares figure > div { height:250px; display:flex; align-items:flex-end; justify-content:center; }
+.ff-payment-split__shares img { display:block; object-fit:contain; }
+.ff-payment-split__shares figure:nth-child(1) img { width:265px; }
+.ff-payment-split__shares figure:nth-child(2) img { width:232px; margin-bottom:14px; }
+.ff-payment-split__shares figure:nth-child(3) img { width:222px; margin-bottom:23px; }
+.ff-payment-split__shares figcaption { margin-top:34px; display:flex; justify-content:center; align-items:baseline; gap:16px; white-space:nowrap; }
+.ff-payment-split__shares strong { font-size:50px; font-weight:700; line-height:1.3; }
+.ff-payment-split__shares figcaption span { font-size:28px; font-weight:400; }
+.ff-payment-split__cta { display:block; width:912px; height:102px; margin:128px auto 0; border:0; border-radius:20px; background:#41ed98; color:#fafafa; box-shadow:inset 0 3px 10px rgb(255 255 255 / 65%); font:900 44px/1 'Satoshi',sans-serif; cursor:pointer; }
+.ff-payment-split__cta:hover { background:#35e58d; }
+.ff-payment-split__cta:disabled { opacity:.65; cursor:wait; }
+.ff-payment-split button:focus-visible { outline:3px solid #013f17; outline-offset:6px; }
+.ff-payment-split__error { position:absolute; top:635px; width:100%; text-align:center; color:#b42318; font-size:24px; }
+.ff-payment-split ::selection { background:#d2fbc2; color:#013f17; }
+@media(max-width:600px) {
+ .ff-payment-split__stage { position:relative; inset:auto; width:100%; height:auto; min-height:100svh; transform:none !important; padding:110px 22px 40px; }
+ .ff-payment-split__top { top:28px; left:24px; right:24px; align-items:center; }
+ .ff-payment-split__top img { width:108px; height:auto; }
+ .ff-payment-split__help { font-size:15px; }
+ .ff-payment-split__content { position:static; width:100%; }
+ .ff-payment-split__bar { grid-template-columns:57fr 35fr 20fr; gap:3px; height:52px; }
+ .ff-payment-split__bar span,.ff-payment-split__bar span:nth-child(2),.ff-payment-split__bar span:nth-child(3) { padding:8px; border-radius:10px; font-size:12px; white-space:normal; }
+ .ff-payment-split__content h1 { margin-top:22px; font-size:19px; }
+ .ff-payment-split__shares { margin-top:60px; gap:10px; }
+ .ff-payment-split__shares figure { width:33.333%; min-width:0; }
+ .ff-payment-split__shares figure > div { height:110px; }
+ .ff-payment-split__shares figure:nth-child(n) img { width:100%; margin-bottom:0; max-height:110px; }
+ .ff-payment-split__shares figcaption { margin-top:20px; flex-direction:column; align-items:center; gap:2px; }
+ .ff-payment-split__shares strong { font-size:30px; }
+ .ff-payment-split__shares figcaption span { font-size:16px; }
+ .ff-payment-split__cta { width:100%; height:64px; margin-top:70px; font-size:26px; border-radius:14px; }
+ .ff-payment-split__error { position:static; font-size:16px; margin-top:24px; }
+}

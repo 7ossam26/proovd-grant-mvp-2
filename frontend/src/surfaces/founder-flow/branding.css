@@ -1,0 +1,41 @@
+/* Logo upload reference, 2048 x 1265. */
+.ff[data-flow-page='branding'] .ff__top { display:none; }
+.ff[data-flow-page='branding'] .ff__stage { padding:0; gap:0; }
+.ff[data-flow-page='branding'] .ff__body { width:100%; max-width:none; display:block; padding:0; margin:0; }
+.ff-logo .ff-product__col { width:min(70vw,74.3svh,940px); left:0; }
+.ff-logo .ff-product__head { text-align:center; white-space:normal; font-size:6.38cqw; margin-bottom:6.8cqw; }
+.ff-logo .ff-product__pill { left:0; font-size:2.84cqw; margin-bottom:7.8cqw; }
+.ff-logo .ff-product__drop { height:34.4cqw; padding-top:8.3cqw; }
+.ff-logo .ff-product__drop svg { width:7.87cqw; height:9.57cqw; }
+.ff-logo .ff-product__droplabel { margin-top:4.5cqw; font-size:2.34cqw; }
+.ff-logo .ff-product__droptypes { font-size:1.49cqw; margin-top:2.3cqw; }
+.ff-logo .ff-product__linkrow { height:7.34cqw; }
+.ff-logo .ff-product__left::before { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 940 393' preserveAspectRatio='none'%3E%3Crect x='.5' y='.5' width='939' height='392' rx='24' fill='none' stroke='%2341ed98' stroke-dasharray='14 14'/%3E%3C/svg%3E"); }
+.ff-logo .ff-product__cta { width:97%; margin:8.2cqw 0 0 auto; height:10.85cqw; }
+.ff-logo .ff-logo__files { display:flex; flex-direction:column; list-style:none; width:100%; margin:20px 0 0; padding:0; gap:12px; }
+.ff-logo .ff-brandlogo__file,.ff-logo__link-card { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px 22px; margin:0; background:#defafc; color:#0095ff; border-radius:20px; font-size:20px; }
+.ff-logo .ff-brandlogo__fileactions { display:flex; align-items:center; gap:16px; font-size:14px; }
+.ff-logo .ff-brandlogo__file button,.ff-logo__link-card button { flex-shrink:0; width:36px; height:36px; padding:0; border:0; border-radius:50%; background:#0095ff; color:#fafafa; font:500 24px/1 'Satoshi',sans-serif; cursor:pointer; }
+.ff-logo__link-card { margin-top:16px; }
+.ff-logo__link-card a { color:inherit; overflow-wrap:anywhere; min-width:0; }
+@media(max-width:1024px) {
+ .ff-logo .ff-product__col { width:min(100%,720px); }
+ .ff-logo .ff-product__head { font-size:clamp(32px,4.8vw,48px); }
+ .ff-logo .ff-product__pill { font-size:20px; }
+ .ff-logo .ff-product__droplabel { font-size:20px; }
+ .ff-logo .ff-product__droptypes { font-size:13px; }
+ .ff-logo .ff-product__cta { height:72px; width:100%; }
+}
+@media(max-width:600px) {
+ .ff-logo .ff-product__pill { font-size:17px; margin-bottom:30px; }
+ .ff-logo .ff-product__head { font-size:34px; line-height:1.15; margin-bottom:28px; }
+ .ff-logo .ff-product__drop { height:260px; padding:40px 20px 24px; }
+ .ff-logo .ff-product__drop svg { width:66px; height:80px; }
+ .ff-logo .ff-product__droplabel { margin-top:28px; }
+ .ff-logo .ff-product__droptypes { margin-top:14px; }
+ .ff-logo .ff-product__linkrow { height:60px; }
+ .ff-logo .ff-product__cta { height:60px; margin-top:28px; }
+ .ff-logo .ff-brandlogo__file,.ff-logo__link-card { font-size:18px; padding:16px; }
+}
+
+@media(min-width:1025px) { .ff-logo .ff-product__head { width:120%; margin-left:-10%; } }

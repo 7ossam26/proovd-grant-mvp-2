@@ -119,6 +119,7 @@ export const campaignRewardPackages = pgTable(
     sku: text('sku').notNull(),
     title: text('title').notNull(),
     priceCents: bigint('price_cents', { mode: 'bigint' }).notNull(),
+    afterLaunchPriceCents: bigint('after_launch_price_cents', { mode: 'bigint' }),
     contents: text('contents').notNull(),
     fulfillmentCommitment: text('fulfillment_commitment').notNull(),
     delivery: text('delivery').notNull(),

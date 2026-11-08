@@ -65,11 +65,13 @@ describe('speech recognition adapter', () => {
       abort: () => instance.onend?.(),
     }));
     const text: string[] = [];
+    const interim = vi.fn();
     const ended = vi.fn();
 
     const session = startSpeech({
       onListening: vi.fn(),
       onText: (value) => text.push(value),
+      onInterim: interim,
       onRefused: vi.fn(),
       onEnded: ended,
     });
@@ -85,6 +87,7 @@ describe('speech recognition adapter', () => {
       ],
     });
     expect(text).toEqual(['hello world']);
+    expect(interim).toHaveBeenLastCalledWith('world');
 
     session!.stop();
     expect(ended).toHaveBeenCalledOnce();
