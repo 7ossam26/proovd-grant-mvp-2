@@ -7,16 +7,33 @@ import { fetchWorkspace } from './api.js';
 import { FounderDashboard } from './FounderDashboard.js';
 import { FounderHomeFilter, type FilterRow } from './FounderHomeFilter.js';
 import { FounderHomeMenu } from './FounderHomeMenu.js';
+import { DiscordMark, LivePosts, buildLiveReveal } from './FounderHomeLivePosts.js';
+import { QuickFacts, buildQuickFactsReveal } from './FounderHomeQuickFacts.js';
+import { watchScreens } from './FounderHomeScreens.js';
 import {
+  HOME_CHANNELS,
+  HOME_CREATORS,
+  HOME_POSTS,
+  HOME_POST_SOURCES,
   HOME_TABS,
   METRIC_LABEL,
   RANGE_LABEL,
+  channelPartsFor,
+  creatorPartsFor,
+  formatPartTotal,
+  formatShare,
   formatTick,
   formatTip,
   formatTotal,
+  inkOn,
+  labelColor,
+  partsFor,
   seriesFor,
   tabLabel,
+  type HomePart,
+  type HomePostId,
   type HomeSeries,
+  type HomeSource,
   type HomeTab,
   type Metric,
   type Range,
@@ -69,8 +86,10 @@ const TIP_PAST_BAR_LEFT = 27.6;
 const TIP_PAST_BAR_TOP = 34.3;
 /** Tooltips that would cover the y axis open to the bar's right instead. */
 const AXIS_RIGHT = 84;
-const DIMMED_BAR_OPACITY = 0.5625;
+const DIMMED_BAR_OPACITY = 0.35;
 const BAR_GAP_GRACE_MS = 140;
+/** How far from the end of the posts list its bottom fade starts to clear. */
+const LIST_FADE_CLEAR_PX = 48;
 /* Row baselines come from the design; the metric menu's rows are not evenly spaced. */
 const METRIC_ROWS: readonly FilterRow<Metric>[] = [
   { value: 'views', label: METRIC_LABEL.views, baseline: 126 },
@@ -82,9 +101,140 @@ const RANGE_ROWS: readonly FilterRow<Range>[] = [
   { value: 'today', label: RANGE_LABEL.today, baseline: 317.9 },
   { value: '3day', label: RANGE_LABEL['3day'], baseline: 490.2 },
 ];
+type PostsView = 'posts' | 'creators' | 'channel';
+const POSTS_VIEW_ROWS: readonly FilterRow<PostsView>[] = [
+  { value: 'posts', label: 'Active posts', baseline: 106.5 },
+  { value: 'creators', label: 'Creators', baseline: 286.6 },
+  { value: 'channel', label: 'Channel', baseline: 486.4 },
+];
+type DockView = 'views-clicks' | 'quick-facts' | 'live-posts' | 'leaderboard' | 'management';
+const DOCK_ROWS: readonly FilterRow<DockView>[] = [
+  { value: 'views-clicks', label: 'Views and Clicks', baseline: 191.7 },
+  { value: 'quick-facts', label: 'Quick Facts', baseline: 355.6 },
+  { value: 'live-posts', label: 'Live Posts', baseline: 516 },
+  { value: 'leaderboard', label: 'Creator Leaderboard', baseline: 678 },
+  { value: 'management', label: 'Creator Management', baseline: 840 },
+];
+const VIEW_SOURCES: Record<PostsView, readonly HomeSource[]> = { posts: HOME_POST_SOURCES, creators: HOME_CREATORS, channel: HOME_CHANNELS };
+const VIEW_PARTS = { posts: partsFor, creators: creatorPartsFor, channel: channelPartsFor };
+const VIEW_HINT: Record<PostsView, string> = {
+  posts: 'Click any post or multiple to see posts performance',
+  creators: 'Click any creator or multiple to see performance',
+  channel: 'Click any channel or multiple to see channel performance',
+};
+const VIEW_SELECTION_LABEL: Record<PostsView, string> = { posts: 'Selected posts', creators: 'Selected creators', channel: 'Selected channels' };
+
+function OpenIcon() {
+  return <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.8 2.8H4.2a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2V9.2M9.6 2.2h4.2v4.2M13.6 2.4 7.6 8.4" /></svg>;
+}
+
+/** The label a selected card shows under its content. The whole card is the toggle, so this is decoration. */
+function PostView({ children }: { children: React.ReactNode }) {
+  return <span className="home-post__view" aria-hidden="true"><span className="home-post__view-text">{children}</span><OpenIcon /></span>;
+}
+
+/**
+ * The selected sources' dashed slices of one bar and, above it, what each is
+ * worth. Every source keeps a slice, empty until selected, so they grow in place.
+ */
+function BarParts({ slot, series, sources, parts, onEnterPart, onLeavePart }: {
+  slot: number;
+  series: HomeSeries;
+  sources: readonly HomeSource[];
+  parts: readonly HomePart[];
+  onEnterPart: (slot: number, id: string) => void;
+  onLeavePart: (slot: number) => void;
+}) {
+  const index = series.slots.indexOf(slot);
+  const barTotal = series.values[index] ?? 0;
+  const valueOf = (id: string) => parts.find(part => part.id === id)?.values[index] ?? 0;
+  let start = 0;
+  return <>
+    <span className="home-bar__stack">
+      {sources.map(source => {
+        const share = barTotal > 0 ? (valueOf(source.id) / barTotal) * 100 : 0;
+        const segment = <span
+          key={source.id}
+          className="home-bar__seg"
+          data-seg={source.id}
+          style={{ '--post': source.color, bottom: `${start}%`, height: `${share}%` } as React.CSSProperties}
+          onPointerEnter={() => onEnterPart(slot, source.id)}
+          onPointerLeave={() => onLeavePart(slot)}
+        />;
+        start += share;
+        return segment;
+      })}
+    </span>
+    <span className="home-bar__values">
+      {[...parts].reverse().filter(part => valueOf(part.id) > 0).map(part => <span
+        key={part.id}
+        className="home-bar__value"
+        data-value={part.id}
+        style={{ '--post': part.color } as React.CSSProperties}
+      >{formatTip(valueOf(part.id))}</span>)}
+    </span>
+  </>;
+}
+
+function toggled(current: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(current);
+  if (!next.delete(id)) next.add(id);
+  return next;
+}
+
+interface ListProps {
+  selected: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+  onScroll: (event: UIEvent<HTMLDivElement>) => void;
+}
+
+function ChannelList({ selected, onToggle, onScroll }: ListProps) {
+  return <div className="home__list home__list--channels" onScroll={onScroll}>
+    {HOME_CHANNELS.map(channel => <button
+      key={channel.id}
+      type="button"
+      className="home-channel"
+      aria-pressed={selected.has(channel.id)}
+      style={{ '--post': channel.color, '--post-label': labelColor(channel.color) } as React.CSSProperties}
+      onClick={() => onToggle(channel.id)}
+      onPointerEnter={hoverPost}
+      onPointerLeave={unhoverPost}
+    >
+      <span className="home-channel__art">
+        <img src={channel.image} alt="" />
+        <svg className="home-channel__frame" viewBox="0 0 335 158" preserveAspectRatio="none" aria-hidden="true">
+          <rect className="home-channel__wash" width="335" height="158" rx="15.2" />
+          <rect className="home-channel__dash" x="2" y="2" width="331" height="154" rx="13.2" />
+        </svg>
+      </span>
+      <span className="home-channel__label">{channel.label}</span>
+    </button>)}
+  </div>;
+}
+
+function CreatorList({ selected, onToggle, onScroll }: ListProps) {
+  return <div className="home__list home__list--creators" onScroll={onScroll}>
+    {HOME_CREATORS.map(creator => <button
+      key={creator.id}
+      type="button"
+      className="home-creator"
+      aria-label={creator.name}
+      aria-pressed={selected.has(creator.id)}
+      style={{ '--post': creator.color } as React.CSSProperties}
+      onClick={() => onToggle(creator.id)}
+      onPointerEnter={hoverPost}
+      onPointerLeave={unhoverPost}
+    ><img src={creator.image} alt="" /><span className="home-creator__view" aria-hidden="true"><span>{creator.name}</span><OpenIcon /></span></button>)}
+  </div>;
+}
 
 export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string; shopName: string }) {
   const root = useRef<HTMLDivElement>(null);
+  const firstScreen = useRef<HTMLDivElement>(null);
+  const quickFacts = useRef<HTMLElement>(null);
+  const livePosts = useRef<HTMLElement>(null);
+  const liveRows = useRef<HTMLDivElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLSpanElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -92,8 +242,17 @@ export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string
   const [showSales, setShowSales] = useState(false);
   const metric: Metric = showSales ? 'sales' : tabMetric;
   const [range, setRange] = useState<Range>('week');
-  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
-  const series = useMemo(() => seriesFor(metric, range, selected), [metric, range, selected]);
+  const [dockView, setDockView] = useState<DockView>('views-clicks');
+  const [onLivePosts, setOnLivePosts] = useState(false);
+  const [postsView, setPostsView] = useState<PostsView>('posts');
+  // Each view remembers its own selection while another is showing.
+  const [selections, setSelections] = useState<Record<PostsView, ReadonlySet<string>>>(() => ({ posts: new Set(), creators: new Set(), channel: new Set() }));
+  const selected = selections[postsView];
+  const toggleSelected = (id: string) => setSelections(current => ({ ...current, [postsView]: toggled(current[postsView], id) }));
+  const clearSelected = () => setSelections(current => ({ ...current, [postsView]: new Set() }));
+  const series = useMemo(() => seriesFor(metric, range), [metric, range]);
+  const parts = useMemo(() => VIEW_PARTS[postsView](metric, range, selected), [postsView, metric, range, selected]);
+  const split = parts.length > 0 ? ' is-split' : '';
   const activeTab = HOME_TABS.find(tab => tab.metric === tabMetric && tab.range === range) ?? HOME_TABS[0]!;
   const activeLabel = tabLabel(activeTab, metric);
 
@@ -101,7 +260,6 @@ export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string
   const shownTotal = useRef({ value: 0 });
   const previousTab = useRef(activeTab);
   const travel = useRef(0);
-  const initialSelection = useRef(selected);
 
   useLayoutEffect(() => {
     if (!root.current) return;
@@ -126,11 +284,50 @@ export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string
     travel.current = 0;
   }, [series]);
 
+  const previousList = useRef(postsView);
   useLayoutEffect(() => {
-    if (!root.current || initialSelection.current === selected) return;
-    initialSelection.current = selected;
-    markSelectedPosts(root.current, selected);
-  }, [selected]);
+    if (!root.current || previousList.current === postsView) return;
+    previousList.current = postsView;
+    liveGsap()?.fromTo(
+      within(root.current, '.home-post, .home-creator, .home-channel'),
+      { autoAlpha: 0, y: 18, scale: 0.95 },
+      { autoAlpha: 1, y: 0, scale: 1, duration: 0.5, stagger: 0.045, ease: 'expo.out' },
+    );
+  }, [postsView]);
+
+  useEffect(() => {
+    if (!root.current || !firstScreen.current || !quickFacts.current || !livePosts.current || !liveRows.current || !dock.current) return;
+    return watchScreens({
+      scroller: root.current,
+      firstScreen: firstScreen.current,
+      screens: [
+        { section: quickFacts.current, view: 'quick-facts', reveal: buildQuickFactsReveal(quickFacts.current) },
+        { section: livePosts.current, view: 'live-posts', reveal: buildLiveReveal(livePosts.current) },
+      ],
+      list: liveRows.current,
+      dock: dock.current,
+      onView: view => {
+        setDockView(view);
+        setOnLivePosts(view === 'live-posts');
+      },
+    });
+  }, []);
+
+  // The tab reissues itself from the dock when the section it names changes,
+  // unless it is out on its trip round the frame.
+  const previousDock = useRef(dockView);
+  useLayoutEffect(() => {
+    if (previousDock.current === dockView) return;
+    previousDock.current = dockView;
+    const tab = root.current?.querySelector<HTMLElement>('.home__dock-tab');
+    if (tab && tab.dataset.state !== 'open' && !tab.closest('.is-up, .is-orbiting')) liveGsap()?.fromTo(tab, { yPercent: 45 }, { yPercent: 0, duration: 0.5, ease: 'expo.out' });
+  }, [dockView]);
+
+  const pickDock = (next: DockView) => {
+    setDockView(next);
+    const section = next === 'views-clicks' ? firstScreen.current : next === 'quick-facts' ? quickFacts.current : next === 'live-posts' ? livePosts.current : null;
+    if (section) root.current?.scrollTo?.({ top: section.offsetTop, behavior: 'smooth' });
+  };
 
   const tipTimer = useRef(0);
   useEffect(() => () => window.clearTimeout(tipTimer.current), []);
@@ -143,12 +340,14 @@ export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string
     window.clearTimeout(tipTimer.current);
     tipTimer.current = window.setTimeout(() => { if (root.current) hideBarTip(root.current); }, BAR_GAP_GRACE_MS);
   };
+  const enterPart = (slot: number, id: string) => {
+    window.clearTimeout(tipTimer.current);
+    if (root.current && drawn.current) showBarTip(root.current, slot, drawn.current, parts.find(part => part.id === id));
+  };
+  const leavePart = (slot: number) => {
+    if (root.current && drawn.current) showBarTip(root.current, slot, drawn.current);
+  };
 
-  const togglePost = (id: string) => setSelected(current => {
-    const next = new Set(current);
-    if (!next.delete(id)) next.add(id);
-    return next;
-  });
   const pickTab = (next: HomeTab) => { setShowSales(false); setTabMetric(next.metric); setRange(next.range); };
   const pickMetric = (next: Metric) => {
     setShowSales(next === 'sales');
@@ -156,23 +355,30 @@ export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string
   };
   const onPostsScroll = (event: UIEvent<HTMLDivElement>) => {
     const list = event.currentTarget;
+    const remaining = list.scrollHeight - list.clientHeight - list.scrollTop;
+    list.style.setProperty('--fade', String(Math.min(1, Math.max(0, remaining / LIST_FADE_CLEAR_PX))));
     const rail = thumb.current?.parentElement;
     if (!thumb.current || !rail) return;
     const room = list.scrollHeight - list.clientHeight;
     const travel = rail.clientHeight - thumb.current.offsetHeight - 2 * thumb.current.offsetTop;
     thumb.current.style.transform = `translateY(${room > 0 ? (list.scrollTop / room) * travel : 0}px)`;
   };
-  const postProps = (id: string) => ({
+  const postProps = (id: HomePostId) => ({
     'aria-pressed': selected.has(id),
     'data-post': id,
-    onClick: () => togglePost(id),
+    onClick: () => toggleSelected(id),
     onPointerEnter: hoverPost,
     onPointerLeave: unhoverPost,
+    style: { '--post': HOME_POSTS[id].color, '--post-ink': inkOn(HOME_POSTS[id].color) } as React.CSSProperties,
     type: 'button' as const,
   });
 
   return <div className="home" ref={root}>
     <div className="home__stage">
+      <span className="home__snap" aria-hidden="true" />
+      <span className="home__snap home__snap--second" aria-hidden="true" />
+      <span className="home__snap home__snap--third" aria-hidden="true" />
+      <div className={`home__pins${onLivePosts ? ' is-on-live-posts' : ''}`}>
       <header className="home__head">
         <button type="button" className="home__toggle" ref={menuButton} aria-label="Open menu" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
           <img src="/assets/founder-home/sidebar-toggle.svg" alt="" />
@@ -181,56 +387,81 @@ export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string
           <p className="home__shop-name">{shopName}</p>
           <a className="home__shop-link" href={`/campaign/${encodeURIComponent(campaignId)}`} target="_blank" rel="noreferrer" aria-label="Open your campaign page">
             <span>https://proovd.co</span>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.8 2.8H4.2a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2V9.2M9.6 2.2h4.2v4.2M13.6 2.4 7.6 8.4" /></svg>
+            <OpenIcon />
           </a>
         </div>
         <img className="home__avatar" src="/assets/founder-home/shop-avatar.webp" alt="" />
       </header>
+      <div className="home__dock" ref={dock}>
+        <FounderHomeFilter kind="dock" pillClass={`home__dock-tab home__dock-tab--${dockView}`} align="end" label="Sections" value={dockView} rows={DOCK_ROWS} onPick={pickDock} />
+        <a className="home__help" href="/support" aria-label="Get help"><span>?</span></a>
+      </div>
+      <FounderHomeMenu open={menuOpen} onClosed={() => setMenuOpen(false)} returnFocusTo={menuButton} />
+      </div>
 
+      <div className="home__first" ref={firstScreen}>
       <section className="home__posts" aria-label="Active posts">
-        <button type="button" className="home__posts-menu" aria-disabled="true">
-          <svg viewBox="0 0 24 18" aria-hidden="true"><path d="M2.5 3.5 12 14.5l9.5-11" /></svg>
-          Active posts
-        </button>
-        <p className="home__hint">Click any post or multiple to see posts performance</p>
-        <div className="home__list" onScroll={onPostsScroll}>
+        <FounderHomeFilter kind="posts" pillClass="home__posts-menu" label="Posts view" value={postsView} rows={POSTS_VIEW_ROWS} onPick={setPostsView} />
+        <p className="home__hint">{VIEW_HINT[postsView]}</p>
+        {postsView === 'creators' && <CreatorList selected={selected} onToggle={toggleSelected} onScroll={onPostsScroll} />}
+        {postsView === 'channel' && <ChannelList selected={selected} onToggle={toggleSelected} onScroll={onPostsScroll} />}
+        {postsView === 'posts' && <div className="home__list" onScroll={onPostsScroll}>
           <button className="home-post home-post--tall" aria-label="Wallet video" {...postProps('wallet')}>
-            <img src="/assets/founder-home/post-wallet.webp" alt="" />
+            <span className="home-post__inner"><img src="/assets/founder-home/post-wallet.webp" alt="" /></span>
+            <PostView>View @Alans’s Tiktok</PostView>
           </button>
           <button className="home-post home-post--tall" aria-label="Consulting checklist video" {...postProps('consulting')}>
-            <img src="/assets/founder-home/post-consulting.webp" alt="" />
+            <span className="home-post__inner"><img src="/assets/founder-home/post-consulting.webp" alt="" /></span>
+            <PostView>View <span className="home-post__view-fade">@Markov</span>’s Tiktok</PostView>
           </button>
           <button className="home-post home-post--full home-post--discord" aria-label="Discord announcement" {...postProps('discord')}>
+            <span className="home-post__inner">
             <span className="home-post__band">
               <img src="/assets/founder-home/discord-avatar.webp" alt="" />
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" /></svg>
+              <DiscordMark />
             </span>
             <span className="home-post__quote">“@all new finance tool just released and ya’ll have an exclusive disc…”</span>
+            </span>
+            <PostView>View Theanine’s Message</PostView>
           </button>
           <button className="home-post home-post--full home-post--club" aria-label="NYU Finance Club first meeting" {...postProps('club')}>
-            <img src="/assets/founder-home/post-club.webp" alt="" />
-            <span className="home-post__shade" />
-            <span className="home-post__title">The NYU<br />Fincance Club’s<br />1st meeting</span>
+            <span className="home-post__inner">
+              <img src="/assets/founder-home/post-club.webp" alt="" />
+              <span className="home-post__shade" />
+              <span className="home-post__title">The NYU<br />Fincance Club’s<br />1st meeting</span>
+            </span>
+            <PostView>View NYU Finance Club’s Post</PostView>
           </button>
           <button className="home-post home-post--wide" aria-label="Blog feature" {...postProps('blog')}>
-            <img src="/assets/founder-home/post-blog.webp" alt="" />
+            <span className="home-post__inner"><img src="/assets/founder-home/post-blog.webp" alt="" /></span>
+            <PostView>View the Blog Feature</PostView>
           </button>
           <button className="home-post home-post--full home-post--course" aria-label="Intermediate Financial Accounting course" {...postProps('course')}>
-            <span className="home-post__course-title">Course: Intermediate<br />Financial Accounting</span>
-            <span className="home-post__course-school">NYIM Training</span>
-            <img className="home-post__sticker" src="/assets/founder-home/post-course-sticker.webp" alt="" />
+            <span className="home-post__inner"><span className="home-post__fit">
+              <span className="home-post__course-title">Course: Intermediate<br />Financial Accounting</span>
+              <span className="home-post__course-school">NYIM Training</span>
+              <img className="home-post__sticker" src="/assets/founder-home/post-course-sticker.webp" alt="" />
+            </span></span>
+            <PostView>View NYIM’s Course</PostView>
           </button>
           <button className="home-post home-post--full home-post--thread" aria-label="Ksenia Moskalenko’s thread" {...postProps('thread')}>
-            <img className="home-post__thread-head" src="/assets/founder-home/post-thread-header.png" alt="" />
-            <span className="home-post__thread-tag">Thread</span>
-            <span className="home-post__thread-body">One tool helped me stick to my budget this month, so I deleted all other finance apps</span>
+            <span className="home-post__inner"><span className="home-post__fit">
+              <img className="home-post__thread-head" src="/assets/founder-home/post-thread-header.png" alt="" />
+              <span className="home-post__thread-tag">Thread</span>
+              <span className="home-post__thread-body">One tool helped me stick to my budget this month, so I deleted all other finance apps</span>
+            </span></span>
+            <PostView>View @Ksenia’s Thread</PostView>
           </button>
           <button className="home-post home-post--full home-post--article" aria-label="What You Need to Know About the Fed article" {...postProps('article')}>
-            <span className="home-post__article-title">What You Need to Know<br />About the Fed</span>
-            <span className="home-post__article-date">Jun 23, 2026</span>
-            <img className="home-post__squiggle" src="/assets/founder-home/post-article-squiggle.svg" alt="" />
+            <span className="home-post__inner"><span className="home-post__fit">
+              <span className="home-post__article-title">What You Need to Know<br />About the Fed</span>
+              <span className="home-post__article-date">Jun 23, 2026</span>
+              <img className="home-post__squiggle" src="/assets/founder-home/post-article-squiggle.svg" alt="" />
+            </span></span>
+            <PostView>View the Article</PostView>
           </button>
           <button className="home-post home-post--full home-post--podcast" aria-label="Financial Audit podcast" {...postProps('podcast')}>
+            <span className="home-post__inner"><span className="home-post__fit">
             <img className="home-post__cover" src="/assets/founder-home/post-podcast-cover.webp" alt="" />
             <svg className="home-post__controls" viewBox="0 0 570 107" aria-hidden="true">
               <rect x=".4" y="9.6" width="569.2" height="9.3" rx="4.65" fill="#dcdcdc" />
@@ -241,9 +472,15 @@ export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string
               <circle cx="551.25" cy="83.75" r="16.25" />
               <path d="M542.5 83.75H561.25M551.9 74.5V93" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
             </svg>
+            </span></span>
+            <PostView>View the Podcast</PostView>
           </button>
-        </div>
-        <span className="home__rail" aria-hidden="true"><span className="home__thumb" ref={thumb} /></span>
+        </div>}
+        <span key={postsView} className="home__rail" aria-hidden="true"><span className="home__thumb" ref={thumb} /></span>
+        {postsView !== 'posts' && selected.size > 0 && <div className={`home__list-actions home__list-actions--${postsView}`}>
+          {postsView === 'creators' && <button type="button" aria-disabled="true">Creator Leaderboard</button>}
+          <button type="button" onClick={clearSelected}>Deselect All</button>
+        </div>}
       </section>
 
       <section className="home__main" aria-label="Performance">
@@ -271,7 +508,7 @@ export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string
         </div>
 
         <div className="home__panel">
-          <div className="home-chart" role="img" aria-label={`${activeLabel}: ${formatTotal(series.total)} ${series.word}`}>
+          <div className={`home-chart${split}`} role="img" aria-label={`${activeLabel}: ${formatTotal(series.total)} ${series.word}`} style={{ '--n': parts.length } as React.CSSProperties}>
             <div aria-hidden="true">
               {Y_TICK_CENTER.map(center => <span key={center} className="home-chart__y" data-y style={{ '--y': center } as React.CSSProperties} />)}
               <span className="home-chart__y home-chart__y--zero">0</span>
@@ -283,13 +520,24 @@ export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string
                 style={{ '--x': left } as React.CSSProperties}
                 onPointerEnter={() => enterBar(slot)}
                 onPointerLeave={leaveBar}
-              ><span className="home-bar__fill" /></span>)}
+              ><span className="home-bar__fill" /><BarParts slot={slot} series={series} sources={VIEW_SOURCES[postsView]} parts={parts} onEnterPart={enterPart} onLeavePart={leavePart} /></span>)}
               {X_LABEL_CENTER.map(center => <span key={center} className="home-chart__x" data-x style={{ '--x': center } as React.CSSProperties} />)}
-              <span className="home-tip"><span className="home-tip__date" /><span className="home-tip__value" /></span>
+              <span className="home-tip">
+                <span className="home-tip__date" />
+                <span className="home-tip__value" />
+                <span className="home-tip__part"><span className="home-tip__swatch" /><span className="home-tip__name" /><span className="home-tip__amount" /></span>
+              </span>
             </div>
           </div>
 
-          <div className="home-stat">
+          <div className={`home-stat${split}`} style={{ '--n': parts.length } as React.CSSProperties}>
+            {parts.length > 0 && <ul className="home-legend" aria-label={VIEW_SELECTION_LABEL[postsView]}>
+              {parts.map(part => <li key={part.id} className="home-legend__row" style={{ '--post': part.color } as React.CSSProperties}>
+                <span className="home-legend__swatch" />
+                <span className="home-legend__name">{part.name}</span>
+                <span className="home-legend__value">{`${formatPartTotal(part.total)} ${METRIC_LABEL[series.metric]} - ${formatShare(part.total / series.total)}`}</span>
+              </li>)}
+            </ul>}
             <p className="home-stat__total" aria-hidden="true" />
             <p className="home-stat__word" aria-hidden="true" />
             <div className="home-stat__filters">
@@ -300,12 +548,10 @@ export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string
         </div>
       </section>
 
-      <div className="home__dock">
-        <button type="button" className="home__dock-tab" aria-disabled="true">Views and Clicks</button>
-        <a className="home__help" href="/support" aria-label="Get help">?</a>
       </div>
 
-      <FounderHomeMenu open={menuOpen} onClosed={() => setMenuOpen(false)} returnFocusTo={menuButton} />
+      <QuickFacts sectionRef={quickFacts} />
+      <LivePosts sectionRef={livePosts} listRef={liveRows} />
     </div>
   </div>;
 }
@@ -463,8 +709,29 @@ function changeSeries(root: HTMLElement, series: HomeSeries, shown: { value: num
   swap([targets.word], [series.word], 'y');
 }
 
+/** Singles out one slice of one bar, and its label above the bar. Without an id, clears any that is. */
+function markHotPart(root: HTMLElement, slot?: number, id?: string) {
+  within(root, '.home-bar.has-hot').forEach(bar => bar.classList.remove('has-hot'));
+  within(root, '.home-bar .is-hot').forEach(node => node.classList.remove('is-hot'));
+  if (slot === undefined || id === undefined) return;
+  const bar = within(root, '.home-bar')[slot];
+  bar?.classList.add('has-hot');
+  bar?.querySelectorAll(`[data-seg="${id}"], [data-value="${id}"]`).forEach(node => node.classList.add('is-hot'));
+}
+
+/** The hovered slice's own line, under the bar's total. */
+function writeTipPart(tip: HTMLElement, part: HomePart | undefined, value: number, metric: Metric) {
+  tip.classList.toggle('has-part', Boolean(part));
+  if (!part) return;
+  const block = tip.children[2] as HTMLElement;
+  block.style.setProperty('--post', part.color);
+  block.style.setProperty('--post-label', labelColor(part.color));
+  block.children[1]!.textContent = part.name;
+  block.children[2]!.textContent = `${formatTip(value)} ${METRIC_LABEL[metric]}`;
+}
+
 /** The hovered bar keeps full strength; the tooltip glides there if it is already showing. */
-function showBarTip(root: HTMLElement, slot: number, series: HomeSeries) {
+function showBarTip(root: HTMLElement, slot: number, series: HomeSeries, part?: HomePart) {
   const index = series.slots.indexOf(slot);
   const chart = root.querySelector<HTMLElement>('.home-chart');
   const tip = root.querySelector<HTMLElement>('.home-tip');
@@ -473,6 +740,10 @@ function showBarTip(root: HTMLElement, slot: number, series: HomeSeries) {
   const date = series.labels[index] ?? '';
   tip.children[0]!.textContent = date.charAt(0).toUpperCase() + date.slice(1);
   tip.children[1]!.textContent = `${formatTip(series.tips[index] ?? 0)} ${METRIC_LABEL[series.metric]}`;
+  const partValue = part?.values[index] ?? 0;
+  const hotPart = partValue > 0 ? part : undefined;
+  markHotPart(root, slot, hotPart?.id);
+  writeTipPart(tip, hotPart, partValue, series.metric);
 
   const scale = chart.clientWidth / CHART_WIDTH;
   const barLeft = BAR_LEFT[slot] ?? 0;
@@ -504,6 +775,7 @@ function showBarTip(root: HTMLElement, slot: number, series: HomeSeries) {
 }
 
 function hideBarTip(root: HTMLElement) {
+  markHotPart(root);
   const tip = root.querySelector<HTMLElement>('.home-tip');
   const bars = within(root, '.home-bar');
   const gsap = liveGsap();
@@ -557,16 +829,6 @@ function moveActiveTab(root: HTMLElement, tab: HomeTab) {
       paintLabels();
       gsap.set(root.querySelector(`[data-off="${tab.id}"]`), { opacity: 0 });
     },
-  });
-}
-
-function markSelectedPosts(root: HTMLElement, selected: ReadonlySet<string>) {
-  const gsap = liveGsap();
-  within(root, '.home-post').forEach(post => {
-    const on = selected.has(post.dataset.post ?? '');
-    const opacity = selected.size > 0 && !on ? 0.42 : 1;
-    if (gsap) gsap.to(post, { opacity, '--ring': on ? 1 : 0, duration: 0.34, ease: 'power2.out' });
-    else { post.style.opacity = String(opacity); post.style.setProperty('--ring', on ? '1' : '0'); }
   });
 }
 

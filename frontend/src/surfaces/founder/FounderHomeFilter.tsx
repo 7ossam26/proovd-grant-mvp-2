@@ -7,6 +7,8 @@ export interface FilterRow<T extends string> {
   label: string;
   /** Text baseline in Figma units from the top of the menu. */
   baseline: number;
+  /** What the closed pill reads, when that differs from the row. */
+  pill?: string;
 }
 
 type Vars = Record<string, unknown>;
@@ -29,15 +31,19 @@ const SHRINK = { duration: 0.44, ease: 'power3.inOut' };
 /** The fill turns a beat behind the shape, so the outline leads and the colour follows. */
 const FILL_IN = { duration: 0.34, ease: 'power1.inOut' };
 const CHEVRON_TRAVEL = 0.26;
-/** The pill has no fill of its own; this is the panel showing through it. */
+/** A pill with no fill of its own shows the chart panel through it. */
 const PILL_BACKDROP = '#001407';
-const strokeOf = (width: number) => `0px 0px 0px ${width}px #41ed98`;
+const TRANSPARENT = 'rgba(0, 0, 0, 0)';
+const SCREEN_GUTTER = 8;
+const strokeOf = (width: number, color: string) => `0px 0px 0px ${width}px ${color}`;
 
 interface MorphParts {
+  align: 'start' | 'end';
   pill: HTMLElement;
   anchor: HTMLElement;
   panel: HTMLElement;
   check: HTMLElement;
+  icon: SVGElement;
   /** The current option's text, which becomes the pill's text. */
   label: HTMLElement;
   others: NodeListOf<HTMLElement>;
@@ -48,9 +54,12 @@ interface MorphParts {
  * pill. Measured from layout offsets, so it holds at any window size and before
  * Radix has finished placing the menu.
  */
-function pillPose({ pill, anchor, check, label }: MorphParts) {
+function pillPose({ align, pill, anchor, check, label }: MorphParts) {
   const box = pill.getBoundingClientRect();
-  const icon = pill.querySelector('svg')!.getBoundingClientRect();
+  const pillIcon = pill.querySelector('svg')!;
+  const icon = pillIcon.getBoundingClientRect();
+  const iconCss = getComputedStyle(pillIcon);
+  const text = pill.querySelector('span')!.getBoundingClientRect();
   const pillCss = getComputedStyle(pill);
   const anchorCss = getComputedStyle(anchor);
   const labelCss = getComputedStyle(label);
@@ -58,16 +67,18 @@ function pillPose({ pill, anchor, check, label }: MorphParts) {
   const row = label.offsetParent as HTMLElement;
   return {
     panel: {
-      x: border - parseFloat(anchorCss.marginLeft),
+      x: border - (align === 'end' ? box.width - anchor.offsetWidth : 0) - parseFloat(anchorCss.marginLeft),
       y: border - box.height - parseFloat(anchorCss.marginTop),
       width: box.width - 2 * border,
       height: box.height - 2 * border,
       borderRadius: parseFloat(pillCss.borderTopLeftRadius) - border,
-      boxShadow: strokeOf(border),
+      boxShadow: strokeOf(border, pillCss.borderTopColor),
     },
+    fill: pillCss.backgroundColor === TRANSPARENT ? PILL_BACKDROP : pillCss.backgroundColor,
+    stroke: pillCss.borderTopColor,
     label: {
-      x: parseFloat(pillCss.paddingLeft) - row.offsetLeft - label.offsetLeft,
-      y: box.height / 2 - border - row.offsetTop - label.offsetTop - label.offsetHeight / 2,
+      x: text.left - box.left - border - row.offsetLeft - label.offsetLeft,
+      y: text.top + text.height / 2 - box.top - border - row.offsetTop - label.offsetTop - label.offsetHeight / 2,
       scale: parseFloat(pillCss.fontSize) / parseFloat(labelCss.fontSize),
       fontWeight: pillCss.fontWeight,
     },
@@ -77,15 +88,26 @@ function pillPose({ pill, anchor, check, label }: MorphParts) {
       y: icon.top - box.top - border - check.offsetTop,
       scale: icon.width / check.offsetWidth,
     },
+    icon: { stroke: iconCss.stroke, strokeWidth: parseFloat(iconCss.strokeWidth) },
   };
 }
 
-function GreenChevron() {
+/** A menu opening near the right edge of a small screen slides left just enough to stay on it. */
+function keepOnScreen(pill: HTMLElement, anchor: HTMLElement) {
+  const margin = parseFloat(getComputedStyle(anchor).marginLeft);
+  const overflow = pill.getBoundingClientRect().left + margin + anchor.offsetWidth - (document.documentElement.clientWidth - SCREEN_GUTTER);
+  if (overflow > 0) anchor.style.marginLeft = `${margin - overflow}px`;
+}
+
+function Chevron() {
   return <svg viewBox="0 0 24 18" aria-hidden="true"><path d="M3 3.2 12 14.8l9-11.6" /></svg>;
 }
 
-export function FounderHomeFilter<T extends string>({ kind, label, value, rows, onPick }: {
-  kind: 'metric' | 'range';
+export function FounderHomeFilter<T extends string>({ kind, pillClass = `home-pill home-pill--${kind}`, align = 'start', label, value, rows, onPick }: {
+  kind: 'metric' | 'range' | 'posts' | 'dock' | 'live-range' | 'live-platform' | 'live-creator';
+  pillClass?: string;
+  /** Which edge of the pill the menu lines up with. */
+  align?: 'start' | 'end';
   label: string;
   value: T;
   rows: readonly FilterRow<T>[];
@@ -99,6 +121,7 @@ export function FounderHomeFilter<T extends string>({ kind, label, value, rows, 
   const motion = useRef<Killable | null>(null);
   const closing = useRef(false);
   const justPicked = useRef(false);
+  const openedByPointer = useRef(false);
   const current = rows.find(row => row.value === value) ?? rows[0]!;
   const shownBaseline = useRef(current.baseline);
 
@@ -106,10 +129,12 @@ export function FounderHomeFilter<T extends string>({ kind, label, value, rows, 
     const currentLabel = panel.current?.querySelector<HTMLElement>('[data-state="checked"] .home-filter__label');
     if (!pill.current || !anchor.current || !panel.current || !check.current || !currentLabel) return null;
     return {
+      align,
       pill: pill.current,
       anchor: anchor.current,
       panel: panel.current,
       check: check.current,
+      icon: check.current.querySelector('svg')!,
       label: currentLabel,
       others: panel.current.querySelectorAll<HTMLElement>('[data-state="unchecked"] .home-filter__label'),
     };
@@ -122,6 +147,8 @@ export function FounderHomeFilter<T extends string>({ kind, label, value, rows, 
     const pose = pillPose(parts);
     const panelCss = getComputedStyle(parts.panel);
     const labelCss = getComputedStyle(parts.label);
+    const iconCss = getComputedStyle(parts.icon);
+    const panelStroke = panelCss.boxShadow.match(/rgba?\([^)]*\)/)?.[0] ?? pose.stroke;
     motion.current?.kill();
     motion.current = gsap.timeline({
       // Back to plain CSS, so the open menu keeps following the window size.
@@ -129,6 +156,7 @@ export function FounderHomeFilter<T extends string>({ kind, label, value, rows, 
         gsap.set(parts.panel, { clearProps: 'transform,width,height,borderRadius,boxShadow,backgroundColor' });
         gsap.set(parts.label, { clearProps: 'transform,color,fontWeight' });
         gsap.set(parts.check, { clearProps: 'transform' });
+        gsap.set(parts.icon, { clearProps: 'stroke,strokeWidth' });
         gsap.set(parts.others, { clearProps: 'transform,opacity,visibility' });
       },
     })
@@ -138,13 +166,14 @@ export function FounderHomeFilter<T extends string>({ kind, label, value, rows, 
         width: parseFloat(panelCss.width),
         height: parseFloat(panelCss.height),
         borderRadius: parseFloat(panelCss.borderTopLeftRadius),
-        boxShadow: strokeOf(parseFloat(panelCss.boxShadow.split(' ').pop() ?? '0')),
+        boxShadow: strokeOf(parseFloat(panelCss.boxShadow.split(' ').pop() ?? '0'), panelStroke),
         ...GROW,
       }, 0)
-      .fromTo(parts.panel, { backgroundColor: PILL_BACKDROP }, { backgroundColor: panelCss.backgroundColor, ...FILL_IN }, 0.05)
+      .fromTo(parts.panel, { backgroundColor: pose.fill }, { backgroundColor: panelCss.backgroundColor, ...FILL_IN }, 0.05)
       .fromTo(parts.label, pose.label, { x: 0, y: 0, scale: 1, fontWeight: labelCss.fontWeight, ...GROW }, 0)
       .fromTo(parts.label, { color: pose.ink }, { color: labelCss.color, ...FILL_IN }, 0.05)
       .fromTo(parts.check, pose.check, { x: 0, y: 0, scale: 1, ...GROW }, 0)
+      .fromTo(parts.icon, pose.icon, { stroke: iconCss.stroke, strokeWidth: parseFloat(iconCss.strokeWidth), ...FILL_IN }, 0.05)
       .fromTo(parts.others, { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.3, stagger: 0.05, ease: 'power2.out' }, 0.3);
   };
 
@@ -161,14 +190,16 @@ export function FounderHomeFilter<T extends string>({ kind, label, value, rows, 
     motion.current = gsap.timeline({ onComplete: finish })
       .to(parts.others, { autoAlpha: 0, duration: 0.14, ease: 'power2.in' }, 0)
       .to(parts.panel, { ...pose.panel, ...SHRINK }, 0.04)
-      .to(parts.panel, { backgroundColor: PILL_BACKDROP, ...FILL_IN }, 0.14)
+      .to(parts.panel, { backgroundColor: pose.fill, ...FILL_IN }, 0.14)
       .to(parts.label, { ...pose.label, ...SHRINK }, 0.04)
       .to(parts.label, { color: pose.ink, ...FILL_IN }, 0.14)
-      .to(parts.check, { ...pose.check, ...SHRINK }, 0.04);
+      .to(parts.check, { ...pose.check, ...SHRINK }, 0.04)
+      .to(parts.icon, { ...pose.icon, ...FILL_IN }, 0.14);
   };
 
   useLayoutEffect(() => {
     if (!open) return;
+    if (align === 'start' && pill.current && anchor.current) keepOnScreen(pill.current, anchor.current);
     growFromPill();
     return () => motion.current?.kill();
     // Only the moment of opening starts the morph.
@@ -208,13 +239,14 @@ export function FounderHomeFilter<T extends string>({ kind, label, value, rows, 
 
   return <DropdownMenu.Root modal={false} open={open} onOpenChange={onOpenChange}>
     <DropdownMenu.Trigger asChild>
-      <button ref={pill} type="button" className={`home-pill home-pill--${kind}`}><GreenChevron />{current.label}</button>
+      <button ref={pill} type="button" className={pillClass} onPointerDown={() => { openedByPointer.current = true; }} onKeyDown={() => { openedByPointer.current = false; }}><Chevron /><span>{current.pill ?? current.label}</span></button>
     </DropdownMenu.Trigger>
     {/* Radix places this node; the visible panel is the inner div so the tweens never fight it.
         Force-mounted so the panel exists by the time the morph measures it. */}
-    {open && <DropdownMenu.Content forceMount ref={anchor} className={`home-filter-anchor home-filter-anchor--${kind}`} side="bottom" align="start" avoidCollisions={false} aria-labelledby={undefined} aria-label={label}>
-      <div ref={panel} className={`home-filter home-filter--${kind}`}>
-        <span ref={check} className="home-filter__check" style={{ '--baseline': current.baseline } as CSSProperties}><GreenChevron /></span>
+    {/* Focus goes back to the pill only for keyboard users; after a mouse open it would leave the focus ring stuck on. */}
+    {open && <DropdownMenu.Content forceMount ref={anchor} className={`home-filter-anchor home-filter-anchor--${kind}`} side="bottom" align={align} avoidCollisions={false} aria-labelledby={undefined} aria-label={label} onCloseAutoFocus={event => { if (openedByPointer.current) event.preventDefault(); }}>
+      <div ref={panel} className={`home-filter home-filter--${kind}`} style={{ '--rows': rows.length } as CSSProperties}>
+        <span ref={check} className="home-filter__check" style={{ '--baseline': current.baseline } as CSSProperties}><Chevron /></span>
         <DropdownMenu.RadioGroup value={value} onValueChange={next => { justPicked.current = next !== value; onPick(next as T); }}>
           {rows.map(row => <DropdownMenu.RadioItem
             key={row.value}
