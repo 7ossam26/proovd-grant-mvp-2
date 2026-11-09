@@ -340,6 +340,23 @@ export const FOUNDER_FLOW_PAGES: readonly FounderFlowPage[] = [
     stage: 5,
   },
   {
+    id: 'campaign-reveal',
+    path: '/campaigns/:campaignId/setup/campaign-reveal',
+    param: 'campaignId',
+    title: 'Your campaign page',
+    help: 'See your campaign for the first time, review its content, and explore the page editor before meeting your creators.',
+    stage: 5,
+  },
+  {
+    /* Where the approval email lands. */
+    id: 'campaign-ready',
+    path: '/campaigns/:campaignId/setup/campaign-ready',
+    param: 'campaignId',
+    title: 'A note from the founders',
+    help: 'A short note from the people behind Proovd and how to reach them, before you head to your homepage.',
+    stage: 5,
+  },
+  {
     id: 'live',
     path: '/campaigns/:campaignId/setup/live',
     param: 'campaignId',

@@ -5,7 +5,7 @@ import { StatePanel, NO_ACTION } from '../../components/index.js';
 import { saveBuild } from '../founder/api.js';
 import { FlowPage, HelpDrawer, useFlowNav } from './FlowPage.js';
 import { useBuildFlow, type BuildFlowState } from './useBuild.js';
-import { isReferenceWalkthrough } from './referenceWalkthrough.js';
+import { isReferenceWalkthrough, PITCH_DEMO } from './referenceWalkthrough.js';
 import './community.css';
 
 // The supplied community-submit-options.html interactions on its 2048 × 1265 frame.
@@ -160,7 +160,7 @@ function CommunityScreen({ campaignId, build }: { campaignId: string; build: Bui
           {locked && <p>This campaign’s community link is read-only.</p>}
         </div>}
       </div>
-      {!picked && <button className="community__continue" type="button" onClick={() => leaveToPage('live', 1)}>{savedUrl ? 'Continue' : 'Skip'}</button>}
+      {!picked && <button className="community__continue" type="button" onClick={() => leaveToPage(PITCH_DEMO ? 'campaign-reveal' : 'live', 1)}>{savedUrl ? 'Continue' : 'Skip'}</button>}
       <p className="community__sr" aria-live="polite">{announcement}</p>
     </div>
     <button type="button" className="community__back" aria-label="Back to your FAQs" disabled={phase === 'saving' || phase === 'done'} onClick={() => leaveToPage('faqs', -1)}>

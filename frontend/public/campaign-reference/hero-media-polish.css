@@ -1,0 +1,73 @@
+/* Selected media composition: option 17. Content keeps its own palette. */
+.cp-player{--cp-ink:var(--campaign-ink,#171717);--cp-body:var(--campaign-body,#555);--cp-surface:var(--campaign-surface,#fff);--cp-line:var(--campaign-border,#ddd);--cp-focus:var(--campaign-focus,#171717);min-width:0}
+.cp-stage{position:relative;display:flex;flex-direction:column;min-width:0;width:100%;margin-left:auto}
+.cp-content{display:flow-root;flex-shrink:0;width:100%;min-width:0;touch-action:pan-y}
+#hero #hero-media.cp-player{align-self:flex-start;margin-top:0}
+.cp-content>*{box-sizing:border-box}
+#hero-media .cp-content>:is(.mv-blog,.mv-course){width:100%;max-width:100%;margin:0}
+.cp-controls{box-sizing:border-box;order:-1;align-self:stretch;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:0;margin:0 0 8px;max-width:100%;border:0;border-radius:0;background:transparent;color:var(--cp-ink)}
+.cp-navigation{display:flex;align-items:center;gap:0;flex:none}
+.cp-controls button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;height:44px;border:0;border-radius:8px;background:transparent;color:inherit;font-family:inherit;cursor:pointer;transition:background-color 140ms ease,color 140ms ease,transform 140ms ease}
+.cp-auto{position:relative;width:44px;min-width:44px;padding:0}
+.cp-auto svg{flex:none}
+.cp-auto-tooltip{position:absolute;left:0;bottom:calc(100% + 8px);z-index:3;visibility:hidden;pointer-events:none;white-space:nowrap;padding:6px 9px;border-radius:6px;background:var(--cp-ink);color:var(--cp-surface);font:400 12px/1.4 'DM Sans',Arial,sans-serif}
+.cp-auto:hover .cp-auto-tooltip,.cp-auto:focus-visible .cp-auto-tooltip{visibility:visible}
+.cp-arrow{width:44px;padding:0}
+.cp-count{display:inline-flex;align-items:baseline;justify-content:center;gap:5px;width:40px;font-size:13px;font-weight:400;line-height:20px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--cp-body)}
+.cp-count>span:first-child{font-weight:600;color:var(--cp-ink)}
+.cp-controls button:hover{background:color-mix(in srgb,currentColor 7%,transparent)}
+.cp-controls button:active{transform:scale(.95);background:color-mix(in srgb,currentColor 12%,transparent)}
+.cp-controls button:focus-visible{outline:2px solid var(--cp-focus)!important;outline-offset:2px!important}
+.cp-auto[aria-pressed=true]{color:var(--campaign-accent,#171717)}
+.cp-caption{display:grid;gap:3px;padding-top:12px;text-align:left;overflow-wrap:break-word}
+.cp-caption-title{font-size:15px;font-weight:500;line-height:1.4;letter-spacing:-.01em;color:var(--cp-ink)}
+.cp-caption-source{font-size:13px;font-weight:400;line-height:1.4;color:var(--cp-body)}
+.cp-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+/* Navigation has its own row; no controls cover the artwork. */
+.cp-player[data-kind=tiktok] :is(.cp-stage,.cp-caption){max-width:calc(clamp(520px,44vw,620px)*690/1021);margin-left:auto}
+.cp-player[data-kind=club] :is(.cp-stage,.cp-caption){max-width:calc(420px*752/884);margin-left:auto}
+.cp-player:is([data-kind=tiktok],[data-kind=club]) .cp-content>figure>div{border-radius:22px;overflow:hidden}
+.cp-player:is([data-kind=tiktok],[data-kind=club]) .cp-content>figure>div>img{border-radius:22px!important}
+.cp-player[data-kind=youtube] .cp-content>div{border-radius:22px!important}
+.cp-player[data-kind=youtube] .cp-content>div>div>img{border-radius:0!important}
+
+/* In a two-column hero, align only these media groups with the full offer column.
+   Navigation stays outside the centered content + attribution measurement. */
+#hero[data-media-alignment=columns] #hero-media:is([data-kind=tweet],[data-kind=discord],[data-kind=youtube],[data-kind=club],[data-kind=blog]){align-self:center}
+#hero[data-media-alignment=columns] #hero-media:is([data-kind=tweet],[data-kind=discord],[data-kind=youtube],[data-kind=club],[data-kind=blog]) .cp-controls{position:absolute;inset:auto 0 calc(100% + 8px);margin:0}
+#hero[data-media-alignment=columns] #hero-media:is([data-kind=tweet],[data-kind=discord],[data-kind=youtube],[data-kind=club]) :is(.cp-stage,.cp-caption){margin-inline:auto}
+#hero[data-media-alignment=columns] #hero-media[data-kind=blog] .bc-newspaper{display:flex;flex-direction:column;min-height:var(--hero-reference-height,auto);padding:24px}
+#hero[data-media-alignment=columns] #hero-media[data-kind=blog] .bc-source{margin-top:auto;padding-top:24px}
+#hero[data-media-alignment=columns] #hero-media[data-kind=blog] .cp-caption{position:absolute;top:100%;left:0;right:0}
+
+/* Same refinement in the selected comparison example; other options are unchanged. */
+.mb-v17 .mbb-inset{align-self:stretch;justify-content:space-between;gap:8px;width:100%;padding:0;margin:0 0 8px;border:0;border-radius:0;background:transparent}
+.mb-v17 .mbb-turns{gap:0}
+.mb-v17 .mb-button{width:44px;height:44px;border-radius:8px}
+.mb-v17 .mb-auto{min-height:44px;min-width:132px;padding:0 6px;font-weight:500;border-radius:8px}
+.mb-v17 .mb-count{width:40px;gap:5px}
+.mb-v17 :is(.mb-button,.mb-auto){transition:background-color 140ms ease,color 140ms ease,transform 140ms ease}
+.mb-v17 :is(.mb-button,.mb-auto):hover{background:color-mix(in srgb,currentColor 7%,transparent)}
+.mb-v17 :is(.mb-button,.mb-auto):active{transform:scale(.95);background:color-mix(in srgb,currentColor 12%,transparent)}
+.mb-v17 .mb-art[data-kind=tiktok]>figure>div,.mb-v17 .mb-art[data-kind=club]>figure>div{border-radius:22px;overflow:hidden}
+.mb-v17 .mb-art[data-kind=tiktok]>figure>div>img,.mb-v17 .mb-art[data-kind=club]>figure>div>img{border-radius:22px!important}
+.mb-v17 .mb-art[data-kind=youtube]>div{border-radius:22px!important}
+.mb-v17 .mb-art[data-kind=youtube]>div>div>img{border-radius:0!important}
+@media(max-width:640px){
+ #hero #hero-media.cp-player{margin-top:0}
+ .cp-player:is([data-kind=tiktok],[data-kind=club]) .cp-content>figure>div,.cp-player:is([data-kind=tiktok],[data-kind=club]) .cp-content>figure>div>img,.cp-player[data-kind=youtube] .cp-content>div{border-radius:18px!important}
+}
+@container media-block (max-width:370px){
+ .mb-v17 .mb-art:is([data-kind=tiktok],[data-kind=club])>figure>div,.mb-v17 .mb-art:is([data-kind=tiktok],[data-kind=club])>figure>div>img,.mb-v17 .mb-art[data-kind=youtube]>div{border-radius:18px!important}
+}
+@container media-block (max-width:315px){.mb-v17 .mbb-inset{gap:8px;padding:0}.mb-v17 .mbb-inset .mb-auto{font-size:13px;gap:7px;padding-inline:6px}}
+@media(prefers-reduced-motion:reduce){.cp-controls button,.mb-v17 :is(.mb-button,.mb-auto){transition:none}.cp-controls button:active,.mb-v17 :is(.mb-button,.mb-auto):active{transform:none}}
+
+/* One clipping boundary per image; transitions must not cut its rounded edge. */
+#hero,#hero-carousel{overflow-anchor:none}
+#hero #hero-media:is([data-kind=tiktok],[data-kind=club]) .cp-content>figure{background:transparent;border-radius:0}
+#hero #hero-media:is([data-kind=tiktok],[data-kind=club]) .cp-content>figure>div{overflow:clip}
+#hero #hero-media:is([data-kind=tiktok],[data-kind=club]) .cp-content>figure>div>img{border-radius:0 !important}
+/* Post actions retain clear weight at the actual displayed size. */
+#hero #hero-media[data-kind=tweet] .post-actions svg{display:block;flex:none;width:22px;height:22px;stroke:#555;stroke-width:2.8}
+#hero-media .hm-yt-icons svg{width:max(18px,4.4cqw);height:max(18px,4.4cqw);stroke-width:2.5}

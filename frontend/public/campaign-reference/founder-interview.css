@@ -1,0 +1,85 @@
+/* A separate portrait beside the player and transcript on the section surface. */
+#maker.founder-interview{background:var(--brand-section,#f5f2fa);color:#242128;text-align:left}
+#maker .founder-interview-column{box-sizing:border-box;width:calc(100% - 40px);max-width:1040px;margin:0 auto;padding:120px 0 128px}
+#campaign-page #maker #founder-heading{margin:0;font-size:clamp(38px,4.8vw,64px);font-weight:500;line-height:1.1;letter-spacing:-.035em;color:#242128}
+#maker .founder-interview-heading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:16px 32px;margin-bottom:56px}
+#maker .founder-interview-intro{flex:none;margin:0 0 0 auto;text-align:right;color:#716c77;font-size:21px;line-height:1.5}
+#maker .founder-interview-body{container-type:inline-size;display:grid;grid-template-columns:30% minmax(0,1fr);column-gap:32px;width:100%}
+#maker .founder-player{box-sizing:border-box;min-width:0;width:100%;overflow:visible;border:0;border-radius:0;background:transparent;box-shadow:none}
+#maker .founder-portrait{display:block;align-self:start;box-sizing:border-box;width:100%;height:auto;aspect-ratio:1;object-fit:cover;object-position:center;border-radius:24px}
+#maker .founder-content{min-width:0;padding:0}
+#maker .founder-audio-top{box-sizing:border-box;display:flex;flex-direction:column;height:calc(30cqw - 57px);min-height:160px;padding-top:28px}
+#maker .founder-player-header{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;row-gap:3px;align-items:baseline;flex:none}
+#maker .founder-player-header p{margin:0}
+#maker .founder-name{grid-column:1;grid-row:1;font-size:22px;font-weight:500;line-height:1.4;color:#242128}
+#maker .founder-topic{grid-column:2;grid-row:1;text-align:right;font-size:17px;font-weight:700;line-height:1.4;color:#242128}
+#maker .founder-playback{display:grid;grid-template-columns:60px minmax(0,1fr);grid-template-rows:68px auto;column-gap:20px;row-gap:6px;align-content:center;align-items:center;flex:1;min-width:0}
+#campaign-page #maker .founder-play{box-sizing:border-box;grid-column:1;grid-row:1;display:grid;place-items:center;width:60px;height:60px;min-width:60px;margin:0;padding:0;border:1px solid transparent;border-radius:50%;background:#29252e;color:#fff;cursor:pointer;touch-action:manipulation}
+#campaign-page #maker .founder-play:disabled{border-color:#ded8e5;background:#f1edf5;color:#7c7388;cursor:not-allowed}
+#maker .founder-play:focus-visible{outline:2px solid var(--brand-focus,#9147ff);outline-offset:4px}
+#maker .founder-icon-play{display:block;margin-left:0}
+#maker .founder-icon-pause{display:none}
+#maker .founder-player[data-playing=true] .founder-icon-pause{display:block}
+#maker .founder-player[data-playing=true] .founder-icon-play{display:none}
+#maker .founder-waveform{display:flex;align-items:center;gap:4px;grid-column:2;grid-row:1;width:100%;min-width:0;height:68px;overflow:hidden;color:#b3adba}
+#maker .founder-wave-bar{display:block;flex:1 1 0;min-width:0;height:var(--bar-height);min-height:4px;border-radius:999px;background:currentColor;transform-origin:50% 50%}
+#maker .founder-player[data-ready=true] .founder-waveform{color:#6c6475}
+#maker .founder-player[data-ready=true] .founder-wave-bar{animation:founder-wave-pulse 800ms ease-in-out infinite alternate;animation-delay:calc(var(--bar-index) * -47ms);animation-play-state:paused}
+#maker .founder-player[data-ready=true][data-playing=true] .founder-wave-bar{animation-play-state:running}
+#maker .founder-playback-caption{display:flex;align-items:baseline;justify-content:space-between;gap:12px;grid-column:2;grid-row:2;color:#78717f;font-size:12px;line-height:1.5}
+#maker .founder-duration{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}
+#maker .founder-transcript{margin:0;border-top:1px solid #e1dde5;color:#514b59}
+#maker .founder-transcript summary{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;margin:0;padding:10px 0;font-size:16px;font-weight:500;line-height:1.5;cursor:pointer}
+#maker .founder-transcript summary svg{flex:none;color:#837b8c}
+#maker .founder-transcript-body{padding:6px 0 22px;color:#716c77;font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+#maker .founder-transcript-body p{margin:0}
+#maker .founder-transcript-body p+p{margin-top:12px}
+@keyframes founder-wave-pulse{from{transform:scaleY(.52)}to{transform:scaleY(1)}}
+@media(max-width:500px){#maker .founder-waveform{gap:3px}#maker .founder-wave-bar:nth-child(4n){display:none}}
+@media(max-width:700px){
+ #maker .founder-interview-column{padding:76px 0 80px}
+ #maker .founder-interview-heading{flex-wrap:wrap;margin-bottom:40px;gap:14px}
+ #maker .founder-interview-intro{flex:0 1 auto;margin:0 0 0 auto;font-size:16px}
+ #maker .founder-interview-body{grid-template-columns:112px minmax(0,1fr);column-gap:18px}
+ #maker .founder-player{display:contents}
+ #maker .founder-portrait{grid-column:1;grid-row:1;width:112px;height:112px}
+ #maker .founder-content,#maker .founder-audio-top{display:contents}
+ #maker .founder-player-header{box-sizing:border-box;grid-column:2;grid-row:1;display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:17px 0}
+ #maker .founder-name{order:1;font-size:18px}
+ #maker .founder-role{order:2;font-size:12px}
+ #maker .founder-topic{order:3;margin-top:10px !important;font-size:13px}
+ #maker .founder-topic-state{order:4;font-size:10px}
+ #maker .founder-playback{grid-column:1/-1;grid-row:2;box-sizing:border-box;min-height:108px;margin:0;padding:15px 0;column-gap:16px}
+ #maker .founder-transcript{grid-column:1/-1;grid-row:3;margin:0}
+}
+@media(prefers-reduced-motion:reduce){#maker .founder-wave-bar{animation:none !important}}
+@media(forced-colors:active){#campaign-page #maker .founder-play:disabled{color:GrayText}#maker .founder-waveform{color:GrayText}}
+
+/* ---- Working player (sample until a recording is added) ---- */
+#maker .founder-player-live .founder-wave-bar{animation:none !important;will-change:transform}
+#maker .founder-player-live .founder-waveform{position:relative;overflow:visible;cursor:pointer;touch-action:none;border-radius:8px;outline:none}
+#maker .founder-player-live .founder-waveform:focus-visible{outline:2px solid var(--brand-focus,#9147ff);outline-offset:6px}
+#campaign-page #maker .founder-player.founder-player-live[data-ready] .founder-playback .founder-waveform{color:var(--brand-track,#dcd8e0) !important}
+#maker .founder-wave-fill{box-sizing:content-box;position:absolute;top:-28px;bottom:-28px;left:0;right:0;padding-block:28px;display:flex;align-items:center;gap:inherit;pointer-events:none;color:var(--brand-solid,#9147ff)}
+#maker .founder-wave-fill-bar{display:block;flex:1 1 0;min-width:0;height:var(--bar-height);min-height:4px;border-radius:999px;background:currentColor;transform-origin:50% 50%;will-change:transform}
+#maker .founder-wave-head{position:absolute;left:-1px;top:6px;bottom:6px;width:2px;border-radius:2px;background:var(--brand-ink,#242128);opacity:0;pointer-events:none;transition:opacity 260ms ease}
+#maker .founder-player-live[data-started=true] .founder-wave-head{opacity:.5}
+#maker .founder-player-live[data-scrubbing=true] .founder-wave-head{opacity:1}
+#maker .founder-player-live .founder-playback-caption{align-items:center;min-height:24px}
+#maker .founder-live-line{display:none;flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px;line-height:1.5;color:var(--brand-body,#514b59)}
+#maker .founder-live-line.is-new{animation:founder-line-in 420ms cubic-bezier(.16,1,.3,1) both}
+#maker .founder-player-live[data-started=true] .founder-live-line{display:block}
+#maker .founder-player-live[data-started=true] .founder-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#maker .founder-player-live .founder-duration{font-size:13px}
+@keyframes founder-line-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#maker .founder-lines-note{margin:0 0 8px !important;font-size:12px;color:var(--brand-muted,#8a8390)}
+#maker .founder-lines{margin:0;padding:0;list-style:none;display:grid;gap:2px}
+#campaign-page #maker .founder-line{box-sizing:border-box;display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:baseline;width:100%;margin:0;padding:8px 12px;border:0;border-radius:12px;background:transparent;font:inherit;font-size:15px;line-height:1.5;text-align:left;color:var(--brand-body,#514b59);cursor:pointer;transition:background-color 200ms ease,color 200ms ease}
+#campaign-page #maker .founder-line:hover{background:var(--brand-raised,#f4f1f7)}
+#campaign-page #maker .founder-line:focus-visible{outline:2px solid var(--brand-focus,#9147ff);outline-offset:1px}
+#maker .founder-line-time{font-size:13px;font-variant-numeric:tabular-nums;color:var(--brand-muted,#8a8390);transition:color 200ms ease}
+#campaign-page #maker .founder-line.is-past{color:var(--brand-muted,#8a8390)}
+#campaign-page #maker .founder-line[aria-current=true]{background:var(--brand-tint,#f1e9ff);color:var(--brand-ink,#242128)}
+#maker .founder-line[aria-current=true] .founder-line-time{color:var(--brand-on-tint,var(--brand-solid,#9147ff));font-weight:500}
+@media(max-width:500px){#maker .founder-wave-fill{gap:3px}#maker .founder-wave-fill-bar:nth-child(4n){display:none}#maker .founder-live-line{font-size:14px}}
+@media(prefers-reduced-motion:reduce){#maker .founder-live-line.is-new{animation:none}}

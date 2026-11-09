@@ -21,7 +21,7 @@ import { RequireRole, RedirectIfAuthenticated } from './lib/routeGuards.js';
 import { roleHome } from './lib/session.js';
 import { CampaignBuild } from './surfaces/founder/CampaignBuild.js';
 import { CampaignPreview } from './surfaces/founder/CampaignPreview.js';
-import { FounderDashboard } from './surfaces/founder/FounderDashboard.js';
+import { FounderHome } from './surfaces/founder/FounderHome.js';
 import { BackersPage } from './surfaces/founder/BackersPage.js';
 import { SettingsPage } from './surfaces/founder/SettingsPage.js';
 import { FounderCampaigns } from './surfaces/founder/FounderCampaigns.js';
@@ -80,6 +80,8 @@ import { ApplicationReviewStep } from './surfaces/founder-flow/ApplicationReview
 import { ThresholdStep } from './surfaces/founder-flow/ThresholdStep.js';
 import { FaqsStep } from './surfaces/founder-flow/FaqsStep.js';
 import { CommunityStep } from './surfaces/founder-flow/CommunityStep.js';
+import { CampaignRevealStep } from './surfaces/founder-flow/CampaignRevealStep.js';
+import { CampaignReadyStep } from './surfaces/founder-flow/CampaignReadyStep.js';
 import { CreatorMatchesStep } from './surfaces/founder-flow/CreatorMatchesStep.js';
 import { RewardsStep } from './surfaces/founder-flow/RewardsStep.js';
 import { AffiliatesParadeStep } from './surfaces/founder-flow/AffiliatesParadeStep.js';
@@ -869,6 +871,14 @@ const rootChildren: RouteObject[] = [
     element: <CommunityStep />,
   },
   {
+    path: 'campaigns/:campaignId/setup/campaign-reveal',
+    element: <CampaignRevealStep />,
+  },
+  {
+    path: 'campaigns/:campaignId/setup/campaign-ready',
+    element: <CampaignReadyStep />,
+  },
+  {
     path: 'campaigns/:campaignId/setup/payouts',
     element: <RetiredFounderSetupRedirect />,
   },
@@ -877,7 +887,7 @@ const rootChildren: RouteObject[] = [
     element: <RetiredFounderSetupRedirect />,
   },
   {
-    // The supplied affiliate parade follows Community at this existing URL.
+    // The affiliate parade follows the first campaign preview at this existing URL.
     path: 'campaigns/:campaignId/setup/live',
     element: <AffiliatesParadeStep />,
   },
@@ -968,7 +978,7 @@ const rootChildren: RouteObject[] = [
       redirect into them.
     */
     path: 'campaigns/:campaignId/home',
-    element: <FounderDashboard />,
+    element: <FounderHome />,
   },
   {
     /*

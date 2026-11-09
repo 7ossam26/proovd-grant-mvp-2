@@ -49,6 +49,7 @@ import { HelpDrawer } from './HelpDrawer.js';
 import { SupportBookshelf } from './SupportBookshelf.js';
 import './flow-back.css';
 import { SetupChangeRequests } from '../founder/SetupChangeRequests.js';
+import { PITCH_DEMO } from './referenceWalkthrough.js';
 
 export { HelpDrawer } from './HelpDrawer.js';
 
@@ -199,7 +200,9 @@ export function FlowPage({ pageId, param, meta, badge, children }: FlowPageProps
 
   const pageIndex = FOUNDER_FLOW_PAGES.findIndex((page) => page.id === pageId);
   const hasBackNavigation = pageIndex >= FOUNDER_FLOW_PAGES.findIndex((page) => page.id === 'positioning') && pageId !== 'password';
-  const fallbackBack = ['application-review', 'live'].includes(pageId) ? FOUNDER_FLOW_PAGES[pageIndex - 1] : undefined;
+  const fallbackBack = pageId === 'live' && !PITCH_DEMO
+    ? FOUNDER_FLOW_PAGES.find(page => page.id === 'community')
+    : ['application-review', 'live'].includes(pageId) ? FOUNDER_FLOW_PAGES[pageIndex - 1] : undefined;
 
   return (
     <FlowNavContext.Provider value={{ leave, leaveToPage, swapToPage, param }}>

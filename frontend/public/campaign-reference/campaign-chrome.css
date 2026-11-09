@@ -1,0 +1,27 @@
+/* Native scrolling with a slim scrollbar that appears during activity. */
+html{overflow-x:clip;scrollbar-width:none;scroll-padding-block:20px}
+body{overflow-x:clip;max-width:100%;scrollbar-width:none}
+html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0}
+#campaign-page{max-width:100%}
+.cp-perks-button,.cp-scroll-rail{box-sizing:border-box;font-family:'DM Sans',Arial,sans-serif}
+.cp-perks-button{position:fixed;right:calc(36px + env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + var(--cp-button-lift,0px));z-index:1000;display:inline-flex;align-items:center;justify-content:center;gap:10px;width:max-content;max-width:calc(100vw - 72px);min-height:58px;margin:0;padding:15px 24px;border:1px solid #202020;border-bottom:0;border-radius:12px 12px 0 0;background:#fafafa;color:#090909;font-size:19px;font-weight:400;line-height:24px;white-space:nowrap;box-shadow:none;cursor:pointer;touch-action:manipulation;opacity:1;transform:translateY(0);visibility:visible;transition:transform 240ms cubic-bezier(.22,1,.36,1),opacity 180ms ease,background-color 160ms ease,visibility 0s}
+.cp-perks-button-label{white-space:nowrap}
+.cp-perks-button-arrow{display:block;flex:none;width:20px;height:20px}
+.cp-perks-button:hover{background:#f5f5f5;border-color:#202020}
+.cp-perks-button:focus-visible{outline:2px solid #222;outline-offset:3px}
+.cp-perks-button[data-hero-visible=false]{opacity:0;transform:translateY(calc(100% + 12px));visibility:hidden;pointer-events:none;transition:transform 220ms cubic-bezier(.4,0,1,1),opacity 160ms ease,visibility 0s 220ms}
+.cp-scroll-rail{position:fixed;z-index:1001;top:calc(16px + env(safe-area-inset-top,0px));right:calc(2px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:24px;pointer-events:none;user-select:none;opacity:0;transition:opacity 180ms ease}
+.cp-scroll-rail[data-scrolling=true],.cp-scroll-rail[data-dragging=true],.cp-scroll-rail:not([data-pointer-focus=true]):has(.cp-scroll-thumb:focus-visible){opacity:1}
+.cp-scroll-rail[hidden]{display:none}
+.cp-scroll-rail::before{content:"";position:absolute;top:0;bottom:0;left:11px;width:2px;border-radius:99px;background:rgba(110,110,110,.12)}
+.cp-scroll-thumb{position:absolute;top:0;left:0;width:24px;min-height:44px;border-radius:99px;pointer-events:none;touch-action:none;cursor:grab;outline:none}
+.cp-scroll-rail[data-scrolling=true] .cp-scroll-thumb,.cp-scroll-rail[data-dragging=true] .cp-scroll-thumb,.cp-scroll-rail:not([data-pointer-focus=true]) .cp-scroll-thumb:focus-visible{pointer-events:auto}
+.cp-scroll-thumb::before{content:"";position:absolute;inset:0 10px;border-radius:99px;background:#8a8a8a;transition:background-color 160ms ease}
+.cp-scroll-thumb:hover::before,.cp-scroll-thumb:focus-visible::before{background:#444}
+.cp-scroll-thumb:focus-visible{outline:2px solid #333;outline-offset:-4px}
+.cp-scroll-rail[data-dragging=true] .cp-scroll-thumb{cursor:grabbing}
+.cp-scroll-rail[data-dragging=true] .cp-scroll-thumb::before{background:#444}
+
+@media(max-width:600px){.cp-perks-button{right:calc(32px + env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + var(--cp-button-lift,0px));padding-inline:16px}}
+@media(forced-colors:active){.cp-scroll-thumb::before{background:ButtonText}.cp-scroll-rail::before{background:GrayText}.cp-perks-button{border-color:ButtonText}}
+@media(prefers-reduced-motion:reduce){.cp-perks-button,.cp-perks-button[data-hero-visible=false],.cp-scroll-thumb::before,.cp-scroll-rail{transition:none}}

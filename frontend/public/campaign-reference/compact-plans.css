@@ -1,0 +1,88 @@
+/* Pricing presentation only. The existing preorder and access behavior is unchanged. */
+#campaign-page #rewards.compact-plans {
+  --plan-unit:clamp(1px,.084vw,1.125px);
+  --plan-ink:#18171b;
+  --plan-secondary:#65616c;
+  --plan-purple:var(--brand-solid,#9147ff);
+  --plan-border:color-mix(in srgb,var(--plan-purple) 13%,#e9e7ec);
+  color:var(--plan-ink);
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  min-height:100svh;
+  scroll-margin-top:0;
+}
+#rewards.compact-plans .plans-inner { box-sizing:border-box; width:calc(100% - 48px); max-width:1440px; margin-inline:auto; padding:24px 0; }
+#campaign-page #rewards.compact-plans .plans-heading { text-align:center; }
+#campaign-page #rewards.compact-plans .plans-heading h2 { margin:0; color:var(--plan-ink); font-size:clamp(40px,4.5vw,62px); font-weight:500; line-height:1.08; letter-spacing:-.04em; }
+#rewards.compact-plans .plans-heading > p { margin:10px auto 0; max-width:700px; font-size:18px; line-height:1.5; color:var(--plan-secondary); }
+#rewards.compact-plans .plans-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); min-height:clamp(586px,calc(100svh - 194px),656px); gap:28px; margin-top:20px; }
+#campaign-page #rewards.compact-plans .plan-card { box-sizing:border-box; display:grid; grid-template-rows:auto auto 1fr auto auto auto; min-width:0; padding:calc(26 * var(--plan-unit)) calc(24 * var(--plan-unit)); border:1px solid var(--plan-border) !important; border-radius:24px; background:#fff; color:var(--plan-ink); box-shadow:none; }
+#campaign-page #rewards.compact-plans .plan-card:nth-child(2) { border-color:color-mix(in srgb,var(--plan-purple) 32%,#e9e7ec) !important; }
+#campaign-page #rewards.compact-plans .plan-card::before { content:none; }
+#campaign-page #rewards.compact-plans .plan-card h3 { margin:0; color:var(--plan-ink); font-size:calc(24 * var(--plan-unit)); font-weight:500; line-height:1.25; letter-spacing:-.025em; }
+#rewards.compact-plans .plan-price { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; margin:calc(8 * var(--plan-unit)) 0 calc(18 * var(--plan-unit)); }
+#rewards.compact-plans .plan-full-price { font-size:calc(54 * var(--plan-unit)); line-height:1; font-weight:500; letter-spacing:-.04em; color:var(--plan-ink); }
+#rewards.compact-plans .plan-price-label { font-size:calc(13 * var(--plan-unit)); line-height:1.5; color:var(--plan-secondary); }
+#rewards.compact-plans .plan-benefits { box-sizing:border-box; padding:calc(18 * var(--plan-unit)) calc(16 * var(--plan-unit)); border-radius:16px; background:transparent; }
+#rewards.compact-plans .plan-includes { margin:0 0 calc(12 * var(--plan-unit)); color:var(--plan-secondary); font-size:calc(14 * var(--plan-unit)); line-height:1.45; }
+#rewards.compact-plans .plan-benefits ul { display:grid; gap:calc(12 * var(--plan-unit)); margin:0; padding:0; list-style:none; color:var(--plan-ink); font-size:calc(16 * var(--plan-unit)); line-height:1.45; }
+#campaign-page #rewards.compact-plans .plan-benefits li { display:grid; grid-template-columns:calc(20 * var(--plan-unit)) minmax(0,1fr); column-gap:calc(8 * var(--plan-unit)); align-items:start; }
+#campaign-page #rewards.compact-plans .plan-benefit-check { display:block; width:calc(20 * var(--plan-unit)); height:calc(20 * var(--plan-unit)); margin-top:calc(1.6 * var(--plan-unit)); color:var(--brand-accent,#7135cb); }
+#rewards.compact-plans .plan-description { min-height:2.9em; margin:calc(18 * var(--plan-unit)) 0 0; color:var(--plan-secondary); font-size:calc(15.5 * var(--plan-unit)); line-height:1.45; }
+#campaign-page #rewards.compact-plans .plan-preorder { box-sizing:border-box; display:flex; align-items:center; justify-content:center; width:100%; min-height:calc(56 * var(--plan-unit)); margin-top:calc(28 * var(--plan-unit)); padding:calc(12 * var(--plan-unit)) calc(22 * var(--plan-unit)); border:1px solid transparent; border-radius:6px; font-family:inherit; font-size:calc(18 * var(--plan-unit)); font-weight:500; line-height:1.4; cursor:pointer; box-shadow:none; }
+#campaign-page #rewards.compact-plans .plan-preorder:not(.campaign-primary),
+#campaign-page #rewards.compact-plans .plan-preorder:not(.campaign-primary):hover { background:#18171b !important; color:#fff !important; border-color:#18171b !important; }
+#campaign-page #rewards.compact-plans .plan-preorder.campaign-primary { background:#18171b !important; color:#fff !important; border-color:#18171b !important; }
+#campaign-page #rewards.compact-plans .plan-preorder:focus-visible { outline:2px solid var(--brand-focus,#7135cb); outline-offset:4px; }
+#rewards.compact-plans .plan-payment-note { margin-top:calc(10 * var(--plan-unit)); text-align:center; color:var(--plan-secondary); }
+#rewards.compact-plans .plan-payment-note p { margin:0; font-size:calc(13 * var(--plan-unit)); line-height:1.45; }
+#rewards.compact-plans .plan-payment-note p + p { margin-top:calc(4 * var(--plan-unit)); font-size:calc(14 * var(--plan-unit)); line-height:1.45; }
+/* One quiet line under the button: what the plan costs once the campaign ends. */
+#rewards.compact-plans .plan-later-price { margin-top:calc(14 * var(--plan-unit)); font-size:calc(14 * var(--plan-unit)); line-height:1.45; }
+#rewards.compact-plans .plan-later-price span { font-weight:500; color:var(--plan-ink, var(--brand-ink, #19181b)); }
+#rewards.compact-plans .plans-progress { display:flex; justify-content:center; flex-wrap:wrap; column-gap:24px; row-gap:6px; margin:16px 0 0; color:var(--plan-secondary); font-size:15px; line-height:1.5; text-align:center; }
+@supports(grid-template-rows:subgrid) {
+  #rewards.compact-plans .plans-grid { row-gap:0; }
+  #campaign-page #rewards.compact-plans .plan-card { grid-template-rows:subgrid; grid-row:span 6; row-gap:0; }
+  #rewards.compact-plans .plan-description { min-height:0; }
+}
+@media(max-width:1099px) {
+  #campaign-page #rewards.compact-plans { --plan-unit:1.06px; display:block; min-height:0; }
+  #rewards.compact-plans .plans-inner { width:calc(100% - 40px); padding-block:64px; }
+  #rewards.compact-plans .plans-grid { grid-template-columns:minmax(0,1fr); min-height:0; gap:24px; max-width:500px; margin-inline:auto; margin-top:32px; }
+  #campaign-page #rewards.compact-plans .plan-card { grid-template-rows:auto auto auto auto auto auto; grid-row:auto; min-height:0; }
+  #rewards.compact-plans .plan-description { min-height:0; }
+}
+@media(min-width:1100px) and (max-height:720px) {
+  #campaign-page #rewards.compact-plans { min-height:0; }
+  #rewards.compact-plans .plans-inner { padding-block:32px; }
+  #campaign-page #rewards.compact-plans .plan-card { min-height:0; }
+  #rewards.compact-plans .plans-grid { min-height:0; }
+}
+@media(min-width:1100px) and (min-height:721px) and (max-height:780px) {
+  #rewards.compact-plans .plans-inner { padding-block:16px; }
+  #rewards.compact-plans .plans-heading > p { margin-top:8px; }
+  #rewards.compact-plans .plans-grid { min-height:0; margin-top:16px; }
+  #campaign-page #rewards.compact-plans .plan-card { padding-block:calc(24 * var(--plan-unit)); }
+  #rewards.compact-plans .plan-benefits { padding-block:calc(16 * var(--plan-unit)); }
+  #campaign-page #rewards.compact-plans .plan-preorder { margin-top:calc(20 * var(--plan-unit)); }
+  #rewards.compact-plans .plans-progress { margin-top:12px; }
+}
+
+/* More breathing room around the existing cards, with full-row progress. */
+#rewards.compact-plans .plans-inner{padding-block:64px}
+#rewards.compact-plans .plans-heading>p{margin-top:22px}
+#rewards.compact-plans .plans-grid{margin-top:64px}
+#rewards.compact-plans .plans-progress{display:block;width:100%;margin:36px 0 0;text-align:left}
+#rewards .plans-progress .funding-original-row{font-size:20px}
+#rewards .plans-progress .funding-original-count strong{font-size:30px}
+#rewards .plans-progress .funding-original-track{height:10px;margin-top:16px;background:#d9d9d9;border-radius:99px}
+#rewards .plans-progress .funding-original-track>span{background:#000}
+@media(max-width:1099px){#rewards.compact-plans .plans-progress{max-width:500px;margin-inline:auto}}
+@media(max-width:600px){#rewards .plans-progress .funding-original-row{font-size:16px}#rewards .plans-progress .funding-original-count strong{font-size:24px}#rewards .plans-progress .funding-original-deadline{font-size:16px}}
+
+/* The Creator plan is distinguished by its outline alone. */
+#campaign-page #rewards.compact-plans .plan-card:nth-child(2){background:#fff;border:2px solid var(--plan-purple) !important}
+#campaign-page #rewards.compact-plans .plan-card:nth-child(2):hover{border-color:var(--plan-purple) !important}
+@media(max-width:600px){#rewards.compact-plans .plans-grid{margin-top:48px}}

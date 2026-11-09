@@ -1,0 +1,298 @@
+/* Founder interview player.
+   With a recording attached, everything follows the <audio> element. Until
+   then it runs a silent three-minute sample on its own clock, so the play
+   button, waveform, live caption, seeking and transcript all work, and the
+   real file drops in without any other change. */
+(() => {
+  'use strict';
+
+  /* Placeholder transcript: topic outlines, not quotes. Swap in the real
+     transcript (start time in seconds + line) when the recording exists. */
+  const SAMPLE_LENGTH = 180;
+  const SAMPLE_TRANSCRIPT = [
+    [0, 'Intro: who FrOzair is and what he streams'],
+    [18, 'The problem: great moments buried in hours of stream'],
+    [41, 'Why desktop clip tools never fit a phone-first workflow'],
+    [62, 'The first version: review clips, keep or archive'],
+    [84, 'Getting the vertical crop right for face-cam and gameplay'],
+    [107, 'Captions you can fix before you post'],
+    [128, 'Why Clipzy is launching as a campaign'],
+    [151, 'What backers get, and how their ideas shape the roadmap'],
+    [170, 'Thanks, and what comes next']
+  ];
+
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const stamp = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+  class ClipzyFounderInterview {
+    constructor(section) {
+      this.section = section;
+      this.player = section.querySelector('.founder-player');
+      this.audio = section.querySelector('.founder-audio');
+      this.button = section.querySelector('.founder-play');
+      this.status = section.querySelector('#founder-audio-status');
+      this.duration = section.querySelector('.founder-duration');
+      this.wave = section.querySelector('.founder-waveform');
+      this.transcript = section.querySelector('.founder-transcript-body');
+      this.bars = [...this.wave.querySelectorAll('.founder-wave-bar')];
+      this.cleanups = [];
+      this.lines = SAMPLE_TRANSCRIPT.map(([t, text]) => ({ t, text }));
+      this.t = 0;              // sample clock, seconds
+      this.on = false;         // is it playing
+      this.level = 0;          // eased 0..1 "voice" energy that drives the bars
+      this.current = -1;
+      this.raf = 0;
+      this.last = 0;
+
+      this.build();
+      this.listen(this.button, 'click', () => this.toggle());
+      this.listen(this.audio, 'loadedmetadata', () => this.refresh());
+      this.listen(this.audio, 'durationchange', () => this.refresh());
+      this.listen(this.audio, 'playing', () => this.setPlaying(true));
+      this.listen(this.audio, 'pause', () => { if (this.real()) this.setPlaying(false); });
+      this.listen(this.audio, 'ended', () => this.ended());
+      this.listen(this.audio, 'waiting', () => { if (this.real()) this.say('Loading recording…'); });
+      this.listen(this.audio, 'error', () => this.refresh());
+      this.listen(this.audio, 'emptied', () => this.refresh());
+      this.refresh();
+    }
+
+    listen(node, event, handler, opts) {
+      node.addEventListener(event, handler, opts);
+      this.cleanups.push(() => node.removeEventListener(event, handler, opts));
+    }
+
+    /* ---------------------------------------------------------- source */
+    real() {
+      const hasSrc = !!(this.audio.getAttribute('src')?.trim() || this.audio.querySelector('source[src]'));
+      return hasSrc && !this.audio.error;
+    }
+    length() {
+      const d = this.audio.duration;
+      return this.real() && Number.isFinite(d) && d > 0 ? d : SAMPLE_LENGTH;
+    }
+    time() { return this.real() ? this.audio.currentTime || 0 : this.t; }
+
+    refresh() {
+      const real = this.real();
+      this.player.dataset.ready = 'true';
+      this.player.dataset.sample = String(!real);
+      this.button.disabled = false;
+      this.duration.hidden = false;
+      if (!this.on) this.say(real ? 'Ready to play' : 'Sample preview · no audio yet');
+      this.paint(true);
+    }
+
+    /* ---------------------------------------------------------- markup */
+    build() {
+      this.player.classList.add('founder-player-live');
+      // Played-portion layer: an identical set of bars, clipped to progress.
+      this.fill = document.createElement('div');
+      this.fill.className = 'founder-wave-fill';
+      this.fill.setAttribute('aria-hidden', 'true');
+      this.fillBars = this.bars.map(bar => {
+        const s = document.createElement('span');
+        s.className = 'founder-wave-fill-bar';
+        s.style.setProperty('--bar-height', bar.style.getPropertyValue('--bar-height'));
+        this.fill.appendChild(s);
+        return s;
+      });
+      this.head = document.createElement('span');
+      this.head.className = 'founder-wave-head';
+      this.head.setAttribute('aria-hidden', 'true');
+      this.wave.append(this.fill, this.head);
+
+      // The waveform doubles as the seek bar.
+      this.wave.removeAttribute('aria-hidden');
+      this.wave.setAttribute('role', 'slider');
+      this.wave.setAttribute('tabindex', '0');
+      this.wave.setAttribute('aria-label', 'Seek interview');
+      this.wave.setAttribute('aria-valuemin', '0');
+      this.listen(this.wave, 'pointerdown', e => this.scrubStart(e));
+      this.listen(this.wave, 'keydown', e => this.key(e));
+
+      // Live caption sits beside the time readout.
+      this.caption = document.createElement('span');
+      this.caption.className = 'founder-live-line';
+      this.caption.setAttribute('aria-hidden', 'true');
+      this.status.classList.add('founder-status');
+      this.status.parentNode.insertBefore(this.caption, this.status);
+
+      // Transcript: every line is a jump point; the spoken one is marked.
+      this.transcript.querySelectorAll(':scope > p').forEach(p => { p.hidden = true; });
+      const note = document.createElement('p');
+      note.className = 'founder-lines-note';
+      note.textContent = 'Sample outline. The full transcript arrives with the recording.';
+      const list = document.createElement('ol');
+      list.className = 'founder-lines';
+      this.lineEls = this.lines.map((line, i) => {
+        const li = document.createElement('li');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'founder-line';
+        b.innerHTML = '<span class="founder-line-time"></span><span class="founder-line-text"></span>';
+        b.firstChild.textContent = stamp(line.t);
+        b.lastChild.textContent = line.text;
+        b.setAttribute('aria-label', 'Play from ' + stamp(line.t) + ': ' + line.text);
+        this.listen(b, 'click', () => { this.seek(line.t); if (!this.on) this.toggle(); });
+        li.appendChild(b);
+        list.appendChild(li);
+        return b;
+      });
+      this.transcript.append(note, list);
+    }
+
+    /* ---------------------------------------------------------- control */
+    async toggle() {
+      if (this.on) return this.pause();
+      if (this.time() >= this.length() - .05) this.seek(0);
+      if (this.real()) {
+        try { await this.audio.play(); }
+        catch { this.setPlaying(false); this.say('The recording couldn’t be played. Try again.'); }
+      } else {
+        this.setPlaying(true);
+      }
+    }
+    pause() {
+      if (this.real()) this.audio.pause();
+      this.setPlaying(false);
+    }
+    ended() {
+      this.setPlaying(false);
+      this.say('Play interview again');
+    }
+    seek(s) {
+      s = clamp(s, 0, this.length());
+      if (this.real()) this.audio.currentTime = s; else this.t = s;
+      this.paint(true);
+    }
+    setPlaying(value) {
+      this.on = value;
+      this.player.dataset.playing = String(value);
+      this.button.setAttribute('aria-pressed', String(value));
+      this.button.setAttribute('aria-label', value ? 'Pause founder interview' : 'Play founder interview');
+      this.say(value ? (this.real() ? 'Playing' : 'Playing sample') : 'Paused');
+      this.loop();
+    }
+    say(text) { if (this.status.textContent !== text) this.status.textContent = text; }
+
+    scrubStart(e) {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      this.wave.setPointerCapture?.(e.pointerId);
+      this.player.dataset.scrubbing = 'true';
+      const to = ev => {
+        const r = this.wave.getBoundingClientRect();
+        this.seek(((ev.clientX - r.left) / r.width) * this.length());
+      };
+      to(e);
+      const move = ev => to(ev);
+      const up = () => {
+        this.wave.removeEventListener('pointermove', move);
+        this.wave.removeEventListener('pointerup', up);
+        this.wave.removeEventListener('pointercancel', up);
+        delete this.player.dataset.scrubbing;
+      };
+      this.wave.addEventListener('pointermove', move);
+      this.wave.addEventListener('pointerup', up);
+      this.wave.addEventListener('pointercancel', up);
+    }
+    key(e) {
+      const step = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 15, PageDown: -15 }[e.key];
+      if (step) { this.seek(this.time() + step); e.preventDefault(); }
+      else if (e.key === 'Home') { this.seek(0); e.preventDefault(); }
+      else if (e.key === 'End') { this.seek(this.length()); e.preventDefault(); }
+      else if (e.key === ' ' || e.key === 'Enter') { this.toggle(); e.preventDefault(); }
+    }
+
+    /* ---------------------------------------------------------- frame loop */
+    loop() {
+      if (this.raf) return;
+      this.last = performance.now();
+      const tick = now => {
+        const dt = Math.min((now - this.last) / 1000, .1);
+        this.last = now;
+        if (this.on && !this.real()) {
+          this.t += dt;
+          if (this.t >= SAMPLE_LENGTH) { this.t = SAMPLE_LENGTH; this.ended(); }
+        }
+        // Voice energy eases up while playing and settles when paused.
+        const target = this.on ? this.voice(this.time()) : 0;
+        this.level += (target - this.level) * (1 - Math.exp(-dt * (this.on ? 14 : 7)));
+        this.paint(false, now / 1000);
+        if (this.on || this.level > .004) this.raf = requestAnimationFrame(tick);
+        else { this.raf = 0; this.level = 0; this.paint(true); }
+      };
+      this.raf = requestAnimationFrame(tick);
+    }
+
+    /* A speech-like envelope: syllable flutter inside phrases, with short
+       breaths between transcript lines. */
+    voice(t) {
+      const next = this.lines.find(l => l.t > t);
+      const prev = [...this.lines].reverse().find(l => l.t <= t);
+      const sinceStart = prev ? t - prev.t : t;
+      const untilNext = next ? next.t - t : Infinity;
+      const breath = clamp(sinceStart / .35, 0, 1) * clamp(untilNext / .5, 0, 1);
+      const syll = .62 + .22 * Math.sin(t * 9.1) + .16 * Math.sin(t * 3.7 + 1.3);
+      return clamp(syll, 0, 1) * breath;
+    }
+
+    paint(force, clock = 0) {
+      const len = this.length();
+      const t = this.time();
+      const p = clamp(t / len, 0, 1);
+      this.fill.style.clipPath = 'inset(0 ' + ((1 - p) * 100).toFixed(3) + '% 0 0)';
+      this.head.style.transform = 'translateX(' + (p * this.wave.clientWidth).toFixed(2) + 'px)';
+      this.wave.setAttribute('aria-valuemax', String(Math.round(len)));
+      this.wave.setAttribute('aria-valuenow', String(Math.round(t)));
+      this.wave.setAttribute('aria-valuetext', stamp(t) + ' of ' + stamp(len));
+      const readout = stamp(t) + ' / ' + stamp(len);
+      if (this.duration.textContent !== readout) this.duration.textContent = readout;
+
+      // Bars breathe around the playhead; far bars barely move.
+      const n = this.bars.length;
+      const lvl = reduce.matches ? 0 : this.level;
+      for (let i = 0; i < n; i++) {
+        let s = 1;
+        if (lvl > 0) {
+          const near = Math.exp(-Math.pow((i / (n - 1) - p) * 5.5, 2));
+          const wob = .5 + .5 * Math.sin(clock * (6.3 + (i % 5) * 1.7) + i * 1.9);
+          s = 1 - lvl * (.08 + .14 * (1 - near)) + lvl * near * .32 * wob;
+        }
+        const v = 'scaleY(' + s.toFixed(3) + ')';
+        if (force || lvl > 0 || this.bars[i].style.transform !== v) {
+          this.bars[i].style.transform = v;
+          this.fillBars[i].style.transform = v;
+        }
+      }
+
+      // Current line: live caption + transcript highlight.
+      let idx = -1;
+      for (let i = 0; i < this.lines.length; i++) if (this.lines[i].t <= t + .001) idx = i;
+      if (idx !== this.current) {
+        this.current = idx;
+        this.lineEls.forEach((el, i) => {
+          if (i === idx) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current');
+          el.classList.toggle('is-past', i < idx);
+        });
+        const text = idx >= 0 ? this.lines[idx].text : '';
+        this.caption.classList.remove('is-new');
+        void this.caption.offsetWidth;
+        this.caption.textContent = text;
+        this.caption.classList.add('is-new');
+      }
+      this.player.dataset.started = String(t > 0 || this.on);
+    }
+
+    destroy() {
+      cancelAnimationFrame(this.raf);
+      this.raf = 0;
+      this.cleanups.forEach(cleanup => cleanup());
+      this.cleanups = [];
+      this.audio.pause();
+    }
+  }
+  window.ClipzyFounderInterview = ClipzyFounderInterview;
+})();

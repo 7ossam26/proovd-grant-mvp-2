@@ -29,6 +29,8 @@ describe('Founder Flow Stage 5', () => {
       { id: 'rewards', title: 'Your Backer rewards', path: '/campaigns/:campaignId/setup/rewards' },
       { id: 'faqs', title: 'Your FAQs', path: '/campaigns/:campaignId/setup/faqs' },
       { id: 'community', title: 'Your Backer community', path: '/campaigns/:campaignId/setup/community' },
+      { id: 'campaign-reveal', title: 'Your campaign page', path: '/campaigns/:campaignId/setup/campaign-reveal' },
+      { id: 'campaign-ready', title: 'A note from the founders', path: '/campaigns/:campaignId/setup/campaign-ready' },
       { id: 'live', title: 'Choose your affiliates', path: '/campaigns/:campaignId/setup/live' },
       { id: 'creator-matches', title: 'Your creator matches', path: '/campaigns/:campaignId/setup/creator-matches' },
       { id: 'password', title: 'Secure your account', path: '/campaigns/:campaignId/setup/password' },

@@ -1,0 +1,233 @@
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { DropdownMenu } from 'radix-ui';
+import { motionLive } from '../../components/anim.js';
+
+export interface FilterRow<T extends string> {
+  value: T;
+  label: string;
+  /** Text baseline in Figma units from the top of the menu. */
+  baseline: number;
+}
+
+type Vars = Record<string, unknown>;
+interface Killable { kill: () => void }
+interface Timeline extends Killable {
+  fromTo: (target: unknown, from: Vars, to: Vars, at?: number) => Timeline;
+  to: (target: unknown, vars: Vars, at?: number) => Timeline;
+}
+interface Gsap {
+  timeline: (vars: Vars) => Timeline;
+  fromTo: (target: unknown, from: Vars, to: Vars) => Killable;
+  set: (target: unknown, vars: Vars) => void;
+  delayedCall: (delay: number, callback: () => void) => Killable;
+}
+
+const liveGsap = () => (motionLive() ? (window as unknown as { gsap: Gsap }).gsap : null);
+
+const GROW = { duration: 0.6, ease: 'power3.out' };
+const SHRINK = { duration: 0.44, ease: 'power3.inOut' };
+/** The fill turns a beat behind the shape, so the outline leads and the colour follows. */
+const FILL_IN = { duration: 0.34, ease: 'power1.inOut' };
+const CHEVRON_TRAVEL = 0.26;
+/** The pill has no fill of its own; this is the panel showing through it. */
+const PILL_BACKDROP = '#001407';
+const strokeOf = (width: number) => `0px 0px 0px ${width}px #41ed98`;
+
+interface MorphParts {
+  pill: HTMLElement;
+  anchor: HTMLElement;
+  panel: HTMLElement;
+  check: HTMLElement;
+  /** The current option's text, which becomes the pill's text. */
+  label: HTMLElement;
+  others: NodeListOf<HTMLElement>;
+}
+
+/**
+ * Where each part of the open menu must sit to look exactly like the closed
+ * pill. Measured from layout offsets, so it holds at any window size and before
+ * Radix has finished placing the menu.
+ */
+function pillPose({ pill, anchor, check, label }: MorphParts) {
+  const box = pill.getBoundingClientRect();
+  const icon = pill.querySelector('svg')!.getBoundingClientRect();
+  const pillCss = getComputedStyle(pill);
+  const anchorCss = getComputedStyle(anchor);
+  const labelCss = getComputedStyle(label);
+  const border = parseFloat(pillCss.borderTopWidth);
+  const row = label.offsetParent as HTMLElement;
+  return {
+    panel: {
+      x: border - parseFloat(anchorCss.marginLeft),
+      y: border - box.height - parseFloat(anchorCss.marginTop),
+      width: box.width - 2 * border,
+      height: box.height - 2 * border,
+      borderRadius: parseFloat(pillCss.borderTopLeftRadius) - border,
+      boxShadow: strokeOf(border),
+    },
+    label: {
+      x: parseFloat(pillCss.paddingLeft) - row.offsetLeft - label.offsetLeft,
+      y: box.height / 2 - border - row.offsetTop - label.offsetTop - label.offsetHeight / 2,
+      scale: parseFloat(pillCss.fontSize) / parseFloat(labelCss.fontSize),
+      fontWeight: pillCss.fontWeight,
+    },
+    ink: pillCss.color,
+    check: {
+      x: icon.left - box.left - border - check.offsetLeft,
+      y: icon.top - box.top - border - check.offsetTop,
+      scale: icon.width / check.offsetWidth,
+    },
+  };
+}
+
+function GreenChevron() {
+  return <svg viewBox="0 0 24 18" aria-hidden="true"><path d="M3 3.2 12 14.8l9-11.6" /></svg>;
+}
+
+export function FounderHomeFilter<T extends string>({ kind, label, value, rows, onPick }: {
+  kind: 'metric' | 'range';
+  label: string;
+  value: T;
+  rows: readonly FilterRow<T>[];
+  onPick: (next: T) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const pill = useRef<HTMLButtonElement>(null);
+  const anchor = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const check = useRef<HTMLSpanElement>(null);
+  const motion = useRef<Killable | null>(null);
+  const closing = useRef(false);
+  const justPicked = useRef(false);
+  const current = rows.find(row => row.value === value) ?? rows[0]!;
+  const shownBaseline = useRef(current.baseline);
+
+  const morphParts = (): MorphParts | null => {
+    const currentLabel = panel.current?.querySelector<HTMLElement>('[data-state="checked"] .home-filter__label');
+    if (!pill.current || !anchor.current || !panel.current || !check.current || !currentLabel) return null;
+    return {
+      pill: pill.current,
+      anchor: anchor.current,
+      panel: panel.current,
+      check: check.current,
+      label: currentLabel,
+      others: panel.current.querySelectorAll<HTMLElement>('[data-state="unchecked"] .home-filter__label'),
+    };
+  };
+
+  const growFromPill = () => {
+    const gsap = liveGsap();
+    const parts = morphParts();
+    if (!gsap || !parts) return;
+    const pose = pillPose(parts);
+    const panelCss = getComputedStyle(parts.panel);
+    const labelCss = getComputedStyle(parts.label);
+    motion.current?.kill();
+    motion.current = gsap.timeline({
+      // Back to plain CSS, so the open menu keeps following the window size.
+      onComplete: () => {
+        gsap.set(parts.panel, { clearProps: 'transform,width,height,borderRadius,boxShadow,backgroundColor' });
+        gsap.set(parts.label, { clearProps: 'transform,color,fontWeight' });
+        gsap.set(parts.check, { clearProps: 'transform' });
+        gsap.set(parts.others, { clearProps: 'transform,opacity,visibility' });
+      },
+    })
+      .fromTo(parts.panel, pose.panel, {
+        x: 0,
+        y: 0,
+        width: parseFloat(panelCss.width),
+        height: parseFloat(panelCss.height),
+        borderRadius: parseFloat(panelCss.borderTopLeftRadius),
+        boxShadow: strokeOf(parseFloat(panelCss.boxShadow.split(' ').pop() ?? '0')),
+        ...GROW,
+      }, 0)
+      .fromTo(parts.panel, { backgroundColor: PILL_BACKDROP }, { backgroundColor: panelCss.backgroundColor, ...FILL_IN }, 0.05)
+      .fromTo(parts.label, pose.label, { x: 0, y: 0, scale: 1, fontWeight: labelCss.fontWeight, ...GROW }, 0)
+      .fromTo(parts.label, { color: pose.ink }, { color: labelCss.color, ...FILL_IN }, 0.05)
+      .fromTo(parts.check, pose.check, { x: 0, y: 0, scale: 1, ...GROW }, 0)
+      .fromTo(parts.others, { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.3, stagger: 0.05, ease: 'power2.out' }, 0.3);
+  };
+
+  const shrinkToPill = () => {
+    const gsap = liveGsap();
+    const parts = morphParts();
+    const finish = () => { closing.current = false; setOpen(false); };
+    if (!gsap || !parts) {
+      finish();
+      return;
+    }
+    const pose = pillPose(parts);
+    motion.current?.kill();
+    motion.current = gsap.timeline({ onComplete: finish })
+      .to(parts.others, { autoAlpha: 0, duration: 0.14, ease: 'power2.in' }, 0)
+      .to(parts.panel, { ...pose.panel, ...SHRINK }, 0.04)
+      .to(parts.panel, { backgroundColor: PILL_BACKDROP, ...FILL_IN }, 0.14)
+      .to(parts.label, { ...pose.label, ...SHRINK }, 0.04)
+      .to(parts.label, { color: pose.ink, ...FILL_IN }, 0.14)
+      .to(parts.check, { ...pose.check, ...SHRINK }, 0.04);
+  };
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    growFromPill();
+    return () => motion.current?.kill();
+    // Only the moment of opening starts the morph.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  // The chevron travels to the row that was just picked.
+  useLayoutEffect(() => {
+    const from = shownBaseline.current;
+    if (from === current.baseline) return;
+    shownBaseline.current = current.baseline;
+    const gsap = liveGsap();
+    if (gsap && check.current) gsap.fromTo(check.current, { '--baseline': from }, { '--baseline': current.baseline, duration: CHEVRON_TRAVEL, ease: 'power3.inOut' });
+  }, [current.baseline]);
+
+  const onOpenChange = (next: boolean) => {
+    if (next) {
+      if (!closing.current) setOpen(true);
+      return;
+    }
+    if (closing.current) return;
+    const gsap = liveGsap();
+    if (!gsap || !panel.current) {
+      setOpen(false);
+      return;
+    }
+    closing.current = true;
+    motion.current?.kill();
+    // A pick lets the chevron land first, and by then the pill reads the new option.
+    if (justPicked.current) {
+      justPicked.current = false;
+      motion.current = gsap.delayedCall(CHEVRON_TRAVEL, shrinkToPill);
+    } else {
+      shrinkToPill();
+    }
+  };
+
+  return <DropdownMenu.Root modal={false} open={open} onOpenChange={onOpenChange}>
+    <DropdownMenu.Trigger asChild>
+      <button ref={pill} type="button" className={`home-pill home-pill--${kind}`}><GreenChevron />{current.label}</button>
+    </DropdownMenu.Trigger>
+    {/* Radix places this node; the visible panel is the inner div so the tweens never fight it.
+        Force-mounted so the panel exists by the time the morph measures it. */}
+    {open && <DropdownMenu.Content forceMount ref={anchor} className={`home-filter-anchor home-filter-anchor--${kind}`} side="bottom" align="start" avoidCollisions={false} aria-labelledby={undefined} aria-label={label}>
+      <div ref={panel} className={`home-filter home-filter--${kind}`}>
+        <span ref={check} className="home-filter__check" style={{ '--baseline': current.baseline } as CSSProperties}><GreenChevron /></span>
+        <DropdownMenu.RadioGroup value={value} onValueChange={next => { justPicked.current = next !== value; onPick(next as T); }}>
+          {rows.map(row => <DropdownMenu.RadioItem
+            key={row.value}
+            value={row.value}
+            className="home-filter__row"
+            style={{ '--baseline': row.baseline } as CSSProperties}
+            // The menu opens under the cursor, so releasing the opening press must not pick the row beneath it.
+            onPointerUp={event => event.preventDefault()}
+          >
+            <span className="home-filter__label">{row.label}</span>
+          </DropdownMenu.RadioItem>)}
+        </DropdownMenu.RadioGroup>
+      </div>
+    </DropdownMenu.Content>}
+  </DropdownMenu.Root>;
+}

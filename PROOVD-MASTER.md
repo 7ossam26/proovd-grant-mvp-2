@@ -71,6 +71,8 @@ Full legal-policy text is excluded from this living set. Eligibility, consent an
 
 ## What Proovd is
 
+**Founder campaign reveal, 8 November 2026:** The owner requested a first look at the campaign after Community and before the Creator Matches sequence, with the Founder’s campaign answers animating into the page, a Proovd-styled editor, and a review message. The supplied Clipzy campaign reference and its locally saved editor are a demonstration; browser-local changes are not a saved public campaign or an Admin review decision. The existing server review submission, approval and editing gates remain unchanged. This implementation scope does not authorize or enable payment functionality, and deployment availability is unverified.
+
 **Purpose and the signal it produces**
 
 Proovd is a founder-led crowdfunding software platform powered by trusted distribution. Its product is paid validation: helping a Founder test whether people will commit to a defined digital-product outcome, or buy a founding-member offer for a product close to launch. Crowdfunding supplies the campaign mechanism. A compliment, a wait-list email, a saved pre-order, a successful charge, and a delivered product are different signals; Proovd must distinguish them.

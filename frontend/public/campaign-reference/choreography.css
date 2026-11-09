@@ -1,0 +1,233 @@
+/* ==========================================================================
+   Clipzy — choreography
+   One motion system for the whole page. Replaces motion.css.
+
+   PRINCIPLES
+   1. Content stays sharp. Section headings and panel surfaces are already
+      present; the useful detail inside each section carries its motion.
+   2. The first Bento is the focal sequence: cards pop into place, screenshots
+      settle independently, then captions resolve. No section-wide blur.
+   3. Stillness is a choice. Once something is read it does not move again.
+      Body copy never parallaxes; only three images respond to scroll.
+   4. Tempo follows the reader. A fast scroll compresses every stagger; an
+      anchor jump waits until it lands and then plays the destination at
+      full tempo.
+   5. Reduced motion = everything visible, nothing moving.
+
+   THE SCORE (ms from the scene's cue)
+   Header ....... logo 40 · nav 120→240 (fade only)
+   Hero ......... media settle 100 (1500ms) · headline lines 200 / 290 ·
+                  paragraph 520 · funding 640 → bar fill + count 760 (1600ms) ·
+                  CTA 820 · reassurance 1000 · pagination 1250
+   List ......... heading 0 · rows 120 +70 each · ticks draw 220 after row ·
+                  your-idea row 600 · price note 780
+   Story ........ heading 0 · photo aperture opens with scroll · copy on its own cue
+   Gallery ...... individual card pop 600ms · screen +90 · title +170 · copy +240
+                  cards stagger 145ms left→right; mobile cues each card in view
+   Voices ....... heading 0 · rows 0 / 120 · marquee eases from rest to speed
+   Plans ........ heading 0 · copy 140 · Creator card first, then the outer two ·
+                  progress 0 → fill + count 200
+   Founder ...... still player · portrait 120 · name 200 · topic 260 ·
+                  play 320 (one small overshoot) · waveform 380 +14/bar · transcript 760
+   Updates ...... still mailbox · toolbar 120 · threads slide in 140 +65 · reader 300 ·
+                  community 460
+   Workflow ..... heading · portrait settles · tiles batch-stagger
+   Questions .... still; motion only when a disclosure opens
+   Closing ...... heading 0 · CTA 160 · fine print 320
+   ========================================================================== */
+
+@property --d      { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --cz-dur { syntax: '<time>';   inherits: false; initial-value: 560ms; }
+@property --cz-fo  { syntax: '<time>';   inherits: false; initial-value: 220ms; }
+@property --b      { syntax: '<number>'; inherits: true;  initial-value: 0; }
+@property --tempo  { syntax: '<number>'; inherits: true;  initial-value: 1; }
+
+:root {
+  --cz-ease-out:    cubic-bezier(.16, 1, .3, 1);    /* expo-out: arrivals */
+  --cz-ease-soft:   cubic-bezier(.33, 1, .68, 1);   /* cubic-out: fades */
+  --cz-ease-inout:  cubic-bezier(.65, 0, .35, 1);   /* moves between two states */
+  --cz-ease-spring: cubic-bezier(.34, 1.4, .64, 1); /* press release only */
+}
+
+html { scroll-padding-top: 24px; }
+
+/* --------------------------------------------------------------------------
+   Reveal primitives: hidden state (before the scene's cue)
+   -------------------------------------------------------------------------- */
+html.cz-armed [data-cz-scene]:not(.cz-in) :is([data-cz=fade],[data-cz=soft],[data-cz=rise],[data-cz=settle],[data-cz=pop],[data-cz=line],[data-cz=draw],[data-cz=grow],[data-cz=thread]),
+html.cz-armed [data-cz-scene]:not(.cz-in):is([data-cz=fade],[data-cz=soft],[data-cz=rise],[data-cz=settle]) { opacity: 0; }
+
+html.cz-armed [data-cz-scene]:not(.cz-in) [data-cz=soft],
+html.cz-armed [data-cz-scene][data-cz=soft]:not(.cz-in)   { translate: 0 10px; }
+html.cz-armed [data-cz-scene]:not(.cz-in) [data-cz=rise],
+html.cz-armed [data-cz-scene][data-cz=rise]:not(.cz-in)   { translate: 0 24px; }
+html.cz-armed [data-cz-scene]:not(.cz-in) [data-cz=thread] { translate: -14px 0; }
+html.cz-armed [data-cz-scene]:not(.cz-in) [data-cz=settle],
+html.cz-armed [data-cz-scene][data-cz=settle]:not(.cz-in) { scale: .965; }
+html.cz-armed [data-cz-scene]:not(.cz-in) [data-cz=pop]   { scale: .8; }
+html.cz-armed [data-cz-scene]:not(.cz-in) [data-cz=line]  { translate: 0 108%; }
+html.cz-armed [data-cz-scene]:not(.cz-in) [data-cz=draw]  { stroke-dasharray: 1; stroke-dashoffset: 1; }
+html.cz-armed [data-cz-scene]:not(.cz-in) [data-cz=grow]  { scale: 1 .12; }
+html.cz-armed [data-cz-scene]:not(.cz-in) [data-cz=fill]  { clip-path: inset(0 100% 0 0 round 99px); }
+
+/* Transition while a scene plays. Removed once it settles (.cz-settled) so
+   that hover and press transitions on the same elements stay crisp. */
+html.cz-armed #campaign-page [data-cz-scene].cz-in:not(.cz-settled) [data-cz],
+html.cz-armed #campaign-page [data-cz-scene][data-cz].cz-in:not(.cz-settled) {
+  --cz-delay: calc((var(--b) + var(--d)) * var(--tempo) * 1ms);
+  transition:
+    opacity   var(--cz-fo)  var(--cz-ease-soft) var(--cz-delay),
+    translate var(--cz-dur) var(--cz-ease-out)  var(--cz-delay),
+    scale     var(--cz-dur) var(--cz-ease-out)  var(--cz-delay),
+    clip-path var(--cz-dur) var(--cz-ease-out)  var(--cz-delay),
+    stroke-dashoffset var(--cz-dur) var(--cz-ease-inout) var(--cz-delay);
+}
+html.cz-armed [data-cz=line] { --cz-dur: 1150ms; --cz-fo: 500ms; }
+html.cz-armed [data-cz=pop]  { --cz-dur: 700ms;  --cz-fo: 300ms; }
+html.cz-armed [data-cz=draw] { --cz-dur: 520ms;  --cz-fo: 200ms; }
+html.cz-armed [data-cz=grow] { --cz-dur: 760ms;  --cz-fo: 240ms; }
+html.cz-armed [data-cz=fill] { --cz-dur: 1600ms; }
+html.cz-armed [data-cz=fade] { --cz-fo: 240ms; }
+html.cz-armed [data-cz=thread] { --cz-dur: 380ms; --cz-fo: 160ms; }
+/* The play button is the one place the page allows a small overshoot. */
+html.cz-armed #campaign-page [data-cz-scene].cz-in:not(.cz-settled) [data-cz=pop] {
+  transition:
+    opacity var(--cz-fo) var(--cz-ease-soft) var(--cz-delay),
+    scale   var(--cz-dur) var(--cz-ease-spring) var(--cz-delay);
+}
+html.cz-armed [data-cz=grow]  { transform-origin: 50% 50%; }
+html.cz-armed [data-cz=head]  { will-change: auto; }
+
+/* --------------------------------------------------------------------------
+   Hero headline: each line rises out of its own mask
+   -------------------------------------------------------------------------- */
+#campaign-heading .motion-line { display: block; overflow: clip; overflow-clip-margin: .12em; }
+#campaign-heading .motion-line > span { display: block; }
+
+/* First Bento: each card assembles in the order of the clip-making workflow.
+   These rules deliberately do not target the later benefits Bento. */
+#product .product-bento-tile { transform-origin: 50% 85%; }
+html.cz-armed #product .product-bento-tile:not(.cz-in) {
+  opacity: 0;
+  transform: translateY(36px) scale(.9);
+}
+html.cz-armed #product .product-bento-tile:not(.cz-in) .product-bento-media { transform: translateY(18px) scale(.97); }
+html.cz-armed #product .product-bento-tile:not(.cz-in) h3 { clip-path: inset(0 0 100%); transform: translateY(10px); }
+html.cz-armed #product .product-bento-tile:not(.cz-in) p { opacity: 0; transform: translateY(6px); }
+html.cz-armed #campaign-page #product .product-bento-tile.cz-in:not(.cz-settled) {
+  transition: none;
+  animation: cz-tile-pop calc(600ms * var(--tempo)) both;
+  animation-delay: calc(var(--b) * var(--tempo) * 1ms);
+}
+html.cz-armed #product .product-bento-tile.cz-in:not(.cz-settled) .product-bento-media {
+  animation: cz-screen-settle calc(440ms * var(--tempo)) var(--cz-ease-out) both;
+  animation-delay: calc((var(--b) + 90) * var(--tempo) * 1ms);
+}
+html.cz-armed #product .product-bento-tile.cz-in:not(.cz-settled) h3 {
+  animation: cz-caption-reveal calc(320ms * var(--tempo)) var(--cz-ease-out) both;
+  animation-delay: calc((var(--b) + 170) * var(--tempo) * 1ms);
+}
+html.cz-armed #product .product-bento-tile.cz-in:not(.cz-settled) p {
+  animation: cz-caption-copy calc(200ms * var(--tempo)) var(--cz-ease-out) both;
+  animation-delay: calc((var(--b) + 240) * var(--tempo) * 1ms);
+}
+@keyframes cz-tile-pop {
+  0% { opacity: 0; transform: translateY(36px) scale(.9); animation-timing-function: cubic-bezier(.16,1,.3,1); }
+  24% { opacity: 1; }
+  72% { opacity: 1; transform: translateY(-3px) scale(1.012); animation-timing-function: cubic-bezier(.4,0,.2,1); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes cz-screen-settle {
+  from { transform: translateY(18px) scale(.97); }
+  to { transform: none; }
+}
+@keyframes cz-caption-reveal {
+  from { clip-path: inset(0 0 100%); transform: translateY(10px); }
+  to { clip-path: inset(-.1em 0 -.1em); transform: none; }
+}
+@keyframes cz-caption-copy {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* --------------------------------------------------------------------------
+   Scroll-linked images (driven by choreography.js; these are the resting
+   states before the first frame so nothing pops on load)
+   -------------------------------------------------------------------------- */
+html.cz-armed .story-aperture { clip-path: inset(9% 13% round 28px); }
+html.cz-armed .story-aperture > img { scale: 1.14; }
+.story-aperture { will-change: clip-path; }
+
+/* --------------------------------------------------------------------------
+   Testimonials: soft edges so cards come in from somewhere, not a hard cut
+   -------------------------------------------------------------------------- */
+.love-rows {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%);
+}
+
+/* --------------------------------------------------------------------------
+   Interaction: one press feel for every button on the page
+   -------------------------------------------------------------------------- */
+#campaign-page :is(.campaign-primary, .plan-preorder, .mailbox-discord-button, .feature-suggestion-row button, .mailbox-thread) {
+  transition:
+    background-color 220ms var(--cz-ease-soft),
+    color 220ms var(--cz-ease-soft),
+    border-color 220ms var(--cz-ease-soft),
+    box-shadow 320ms var(--cz-ease-soft),
+    scale 420ms var(--cz-ease-spring);
+}
+#campaign-page :is(.campaign-primary, .plan-preorder, .mailbox-discord-button, .feature-suggestion-row button):not(:disabled):active {
+  scale: .975;
+  transition-duration: 220ms, 220ms, 220ms, 320ms, 90ms;
+  transition-timing-function: ease, ease, ease, ease, var(--cz-ease-soft);
+}
+#campaign-page .mailbox-thread:active { scale: .99; }
+
+/* Navigation: a hairline that draws in from the left and leaves to the right */
+#campaign-page > header nav a {
+  background: linear-gradient(currentColor, currentColor) no-repeat right 0 bottom -2px / 0 1px;
+  padding-bottom: 2px;
+  transition: color 220ms var(--cz-ease-soft), background-size 420ms var(--cz-ease-out);
+}
+@media (hover: hover) {
+  #campaign-page > header nav a:hover { background-position: left 0 bottom -2px; background-size: 100% 1px; }
+}
+#campaign-logo { transition: opacity 220ms var(--cz-ease-soft); }
+
+/* Plan cards: the smallest acknowledgement of a pointer */
+@media (hover: hover) {
+  #campaign-page .plan-card { transition: translate 560ms var(--cz-ease-out), box-shadow 560ms var(--cz-ease-out); }
+  #campaign-page [data-cz-scene].cz-settled.plan-card:hover,
+  #campaign-page .plan-card:not([data-cz-scene]):hover {
+    translate: 0 -3px;
+    box-shadow: 0 18px 40px -22px rgba(0, 0, 0, .22);
+  }
+}
+
+/* Disclosure icons: the vertical stroke turns flat to become a minus */
+#campaign-page .faq-plus-stem {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  transition: transform 460ms var(--cz-ease-out);
+}
+#campaign-page details[open]:not(.cz-closing) .faq-plus-stem { transform: rotate(90deg); }
+#campaign-page .founder-transcript > summary svg { transition: rotate 460ms var(--cz-ease-out); }
+#campaign-page .founder-transcript[open]:not(.cz-closing) > summary svg { rotate: 180deg; }
+#campaign-page .hero-payment-footer summary svg { transition: rotate 460ms var(--cz-ease-out); }
+#campaign-page .hero-payment-footer details[open]:not(.cz-closing) summary svg { rotate: 45deg; }
+
+/* Count-up figures never change width while they tick */
+[data-cz-count] { font-variant-numeric: tabular-nums; }
+
+/* --------------------------------------------------------------------------
+   Reduced motion: present, not animated
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  html.cz-armed #campaign-page #product .product-bento-tile,
+  html.cz-armed #campaign-page #product .product-bento-tile :is(.product-bento-media,h3,p) { animation: none !important; opacity: 1 !important; transform: none !important; clip-path: none !important; }
+  html.cz-armed [data-cz], html.cz-armed [data-cz-scene] { opacity: 1 !important; translate: none !important; scale: none !important; filter: none !important; clip-path: none !important; stroke-dashoffset: 0 !important; transition: none !important; }
+  html.cz-armed .story-aperture, html.cz-armed .story-aperture > img { clip-path: none !important; scale: none !important; }
+  #campaign-page * { scroll-behavior: auto !important; }
+  #campaign-page :is(.campaign-primary, .plan-preorder, .mailbox-discord-button, .feature-suggestion-row button, .mailbox-thread, .plan-card, .faq-plus-stem) { transition: none !important; }
+}

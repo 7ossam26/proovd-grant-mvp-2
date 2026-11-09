@@ -1,0 +1,61 @@
+/* User-approved source: assets/corner-source.svg. Its circular rx=33 corner
+   is normalized to radius 20 in a 64px tile; no smoothing is added. */
+:root {
+  --corner-svg:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='20' fill='white'/%3E%3C/svg%3E");
+}
+[data-css-corners="mask"] {
+  --s:calc(var(--radius) * 3.2);
+  --corner-mask:var(--corner-svg) left top / var(--s) var(--s),var(--corner-svg) right top / var(--s) var(--s),var(--corner-svg) left bottom / var(--s) var(--s),var(--corner-svg) right bottom / var(--s) var(--s),linear-gradient(#000 0 0) center / calc(100% - var(--s)) 100%,linear-gradient(#000 0 0) center / 100% calc(100% - var(--s));
+  -webkit-mask:var(--corner-mask);
+  mask:var(--corner-mask);
+  -webkit-mask-repeat:no-repeat;
+  mask-repeat:no-repeat;
+  border-width:0 !important;
+  padding:var(--corner-padding) !important;
+  box-shadow:var(--corner-stroke),var(--corner-shadow) !important;
+}
+/* Small controls, circles and thin tracks retain their ordinary border radius. */
+[data-css-corners="round"] { -webkit-mask:none; mask:none; }
+.corner-focus-wrap { display:block; position:relative; min-width:0; border-radius:var(--radius,12px); }
+.corner-focus-wrap:has(> [data-css-corners="mask"]:focus-visible) { outline:2px solid var(--brand-focus,#7135cb); outline-offset:4px; }
+.corner-focus-wrap > [data-css-corners="mask"]:focus-visible { outline:none !important; }
+.hero-preorder-wrap { width:100%; order:-1; }
+#campaign-page #rewards.compact-plans .plan-preorder { border-radius:6px; margin-top:0; }
+.plan-preorder-wrap { margin-top:calc(28 * var(--plan-unit)); }
+#campaign-page #rewards .plan-preorder-wrap > .plan-preorder { margin-top:0; }
+@media(min-width:1100px) and (min-height:721px) and (max-height:780px) { .plan-preorder-wrap { margin-top:calc(20 * var(--plan-unit)); } }
+.idea-input-wrap { flex:1; width:0; }
+#campaign-page #feature-suggestions .idea-input-wrap > #build-together-idea { width:100%; }
+.idea-submit-wrap,.mailbox-button-wrap { flex:none; }
+.closing-preorder-wrap { display:inline-block; width:min(100%,360px); }
+#closing .closing-preorder-wrap > a { width:100% !important; }
+@media(max-width:480px) { .idea-input-wrap,.idea-submit-wrap { flex:none; width:100%; } }
+.cp-perks-focus-wrap { position:fixed; right:calc(36px + env(safe-area-inset-right,0px)); bottom:calc(env(safe-area-inset-bottom,0px) + var(--cp-button-lift,0px)); z-index:1000; }
+.cp-perks-focus-wrap > .cp-perks-button { position:relative; inset:auto; }
+@media(max-width:600px) { .cp-perks-focus-wrap { right:calc(32px + env(safe-area-inset-right,0px)); } }
+/* Lighter emphasis, preserving the established type sizes and brand mark. */
+#campaign-page :is(strong,b) { font-weight:500 !important; }
+#campaign-page #maker .founder-topic { font-weight:500; }
+#campaign-page #updates .mailbox-discord-button { font-weight:500; }
+#feature-suggestions .feature-suggestion-controls button { font-weight:500; }
+#hero-media :is(.hm-pod-title,.hm-yt-title,.hm-pod-switch,.hm-yt-subscribe) { font-weight:600; }
+#hero-media .cc-udemy .cc-title { font-weight:500; }
+#hero #hero-media[data-kind=blog] .bc-brand { font-weight:700; }
+/* On desktop the complete media stack, including controls, matches the offer. */
+@media(min-width:901px) {
+  #hero { align-items:start; }
+  #hero #hero-carousel { padding-bottom:0; translate:none !important; }
+  #hero #hero-action { display:flex; flex-direction:column; justify-content:space-between; padding-top:0; height:var(--hero-column-height,auto); }
+  #hero #hero-action > * { flex-shrink:0; }
+  #hero #hero-media { align-self:flex-start; }
+  #hero #hero-media .cp-controls { position:static !important; inset:auto !important; align-self:flex-end; flex:none; margin:calc(5 * var(--pill-unit)) 0 0 !important; }
+  #hero #hero-media .cp-content > :is(article,div) { height:var(--hero-media-height); min-height:0 !important; }
+  #hero #hero-media[data-kind=club] .cp-content > figure { display:flex; flex-direction:column; height:var(--hero-media-height); }
+  #hero #hero-media[data-kind=club] .cp-content > figure > div { display:block !important; flex:1; min-height:0; }
+  #hero #hero-media[data-kind=club] .cp-content > figure > div > img { display:block; width:100% !important; height:100% !important; max-height:none !important; object-fit:cover; }
+  #hero #hero-media[data-kind=club] .cp-content > figure > figcaption { flex:none; }
+}
+
+#campaign-page #rewards.compact-plans .plan-card[data-css-corners="mask"],
+#campaign-page #rewards.compact-plans .plan-preorder[data-css-corners="mask"],
+#campaign-page #updates .mailbox-discord-button[data-css-corners="mask"] { border-width:0 !important; }

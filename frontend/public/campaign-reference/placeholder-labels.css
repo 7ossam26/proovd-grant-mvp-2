@@ -1,0 +1,24 @@
+/* The hero media and the story image are supplied samples that the editor can't replace, so they say so. */
+/* Resolved on the page because #hero-media resets the --brand-* tokens to a neutral palette. */
+#campaign-page {
+  --placeholder-bg: var(--brand-ink, #121212);
+  --placeholder-ink: var(--brand-surface, #fff);
+}
+#hero-media .cp-stage::after,
+#story .story-aperture::after {
+  content: "Placeholder content";
+  position: absolute;
+  left: 50%;
+  z-index: 4;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--placeholder-bg);
+  color: var(--placeholder-ink);
+  font: 700 15px/1 Satoshi, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#hero-media .cp-stage::after { top: -18px; }
+#story .story-aperture { position: relative; }
+#story .story-aperture::after { top: 14px; }

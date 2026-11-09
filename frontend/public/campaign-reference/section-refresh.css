@@ -1,0 +1,95 @@
+/* ==========================================================================
+   Section refresh
+   1. "How your reservation works": quieter, same place, same behaviour
+   2. "There's room on this list": a list with somewhere to go
+   3. Pricing progress: small, centred, on the brand colour
+   ========================================================================== */
+
+/* ------------------------------------------------ 1. Reservation disclosure
+   It now reads at the same volume as the reassurance line beside it: same
+   grey, regular weight, a hairline icon. It darkens only when asked. */
+#campaign-page #hero-action .hero-payment-footer > details > summary {
+  color: #777;
+  font-weight: 400;
+  gap: 6px !important;
+  transition: color 200ms cubic-bezier(.33, 1, .68, 1);
+}
+#campaign-page #hero-action .hero-payment-footer > details > summary svg {
+  width: 10px;
+  height: 10px;
+  stroke-width: 1.5;
+  opacity: .75;
+}
+@media (hover: hover) {
+  #campaign-page #hero-action .hero-payment-footer > details > summary:hover { color: #3a3a3a; }
+}
+#campaign-page #hero-action .hero-payment-footer > details[open] > summary { color: #555; }
+
+/* Feature suggestions now own their complete layout in feature-suggestions.css. */
+
+/* ------------------------------------------------ 3. Pricing progress
+   Count and deadline share one line above a short bar, centred under the
+   cards with plenty of air, in the selected brand colour. In flow, never pinned. */
+#campaign-page #rewards .plans-progress {
+  --pp-accent: var(--brand-accent, #121212);
+  position: static !important;
+  inset: auto !important;
+  z-index: auto !important;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: 100%;
+  margin: clamp(56px, 7vw, 88px) auto 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  text-align: center;
+}
+#campaign-page #rewards .plans-progress-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--brand-body, #666666);
+}
+#campaign-page #rewards .plans-progress-line strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--brand-ink, #121212);
+}
+#campaign-page #rewards .plans-progress-line .funding-avatars { display: inline-flex; }
+#campaign-page #rewards .plans-progress-line .funding-avatars img {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--brand-surface, #ffffff);
+  border-radius: 50%;
+  object-fit: cover;
+}
+#campaign-page #rewards .plans-progress-line .funding-avatars img + img { margin-left: -6px; }
+#campaign-page #rewards .plans-progress-days { color: var(--pp-accent); font-weight: 500; }
+#campaign-page #rewards .plans-progress-track {
+  width: 200px;
+  max-width: 100%;
+  height: 4px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--pp-accent) 16%, var(--brand-surface, #ffffff));
+  overflow: hidden;
+}
+#campaign-page #rewards .plans-progress-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pp-accent);
+}

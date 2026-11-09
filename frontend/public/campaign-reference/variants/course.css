@@ -1,0 +1,112 @@
+/* A dark course preview, scaled to the same frame as the hero videos. */
+.mv-course.cc-udemy {
+  container-type:inline-size;
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  height:var(--hero-media-height,auto);
+  aspect-ratio:351.62 / 466;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:20px;
+  background:#17171b;
+  color:#f5f5f7;
+  color-scheme:dark;
+  font-family:'DM Sans',Arial,sans-serif;
+  text-align:left;
+  overflow:clip;
+  overflow-wrap:break-word;
+}
+.cc-udemy * { box-sizing:border-box; min-width:0; }
+.cc-udemy .cc-top { display:flex; flex:none; flex-direction:column; }
+#hero-media .cc-udemy .cc-thumbnail,
+.cc-udemy .cc-thumbnail {
+  display:block;
+  flex:none;
+  width:100%;
+  height:auto;
+  max-width:100%;
+  max-height:none;
+  aspect-ratio:16 / 9;
+  object-fit:cover;
+  object-position:center;
+  border:0;
+  border-radius:0;
+  background:#242326;
+  filter:none;
+}
+.cc-udemy .cc-information { padding:4.5cqw 5.7cqw 0; }
+#hero-media .cc-udemy .cc-title,
+.cc-udemy .cc-title {
+  max-width:none;
+  margin:0;
+  padding:0;
+  color:#f5f5f7;
+  font:600 max(18px,6.6cqw)/1.12 'DM Sans',Arial,sans-serif;
+  letter-spacing:-.025em;
+  text-wrap:balance;
+}
+#hero-media .cc-udemy .cc-instructor,
+.cc-udemy .cc-instructor {
+  margin:1.7cqw 0 0;
+  padding:0;
+  color:#b1b0bb;
+  font:400 max(11px,3.6cqw)/1.4 'DM Sans',Arial,sans-serif;
+  letter-spacing:0;
+}
+.cc-udemy .cc-lessons {
+  display:flex;
+  flex:1;
+  flex-direction:column;
+  min-height:0;
+  padding:4cqw 5.7cqw 3.4cqw;
+}
+.cc-udemy .cc-curriculum-label {
+  flex:none;
+  margin:0 0 2.2cqw;
+  color:#a8a7b3;
+  font:400 max(10px,3cqw)/1.4 'DM Sans',Arial,sans-serif;
+}
+.cc-udemy .cc-lesson-list {
+  display:flex;
+  flex:1;
+  flex-direction:column;
+  min-height:0;
+  margin:0;
+  padding:0;
+  list-style:none;
+}
+.cc-udemy .cc-lesson-row {
+  display:flex;
+  flex:1;
+  align-items:center;
+  gap:3cqw;
+  min-height:9.1cqw;
+  padding:1.3cqw 0;
+  border-top:1px solid #343339;
+}
+.cc-udemy .cc-lesson-index {
+  flex:none;
+  width:2ch;
+  white-space:nowrap;
+  color:#a8a7b3;
+  font-size:max(11px,3.2cqw);
+  font-variant-numeric:tabular-nums;
+}
+.cc-udemy .cc-lesson-name {
+  flex:1;
+  margin:0;
+  color:#ececf0;
+  font:500 max(12px,3.8cqw)/1.35 'DM Sans',Arial,sans-serif;
+}
+.cc-udemy .cc-lesson-play {
+  display:block;
+  flex:none;
+  width:5.7cqw;
+  height:5.7cqw;
+  color:#c7c5d0;
+}

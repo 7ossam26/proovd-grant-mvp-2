@@ -1,0 +1,125 @@
+/* Proovd owns the editor chrome; the campaign keeps the founder's own brand. */
+@font-face{font-family:Satoshi;src:url('/fonts/Satoshi-Variable.woff2') format('woff2');font-style:normal;font-weight:300 900;font-display:swap}
+:root[data-ui]{color-scheme:light!important;--chrome:#fafafa;--canvas:#edf2ee;--raise:#fff;--hover:#e8f8ee;--line:#d9e4dc;--line-2:#a4b8ab;--text:#013f17;--text-2:#43634e;--text-3:#56745f;--inv:#013f17;--primary:#38e995;--primary-hover:#27df87;--danger:#a42a2a;--pv-bar:104px;--pv-frame:16px}
+body{grid-template-rows:84px minmax(0,1fr);font:15px/1.5 Satoshi,sans-serif;transition:none}
+button,input,textarea,select{font-family:inherit;caret-color:#013f17}
+button{touch-action:manipulation}
+button:disabled{cursor:not-allowed}
+:focus-visible{outline:2px solid #013f17;outline-offset:4px}
+::selection{background:#bcf5d6;color:#013f17}
+*{scrollbar-width:thin;scrollbar-color:#91b19d transparent}
+.bar{padding:0 28px;gap:20px}
+.bar-l,.bar-r{gap:8px}
+.title{align-items:center;gap:24px}
+.title span{font-size:15px;font-weight:500;color:var(--text-2)}
+.proovd-wordmark{display:block;width:105px;height:30px;object-fit:contain;flex:none}
+.ghost,.icon,.fs,.primary{height:44px;border-radius:12px}
+.ghost{padding:0 14px;gap:8px}
+.icon{width:44px}
+.fs{padding:0 18px;border:1px solid var(--line-2);background:transparent}
+.primary,.btn.solid{font-weight:800;box-shadow:inset 0 2px 7px #c1ffd8}
+.status{font-size:13px;max-width:155px}
+.pv-bar{padding:0 32px;gap:28px;border-bottom:1px solid var(--line)}
+.pv-msg{align-items:center;gap:30px}
+.pv-copy{display:flex;flex-direction:column;gap:3px}
+.pv-msg b{font-size:21px;font-weight:700;letter-spacing:-.025em}
+.pv-note{font-size:14px;color:var(--text-2)}
+.pv-r{gap:8px}
+.pv .primary.pv-more{height:52px;padding:0 24px;margin-left:8px;border-radius:14px;font-size:17px;font-weight:800;gap:10px}
+.pv-more svg{width:19px;height:19px}
+.proovd-next{height:48px;margin-left:8px;font-size:16px;font-weight:700}
+.device{border-radius:16px}
+.panel{background:#fafafa}
+.ph{height:72px;padding:0 24px;gap:14px}
+.ph h2{font-size:22px;line-height:1.3;font-weight:700;letter-spacing:-.025em}
+.ph-t{flex-wrap:wrap;gap:2px 10px}
+.ph .ghost{font-size:14px}
+.grp{padding:24px}
+.lab,.color-heading label{font-size:14px;font-weight:700;margin-bottom:12px}
+.field,.hex,textarea,select{min-height:46px;border:1px solid var(--line-2);padding:10px 12px;border-radius:12px;font:15px/1.5 Satoshi,sans-serif;background:#fff}
+.hex{font-variant-numeric:tabular-nums}
+.field:focus,.hex:focus,textarea:focus,select:focus{border-color:#013f17;outline:2px solid #bcf5d6;outline-offset:1px}
+textarea{min-height:116px;max-height:320px;resize:vertical}
+textarea.one{min-height:46px}
+input[type=color]{width:46px;height:46px;border-radius:12px}
+.role-control select{height:42px;min-height:42px;padding:8px}
+.role-control label,.color-assignment,.palette-help,.note,.vibe-ends,.swatches span,#brand-status{font-size:13px;line-height:1.5}
+.btn{height:46px;padding:0 16px;border-radius:12px;font-size:14px}
+.btn.full{white-space:normal;height:auto;min-height:46px}
+.tips{padding:26px 24px;gap:20px}
+.tips>p{font-size:19px;line-height:1.35;font-weight:500;letter-spacing:-.02em}
+.tips ul{gap:16px}
+.tips li{grid-template-columns:20px minmax(0,1fr);gap:12px;font-size:13px;line-height:1.5}
+.tips li b{font-size:15px;line-height:1.4;font-weight:600;margin-bottom:2px}
+.tips svg{margin-top:2px;width:19px;height:19px}
+.mode-switch{padding:5px;gap:4px;background:#e8efea;border-radius:13px}
+.mode-switch button{height:40px;border-radius:10px;font-size:14px}
+.mode-switch button[aria-pressed=true]{font-weight:700;color:#fafafa}
+.swatches{gap:12px}
+.swatch{border-radius:10px}
+.behind{height:46px;border-radius:12px;font-size:14px}
+.loading{background:#fafafa}
+.loading b{font-size:22px;color:#013f17}
+.loading span{font-size:15px;color:#43634e}
+.menu{padding:8px;border-radius:14px}
+.menu button{min-height:44px;font-size:14px;border-radius:10px}
+.proovd-save-error{position:fixed;z-index:40;right:20px;bottom:20px;width:min(460px,calc(100vw - 40px));max-height:calc(100svh - 40px);overflow:auto;padding:20px;border:1px solid #a4b8ab;border-radius:16px;background:#fafafa;color:#013f17;font:15px/1.45 Satoshi,sans-serif}
+.proovd-save-error p{margin:0}.proovd-save-error [role=alert]{font-weight:700}.proovd-save-error .proovd-save-error-hint{margin-top:10px;color:#43634e;font-size:14px}
+.proovd-save-error>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.proovd-save-error button{min-height:44px;padding:10px 14px;border:1px solid #a4b8ab;border-radius:10px;background:#fff;color:#013f17;font:700 14px/1.3 Satoshi,sans-serif;cursor:pointer}.proovd-save-error #proovd-save-retry{border:0;background:#38e995}.proovd-save-error button:disabled{opacity:.55;cursor:wait}
+@media(max-width:1180px){.title span,.status{display:none}.pv-msg{gap:20px}.pv-msg b{font-size:19px}.pv-r{gap:2px}.pv-bar{padding:0 24px}.pv-undo,.pv-redo{display:none}}
+@media(max-width:900px){.bar{padding:0 16px;gap:8px}.pv-msg{align-items:flex-start;flex-direction:column;gap:9px}.pv-msg .proovd-wordmark{width:82px;height:22px}.pv-msg b{font-size:18px}.pv-note{font-size:12px}.pv-bar{padding:0 18px;gap:12px}.pv .primary.pv-more{height:46px;padding:0 16px;font-size:15px}.proovd-next{padding:0 10px;font-size:14px;margin-left:0}}
+@media(max-width:680px){
+ :root[data-ui]{--pv-bar:160px;--pv-frame:8px}
+ body{grid-template-rows:68px minmax(0,1fr)}
+ .bar{grid-template-columns:1fr auto}.bar-c{grid-column:2}.bar-r{display:none}
+ .bar .proovd-wordmark{width:84px}.fs{height:42px;font-size:13px;padding:0 12px}
+ .pv-bar{grid-template-columns:1fr;align-content:center;gap:14px;padding:16px 20px}
+ .pv-msg{flex-direction:row;gap:17px;align-items:center}.pv-msg .proovd-wordmark{width:75px}
+ .pv-copy{min-width:0}.pv-msg b{font-size:16px;line-height:1.2}.pv-note{font-size:11px;white-space:normal}
+ .pv-r{justify-content:space-between;gap:6px}.pv .primary.pv-more{margin:0;flex:1;padding:0 10px;font-size:14px;gap:5px}.proovd-next{flex:1;justify-content:center;padding:0 6px;font-size:13px}
+ .work{grid-template-columns:1fr;grid-template-rows:minmax(180px,44%) minmax(0,1fr)}
+ .panel{border-left:0;border-top:1px solid var(--line);min-height:0}.grip{display:none}
+ .ph{height:58px;padding:0 20px}.ph h2{font-size:20px}.grp{padding:20px}
+ .tips{padding:20px}.tips>p{font-size:17px}.tips ul{gap:12px}
+ .device{border-radius:12px}.zoom{display:none!important}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+
+/* One clear entry to editing, with the campaign itself taking the stage. */
+:root[data-ui] { --pv-bar:88px; }
+.pv-bar { display:flex; align-items:center; padding:0 28px; }
+.pv-r { width:100%; justify-content:space-between; }
+.pv-status { display:inline-flex; align-items:center; gap:8px; min-width:0; color:var(--text-2); font-size:15px; font-weight:500; white-space:nowrap; }
+.pv-status svg { width:18px; height:18px; color:#13864c; }
+.pv-status:not(.saved) svg, .pv-status:not(.saved) .pv-status-where { display:none; }
+.pv-status.bad { color:var(--danger); }
+.pv-actions { display:flex; align-items:center; gap:4px; flex:none; margin-left:auto; }
+#pv-application { margin-right:4px; font-weight:500; }
+.application-status { position:fixed; inset:auto; box-sizing:border-box; width:min(300px, calc(100vw - 32px)); margin:0; padding:16px 18px; border:1px solid var(--line-2); border-radius:14px; background:#fafafa; color:var(--text); font:15px/1.45 Satoshi,sans-serif; }
+.application-status b { display:block; font-weight:700; }
+.application-status p { margin-top:4px; color:var(--text-2); font-size:14px; }
+@media(max-width:900px) { .pv-status-where { display:none; } }
+.fs-toggle .fs-exit, .fs-toggle.on .fs-enter { display:none; }
+.fs-toggle.on .fs-exit { display:block; }
+@media(max-width:680px) { .fs-toggle { display:none; } }
+
+/* Full-screen preview: the campaign alone, with one way back out. Edit mode keeps its bar. */
+:root[data-ui]:fullscreen { --pv-bar:0px; --pv-frame:0px; }
+:root:fullscreen body.previewing .device { border-radius:0; }
+:root:fullscreen body.previewing .pv { z-index:6; background:transparent; pointer-events:none; }
+:root:fullscreen body.previewing .pv-bar { height:0; padding:0; border:0; }
+:root:fullscreen body.previewing :is(.pv-status, #pv-application, #pv-panel) { display:none; }
+:root:fullscreen body.previewing .pv .fs-toggle { position:fixed; top:12px; right:12px; width:44px; height:44px; border:1px solid var(--line); border-radius:50%; background:#fafafa; color:var(--text); pointer-events:auto; }
+:root:fullscreen body.previewing .pv .fs-toggle:hover { background:var(--hover); }
+.pv .primary.pv-more { flex:none; height:48px; margin:0 0 0 8px; padding:0 20px; border-radius:12px; font-size:16px; font-weight:700; gap:8px; white-space:nowrap; box-shadow:none; }
+.pv .primary.pv-more svg { width:18px; height:18px; }
+@media(max-width:680px) {
+ :root[data-ui] { --pv-bar:80px; }
+ .pv-bar { padding:0 16px; }
+ .pv-status { font-size:14px; }
+ .pv-status-where, .pv-status:not(.saved):not(.bad), .pv-application-label { display:none; }
+ #pv-application { width:36px; margin-right:0; padding:0; justify-content:center; }
+ .pv .primary.pv-more { flex:none; height:44px; margin-left:4px; padding:0 14px; font-size:15px; }
+}
+
+.primary, .btn.solid, .pv .primary.pv-more, .proovd-save-error #proovd-save-retry { color:#fafafa; }

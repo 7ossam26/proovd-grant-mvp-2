@@ -1,0 +1,278 @@
+/* ==========================================================================
+   Hero media replicas: podcast player and YouTube video card.
+   Measured from the reference screenshots. Every length is in container
+   units (cqw) of the card's own width, so proportions hold at any size.
+   Podcast reference card: 606px wide. YouTube reference card: 973px wide.
+   ========================================================================== */
+
+/* ---------------------------------------------------------------- podcast */
+#hero #hero-media .hm-pod {
+  container-type: inline-size;
+  box-sizing: border-box;
+  /* All three media formats share the same outer frame. */
+  width: 100%;
+  height: var(--hero-media-height);
+  margin: 0;
+  color: #fff;
+  font-family: 'DM Sans', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+/* Padding and radius live on the inner box so their cqw resolve against the card itself. */
+#hero-media .hm-pod-inner {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 5.5cqw 5.78cqw 5.1cqw;
+  border-radius: 5.94cqw;
+  background: linear-gradient(180deg, #3e3e3e 0%, #2f2f2f 55%, #272727 100%);
+  overflow: clip;
+}
+#hero #hero-media .hm-pod-art {
+  display: block;
+  width: 100% !important;
+  flex: 1 1 0;
+  min-height: 0;
+  height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: auto;
+  object-fit: contain;
+  border-radius: .66cqw !important;
+}
+#hero-media .hm-pod-switch {
+  display: inline-flex;
+  flex: none;
+  align-self: flex-start;
+  align-items: center;
+  gap: 2.1cqw;
+  height: 8.25cqw;
+  margin-top: 3.4cqw;
+  padding: 0 3.4cqw 0 3.1cqw;
+  border-radius: 999px;
+  background: #151515;
+  font-size: 2.85cqw;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -.01em;
+}
+#hero-media .hm-pod-switch svg { width: 4.1cqw; height: 4.1cqw; flex: none; }
+#hero-media .hm-pod-meta {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4cqw;
+  margin-top: 3.4cqw;
+}
+/* The text column is its own container (for the marquee), so type is sized here, from the card, and children use em. */
+#hero-media .hm-pod-text { container-type: inline-size; flex: 1; min-width: 0; overflow: hidden; font-size: 5.3cqw; }
+#hero-media .hm-pod-title {
+  margin: 0;
+  color: #fff;
+  font-size: 1em;
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+}
+/* Long titles scroll the way the real player does: rest, glide, rest. */
+#hero-media .hm-pod-title > span {
+  display: inline-block;
+  animation: hmPodMarquee 11s cubic-bezier(.45, 0, .55, 1) 1.5s infinite;
+}
+@keyframes hmPodMarquee {
+  0%, 22%   { translate: 0 0; }
+  50%, 72%  { translate: min(0px, calc(100cqw - 100%)) 0; }
+  92%, 100% { translate: 0 0; }
+}
+#hero-media .hm-pod-show {
+  margin: .08em 0 0;
+  font-size: .72em;
+  line-height: 1.3;
+  color: #b3b3b3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#hero-media .hm-pod-saved { flex: none; width: 7.26cqw; height: 7.26cqw; display: block; }
+#hero-media .hm-pod-saved svg { display: block; width: 100%; height: 100%; }
+
+#hero-media .hm-pod-progress { flex: none; margin-top: 3.4cqw; }
+#hero-media .hm-pod-track {
+  position: relative;
+  height: .85cqw;
+  border-radius: 999px;
+  background: #545454;
+}
+#hero-media .hm-pod-knob {
+  position: absolute;
+  top: 50%;
+  left: 1.07cqw;
+  width: 2.8cqw;
+  height: 2.8cqw;
+  border-radius: 50%;
+  background: #fff;
+  translate: 0 -50%;
+}
+#hero-media .hm-pod-times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 1.3cqw;
+  font-size: 2.7cqw;
+  line-height: 1.3;
+  color: #b3b3b3;
+  font-variant-numeric: tabular-nums;
+}
+#hero-media .hm-pod-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 3.4cqw;
+}
+#hero-media .hm-pod-controls > span { display: flex; align-items: center; justify-content: center; }
+#hero-media .hm-pod-controls svg { display: block; width: 6cqw; height: 6cqw; }
+#hero-media :is(.hm-pod-prev, .hm-pod-next) svg { width: 6.9cqw; height: 6.9cqw; }
+#hero-media .hm-pod-shuffle { position: relative; color: #1ed760; }
+#hero-media .hm-pod-prev { margin-left: 1.8cqw; }
+#hero-media .hm-pod-next { margin-right: 1.8cqw; }
+#hero-media .hm-pod-play {
+  width: 15.8cqw;
+  height: 15.8cqw;
+  border-radius: 50%;
+  background: #fff;
+  color: #000;
+}
+#hero-media .hm-pod-play svg { width: 6.4cqw; height: 6.4cqw; }
+
+/* ---------------------------------------------------------------- YouTube */
+#hero #hero-media .hm-yt {
+  container-type: inline-size;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--hero-media-height);
+  margin: 0;
+  color: #fff;
+  font-family: 'DM Sans', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+#hero-media .hm-yt-inner { box-sizing: border-box; display: flex; flex-direction: column; height: 100%; border-radius: 4.7cqw; background: #000; overflow: clip; }
+#hero-media .hm-yt-video { flex: none; position: relative; background: #000; }
+#hero #hero-media .hm-yt-video > img {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  margin: 0;
+  border-radius: 0 !important;
+}
+#hero-media .hm-yt-chapters {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  gap: .45cqw;
+  height: .42cqw;
+}
+#hero-media .hm-yt-chapters > span { flex: var(--w, 1); background: rgba(255, 255, 255, .32); }
+#hero-media .hm-yt-body { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 0 3.3cqw 3.3cqw; }
+#hero-media .hm-yt-title {
+  margin: 4.1cqw 0 0;
+  color: #fff;
+  font-size: 4.1cqw;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -.012em;
+  white-space: normal;
+  flex: none;
+}
+#hero-media .hm-yt-byline {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 2cqw;
+  margin: 1.1cqw 0 0;
+  font-size: 3.2cqw;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, #000 44%, transparent 49%);
+          mask-image: linear-gradient(90deg, #000 44%, transparent 49%);
+}
+#hero-media .hm-yt-byline strong { font-weight: 600; color: #fff; }
+#hero-media .hm-yt-byline span { color: #e6e6e6; }
+#hero-media .hm-yt-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1.95cqw;
+  margin-top: 4.1cqw;
+}
+#hero #hero-media .hm-yt-avatar {
+  flex: none;
+  display: block;
+  width: 8.2cqw !important;
+  height: 8.2cqw !important;
+  max-height: none !important;
+  border-radius: 50% !important;
+  object-fit: cover;
+  object-position: 52% 22%;
+  background: #a9c6d3;
+}
+#hero-media .hm-yt-subscribe {
+  display: inline-flex;
+  align-items: center;
+  height: 8cqw;
+  padding: 0 3.2cqw;
+  border-radius: 999px;
+  background: #f1f1f1;
+  color: #0f0f0f;
+  font-size: 3.3cqw;
+  font-weight: 700;
+  line-height: 1;
+}
+#hero-media .hm-yt-icons {
+  display: flex;
+  align-items: center;
+  gap: 2.75cqw;
+  margin-left: auto;
+  margin-right: 1.1cqw;
+}
+#hero-media .hm-yt-icons svg { display: block; width: max(18px,4.4cqw); height: max(18px,4.4cqw); stroke-width: 2.5; }
+#hero-media .hm-yt-comments {
+  box-sizing: border-box;
+  flex: 1;
+  min-height: 21.1cqw;
+  margin-top: 4.1cqw;
+  padding: 2.9cqw 3.6cqw 0 3.1cqw;
+  border-radius: 3cqw;
+  background: #1a1a1a;
+  overflow: hidden;
+}
+#hero-media .hm-yt-comments-head {
+  display: flex;
+  align-items: baseline;
+  gap: 1.3cqw;
+  margin: 0;
+  font-size: 3.7cqw;
+  line-height: 1.2;
+}
+#hero-media .hm-yt-comments-head strong { font-weight: 700; }
+#hero-media .hm-yt-comments-head > span { font-size: 3.3cqw; color: #aaa; }
+#hero-media .hm-yt-comment {
+  display: flex;
+  align-items: flex-start;
+  gap: 2cqw;
+  margin-top: 2.6cqw;
+  -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,.25) 55%, transparent 100%);
+          mask-image: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,.25) 55%, transparent 100%);
+}
+#hero-media .hm-yt-comment p { margin: 0; font-size: 3.3cqw; line-height: 1.5; color: #bdbdbd; }
+
+/* The one moving part on these cards rests for anyone who asks for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  #hero-media .hm-pod-title > span { animation: none; }
+  #hero-media .hm-pod-title { text-overflow: ellipsis; overflow: hidden; }
+}

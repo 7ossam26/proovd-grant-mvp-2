@@ -1,0 +1,129 @@
+/* Sized in Figma units (--u = one Figma pixel), so the whole letter and its
+   button scale together to fit the window. */
+.ff[data-flow-page='campaign-ready'] .ff__top { display:none; }
+
+.campaign-ready {
+  --edge:clamp(16px, 4dvh, 40px);
+  --u:max(.5px, min(calc((100vw - 48px) / 1209), calc((100dvh - 2 * var(--edge)) / 1200)));
+  position:fixed;
+  inset:0;
+  z-index:30;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  background:#4da8ff;
+  color:#012d10;
+  font-family:'Satoshi',sans-serif;
+}
+.campaign-ready * { box-sizing:border-box; }
+.campaign-ready ::selection { background:#bcf5d6; color:#012d10; }
+.campaign-ready :focus-visible { outline:2px solid #012d10; outline-offset:4px; }
+
+.campaign-ready__sky {
+  position:fixed;
+  inset:0;
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  transform-origin:50% 40%;
+}
+
+.campaign-ready__stage {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  min-height:100%;
+  padding:var(--edge) 24px;
+}
+
+.campaign-ready__card {
+  --stroke:1;
+  display:flex;
+  flex-direction:column;
+  width:calc(1190.06 * var(--u));
+  min-height:calc(1035.17 * var(--u));
+  padding:calc(63 * var(--u)) calc(52 * var(--u)) calc(50 * var(--u)) calc(47.5 * var(--u));
+  border-radius:calc(19 * var(--u));
+  background:#fafafa;
+  box-shadow:0 0 0 calc(6.91 * var(--u) * var(--stroke)) #41ed98;
+  font-size:calc(30 * var(--u));
+  font-weight:500;
+  line-height:1.469;
+}
+.campaign-ready__card h1,
+.campaign-ready__card p { max-width:calc(1075 * var(--u)); margin:0; font:inherit; }
+.campaign-ready__card p + p,
+.campaign-ready__card h1 + p { margin-top:calc(44.07 * var(--u)); }
+.campaign-ready__greeting,
+.campaign-ready__aside { display:inline-block; }
+
+.campaign-ready__card .campaign-ready__emails {
+  display:flex;
+  flex-wrap:wrap;
+  gap:calc(8 * var(--u)) calc(28 * var(--u));
+  margin-top:calc(45 * var(--u));
+  font-size:calc(26.6 * var(--u));
+  line-height:calc(44.07 / 26.6);
+}
+.campaign-ready__email {
+  display:inline-block;
+  color:#08f;
+  text-decoration:underline dotted;
+  text-decoration-thickness:max(1px, .06em);
+  text-underline-offset:.2em;
+}
+
+.campaign-ready__signoff {
+  align-self:flex-end;
+  margin-top:auto;
+  padding-top:calc(32 * var(--u));
+  text-align:right;
+}
+.campaign-ready__card .campaign-ready__signature {
+  font:400 calc(37.78 * var(--u))/1.388 'Betania Patmos',cursive;
+  white-space:nowrap;
+}
+.campaign-ready__card .campaign-ready__role {
+  margin-top:calc(16 * var(--u));
+  font:400 calc(22.5 * var(--u))/1.35 'Betania Patmos',cursive;
+}
+
+.campaign-ready__begin {
+  flex:none;
+  width:calc(1209 * var(--u));
+  height:calc(121.36 * var(--u));
+  margin-top:calc(36.3 * var(--u));
+  border:0;
+  border-radius:calc(19 * var(--u));
+  background:#41ed98;
+  box-shadow:inset 0 calc(3.71 * var(--u)) calc(15.19 * var(--u)) rgb(255 255 255 / 75%);
+  color:#fafafa;
+  cursor:pointer;
+  font:700 calc(56 * var(--u))/1 'Satoshi',sans-serif;
+  transition:transform .18s ease, background-color .18s ease;
+}
+.campaign-ready__begin:hover { background:#36e58e; transform:translateY(-2px); }
+.campaign-ready__begin:active { transform:translateY(0) scale(.992); }
+
+@media (max-width:760px) {
+  .campaign-ready { --u:.57px; }
+  .campaign-ready__stage { padding:20px 16px; }
+  .campaign-ready__card,
+  .campaign-ready__begin { width:100%; max-width:560px; border-radius:16px; }
+  .campaign-ready__card { min-height:0; padding:28px 24px 24px; }
+  .campaign-ready__card h1,
+  .campaign-ready__card p { max-width:none; }
+  .campaign-ready__card .campaign-ready__emails { gap:4px 18px; margin-top:20px; }
+  .campaign-ready__signoff { padding-top:24px; }
+  .campaign-ready__card .campaign-ready__signature { font-size:32px; }
+  .campaign-ready__card .campaign-ready__role { margin-top:4px; font-size:18px; }
+  .campaign-ready__begin { height:64px; margin-top:20px; font-size:24px; }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .campaign-ready__begin { transition:none; }
+  .campaign-ready__begin:hover,
+  .campaign-ready__begin:active { transform:none; }
+}

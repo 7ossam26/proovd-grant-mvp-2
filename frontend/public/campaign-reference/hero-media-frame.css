@@ -1,0 +1,158 @@
+/* One fixed frame for every hero media card: the video's own frame.
+   Captions, player controls and card chrome live inside it, so switching
+   slides never changes the frame's height, width or aspect ratio. */
+#campaign-page #hero #hero-media{align-self:flex-start !important}
+#campaign-page #hero #hero-media .cp-stage{margin-inline:0 !important}
+#campaign-page #hero #hero-media .cp-content{box-sizing:border-box;width:100%;height:var(--hero-media-height) !important;overflow:clip}
+#campaign-page #hero #hero-media .cp-content>:is(figure,article,div){box-sizing:border-box;width:100% !important;max-width:none !important;height:100% !important;min-height:0 !important;margin:0 !important;aspect-ratio:auto !important;overflow:clip}
+
+/* Video: the image fills the frame, cropped without distortion. */
+#campaign-page #hero #hero-media[data-kind=tiktok] .cp-content>figure>div{display:block !important;width:100% !important;height:100% !important}
+
+/* Photo with caption: image takes the space above the caption. */
+#campaign-page #hero #hero-media[data-kind=club] .cp-content>figure{display:flex;flex-direction:column}
+#campaign-page #hero #hero-media[data-kind=club] .cp-content>figure>div{display:block !important;flex:1 1 0;min-height:0;width:100%}
+#campaign-page #hero #hero-media[data-kind=club] .cp-content>figure>div>img{display:block;width:100% !important;height:100% !important;max-height:none !important;object-fit:cover}
+#campaign-page #hero #hero-media[data-kind=club] .cp-content>figure>figcaption{flex:none}
+
+/* Text cards: chrome keeps its size; only the body text gives way if space runs short. */
+#campaign-page #hero #hero-media:is([data-kind=tweet],[data-kind=discord]) .cp-content>div{display:flex;flex-direction:column}
+#campaign-page #hero #hero-media:is([data-kind=tweet],[data-kind=discord]) .cp-content>div>*{flex-shrink:0}
+#campaign-page #hero #hero-media[data-kind=tweet] .cp-content>div>p:nth-of-type(1){flex:0 1 auto;min-height:0;overflow:hidden}
+#campaign-page #hero #hero-media[data-kind=discord] .cp-content>div>div:nth-child(2){flex:0 1 auto;min-height:0;overflow:hidden}
+#campaign-page #hero #hero-media[data-kind=blog] .bc-newspaper{display:flex;flex-direction:column}
+#campaign-page #hero #hero-media[data-kind=blog] .bc-newspaper>*{flex-shrink:0}
+#campaign-page #hero #hero-media[data-kind=blog] .bc-newspaper>.bc-excerpt{flex:0 1 auto;min-height:0;overflow:hidden}
+
+/* Active indicator: a track that fills as the current item plays. */
+#hero-media .cp-controls .cp-dot[aria-current=true]::before{background:color-mix(in srgb,currentColor 22%,transparent)}
+#hero-media .cp-controls .cp-dot .cp-dot-fill{position:absolute;left:50%;top:50%;width:calc(22 * var(--pill-unit));height:calc(6 * var(--pill-unit));margin:calc(-3 * var(--pill-unit)) 0 0 calc(-11 * var(--pill-unit));border-radius:999px;background:currentColor;clip-path:inset(0 100% 0 0);opacity:0;pointer-events:none}
+#hero-media .cp-controls .cp-dot[aria-current=true] .cp-dot-fill{opacity:1}
+
+/* Hero scale: everything in the hero (heading, copy, media, offer) is sized from
+   this unit; .92 makes the whole hero about 5% smaller than the original (.97). */
+html body #campaign-page{--hero-layout-unit:calc(clamp(.9px,min(.078125vw,calc((100dvh - 180px)/570)),1.90546875px) * .92)}
+
+/* YouTube card: the uncropped 16:9 video and its details sit centred in the
+   frame over a quiet ambient glow: a heavily blurred, darkened, desaturated copy
+   of the thumbnail that fades to the player's dark at the edges. No filler
+   comments; the frame keeps its size so the hero never shifts. */
+#hero-media .hm-yt-inner{position:relative;justify-content:center;isolation:isolate;background:#1c1c1c !important}
+#hero-media .hm-yt-ambient{display:block;position:absolute;z-index:-2;inset:-20%;width:140%;height:140%;max-width:none;object-fit:cover;filter:blur(44px) saturate(.95) brightness(.52);opacity:.95;pointer-events:none}
+#hero-media .hm-yt-inner::before{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:radial-gradient(120% 70% at 50% 45%,rgba(20,20,20,0) 0%,rgba(20,20,20,.28) 62%,rgba(20,20,20,.7) 100%)}
+#hero #hero-media .hm-yt-video{position:relative;background:transparent;box-shadow:0 0 0 1px rgba(255,255,255,.06),0 18px 44px rgba(0,0,0,.5)}
+#hero #hero-media .hm-yt-body{flex:none;padding-bottom:4.4cqw;background:transparent}
+#hero #hero-media .hm-yt-comments{display:none}
+
+/* Podcast card: a full-width square cover aligned with everything below it,
+   a calm art-tinted glow instead of flat grey, a title that ends in "…"
+   rather than a frozen marquee, and compact, balanced controls. */
+#hero #hero-media .hm-pod-inner{position:relative;isolation:isolate;padding:5.2cqw 6.4cqw 4.6cqw;background:#121212 !important}
+#hero-media .hm-pod-ambient{position:absolute;z-index:-2;inset:-20%;width:140%;height:140%;max-width:none;object-fit:cover;filter:blur(44px) saturate(1.05) brightness(.4);opacity:.85;pointer-events:none}
+#hero-media .hm-pod-inner::before{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(18,18,18,0) 0%,rgba(18,18,18,.35) 45%,rgba(18,18,18,.92) 100%)}
+#hero #hero-media .hm-pod-art{flex:0 1 auto;width:100% !important;height:auto !important;min-height:0;aspect-ratio:1;object-fit:cover;border-radius:2.6cqw !important;box-shadow:0 2.4cqw 6cqw rgba(0,0,0,.45)}
+#hero #hero-media .hm-pod-meta{margin:auto 0 0 !important;padding-top:3cqw;gap:3cqw}
+#hero #hero-media .hm-pod-text{font-size:5cqw}
+#hero #hero-media .hm-pod-title{overflow:hidden;text-overflow:ellipsis}
+#hero #hero-media .hm-pod-title > span{display:inline;animation:none}
+#hero #hero-media .hm-pod-saved{width:6cqw;height:6cqw}
+#hero #hero-media .hm-pod-progress{margin-top:2.6cqw}
+#hero #hero-media .hm-pod-track{background:rgba(255,255,255,.22)}
+#hero #hero-media .hm-pod-times{margin-top:1cqw;font-size:2.5cqw}
+#hero #hero-media .hm-pod-controls{margin-top:1.6cqw;justify-content:center;gap:11cqw}
+#hero #hero-media .hm-pod-prev,#hero #hero-media .hm-pod-next{margin:0}
+#hero #hero-media :is(.hm-pod-prev,.hm-pod-next) svg{width:6.2cqw;height:6.2cqw}
+#hero #hero-media .hm-pod-play{width:13cqw;height:13cqw}
+#hero #hero-media .hm-pod-play svg{width:5.4cqw;height:5.4cqw}
+
+/* Post (tweet) card: the name stays at the top and the date, views and actions
+   at the bottom; the post itself fills the middle, larger and vertically
+   centred, so the frame reads as a quote card instead of a half-empty box. */
+html body #campaign-page #hero #hero-media[data-kind=tweet] .cp-content>div>p:nth-of-type(1){flex:1 1 auto;display:flex;align-items:center;min-height:0;margin:3cqw 0 0 !important;font-size:clamp(20px,8.4cqw,32px) !important;line-height:1.32 !important;letter-spacing:-.015em;text-wrap:pretty;overflow:hidden}
+html body #campaign-page #hero #hero-media[data-kind=tweet] .cp-content>div>p:nth-of-type(2){flex:none;margin:3cqw 0 0 !important}
+html body #campaign-page #hero #hero-media[data-kind=tweet] .cp-content>div>div:last-child{margin-top:4cqw !important}
+
+/* Blog card: a modern blog post on a phone (Substack-style), with its own fixed
+   palette: publication bar, category, bold headline, author row, serif excerpt,
+   and a reader action bar. */
+#hero #hero-media .hm-blog{container-type:inline-size;display:flex;flex-direction:column;box-sizing:border-box;padding:0 !important;border:0 !important;border-radius:20px;background:#fff;color:#1a1a1a;font-family:'DM Sans',Arial,sans-serif;text-align:left;overflow:clip}
+#hero-media .hm-blog p,#hero-media .hm-blog h2{margin:0}
+#hero-media .hm-blog-bar{flex:none;display:flex;align-items:center;gap:2.8cqw;padding:4.4cqw 5.6cqw;border-bottom:1px solid #ececec}
+#hero-media .hm-blog-logo{flex:none;display:grid;place-items:center;width:8cqw;height:8cqw;border-radius:2.2cqw;background:#ff6719;color:#fff;font-size:3.3cqw;font-weight:700;letter-spacing:-.02em}
+#hero-media .hm-blog-name{flex:1;min-width:0;font-size:4.1cqw;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#111}
+#hero-media .hm-blog-sub{flex:none;padding:1.9cqw 3.8cqw;border-radius:999px;background:#ff6719;color:#fff;font-size:3.2cqw;font-weight:600;line-height:1}
+#hero-media .hm-blog-body{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:5cqw 5.6cqw;overflow:hidden}
+#hero-media .hm-blog-tag{font-size:2.9cqw;font-weight:700;line-height:1;letter-spacing:.09em;text-transform:uppercase;color:#c2410c}
+#hero #hero-media .hm-blog-title{margin-top:3cqw;font-size:8.4cqw;font-weight:700;line-height:1.1;letter-spacing:-.03em;color:#111;text-wrap:balance}
+#hero-media .hm-blog-byline{display:flex;align-items:center;gap:2.6cqw;margin-top:4.6cqw}
+#hero-media .hm-blog-avatar{flex:none;display:grid;place-items:center;width:8.6cqw;height:8.6cqw;border-radius:50%;background:#efe7dc;color:#6b5435;font-size:3cqw;font-weight:700}
+#hero-media .hm-blog-when{font-size:3.3cqw;line-height:1.35;color:#5f5f5f}
+#hero-media .hm-blog-excerpt{margin-top:5cqw !important;padding-top:5cqw;border-top:1px solid #ececec;font:400 4.8cqw/1.6 Georgia,'Times New Roman',serif;color:#2a2a2a;text-wrap:pretty}
+#hero-media .hm-blog-foot{flex:none;display:flex;align-items:center;justify-content:space-between;padding:3.8cqw 5.6cqw 4.6cqw;border-top:1px solid #ececec}
+#hero-media .hm-blog-icons{display:flex;gap:5cqw;color:#5f5f5f}
+#hero-media .hm-blog-icons svg{display:block;width:5.6cqw;height:5.6cqw}
+#hero-media .hm-blog-more{padding:2cqw 4cqw;border:1px solid #d6d6d6;border-radius:999px;font-size:3.3cqw;font-weight:600;line-height:1;color:#111}
+
+/* Post header: real UI instead of a stretched screenshot. */
+#hero-media .hm-post-head{flex:none;display:flex;align-items:center;gap:3.4cqw;min-width:0}
+#hero #hero-media .hm-post-avatar{flex:none;display:block;width:13cqw !important;height:13cqw !important;max-width:none !important;max-height:none !important;border-radius:50% !important;object-fit:cover}
+#hero-media .hm-post-id{min-width:0}
+#hero-media .hm-post-id p{margin:0 !important;padding:0 !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hero-media .hm-post-name{display:flex;align-items:center;gap:1.2cqw;font-size:4.6cqw;font-weight:700;line-height:1.25;color:#0f1419}
+#hero-media .hm-post-badge{flex:none;width:4.8cqw;height:4.8cqw}
+#hero-media .hm-post-handle{margin-top:.6cqw !important;font-size:4.1cqw;line-height:1.3;color:#536471}
+#hero-media .hm-post-follow{font-weight:700;color:#1d9bf0}
+
+/* Course card: the course video is the focus. A large 16:9 player with its
+   scrubber sits centred over a quiet glow of the video; only the lesson,
+   course title and instructor sit beneath it. Fixed palette. */
+#hero #hero-media .hm-course{container-type:inline-size;position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;border-radius:20px;background:#1c1c1d;color:#fff;font-family:'DM Sans',Arial,sans-serif;text-align:left;overflow:clip}
+#hero-media .hm-course p,#hero-media .hm-course h2{margin:0}
+#hero #hero-media .hm-course-ambient{position:absolute;z-index:-2;inset:-20%;width:140% !important;height:140% !important;max-width:none !important;max-height:none !important;object-fit:cover;filter:blur(44px) saturate(1) brightness(.54);opacity:.95;pointer-events:none;border-radius:0 !important}
+#hero-media .hm-course::before{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:radial-gradient(120% 70% at 50% 42%,rgba(20,20,21,0) 0%,rgba(20,20,21,.28) 62%,rgba(20,20,21,.7) 100%)}
+#hero-media .hm-course-player{position:relative;flex:none;aspect-ratio:16/9;background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.06),0 18px 44px rgba(0,0,0,.5)}
+#hero #hero-media .hm-course-player>img{display:block;width:100% !important;height:100% !important;max-width:none !important;max-height:none !important;object-fit:cover;border-radius:0 !important}
+#hero-media .hm-course-play{position:absolute;left:50%;top:50%;display:grid;place-items:center;width:15cqw;height:15cqw;margin:-7.5cqw 0 0 -7.5cqw;border-radius:50%;background:rgba(255,255,255,.92);color:#111;box-shadow:0 2cqw 6cqw rgba(0,0,0,.35)}
+#hero-media .hm-course-play svg{width:6.4cqw;height:6.4cqw;margin-left:.7cqw}
+#hero-media .hm-course-scrub{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:2.6cqw;padding:6cqw 3.6cqw 2.6cqw;background:linear-gradient(to top,rgba(0,0,0,.6),rgba(0,0,0,0))}
+#hero-media .hm-course-bar{flex:1;height:.9cqw;border-radius:999px;background:rgba(255,255,255,.35);overflow:hidden}
+#hero-media .hm-course-bar>span{display:block;width:34%;height:100%;background:#fff}
+#hero-media .hm-course-clock{flex:none;font-size:2.9cqw;font-variant-numeric:tabular-nums;color:#fff}
+#hero-media .hm-course-info{flex:none;padding:5cqw 5.4cqw 0}
+#hero-media .hm-course-lesson{font-size:3.2cqw;font-weight:600;line-height:1.3;letter-spacing:.01em;color:#c4b5fd}
+#hero #hero-media .hm-course-title{margin-top:1.6cqw;font-size:6cqw;font-weight:700;line-height:1.15;letter-spacing:-.02em;color:#fff;text-wrap:balance}
+#hero-media .hm-course-meta{margin-top:1.4cqw;font-size:3.4cqw;line-height:1.35;color:#a1a3a8}
+
+/* Podcast card, focused on the Clipzy moment: Spotify's transcript view. A small
+   header, the lines about Clipzy large and centred (the current line bright),
+   and a scrubber with the Clipzy segment marked in Spotify green. */
+#hero #hero-media .hm-podq{container-type:inline-size;border-radius:20px;overflow:clip;background:#121212;color:#fff;font-family:'DM Sans',Arial,sans-serif;text-align:left}
+#hero-media .hm-podq p,#hero-media .hm-podq h2{margin:0}
+#hero-media .hm-podq-inner{position:relative;isolation:isolate;display:flex;flex-direction:column;box-sizing:border-box;height:100%;padding:5.4cqw 6cqw 5cqw}
+#hero #hero-media .hm-podq-ambient{position:absolute;z-index:-2;inset:-20%;width:140% !important;height:140% !important;max-width:none !important;max-height:none !important;object-fit:cover;filter:blur(44px) saturate(1.05) brightness(.42);opacity:.9;pointer-events:none;border-radius:0 !important}
+#hero-media .hm-podq-inner::before{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(18,18,18,.15) 0%,rgba(18,18,18,.45) 55%,rgba(18,18,18,.9) 100%)}
+#hero-media .hm-podq-head{flex:none;display:flex;align-items:center;gap:3.2cqw}
+#hero #hero-media .hm-podq-art{flex:none;display:block;width:13cqw !important;height:13cqw !important;max-width:none !important;max-height:none !important;object-fit:cover;border-radius:1.6cqw !important;box-shadow:0 1.6cqw 4cqw rgba(0,0,0,.4)}
+#hero-media .hm-podq-id{flex:1;min-width:0}
+#hero #hero-media .hm-podq-title{font-size:4.2cqw;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}
+#hero-media .hm-podq-show{margin-top:.6cqw !important;font-size:3.5cqw;line-height:1.3;color:rgba(255,255,255,.7)}
+#hero-media .hm-podq-saved{flex:none;width:6cqw;height:6cqw}
+#hero-media .hm-podq-saved svg{display:block;width:100%;height:100%}
+#hero-media .hm-podq-transcript{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:2.2cqw;padding:4cqw 0;overflow:hidden}
+#hero-media .hm-podq-label{font-size:3cqw;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+#hero-media .hm-podq-line{font-size:6.6cqw;font-weight:700;line-height:1.22;letter-spacing:-.02em;text-wrap:pretty}
+#hero-media .hm-podq-line.is-past{color:rgba(255,255,255,.42)}
+#hero-media .hm-podq-line.is-now{color:#fff}
+#hero-media .hm-podq-line.is-next{color:rgba(255,255,255,.42)}
+#hero-media .hm-podq-progress{flex:none}
+#hero-media .hm-podq-track{position:relative;height:1.2cqw;border-radius:999px;background:rgba(255,255,255,.22)}
+#hero-media .hm-podq-played{position:absolute;left:0;top:0;bottom:0;width:57%;border-radius:inherit;background:#fff}
+#hero-media .hm-podq-clip{position:absolute;left:55%;top:-.3cqw;bottom:-.3cqw;width:12%;border-radius:999px;background:#1ed760}
+#hero-media .hm-podq-clip-label{position:absolute;left:50%;bottom:calc(100% + 1.6cqw);transform:translateX(-50%);padding:.9cqw 2cqw;border-radius:999px;background:#1ed760;color:#000;font-size:2.7cqw;font-weight:700;line-height:1;white-space:nowrap}
+#hero-media .hm-podq-knob{position:absolute;left:57%;top:50%;width:3.4cqw;height:3.4cqw;margin:-1.7cqw 0 0 -1.7cqw;border-radius:50%;background:#fff;box-shadow:0 0 0 .5cqw rgba(0,0,0,.25)}
+#hero-media .hm-podq-times{display:flex;justify-content:space-between;margin-top:1.6cqw;font-size:2.8cqw;color:rgba(255,255,255,.7);font-variant-numeric:tabular-nums}
+#hero-media .hm-podq-controls{flex:none;display:flex;align-items:center;justify-content:center;gap:11cqw;margin-top:2.4cqw;color:#fff}
+#hero-media .hm-podq-controls>span{display:grid;place-items:center}
+#hero-media .hm-podq-controls svg{width:6cqw;height:6cqw}
+#hero-media .hm-podq-play{width:13cqw;height:13cqw;border-radius:50%;background:#fff;color:#000}
+#hero-media .hm-podq-play svg{width:5.4cqw !important;height:5.4cqw !important}

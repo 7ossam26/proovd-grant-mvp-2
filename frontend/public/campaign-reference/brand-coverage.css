@@ -1,0 +1,127 @@
+/* Brand coverage: sections that were styled with fixed hex values now read the
+   brand tokens, so the color changer (and light/dark mode) reaches every part of
+   the campaign. Hero media and the Discord button keep their own colors on purpose. */
+
+/* Header and hero band */
+#campaign-page{--cz-band:color-mix(in oklab,var(--brand-surface) 97%,var(--brand-ink))}
+#campaign-page > header::before,#campaign-page #hero::before{background:var(--cz-band) !important}
+#campaign-page > header #campaign-logo{color:var(--brand-ink) !important}
+#campaign-page > header nav a{color:var(--brand-muted) !important}
+#campaign-page > header nav a:hover,#campaign-page > header nav a[aria-current]{color:var(--brand-accent) !important}
+#campaign-page #hero #campaign-heading,#campaign-page #hero #campaign-heading *{color:var(--brand-ink) !important}
+#campaign-page #hero #hero-copy > p{color:var(--brand-body) !important}
+
+/* Primary actions carry the brand; secondary plan buttons use the ink color */
+#campaign-page #hero #hero-preorder-control .campaign-primary,
+#campaign-page #rewards.compact-plans .plan-preorder.campaign-primary{background:var(--brand-solid) !important;color:var(--brand-on-solid) !important;border-color:var(--brand-button-border) !important}
+#campaign-page #hero #hero-preorder-control .campaign-primary:hover,
+#campaign-page #rewards.compact-plans .plan-preorder.campaign-primary:hover{background:var(--brand-hover) !important;color:var(--brand-on-hover) !important}
+#campaign-page #rewards.compact-plans .plan-preorder:not(.campaign-primary){background:var(--brand-tint,color-mix(in oklab,var(--brand-solid) 14%,var(--brand-raised))) !important;color:var(--brand-on-tint,var(--brand-accent)) !important;border-color:transparent !important}
+#campaign-page #rewards.compact-plans .plan-preorder:not(.campaign-primary):hover{background:var(--brand-tint-hover,color-mix(in oklab,var(--brand-solid) 20%,var(--brand-raised))) !important;color:var(--brand-on-tint,var(--brand-accent)) !important;border-color:transparent !important}
+
+/* Funding progress and payment notes */
+#campaign-page #hero #hero-funding,#campaign-page #hero .funding-original{color:var(--brand-body) !important}
+#campaign-page #hero #hero-funding .funding-original-count,#campaign-page #hero #hero-funding .funding-original-count *{color:var(--brand-body) !important}
+#campaign-page #hero #hero-funding .funding-original-count strong{color:var(--brand-ink) !important}
+#campaign-page #hero #hero-funding .funding-original-deadline{color:var(--brand-muted) !important}
+#campaign-page #hero #hero-funding .funding-original-track,#campaign-page #rewards .plans-progress .funding-original-track{background:color-mix(in oklab,var(--brand-graphic,var(--brand-accent)) 20%,var(--brand-surface)) !important}
+#campaign-page #hero #hero-funding .funding-original-track > span,#campaign-page #rewards .plans-progress .funding-original-track > span{background:var(--brand-graphic,var(--brand-support,var(--brand-accent))) !important}
+#campaign-page #hero #hero-funding .funding-avatars img{border-color:var(--cz-band) !important}
+#campaign-page #hero-action .hero-payment-footer,#campaign-page #hero-action .hero-payment-footer > p,#campaign-page #hero-action .hero-payment-footer > details,#campaign-page #hero-action .hero-payment-footer > details > summary{color:var(--brand-muted) !important}
+#campaign-page #hero-action .hero-payment-footer > details > summary > span{border-color:var(--brand-control-border) !important}
+#campaign-page #hero-action .hero-payment-footer > details > div,#campaign-page #hero-action .hero-payment-footer > details > div p{color:var(--brand-body) !important}
+
+/* Pricing */
+#campaign-page #rewards.compact-plans{--plan-ink:var(--brand-ink);--plan-secondary:var(--brand-body);--plan-border:color-mix(in oklab,var(--brand-solid) 13%,var(--brand-border))}
+#campaign-page #rewards.compact-plans .plan-card{background:var(--brand-raised) !important}
+#campaign-page #rewards.compact-plans .plan-card:nth-child(2){background:var(--brand-raised) !important}
+
+/* Feature suggestions */
+#campaign-page #feature-suggestions{--fs-ink:var(--brand-ink);--fs-body:var(--brand-body);--fs-line:var(--brand-border);--fs-card-bg:var(--brand-raised);background:var(--brand-surface) !important}
+#campaign-page #feature-suggestions .fs-card{background:var(--fs-card-bg) !important}
+#campaign-page #feature-suggestions .fs-idea-panel{background:color-mix(in oklab,var(--brand-solid) 5%,var(--fs-card-bg)) !important}
+#campaign-page #feature-suggestions #build-together-idea{background:var(--brand-raised) !important;border-color:var(--brand-control-border) !important}
+@media(hover:hover){#campaign-page #feature-suggestions .feature-suggestion-controls button:hover{background:var(--brand-hover) !important;color:var(--brand-on-hover) !important}}
+#campaign-page #feature-suggestions[data-sequence] .feature-list-camera::before{background:linear-gradient(to bottom,var(--fs-card-bg) 0%,color-mix(in oklab,var(--fs-card-bg) 96%,transparent) 18%,color-mix(in oklab,var(--fs-card-bg) 65%,transparent) 50%,transparent 100%) !important}
+
+/* Product screenshots: tints mixed in OKLab so hues do not drift toward purple or gray */
+#campaign-page #product.product-bento-gallery{--product-ink:var(--brand-ink);--product-body:var(--brand-body);--product-lead-tint:color-mix(in oklab,var(--brand-graphic,var(--brand-solid)) 8%,var(--brand-surface));--product-edit-tint:color-mix(in oklab,var(--brand-graphic,var(--brand-solid)) 12%,var(--brand-surface));--product-caption-tint:color-mix(in oklab,var(--brand-graphic,var(--brand-solid)) 16%,var(--brand-surface))}
+html[data-brand-mode=dark] #campaign-page #product.product-bento-gallery{--product-lead-tint:color-mix(in oklab,var(--brand-solid) 8%,var(--brand-raised));--product-edit-tint:color-mix(in oklab,var(--brand-solid) 12%,var(--brand-raised));--product-caption-tint:color-mix(in oklab,var(--brand-solid) 16%,var(--brand-raised))}
+
+/* Founder interview */
+#campaign-page #maker.founder-interview{color:var(--brand-ink) !important}
+#campaign-page #maker #founder-heading,#campaign-page #maker .founder-name,#campaign-page #maker .founder-topic{color:var(--brand-ink) !important}
+#campaign-page #maker .founder-interview-intro,#campaign-page #maker .founder-transcript-body{color:var(--brand-body) !important}
+#campaign-page #maker .founder-playback-caption{color:var(--brand-muted) !important}
+#campaign-page #maker .founder-play{background:var(--brand-solid) !important;color:var(--brand-on-solid) !important}
+#campaign-page #maker .founder-play:disabled{background:var(--brand-raised) !important;border-color:var(--brand-border) !important;color:var(--brand-muted) !important}
+#campaign-page #maker .founder-waveform{color:var(--brand-track) !important}
+#campaign-page #maker .founder-player[data-ready=true] .founder-waveform{color:var(--brand-muted) !important}
+#campaign-page #maker .founder-transcript{border-top-color:var(--brand-border) !important;color:var(--brand-body) !important}
+#campaign-page #maker .founder-transcript summary{color:var(--brand-body) !important}
+#campaign-page #maker .founder-transcript summary svg{color:var(--brand-muted) !important}
+
+/* Header links: outrank the page's inline rule */
+html body #campaign-page > header nav a{color:var(--brand-muted) !important}
+html body #campaign-page > header nav a:hover,html body #campaign-page > header nav a[aria-current]{color:var(--brand-accent) !important}
+
+/* Benefit tiles: follow every brand change (the tile script only ran on load).
+   Light tints in light mode; in dark mode, gentle lifts of the raised surface
+   instead of 62–90% brand slabs, so text stays readable and large areas calm. */
+#campaign-page #workflow.workflow-bento{
+ background:var(--brand-surface) !important;
+ --workflow-keepers-bg:color-mix(in oklab,var(--brand-graphic,var(--brand-solid)) 7%,var(--brand-surface)) !important;
+ --workflow-yours-bg:color-mix(in oklab,var(--brand-graphic,var(--brand-solid)) 12%,var(--brand-surface)) !important;
+ --workflow-finish-bg:color-mix(in oklab,var(--brand-graphic,var(--brand-solid)) 17%,var(--brand-surface)) !important;
+ --workflow-keepers-ink:var(--brand-ink) !important;--workflow-yours-ink:var(--brand-ink) !important;--workflow-finish-ink:var(--brand-ink) !important;
+ --workflow-keepers-body:var(--brand-body) !important;--workflow-yours-body:var(--brand-body) !important;--workflow-finish-body:var(--brand-body) !important;
+}
+html[data-brand-mode=dark] #campaign-page #workflow.workflow-bento{
+ --workflow-keepers-bg:color-mix(in oklab,var(--brand-graphic,var(--brand-solid)) 8%,var(--brand-raised)) !important;
+ --workflow-yours-bg:color-mix(in oklab,var(--brand-graphic,var(--brand-solid)) 12%,var(--brand-raised)) !important;
+ --workflow-finish-bg:color-mix(in oklab,var(--brand-graphic,var(--brand-solid)) 16%,var(--brand-raised)) !important;
+}
+
+/* Updates inbox: a fixed, neutral email-app palette on pure white. Like the hero
+   media it ignores dark mode; only the selected update follows the brand color. */
+#campaign-page #updates,html[data-brand-mode=dark] #campaign-page #updates{--mail-ink:#202124;--mail-body:#44474e;--mail-muted:#5f6368;--mail-paper:#ffffff;--mail-chrome:#ffffff;--mail-divider:#e6e8ec;--mail-list:#ffffff;--mail-selected:color-mix(in oklab,var(--brand-solid) 11%,#ffffff);--mail-selected-bar:var(--brand-solid);--mail-hover:#f6f7f9}
+#campaign-page #updates .updates-mailbox{color-scheme:light}
+#campaign-page #updates .mailbox-toolbar{background:var(--mail-chrome) !important}
+#campaign-page #updates .mailbox-inbox-label>svg{color:#444746 !important}
+#campaign-page #updates .mailbox-inbox-label>strong,#campaign-page #updates .mailbox-owner{color:var(--mail-ink) !important}
+#campaign-page #updates .mailbox-thread-list{background:var(--mail-list) !important}
+#campaign-page #updates .mailbox-thread,#campaign-page #updates .mailbox-thread[aria-selected=true]{color:var(--mail-ink) !important}
+#campaign-page #updates .mailbox-thread[aria-selected=true]{background:var(--mail-selected) !important}
+/* The one brand moment in the inbox: the open update, and the bar that marks it. */
+#campaign-page #updates .ci-tab-indicator{background:var(--mail-selected-bar) !important}
+@media(hover:hover) and (pointer:fine){#campaign-page #updates .mailbox-thread:not([aria-selected=true]):hover{background:var(--mail-hover) !important}}
+#campaign-page #updates .mailbox-thread-preview,#campaign-page #updates .mailbox-thread-preview *{color:var(--mail-body) !important}
+#campaign-page #updates .mailbox-thread:focus-visible{outline:2px solid #1a73e8 !important;outline-offset:-3px !important}
+
+/* Pricing checkmarks: a soft brand-tinted circle holding a bold, rounded tick in
+   the brand accent. Both follow the brand color and light/dark mode. */
+html body #campaign-page #rewards.compact-plans .plan-benefits li{grid-template-columns:calc(26 * var(--plan-unit,1px)) minmax(0,1fr);column-gap:calc(12 * var(--plan-unit,1px))}
+html body #campaign-page #rewards .plan-benefit-check{
+ box-sizing:border-box;display:block;flex:none;
+ width:calc(26 * var(--plan-unit,1px));height:calc(26 * var(--plan-unit,1px));
+ margin-top:calc((1.45em - 26 * var(--plan-unit,1px)) / 2);
+ padding:calc(3.8 * var(--plan-unit,1px));
+ border-radius:50%;
+ background:var(--brand-tint,color-mix(in oklab,var(--brand-accent) 18%,var(--brand-raised)));
+ color:var(--brand-tint-mark,var(--brand-accent));
+ stroke-width:3.9;
+ overflow:visible;
+}
+html[data-brand-mode=dark] body #campaign-page #rewards .plan-benefit-check{background:var(--brand-tint,color-mix(in oklab,var(--brand-accent) 22%,var(--brand-raised)))}
+
+
+/* Feature list: checkboxes and the idea button use the brand color itself (not
+   the darker text accent), with a label color chosen to stay readable on it. */
+#campaign-page #feature-suggestions .feature-check{color:var(--brand-on-solid,#fff)}
+#campaign-page #feature-suggestions:not([data-sequence]) .feature-check{background:var(--brand-solid);border-color:var(--brand-solid)}
+#campaign-page #feature-suggestions .fs-box-fill{background:var(--brand-solid)}
+#campaign-page #feature-suggestions .fs-box-ring{border-color:var(--brand-solid)}
+#campaign-page #feature-suggestions .feature-suggestion-controls button{background:var(--brand-solid) !important;color:var(--brand-on-solid) !important}
+
+/* Plan buttons: rounder corners (the corner script redraws them from this radius). */
+html body #campaign-page #rewards.compact-plans .plan-preorder{border-radius:16px}

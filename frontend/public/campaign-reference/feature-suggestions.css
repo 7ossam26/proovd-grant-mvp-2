@@ -1,0 +1,188 @@
+/* Feature list: a GSAP sequence (Camera pull-back) that plays once when the section comes into view. */
+#campaign-page #feature-suggestions {
+  --fs-accent:var(--brand-accent,#8438ed);
+  --fs-on-accent:var(--brand-on-accent,var(--brand-on-solid,#fff));
+  --fs-ink:#30233e;
+  --fs-body:#675d73;
+  --fs-line:#ece8f0;
+  --fs-check-line:var(--brand-control-border,#8a8494);
+  --feature-row-height:112px;
+  --fs-window-height:calc(var(--feature-row-height) * 4);
+  position:relative;
+  isolation:isolate;
+  overflow-x:clip;
+  overflow-y:visible;
+  overflow-anchor:none;
+  background:#fff;
+  color:var(--fs-ink);
+}
+#feature-suggestions .feature-suggestions-inner {
+  box-sizing:border-box;
+  width:calc(100% - 40px);
+  max-width:820px;
+  margin:0 auto;
+  padding:clamp(56px,9svh,120px) 0;
+  min-height:100svh;
+}
+#feature-suggestions .fs-intro { margin:0 0 36px; text-align:center; }
+#campaign-page #feature-suggestions #build-together-heading {
+  margin:0;
+  color:var(--fs-ink);
+  font-size:clamp(38px,4.6vw,60px);
+  font-weight:500;
+  line-height:1.06;
+  letter-spacing:-.035em;
+  text-wrap:balance;
+}
+#feature-suggestions .fs-intro-copy {
+  margin:18px auto 0;
+  max-width:40ch;
+  color:var(--fs-body);
+  font-size:17px;
+  line-height:1.55;
+  text-wrap:balance;
+}
+#feature-suggestions .fs-card {
+  box-sizing:border-box;
+  flex:none;
+  width:100%;
+  min-width:0;
+  border:1px solid var(--fs-line);
+  border-radius:24px;
+  background:#fff;
+  box-shadow:none;
+  overflow:clip;
+}
+#feature-suggestions .feature-list-camera { position:relative; isolation:isolate; }
+#feature-suggestions .feature-list-viewport { position:relative; }
+#feature-suggestions .feature-history-track { position:relative; }
+#feature-suggestions .feature-list-row.feature-existing {
+  box-sizing:border-box;
+  position:relative;
+  display:flex;
+  align-items:center;
+  gap:14px;
+  height:var(--feature-row-height);
+  margin:0;
+  padding:12px 32px;
+  border-bottom:1px solid var(--fs-line);
+  font-size:23px;
+  line-height:1.4;
+}
+/* Task checkboxes: a rounded square that fills and draws its tick when checked. */
+#feature-suggestions .feature-check {
+  box-sizing:border-box;
+  display:inline-flex;
+  flex:none;
+  align-items:center;
+  justify-content:center;
+  position:relative;
+  width:32px;
+  height:32px;
+  border:2px solid var(--fs-accent);
+  border-radius:8px;
+  background:var(--fs-accent);
+  color:var(--fs-on-accent);
+}
+#feature-suggestions .feature-check svg { position:relative; display:block; width:20px; height:20px; stroke-width:3.3; }
+#feature-suggestions .feature-check path { stroke-dasharray:1; stroke-dashoffset:0; }
+
+/* The idea is the last item in the moving track, not a persistent footer. */
+#feature-suggestions .fs-idea-panel { padding-bottom:20px; background:color-mix(in srgb,var(--fs-accent) 3%,#fff); }
+#feature-suggestions .feature-suggestion-row { display:block; margin:0; padding:26px 28px 22px; }
+#feature-suggestions .feature-idea-label { display:block; margin-bottom:12px; font-size:18px; font-weight:500; line-height:1.4; }
+#feature-suggestions .feature-suggestion-controls { display:flex; align-items:center; gap:12px; min-width:0; }
+#campaign-page #feature-suggestions #build-together-idea {
+  box-sizing:border-box;
+  flex:1;
+  width:0;
+  min-width:0;
+  height:68px;
+  margin:0;
+  padding:0 20px;
+  border:2px solid #b9b3c2;
+  border-radius:10px;
+  background:#fff;
+  color:var(--fs-ink) !important;
+  font:inherit;
+  font-size:18px;
+  outline:none;
+  caret-color:var(--fs-accent);
+  transition:border-color 160ms ease;
+}
+#campaign-page #feature-suggestions #build-together-idea:focus { border-color:var(--fs-accent); }
+#campaign-page #feature-suggestions #build-together-idea::placeholder { color:color-mix(in oklab,var(--brand-muted,#8a8494) 72%,var(--brand-raised,#fff)) !important; opacity:1; }
+#feature-suggestions .feature-suggestion-controls button {
+  box-sizing:border-box;
+  flex:none;
+  height:68px;
+  min-width:190px;
+  margin:0;
+  padding:0 30px;
+  border:0;
+  border-radius:10px;
+  background:var(--fs-accent);
+  color:var(--fs-on-accent);
+  font:600 18px/1.4 'DM Sans',Arial,sans-serif;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+@media(hover:hover) { #feature-suggestions .feature-suggestion-controls button:hover { background:color-mix(in srgb,var(--fs-accent) 86%,#fff); } }
+#feature-suggestions .feature-suggestion-controls button:focus-visible { outline:2px solid var(--fs-accent); outline-offset:3px; }
+#feature-suggestions .feature-suggestion-access { margin:0 28px; color:var(--fs-body); font-size:13px; line-height:1.5; }
+#feature-suggestions .feature-suggestion-status { margin:10px 22px 0; color:var(--fs-body); font-size:13px; line-height:1.5; }
+#feature-suggestions .feature-suggestion-status:empty { display:none; }
+
+/* Progressive enhancement: without JS (or with reduced motion) all six rows and
+   the form stay in flow, checked. With the sequence, the list sits in a window
+   four rows tall and the boxes start empty. */
+#feature-suggestions[data-sequence] .feature-suggestions-inner { display:flex; flex-direction:column; justify-content:center; }
+#feature-suggestions[data-sequence] .fs-intro { overflow:visible; }
+#feature-suggestions[data-sequence] .fs-card { transform-origin:50% 50%; }
+#feature-suggestions[data-sequence] .feature-suggestions-inner { perspective:1200px; }
+#feature-suggestions[data-sequence] .feature-list-viewport { height:var(--fs-window-height); overflow:clip; }
+#feature-suggestions[data-sequence] .feature-list-camera::before {
+  content:"";
+  position:absolute;
+  z-index:2;
+  inset-inline:0;
+  top:0;
+  height:72px;
+  pointer-events:none;
+  background:linear-gradient(to bottom,#fff 0%,rgba(255,255,255,.96) 18%,rgba(255,255,255,.65) 50%,rgba(255,255,255,0) 100%);
+  opacity:var(--fs-top-fade,0);
+}
+#feature-suggestions[data-sequence] .feature-check { background:transparent; border-color:var(--fs-check-line); }
+#feature-suggestions[data-sequence] .feature-check path { stroke-dasharray:1; stroke-dashoffset:1; }
+#feature-suggestions .fs-box-fill { position:absolute; inset:-2px; border-radius:8px; background:var(--fs-accent); transform:scale(0); }
+#feature-suggestions .fs-box-ring { position:absolute; inset:-2px; border-radius:10px; border:2px solid var(--fs-accent); opacity:0; pointer-events:none; }
+@media(max-width:600px) {
+  #campaign-page #feature-suggestions { --feature-row-height:92px; }
+  #feature-suggestions .feature-suggestions-inner { padding:72px 0; }
+  #feature-suggestions .fs-intro { margin-bottom:28px; }
+  #feature-suggestions .fs-intro-copy { margin-top:16px; font-size:16px; }
+  #feature-suggestions .feature-list-row.feature-existing { padding-inline:20px; font-size:19px; }
+}
+@media(max-width:480px) {
+  #feature-suggestions .feature-suggestion-row { padding:18px; }
+  #feature-suggestions .feature-suggestion-controls { flex-direction:column; align-items:stretch; }
+  #campaign-page #feature-suggestions #build-together-idea { flex:none; width:100%; }
+  #feature-suggestions .feature-suggestion-controls button { width:100%; }
+  #feature-suggestions .feature-suggestion-access,#feature-suggestions .feature-suggestion-status { margin-inline:18px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  #campaign-page #feature-suggestions { height:auto !important; }
+  #feature-suggestions[data-sequence] .feature-list-viewport { height:auto; overflow:visible; }
+  #feature-suggestions .feature-history-track { transform:none !important; }
+  #feature-suggestions .feature-list-camera::before,#feature-suggestions .feature-list-camera::after { display:none; }
+  #feature-suggestions .feature-check { transform:none !important; opacity:1 !important; transition:none !important; animation:none !important; }
+  #feature-suggestions .feature-check path { stroke-dashoffset:0 !important; transition:none !important; }
+  #campaign-page #feature-suggestions #build-together-idea { transition:none; }
+}
+@media(forced-colors:active) {
+  #feature-suggestions .feature-check,#feature-suggestions .fs-card { border:1px solid ButtonText; }
+  #campaign-page #feature-suggestions #build-together-idea:focus { outline:2px solid Highlight; outline-offset:2px; }
+}
+
+/* While the sequence plays, the moving parts sit on their own compositor layers. */
+#feature-suggestions[data-sequence=playing] :is(.fs-card,.feature-history-track,.feature-existing,#build-together-heading,.fs-intro-copy,.feature-idea-label,.idea-input-wrap,.idea-submit-wrap) { will-change:transform,opacity; }

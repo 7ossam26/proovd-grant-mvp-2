@@ -280,7 +280,7 @@ export async function notifyCampaignApproved(
     ],
     action: {
       label: 'Open your dashboard',
-      url: `${deps.context.appBaseUrl}/campaigns/${input.campaignId}/setup/live`,
+      url: `${deps.context.appBaseUrl}/campaigns/${input.campaignId}/setup/campaign-ready`,
     },
     reference: input.review.id,
     supportEmail: deps.context.supportEmail,

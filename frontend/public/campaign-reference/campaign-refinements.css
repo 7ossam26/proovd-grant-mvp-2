@@ -1,0 +1,40 @@
+/* Scoped refinements: FAQ, hero controls and editorial media. */
+#questions .faq-toggle{box-sizing:border-box;display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border:1px solid var(--brand-border);border-radius:50%;color:var(--brand-ink)}
+#questions details[open] .faq-plus-stem{display:none}
+#questions summary:focus-visible{outline:2px solid var(--brand-focus);outline-offset:4px;border-radius:8px}
+#hero-action .hero-payment-footer>details>summary{font-weight:600;color:#242424;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+#hero-action .hero-payment-footer>details>summary>span{display:grid;place-items:center;flex:none;width:22px;height:22px;border:1px solid #aaa;border-radius:50%;text-decoration:none}
+#hero #hero-media:is([data-kind=tweet],[data-kind=discord]) .cp-content>div{display:flex;flex-direction:column;min-height:calc(483.9 * var(--hero-unit));max-width:none !important}
+#hero #hero-media:is([data-kind=tweet],[data-kind=discord]) .cp-content>div>div:last-child{margin-top:auto !important}
+#hero #hero-media[data-kind=tweet] .cp-content>div>p:nth-of-type(1){font-size:clamp(20px,1.8vw,26px) !important;line-height:1.5 !important;margin-top:28px !important}
+#hero #hero-media[data-kind=tweet] .cp-content>div>p:nth-of-type(2){padding-block:24px}
+#hero #hero-media[data-kind=blog] .bc-newspaper{display:flex;flex-direction:column;padding:24px;min-height:calc(483.9 * var(--hero-unit));background:#fff;color:#101010;border:1px solid #d8d8d8;border-radius:0}
+#hero #hero-media[data-kind=blog] .bc-masthead{padding:8px 0 16px;border-top:3px solid #111;border-bottom:4px double #111}
+#hero #hero-media[data-kind=blog] .bc-brand{font:900 clamp(26px,2.65vw,42px)/1.05 Georgia,'Times New Roman',serif;letter-spacing:-.055em}
+#hero #hero-media[data-kind=blog] .bc-meta{order:2;margin:18px 0 0;padding-top:12px;border-top:1px solid #999;font-size:11px;font-weight:700;line-height:1.5;letter-spacing:.025em}
+#hero #hero-media[data-kind=blog] .bc-title{order:1;margin:20px 0 0;font:700 clamp(28px,2.45vw,38px)/1.06 Georgia,'Times New Roman',serif;letter-spacing:-.035em}
+#hero #hero-media[data-kind=blog] .bc-excerpt{order:3;margin:16px 0 24px;font:400 17px/1.55 Georgia,'Times New Roman',serif}
+#hero #hero-media[data-kind=blog] .bc-excerpt::first-letter{float:left;margin:4px 7px 0 0;font-size:48px;line-height:.85;font-weight:700}
+#hero #hero-media[data-kind=blog] .bc-source{order:4;margin-top:auto;padding-top:14px;border-top:4px double #111;font-size:11px;line-height:1.5}
+@media(max-width:900px){#hero #hero-media:is([data-kind=tweet],[data-kind=discord]) .cp-content>div{min-height:0;aspect-ratio:670/922}#hero #hero-media[data-kind=blog] .bc-newspaper{min-height:440px}}
+
+/* Keep emphasized reservation copy in normal flow, including narrow desktops. */
+#campaign-page #hero-action .hero-payment-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 16px;padding:0}
+#campaign-page #hero-action .hero-payment-footer>p{flex:1 1 310px;display:block;min-height:0;padding:0;text-align:center}
+#campaign-page #hero-action .hero-payment-footer>details{flex:0 0 auto;max-width:100%;margin-top:0 !important}
+#campaign-page #hero-action .hero-payment-footer>details>summary{position:static;margin-inline:auto}
+#campaign-page #hero-action .hero-payment-footer>details[open]{flex-basis:100%}
+#campaign-page #hero-action .hero-payment-footer>details>div{padding-top:12px !important}
+#campaign-page #questions details[open] summary>.faq-toggle{rotate:none}
+
+/* The tweet shares the video frame; its content scales within that frame. */
+#campaign-page #hero #hero-media[data-kind=tweet] .cp-content>div{container-type:inline-size;height:var(--hero-media-height);min-height:0;aspect-ratio:auto;padding:clamp(16px,5vw,26px) !important}
+#campaign-page #hero #hero-media[data-kind=tweet] .cp-content>div>p:nth-of-type(1){font-size:clamp(17px,6.8cqw,24px) !important;line-height:1.45 !important;margin-top:clamp(14px,5cqw,20px) !important}
+#campaign-page #hero #hero-media[data-kind=tweet] .cp-content>div>div:last-child{flex:none;margin-top:auto !important}
+#campaign-page #hero #hero-media[data-kind=tweet] .cp-content>div>p:nth-of-type(2){padding-block:0;font-size:clamp(11px,3.8cqw,15px) !important;margin-top:clamp(14px,4cqw,18px) !important}
+#campaign-page #hero #hero-media[data-kind=blog] .bc-newspaper{min-height:0}
+#campaign-page #hero #hero-media[data-kind=blog] .bc-source{margin-top:0;padding-top:14px}
+#campaign-page #hero #hero-media[data-kind=blog] .bc-excerpt{margin-bottom:22px}
+#campaign-page #hero #hero-media[data-kind=discord] .cp-content>div>div:nth-child(2){margin-top:auto;padding-bottom:16px !important}
+#campaign-page #hero #hero-media[data-kind=discord] .cp-content>div>div:last-child{margin-top:0 !important}
+#hero-action .hero-payment-footer>details>summary>span svg{display:block;flex:none}

@@ -1,0 +1,58 @@
+.ff[data-flow-page='campaign-reveal'] .ff__top,
+.ff[data-flow-page='campaign-reveal'] .ff-flow__back { display:none; }
+.campaign-reveal { position:fixed; inset:0; z-index:30; overflow:hidden; background:#fafafa; color:#013f17; font-family:'Satoshi',sans-serif; }
+.campaign-reveal *, .campaign-review * { box-sizing:border-box; }
+.campaign-reveal__page { position:absolute; inset:0; transform-origin:center; }
+.campaign-reveal__page iframe { display:block; width:100%; height:100%; border:0; background:#fafafa; }
+.campaign-reveal__loading, .campaign-reveal-status { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; padding:32px; text-align:center; color:#013f17; background:#fafafa; min-height:100svh; font-family:'Satoshi',sans-serif; }
+.campaign-reveal__loading { position:absolute; inset:0; z-index:3; }
+.campaign-reveal__loading img, .campaign-reveal-status img { width:112px; height:auto; margin-bottom:40px; }
+.campaign-reveal__loading h1, .campaign-reveal-status h1 { max-width:700px; margin:0; font-size:clamp(30px,4vw,54px); font-weight:700; letter-spacing:-.035em; line-height:1.12; }
+.campaign-reveal__loading p, .campaign-reveal-status p { margin:0; color:#526b5c; font-size:18px; }
+.campaign-reveal__loading button, .campaign-reveal-status button { padding:13px 24px; border:0; border-radius:12px; background:#38e995; color:#013f17; cursor:pointer; font:700 16px 'Satoshi',sans-serif; }
+.campaign-reveal button.campaign-reveal-link, .campaign-reveal-status button.campaign-reveal-link { background:transparent; text-decoration:underline; text-underline-offset:5px; }
+.campaign-reveal__entrance { position:absolute; inset:0; z-index:4; perspective:900px; overflow:hidden; }
+.campaign-reveal__curtain { position:absolute; top:0; bottom:0; width:50.1%; background:#fafafa; }
+.campaign-reveal__curtain--left { left:0; }
+.campaign-reveal__curtain--right { right:0; }
+.campaign-reveal__words { position:absolute; inset:0; pointer-events:none; }
+.campaign-reveal__fragment { position:absolute; top:50%; left:50%; width:clamp(180px,25vw,390px); margin-left:clamp(-195px,-12.5vw,-90px); color:#61786a; font-size:clamp(15px,1.7vw,26px); font-weight:500; line-height:1.3; text-align:center; opacity:0; }
+.campaign-reveal__fragment[data-tone='1'] { color:#13864c; font-weight:700; }
+.campaign-reveal__fragment[data-tone='2'] { color:#013f17; }
+.campaign-reveal__core { position:absolute; left:50%; top:50%; width:100px; height:100px; margin:-50px 0 0 -50px; border:1px solid #38e995; border-radius:30px; background:#38e995; opacity:0; box-shadow:inset 0 3px 12px #c1ffd8; }
+.campaign-reveal__core span { display:block; width:30px; height:30px; margin:34px; border:2px solid #013f17; border-radius:8px; }
+.campaign-reveal__caption { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding-bottom:90px; text-align:center; pointer-events:none; }
+.campaign-reveal__caption img { position:absolute; top:42px; left:42px; width:112px; }
+.campaign-reveal__caption h1 { position:relative; margin:0; padding:25px 45px; color:#013f17; background:#fafafa; border-radius:50%; font-size:clamp(38px,5.5vw,78px); font-weight:700; line-height:1.08; letter-spacing:-.035em; }
+.campaign-reveal__caption em { font-style:normal; color:#13864c; }
+.campaign-reveal__skip { position:absolute; bottom:32px; left:50%; transform:translateX(-50%); display:flex; gap:14px; align-items:center; padding:12px 20px; border:0; border-radius:12px; background:#fafafa; color:#013f17; font:500 15px 'Satoshi',sans-serif; white-space:nowrap; cursor:pointer; }
+.campaign-reveal__skip:hover { background:#e4f7ed; }
+.campaign-reveal :focus-visible, .campaign-review :focus-visible, .campaign-reveal-status :focus-visible { outline:2px solid #013f17; outline-offset:5px; }
+.campaign-reveal ::selection, .campaign-review ::selection { background:#bcf5d6; color:#013f17; }
+.campaign-review__overlay { position:fixed; inset:0; z-index:95; background:rgb(1 35 15 / 50%); backdrop-filter:blur(14px); }
+.campaign-review { position:fixed; top:50%; left:50%; z-index:96; transform:translate(-50%,-50%); width:min(560px,calc(100vw - 32px)); max-height:calc(100svh - 40px); overflow:auto; scrollbar-width:thin; scrollbar-color:#a2afa8 #fafafa; padding:40px 40px; border-radius:24px; background:#fafafa; color:#013f17; text-align:center; font-family:'Satoshi',sans-serif; box-shadow:0 24px 80px rgb(1 35 15 / 16%); }
+.campaign-review__close { position:absolute; top:18px; right:18px; display:grid; place-items:center; width:40px; height:40px; border:0; border-radius:50%; background:transparent; color:#013f17; cursor:pointer; }
+.campaign-review__close:hover { background:#e8f2ec; }
+.campaign-review__close svg { width:22px; height:22px; }
+.campaign-review__art { display:block; width:160px; height:auto; max-height:125px; object-fit:contain; margin:0 auto 28px; }
+.campaign-review h2 { margin:0; font-size:clamp(36px,4vw,48px); line-height:1.05; letter-spacing:-.035em; font-weight:700; }
+.campaign-review p { margin:22px auto 26px; max-width:38ch; color:#526b5c; font-size:17px; line-height:1.6; }
+.campaign-review__primary { display:flex; justify-content:center; align-items:center; gap:16px; width:100%; min-height:60px; padding:12px 24px; border:0; border-radius:14px; background:#38e995; box-shadow:inset 0 3px 8px #c1ffd8; color:#013f17; font:900 21px 'Satoshi',sans-serif; cursor:pointer; }
+.campaign-review__primary svg { width:23px; height:23px; }
+.campaign-review__primary:hover { background:#29df88; }
+.campaign-review__secondary { margin-top:18px; min-height:40px; padding:8px; border:0; background:none; color:#013f17; text-decoration:underline; text-underline-offset:5px; font:500 15px 'Satoshi',sans-serif; cursor:pointer; }
+.campaign-review p.campaign-review__demo { margin:22px 0 0; max-width:none; font-size:12px; line-height:1.5; color:#607567; }
+@media(max-width:600px) {
+  .campaign-review { padding:32px 24px; }
+  .campaign-review__art { width:130px; height:auto; }
+  .campaign-review p { font-size:16px; }
+  .campaign-reveal__caption img { top:26px; left:24px; width:96px; }
+  .campaign-reveal__fragment { font-size:15px; }
+  .campaign-reveal__caption h1 { padding:20px; }
+}
+@media(prefers-reduced-motion:reduce) { .campaign-reveal__words, .campaign-reveal__core { display:none; } }
+
+.campaign-review__primary { position:relative; white-space:nowrap; color:#fafafa; padding-inline:44px; text-align:center; font-size:clamp(18px,2vw,21px); }
+.campaign-review__primary svg { position:absolute; right:18px; top:50%; transform:translateY(-50%); }
+.campaign-review h2, .campaign-review p { width:100%; margin-inline:auto; text-align:center; }
+.campaign-review p { text-wrap:balance; }

@@ -1,0 +1,14 @@
+/* The existing campaign visualization, relocated and enlarged without changing the live design choice. */
+#hero-funding{grid-column:1/-1;justify-self:center;width:100%;max-width:1040px;min-width:0;align-self:start;scroll-margin-top:40px}
+.funding-original{box-sizing:border-box;width:100%;min-width:0;color:var(--brand-ink);font-family:inherit}
+.funding-original[hidden]{display:none !important}
+.funding-original-row{display:flex;align-items:center;justify-content:space-between;gap:20px;font-size:20px;line-height:1.5}
+.funding-original-count{display:flex;align-items:center;gap:12px;min-width:0}
+.funding-original-count strong{font-size:30px;font-weight:600;font-variant-numeric:tabular-nums}
+.funding-original-deadline{flex:none;color:var(--brand-body);font-size:18px;white-space:nowrap}
+.funding-avatars{display:flex;flex:none;align-items:center}
+.funding-avatars img{display:block;width:30px;height:30px;box-sizing:border-box;border:2px solid var(--brand-surface);border-radius:50%;object-fit:cover}
+.funding-avatars img+img{margin-left:-8px}
+.funding-original-track{height:10px;margin-top:16px;border-radius:5px;background:var(--brand-track);overflow:hidden}
+.funding-original-track>span{display:block;height:100%;background:var(--brand-support,var(--brand-accent));transform-origin:left}
+@media(max-width:600px){.funding-original-row{align-items:flex-start;flex-wrap:wrap;gap:10px;font-size:18px}.funding-original-count{gap:10px}.funding-original-count strong{font-size:28px}.funding-original-deadline{font-size:18px}.funding-original-track{margin-top:14px}}

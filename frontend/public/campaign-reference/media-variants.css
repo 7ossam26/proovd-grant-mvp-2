@@ -1,0 +1,14 @@
+/* Independent original-post previews. Campaign color controls never enter here. */
+.mv-card{box-sizing:border-box;width:100%;max-width:100%;margin:0;color:#121212;background:#fff;font:inherit;line-height:1.5;overflow-wrap:break-word}
+.mv-card *{box-sizing:border-box}
+.mv-card img{display:block;max-width:100%;filter:none}
+#hero-media .mv-card :is(h1,h2,h3){color:inherit}
+.mv-card svg{flex:none}
+.mv-card[hidden]{display:none !important}
+/* Larger carousel chrome; media content keeps its existing position. */
+#hero-carousel-controls > p{font-size:13px !important;gap:10px !important;line-height:1.5 !important}
+#hero-carousel-controls :is(.capnav,.carousel-pause){width:36px !important;height:36px !important}
+#hero-carousel-controls [role="progressbar"] > span{height:4px !important}
+#hero-carousel-controls > p > span:first-child{min-width:0}
+#hero-carousel-controls > p > span:last-child{flex:none}
+@media(max-width:370px){#hero-carousel-controls :is(.capnav,.carousel-pause){width:32px !important;height:36px !important}}
