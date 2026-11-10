@@ -1,20 +1,13 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { Dialog } from 'radix-ui';
 import { motionLive } from '../../components/anim.js';
+import { useHomeKit, type MenuPage } from './home-kit.js';
 
 const ICON = '/assets/founder-home/sidebar-toggle.svg';
 
 /** The homepage's pages the menu can open. */
 export type HomePage = 'reach' | 'money' | 'shop' | 'feedback' | 'payouts';
 export const HOME_PAGES: readonly HomePage[] = ['reach', 'money', 'shop', 'feedback', 'payouts'];
-/** The sections built so far open their page; the others are listed but go nowhere yet. */
-const SECTIONS: readonly { label: string; page?: HomePage }[] = [
-  { label: 'Reach', page: 'reach' },
-  { label: 'Money Raised', page: 'money' },
-  { label: 'Manage Shop', page: 'shop' },
-  { label: 'Backers Feedback', page: 'feedback' },
-  { label: 'Payouts', page: 'payouts' },
-];
 
 type Vars = Record<string, unknown>;
 interface Timeline {
@@ -37,15 +30,17 @@ export function FounderHomeMenu({ open, onClosed, returnFocusTo, page = 'reach',
   onClosed: () => void;
   returnFocusTo: RefObject<HTMLButtonElement | null>;
   /** The page showing, which the menu marks as current. */
-  page?: HomePage;
+  page?: MenuPage;
   /** Opens another page once the menu has folded away. */
-  onPage?: (page: HomePage) => void;
+  onPage?(page: MenuPage): void;
 }) {
+  // The founder's sections, or the Creator's on their homepage.
+  const sections = useHomeKit().menu;
   const overlay = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const motion = useRef<Timeline | null>(null);
   const closing = useRef(false);
-  const goingTo = useRef<HomePage | null>(null);
+  const goingTo = useRef<MenuPage | null>(null);
   // The menu folds back into its button first; the page it was asked for opens after.
   const closed = () => {
     const next = goingTo.current;
@@ -117,13 +112,14 @@ export function FounderHomeMenu({ open, onClosed, returnFocusTo, page = 'reach',
           <svg className="home-menu__arrow" viewBox="0 0 772 697" aria-hidden="true"><use href={`${ICON}#arrow`} transform="matrix(-1 0 0 1 974.5 0)" /></svg>
         </Dialog.Close>
         <ul className="home-menu__list">
-          {SECTIONS.map(section => {
+          {sections.map(section => {
             const current = section.page === page;
             const opens = section.page !== undefined && (current || onPage !== undefined);
             return <li key={section.label}>
               <button
                 type="button"
                 className={`home-menu__item${current ? ' is-current' : ''}`}
+                data-long={section.label.length > 18 || undefined}
                 aria-current={current ? 'page' : undefined}
                 aria-disabled={opens ? undefined : true}
                 onClick={opens ? () => { goingTo.current = current ? null : section.page ?? null; close(); } : undefined}

@@ -30,15 +30,15 @@ import {
   CreatorNotificationSettings,
 } from './surfaces/notifications/NotificationSettings.js';
 import { StripeReturn } from './surfaces/payouts/StripeReturn.js';
-import { WelcomeStep } from './surfaces/creator-flow/WelcomeStep.js';
-import { PasswordStep as CreatorPasswordStep } from './surfaces/creator-flow/PasswordStep.js';
-import { ProfileStep } from './surfaces/creator-flow/ProfileStep.js';
-import { ChannelStep } from './surfaces/creator-flow/ChannelStep.js';
-import { VoiceStep as CreatorVoiceStep } from './surfaces/creator-flow/VoiceStep.js';
-import { PresenceStep } from './surfaces/creator-flow/PresenceStep.js';
-import { VerifyStep } from './surfaces/creator-flow/VerifyStep.js';
-import { AgreeStep } from './surfaces/creator-flow/AgreeStep.js';
-import { DoneStep } from './surfaces/creator-flow/DoneStep.js';
+import { IntroStep as CreatorIntroStep } from './surfaces/creator-invite/IntroStep.js';
+import { ProfileStep as CreatorProfileStep } from './surfaces/creator-invite/ProfileStep.js';
+import { EmailStep as CreatorEmailStep } from './surfaces/creator-invite/EmailStep.js';
+import { CodeStep as CreatorCodeStep } from './surfaces/creator-invite/CodeStep.js';
+import { PasswordStep as CreatorPasswordStep } from './surfaces/creator-invite/PasswordStep.js';
+import { MatchStep as CreatorMatchStep } from './surfaces/creator-invite/MatchStep.js';
+import { PitchStep as CreatorPitchStep } from './surfaces/creator-invite/PitchStep.js';
+import { PitchApplication as CreatorPitchApplication } from './surfaces/creator-invite/PitchApplication.js';
+import { CreatorHomeStep } from './surfaces/creator-invite/CreatorHome.js';
 import { CreatorHome } from './surfaces/creator-app/CreatorHome.js';
 import { CreatorWork } from './surfaces/creator-app/CreatorWork.js';
 import { CreatorEarnings } from './surfaces/creator-app/CreatorEarnings.js';
@@ -98,18 +98,6 @@ function DraftVettingRedirect() {
   const { token = '' } = useParams();
   return <Navigate to={founderFlowPath('positioning', token)} replace />;
 }
-/**
- * The interim signup address Session B parked Phase 08b's page at.
- *
- * Retired to a redirect by Session C rather than deleted, because the address
- * shipped and somebody may have it open. `/agree` is the screen that took its
- * job.
- */
-function CreatorFinishRedirect() {
-  const { token = '' } = useParams();
-  return <Navigate to={`/creator-invitation/${encodeURIComponent(token)}/agree`} replace />;
-}
-
 /**
  * The old token-addressed possible-creators result. It pointed at the claim
  * until 2026-08-20, when that result pair was removed from the token flow; a
@@ -542,62 +530,24 @@ const rootChildren: RouteObject[] = [
     element: <DraftResultRedirect />,
   },
   /*
-   * The Creator onboarding flow — Creator Flow v2 Session B (2026-08-19).
+   * The Creator invitation flow, rebuilt from scratch on 2026-11-10.
    *
-   * One address per page, outside every shell and every guard, for
-   * `CreatorFlowPage`'s reasons. `/creator-invitation/:token` does not move: it
-   * is `AFFILIATE_CLAIM_PATH`, it is what the §8 invitation email points at,
-   * and every later page hangs below it so the token travels in the path and
-   * nowhere else (§28.1).
-   *
-   * `CREATOR_FLOW_PAGES` is the one list of these, read by the router, the help
-   * drawer, and §33.11's flow register. A page here and not there has no help
-   * card; a page there and not here is an address that 404s.
+   * `/creator-invitation/:token` is the address the invitation email points
+   * at, and every later page hangs below it so the token travels in the path
+   * and nowhere else (§28.1). `INVITE_PAGES` in `creator-invite/invite.ts` is
+   * the list of them. In pitch-demo builds `/creator-invitation/reference`
+   * walks through it as a sample Creator.
    */
-  {
-    path: 'creator-invitation/:token',
-    element: <WelcomeStep />,
-  },
-  {
-    path: 'creator-invitation/:token/password',
-    element: <CreatorPasswordStep />,
-  },
-  {
-    path: 'creator-invitation/:token/you',
-    element: <ProfileStep />,
-  },
-  {
-    path: 'creator-invitation/:token/channel',
-    element: <ChannelStep />,
-  },
-  {
-    path: 'creator-invitation/:token/voice',
-    element: <CreatorVoiceStep />,
-  },
-  {
-    path: 'creator-invitation/:token/presence',
-    element: <PresenceStep />,
-  },
-  {
-    path: 'creator-invitation/:token/verify',
-    element: <VerifyStep />,
-  },
-  {
-    path: 'creator-invitation/:token/agree',
-    element: <AgreeStep />,
-  },
-  {
-    /*
-     * Phase 08b's compact signup lived here for the length of Session B, as the
-     * interim tail of the flow. Session C built screens 4–8 and the claim, so
-     * `CreatorSignup` is deleted and the address is a redirect — somebody may
-     * have it open, and `/agree` is what it was standing in for.
-     *
-     * The Founder flow retired `/draft/:token/vetting` exactly this way.
-     */
-    path: 'creator-invitation/:token/finish',
-    element: <CreatorFinishRedirect />,
-  },
+  { path: 'creator-invitation/:token', element: <CreatorIntroStep /> },
+  { path: 'creator-invitation/:token/you', element: <CreatorProfileStep /> },
+  { path: 'creator-invitation/:token/email', element: <CreatorEmailStep /> },
+  { path: 'creator-invitation/:token/code', element: <CreatorCodeStep /> },
+  { path: 'creator-invitation/:token/password', element: <CreatorPasswordStep /> },
+  { path: 'creator-invitation/:token/match', element: <CreatorMatchStep /> },
+  { path: 'creator-invitation/:token/pitch/:n', element: <CreatorPitchStep /> },
+  { path: 'creator-invitation/:token/pitch/:n/application', element: <CreatorPitchApplication /> },
+  { path: 'creator-invitation/:token/home', element: <CreatorHomeStep /> },
+  { path: 'creator-invitation/:token/home/:page', element: <CreatorHomeStep /> },
   {
     /*
      * Every session-scoped CREATOR address, behind one guard.
@@ -606,9 +556,6 @@ const rootChildren: RouteObject[] = [
      * to be remembered on each new entry is one that eventually is not. Adding
      * a Creator surface inside this group inherits the check; adding one
      * outside it is a visible choice somebody made.
-     *
-     * `creator-invitation/:token` is deliberately NOT in here — it is reached
-     * with an invitation token and no account, which is the whole of §11.
      *
      * The server decides access regardless: every /api/creator route is behind
      * requireRole(auth, 'affiliate') on every request. This decides rendering.
@@ -619,23 +566,6 @@ const rootChildren: RouteObject[] = [
       </RequireRole>
     ),
     children: [
-      {
-    /*
-     * Screen 8 of the Creator flow (§11, §33.2.2, §33.2.3) — Session C.
-     *
-     * Inside the session group and NOT at a `/creator-invitation/:token`
-     * address, because the claim revokes the token: every stage-1 address
-     * answers the one rejection from the instant the account exists. It is
-     * `CREATOR_FLOW_PAGES`' one `param: 'none'` page for that reason.
-     *
-     * It is also the one signed-in Creator address deliberately OUTSIDE the app
-     * shell below: it is the last screen of a full-bleed nine-screen sequence,
-     * and a navigation rail on it would offer four ways out of a moment whose
-     * whole job is to hand over to Home.
-     */
-    path: 'creator/welcome',
-    element: <DoneStep />,
-  },
   {
     /*
      * The Creator app, inside its own shell — Session E.

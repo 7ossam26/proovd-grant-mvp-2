@@ -1,4 +1,5 @@
 import type { RefObject } from 'react';
+import { useHomeKit } from './home-kit.js';
 
 /** The small "opens elsewhere" mark beside links and on selected cards. */
 export function OpenIcon() {
@@ -13,17 +14,18 @@ export function HomeHead({ campaignId, shopName, menuButton, menuOpen, onOpenMen
   menuOpen: boolean;
   onOpenMenu: () => void;
 }) {
+  const own = useHomeKit().head;
   return <header className="home__head">
     <button type="button" className="home__toggle" ref={menuButton} aria-label="Open menu" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={onOpenMenu}>
       <img src="/assets/founder-home/sidebar-toggle.svg" alt="" />
     </button>
     <div className="home__shop">
-      <p className="home__shop-name">{shopName}</p>
-      <a className="home__shop-link" href={`/campaign/${encodeURIComponent(campaignId)}`} target="_blank" rel="noreferrer" aria-label="Open your campaign page">
+      <p className="home__shop-name">{own?.title ?? shopName}</p>
+      {!own && <a className="home__shop-link" href={`/campaign/${encodeURIComponent(campaignId)}`} target="_blank" rel="noreferrer" aria-label="Open your campaign page">
         <span>https://proovd.co</span>
         <OpenIcon />
-      </a>
+      </a>}
     </div>
-    <img className="home__avatar" src="/assets/founder-home/shop-avatar.webp" alt="" />
+    <img className="home__avatar" src={own?.avatar ?? '/assets/founder-home/shop-avatar.webp'} alt="" />
   </header>;
 }

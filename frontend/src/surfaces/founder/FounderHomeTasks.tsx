@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Copy, liveGsap, type Timeline } from './FounderHomeScreens.js';
-import { MONEY_TASKS, MORE_MONEY_TASKS, type MoneyTask } from './founder-home-data.js';
+import type { MoneyTask } from './founder-home-data.js';
+import { useHomeKit } from './home-kit.js';
 
 /*
  * Money Raised's third screen, under Progress: a short list of things the
@@ -9,7 +10,6 @@ import { MONEY_TASKS, MORE_MONEY_TASKS, type MoneyTask } from './founder-home-da
  * pixels from the design, measured with the page resting on this screen.
  */
 
-const HEADING = 'We recommend doing some of these to boost your numbers...';
 /** One row of the list, in reference pixels. */
 export const TASK_ROW = 132;
 
@@ -70,6 +70,7 @@ export function MoneyTasks({ campaignId, open, onOpen }: {
   open: boolean;
   onOpen: (open: boolean) => void;
 }) {
+  const { tasksHeading: HEADING, tasksSub, tasks: MONEY_TASKS, moreTasks: MORE_MONEY_TASKS } = useHomeKit().money;
   const [done, setDone] = useState<ReadonlySet<string>>(() => rememberedDone(campaignId));
   const extra = useRef<HTMLDivElement>(null);
   const toggle = (id: string) => setDone(current => {
@@ -101,7 +102,7 @@ export function MoneyTasks({ campaignId, open, onOpen }: {
     <h2 className="home-tasks__heading">
       {HEADING.split(' ').map((word, index) => <span key={index}>{index > 0 && ' '}<span className="home-tasks__word">{word}</span></span>)}
     </h2>
-    <Copy x={338} base={560} size={29.7} weight={400} className="home-tasks__sub">We provide you with learning material for each one for the smoothest possible experience</Copy>
+    <Copy x={338} base={560} size={29.7} weight={400} className="home-tasks__sub">{tasksSub}</Copy>
     <div className="home-tasks__list">
       <ul className="home-tasks__rows">{MONEY_TASKS.map(row)}</ul>
       <div className={`home-tasks__extra${open ? ' is-open' : ''}`} ref={extra} aria-hidden={!open}>

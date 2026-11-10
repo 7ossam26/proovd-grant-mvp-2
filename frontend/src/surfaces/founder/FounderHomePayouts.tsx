@@ -5,14 +5,8 @@ import { FounderHomeMenu, type HomePage } from './FounderHomeMenu.js';
 import { YourMoney, buildMoneyReveal } from './FounderHomePayoutsBalance.js';
 import { Copy, liveGsap, settleOnto, type Timeline } from './FounderHomeScreens.js';
 import type { MoneyShareId } from './founder-home-data.js';
-import {
-  PAYOUT_SETUP_POINTS,
-  PAYOUT_SPLIT,
-  PAYOUT_STEPS,
-  PAYOUT_STEP_NOW,
-  STRIPE_CARD_FEE,
-  STRIPE_DASHBOARD_URL,
-} from './founder-payouts-data.js';
+import { PAYOUT_SETUP_POINTS, STRIPE_DASHBOARD_URL } from './founder-payouts-data.js';
+import { useHomeKit } from './home-kit.js';
 import './founder-payouts.css';
 
 /*
@@ -115,6 +109,7 @@ function PayoutsPage({ campaignId, shopName, onPage, ready, onSetUp, onBack }: {
   const menuButton = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [lit, setLit] = useState<MoneyShareId | null>(null);
+  const { split: PAYOUT_SPLIT, fee: STRIPE_CARD_FEE, whenTitle, steps: PAYOUT_STEPS, stepNow: PAYOUT_STEP_NOW } = useHomeKit().payouts;
 
   useEffect(() => {
     if (!root.current) return;
@@ -138,6 +133,8 @@ function PayoutsPage({ campaignId, shopName, onPage, ready, onSetUp, onBack }: {
         <FounderHomeMenu open={menuOpen} onClosed={() => setMenuOpen(false)} returnFocusTo={menuButton} page="payouts" onPage={onPage} />
       </div>
 
+      {/* The page's own name, for whoever reads it by headings; its questions are the visible titles. */}
+      <h1 className="sr-only">Payouts</h1>
       <section className="home-pay home-pay--money" aria-label="How much you have">
         <YourMoney />
       </section>
@@ -183,7 +180,7 @@ function PayoutsPage({ campaignId, shopName, onPage, ready, onSetUp, onBack }: {
       <section className="home-pay home-pay--when" aria-label="When you get paid">
         <div className="home-pay__card">
           <Copy x={58} base={472 - 385} size={28.8} weight={400} className="home-pay__kicker home-pay__kicker--soft">“When do I get paid?”</Copy>
-          <h2 className="home-pay__title home-pay__title--when">Once your product ships.</h2>
+          <h2 className="home-pay__title home-pay__title--when">{whenTitle}</h2>
           <ol className="home-pay__steps">
             {PAYOUT_STEPS.map((step, index) => <li
               key={step.title}

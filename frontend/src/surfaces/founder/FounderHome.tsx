@@ -775,6 +775,74 @@ interface Gsap {
 function liveGsap(): Gsap | null {
   return motionLive() ? (window as unknown as { gsap: Gsap }).gsap : null;
 }
+
+/**
+ * Reach's bar chart on its own, for a page other than Reach: the same bars,
+ * axes, hover tip, Metric and Time range menus and total, arriving and
+ * changing the way they do on Reach. The series comes from the page, so a
+ * Creator's performance reads their own numbers.
+ */
+export function PerformanceChart({ title, seriesOf }: {
+  title: string;
+  seriesOf: (metric: Metric, range: Range) => HomeSeries;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  const [metric, setMetric] = useState<Metric>('sales');
+  const [range, setRange] = useState<Range>('week');
+  const series = useMemo(() => seriesOf(metric, range), [seriesOf, metric, range]);
+  const shown = useRef({ value: 0 });
+  const drawn = useRef(series);
+
+  // The first paint, as Reach's: a remount plays it again.
+  useLayoutEffect(() => {
+    if (!root.current) return;
+    drawn.current = series;
+    return enterHome(root.current, series, shown.current);
+    // Only on arrival; later series are the effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // A new metric or range: the bars and total move to it.
+  useLayoutEffect(() => {
+    if (!root.current || drawn.current === series) return;
+    drawn.current = series;
+    changeSeries(root.current, series, shown.current, 0);
+  }, [series]);
+
+  return <div className="home__main home-perf-chart" ref={root}>
+    <p className="home-perf-chart__title">{title}</p>
+    <div className="home__panel">
+      <div className="home-chart" role="img" aria-label={`${title}, ${METRIC_LABEL[metric]} ${RANGE_LABEL[range]}: ${formatTotal(series.total)} ${series.word}`}>
+        <div aria-hidden="true">
+          {Y_TICK_CENTER.map(center => <span key={center} className="home-chart__y" data-y style={{ '--y': center } as React.CSSProperties} />)}
+          <span className="home-chart__y home-chart__y--zero">0</span>
+          <span className="home-chart__axis" />
+          <span className="home-chart__base" />
+          {BAR_LEFT.map((left, slot) => <span
+            key={left}
+            className="home-bar"
+            style={{ '--x': left } as React.CSSProperties}
+            onPointerEnter={() => { if (root.current) showBarTip(root.current, slot, series); }}
+            onPointerLeave={() => { if (root.current) hideBarTip(root.current); }}
+          ><span className="home-bar__fill" /></span>)}
+          {X_LABEL_CENTER.map(center => <span key={center} className="home-chart__x" data-x style={{ '--x': center } as React.CSSProperties} />)}
+          <span className="home-tip">
+            <span className="home-tip__date" />
+            <span className="home-tip__value" />
+            <span className="home-tip__part"><span className="home-tip__swatch" /><span className="home-tip__name" /><span className="home-tip__amount" /></span>
+          </span>
+        </div>
+      </div>
+      <div className="home-stat">
+        <div className="home-stat__filters">
+          <FounderHomeFilter kind="metric" label="Metric" value={metric} rows={METRIC_ROWS} onPick={setMetric} />
+          <FounderHomeFilter kind="range" label="Time range" value={range} rows={RANGE_ROWS} onPick={setRange} />
+        </div>
+        <p className="home-stat__total" aria-hidden="true" />
+        <p className="home-stat__word" aria-hidden="true" />
+      </div>
+    </div>
+  </div>;
+}
 const within = <T extends Element = HTMLElement>(root: Element, selector: string) => Array.from(root.querySelectorAll<T>(selector));
 
 function chartTargets(root: HTMLElement, series: HomeSeries) {

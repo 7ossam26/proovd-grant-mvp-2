@@ -1,7 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { FounderHomeFilter, RANGE_ROWS } from './FounderHomeFilter.js';
 import { Copy, liveGsap, type Timeline } from './FounderHomeScreens.js';
-import { MONEY_QUICK_LINKS, MONEY_RAISED, QUICK_FACTS, RAISED_POINTS, formatTick, raisedPointTime, type QuickLinkId, type Range } from './founder-home-data.js';
+import { useHomeKit } from './home-kit.js';
+import { MONEY_QUICK_LINKS, QUICK_FACTS, RAISED_POINTS, formatTick, raisedPointTime, type QuickLinkId, type Range } from './founder-home-data.js';
 
 /*
  * Money Raised's chart screen: money raised over the range picked, as a green
@@ -97,6 +98,7 @@ export function raisedArea(values: readonly number[], step: number): string {
 const SWEEP = { x: PLOT.left - 20, width: PLOT.right - PLOT.left + 40 };
 
 export function RaisedChart() {
+  const { series: MONEY_RAISED, seriesWord, seriesVerb } = useHomeKit().money;
   const [range, setRange] = useState<Range>('week');
   const [hovered, setHovered] = useState<number | null>(null);
   const series = MONEY_RAISED[range];
@@ -154,7 +156,7 @@ export function RaisedChart() {
   const tipAlign = point && point.x > PLOT.right - 110 ? 'end' : point && point.x < PLOT.left + 110 ? 'start' : 'middle';
 
   return <div className="home-raised" ref={card}>
-    <div className="home-raised__card" role="img" aria-label={`Money raised, ${rangeName}: $${series.total} total raised`}>
+    <div className="home-raised__card" role="img" aria-label={`Money ${seriesVerb}, ${rangeName}: $${series.total} ${seriesWord}`}>
       <svg
         className="home-raised__plot"
         ref={plot}
@@ -195,7 +197,7 @@ export function RaisedChart() {
         aria-hidden="true"
       >
         <strong>{hovered === null ? '' : `$${series.values[hovered]}`}</strong>
-        <span>{hovered === null ? '' : `raised by ${raisedPointTime(range, hovered)}`}</span>
+        <span>{hovered === null ? '' : `${seriesVerb} by ${raisedPointTime(range, hovered)}`}</span>
       </div>
       {TICK_Y.map((_, index) => <Copy
         key={`${range}-${index}`}
@@ -216,7 +218,7 @@ export function RaisedChart() {
     <div className="home-raised__stat">
       <FounderHomeFilter kind="range" pillClass="home-pill home-pill--range home-raised__pill" label="Time range" value={range} rows={RANGE_ROWS} onPick={setRange} />
       <Copy x={1008} base={504.5} size={77.5} weight={500} className="home-raised__total" countTo={series.total}>{`$${series.total}`}</Copy>
-      <Copy x={1009} base={610} size={77.5} weight={500} className="home-raised__word">total raised</Copy>
+      <Copy x={1009} base={610} size={77.5} weight={500} className="home-raised__word">{seriesWord}</Copy>
     </div>
   </div>;
 }

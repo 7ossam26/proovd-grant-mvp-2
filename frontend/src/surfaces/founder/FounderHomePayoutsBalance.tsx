@@ -1,8 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { Copy, liveGsap, type Timeline } from './FounderHomeScreens.js';
+import { useHomeKit } from './home-kit.js';
 import {
-  PAYOUT_BALANCE,
-  PAYOUT_WITHDRAWALS,
   STRIPE_PAYOUTS_URL,
   dollars,
   withdrawalDay,
@@ -25,7 +24,7 @@ const gsapNow = () => liveGsap() as unknown as Gsap | null;
 type Part = keyof PayoutBalance;
 
 const FIGURES: readonly { id: Part; label: string; caption: string; x: number }[] = [
-  { id: 'projected', label: 'Projected', caption: 'Your cut, once your product ships.', x: 207 },
+  { id: 'projected', label: 'Projected', caption: '', x: 207 },
   { id: 'available', label: 'Available', caption: 'In your Stripe balance, ready now.', x: 727 },
   { id: 'withdrawn', label: 'Withdrawn', caption: 'Sent on to your bank so far.', x: 1247 },
 ];
@@ -59,14 +58,14 @@ function ArrowUpRight() {
   return <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 9.5 9.5 2.5M4 2.5h5.5V8" /></svg>;
 }
 
-function Status({ status }: { status: (typeof PAYOUT_WITHDRAWALS)[number]['status'] }) {
+function Status({ status }: { status: 'in-transit' | 'paid' }) {
   return status === 'paid'
     ? <span className="home-pay__status is-paid"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="m3 7.4 2.6 2.6L11 4.6" /></svg>Paid</span>
     : <span className="home-pay__status is-moving"><span className="home-pay__dot" aria-hidden="true" />In transit</span>;
 }
 
 export function YourMoney() {
-  const balance = PAYOUT_BALANCE;
+  const { balance, withdrawals: PAYOUT_WITHDRAWALS, projectedCaption } = useHomeKit().payouts;
   const [lit, setLit] = useState<Part | null>(null);
   const widths = barWidths(BAR_PARTS.map(part => balance[part.id]));
   const lefts = widths.map((_, index) => BAR_LEFT + widths.slice(0, index).reduce((sum, width) => sum + width + BAR_GAP, 0));
@@ -89,7 +88,7 @@ export function YourMoney() {
           <span className="home-pay__amount-num" data-to={balance[figure.id]}>{dollars(balance[figure.id])}</span>
           <span className="home-pay__amount-word">{figure.label}</span>
         </Copy>
-        <Copy x={0} base={98} size={20.4} weight={400} className="home-pay__caption">{figure.caption}</Copy>
+        <Copy x={0} base={98} size={20.4} weight={400} className="home-pay__caption">{figure.id === 'projected' ? projectedCaption : figure.caption}</Copy>
       </li>)}
     </ul>
 
@@ -108,6 +107,7 @@ export function YourMoney() {
       <h3 className="home-pay__history-title">Withdrawal history</h3>
       <a className="home-pay__history-all" href={STRIPE_PAYOUTS_URL} target="_blank" rel="noreferrer">All payouts in Stripe<ArrowUpRight /></a>
       <ol className="home-pay__withdrawals" aria-label="Withdrawal history">
+        {PAYOUT_WITHDRAWALS.length === 0 && <li className="home-pay__withdrawal home-pay__withdrawal--none">Nothing withdrawn yet.</li>}
         {PAYOUT_WITHDRAWALS.map(withdrawal => <li key={withdrawal.id} className="home-pay__withdrawal">
           <span className="home-pay__withdrawal-day">{withdrawalDay(withdrawal.date)}</span>
           <span className="home-pay__withdrawal-bank">{`To ${withdrawal.bank}`}</span>

@@ -1,0 +1,73 @@
+import { useCallback, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
+import { motionLive, pageExit } from '../../components/anim.js';
+import { SurfaceLoading, supportMailto } from '../../features/public/states.js';
+import { LinkUnavailable } from '../LinkUnavailable.js';
+import type { Invite } from './invite.js';
+import './creator-invite.css';
+
+type Gsap = {
+  context: (fn: () => void, scope?: Element) => { revert: () => void };
+  timeline: (vars?: Record<string, unknown>) => GsapTimeline;
+  set: (targets: unknown, vars: Record<string, unknown>) => void;
+  fromTo: (targets: unknown, from: Record<string, unknown>, to: Record<string, unknown>) => unknown;
+  to: (targets: unknown, vars: Record<string, unknown>) => unknown;
+};
+export type GsapTimeline = {
+  to: (targets: unknown, vars: Record<string, unknown>, at?: number | string) => GsapTimeline;
+  fromTo: (targets: unknown, from: Record<string, unknown>, to: Record<string, unknown>, at?: number | string) => GsapTimeline;
+  set: (targets: unknown, vars: Record<string, unknown>, at?: number | string) => GsapTimeline;
+  call: (fn: () => void, params?: unknown[], at?: number | string) => GsapTimeline;
+  addLabel: (label: string, at?: number | string) => GsapTimeline;
+  seek: (at: number | string) => GsapTimeline;
+  kill: () => void;
+};
+
+/** GSAP when motion is on; null for reduced motion or a page without the runtime. */
+export const inviteGsap = (): Gsap | null => (motionLive() ? (window as unknown as { gsap?: Gsap }).gsap ?? null : null);
+
+/** Fade the page's stage, then go: the flow's one way forward. */
+export function useLeave() {
+  const navigate = useNavigate();
+  return useCallback((stage: HTMLElement | null, to: string) => {
+    pageExit(stage, () => { void navigate(to); });
+  }, [navigate]);
+}
+
+/** The wordmark and HELP, as the founder flow's full-bleed pages draw them. */
+export function InviteHeader() {
+  return <header className="ci-head">
+    <img src="/assets/proovd-logo.svg" alt="Proovd" />
+    <a className="ci-head__help" href={supportMailto('Help with my Proovd creator invitation')}>HELP</a>
+  </header>;
+}
+
+/** The two states every screen has before its own: still reading, and a link that doesn't open. */
+export function InviteGate({ invite, unavailable, subject, children }: {
+  invite: Invite | null;
+  unavailable: boolean;
+  subject: string;
+  children: (invite: Invite) => ReactNode;
+}) {
+  if (unavailable) return <LinkUnavailable />;
+  if (!invite) return <SurfaceLoading subject={subject} reference="Your invitation link" />;
+  return <>{children(invite)}</>;
+}
+
+/** A creator's photo, or their initial on a tile when there is none on file. */
+export function CreatorPhoto({ invite, className }: { invite: Invite; className?: string }) {
+  const { photo, firstName, handle } = invite.profile;
+  const initial = (firstName || handle.replace(/^@/, '') || '?').slice(0, 1).toUpperCase();
+  return <span className={`ci-photo${className ? ` ${className}` : ''}`}>
+    {photo ? <img src={photo} alt="" /> : <span className="ci-photo__initial" aria-hidden="true">{initial}</span>}
+  </span>;
+}
+
+/** The platform's mark, beside its name. */
+export function PlatformIcon({ platform }: { platform: string | null }) {
+  if (platform === 'youtube') return <svg className="ci-icon" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#ff0000" /><path d="M11 5.6v8.8l7.6-4.4z" fill="#fff" /></svg>;
+  if (platform === 'tiktok') return <svg className="ci-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 3c.4 2.2 1.8 3.7 4 4v3.1a7.3 7.3 0 0 1-4-1.2v6.3A6.1 6.1 0 1 1 10.5 9v3.2a3 3 0 1 0 2.9 3V3h3.2Z" fill="#111" /></svg>;
+  if (platform === 'instagram') return <svg className="ci-icon" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="ci-ig" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#f9b13a" /><stop offset=".5" stopColor="#e1306c" /><stop offset="1" stopColor="#7b3fe4" /></linearGradient></defs><rect x="2" y="2" width="20" height="20" rx="6" fill="url(#ci-ig)" /><circle cx="12" cy="12" r="4.3" fill="none" stroke="#fff" strokeWidth="2" /><circle cx="17.4" cy="6.6" r="1.3" fill="#fff" /></svg>;
+  if (platform === 'podcast') return <svg className="ci-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="#7b3fe4" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="#7b3fe4" strokeWidth="2" strokeLinecap="round" /></svg>;
+  return <svg className="ci-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#41ed98" /><path d="m8 12.5 2.6 2.6L16.5 9" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}

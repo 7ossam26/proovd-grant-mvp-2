@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Copy, liveGsap, type Timeline } from './FounderHomeScreens.js';
-import { MONEY_PROGRESS, PROGRESS_BARS, litBars, type ProgressState } from './founder-home-data.js';
+import { PROGRESS_BARS, litBars, type MoneyProgress, type ProgressState } from './founder-home-data.js';
+import { useHomeKit } from './home-kit.js';
 
 /*
  * Money Raised's second screen, Progress: one blue card saying how the campaign
@@ -27,21 +28,22 @@ const PANEL_TEXT: Record<ProgressState, { titleBase: number; titleSize: number; 
 };
 
 export function ProgressCard({ state }: { state: ProgressState }) {
-  const progress = MONEY_PROGRESS[state];
+  const { progress: progressByState, progressLabel, dailyLabel } = useHomeKit().money;
+  const progress = progressByState[state];
   const lit = litBars(progress.raised);
   const text = PANEL_TEXT[state];
   return <div
     className={`home-progress home-progress--${state}`}
     role="group"
-    aria-label={`${progress.title} ${progress.note}. Raised ${progress.raised}% of the goal, averaging $${progress.dailyIncome} a day.`}
+    aria-label={`${progress.title} ${progress.note}. ${progressLabel} ${progress.raised}% of the goal, averaging $${progress.dailyIncome} a day.`}
   >
     <div className="home-progress__panel">
       <Copy center base={text.titleBase} size={text.titleSize} weight={600} className="home-progress__title">{progress.title}</Copy>
       <Copy center base={text.noteBase} size={35} weight={600} className="home-progress__note">{progress.note}</Copy>
     </div>
-    <Copy x={57.5} base={465.5} size={45.3} weight={600} className="home-progress__label">Raised</Copy>
+    <Copy x={57.5} base={465.5} size={45.3} weight={600} className="home-progress__label">{progressLabel}</Copy>
     <Copy x={57} base={603.8} size={134} weight={700} className="home-progress__pct" countTo={progress.raised}>{`${progress.raised}%`}</Copy>
-    <Copy base={487.5} size={37} weight={400} className="home-progress__avg">Avg. Daily Income</Copy>
+    <Copy base={487.5} size={37} weight={400} className="home-progress__avg">{dailyLabel}</Copy>
     <Copy base={614.5} size={101.5} weight={500} className="home-progress__amount" countTo={progress.dailyIncome}>{`$${progress.dailyIncome}`}</Copy>
     <div className="home-progress__bars" aria-hidden="true">
       {Array.from({ length: PROGRESS_BARS }, (_, index) => <span
@@ -68,10 +70,9 @@ const OUT_PAUSE = 0.16;
  * row lights all the way along, and then its bars drop away and the card
  * draws up to its height without them.
  */
-export function buildProgressReveal(card: HTMLElement, state: ProgressState): Timeline | null {
+export function buildProgressReveal(card: HTMLElement, state: ProgressState, progress: MoneyProgress): Timeline | null {
   const gsap = liveGsap();
   if (!gsap) return null;
-  const progress = MONEY_PROGRESS[state];
   const all = (selector: string) => Array.from(card.querySelectorAll<HTMLElement>(selector));
   const bars = all('.home-progress__bar');
   const lit = bars.slice(0, litBars(progress.raised));

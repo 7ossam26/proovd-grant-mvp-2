@@ -1,0 +1,191 @@
+/* A founder's pitch (2026-11-10). Composed on a 2000 × 1239 reference: on the click-through, 1cqw is 20 of its pixels. */
+
+/* ── The click-through ── */
+.ci-pitch { cursor:pointer; user-select:none; outline:0; }
+.ci-pitch__frame { position:absolute; left:50%; top:50%; width:min(100vw, 161.42svh); aspect-ratio:2000 / 1239; transform:translate(-50%, -50%); container-type:inline-size; }
+.ci-pitch__stage { position:absolute; inset:0; color:#013f17; }
+.ci-pitch__stage :is(h1, p) { max-width:none; margin:0; color:inherit; }
+.ci-pitch__hint { position:absolute; left:0; right:0; top:48.4cqw; margin:0; max-width:none; color:#a2afa8; font-size:2cqw; font-weight:400; line-height:1.2; text-align:center; }
+.ci-pitch[data-stage='headstart'] .ci-pitch__hint { top:55.6cqw; font-size:1.5cqw; }
+.ci-pitch__next { position:fixed; right:24px; bottom:32px; z-index:6; padding:10px 16px; border:0; border-radius:10px; background:#013f17; color:#fafafa; font:600 15px 'Satoshi',sans-serif; opacity:0; pointer-events:none; }
+.ci-pitch__next:focus-visible { opacity:1; pointer-events:auto; outline:2px solid #41ed98; outline-offset:3px; }
+.ci-pitch__bar { position:fixed; left:0; right:0; bottom:0; height:clamp(8px, .85vw, 17px); background:#e2e5e3; overflow:hidden; }
+.ci-pitch__bar > span { display:block; height:100%; background:#41ed98; transition:width .7s cubic-bezier(.22,1,.36,1); }
+
+/* Who it's from */
+.ci-pitch__count { position:absolute; left:0; right:0; top:17.6cqw; font-size:2cqw; font-weight:500; line-height:1.2; text-align:center; }
+.ci-pitch__who { position:absolute; left:0; right:0; top:27.4cqw; display:flex; align-items:center; justify-content:center; gap:4cqw; }
+.ci-pitch__avatar { display:block; flex:none; width:7.1cqw; height:7.1cqw; border-radius:50%; overflow:hidden; background:#e7efe9; }
+.ci-pitch__avatar img { display:block; width:100%; height:100%; object-fit:cover; }
+.ci-pitch__initial { display:grid; place-items:center; width:100%; height:100%; color:#013f17; font-weight:700; font-size:.5em; }
+.ci-pitch__avatar .ci-pitch__initial { font-size:3.2cqw; }
+.ci-pitch__who h1 { font-size:4.6cqw; font-weight:500; line-height:1.15; letter-spacing:-.01em; white-space:nowrap; }
+.ci-pitch__founder { position:relative; display:inline-block; font-weight:400; }
+.ci-pitch__dots { position:absolute; left:.02em; right:.02em; bottom:-.12em; height:.3cqw; background:radial-gradient(circle, #013f17 .15cqw, transparent .17cqw) 0 0 / .76cqw .34cqw repeat-x; }
+.ci-pitch__tagline { position:absolute; left:0; right:0; top:38.3cqw; font-size:1.6cqw; font-weight:400; line-height:1.3; text-align:center; }
+
+/* The problem, and what the product does: the founder flow's dark-green frame */
+.ci-pitch__answer h1, .ci-pitch__cake h1 { position:absolute; left:0; right:0; top:15cqw; font-size:3.1cqw; font-weight:500; line-height:1.2; letter-spacing:-.01em; text-align:center; }
+.ci-pitch__card { position:absolute; left:26.85cqw; top:22.2cqw; width:46.35cqw; height:22.6cqw; isolation:isolate; border-radius:1.25cqw; background:#013f17; box-shadow:inset .19cqw 0 .85cqw rgb(255 255 255 / 64%), inset -.19cqw 0 .85cqw rgb(255 255 255 / 19%); }
+.ci-pitch__card::before { content:''; position:absolute; z-index:-1; inset:.9cqw; border-radius:.6cqw; background:#fff; }
+.ci-pitch__card p { padding:3.05cqw 2.6cqw 0 2.3cqw; font-size:1.7cqw; font-weight:400; line-height:1.36; letter-spacing:-.01em; }
+.ci-pitch__sticker { position:absolute; right:1.8cqw; bottom:2.2cqw; width:4cqw; height:auto; }
+
+/* The Creator's piece of the cake */
+.ci-pitch__share { position:absolute; left:23.5cqw; top:28.4cqw; display:flex; align-items:center; }
+.ci-pitch__share img { display:block; width:9.65cqw; height:auto; }
+.ci-pitch__share strong { margin-left:2.15cqw; color:#0d0d0d; font-size:6.8cqw; font-weight:600; line-height:1; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+.ci-pitch__terms { margin:1.6cqw 0 0 1.75cqw; }
+.ci-pitch__terms p { max-width:31.5cqw; font-size:2.3cqw; font-weight:400; line-height:1.41; }
+.ci-pitch__terms .ci-pitch__bonus { margin-top:1.4cqw; font-size:1.7cqw; }
+
+/* The head start */
+.ci-pitch__headstart h1 { position:absolute; left:0; right:0; top:12.2cqw; font-size:3.3cqw; font-weight:500; line-height:1.2; letter-spacing:-.01em; text-align:center; }
+.ci-pitch__effort { position:absolute; left:0; right:0; top:20.9cqw; display:flex; align-items:center; justify-content:center; gap:1.2cqw; font-size:2cqw; font-weight:500; line-height:1.2; }
+.ci-pitch__effort b { font-weight:500; margin-right:.85cqw; }
+.ci-pitch__effort .ci-effort { width:15cqw; height:1.1cqw; }
+.ci-pitch__lead { position:absolute; left:0; right:0; top:25.6cqw; font-size:1.6cqw; font-weight:400; line-height:1.3; text-align:center; }
+.ci-pitch__assets { position:absolute; left:0; right:0; top:31.65cqw; display:flex; justify-content:center; gap:4.25cqw; }
+.ci-pitch__assets figure { margin:0; width:22.5cqw; }
+.ci-pitch__asset { display:grid; place-items:center; height:14.25cqw; border:max(1px, .075cqw) solid #7ff0b6; border-radius:1.8cqw; overflow:hidden; }
+.ci-pitch__interview { width:17.15cqw; height:11.6cqw; object-fit:cover; border-radius:.9cqw; }
+.ci-pitch__asset--shots { display:flex; align-items:center; justify-content:center; gap:.85cqw; }
+.ci-pitch__asset--shots img { height:7.5cqw; width:auto; }
+.ci-pitch__assets figcaption { margin-top:2cqw; color:#013f17; font-size:1.5cqw; font-weight:500; line-height:1.2; text-align:center; }
+.ci-brand { display:flex; align-items:center; gap:.95cqw; }
+.ci-brand__logo { display:grid; place-items:center; width:8.1cqw; height:7.6cqw; border-radius:.9cqw; background:#1c1b22; }
+.ci-brand__logo img { width:52%; height:auto; }
+.ci-brand__swatches { display:grid; grid-template-columns:repeat(2, 3.8cqw); gap:.4cqw .95cqw; }
+.ci-brand__swatches span { height:3.5cqw; border-radius:.3cqw; box-shadow:inset 0 0 0 1px rgb(1 63 23 / 12%); }
+
+/* The heads-up */
+.ci-pitch__headsup h1 { position:absolute; left:0; right:0; top:24.4cqw; color:#0a84ff; font-size:1.9cqw; font-weight:500; line-height:1.2; text-align:center; }
+.ci-pitch__headsup p { position:absolute; left:23.5cqw; right:23.5cqw; top:28.9cqw; font-size:2cqw; font-weight:500; line-height:1.33; text-align:center; }
+
+/* The effort bar, here and on the application */
+.ci-effort { position:relative; display:inline-block; flex:none; border-radius:999px; background:#e3f7ec; overflow:hidden; }
+.ci-effort__fill { position:absolute; inset:0 auto 0 0; display:block; }
+.ci-effort__fill > span { display:block; width:100%; height:100%; border-radius:999px; background:#41ed98; transform-origin:left center; }
+
+/* ── The application: the story scrolls, the decision stays put ── */
+.ci-app { padding:0 3.8vw 12svh 4.4vw; color:#013f17; }
+.ci-app :is(h1, h2, p) { max-width:none; margin:0; color:inherit; }
+.ci-app__top { position:absolute; top:2.65vw; left:3.9vw; right:3.8vw; display:flex; align-items:center; justify-content:space-between; }
+.ci-app__back { display:grid; place-items:center; width:max(44px, 3.2vw); height:max(44px, 3.2vw); padding:0; border:1.5px solid #0f1d14; border-radius:50%; background:transparent; color:#0f1d14; cursor:pointer; transition:background-color .2s ease; }
+.ci-app__back:hover { background:rgb(1 63 23 / 6%); }
+.ci-app__back svg { width:45%; height:45%; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.ci-app__back:focus-visible, .ci-app :is(a, button):focus-visible { outline:2px solid #013f17; outline-offset:4px; }
+.ci-app__grid { display:grid; grid-template-columns:minmax(0, 45.5vw) minmax(0, 1fr) minmax(0, 31.5vw); padding-top:12vw; }
+.ci-app__story { grid-column:1; min-width:0; }
+.ci-app__story h1 { font-size:max(22px, 2.2vw); font-weight:500; line-height:1.2; letter-spacing:-.01em; }
+.ci-app__founder { display:flex; align-items:center; gap:2.65vw; margin-top:3vw; }
+.ci-app__avatar { display:block; flex:none; width:max(84px, 9vw); height:max(84px, 9vw); border-radius:50%; overflow:hidden; background:#e7efe9; }
+.ci-app__avatar img { display:block; width:100%; height:100%; object-fit:cover; }
+.ci-app__avatar .ci-pitch__initial { font-size:max(36px, 3.6vw); }
+.ci-app__name { font-size:max(20px, 1.9vw); font-weight:500; line-height:1.2; }
+.ci-app__product { margin-top:max(10px, 1.5vw) !important; color:#0f1d14 !important; font-size:max(17px, 1.6vw); line-height:1.2; }
+.ci-app__section { margin-top:5.4vw; }
+.ci-app__section h2 { font-size:max(20px, 1.9vw); font-weight:500; line-height:1.25; letter-spacing:-.005em; }
+.ci-app__section p { margin-top:max(10px, 1.3vw); color:#0f1d14; font-size:max(16px, 1.4vw); font-weight:400; line-height:1.93; }
+.ci-app__shots { display:flex; align-items:flex-end; gap:2.45vw; margin-top:2.8vw; }
+.ci-app__shots img { display:block; height:19.75vw; width:auto; min-width:0; }
+.ci-app__brand { display:flex; align-items:center; gap:1.6vw; margin-top:2.2vw; }
+.ci-app__logo { display:grid; place-items:center; width:8.1vw; height:7.5vw; border-radius:.8vw; background:#1c1b22; }
+.ci-app__logo img { width:52%; height:auto; }
+.ci-app__swatch { display:block; width:7.75vw; height:7.25vw; border-radius:.6vw; box-shadow:inset 0 0 0 1px rgb(1 63 23 / 14%); }
+.ci-app__tones { display:flex; flex-wrap:wrap; gap:1vw; margin-top:3vw; }
+.ci-app__tones span { display:grid; place-items:center; min-width:11.75vw; height:3.5vw; padding:0 1.6vw; border-radius:.7vw; color:#013f17; font-size:max(16px, 1.7vw); font-weight:400; }
+.ci-app__interview { display:block; width:100%; height:19.6vw; margin-top:1.8vw; object-fit:cover; border-radius:2.4vw; }
+.ci-app__note { margin-top:max(8px, .9vw) !important; color:#a2afa8 !important; font-size:max(14px, 1.3vw); }
+.ci-app__socials { display:flex; align-items:center; gap:1.4vw; margin-top:6.4vw; }
+.ci-app__socials > a:not(.ci-app__discord) { display:block; width:max(36px, 3.3vw); height:max(36px, 3.3vw); }
+.ci-app__socials img, .ci-app__socials svg { display:block; width:100%; height:100%; }
+.ci-app__discord { display:inline-flex; align-items:center; gap:.9vw; height:max(44px, 4.1vw); margin-left:.4vw; padding:0 1.7vw; border-radius:.7vw; background:#5865f2; color:#fafafa; font-size:max(15px, 1.3vw); font-weight:500; text-decoration:none; transition:background-color .2s ease; }
+.ci-app__discord:hover { background:#4752c4; }
+.ci-app__discord svg { width:max(18px, 1.7vw) !important; height:auto !important; }
+.ci-app__panel { grid-column:3; align-self:start; position:sticky; top:max(32px, 7svh); }
+.ci-app__earn { font-size:max(24px, 2.6vw); font-weight:500; line-height:1.2; letter-spacing:-.01em; }
+.ci-app__effort { margin-top:2.6vw; }
+.ci-app__effort p, .ci-app__talk > p, .ci-app__ask { font-size:max(15px, 1.4vw); font-weight:400; line-height:1.3; }
+.ci-app__effort p { font-size:max(14px, 1.3vw); }
+.ci-app__effort div { display:flex; align-items:center; gap:1.75vw; margin-top:.8vw; }
+.ci-app__effort b { font-size:max(20px, 2vw); font-weight:500; line-height:1.2; }
+.ci-app__effort .ci-effort { width:21.6vw; height:max(10px, 1.1vw); }
+.ci-app__talk { margin-top:5.6vw; }
+.ci-app__meeting { display:flex; align-items:center; gap:1.5vw; margin-top:2vw; }
+.ci-app__calendar { flex:none; width:4.75vw; height:auto; }
+.ci-app__schedule { display:grid; place-items:center; flex:1; height:max(48px, 4.3vw); border:0; border-radius:.7vw; background:#0a84ff; color:#fafafa; font:500 max(16px, 1.5vw)/1 'Satoshi',sans-serif; text-decoration:none; cursor:pointer; transition:background-color .2s ease; }
+.ci-app__schedule:hover { background:#0071e3; }
+.ci-app__aside { margin-top:1vw !important; color:#4b5a51 !important; font-size:max(13px, 1vw); line-height:1.4; }
+.ci-app__ask { margin-top:4.6vw !important; }
+.ci-app__accept { display:grid; place-items:center; width:100%; height:max(52px, 4.85vw); margin-top:2.2vw; border:.17vw solid #7ff3b9; border-radius:.9vw; background:#41ed98; color:#fafafa; font:700 max(18px, 1.8vw)/1 'Satoshi',sans-serif; cursor:pointer; transition:background-color .2s ease; }
+.ci-app__accept:hover { background:#2fdc87; }
+.ci-app__pass { display:grid; place-items:center; width:100%; height:max(48px, 4.5vw); margin-top:1.7vw; border:1.5px solid #ec4a64; border-radius:.8vw; background:transparent; color:#e5294f; font:500 max(16px, 1.6vw)/1 'Satoshi',sans-serif; cursor:pointer; transition:background-color .2s ease; }
+.ci-app__pass:hover { background:rgb(236 74 100 / 6%); }
+.ci-app__decided { margin-top:2.2vw; padding:1.4vw 1.6vw; border-radius:.9vw; background:#e3fbe9; }
+.ci-app__decided.is-pass { background:#fdeef1; }
+.ci-app__decided p { font-size:max(16px, 1.5vw); font-weight:500; }
+.ci-app__decided button { margin-top:.6vw; padding:6px 0; border:0; background:none; color:#013f17; font:500 max(14px, 1.1vw) 'Satoshi',sans-serif; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+
+@media (max-width:900px) {
+  .ci-pitch__frame { width:100vw; aspect-ratio:auto; height:100svh; container-type:normal; }
+  .ci-pitch__stage { padding:110px 22px 80px; display:flex; flex-direction:column; justify-content:center; }
+  .ci-pitch__stage > * > :is(h1, p, div, strong) { position:static !important; }
+  .ci-pitch__stage > div { display:flex; flex-direction:column; align-items:center; gap:18px; text-align:center; }
+  .ci-pitch__hint { top:auto; bottom:44px; font-size:17px; }
+  .ci-pitch[data-stage='headstart'] .ci-pitch__hint { top:auto; font-size:15px; }
+  .ci-pitch__count { font-size:18px; }
+  .ci-pitch__who { flex-direction:column; gap:16px; }
+  .ci-pitch__avatar { width:96px; height:96px; }
+  .ci-pitch__avatar .ci-pitch__initial { font-size:44px; }
+  .ci-pitch__who h1 { font-size:36px; white-space:normal; }
+  .ci-pitch__dots { height:4px; background-size:9px 4px; background-image:radial-gradient(circle, #013f17 1.6px, transparent 1.9px); }
+  .ci-pitch__tagline, .ci-pitch__lead { font-size:17px; }
+  .ci-pitch__answer h1, .ci-pitch__cake h1, .ci-pitch__headstart h1 { font-size:30px; }
+  .ci-pitch__card { width:100%; height:auto; min-height:260px; border-radius:20px; }
+  .ci-pitch__card::before { inset:12px; border-radius:10px; }
+  .ci-pitch__card p { padding:34px 30px 90px; font-size:18px; text-align:left; }
+  .ci-pitch__sticker { width:58px; right:26px; bottom:24px; }
+  .ci-pitch__share { flex-wrap:wrap; justify-content:center; gap:12px; }
+  .ci-pitch__share img { width:110px; }
+  .ci-pitch__share strong { margin:0; font-size:72px; }
+  .ci-pitch__terms { margin:0; }
+  .ci-pitch__terms p { max-width:none; font-size:20px; }
+  .ci-pitch__terms .ci-pitch__bonus { font-size:16px; margin-top:8px; }
+  .ci-pitch__effort { flex-wrap:wrap; font-size:20px; gap:8px; }
+  .ci-pitch__effort .ci-effort { width:160px; height:12px; }
+  .ci-pitch__assets { flex-direction:column; gap:14px; width:100%; }
+  .ci-pitch__assets figure { width:100%; }
+  .ci-pitch__asset { height:120px; border-radius:18px; }
+  .ci-pitch__interview { width:150px; height:96px; border-radius:10px; }
+  .ci-pitch__asset--shots img { height:90px; }
+  .ci-pitch__assets figcaption { margin-top:6px; font-size:15px; }
+  .ci-brand__logo { width:70px; height:66px; border-radius:10px; }
+  .ci-brand__swatches { grid-template-columns:repeat(2, 32px); gap:4px 8px; }
+  .ci-brand__swatches span { height:30px; border-radius:5px; }
+  .ci-pitch__headsup h1 { font-size:20px; }
+  .ci-pitch__headsup p { font-size:22px; }
+  .ci-app { padding:0 20px 60px; }
+  .ci-app__top { top:20px; left:20px; right:20px; }
+  .ci-app__grid { grid-template-columns:1fr; padding-top:96px; row-gap:48px; }
+  .ci-app__story, .ci-app__panel { grid-column:1; }
+  .ci-app__panel { position:static; }
+  .ci-app__founder { margin-top:22px; gap:18px; }
+  .ci-app__section { margin-top:40px; }
+  .ci-app__shots { gap:10px; overflow-x:auto; }
+  .ci-app__shots img { height:220px; }
+  .ci-app__brand { gap:10px; flex-wrap:wrap; }
+  .ci-app__logo, .ci-app__swatch { width:62px; height:58px; border-radius:10px; }
+  .ci-app__tones span { height:44px; padding:0 18px; border-radius:10px; }
+  .ci-app__interview { height:200px; border-radius:20px; }
+  .ci-app__effort div { gap:14px; }
+  .ci-app__effort .ci-effort { width:180px; }
+  .ci-app__talk { margin-top:36px; }
+  .ci-app__meeting { gap:12px; }
+  .ci-app__calendar { width:52px; }
+  .ci-app__schedule { border-radius:12px; }
+  .ci-app__ask { margin-top:32px !important; }
+  .ci-app__accept { border-radius:14px; border-width:2px; margin-top:14px; }
+  .ci-app__pass { border-radius:14px; margin-top:12px; }
+  .ci-app__decided { padding:16px 18px; border-radius:14px; }
+}

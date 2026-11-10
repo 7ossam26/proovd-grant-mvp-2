@@ -297,48 +297,38 @@ export const PRINCIPAL_FLOWS = [
   },
   {
     key: 'creator_onboarding',
-    label: 'The Creator invitation: the account, who they are, and their channel',
+    label: 'The Creator invitation: the hello, how we have them on file, their email and password, the match, and the founder pitches',
     specRef: '§11, §5.3, §28.4',
     audience: 'creator',
-    // Creator Flow v2 (2026-08-19) split the compact signup onto one address
-    // per screen. Session B built screens 0–3 and Session C 4–7; the interim
-    // address Session B parked Phase 08b's page at is now a redirect.
-    //
-    // Restated from `CREATOR_FLOW_PAGES` rather than spread, for the reason
-    // `founder_vetting` records: this register is `as const` and a spread would
-    // widen every route to `string`. Drift-tested against it.
-    //
-    // Split from the session-scoped Creator surfaces below because these eight
-    // are reached with an invitation token and NO account — which is the whole
-    // of §11, and is a different auth regime rather than a different topic.
-    // Screen 8 is `creator_campaigns`' for exactly that reason: the claim
-    // revokes the token, so it is an account-level address.
+    // Rebuilt from scratch on 2026-11-10 (`frontend/src/surfaces/creator-invite`,
+    // whose `INVITE_PAGES` lists these). Reached with an invitation token and NO
+    // account, which is the whole of §11.
     routes: [
       '/creator-invitation/:token',
-      '/creator-invitation/:token/password',
       '/creator-invitation/:token/you',
-      '/creator-invitation/:token/channel',
-      '/creator-invitation/:token/voice',
-      '/creator-invitation/:token/presence',
-      '/creator-invitation/:token/verify',
-      '/creator-invitation/:token/agree',
+      '/creator-invitation/:token/email',
+      '/creator-invitation/:token/code',
+      '/creator-invitation/:token/password',
+      '/creator-invitation/:token/match',
+      '/creator-invitation/:token/pitch/1',
+      '/creator-invitation/:token/pitch/1/application',
+      '/creator-invitation/:token/home',
+      '/creator-invitation/:token/home/money',
+      '/creator-invitation/:token/home/resources',
+      '/creator-invitation/:token/home/payouts',
     ],
     keyboardPathRequired: true,
   },
   {
     key: 'creator_campaigns',
-    label: 'The signed-in Creator: the arrival, and their Active and Pitches lists',
-    specRef: '§10, §14.1, §17, §31.5, §33.2.3',
+    label: 'The signed-in Creator: their Active and Pitches lists',
+    specRef: '§10, §14.1, §17, §31.5',
     audience: 'creator',
-    // `/creator/welcome` is screen 8 of the flow and the one place §33.2.3's
-    // named waiting state renders — it is here rather than with the seven above
-    // because the claim revokes the invitation token (see `DoneStep`).
-    //
     // Session E: `keyboardPathRequired` became true. `/creator/campaigns` is no
     // longer a list of read-only rows — it is a tab switcher and the only route
     // into §14.2's decisions, which §28.5 names among the five flows that must
     // be completely operable from a keyboard.
-    routes: ['/creator/welcome', '/creator/campaigns'],
+    routes: ['/creator/campaigns'],
     keyboardPathRequired: true,
   },
   {
