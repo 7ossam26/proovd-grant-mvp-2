@@ -1,0 +1,141 @@
+/*
+ * Manage Shop: the campaign editor fills the window. Its bar is drawn in
+ * screen pixels (84 tall while editing, 88 while previewing), so the menu
+ * button over it is too: centred in either, in the room the editor leaves.
+ */
+.home--shop { overflow:hidden; }
+.home-shop__frame { position:absolute; inset:0; display:block; width:100%; height:100%; border:0; background:#fafafa; }
+.home-shop__pins.home__pins { position:absolute; inset:0; height:auto; }
+/* Absolute even on a phone, where the homepage's own header puts its toggle back in the flow. */
+.home__toggle.home-shop__toggle { position:absolute; left:24px; top:24px; width:40px; height:36px; pointer-events:auto; }
+/* The menu opens from that button: its close icon lands exactly where the button was. */
+@media (min-width:901px) {
+  .home--shop .home-menu { left:calc(24px - 35.1 * var(--p)); top:8px; }
+  .home--shop .home-menu__close { top:16px; width:40px; height:36px; }
+}
+
+/* While the page draws, as the invite flow's reveal waits. */
+.home-shop__loading { position:absolute; inset:0; z-index:4; display:grid; place-content:center; justify-items:center; gap:12px; padding:24px; background:#fafafa; color:#013f17; text-align:center; }
+.home-shop__loading img { width:140px; margin-bottom:12px; }
+.home-shop__loading h1 { margin:0; color:#013f17; font-size:32px; font-weight:700; }
+.home-shop__loading p { margin:0; color:#43634e; font-size:16px; }
+.home-shop__loading button { margin-top:12px; min-height:44px; padding:0 20px; border:0; border-radius:12px; background:#41ed98; color:#013f17; cursor:pointer; font:700 15px Satoshi, sans-serif; }
+
+/* A phone's editor bar is 68 tall while editing, and its preview bar's top row starts the same; the phone menu opens from the corner there. */
+@media (max-width:680px) {
+  .home__toggle.home-shop__toggle { left:14px; top:16px; }
+}
+
+/* ── Manage Shop's own page: a bar like the editor's over the invite flow's screens ── */
+.home--shop { --shop-bar:88px; }
+.home--shop[data-view='manage'] .home-shop__campaign { visibility:hidden; }
+.home-shop-edit { position:absolute; inset:0; z-index:3; background:#fafafa; font-family:'Satoshi', sans-serif; }
+.home-shop-bar { position:fixed; inset:0 0 auto; z-index:30; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:16px; height:var(--shop-bar); padding:0 28px 0 84px; border-bottom:1px solid #d9e4dc; background:#fafafa; color:#013f17; }
+.home-shop-bar__state { display:flex; align-items:center; gap:12px; min-width:0; }
+.home-shop-bar__saved { display:inline-flex; align-items:center; gap:8px; color:#43634e; font-size:15px; font-weight:500; white-space:nowrap; }
+.home-shop-bar__saved svg { width:18px; height:18px; fill:none; stroke:#13864c; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+/* Updates not approved yet: the same chip the editor shows. */
+.home-shop-approval { display:inline-flex; align-items:center; flex:none; height:30px; padding:0 12px; border:0; border-radius:8px; background:hsl(65 100% 81%); color:#013f17; font-size:13px; font-weight:700; white-space:nowrap; }
+.home-shop-bar__tabs { display:flex; gap:4px; padding:4px; border-radius:14px; background:#eef3ef; }
+.home-shop-bar__tab { height:40px; padding:0 18px; border:0; border-radius:10px; background:none; color:#43634e; cursor:pointer; font:600 15px 'Satoshi', sans-serif; white-space:nowrap; transition:background-color .2s ease, color .2s ease; }
+.home-shop-bar__tab:hover { color:#013f17; }
+.home-shop-bar__tab[aria-current='page'] { background:#fafafa; color:#013f17; box-shadow:0 0 0 1px #d9e4dc; }
+.home-shop-bar__tab:focus-visible,
+.home-shop-bar__done:focus-visible { outline:2px solid #013f17; outline-offset:3px; }
+/* Where Edit my campaign is in the editor's bar. */
+.home-shop-bar__done { justify-self:end; display:inline-flex; align-items:center; gap:8px; height:48px; padding:0 20px; border:0; border-radius:12px; background:#41ed98; color:#fafafa; cursor:pointer; font:700 16px 'Satoshi', sans-serif; white-space:nowrap; transition:background-color .2s ease; }
+.home-shop-bar__done:hover { background:#2fdc87; }
+.home-shop-bar__done svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; transition:translate .3s cubic-bezier(.34, 1.56, .64, 1); }
+.home-shop-bar__done:hover svg { translate:-3px 0; }
+
+/* The invite flow's screens fill the window there; here they start under the bar, scaled to the room left. */
+.home-shop-edit .plans-editor,
+.home-shop-edit .faqs-editor,
+.home-shop-edit .community { top:var(--shop-bar); }
+.home-shop-edit .plans-editor { --plan-unit:min(.048828125vw, calc((100svh - var(--shop-bar)) / 1265)); }
+.home-shop-edit .faqs-editor { --faq-unit:min(.048828125vw, calc((100svh - var(--shop-bar)) / 1265)); }
+.home-shop-edit .community { --community-unit:min(.048828125vw, calc((100svh - var(--shop-bar)) / 1265)); }
+/* No logo there either: the bar above says where you are. */
+.home-shop-edit :is(.plans-editor__header, .faqs-editor__header, .community__header) img { visibility:hidden; }
+
+/* Post an update, in the invite flow's manner. */
+.home-shop-update { position:fixed; inset:var(--shop-bar) 0 0; z-index:25; overflow:auto; background:#fafafa; color:#013f17; }
+.home-shop-update__inner { width:min(760px, calc(100% - 48px)); margin:0 auto; padding:56px 0 64px; }
+.home-shop-update h1 { margin:0; color:#013f17; font-size:48px; font-weight:700; letter-spacing:-.01em; }
+.home-shop-update__lead { max-width:none; margin:10px 0 0; color:#43634e; font-size:18px; }
+.home-shop-update__form { display:grid; gap:14px; margin-top:32px; }
+.home-shop-update__form > input,
+.home-shop-update__form > textarea { width:100%; border:1.5px solid #a4b8ab; border-radius:18px; background:#fff; color:#013f17; font-family:inherit; transition:border-color .2s ease, box-shadow .2s ease; }
+.home-shop-update__form > input { height:64px; padding:0 22px; font-size:22px; font-weight:600; }
+.home-shop-update__form > textarea { min-height:220px; padding:18px 22px; font-size:19px; line-height:1.5; resize:vertical; }
+.home-shop-update__form > input:focus,
+.home-shop-update__form > textarea:focus { border-color:#013f17; outline:none; box-shadow:0 0 0 3px rgb(65 237 152 / 35%); }
+.home-shop-update__email { display:flex; align-items:center; gap:10px; color:#43634e; font-size:16px; cursor:pointer; }
+.home-shop-update__email input { width:18px; height:18px; accent-color:#013f17; }
+.home-shop-update__error { margin:0; color:#b42318; font-size:15px; font-weight:600; }
+.home-shop-update__send,
+.home-shop-update__next { height:72px; border:0; border-radius:18px; background:#41ed98; color:#fafafa; cursor:pointer; font:700 22px 'Satoshi', sans-serif; transition:background-color .2s ease, translate .3s cubic-bezier(.34, 1.56, .64, 1); }
+.home-shop-update__send:hover,
+.home-shop-update__next:hover { background:#2fdc87; translate:0 -2px; }
+.home-shop-update__sent { display:grid; gap:12px; margin:32px 0 0; padding:0; list-style:none; }
+.home-shop-update__sent li { padding:18px 20px; border-radius:18px; background:#f1f5f2; }
+.home-shop-update__sent li > div { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.home-shop-update__sent b { font-size:18px; }
+.home-shop-update__sent p { max-width:none; margin:6px 0 0; color:#43634e; font-size:15px; white-space:pre-line; }
+.home-shop-update__nav { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:40px; }
+.home-shop-update__back { display:flex; align-items:center; gap:10px; padding:0; border:0; background:none; color:#013f17; cursor:pointer; font:600 20px 'Satoshi', sans-serif; }
+.home-shop-update__next { width:220px; height:60px; font-size:20px; }
+
+/* The first edit's toast: where edits go, and what comes back. */
+.home-shop-toast { position:fixed; left:0; right:0; bottom:28px; z-index:50; margin:0 auto; display:flex; align-items:flex-start; gap:14px; width:min(560px, calc(100vw - 32px)); padding:18px 18px 18px 20px; border-radius:18px; background:#013f17; color:#fafafa; font-family:'Satoshi', sans-serif; }
+.home-shop-toast__icon { display:grid; place-items:center; flex:none; width:34px; height:34px; border-radius:50%; background:#41ed98; }
+.home-shop-toast__icon svg { width:20px; height:20px; fill:none; stroke:#013f17; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.home-shop-toast p { max-width:none; margin:0; color:#d7f5e3; font-size:15px; line-height:1.45; }
+.home-shop-toast b { display:block; margin-bottom:2px; color:#fafafa; font-size:16px; }
+.home-shop-toast__close { display:grid; place-items:center; flex:none; width:32px; height:32px; margin:-4px -4px 0 auto; padding:0; border:0; border-radius:50%; background:none; color:#d7f5e3; cursor:pointer; }
+.home-shop-toast__close:hover { background:rgb(255 255 255 / 10%); color:#fafafa; }
+.home-shop-toast__close svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; }
+
+/* Too narrow to centre the tabs on the bar: they sit between the save state and an arrow-only Back. */
+@media (min-width:901px) and (max-width:1100px) {
+  .home-shop-bar { grid-template-columns:auto minmax(0,1fr) auto; }
+  .home-shop-bar__tabs { justify-self:center; }
+  .home-shop-bar__tab { padding:0 14px; }
+  .home-shop-bar__done-label { display:none; }
+  .home-shop-bar__done { width:48px; padding:0; justify-content:center; }
+}
+@media (max-width:900px) {
+  .home-shop-bar { grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto auto; height:auto; padding:14px 16px 10px 84px; row-gap:10px; }
+  .home-shop-bar__tabs { grid-column:1 / -1; grid-row:2; margin-left:-68px; overflow-x:auto; scrollbar-width:none; }
+  .home-shop-bar__done { grid-column:2; grid-row:1; height:44px; padding:0 14px; font-size:14px; }
+  .home--shop { --shop-bar:126px; }
+}
+@media (max-width:680px) {
+  .home-shop-bar { padding-left:64px; }
+  /* Room for the chip: the button keeps its arrow (and its name), the save state its tick. */
+  .home-shop-bar__done-label { display:none; }
+  .home-shop-bar__done { width:44px; padding:0; justify-content:center; }
+  .home-shop-bar__saved:not(.is-saved) { display:none; }
+  .home-shop-bar__saved.is-saved { font-size:0; gap:0; }
+  .home-shop-bar__tabs { margin-left:-48px; }
+  .home-shop-bar__saved { font-size:13px; }
+  .home-shop-update h1 { font-size:32px; }
+  .home-shop-update__next { width:auto; flex:1; }
+}
+
+/* Each screen's Back, drawn as the invite flow draws them all (flow-back.css): bottom left, an arrow and the word. */
+.home-shop-edit button[class*='__back'] {
+ position:fixed !important; inset:auto auto clamp(32px,6svh,76px) max(24px,4.2vw) !important; z-index:30;
+ display:inline-flex !important; align-items:center; gap:8px !important; width:auto !important; height:auto !important; min-width:0 !important; min-height:44px !important;
+ margin:0 !important; padding:8px 4px !important; border:0 !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important;
+ color:#013f17 !important; font:500 22px/1.4 'Satoshi',sans-serif !important; text-transform:none !important; letter-spacing:normal !important; transform:none !important; cursor:pointer;
+}
+.home-shop-edit button[class*='__back'] svg { width:20px !important; height:20px !important; }
+.home-shop-edit button[class*='__back']:not(:has(svg,span))::before { content:''; width:20px; height:20px; background:currentColor; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20 12H4m7-7-7 7 7 7' fill='none' stroke='black' stroke-width='1.8'/%3E%3C/svg%3E") center/contain no-repeat; }
+.home-shop-edit button[class*='__back']:hover { text-decoration:underline; text-underline-offset:4px; }
+.home-shop-edit button[class*='__back']:disabled { opacity:.5; cursor:default; }
+/* With Back at the corner, the update's Next keeps to the right. */
+.home-shop-update__nav { justify-content:flex-end; }
+@media (max-width:900px) {
+ .home-shop-edit button[class*='__back'] { left:20px !important; bottom:calc(20px + env(safe-area-inset-bottom,0px)) !important; font-size:18px !important; }
+}

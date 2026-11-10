@@ -81,7 +81,7 @@ const COUNT_DURATION = 1.1;
 /* A count passing through a wider value, like $2.7K, would run into a photo that was already there. */
 const PHOTOS_START = COUNT_START + COUNT_DURATION;
 
-/** One paused timeline, so arriving plays it and leaving runs the same thing backwards. */
+/** One paused timeline, played the first time the screen is reached. */
 export function buildQuickFactsReveal(section: HTMLElement): Timeline | null {
   const gsap = liveGsap();
   if (!gsap) return null;

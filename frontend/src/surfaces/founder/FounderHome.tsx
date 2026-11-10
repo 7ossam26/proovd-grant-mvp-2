@@ -5,18 +5,29 @@ import { SurfaceLoading } from '../../features/public/states.js';
 import { PITCH_DEMO } from '../founder-flow/referenceWalkthrough.js';
 import { fetchWorkspace } from './api.js';
 import { FounderDashboard } from './FounderDashboard.js';
-import { FounderHomeFilter, type FilterRow } from './FounderHomeFilter.js';
-import { FounderHomeMenu } from './FounderHomeMenu.js';
+import { AddChartMenu, ChartTabMenu, PinMark } from './FounderHomeAddChart.js';
+import { FounderHomeFilter, METRIC_ROWS, RANGE_ROWS, type FilterRow } from './FounderHomeFilter.js';
+import { Leaderboard, buildLeaderboardReveal } from './FounderHomeLeaderboard.js';
+import { CreatorManagement, buildManagementReveal } from './FounderHomeManagement.js';
+import { HomeHead, OpenIcon } from './FounderHomeHead.js';
+import { FounderFeedbackScreen } from './FounderHomeFeedback.js';
+import { FounderHomeMenu, HOME_PAGES, type HomePage } from './FounderHomeMenu.js';
+import { FounderMoneyScreen, type ReachSection } from './FounderHomeMoney.js';
+import { FounderPayoutsScreen } from './FounderHomePayouts.js';
+import { FounderShopScreen } from './FounderHomeShop.js';
 import { DiscordMark, LivePosts, buildLiveReveal } from './FounderHomeLivePosts.js';
 import { QuickFacts, buildQuickFactsReveal } from './FounderHomeQuickFacts.js';
 import { watchScreens } from './FounderHomeScreens.js';
 import {
+  ALL_TABS,
+  DEFAULT_TAB_ROW,
   HOME_CHANNELS,
   HOME_CREATORS,
   HOME_POSTS,
   HOME_POST_SOURCES,
-  HOME_TABS,
   METRIC_LABEL,
+  TAB_SLOTS,
+  chartLabel,
   RANGE_LABEL,
   channelPartsFor,
   creatorPartsFor,
@@ -27,9 +38,9 @@ import {
   formatTotal,
   inkOn,
   labelColor,
+  layoutTabs,
   partsFor,
   seriesFor,
-  tabLabel,
   type HomePart,
   type HomePostId,
   type HomeSeries,
@@ -37,7 +48,7 @@ import {
   type HomeTab,
   type Metric,
   type Range,
-  type TabMetric,
+  type TabRow,
 } from './founder-home-data.js';
 import './founder-home.css';
 
@@ -69,7 +80,46 @@ function FounderHomeLoader({ campaignId }: { campaignId: string }) {
   }, [campaignId, sample]);
 
   if (!loaded) return <SurfaceLoading subject="your homepage" reference="Your campaign" />;
-  return <FounderHomeScreen campaignId={campaignId} shopName={company ? `${company}’s Shop` : 'Your Shop'} />;
+  return <FounderHomePages campaignId={campaignId} shopName={company ? `${company}’s Shop` : 'Your Shop'} />;
+}
+
+/* The page picked from the side menu, kept for the session so a reload stays on it. */
+const pageKey = (campaignId: string) => `proovd:founder-home:${campaignId}:page`;
+
+function rememberedPage(campaignId: string): HomePage {
+  try {
+    const saved = window.sessionStorage.getItem(pageKey(campaignId));
+    return HOME_PAGES.find(page => page === saved) ?? 'reach';
+  } catch {
+    return 'reach';
+  }
+}
+
+function rememberPage(campaignId: string, page: HomePage) {
+  try {
+    window.sessionStorage.setItem(pageKey(campaignId), page);
+  } catch {
+    // Nothing to keep it in; a reload opens on Reach.
+  }
+}
+
+/** The homepage's pages, one at a time, as the side menu picks them. */
+export function FounderHomePages({ campaignId, shopName }: { campaignId: string; shopName: string }) {
+  const [page, setPage] = useState<HomePage>(() => rememberedPage(campaignId));
+  // Where Payouts' Back returns to: the page before it, or Reach after a reload straight onto it.
+  const before = useRef<HomePage>('reach');
+  // A quick link opens Reach at the section it names, which Reach reads as it opens.
+  const pick = (next: HomePage, section?: ReachSection) => {
+    if (section) rememberSection(campaignId, section);
+    if (next !== page) before.current = page;
+    setPage(next);
+    rememberPage(campaignId, next);
+  };
+  if (page === 'money') return <FounderMoneyScreen campaignId={campaignId} shopName={shopName} onPage={pick} />;
+  if (page === 'feedback') return <FounderFeedbackScreen campaignId={campaignId} shopName={shopName} onPage={pick} />;
+  if (page === 'shop') return <FounderShopScreen campaignId={campaignId} onPage={pick} />;
+  if (page === 'payouts') return <FounderPayoutsScreen campaignId={campaignId} shopName={shopName} onPage={pick} onBack={() => pick(before.current === 'payouts' ? 'reach' : before.current)} />;
+  return <FounderHomeScreen campaignId={campaignId} shopName={shopName} onPage={pick} />;
 }
 
 /* Bar positions, axis labels and tick positions are reference pixels from the design. */
@@ -90,17 +140,6 @@ const DIMMED_BAR_OPACITY = 0.35;
 const BAR_GAP_GRACE_MS = 140;
 /** How far from the end of the posts list its bottom fade starts to clear. */
 const LIST_FADE_CLEAR_PX = 48;
-/* Row baselines come from the design; the metric menu's rows are not evenly spaced. */
-const METRIC_ROWS: readonly FilterRow<Metric>[] = [
-  { value: 'views', label: METRIC_LABEL.views, baseline: 126 },
-  { value: 'clicks', label: METRIC_LABEL.clicks, baseline: 294 },
-  { value: 'sales', label: METRIC_LABEL.sales, baseline: 454.5 },
-];
-const RANGE_ROWS: readonly FilterRow<Range>[] = [
-  { value: 'week', label: RANGE_LABEL.week, baseline: 145.5 },
-  { value: 'today', label: RANGE_LABEL.today, baseline: 317.9 },
-  { value: '3day', label: RANGE_LABEL['3day'], baseline: 490.2 },
-];
 type PostsView = 'posts' | 'creators' | 'channel';
 const POSTS_VIEW_ROWS: readonly FilterRow<PostsView>[] = [
   { value: 'posts', label: 'Active posts', baseline: 106.5 },
@@ -123,10 +162,6 @@ const VIEW_HINT: Record<PostsView, string> = {
   channel: 'Click any channel or multiple to see channel performance',
 };
 const VIEW_SELECTION_LABEL: Record<PostsView, string> = { posts: 'Selected posts', creators: 'Selected creators', channel: 'Selected channels' };
-
-function OpenIcon() {
-  return <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.8 2.8H4.2a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2V9.2M9.6 2.2h4.2v4.2M13.6 2.4 7.6 8.4" /></svg>;
-}
 
 /** The label a selected card shows under its content. The whole card is the toggle, so this is decoration. */
 function PostView({ children }: { children: React.ReactNode }) {
@@ -228,22 +263,95 @@ function CreatorList({ selected, onToggle, onScroll }: ListProps) {
   </div>;
 }
 
-export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string; shopName: string }) {
+/*
+ * Which section the founder was on, kept for this browser tab so a reload
+ * opens there again. Storage can be unavailable (private windows, blocked
+ * site data); the page then simply starts at the top.
+ */
+const sectionKey = (campaignId: string) => `proovd:founder-home:${campaignId}:section`;
+
+function rememberedSection(campaignId: string): DockView {
+  try {
+    const saved = window.sessionStorage.getItem(sectionKey(campaignId));
+    return DOCK_ROWS.find(row => row.value === saved)?.value ?? 'views-clicks';
+  } catch {
+    return 'views-clicks';
+  }
+}
+
+function rememberSection(campaignId: string, view: DockView) {
+  try {
+    window.sessionStorage.setItem(sectionKey(campaignId), view);
+  } catch {
+    // Nothing to keep it in; a reload starts at the top.
+  }
+}
+
+/* The chart tabs opened, closed and pinned, kept the same way so a reload shows the same row. */
+const tabsKey = (campaignId: string) => `proovd:founder-home:${campaignId}:tabs`;
+const isIdList = (value: unknown): value is string[] => Array.isArray(value) && value.every(id => typeof id === 'string');
+
+function rememberedTabs(campaignId: string): TabRow {
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(tabsKey(campaignId)) ?? 'null') as Partial<TabRow> | null;
+    if (saved && isIdList(saved.open) && isIdList(saved.pinned)) {
+      const row = { open: saved.open, pinned: saved.pinned };
+      if (layoutTabs(row).length > 0) return row;
+    }
+  } catch {
+    // Unreadable or unavailable; the design's six tabs it is.
+  }
+  return DEFAULT_TAB_ROW;
+}
+
+function rememberTabs(campaignId: string, row: TabRow) {
+  try {
+    window.sessionStorage.setItem(tabsKey(campaignId), JSON.stringify(row));
+  } catch {
+    // Nothing to keep it in; a reload shows the design's six tabs.
+  }
+}
+
+/** Add Chart sits this far, in reference pixels, after the start of the last tab. */
+const ADD_AFTER_TAB = 221;
+/** How long a closed tab takes to drop out of the row before the others close up. */
+const TAB_CLOSE_S = 0.24;
+
+/** The company as the overview sentences name it: "Data link’s Shop" promotes "datalink", as the design writes it. */
+function brandOf(shopName: string): string {
+  const company = shopName.replace(/’s Shop$/, '');
+  return company === shopName ? 'your campaign' : company.replace(/\s+/g, '').toLowerCase();
+}
+
+export function FounderHomeScreen({ campaignId, shopName, onPage }: {
+  campaignId: string;
+  shopName: string;
+  /** Switches to another of the side menu's pages. */
+  onPage?: (page: HomePage) => void;
+}) {
   const root = useRef<HTMLDivElement>(null);
   const firstScreen = useRef<HTMLDivElement>(null);
   const quickFacts = useRef<HTMLElement>(null);
   const livePosts = useRef<HTMLElement>(null);
   const liveRows = useRef<HTMLDivElement>(null);
+  const leaderboard = useRef<HTMLElement>(null);
+  const management = useRef<HTMLElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLSpanElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [tabMetric, setTabMetric] = useState<TabMetric>('views');
-  const [showSales, setShowSales] = useState(false);
-  const metric: Metric = showSales ? 'sales' : tabMetric;
-  const [range, setRange] = useState<Range>('week');
-  const [dockView, setDockView] = useState<DockView>('views-clicks');
-  const [onLivePosts, setOnLivePosts] = useState(false);
+  // How many rows Live Posts shows, which sets how far the page runs through it.
+  const [liveRowCount, setLiveRowCount] = useState(2);
+  // The chart tabs open, in their order, and which are pinned to the front.
+  const [tabRow, setTabRow] = useState<TabRow>(() => rememberedTabs(campaignId));
+  const tabs = useMemo(() => layoutTabs(tabRow), [tabRow]);
+  // The page opens on the chart of the first tab in the row.
+  const [metric, setMetric] = useState<Metric>(() => tabs[0]?.metric ?? 'views');
+  const [range, setRange] = useState<Range>(() => tabs[0]?.range ?? 'week');
+  // The tab last showing the chart, which a chart with no tab of its own stays on where it can.
+  const [heldTabId, setHeldTabId] = useState(() => tabs[0]?.id ?? '');
+  const [dockView, setDockView] = useState<DockView>(() => rememberedSection(campaignId));
+  const [onLivePosts, setOnLivePosts] = useState(dockView === 'live-posts');
   const [postsView, setPostsView] = useState<PostsView>('posts');
   // Each view remembers its own selection while another is showing.
   const [selections, setSelections] = useState<Record<PostsView, ReadonlySet<string>>>(() => ({ posts: new Set(), creators: new Set(), channel: new Set() }));
@@ -253,29 +361,67 @@ export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string
   const series = useMemo(() => seriesFor(metric, range), [metric, range]);
   const parts = useMemo(() => VIEW_PARTS[postsView](metric, range, selected), [postsView, metric, range, selected]);
   const split = parts.length > 0 ? ' is-split' : '';
-  const activeTab = HOME_TABS.find(tab => tab.metric === tabMetric && tab.range === range) ?? HOME_TABS[0]!;
-  const activeLabel = tabLabel(activeTab, metric);
+  const closedCharts = useMemo(() => ALL_TABS.filter(chart => !tabs.some(tab => tab.id === chart.id)), [tabs]);
+  // A chart with a tab of its own shows on it. One without stays on the tab it was on if
+  // that tab is for the same time range, or else goes to a tab for that range.
+  const heldTab = tabs.find(tab => tab.id === heldTabId);
+  const activeTab = tabs.find(tab => tab.metric === metric && tab.range === range)
+    ?? (heldTab?.range === range ? heldTab : undefined)
+    ?? tabs.find(tab => tab.range === range && tab.metric === heldTab?.metric)
+    ?? tabs.find(tab => tab.range === range)
+    ?? heldTab
+    ?? tabs[0]!;
+  const activeLabel = chartLabel(metric, range);
 
   const drawn = useRef<HomeSeries | null>(null);
   const shownTotal = useRef({ value: 0 });
-  const previousTab = useRef(activeTab);
+  const previousTab = useRef({ id: activeTab.id, left: activeTab.left });
   const travel = useRef(0);
 
   useLayoutEffect(() => {
     if (!root.current) return;
     drawn.current = series;
+    // A row restored with another tab first has the dark tab start under that one.
+    placeActiveTab(root.current, activeTab);
     return enterHome(root.current, series, shownTotal.current);
     // The entrance plays once; later data goes through the effect below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Before the series effect, so the chart knows which way the tab is travelling.
+  useEffect(() => rememberTabs(campaignId, tabRow), [campaignId, tabRow]);
+
+  // A tab opened from Add Chart rises into the row the way the first ones come in, and
+  // tabs that pinning or closing moves along the row glide there with the dark tab.
+  const tabLefts = useRef(new Map(tabs.map(tab => [tab.id, tab.left])));
   useLayoutEffect(() => {
-    if (!root.current || previousTab.current === activeTab) return;
-    travel.current = Math.sign(activeTab.left - previousTab.current.left);
-    previousTab.current = activeTab;
-    moveActiveTab(root.current, activeTab);
-  }, [activeTab]);
+    const before = tabLefts.current;
+    tabLefts.current = new Map(tabs.map(tab => [tab.id, tab.left]));
+    const gsap = liveGsap();
+    if (!root.current || !gsap) return;
+    const opened = tabs.filter(tab => !before.has(tab.id));
+    if (opened.length > 0) gsap.fromTo(
+      within(root.current, opened.map(tab => `[data-off="${tab.id}"], [data-tab="${tab.id}"]`).join(', ')),
+      { yPercent: 105 },
+      { yPercent: 0, duration: 0.55, stagger: 0.04, ease: 'expo.out' },
+    );
+    tabs.forEach(tab => {
+      const was = before.get(tab.id);
+      if (was === undefined || was === tab.left || !root.current) return;
+      within(root.current, `[data-off="${tab.id}"], [data-tab="${tab.id}"]`).forEach(node => slideTab(gsap, node, was - tab.left));
+    });
+  }, [tabs]);
+
+  // Before the series effect, so the chart knows which way the tab is travelling. The dark
+  // tab also follows its tab when pinning or closing another moves it along the row.
+  useLayoutEffect(() => {
+    const before = previousTab.current;
+    if (!root.current || (before.id === activeTab.id && before.left === activeTab.left)) return;
+    if (before.id !== activeTab.id && drawn.current !== series) travel.current = Math.sign(activeTab.left - before.left);
+    previousTab.current = { id: activeTab.id, left: activeTab.left };
+    moveActiveTab(root.current, activeTab, tabs);
+    // `tabs` is read for the labels' places, which only matter when the active tab moves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab.id, activeTab.left]);
 
   useLayoutEffect(() => {
     if (!root.current || drawn.current === series) return;
@@ -295,22 +441,42 @@ export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string
     );
   }, [postsView]);
 
+  const sectionFor = (view: DockView): HTMLElement | null => ({
+    'views-clicks': firstScreen.current,
+    'quick-facts': quickFacts.current,
+    'live-posts': livePosts.current,
+    leaderboard: leaderboard.current,
+    management: management.current,
+  })[view];
+
+  // A reload opens on the section the founder was last on. The state above already names it.
+  useLayoutEffect(() => {
+    const section = dockView === 'views-clicks' ? null : sectionFor(dockView);
+    if (root.current && section) root.current.scrollTop = section.offsetTop;
+    // Only the first paint restores; after that the page follows the founder.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
-    if (!root.current || !firstScreen.current || !quickFacts.current || !livePosts.current || !liveRows.current || !dock.current) return;
+    if (!root.current || !firstScreen.current || !quickFacts.current || !livePosts.current || !liveRows.current || !leaderboard.current || !management.current || !dock.current) return;
     return watchScreens({
       scroller: root.current,
-      firstScreen: firstScreen.current,
       screens: [
         { section: quickFacts.current, view: 'quick-facts', reveal: buildQuickFactsReveal(quickFacts.current) },
         { section: livePosts.current, view: 'live-posts', reveal: buildLiveReveal(livePosts.current) },
+        { section: leaderboard.current, view: 'leaderboard', reveal: buildLeaderboardReveal(leaderboard.current) },
+        { section: management.current, view: 'management', reveal: buildManagementReveal(management.current) },
       ],
       list: liveRows.current,
       dock: dock.current,
       onView: view => {
         setDockView(view);
         setOnLivePosts(view === 'live-posts');
+        rememberSection(campaignId, view);
       },
     });
+    // The screens are set up once; campaignId is fixed for the page's life.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // The tab reissues itself from the dock when the section it names changes,
@@ -325,7 +491,8 @@ export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string
 
   const pickDock = (next: DockView) => {
     setDockView(next);
-    const section = next === 'views-clicks' ? firstScreen.current : next === 'quick-facts' ? quickFacts.current : next === 'live-posts' ? livePosts.current : null;
+    rememberSection(campaignId, next);
+    const section = sectionFor(next);
     if (section) root.current?.scrollTo?.({ top: section.offsetTop, behavior: 'smooth' });
   };
 
@@ -348,10 +515,50 @@ export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string
     if (root.current && drawn.current) showBarTip(root.current, slot, drawn.current);
   };
 
-  const pickTab = (next: HomeTab) => { setShowSales(false); setTabMetric(next.metric); setRange(next.range); };
+  const pickTab = (next: HomeTab) => {
+    setMetric(next.metric);
+    setRange(next.range);
+    setHeldTabId(next.id);
+  };
+  // The filters change the chart and leave it on the tab it is on where they can.
   const pickMetric = (next: Metric) => {
-    setShowSales(next === 'sales');
-    if (next !== 'sales') setTabMetric(next);
+    setHeldTabId(activeTab.id);
+    setMetric(next);
+  };
+  const pickRange = (next: Range) => {
+    setHeldTabId(activeTab.id);
+    setRange(next);
+  };
+  const addChart = (chart: HomeTab) => {
+    setTabRow(row => ({ ...row, open: [...row.open.filter(id => id !== chart.id), chart.id] }));
+    pickTab(chart);
+  };
+  const togglePin = (tab: HomeTab) => setTabRow(row => ({
+    ...row,
+    pinned: row.pinned.includes(tab.id) ? row.pinned.filter(id => id !== tab.id) : [...row.pinned, tab.id],
+  }));
+  const closingTabs = useRef(new Set<string>());
+  const closeTab = (tab: HomeTab) => {
+    if (tabs.length <= 1 || closingTabs.current.has(tab.id)) return;
+    const index = tabs.findIndex(candidate => candidate.id === tab.id);
+    const wasActive = tab.id === activeTab.id;
+    // Closing the open tab moves to the one before it, which stays put as the row closes up.
+    // The first tab has none before it, so the next one slides in under the dark tab instead.
+    const before = wasActive ? tabs[index - 1] : undefined;
+    if (before) pickTab(before);
+    const commit = () => {
+      closingTabs.current.delete(tab.id);
+      setTabRow(row => ({ open: row.open.filter(id => id !== tab.id), pinned: row.pinned.filter(id => id !== tab.id) }));
+      const after = wasActive && !before ? tabs[index + 1] : undefined;
+      if (after) pickTab(after);
+    };
+    const gsap = liveGsap();
+    if (!gsap || !root.current) {
+      commit();
+      return;
+    }
+    closingTabs.current.add(tab.id);
+    gsap.to(within(root.current, `[data-off="${tab.id}"], [data-tab="${tab.id}"]`), { yPercent: 105, duration: TAB_CLOSE_S, ease: 'power2.in', onComplete: commit });
   };
   const onPostsScroll = (event: UIEvent<HTMLDivElement>) => {
     const list = event.currentTarget;
@@ -374,29 +581,14 @@ export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string
   });
 
   return <div className="home" ref={root}>
-    <div className="home__stage">
-      <span className="home__snap" aria-hidden="true" />
-      <span className="home__snap home__snap--second" aria-hidden="true" />
-      <span className="home__snap home__snap--third" aria-hidden="true" />
+    <div className="home__stage" style={{ '--live-rows': liveRowCount } as React.CSSProperties}>
       <div className={`home__pins${onLivePosts ? ' is-on-live-posts' : ''}`}>
-      <header className="home__head">
-        <button type="button" className="home__toggle" ref={menuButton} aria-label="Open menu" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
-          <img src="/assets/founder-home/sidebar-toggle.svg" alt="" />
-        </button>
-        <div className="home__shop">
-          <p className="home__shop-name">{shopName}</p>
-          <a className="home__shop-link" href={`/campaign/${encodeURIComponent(campaignId)}`} target="_blank" rel="noreferrer" aria-label="Open your campaign page">
-            <span>https://proovd.co</span>
-            <OpenIcon />
-          </a>
-        </div>
-        <img className="home__avatar" src="/assets/founder-home/shop-avatar.webp" alt="" />
-      </header>
+      <HomeHead campaignId={campaignId} shopName={shopName} menuButton={menuButton} menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />
       <div className="home__dock" ref={dock}>
         <FounderHomeFilter kind="dock" pillClass={`home__dock-tab home__dock-tab--${dockView}`} align="end" label="Sections" value={dockView} rows={DOCK_ROWS} onPick={pickDock} />
         <a className="home__help" href="/support" aria-label="Get help"><span>?</span></a>
       </div>
-      <FounderHomeMenu open={menuOpen} onClosed={() => setMenuOpen(false)} returnFocusTo={menuButton} />
+      <FounderHomeMenu open={menuOpen} onClosed={() => setMenuOpen(false)} returnFocusTo={menuButton} page="reach" onPage={onPage} />
       </div>
 
       <div className="home__first" ref={firstScreen}>
@@ -477,35 +669,41 @@ export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string
           </button>
         </div>}
         <span key={postsView} className="home__rail" aria-hidden="true"><span className="home__thumb" ref={thumb} /></span>
-        {postsView !== 'posts' && selected.size > 0 && <div className={`home__list-actions home__list-actions--${postsView}`}>
-          {postsView === 'creators' && <button type="button" aria-disabled="true">Creator Leaderboard</button>}
+        {selected.size > 0 && <div className={`home__list-actions home__list-actions--${postsView}`}>
+          {postsView === 'creators' && <button type="button" onClick={() => pickDock('leaderboard')}>Creator Leaderboard</button>}
           <button type="button" onClick={clearSelected}>Deselect All</button>
         </div>}
       </section>
 
       <section className="home__main" aria-label="Performance">
-        <div className="home__tabs" role="tablist" aria-label="Charts">
-          {HOME_TABS.map(tab => <span
-            key={tab.id}
-            className={`home-tab__off${tab.id === activeTab.id ? ' is-hidden' : ''}`}
-            data-off={tab.id}
-            style={{ '--left': tab.left } as React.CSSProperties}
-          />)}
-          <span className="home-tab__slider" />
-          {HOME_TABS.map(tab => <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={tab.id === activeTab.id}
-            className={`home-tab${tab.id === activeTab.id ? ' is-active' : ''}`}
-            data-tab={tab.id}
-            style={{ '--left': tab.left } as React.CSSProperties}
-            onClick={() => { if (tab.id !== activeTab.id) pickTab(tab); }}
-          >
-            <span className="home-tab__label" style={{ '--tx': tab.textLeft, '--ty': tab.textTop } as React.CSSProperties}>{tab.id === activeTab.id ? activeLabel : tab.label}</span>
-          </button>)}
-          <button type="button" className="home__add" aria-disabled="true">+ Add Chart</button>
-        </div>
+        <ChartTabMenu tabs={tabs} onPin={togglePin} onClose={closeTab}>
+          <div className="home__tabs" role="tablist" aria-label="Charts" style={{ '--add-left': (tabs.at(-1)?.left ?? 0) + ADD_AFTER_TAB } as React.CSSProperties}>
+            {tabs.map(tab => <span
+              key={tab.id}
+              className={`home-tab__off${tab.id === activeTab.id ? ' is-hidden' : ''}`}
+              data-off={tab.id}
+              style={{ '--left': tab.left } as React.CSSProperties}
+            />)}
+            <span className="home-tab__slider" />
+            {tabs.map(tab => <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={tab.id === activeTab.id}
+              className={`home-tab${tab.id === activeTab.id ? ' is-active' : ''}${tab.pinned ? ' is-pinned' : ''}`}
+              data-tab={tab.id}
+              style={{ '--left': tab.left } as React.CSSProperties}
+              onClick={() => { if (tab.id !== activeTab.id) pickTab(tab); }}
+            >
+              <span className="home-tab__label" style={{ '--tx': tab.textLeft, '--ty': tab.textTop } as React.CSSProperties}>
+                {tab.pinned && <PinMark />}
+                {tab.id === activeTab.id ? activeLabel : tab.label}
+              </span>
+            </button>)}
+            {/* The row holds seven; past that a tab has to close before another opens. */}
+            {tabs.length < TAB_SLOTS.length && closedCharts.length > 0 && <AddChartMenu options={closedCharts} onAdd={addChart} />}
+          </div>
+        </ChartTabMenu>
 
         <div className="home__panel">
           <div className={`home-chart${split}`} role="img" aria-label={`${activeLabel}: ${formatTotal(series.total)} ${series.word}`} style={{ '--n': parts.length } as React.CSSProperties}>
@@ -538,12 +736,13 @@ export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string
                 <span className="home-legend__value">{`${formatPartTotal(part.total)} ${METRIC_LABEL[series.metric]} - ${formatShare(part.total / series.total)}`}</span>
               </li>)}
             </ul>}
-            <p className="home-stat__total" aria-hidden="true" />
-            <p className="home-stat__word" aria-hidden="true" />
+            {/* The menus come before the total they set, on screen and in reading order. */}
             <div className="home-stat__filters">
               <FounderHomeFilter kind="metric" label="Metric" value={metric} rows={METRIC_ROWS} onPick={pickMetric} />
-              <FounderHomeFilter kind="range" label="Time range" value={range} rows={RANGE_ROWS} onPick={setRange} />
+              <FounderHomeFilter kind="range" label="Time range" value={range} rows={RANGE_ROWS} onPick={pickRange} />
             </div>
+            <p className="home-stat__total" aria-hidden="true" />
+            <p className="home-stat__word" aria-hidden="true" />
           </div>
         </div>
       </section>
@@ -551,7 +750,9 @@ export function FounderHomeScreen({ campaignId, shopName }: { campaignId: string
       </div>
 
       <QuickFacts sectionRef={quickFacts} />
-      <LivePosts sectionRef={livePosts} listRef={liveRows} />
+      <LivePosts sectionRef={livePosts} listRef={liveRows} onRows={setLiveRowCount} />
+      <Leaderboard sectionRef={leaderboard} />
+      <CreatorManagement sectionRef={management} brand={brandOf(shopName)} />
     </div>
   </div>;
 }
@@ -664,6 +865,14 @@ function enterHome(root: HTMLElement, series: HomeSeries, shown: { value: number
  * Bars and the total move as one, sweeping the way the tab travelled;
  * labels only swap where their text actually changed.
  */
+/**
+ * Seconds for switching charts: the dark tab's slide (plus a little more the
+ * further it goes), the bars sweeping one after another, the total counting,
+ * and changed labels slipping out and back in. Brisk, with the same easing
+ * and sweep as before.
+ */
+const SWITCH = { slide: 0.34, slideFar: 0.22, bar: 0.52, barStagger: 0.024, total: 0.6, labelOut: 0.15, labelIn: 0.32, labelStagger: 0.016 } as const;
+
 function changeSeries(root: HTMLElement, series: HomeSeries, shown: { value: number }, direction: number) {
   hideBarTip(root);
   const targets = chartTargets(root, series);
@@ -679,12 +888,12 @@ function changeSeries(root: HTMLElement, series: HomeSeries, shown: { value: num
   const lastBar = targets.bars.length - 1;
   targets.bars.forEach((bar, index) => {
     const order = direction < 0 ? lastBar - index : index;
-    gsap.to(bar, { '--h': targets.heights[index] ?? 0, opacity: 1, duration: 0.84, delay: order * 0.036, ease: 'power3.inOut', overwrite: true });
+    gsap.to(bar, { '--h': targets.heights[index] ?? 0, opacity: 1, duration: SWITCH.bar, delay: order * SWITCH.barStagger, ease: 'power3.inOut', overwrite: true });
   });
   gsap.killTweensOf(shown);
   gsap.to(shown, {
     value: series.total,
-    duration: 0.96,
+    duration: SWITCH.total,
     ease: 'power3.inOut',
     onUpdate: () => { targets.number.textContent = formatTotal(shown.value); },
     onComplete: () => { targets.number.textContent = formatTotal(series.total); },
@@ -697,10 +906,10 @@ function changeSeries(root: HTMLElement, series: HomeSeries, shown: { value: num
     const leave: Vars = sideways ? { x: -18 * direction } : { y: -9 };
     const arrive: Vars = sideways ? { x: 18 * direction } : { y: 11 };
     gsap.to(changed, {
-      ...leave, autoAlpha: 0, duration: 0.24, ease: 'power2.in', overwrite: true,
+      ...leave, autoAlpha: 0, duration: SWITCH.labelOut, ease: 'power2.in', overwrite: true,
       onComplete: () => {
         labels.forEach((label, index) => { label.textContent = text[index] ?? ''; });
-        gsap.fromTo(changed, arrive, { x: 0, y: 0, autoAlpha: 1, duration: 0.48, stagger: 0.024, ease: 'power3.out', overwrite: true });
+        gsap.fromTo(changed, arrive, { x: 0, y: 0, autoAlpha: 1, duration: SWITCH.labelIn, stagger: SWITCH.labelStagger, ease: 'power3.out', overwrite: true });
       },
     });
   };
@@ -790,12 +999,40 @@ function hideBarTip(root: HTMLElement) {
 
 /** Reference-pixel width of the slider, matching the stylesheet. xPercent keeps it right at any window size. */
 const TAB_SLIDER_WIDTH = 205;
+/** The tab buttons' and grey tab shapes' widths, also from the stylesheet. */
+const TAB_WIDTH = 200;
+const TAB_SHAPE_WIDTH = 198;
 /** How far from a tab, in reference pixels, the slider starts to brighten its label. */
 const TAB_LABEL_REACH = 150;
 const LABEL_RGB = { dim: [162, 175, 168], bright: [250, 250, 250] } as const;
 
+/** How long the dark tab takes to cover a distance along the row, in reference pixels. */
+const tabSlideSeconds = (distance: number) => SWITCH.slide + Math.min(1, Math.abs(distance) / 1023) * SWITCH.slideFar;
+
+/**
+ * A tab whose place in the row changed has already been laid out there; it starts
+ * back where it was seen (`from` reference pixels away) and glides over, at the
+ * dark tab's pace so the open tab and the dark one move as one. Percentages of its
+ * own width keep that right at any window size.
+ */
+function slideTab(gsap: Gsap, node: HTMLElement, from: number) {
+  const width = node.classList.contains('home-tab__off') ? TAB_SHAPE_WIDTH : TAB_WIDTH;
+  const seen = Number(gsap.getProperty(node, 'xPercent')) || 0;
+  gsap.fromTo(node, { xPercent: seen + (from / width) * 100 }, { xPercent: 0, duration: tabSlideSeconds(from), ease: 'power3.inOut', overwrite: 'auto' });
+}
+
+/** Puts the dark tab straight under a tab, with no travel. */
+function placeActiveTab(root: HTMLElement, tab: HomeTab) {
+  const slider = root.querySelector<HTMLElement>('.home-tab__slider');
+  if (!slider) return;
+  const percent = (tab.left / TAB_SLIDER_WIDTH) * 100;
+  const gsap = liveGsap();
+  if (gsap) gsap.set(slider, { xPercent: percent });
+  else slider.style.transform = `translateX(${percent}%)`;
+}
+
 /** One dark tab physically travels the row; each label brightens only while it is underneath. */
-function moveActiveTab(root: HTMLElement, tab: HomeTab) {
+function moveActiveTab(root: HTMLElement, tab: HomeTab, tabs: readonly HomeTab[]) {
   const slider = root.querySelector<HTMLElement>('.home-tab__slider')!;
   const targetPercent = (tab.left / TAB_SLIDER_WIDTH) * 100;
   const gsap = liveGsap();
@@ -809,7 +1046,9 @@ function moveActiveTab(root: HTMLElement, tab: HomeTab) {
   const paintLabels = () => {
     const position = offset();
     labels.forEach((label, index) => {
-      const near = Math.max(0, 1 - Math.abs(position - (HOME_TABS[index]?.left ?? 0)) / TAB_LABEL_REACH);
+      // Where the tab is seen, which differs from its place while it glides along the row.
+      const gliding = (Number(gsap.getProperty(label.parentElement, 'xPercent')) || 0) / 100 * TAB_WIDTH;
+      const near = Math.max(0, 1 - Math.abs(position - (tabs[index]?.left ?? 0) - gliding) / TAB_LABEL_REACH);
       const eased = near * near * (3 - 2 * near);
       const channel = (i: number) => Math.round((LABEL_RGB.dim[i] ?? 0) + ((LABEL_RGB.bright[i] ?? 0) - (LABEL_RGB.dim[i] ?? 0)) * eased);
       label.style.color = `rgb(${channel(0)} ${channel(1)} ${channel(2)})`;
@@ -818,10 +1057,9 @@ function moveActiveTab(root: HTMLElement, tab: HomeTab) {
 
   // Every grey tab stays in place underneath while the dark one travels over it.
   gsap.set(within(root, '.home-tab__off'), { opacity: 1 });
-  const distance = Math.abs(tab.left - offset());
   gsap.to(slider, {
     xPercent: targetPercent,
-    duration: 0.54 + Math.min(1, distance / 1023) * 0.34,
+    duration: tabSlideSeconds(tab.left - offset()),
     ease: 'power3.inOut',
     overwrite: 'auto',
     onUpdate: paintLabels,

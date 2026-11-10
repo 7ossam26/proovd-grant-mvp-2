@@ -189,6 +189,7 @@ input[type=color]::-webkit-color-swatch{border:0;border-radius:4px}
 <header class="bar">
  <div class="bar-l">
   <div class="title"><img src="/assets/proovd-logo.svg" alt="Proovd" class="proovd-wordmark"><span>Campaign editor</span></div>
+  <span class="pv-approval" id="bar-approval" hidden title="Your edits are with the Proovd team. You’ll get an email and a notification once they’re approved.">Updates not approved yet</span>
   <div class="menu-wrap" hidden>
    <button class="ghost" id="sections-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="sections-menu" disabled><span class="t">Sections</span><svg class="i"><use href="#i-down"/></svg></button>
    <div class="menu" id="sections-menu" role="menu" aria-label="Jump to a section" hidden></div>
@@ -303,9 +304,11 @@ input[type=color]::-webkit-color-swatch{border:0;border-radius:4px}
  <div class="pv-bar">
   <div class="pv-r">
    <span class="pv-status" id="pv-status" role="status" title="Changes are saved in this browser and show up when you open the page here."><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span class="pv-status-label"><span id="pv-status-text"></span><span class="pv-status-where"> on this device</span></span></span>
+   <span class="pv-approval" id="pv-approval" hidden title="Your edits are with the Proovd team. You’ll get an email and a notification once they’re approved.">Updates not approved yet</span>
    <div class="pv-actions">
     <button class="ghost" id="pv-application" type="button" popovertarget="application-status" aria-label="Application status"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.75"/><path d="M8 4.75V8l2.25 1.5"/></svg><span class="pv-application-label">Application status</span></button>
     <button class="icon fs-toggle" type="button" title="Full screen" aria-label="Full screen"><svg class="i fs-enter"><use href="#i-expand"/></svg><svg class="i fs-exit"><use href="#i-collapse"/></svg></button>
+    <button class="ghost pv-manage" id="pv-manage" type="button" aria-label="Pricing, FAQs &amp; more" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span class="pv-manage-label">Pricing, FAQs &amp; more</span></button>
     <button class="primary pv-more" id="pv-panel" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l5-1L21 7a2.8 2.8 0 0 0-4-4L5 15l-1 5Z"/></svg><span>Edit my campaign</span></button>
    </div>
   </div>
@@ -419,11 +422,20 @@ applicationPop.addEventListener('beforetoggle', e => {
 });
 addEventListener('blur', () => { if (applicationPop.matches(':popover-open')) applicationPop.hidePopover(); });
 
+/* Hosted on the founder's homepage (host=home): room on the left for its menu button, a Pricing, FAQs & more button the homepage
+   answers with its own page, and a chip saying the edits aren't approved yet, which the homepage switches on. */
+const inHome = new URLSearchParams(location.search).get('host') === 'home';
+const manageButton = $('#pv-manage');
+if (inHome) { document.documentElement.classList.add('in-home'); manageButton.hidden = false; }
+manageButton.addEventListener('click', () => parentPost({ type: 'proovd:campaign:manage' }));
+const showApproval = pending => $$('.pv-approval').forEach(chip => { chip.hidden = !inHome || !pending; });
+
 /* Full screen covers the editor itself, so it carries across preview and editing. */
 const fsButtons = $$('.fs-toggle');
 document.addEventListener('fullscreenchange', () => {
  const on = !!document.fullscreenElement;
  fsButtons.forEach(b => { b.classList.toggle('on', on); b.title = on ? 'Exit full screen' : 'Full screen'; b.setAttribute('aria-label', b.title); });
+ if (on && mode === 'preview') post({ type: 'clipzy:edit:replayMotion' });  // full screen shows the page as it plays
 });
 fsButtons.forEach(b => {
  b.hidden = !document.fullscreenEnabled;
@@ -472,7 +484,7 @@ addEventListener('message', e => {
  const m = e.data;
  if (m.type === 'clipzy:edit:flushed') { const complete = saveWaiters.get(m.requestId); if (complete) { saveWaiters.delete(m.requestId); complete(m.ok === true); } }
  if (m.type === 'clipzy:edit:hello') { connected = true; if (mode === 'edit' && !editingOn) enable(); }
- if (m.type === 'clipzy:edit:pageReady') { hideLoading(); pageLoaded = true; savedState({ ok: true, readiness: true, count: m.count || 0 }); parentPost({ type: 'proovd:campaign:ready' }); }
+ if (m.type === 'clipzy:edit:pageReady') { hideLoading(); pageLoaded = true; savedState({ ok: true, readiness: true, count: m.count || 0 }); parentPost({ type: 'proovd:campaign:ready', count: m.count || 0 }); }
  if (m.type === 'clipzy:edit:ready') {
   if (mode !== 'edit') { editingOn = false; post({ type: 'clipzy:edit:disable' }); return; }
   ready = true; editingOn = true; $('#sections-btn').disabled = false;
@@ -514,6 +526,7 @@ function savedState(m) {
  $('#pv-status-text').textContent = failed ? 'Couldn’t save' : saved ? 'Saved' : 'No changes yet';
  if ('canUndo' in m) { $('#undo').disabled = !m.canUndo; $('#redo').disabled = !m.canRedo; }
  $('#reset-all').disabled = !m.count;
+ if (inHome && !m.readiness && !failed && (m.count || 0) !== lastCount) parentPost({ type: 'proovd:campaign:edited', count: m.count || 0 });
  lastCount = m.count || 0;
 }
 function note(text, bad) {
@@ -804,7 +817,8 @@ document.getElementById('proovd-preview-unsaved').addEventListener('click', () =
 
 addEventListener('message', event => {
  if (event.source !== parent || event.origin !== location.origin || !event.data) return;
- if (event.data.type === 'proovd:campaign:ping' && pageLoaded) parentPost({ type: 'proovd:campaign:ready' });
+ if (event.data.type === 'proovd:campaign:ping' && pageLoaded) parentPost({ type: 'proovd:campaign:ready', count: lastCount });
+ if (event.data.type === 'proovd:campaign:approval') showApproval(event.data.pending === true);
  if (event.data.type === 'proovd:campaign:mode') { if (event.data.mode === 'edit') openPanel(); else if (event.data.mode === 'preview') closeEditor(); }
 });
 window.__editor = { post, get current() { return current; }, get ready() { return ready; }, get mode() { return mode; }, get connected() { return connected; } };

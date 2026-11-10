@@ -3,8 +3,18 @@ import { Dialog } from 'radix-ui';
 import { motionLive } from '../../components/anim.js';
 
 const ICON = '/assets/founder-home/sidebar-toggle.svg';
-/** Only Reach exists so far, so the other sections are listed but go nowhere yet. */
-const SECTIONS = ['Reach', 'Money Raised', 'Manage Shop', 'Backers Feedback', 'Payouts'];
+
+/** The homepage's pages the menu can open. */
+export type HomePage = 'reach' | 'money' | 'shop' | 'feedback' | 'payouts';
+export const HOME_PAGES: readonly HomePage[] = ['reach', 'money', 'shop', 'feedback', 'payouts'];
+/** The sections built so far open their page; the others are listed but go nowhere yet. */
+const SECTIONS: readonly { label: string; page?: HomePage }[] = [
+  { label: 'Reach', page: 'reach' },
+  { label: 'Money Raised', page: 'money' },
+  { label: 'Manage Shop', page: 'shop' },
+  { label: 'Backers Feedback', page: 'feedback' },
+  { label: 'Payouts', page: 'payouts' },
+];
 
 type Vars = Record<string, unknown>;
 interface Timeline {
@@ -17,34 +27,44 @@ interface Gsap { timeline: (vars: Vars) => Timeline }
 const liveGsap = () => (motionLive() ? (window as unknown as { gsap: Gsap }).gsap : null);
 
 /* Reference pixels, matching the stylesheet. */
-const PANEL_WIDTH = 374.4;
+const PANEL_WIDTH = 486.7;
 const ICON_CLEARANCE = 4;
 const COLLAPSED_RADIUS = 8;
 const COLLAPSE = { duration: 0.42, ease: 'power3.inOut' };
 
-export function FounderHomeMenu({ open, onClosed, returnFocusTo }: {
+export function FounderHomeMenu({ open, onClosed, returnFocusTo, page = 'reach', onPage }: {
   open: boolean;
   onClosed: () => void;
   returnFocusTo: RefObject<HTMLButtonElement | null>;
+  /** The page showing, which the menu marks as current. */
+  page?: HomePage;
+  /** Opens another page once the menu has folded away. */
+  onPage?: (page: HomePage) => void;
 }) {
   const overlay = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const motion = useRef<Timeline | null>(null);
   const closing = useRef(false);
+  const goingTo = useRef<HomePage | null>(null);
+  // The menu folds back into its button first; the page it was asked for opens after.
+  const closed = () => {
+    const next = goingTo.current;
+    goingTo.current = null;
+    onClosed();
+    if (next) onPage?.(next);
+  };
 
   useLayoutEffect(() => {
     if (!open || !overlay.current || !panel.current) return;
     closing.current = false;
-    // Blurring the whole page every frame is what makes this stutter, so the blur waits until nothing is moving.
-    const settle = () => overlay.current?.classList.add('is-settled');
+    // The blur is on from the first frame at its full strength; only the overlay's fade moves,
+    // so it arrives with the dark instead of after the panel has finished.
+    overlay.current.classList.add('is-settled');
     const gsap = liveGsap();
-    if (!gsap) {
-      settle();
-      return;
-    }
+    if (!gsap) return;
     const items = panel.current.querySelectorAll('.home-menu__item');
     const arrow = panel.current.querySelector('.home-menu__arrow');
-    motion.current = gsap.timeline({ defaults: { ease: 'power3.out' }, onComplete: settle })
+    motion.current = gsap.timeline({ defaults: { ease: 'power3.out' } })
       .fromTo(overlay.current, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.42, ease: 'power2.out' }, 0)
       .fromTo(panel.current, { autoAlpha: 0, x: -26, y: -10, scale: 0.965 }, { autoAlpha: 1, x: 0, y: 0, scale: 1, duration: 0.56, ease: 'expo.out' }, 0)
       // The artwork already points left; starting mirrored makes it flip from the closed icon's direction.
@@ -57,12 +77,11 @@ export function FounderHomeMenu({ open, onClosed, returnFocusTo }: {
     if (closing.current) return;
     const gsap = liveGsap();
     if (!gsap || !overlay.current || !panel.current) {
-      onClosed();
+      closed();
       return;
     }
     closing.current = true;
     motion.current?.kill();
-    overlay.current.classList.remove('is-settled');
     // The close icon sits exactly over the page's menu button, so the panel collapses
     // onto it while the icon holds still, and hands over with nothing to see.
     const closeButton = panel.current.querySelector('.home-menu__close')!;
@@ -72,12 +91,12 @@ export function FounderHomeMenu({ open, onClosed, returnFocusTo }: {
     const pad = ICON_CLEARANCE * unit;
     const dx = icon.left - pad - from.left;
     const dy = icon.top - pad - from.top;
-    motion.current = gsap.timeline({ onComplete: onClosed })
+    motion.current = gsap.timeline({ onComplete: closed })
       .to(panel.current.querySelectorAll('.home-menu__item'), { autoAlpha: 0, duration: 0.12, ease: 'power1.out' }, 0)
       .to(panel.current.querySelector('.home-menu__arrow'), { scaleX: -1, duration: 0.3, ease: 'power2.inOut' }, 0)
       .to(panel.current, { x: `+=${dx}`, y: `+=${dy}`, scale: 1, width: icon.width + pad * 2, height: icon.height + pad * 2, borderRadius: COLLAPSED_RADIUS * unit, ...COLLAPSE }, 0)
       .to(closeButton, { x: -dx, y: -dy, ...COLLAPSE }, 0)
-      .to(panel.current, { borderColor: '#fafafa', duration: 0.12, ease: 'none' }, COLLAPSE.duration - 0.12)
+      .to(panel.current, { '--edge': '#fafafa', duration: 0.12, ease: 'none' }, COLLAPSE.duration - 0.12)
       .to(overlay.current, { autoAlpha: 0, duration: COLLAPSE.duration * 0.85, ease: 'power1.inOut' }, 0);
   };
 
@@ -98,17 +117,21 @@ export function FounderHomeMenu({ open, onClosed, returnFocusTo }: {
           <svg className="home-menu__arrow" viewBox="0 0 772 697" aria-hidden="true"><use href={`${ICON}#arrow`} transform="matrix(-1 0 0 1 974.5 0)" /></svg>
         </Dialog.Close>
         <ul className="home-menu__list">
-          {SECTIONS.map((section, index) => <li key={section}>
-            <button
-              type="button"
-              className={`home-menu__item${index === 0 ? ' is-current' : ''}`}
-              aria-current={index === 0 ? 'page' : undefined}
-              aria-disabled={index === 0 ? undefined : true}
-              onClick={index === 0 ? close : undefined}
-            >
-              <span data-label={section}>{section}</span>
-            </button>
-          </li>)}
+          {SECTIONS.map(section => {
+            const current = section.page === page;
+            const opens = section.page !== undefined && (current || onPage !== undefined);
+            return <li key={section.label}>
+              <button
+                type="button"
+                className={`home-menu__item${current ? ' is-current' : ''}`}
+                aria-current={current ? 'page' : undefined}
+                aria-disabled={opens ? undefined : true}
+                onClick={opens ? () => { goingTo.current = current ? null : section.page ?? null; close(); } : undefined}
+              >
+                <span data-label={section.label}>{section.label}</span>
+              </button>
+            </li>;
+          })}
         </ul>
       </Dialog.Content>
     </>}

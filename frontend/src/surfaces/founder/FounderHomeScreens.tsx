@@ -1,9 +1,10 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useCallback, useLayoutEffect, type CSSProperties, type DependencyList, type ReactNode, type RefObject } from 'react';
 import { motionLive } from '../../components/anim.js';
 
 type Vars = Record<string, unknown>;
 export interface Timeline {
   fromTo: (target: unknown, from: Vars, to: Vars, at?: number) => Timeline;
+  to: (target: unknown, vars: Vars, at?: number) => Timeline;
   play: () => Timeline;
   reverse: () => Timeline;
   timeScale: (value: number) => Timeline;
@@ -36,6 +37,59 @@ export function Copy({ x, base, size, weight = 700, center = false, className = 
     data-to={countTo}
     style={{ '--x': x ?? 0, '--b': base, '--s': size, '--w': weight } as CSSProperties}
   >{children}</p>;
+}
+
+/**
+ * How far down a scroller's content reaches, from layout alone, so transforms
+ * don't count. Looks two levels in, which covers the lists and panels here:
+ * their rows, or a track and the blocks placed on it.
+ */
+export function laidOutBottom(node: HTMLElement): number {
+  const placed = (parent: HTMLElement) => Array.from(parent.children).filter((child): child is HTMLElement => child instanceof HTMLElement && child.offsetParent === parent);
+  let bottom = 0;
+  for (const child of placed(node)) {
+    const inner = placed(child).reduce((reach, grandchild) => Math.max(reach, grandchild.offsetTop + grandchild.offsetHeight), child.offsetHeight);
+    bottom = Math.max(bottom, child.offsetTop + inner);
+  }
+  return bottom + parseFloat(getComputedStyle(node).paddingBottom || '0');
+}
+
+/**
+ * Keeps a drawn scrollbar in step with the list it belongs to: the thumb
+ * follows the scroll, and the whole bar is hidden (`is-idle`) whenever the
+ * list has nothing more to show. It rechecks when the list or what's in it
+ * changes size, and whenever `deps` change. The thumb's parent is the rail.
+ */
+export function useScrollThumb(list: RefObject<HTMLElement | null>, thumb: RefObject<HTMLElement | null>, deps: DependencyList = []) {
+  const place = useCallback(() => {
+    const node = list.current;
+    const handle = thumb.current;
+    const rail = handle?.parentElement;
+    if (!node || !handle || !rail) return;
+    // Whether there's more than fits is judged on the layout, not scrollHeight:
+    // an entrance animation still under way nudges rows down, which the browser
+    // counts as overflow.
+    rail.classList.toggle('is-idle', laidOutBottom(node) - node.clientHeight <= 2);
+    const room = node.scrollHeight - node.clientHeight;
+    // A thumb inset from the rail's ends keeps the same gap at the bottom as at the top.
+    const travel = rail.clientHeight - handle.offsetHeight - 2 * handle.offsetTop;
+    handle.style.transform = `translateY(${room > 0 ? (Math.min(node.scrollTop, room) / room) * travel : 0}px)`;
+  }, [list, thumb]);
+
+  useLayoutEffect(() => {
+    place();
+    const node = list.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => place());
+    watch.observe(node);
+    // What's inside can grow or shrink without the list itself changing size.
+    node.querySelectorAll(':scope > *, :scope > * > *').forEach(child => watch.observe(child));
+    return () => watch.disconnect();
+    // `deps` name what changes the list's contents.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [place, list, ...deps]);
+
+  return place;
 }
 
 /** The width the design was drawn at, which every dock measurement below is relative to. */
@@ -141,25 +195,136 @@ function createDockOrbit(dock: HTMLElement) {
   return { go, refresh: () => riders.forEach(place), stop: () => gsap.killTweensOf(riders) };
 }
 
-export type ScreenView = 'views-clicks' | 'quick-facts' | 'live-posts';
+export type ScreenView = 'views-clicks' | 'quick-facts' | 'live-posts' | 'leaderboard' | 'management';
 export interface Screen {
   section: HTMLElement;
   view: ScreenView;
   reveal: Timeline | null;
 }
 
-/** How far one wheel gesture moves the Live Posts rows, in reference pixels. */
-const ROW_STEP = 820.5;
+/** How long a scroller has to sit still before it counts as having come to rest: longer than a pause between wheel notches. */
+const REST_MS = 220;
+
+type Span = readonly [number, number];
+
+export interface SettleOptions {
+  /** Where the scroller lines up neatly. */
+  stops: () => number[];
+  /** Stretches it can come to rest anywhere in, left exactly where it stops. */
+  free: () => Span[];
+  /** While true, it is left exactly where it stops. */
+  paused: () => boolean;
+}
+
+/** A short look past a stop, up to this share of the way to the next, is left where it is. */
+const PEEK = 0.15;
+
+/**
+ * Where a scroller that has just come to rest should ease to. It only ever
+ * carries on the way the founder was scrolling, never back against them: past
+ * a short look beyond the last stop, it finishes the move to the next one, so
+ * the page is never left stranded between two. Inside a free stretch it stays
+ * wherever it stopped.
+ */
+export function settleTarget({ now, heading, stops, free = [] }: {
+  now: number;
+  /** Which way it was last moving: 1 down, -1 up. */
+  heading: number;
+  stops: readonly number[];
+  free?: readonly Span[];
+}): number | null {
+  if (heading === 0 || free.some(([from, to]) => now > from && now < to)) return null;
+  const sorted = [...stops].sort((a, b) => a - b);
+  if (sorted.some(stop => Math.abs(stop - now) < 1)) return null;
+  const above = [...sorted].reverse().find(stop => stop < now);
+  const below = sorted.find(stop => stop > now);
+  const ahead = heading > 0 ? below : above;
+  const behind = heading > 0 ? above : below;
+  if (ahead === undefined) return null;
+  if (behind === undefined) return ahead;
+  return Math.abs(now - behind) <= PEEK * Math.abs(ahead - behind) ? null : ahead;
+}
+
+/**
+ * Lets a scroller move freely under the founder's hand, then, once it has
+ * properly come to rest, carries it on the way it was going onto the next stop,
+ * so it is never left between two. It never pulls against them, and any new
+ * input lets go at once.
+ */
+export function settleOnto(node: HTMLElement, options: SettleOptions): () => void {
+  let last = node.scrollTop;
+  /** Which way the founder last moved it. */
+  let heading = 0;
+  let timer = 0;
+  let glide: { kill: () => void } | null = null;
+  let touching = false;
+
+  const letGo = () => {
+    glide?.kill();
+    glide = null;
+    window.clearTimeout(timer);
+  };
+
+  const rest = () => {
+    timer = 0;
+    const gsap = liveGsap();
+    if (!gsap || touching || options.paused()) return;
+    const now = node.scrollTop;
+    const room = node.scrollHeight - node.clientHeight;
+    const stops = options.stops().map(stop => Math.min(room, Math.max(0, stop)));
+    const target = settleTarget({ now, heading, stops, free: options.free() });
+    if (target === null) return;
+    // Quick for a short way, and well under a second for a whole screen.
+    const distance = Math.abs(target - now);
+    glide = gsap.to(node, {
+      scrollTop: target,
+      duration: 0.3 + 0.35 * Math.min(1, distance / node.clientHeight),
+      ease: 'sine.inOut',
+      onComplete: () => { glide = null; last = node.scrollTop; },
+    });
+  };
+
+  const onScroll = () => {
+    const now = node.scrollTop;
+    const before = last;
+    last = now;
+    // The glide's own movement isn't the founder's, so it neither sets the direction nor starts a new wait.
+    if (glide) return;
+    if (now !== before) heading = Math.sign(now - before);
+    window.clearTimeout(timer);
+    timer = window.setTimeout(rest, REST_MS);
+  };
+  const onTouchStart = () => { touching = true; letGo(); };
+  const onTouchEnd = () => { touching = false; };
+
+  node.addEventListener('scroll', onScroll, { passive: true });
+  node.addEventListener('wheel', letGo, { passive: true });
+  node.addEventListener('touchstart', onTouchStart, { passive: true });
+  node.addEventListener('touchend', onTouchEnd, { passive: true });
+  node.addEventListener('touchcancel', onTouchEnd, { passive: true });
+  node.addEventListener('pointerdown', letGo, { passive: true });
+  window.addEventListener('keydown', letGo);
+  return () => {
+    letGo();
+    window.clearTimeout(timer);
+    node.removeEventListener('scroll', onScroll);
+    node.removeEventListener('wheel', letGo);
+    node.removeEventListener('touchstart', onTouchStart);
+    node.removeEventListener('touchend', onTouchEnd);
+    node.removeEventListener('touchcancel', onTouchEnd);
+    node.removeEventListener('pointerdown', letGo);
+    window.removeEventListener('keydown', letGo);
+  };
+}
 
 /**
  * Everything that follows the page's position: each screen's reveal, the
- * section the dock names, one wheel gesture per screen or row, and whether the
- * dock has climbed out of the way of more rows.
+ * section the dock names, the gentle settle onto a screen or a row of Live
+ * Posts, and whether the dock has climbed out of the way of more rows.
  */
-export function watchScreens({ scroller, firstScreen, screens, list, dock, onView }: {
+export function watchScreens({ scroller, screens, list, dock, onView }: {
   scroller: HTMLElement;
-  firstScreen: HTMLElement;
-  /** In page order. The last one holds `list`. */
+  /** In page order. One of them holds `list`. */
   screens: readonly Screen[];
   list: HTMLElement;
   dock: HTMLElement;
@@ -167,14 +332,16 @@ export function watchScreens({ scroller, firstScreen, screens, list, dock, onVie
 }): () => void {
   if (typeof IntersectionObserver === 'undefined') return () => undefined;
   const wide = window.matchMedia('(min-width:901px)');
-  const lastSection = screens[screens.length - 1]!.section;
+  const listSection = screens.find(screen => screen.section.contains(list))!.section;
   const orbit = createDockOrbit(dock);
 
+  // Each screen comes in the first time it's reached and then stays: scrolling
+  // past it, or back to it, leaves it as it is.
   const arrival = new IntersectionObserver(entries => {
     entries.forEach(entry => {
-      const reveal = screens.find(screen => screen.section === entry.target)?.reveal;
-      if (entry.isIntersecting) reveal?.timeScale(1).play();
-      else reveal?.timeScale(2.4).reverse();
+      if (!entry.isIntersecting) return;
+      screens.find(screen => screen.section === entry.target)?.reveal?.play();
+      arrival.unobserve(entry.target);
     });
   }, { root: scroller, rootMargin: '0px 0px -18% 0px' });
 
@@ -192,94 +359,62 @@ export function watchScreens({ scroller, firstScreen, screens, list, dock, onVie
     midline.observe(section);
   });
 
-  // Where a turn in progress will land, so the dock sets off with it rather than after it.
-  let aimPage: number | null = null;
-  let aimRow: number | null = null;
+  // Live Posts is as tall as its rows: the page itself scrolls down through
+  // them. This is how far past the screen's top its last row sits.
+  const liveRoom = () => Math.max(0, listSection.offsetHeight - scroller.clientHeight);
+  const intoLive = () => scroller.scrollTop - listSection.offsetTop;
+
+  // The dock climbs out of the way while there are rows still to come.
   const syncDock = () => {
-    const room = list.scrollHeight - list.clientHeight;
-    const onLastScreen = Math.abs((aimPage ?? scroller.scrollTop) - lastSection.offsetTop) < scroller.clientHeight / 2;
-    orbit.go(wide.matches && onLastScreen && room > 2 && (aimRow ?? list.scrollTop) < room - 2);
+    const room = liveRoom();
+    const into = intoLive();
+    orbit.go(wide.matches && room > 2 && into > -scroller.clientHeight / 2 && into < room - 2);
   };
 
-  // Left unset at rest: a transform here would throw off the chart's filter menus.
-  const recedes = Boolean(liveGsap()) && wide.matches;
+  // Nothing fades or shrinks as it scrolls away; screens simply scroll.
   let frame = 0;
   const paint = () => {
     frame = 0;
-    if (recedes) {
-      const progress = Math.min(1, scroller.scrollTop / scroller.clientHeight);
-      firstScreen.style.opacity = progress ? String(1 - progress * 0.75) : '';
-      firstScreen.style.transform = progress ? `translateY(${progress * scroller.clientHeight * 0.14}px) scale(${1 - progress * 0.07})` : '';
-    }
-    const room = list.scrollHeight - list.clientHeight;
-    list.style.setProperty('--settle', String(room > 0 ? list.scrollTop / room : 0));
+    const room = liveRoom();
+    list.style.setProperty('--settle', String(room > 0 ? Math.min(1, Math.max(0, intoLive() / room)) : 0));
     syncDock();
   };
   const onScroll = () => { if (!frame) frame = requestAnimationFrame(paint); };
   scroller.addEventListener('scroll', onScroll, { passive: true });
+  // Live Posts announces a change in its rows with a scroll event on the list.
   list.addEventListener('scroll', onScroll, { passive: true });
   const onResize = () => { orbit.refresh(); onScroll(); };
   window.addEventListener('resize', onResize);
 
-  // Snapping alone sends a few wheel notches back where they started, so one
-  // gesture turns the page. A pause marks a new gesture, which also absorbs a
-  // trackpad's inertia.
-  let turning = false;
-  let lastWheel = 0;
-  const turn = (node: HTMLElement, top: number) => {
-    if (node === scroller) aimPage = top;
-    else aimRow = top;
-    syncDock();
-    const land = () => {
-      node.style.scrollSnapType = '';
-      aimPage = null;
-      aimRow = null;
-      turning = false;
-      syncDock();
-    };
-    const gsap = liveGsap();
-    if (!gsap) {
-      node.scrollTo({ top });
-      land();
-      return;
-    }
-    turning = true;
-    node.style.scrollSnapType = 'none';
-    gsap.to(node, { scrollTop: top, duration: 0.9, ease: 'power3.inOut', onComplete: land });
+  // The page scrolls natively. Coming to rest between two screens carries it
+  // on to the one it was heading for. Within a screen taller than the window
+  // (Live Posts' rows, a long Creator Management tab), from its top down to
+  // its end, it rests wherever the founder leaves it.
+  const menuOpen = () => Boolean(scroller.querySelector('.home-menu, .home-filter-anchor'));
+  const tallSpans = () => screens
+    .map(({ section }) => [section.offsetTop, section.offsetTop + section.offsetHeight - scroller.clientHeight] as const)
+    .filter(([top, end]) => end - top > 2);
+  const stopSettlingPage = settleOnto(scroller, {
+    stops: () => [0, ...screens.map(screen => screen.section.offsetTop), ...tallSpans().map(([, end]) => end)],
+    free: () => [...tallSpans()],
+    paused: () => !wide.matches || menuOpen(),
+  });
+
+  // An open menu holds the page still under it.
+  const holdForMenu = (event: WheelEvent) => {
+    if (menuOpen() && !(event.target as Element).closest('.home-menu, .home-filter-anchor')) event.preventDefault();
   };
-  const turnRow = (direction: number) => {
-    const room = list.scrollHeight - list.clientHeight;
-    const step = (ROW_STEP * list.clientWidth) / DESIGN_WIDTH;
-    const next = Math.min(room, Math.max(0, (Math.round(list.scrollTop / step) + direction) * step));
-    if (room < 2 || Math.abs(next - list.scrollTop) < 2) return false;
-    turn(list, next);
-    return true;
-  };
-  const onWheel = (event: WheelEvent) => {
-    if (!wide.matches || event.ctrlKey || (event.target as Element).closest('.home__list')) return;
-    event.preventDefault();
-    const now = performance.now();
-    const newGesture = now - lastWheel > 140;
-    lastWheel = now;
-    if (!newGesture || turning || event.deltaY === 0 || scroller.querySelector('.home-menu, .home-filter-anchor')) return;
-    const direction = Math.sign(event.deltaY);
-    const stops = [0, ...screens.map(screen => screen.section.offsetTop)];
-    const distance = (stop: number) => Math.abs(stop - scroller.scrollTop);
-    const nearest = stops.reduce((best, stop, index) => (distance(stop) < distance(stops[best]!) ? index : best), 0);
-    if (stops[nearest] === lastSection.offsetTop && turnRow(direction)) return;
-    const target = stops[Math.min(stops.length - 1, Math.max(0, nearest + direction))]!;
-    if (distance(target) > 2) turn(scroller, target);
-  };
-  scroller.addEventListener('wheel', onWheel, { passive: false });
+  scroller.addEventListener('wheel', holdForMenu, { passive: false });
 
   return () => {
     arrival.disconnect();
     midline.disconnect();
     scroller.removeEventListener('scroll', onScroll);
     list.removeEventListener('scroll', onScroll);
-    scroller.removeEventListener('wheel', onWheel);
+    scroller.removeEventListener('wheel', holdForMenu);
     window.removeEventListener('resize', onResize);
     cancelAnimationFrame(frame);
+    stopSettlingPage();
     screens.forEach(screen => screen.reveal?.kill());
     orbit.stop();
   };

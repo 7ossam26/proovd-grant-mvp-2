@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { DropdownMenu } from 'radix-ui';
 import { motionLive } from '../../components/anim.js';
+import { METRIC_LABEL, RANGE_LABEL, type Metric, type Range } from './founder-home-data.js';
 
 export interface FilterRow<T extends string> {
   value: T;
@@ -10,6 +11,19 @@ export interface FilterRow<T extends string> {
   /** What the closed pill reads, when that differs from the row. */
   pill?: string;
 }
+
+/* The chart menus, shared by the homepage chart and a creator's Performance tab.
+   Row baselines come from the design; the metric menu's rows are not evenly spaced. */
+export const METRIC_ROWS: readonly FilterRow<Metric>[] = [
+  { value: 'views', label: METRIC_LABEL.views, baseline: 126 },
+  { value: 'clicks', label: METRIC_LABEL.clicks, baseline: 294 },
+  { value: 'sales', label: METRIC_LABEL.sales, baseline: 454.5 },
+];
+export const RANGE_ROWS: readonly FilterRow<Range>[] = [
+  { value: 'week', label: RANGE_LABEL.week, baseline: 145.5 },
+  { value: 'today', label: RANGE_LABEL.today, baseline: 317.9 },
+  { value: '3day', label: RANGE_LABEL['3day'], baseline: 490.2 },
+];
 
 type Vars = Record<string, unknown>;
 interface Killable { kill: () => void }

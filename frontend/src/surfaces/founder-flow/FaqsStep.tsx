@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { SurfaceLoading } from '../../features/public/states.js';
 import { StatePanel, NO_ACTION } from '../../components/index.js';
@@ -32,13 +32,39 @@ export function FaqsStep() {
     <StatePanel state="We could not open your campaign page" whatHappened={build.failure} next="Reload the page. Every question you have already saved is on your campaign." owner="Proovd" nextUpdate="As soon as you reload" action={NO_ACTION} reference={campaignId} getHelp={{ href: '/support' }} ring />
   </FlowPage>;
   if (!build.state) return <SurfaceLoading subject="your FAQs" reference="Your campaign" />;
-  return <FlowPage pageId="faqs" param={campaignId}><FaqScreen campaignId={campaignId} build={build} /></FlowPage>;
+  return <FlowPage pageId="faqs" param={campaignId}><FaqsStepScreen campaignId={campaignId} build={build} /></FlowPage>;
 }
-function FaqScreen({ campaignId, build }: { campaignId: string; build: BuildFlowState }) {
+/** Where the FAQ editor keeps its questions: the campaign's own, through the build API, or somewhere a host chooses. */
+export interface FaqStore {
+  save: (faq: Parameters<typeof saveFaq>[1]) => Promise<{ id: string }>;
+  remove: (faqId: string) => Promise<void>;
+}
+function FaqsStepScreen({ campaignId, build }: { campaignId: string; build: BuildFlowState }) {
   const { leaveToPage } = useFlowNav();
   const walkthrough = isReferenceWalkthrough(campaignId);
   const locked = !walkthrough && !EDITABLE_STATUSES.includes(build.state?.campaignStatus ?? '');
-  const [cards, setCards] = useState(() => seed(campaignId, build.state?.faqs ?? [], walkthrough));
+  const store = useMemo<FaqStore>(() => ({
+    save: async faq => (await saveFaq(campaignId, faq)).faq,
+    // A walkthrough's cards were never saved, so there's nothing on the server to remove.
+    remove: async faqId => { if (!faqId.startsWith('walkthrough-faq-')) await removeFaq(campaignId, faqId); },
+  }), [campaignId]);
+  return <FaqScreen campaignId={campaignId} faqs={build.state?.faqs ?? []} walkthrough={walkthrough} locked={locked} store={store} onBack={() => leaveToPage('rewards', -1)} onNext={() => leaveToPage('community', 1)} />;
+}
+/**
+ * The FAQ editor as the invite flow shows it. What it starts with, where it saves,
+ * and where Back and Next lead come from its host, so Manage Shop can show it too.
+ */
+export function FaqScreen({ campaignId, faqs, walkthrough, locked, store, onBack, onNext, backLabel = 'Back to your plans' }: {
+  campaignId: string;
+  faqs: readonly FaqView[];
+  walkthrough: boolean;
+  locked: boolean;
+  store: FaqStore;
+  onBack: () => void;
+  onNext: () => void;
+  backLabel?: string;
+}) {
+  const [cards, setCards] = useState(() => seed(campaignId, faqs, walkthrough));
   const cardsRef = useRef(cards);
   const nextKey = useRef(0);
   const saveFailed = useRef(false);
@@ -62,13 +88,13 @@ function FaqScreen({ campaignId, build }: { campaignId: string; build: BuildFlow
       for (const key of Object.keys(patch)) {
         const current = cardsRef.current.find(card => card.key === key);
         if (!current || !current.t.trim() || !current.b.trim()) continue;
-        const { faq } = await saveFaq(campaignId, {
+        const faq = await store.save({
           ...(current.id && !current.id.startsWith('walkthrough-faq-') ? { faqId: current.id } : {}), question: current.t.trim(), answer: current.b.trim(), sortOrder: cardsRef.current.indexOf(current),
         });
         commit(cardsRef.current.map(card => card.key === key ? { ...card, id: faq.id } : card));
       }
     } catch (cause) { saveFailed.current = true; throw cause; }
-  }, [campaignId, commit]);
+  }, [commit, store]);
   const autosave = useAutosave<FaqPatch>(persist);
   function edit(key: string, patch: Partial<Pick<Card, 't' | 'b'>>) {
     const next = cardsRef.current.map(card => card.key === key ? { ...card, ...patch } : card);
@@ -90,7 +116,7 @@ function FaqScreen({ campaignId, build }: { campaignId: string; build: BuildFlow
       await autosave.flush();
       if (saveFailed.current) return;
       const current = cardsRef.current.find(card => card.key === key);
-      if (current?.id && !current.id.startsWith('walkthrough-faq-')) await removeFaq(campaignId, current.id);
+      if (current?.id) await store.remove(current.id);
       const remaining = cardsRef.current.filter(card => card.key !== key);
       commit(remaining.length ? remaining : [{ key: `draft-${nextKey.current++}`, t: '', b: '' }]);
       const reordered: FaqPatch = {};
@@ -100,19 +126,19 @@ function FaqScreen({ campaignId, build }: { campaignId: string; build: BuildFlow
     finally { setBusy(false); }
   }
   async function goNext() {
-    if (locked) { leaveToPage('community', 1); return; }
+    if (locked) { onNext(); return; }
     const incomplete = cardsRef.current.find(card => (card.id || card.t.trim() || card.b.trim()) && (!card.t.trim() || !card.b.trim()));
     if (incomplete) {
       setError('Add a question and answer, or remove the incomplete question.'); setPreview(false);
       setFocusKey(`${incomplete.key}-${incomplete.t.trim() ? 'answer' : 'question'}`); return;
     }
     setBusy(true); await autosave.flush();
-    if (!saveFailed.current) leaveToPage('community', 1);
+    if (!saveFailed.current) onNext();
     setBusy(false);
   }
   async function goBack() {
     setBusy(true); await autosave.flush();
-    if (!saveFailed.current) leaveToPage('rewards', -1);
+    if (!saveFailed.current) onBack();
     setBusy(false);
   }
   const visibleCards = cards.filter(card => card.t.trim() || card.b.trim());
@@ -131,7 +157,7 @@ function FaqScreen({ campaignId, build }: { campaignId: string; build: BuildFlow
         </div>
         <div className="faqs-editor__guide"><SingleSupportBook book={FAQ_BOOK} param={campaignId} /></div>
       </aside>
-      {!preview && <button type="button" className="faqs-editor__back" disabled={busy} aria-label="Back to your plans" onClick={() => void goBack()}><span aria-hidden="true">←</span> Back</button>}
+      {!preview && <button type="button" className="faqs-editor__back" disabled={busy} aria-label={backLabel} onClick={() => void goBack()}><span aria-hidden="true">←</span> Back</button>}
       <section className="faqs-editor__content" aria-label={preview ? 'FAQ live preview' : 'FAQ editor'}>
         {preview ? <FaqsPreview faqs={visibleCards} /> : <>
           <div className="faqs-editor__questions">

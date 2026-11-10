@@ -842,7 +842,9 @@
   docEl.classList.remove('cz-editing'); delete docEl.dataset.czCursor;
   host.style.display = 'none';
   marquee(true);
+  replayMotion();                                             // the page moves again, as backers see it
  }
+ const replayMotion = () => dispatchEvent(new CustomEvent('clipzy:motion:replay'));
 
  /* while previewing: links that would leave the page open in a new tab, so the editor keeps the page */
  addEventListener('click', e => {
@@ -865,6 +867,7 @@
   if (m.type === 'clipzy:edit:flush') { if (editing) commitInline(); post({ type: 'clipzy:edit:flushed', requestId: m.requestId, ok: write() }); return; }
   if (m.type === 'clipzy:edit:enable') enable();
   if (m.type === 'clipzy:edit:disable') { disable(); return; }
+  if (m.type === 'clipzy:edit:replayMotion') { if (!enabled) replayMotion(); return; }
   if (!enabled) return;
   if (m.type === 'clipzy:edit:undo') undo();
   if (m.type === 'clipzy:edit:redo') redo();

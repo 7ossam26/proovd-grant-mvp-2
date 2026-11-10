@@ -245,7 +245,12 @@ function postsFor(range: Range, platform: string, creator: string, lowestFirst: 
 
 const pillState = (value: string) => (value === ANY ? '' : ' is-current');
 
-export function LivePosts({ sectionRef, listRef }: { sectionRef: RefObject<HTMLElement | null>; listRef: RefObject<HTMLDivElement | null> }) {
+export function LivePosts({ sectionRef, listRef, onRows }: {
+  sectionRef: RefObject<HTMLElement | null>;
+  listRef: RefObject<HTMLDivElement | null>;
+  /** How many rows are showing, which sets how far the page runs through Live Posts. */
+  onRows: (rows: number) => void;
+}) {
   const [range, setRange] = useState<Range>('today');
   const [lowestFirst, setLowestFirst] = useState(false);
   const [platform, setPlatform] = useState(ANY);
@@ -282,8 +287,11 @@ export function LivePosts({ sectionRef, listRef }: { sectionRef: RefObject<HTMLE
     const list = listRef.current;
     if (!from || !list) return;
     placedFrom.current = null;
-    list.scrollTop = 0;
-    // The dock and the rows' drift follow the list's scroll position.
+    // A new set of rows starts from the first, so a page already further down comes back to the top of Live Posts.
+    const page = list.closest<HTMLElement>('.home');
+    const section = sectionRef.current;
+    if (page && section && page.scrollTop > section.offsetTop + 2) page.scrollTo?.({ top: section.offsetTop, behavior: 'smooth' });
+    // The dock and the rows' drift follow the page through Live Posts.
     list.dispatchEvent(new Event('scroll'));
     const gsap = liveGsap();
     if (!gsap) return;
@@ -313,10 +321,11 @@ export function LivePosts({ sectionRef, listRef }: { sectionRef: RefObject<HTMLE
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [range]);
 
-  // A pill growing to fit its new label pushes its neighbour along smoothly.
+  // A pill growing to fit its new label pushes what follows it along smoothly:
+  // the title and the filters after the time range, the creator pill after platform.
   const neighbourLefts = useRef(new Map<HTMLElement, number>());
   useLayoutEffect(() => {
-    sectionRef.current?.querySelectorAll<HTMLElement>('.home-live__title, .home-live__filter--creator').forEach(node => {
+    sectionRef.current?.querySelectorAll<HTMLElement>('.home-live__title, .home-live__filters, .home-live__filter--creator').forEach(node => {
       const was = neighbourLefts.current.get(node);
       if (was !== undefined && was !== node.offsetLeft) liveGsap()?.fromTo(node, { x: was - node.offsetLeft }, { x: 0, duration: 0.5, ease: 'expo.out' });
       neighbourLefts.current.set(node, node.offsetLeft);
@@ -325,37 +334,42 @@ export function LivePosts({ sectionRef, listRef }: { sectionRef: RefObject<HTMLE
 
   const hasMoreRows = shown.length > POSTS_PER_ROW;
   const rowCount = Math.ceil(shown.length / POSTS_PER_ROW);
-  const notShown = LIVE_POSTS.filter(post => !shown.includes(post));
+  useLayoutEffect(() => onRows(rowCount), [rowCount, onRows]);
+  // By id: a list kept in state across a hot reload holds the posts from before it.
+  const notShown = LIVE_POSTS.filter(post => !shown.some(item => item.id === post.id));
   return <section className="home-live" ref={sectionRef} aria-label="Live posts">
-    <div className="home-live__head">
-      <FounderHomeFilter kind="live-range" pillClass="home-live__today" label="Live posts time range" value={range} rows={LIVE_RANGE_ROWS} onPick={setRange} />
-      <h2 className="home-live__title">Live Posts</h2>
-    </div>
+    {/* The time range and title, then the filters beside them on the same line. */}
+    <div className="home-live__bar">
+      <div className="home-live__head">
+        <FounderHomeFilter kind="live-range" pillClass="home-live__today" label="Live posts time range" value={range} rows={LIVE_RANGE_ROWS} onPick={setRange} />
+        <h2 className="home-live__title">Live Posts</h2>
+      </div>
 
-    <div className="home-live__filters">
-      <button
-        type="button"
-        className="home-live__filter home-live__filter--sort is-current"
-        data-order={lowestFirst ? 'lowest' : 'highest'}
-        aria-label={`Performance, ${lowestFirst ? 'lowest' : 'highest'} first`}
-        onClick={() => setLowestFirst(current => !current)}
-      >
-        <svg className="home-live__sort" viewBox="0 0 24 19" aria-hidden="true"><path d="M3.5 1v17M.9 15.2 3.5 18l2.6-2.8M12.5 2.5h11M12.5 7.5H20M12.5 12.5H16" /></svg>
-        <span>Performance</span>
-      </button>
-      <FounderHomeFilter kind="live-platform" pillClass={`home-live__filter home-live__filter--platform${pillState(platform)}`} label="Filter by platform" value={platform} rows={platformRows} onPick={setPlatform} />
-      <FounderHomeFilter kind="live-creator" pillClass={`home-live__filter home-live__filter--creator${pillState(creator)}`} label="Filter by creator" value={creator} rows={creatorRows} onPick={setCreator} />
+      <div className="home-live__filters">
+        <button
+          type="button"
+          className="home-live__filter home-live__filter--sort is-current"
+          data-order={lowestFirst ? 'lowest' : 'highest'}
+          aria-label={`Performance, ${lowestFirst ? 'lowest' : 'highest'} first`}
+          onClick={() => setLowestFirst(current => !current)}
+        >
+          <svg className="home-live__sort" viewBox="0 0 24 19" aria-hidden="true"><path d="M3.5 1v17M.9 15.2 3.5 18l2.6-2.8M12.5 2.5h11M12.5 7.5H20M12.5 12.5H16" /></svg>
+          <span>Performance</span>
+        </button>
+        <FounderHomeFilter kind="live-platform" pillClass={`home-live__filter home-live__filter--platform${pillState(platform)}`} label="Filter by platform" value={platform} rows={platformRows} onPick={setPlatform} />
+        <FounderHomeFilter kind="live-creator" pillClass={`home-live__filter home-live__filter--creator${pillState(creator)}`} label="Filter by creator" value={creator} rows={creatorRows} onPick={setCreator} />
+      </div>
     </div>
 
     <div className="home-live__rows" ref={listRef}>
       <div className={`home-live__grid${hasMoreRows ? '' : ' is-one-row'}`} style={{ '--rows': rowCount } as CSSProperties}>
-        {[...shown, ...notShown].map(post => <LiveCard key={post.id} post={post} range={range} slot={shown.indexOf(post)} hasMoreRows={hasMoreRows} />)}
+        {[...shown, ...notShown].map(post => <LiveCard key={post.id} post={post} range={range} slot={shown.findIndex(item => item.id === post.id)} hasMoreRows={hasMoreRows} />)}
       </div>
     </div>
   </section>;
 }
 
-/** One paused timeline, so arriving plays it and leaving runs the same thing backwards. */
+/** One paused timeline, played the first time the screen is reached. */
 export function buildLiveReveal(section: HTMLElement): Timeline | null {
   const gsap = liveGsap();
   if (!gsap) return null;

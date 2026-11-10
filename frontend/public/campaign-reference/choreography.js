@@ -149,6 +149,7 @@
     this.scenes.forEach(function (scene) {
       if (scene.dataset.czScene !== 'load') self.io.observe(scene);
     });
+    this.on(window, 'clipzy:motion:replay', function () { self.replay(); });
     this.on(this.page, 'focusin', function (event) {
       var scene = event.target.closest('[data-cz-scene]');
       if (scene && !scene.classList.contains('cz-in')) self.instant(scene);
@@ -206,7 +207,7 @@
     scene.style.setProperty('--tempo', String(tempo));
     if (this.io) this.io.unobserve(scene);
     scene.classList.add('cz-in');
-    this.later(function () { scene.classList.add('cz-settled'); }, (SETTLE_AFTER + offset) * tempo + 200);
+    scene.__czSettle = this.later(function () { scene.classList.add('cz-settled'); }, (SETTLE_AFTER + offset) * tempo + 200);
 
     this.ownCounts(scene).forEach(function (el) {
       var delay = Number(el.dataset.czCount || 0);
@@ -225,6 +226,24 @@
     });
     if (this.marquees) this.marquees.forEach(function (m) {
       if (scene.contains(m.el)) m.anim.playbackRate = m.target = 1;
+    });
+  };
+
+  /* The editor switches motion off while the page is edited (content-overrides.js), and asks for it back when it
+     closes and when the page goes full screen. What's in view or above stays as it is; everything further down
+     waits to enter again as it's reached, as on a first visit. */
+  P.replay = function () {
+    if (this.reduced || !this.io) return;
+    var self = this, vh = innerHeight;
+    root.classList.add('cz-armed');
+    this.scenes.forEach(function (scene) {
+      if (scene.dataset.czScene === 'load' || !scene.classList.contains('cz-in')) return;
+      if (scene.getBoundingClientRect().top < vh) return;
+      clearTimeout(scene.__czSettle);
+      self.timers.delete(scene.__czSettle);
+      scene.classList.remove('cz-in', 'cz-settled');
+      self.zeroCounts(scene);
+      self.io.observe(scene);
     });
   };
 

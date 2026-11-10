@@ -123,3 +123,32 @@ input[type=color]{width:46px;height:46px;border-radius:12px}
 }
 
 .primary, .btn.solid, .pv .primary.pv-more, .proovd-save-error #proovd-save-retry { color:#fafafa; }
+
+/* On the founder's homepage (host=home): room for its menu button, no logo, no application status, a Pricing, FAQs & more
+   button, Close editor where Edit my campaign was, and a chip for edits not yet approved. */
+:root.in-home .pv-bar, :root.in-home .bar { padding-left:84px; }
+:root.in-home #pv-application, :root.in-home .bar .proovd-wordmark { display:none; }
+.pv .pv-manage { flex:none; height:48px; margin-left:8px; padding:0 18px 0 16px; border:1px solid var(--line-2); border-radius:12px; color:var(--text); font-size:16px; font-weight:700; gap:8px; }
+.pv .pv-manage:hover { background:var(--hover); }
+.pv-manage .i { width:18px; height:18px; }
+:root:fullscreen body.previewing :is(#pv-manage, #pv-approval) { display:none; }
+:root.in-home .bar { grid-template-columns:minmax(0,1fr) auto auto; }
+:root.in-home .bar-r { grid-column:2; grid-row:1; }
+:root.in-home .bar-c { grid-column:3; grid-row:1; display:flex; align-items:center; gap:8px; padding-left:48px; }
+/* The zoom figure sits in room of its own, before the button, clear of Reset all. */
+:root.in-home .bar-c #zoom-chip { left:4px; }
+:root.in-home .bar #fullscreen { height:48px; padding:0 20px; border:0; border-radius:12px; background:var(--primary); color:#fafafa; font-size:16px; font-weight:700; gap:8px; }
+:root.in-home .bar #fullscreen:hover { background:var(--primary-hover); }
+.pv-approval { display:inline-flex; align-items:center; flex:none; height:30px; margin-left:12px; padding:0 12px; border:0; border-radius:8px; background:hsl(65 100% 81%); color:#013f17; font-size:13px; font-weight:700; white-space:nowrap; }
+.pv-approval[hidden] { display:none; }
+/* Narrower windows: "Saved", without "on this device", so the chip and the buttons keep their room. */
+@media(max-width:1100px) { :root.in-home .pv-status-where { display:none; } }
+@media(max-width:680px) {
+ :root.in-home .pv-bar, :root.in-home .bar { padding-left:64px; }
+ .pv .pv-manage { height:44px; margin-left:4px; padding:0 12px; }
+ .pv-manage-label { display:none; }
+ .pv-approval { margin-left:0; }
+ :root.in-home .bar { grid-template-columns:1fr auto; }
+ :root.in-home .bar-c { grid-column:2; }
+ :root.in-home .bar #fullscreen { height:42px; padding:0 14px; font-size:14px; }
+}

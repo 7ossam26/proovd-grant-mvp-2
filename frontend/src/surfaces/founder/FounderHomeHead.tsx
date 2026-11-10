@@ -1,0 +1,29 @@
+import type { RefObject } from 'react';
+
+/** The small "opens elsewhere" mark beside links and on selected cards. */
+export function OpenIcon() {
+  return <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.8 2.8H4.2a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2V9.2M9.6 2.2h4.2v4.2M13.6 2.4 7.6 8.4" /></svg>;
+}
+
+/** The top of every page of the homepage: the menu button, the shop's name and link, and its picture. */
+export function HomeHead({ campaignId, shopName, menuButton, menuOpen, onOpenMenu }: {
+  campaignId: string;
+  shopName: string;
+  menuButton: RefObject<HTMLButtonElement | null>;
+  menuOpen: boolean;
+  onOpenMenu: () => void;
+}) {
+  return <header className="home__head">
+    <button type="button" className="home__toggle" ref={menuButton} aria-label="Open menu" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={onOpenMenu}>
+      <img src="/assets/founder-home/sidebar-toggle.svg" alt="" />
+    </button>
+    <div className="home__shop">
+      <p className="home__shop-name">{shopName}</p>
+      <a className="home__shop-link" href={`/campaign/${encodeURIComponent(campaignId)}`} target="_blank" rel="noreferrer" aria-label="Open your campaign page">
+        <span>https://proovd.co</span>
+        <OpenIcon />
+      </a>
+    </div>
+    <img className="home__avatar" src="/assets/founder-home/shop-avatar.webp" alt="" />
+  </header>;
+}

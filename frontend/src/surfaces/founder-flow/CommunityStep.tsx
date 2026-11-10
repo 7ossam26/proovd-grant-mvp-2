@@ -48,13 +48,36 @@ export function CommunityStep() {
   const build = useBuildFlow(campaignId);
   if (build.failure) return <FlowPage pageId="community" param={campaignId}><StatePanel state="We could not open your community" whatHappened={build.failure} next="Reload the page. Your saved community link is unchanged." owner="Proovd" nextUpdate="As soon as you reload" action={NO_ACTION} reference={campaignId} getHelp={{ href: '/support' }} ring /></FlowPage>;
   if (!build.state) return <SurfaceLoading subject="your community" reference="Your campaign" />;
-  return <FlowPage pageId="community" param={campaignId}><CommunityScreen campaignId={campaignId} build={build} /></FlowPage>;
+  return <FlowPage pageId="community" param={campaignId}><CommunityStepScreen campaignId={campaignId} build={build} /></FlowPage>;
 }
 
-function CommunityScreen({ campaignId, build }: { campaignId: string; build: BuildFlowState }) {
+function CommunityStepScreen({ campaignId, build }: { campaignId: string; build: BuildFlowState }) {
   const { leaveToPage } = useFlowNav();
   const locked = !isReferenceWalkthrough(campaignId) && !['affiliate_response_and_build', 'changes_required'].includes(build.state?.campaignStatus ?? '');
-  const [savedUrl, setSavedUrl] = useState(build.state?.build?.communityUrl ?? '');
+  return <CommunityScreen
+    campaignId={campaignId}
+    initialUrl={build.state?.build?.communityUrl ?? ''}
+    locked={locked}
+    save={async url => { await saveBuild(campaignId, { communityUrl: url }); }}
+    onBack={() => leaveToPage('faqs', -1)}
+    onContinue={() => leaveToPage(PITCH_DEMO ? 'campaign-reveal' : 'live', 1)}
+  />;
+}
+
+/**
+ * The community picker as the invite flow shows it. Where a link is saved and
+ * where Back and Continue lead come from its host, so Manage Shop can show it too.
+ */
+export function CommunityScreen({ campaignId, initialUrl, locked, save, onBack, onContinue, backLabel = 'Back to your FAQs' }: {
+  campaignId: string;
+  initialUrl: string;
+  locked: boolean;
+  save: (url: string) => Promise<void>;
+  onBack: () => void;
+  onContinue: () => void;
+  backLabel?: string;
+}) {
+  const [savedUrl, setSavedUrl] = useState(initialUrl);
   const [savedCommunity, setSavedCommunity] = useState(() => communityFor(savedUrl));
   const [picked, setPicked] = useState<Community['id'] | null>(null);
   const [value, setValue] = useState('');
@@ -105,7 +128,7 @@ function CommunityScreen({ campaignId, build }: { campaignId: string; build: Bui
     const selected = picked;
     submitting.current = true; setPhase('saving'); setError('');
     try {
-      await saveBuild(campaignId, { communityUrl: url });
+      await save(url);
       if (!mounted.current) return;
       setSavedUrl(url); setSavedCommunity(selected); setPhase('done');
       setAnnouncement(`${COMMUNITIES.find(community => community.id === selected)!.name} community link saved.`);
@@ -160,10 +183,10 @@ function CommunityScreen({ campaignId, build }: { campaignId: string; build: Bui
           {locked && <p>This campaign’s community link is read-only.</p>}
         </div>}
       </div>
-      {!picked && <button className="community__continue" type="button" onClick={() => leaveToPage(PITCH_DEMO ? 'campaign-reveal' : 'live', 1)}>{savedUrl ? 'Continue' : 'Skip'}</button>}
+      {!picked && <button className="community__continue" type="button" onClick={onContinue}>{savedUrl ? 'Continue' : 'Skip'}</button>}
       <p className="community__sr" aria-live="polite">{announcement}</p>
     </div>
-    <button type="button" className="community__back" aria-label="Back to your FAQs" disabled={phase === 'saving' || phase === 'done'} onClick={() => leaveToPage('faqs', -1)}>
+    <button type="button" className="community__back" aria-label={backLabel} disabled={phase === 'saving' || phase === 'done'} onClick={onBack}>
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
       Back
     </button>

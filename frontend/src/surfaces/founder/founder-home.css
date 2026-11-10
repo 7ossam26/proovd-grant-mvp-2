@@ -9,7 +9,6 @@
   inset:0;
   display:flex;
   overflow:auto;
-  scroll-snap-type:y mandatory;
   scrollbar-width:none;
   background:#fafafa;
   color:#012d10;
@@ -19,25 +18,37 @@
 .home * { box-sizing:border-box; }
 .home button { font-family:inherit; }
 .home :focus-visible { outline:2px solid #41ed98; outline-offset:2px; }
+/*
+ * Menus never draw a box round a row. Their rows take focus as the pointer
+ * moves over them, and once a key has been pressed the browser counts that as
+ * keyboard focus. The row the keyboard is on is marked by its text instead.
+ */
+.home .home-filter-anchor:focus-visible,
+.home .home-filter__row:focus-visible,
+.home .home-menu__item:focus-visible { outline:none; }
+.home-filter__row:focus-visible .home-filter__label { color:#1fb873; }
+.home-filter--posts .home-filter__row:focus-visible .home-filter__label { color:#41ed98; }
 /* The global link underline animates its own --u, which would read this page's. */
 .home a::after { content:none; }
 
 .home__stage {
+  /* Live Posts is drawn a little smaller than the design, centred, all of it together. */
+  --live-scale:.92;
+  /* Live Posts runs past one screen by its extra rows (--live-rows, from the page), and every screen after it moves down to match. */
+  --live-more:max(0, var(--live-rows, 2) - 1);
+  --live-extra:calc((var(--live-more) * 812.5 + min(1, var(--live-more)) * 8) * var(--p) * var(--live-scale));
   position:relative;
   flex:none;
   width:calc(2000 * var(--p));
-  min-height:calc(var(--screen) * 3);
+  min-height:calc(var(--screen) * 5 + var(--live-extra));
   margin:0 auto;
   /* Not hidden: that would make this the scroll container and unpin the header. */
   overflow:clip;
 }
-.home__snap { position:absolute; left:0; top:0; width:1px; height:var(--screen); scroll-snap-align:start; scroll-snap-stop:always; pointer-events:none; }
-.home__snap--second { top:var(--screen); }
-.home__snap--third { top:calc(var(--screen) * 2); }
 /* The header, dock and side menu stay put while the screens scroll beneath them. */
 .home__pins { --toggle-left:48; position:sticky; top:0; z-index:5; height:var(--screen); pointer-events:none; }
-/* Lines the toggle up with the Today's button. The drawn icon starts 1 in from its box. */
-.home__pins.is-on-live-posts { --toggle-left:67; }
+/* Lines the toggle up with the Today's button, wherever Live Posts' scale puts it. The drawn icon starts 1 in from its box. */
+.home__pins.is-on-live-posts { --toggle-left:calc(68 * var(--live-scale) + 1000 * (1 - var(--live-scale)) - 1); }
 .home__head > *,
 .home__dock > *,
 .home__pins .home-menu,
@@ -46,12 +57,13 @@
 .home__first { position:absolute; left:0; top:0; width:100%; height:var(--screen); transform-origin:50% 35%; }
 
 /* Header */
+/* A little under the design's size, centred on the shop name and picture across the top. */
 .home__toggle {
   position:absolute;
   left:calc(var(--toggle-left) * var(--p));
-  top:calc(86 * var(--p));
-  width:calc(51 * var(--p));
-  height:calc(46.05 * var(--p));
+  top:calc(71.9 * var(--p));
+  width:calc(43.4 * var(--p));
+  height:calc(39.2 * var(--p));
   padding:0;
   border:0;
   background:none;
@@ -59,6 +71,15 @@
   transition:left .55s cubic-bezier(.22, 1, .36, 1);
 }
 .home__toggle img { display:block; width:100%; height:100%; }
+/* Pointing at the menu icon swells it a touch and lets it settle back. */
+@keyframes home-icon-pop {
+  0%, 100% { scale:1; }
+  45% { scale:1.14; }
+}
+.home__toggle:hover img,
+.home__toggle:focus-visible img,
+.home-menu__close:hover,
+.home-menu__close:focus-visible { animation:home-icon-pop .55s cubic-bezier(.45, 0, .25, 1); }
 .home__shop { position:absolute; left:calc(1712 * var(--p)); top:calc(72 * var(--p)); }
 .home__shop-name { margin:0; font-size:calc(18.8 * var(--p)); font-weight:400; line-height:calc(25 * var(--p)); white-space:nowrap; }
 .home__shop-link {
@@ -150,7 +171,6 @@
   padding-bottom:calc(3 * var(--p));
   overflow-y:auto;
   overflow-x:hidden;
-  overscroll-behavior-y:contain;
   scrollbar-width:none;
   /* Pinned to the list, not a post. --fade eases to 0 at the end of the scroll so the last post reads in full. */
   --fade:1;
@@ -213,7 +233,9 @@
 }
 .home__list-actions button { padding:0; border:0; background:none; color:#012d10; cursor:pointer; font-size:calc(24 * var(--p)); font-weight:400; line-height:calc(30 * var(--p)); text-decoration:underline; text-underline-offset:calc(4 * var(--p)); text-decoration-thickness:max(1px, calc(1 * var(--p))); }
 .home__list-actions button:last-child { font-size:calc(23 * var(--p)); }
-.home__list-actions--channel { left:calc(-7 * var(--p)); top:calc(866 * var(--p)); }
+/* Posts and channels list to the same depth, so their single Deselect All sits in the same place. */
+.home__list-actions--channel,
+.home__list-actions--posts { left:calc(-7 * var(--p)); top:calc(866 * var(--p)); }
 
 .home__list--channels {
   --fade-h:50;
@@ -421,6 +443,7 @@
   border:0;
   background:none;
   cursor:pointer;
+  -webkit-touch-callout:none;
 }
 /* Painted in DOM order: grey shapes, then the one dark slider, then the labels. */
 .home-tab__off,
@@ -455,11 +478,19 @@
   text-decoration-thickness:max(1px, calc(1.2 * var(--p)));
   text-underline-offset:calc(3.4 * var(--p));
   white-space:nowrap;
+  transition:transform .3s cubic-bezier(.22, 1, .36, 1);
 }
 .home-tab.is-active .home-tab__label { color:#fafafa; }
+/* A pinned tab wears a small green pin ahead of its name, which steps right to make room. */
+.home-tab.is-pinned .home-tab__label { transform:translateX(calc(9 * var(--p))); }
+.home-tab__pin { position:absolute; left:calc(-19 * var(--p)); top:calc(6 * var(--p)); width:calc(14 * var(--p)); height:calc(14 * var(--p)); color:#1fb873; animation:home-pin-in .45s cubic-bezier(.34, 1.56, .64, 1) both; }
+.home-tab.is-active .home-tab__pin { color:#41ed98; }
+.home-tab__pin svg { display:block; width:100%; height:100%; fill:currentColor; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; transform:rotate(30deg); }
+@keyframes home-pin-in { from { opacity:0; transform:translateY(calc(-6 * var(--p))) scale(.4); } }
+/* Sits after the last tab, and slides along when a chart is added. */
 .home__add {
   position:absolute;
-  left:calc(1244 * var(--p));
+  left:calc(var(--add-left, 1244) * var(--p));
   top:calc(15 * var(--p));
   padding:0;
   border:0;
@@ -469,6 +500,7 @@
   font-size:calc(19.5 * var(--p));
   font-weight:500;
   line-height:calc(26 * var(--p));
+  transition:left .5s cubic-bezier(.22, 1, .36, 1), color .2s ease;
 }
 .home__panel {
   position:absolute;
@@ -616,34 +648,26 @@
 
 /* Total and filters */
 .home-stat { position:absolute; left:calc(1080 * var(--p)); top:0; width:calc(470 * var(--p)); height:100%; color:#fafafa; }
+/* The menus sit above the total. A legend of selected posts fills the space above the menus, so nothing below them moves. */
 .home-stat__total,
-.home-stat__word { position:absolute; left:calc(4.5 * var(--p)); margin:0; font-size:calc(196 * var(--shrink) * var(--u)); font-weight:500; line-height:calc(106 * var(--shrink) * var(--p)); white-space:nowrap; }
-.home-stat__total { top:calc(302 * var(--p)); }
-.home-stat__word { top:calc(408 * var(--p)); }
-.home-stat__filters { position:absolute; left:0; top:calc(578 * var(--p)); display:flex; gap:calc(31 * var(--p)); }
-.home-stat { --more:clamp(0, calc((var(--n, 0) - 3) / 6), 1); --shrink:calc(1 - .2 * var(--more)); }
-.home-stat__total,
-.home-stat__word,
-.home-stat__filters { transition:top .45s cubic-bezier(.22, 1, .36, 1), font-size .45s cubic-bezier(.22, 1, .36, 1), line-height .45s cubic-bezier(.22, 1, .36, 1); }
-/* The total steps down to make room for the legend, and past three rows it
-   shrinks and sits lower so a long legend has room above it. */
-.home-stat.is-split .home-stat__total { top:calc((340 + 58 * var(--more)) * var(--p)); }
-.home-stat.is-split .home-stat__word { top:calc((446 + 36.8 * var(--more)) * var(--p)); }
-.home-stat.is-split .home-stat__filters { top:calc(616 * var(--p)); }
+.home-stat__word { position:absolute; left:calc(4.5 * var(--p)); margin:0; font-size:calc(196 * var(--u)); font-weight:500; line-height:calc(106 * var(--p)); white-space:nowrap; }
+.home-stat__total { top:calc(429 * var(--p)); }
+.home-stat__word { top:calc(535 * var(--p)); }
+.home-stat__filters { position:absolute; left:0; top:calc(324 * var(--p)); display:flex; gap:calc(31 * var(--p)); }
 .home-legend {
   position:absolute;
   left:calc(-23 * var(--p));
   top:calc(16 * var(--p));
   width:calc(449 * var(--p));
-  height:calc(318 * var(--p));
+  height:calc(296 * var(--p));
   display:flex;
   flex-direction:column;
-  --gap:clamp(3, calc((300 - 27 * var(--n)) / (var(--n) + 1)), 25.5);
+  --gap:clamp(3, calc((278 - 27 * var(--n)) / (var(--n) + 1)), 25.5);
   --block:calc(27 * var(--n) + var(--gap) * (var(--n) - 1));
   gap:calc(var(--gap) * var(--p));
   margin:0;
   /* Sits at the design's position until a long list needs the whole slot. */
-  padding:calc(min(78.5, (318 - var(--block)) / 2) * var(--p)) 0 0;
+  padding:calc(min(78.5, (296 - var(--block)) / 2) * var(--p)) 0 0;
   list-style:none;
   font-size:calc(19 * var(--p));
   font-weight:700;
@@ -652,13 +676,15 @@
 .home-legend__row { display:grid; grid-template-columns:calc(22 * var(--p)) calc(203 * var(--p)) 1fr; column-gap:calc(15 * var(--p)); align-items:center; animation:home-rise .34s ease both; }
 .home-legend__swatch { width:calc(22 * var(--p)); height:calc(22 * var(--p)); border-radius:calc(3 * var(--p)); background:var(--post); }
 .home-legend__value { text-align:right; white-space:nowrap; }
+/* One line a post, trimmed if need be, so a full legend still clears the menus below it. */
+.home-legend__name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .home-pill {
   position:relative;
   height:calc(62 * var(--p));
   padding:0 0 0 calc(57 * var(--p));
   /* The design's stroke is under a pixel wide, so a full 1px line in the brand green reads too heavy. */
   border:max(1px, calc(1 * var(--p))) solid #34c27b;
-  border-radius:calc(4 * var(--p));
+  border-radius:calc(10 * var(--p));
   background:transparent;
   color:#fafafa;
   cursor:pointer;
@@ -689,9 +715,9 @@
 .home-filter-anchor--range { --x:-74; --y:-38; }
 .home-filter-anchor--posts { --pill:calc(60.5 * var(--p)); --x:0; --y:0; }
 .home-filter-anchor--dock { --pill:calc(80 * var(--p)); --x:0; --y:-873; width:calc(905 * var(--u)); }
-.home-filter-anchor--live-range { --pill:calc(64.6 * var(--p)); }
+.home-filter-anchor--live-range { --pill:calc(52 * var(--p)); }
 .home-filter-anchor--live-platform,
-.home-filter-anchor--live-creator { --pill:calc(44 * var(--p)); --x:-30; --y:-20; }
+.home-filter-anchor--live-creator { --pill:calc(52 * var(--p)); --x:-30; --y:-20; }
 /* A shadow, not a border: the Figma stroke sits outside the box, and browsers round thin borders down to a whole pixel. */
 .home-filter { --w:540; --h:536; --text:157; --check:85.8; position:relative; width:calc(var(--w) * var(--u)); height:calc(var(--h) * var(--u)); border-radius:calc(28 * var(--u)); background:#fafafa; box-shadow:0 0 0 calc(4 * var(--u)) #41ed98; overflow:hidden; }
 .home-filter--range { --w:758; --h:586; --text:187.5; --check:98.6; }
@@ -710,6 +736,72 @@
 .home-filter--live-creator .home-filter__label { top:calc(15 * var(--u)); font-size:calc(61 * var(--u)); line-height:calc(80 * var(--u)); }
 .home-filter--live-platform .home-filter__check,
 .home-filter--live-creator .home-filter__check { width:calc(48 * var(--u)); height:calc(36 * var(--u)); }
+/* Add Chart's menu: the Live Posts menus' size, a little wider for the chart names. */
+.home-filter--add { --w:700; }
+.home-filter-anchor--add,
+.home-filter-anchor--tab { margin:0; }
+.home-filter--add .home-filter__label { transition:color .2s ease, transform .3s cubic-bezier(.22, 1, .36, 1); }
+.home-filter--add .home-filter__row[data-highlighted] .home-filter__label { color:#1fb873; transform:translateX(calc(8 * var(--u))); }
+/*
+ * A tab's right-click bar: two icons side by side just above the tab, pin on
+ * the left and close on the right, in the menus' light panel and green ring.
+ * It grows up out of the tab and shrinks back into it.
+ */
+.home__tabs-menu { display:contents; }
+.home-filter-anchor--tab { transform-origin:var(--radix-popover-content-transform-origin); animation:home-tabbar-in .42s cubic-bezier(.16, 1, .3, 1) both; }
+.home-filter-anchor--tab[data-state='closed'] { animation:home-tabbar-out .15s cubic-bezier(.55, 0, 1, .45) both; }
+.home-tabbar {
+  display:flex;
+  gap:calc(4 * var(--p));
+  padding:calc(5 * var(--p));
+  border-radius:calc(30 * var(--p));
+  background:#fafafa;
+  box-shadow:0 0 0 max(1.5px, calc(1.6 * var(--p))) #41ed98, 0 calc(10 * var(--p)) calc(26 * var(--p)) rgb(1 45 16 / 14%);
+}
+.home-tabbar__button {
+  display:grid;
+  place-items:center;
+  width:calc(42 * var(--p));
+  height:calc(42 * var(--p));
+  padding:0;
+  border:0;
+  border-radius:50%;
+  background:transparent;
+  color:#022d10;
+  cursor:pointer;
+  animation:home-tabbar-icon-in .4s cubic-bezier(.34, 1.56, .64, 1) both;
+  transition:background-color .2s ease, color .2s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.home-tabbar__button--pin { animation-delay:40ms; }
+.home-tabbar__button--close { animation-delay:90ms; }
+.home-tabbar__button svg { display:block; width:calc(22 * var(--p)); height:calc(22 * var(--p)); fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transition:transform .35s cubic-bezier(.34, 1.56, .64, 1); }
+.home-tabbar__button--pin svg { transform:rotate(30deg); }
+.home .home-tabbar__button:focus-visible { outline:none; }
+.home-tabbar__button--pin:hover,
+.home-tabbar__button--pin:focus-visible { background:#eaffe2; color:#1fb873; }
+.home-tabbar__button--pin:hover svg,
+.home-tabbar__button--pin:focus-visible svg { transform:rotate(30deg) scale(1.12); }
+.home-tabbar__button--close:hover,
+.home-tabbar__button--close:focus-visible { background:#ffebef; color:#ff2d55; }
+.home-tabbar__button--close:hover svg,
+.home-tabbar__button--close:focus-visible svg { transform:rotate(90deg) scale(1.08); }
+.home-tabbar__button:disabled { color:#c3cbc7; background:transparent; cursor:default; }
+.home-tabbar__button:disabled svg { transform:none; }
+@keyframes home-tabbar-in { from { opacity:0; transform:translateY(8px) scale(.82); } }
+@keyframes home-tabbar-out { to { opacity:0; transform:translateY(5px) scale(.9); } }
+@keyframes home-tabbar-icon-in { from { opacity:0; transform:scale(.4); } }
+@media (prefers-reduced-motion: reduce) {
+  .home-tab__label,
+  .home-tabbar__button,
+  .home-tabbar__button svg { transition:none; }
+  .home-tab__pin,
+  .home-filter-anchor--tab,
+  .home-filter-anchor--tab[data-state='closed'],
+  .home-tabbar__button { animation:none; }
+}
+.home__add:hover,
+.home__add[data-state='open'] { color:#1fb873; }
 .home-filter--dock { --w:905; --h:1040; --text:121.5; --check:0; border-radius:calc(48 * var(--u)); box-shadow:0 0 0 max(1px, calc(1 * var(--p))) #012d10; }
 .home-filter--dock .home-filter__label { top:calc(35.75 * var(--u)); font-size:calc(50 * var(--u)); font-weight:500; }
 .home-filter--dock [data-state='checked'] .home-filter__label { top:calc(25.6 * var(--u)); font-size:calc(72 * var(--u)); font-weight:700; }
@@ -752,6 +844,8 @@
 }
 .home__dock-tab--quick-facts { right:calc(143 * var(--p)); }
 .home__dock-tab--live-posts { right:calc(173.5 * var(--p)); padding-inline:calc(13.2 * var(--p)); font-size:calc(20.7 * var(--p)); font-weight:700; }
+.home__dock-tab--leaderboard { right:calc(120 * var(--p)); font-size:calc(19.8 * var(--p)); font-weight:700; }
+.home__dock-tab--management { font-size:calc(19.6 * var(--p)); font-weight:700; }
 /* This menu has no chevron, but the shared morph still measures one. */
 .home__dock-tab svg { position:absolute; width:calc(24 * var(--p)); height:calc(18 * var(--p)); fill:none; stroke:#012d10; stroke-width:4.3; visibility:hidden; }
 .home__help {
@@ -778,21 +872,28 @@
   z-index:20;
   background:rgb(0 0 0 / 82%);
 }
+/* Blurred from the first frame: the blur is fixed and only the overlay's fade moves, so it comes in with the dark. */
 .home-menu__overlay.is-settled {
   -webkit-backdrop-filter:blur(calc(39.5 * var(--u) / 2));
   backdrop-filter:blur(calc(39.5 * var(--u) / 2));
-  transition:-webkit-backdrop-filter .24s ease, backdrop-filter .24s ease;
 }
+/*
+ * The panel is drawn about 30% larger than the design; its close icon stays
+ * the size of the page's menu button and sits exactly over it. The edge is an
+ * inset shadow rather than a border, which the browser would round and so
+ * shift the icon off the button by a fraction of a pixel.
+ */
 .home-menu {
+  --edge-width:calc(1.6 * var(--p));
   position:absolute;
-  left:calc((var(--toggle-left) - 28) * var(--p));
-  top:calc(53.7 * var(--p));
+  left:calc((var(--toggle-left) - 35.1) * var(--p));
+  top:calc(31.2 * var(--p));
   z-index:21;
-  width:calc(374.4 * var(--p));
-  height:calc(550.4 * var(--p));
-  border:calc(1.6 * var(--p)) solid #012d10;
-  border-radius:calc(23.6 * var(--p));
+  width:calc(486.7 * var(--p));
+  height:calc(715.5 * var(--p));
+  border-radius:calc(30.7 * var(--p));
   background:#fafafa;
+  box-shadow:inset 0 0 0 var(--edge-width) var(--edge, #012d10);
   outline:none;
   overflow:hidden;
   transform-origin:8% 6%;
@@ -800,10 +901,10 @@
 .home-menu__title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .home-menu__close {
   position:absolute;
-  left:calc(27 * var(--p));
-  top:calc(31.3 * var(--p));
-  width:calc(51 * var(--p));
-  height:calc(46.05 * var(--p));
+  left:calc(35.1 * var(--p));
+  top:calc(40.7 * var(--p));
+  width:calc(43.4 * var(--p));
+  height:calc(39.2 * var(--p));
   padding:0;
   border:0;
   background:none;
@@ -811,32 +912,42 @@
 }
 .home-menu__close svg { display:block; width:100%; height:100%; }
 .home-menu__close .home-menu__arrow { position:absolute; inset:0; transform-origin:63.1% 50.5%; }
-.home-menu__list { position:absolute; left:calc(40 * var(--p)); top:calc(134.3 * var(--p)); margin:0; padding:0; list-style:none; }
-.home-menu__list li { height:calc(80 * var(--p)); }
+.home-menu__list { position:absolute; left:calc(52 * var(--p)); top:calc(174.6 * var(--p)); margin:0; padding:0; list-style:none; }
+.home-menu__list li { height:calc(104 * var(--p)); }
 .home-menu__item {
   display:block;
-  height:calc(40 * var(--p));
+  height:calc(52 * var(--p));
   padding:0;
   border:0;
   background:none;
   color:#000;
   cursor:default;
-  font-size:calc(30 * var(--p));
+  font-size:calc(39 * var(--p));
   font-weight:500;
-  line-height:calc(40 * var(--p));
+  line-height:calc(52 * var(--p));
   text-align:left;
   white-space:nowrap;
 }
-.home-menu__item.is-current { cursor:pointer; color:#41ed98; font-weight:700; }
-.home-menu__item span { position:relative; display:block; isolation:isolate; }
-.home-menu__item.is-current span::before {
+/* Every section that opens a page takes the pointer; the ones not built yet keep the arrow. */
+.home-menu__item:not([aria-disabled='true']) { cursor:pointer; }
+.home-menu__item.is-current { color:#41ed98; font-weight:700; }
+.home-menu__item span { position:relative; display:block; isolation:isolate; transition:color .25s ease, transform .35s cubic-bezier(.22, 1, .36, 1); }
+/* The soft halo behind a label: full on the current section, and a paler one that fades in under the pointer. */
+.home-menu__item span::before {
   content:attr(data-label);
   position:absolute;
   inset:0;
   z-index:-1;
-  color:#d2fbc2;
-  -webkit-text-stroke:calc(10.4 * var(--p)) #d2fbc2;
+  color:#f4fff0;
+  -webkit-text-stroke:calc(13.5 * var(--p)) #f4fff0;
+  opacity:0;
+  transition:opacity .25s ease;
 }
+.home-menu__item.is-current span::before { color:#eaffe2; -webkit-text-stroke-color:#eaffe2; opacity:1; }
+.home-menu__item:not(.is-current):hover span,
+.home-menu__item:not(.is-current):focus-visible span { color:#013f17; transform:translateX(calc(7 * var(--p))); }
+.home-menu__item:not(.is-current):hover span::before,
+.home-menu__item:not(.is-current):focus-visible span::before { opacity:1; }
 
 /* Quick Facts: the second screen. Positions are the design's reference pixels. */
 .home-quick { position:absolute; left:0; top:var(--screen); width:100%; height:var(--screen); }
@@ -864,7 +975,7 @@
   line-height:1;
   white-space:nowrap;
 }
-.home-copy--center { left:0; right:0; text-align:center; }
+.home-copy--center { left:0; right:0; max-width:none; text-align:center; }
 .home-quick__dial { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none; }
 .home-quick__track,
 .home-quick__fill { fill:none; stroke-width:17; stroke-linecap:round; }
@@ -892,52 +1003,55 @@
 .home-quick__link svg { width:calc(21 * var(--p)); height:calc(21 * var(--p)); fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 
 /* Live Posts: the third screen. Positions are the design's reference pixels. */
-.home-live { position:absolute; left:0; top:calc(var(--screen) * 2); width:100%; height:var(--screen); color:#012d10; }
-.home-live__head { position:absolute; left:calc(68 * var(--p)); top:calc(174 * var(--p)); display:flex; }
-.home-live__filters { position:absolute; left:calc(68 * var(--p)); top:calc(291 * var(--p)); display:flex; }
-.home-live__today,
-.home-live__filter { position:relative; background:#fafafa; cursor:pointer; font-weight:500; line-height:1; white-space:nowrap; }
-.home-live__today svg,
-.home-live__filter svg { position:absolute; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; max-width:none; }
-/* Both size to their label from a fixed left edge, so a longer range or filter grows rightward. */
-.home-live__today {
-  height:calc(64.6 * var(--p));
-  padding:0 calc(24.4 * var(--p)) 0 calc(59 * var(--p));
-  border:max(1px, calc(1 * var(--p))) solid #012d10;
-  border-radius:calc(12 * var(--p));
+/* Everything inside is laid out in its own, slightly smaller reference pixel, and the whole is moved in so it stays centred. */
+.home-live {
+  --p:calc(var(--u) * 2.5 * var(--live-scale));
+  position:absolute;
+  left:calc(1000 * var(--u) * 2.5 * (1 - var(--live-scale)));
+  top:calc(var(--screen) * 2);
+  width:100%;
+  height:calc(var(--screen) + var(--live-extra));
   color:#012d10;
-  font-size:calc(31.2 * var(--p));
 }
-.home-live__today svg { left:calc(17.5 * var(--p)); top:calc(24.8 * var(--p)); width:calc(25 * var(--p)); height:calc(20.4 * var(--p)); stroke-width:4.5; }
-.home-live__title { margin:calc(11.43 * var(--p)) 0 0 calc(16.4 * var(--p)); font-size:calc(38.1 * var(--p)); font-weight:500; line-height:1; white-space:nowrap; }
+/*
+ * One line of controls, all one size: the time range, the title, then the
+ * filters. It sits a little lower than the design so it clears the section
+ * tab when that's up at the top of the screen.
+ */
+.home-live__bar { position:absolute; left:calc(68 * var(--p)); top:calc(214 * var(--p)); display:flex; align-items:center; gap:calc(40 * var(--p)); }
+.home-live__head { display:flex; align-items:center; }
+.home-live__filters { display:flex; gap:calc(14 * var(--p)); }
+/* Each sizes to its label from a fixed left edge, so a longer range or filter grows rightward. */
+.home-live__today,
 .home-live__filter {
-  height:calc(44 * var(--p));
-  padding:0 calc(17.7 * var(--p)) 0 calc(45 * var(--p));
+  position:relative;
+  height:calc(52 * var(--p));
+  padding:0 calc(21 * var(--p)) 0 calc(53 * var(--p));
   border:max(1px, calc(1 * var(--p))) solid #cbcecd;
-  border-radius:calc(8 * var(--p));
+  border-radius:calc(10 * var(--p));
+  background:#fafafa;
   color:#b0b4b1;
-  font-size:calc(24.4 * var(--p));
+  cursor:pointer;
+  font-size:calc(27 * var(--p));
+  font-weight:500;
+  line-height:1;
+  white-space:nowrap;
 }
+.home-live__today svg,
+.home-live__filter svg { position:absolute; left:calc(16 * var(--p)); top:calc(50% - 9.2 * var(--p)); width:calc(22.6 * var(--p)); height:calc(18.4 * var(--p)); fill:none; stroke:currentColor; stroke-width:4.6; stroke-linecap:round; stroke-linejoin:round; max-width:none; }
+/* A time range is always chosen, so it's always drawn as set. */
+.home-live__today,
 .home-live__filter.is-current { border-color:#77817e; color:#012d10; }
-.home-live__filter svg { left:calc(13.4 * var(--p)); top:calc(13.2 * var(--p)); width:calc(19.1 * var(--p)); height:calc(15.6 * var(--p)); stroke-width:4.6; }
-.home-live__filter--sort { margin-right:calc(12 * var(--p)); padding:0 calc(17.7 * var(--p)) 0 calc(53 * var(--p)); }
-.home-live__filter--platform { margin-right:calc(19 * var(--p)); }
-.home-live__filter--creator { padding:0 calc(18.1 * var(--p)) 0 calc(45.5 * var(--p)); }
-.home-live__filter--creator svg { left:calc(14.4 * var(--p)); }
-.home-live__filter .home-live__sort { left:calc(15 * var(--p)); top:calc(11 * var(--p)); width:calc(24 * var(--p)); height:calc(19 * var(--p)); stroke-width:1.9; transition:transform .35s cubic-bezier(.65, 0, .35, 1); }
+.home-live__today { border-color:#012d10; }
+.home-live__title { margin:0 0 0 calc(16.4 * var(--p)); font-size:calc(27 * var(--p)); font-weight:600; line-height:1; white-space:nowrap; }
+.home-live__filter--sort { padding-left:calc(62.6 * var(--p)); }
+.home-live__filter .home-live__sort { left:calc(17.7 * var(--p)); top:calc(50% - 11.2 * var(--p)); width:calc(28.4 * var(--p)); height:calc(22.4 * var(--p)); stroke-width:1.9; transition:transform .35s cubic-bezier(.65, 0, .35, 1); }
 .home-live__filter[data-order='lowest'] .home-live__sort { transform:scaleY(-1); }
 
-/* Clears the filters with a soft edge as rows slide up under them. */
-.home-live__rows {
-  position:absolute;
-  inset:calc(368 * var(--p)) 0 0;
-  overflow:hidden auto;
-  scrollbar-width:none;
-  -webkit-mask-image:linear-gradient(180deg, transparent, #000 calc(20 * var(--p)));
-  mask-image:linear-gradient(180deg, transparent, #000 calc(20 * var(--p)));
-}
-.home-live__rows::-webkit-scrollbar { display:none; }
-/* Enough room below that the last row always lands in the same spot, however tall the window. */
+/* The rows sit in the page itself, which scrolls down through them; nothing scrolls on its own here.
+   They start the same distance under the line of controls as they did under the filters' own row. */
+.home-live__rows { position:absolute; left:0; right:0; top:calc(299 * var(--p)); }
+/* Enough room below that the last row comes to rest where the first one sits, however tall the window. */
 .home-live__grid { position:relative; height:calc((879 + (var(--rows) - 1) * 812.5) * var(--p) + var(--screen) - 1239 * var(--p)); }
 .home-live__grid.is-one-row { height:100%; }
 .home-live__card { position:absolute; left:calc((var(--cx) + var(--settle, 0) * var(--drift)) * var(--p)); top:calc(var(--cy) * var(--p)); width:calc(376 * var(--p)); height:calc(723 * var(--p)); }
@@ -966,8 +1080,759 @@
 .home-live__icon svg { display:block; width:100%; height:100%; fill:none; stroke:currentColor; stroke-width:2.1; stroke-linecap:round; stroke-linejoin:round; }
 .home-live__icon--star svg { stroke-width:1.25; }
 
+/* Creator Leaderboard: the fourth screen. Positions are the design's reference pixels. */
+.home-board { position:absolute; left:0; top:calc(var(--screen) * 3 + var(--live-extra)); width:100%; height:var(--screen); color:#00250d; }
+/* The podium card works in its own units: the design's 2000-wide export of the card. */
+.home-board__card {
+  --k:calc(var(--p) * .44825);
+  position:absolute;
+  left:calc(50.5 * var(--p));
+  top:calc(224 * var(--p));
+  width:calc(2000 * var(--k));
+  height:calc(1869 * var(--k));
+  border-radius:calc(75 * var(--k));
+  overflow:hidden;
+}
+.home-board__sky,
+.home-board__stand { position:absolute; left:0; top:0; display:block; width:100%; height:100%; max-width:none; }
+.home-board__places { margin:0; padding:0; list-style:none; }
+.home-board__ring {
+  position:absolute;
+  left:calc((var(--x) - var(--outer) / 2) * var(--k));
+  top:calc((var(--y) - var(--outer) / 2) * var(--k));
+  width:calc(var(--outer) * var(--k));
+  height:calc(var(--outer) * var(--k));
+  border-radius:50%;
+}
+.home-board__photo,
+.home-board__avatar { position:absolute; display:block; border-radius:50%; overflow:hidden; }
+.home-board__photo { inset:calc((var(--outer) - var(--photo)) / 2 * var(--k)); }
+.home-board__photo img,
+.home-board__avatar img { display:block; width:100%; height:100%; max-width:none; object-fit:cover; }
+/* Illustrations are cut a little larger than their circle and lower down, as the design crops them. */
+.home-board__photo.is-art,
+.home-board__avatar.is-art { background:#a2f0f8; }
+.home .is-art > img { position:absolute; left:calc(var(--al) * 100%); top:calc(var(--at) * 100%); width:calc(var(--aw) * 100%); height:auto; }
+.home-board__handle {
+  position:absolute;
+  left:calc((var(--x) - 500) * var(--k));
+  top:calc((var(--b) - .885 * 55.5) * var(--k));
+  width:calc(1000 * var(--k));
+  margin:0;
+  color:#fcfcfc;
+  font-size:calc(55.5 * var(--k));
+  font-weight:700;
+  line-height:1;
+  text-align:center;
+  white-space:nowrap;
+}
+.home-board__pill {
+  position:absolute;
+  left:calc((var(--x) - var(--w) / 2) * var(--k));
+  top:calc((var(--y) - var(--h) / 2) * var(--k));
+  width:calc(var(--w) * var(--k));
+  height:calc(var(--h) * var(--k));
+  margin:0;
+  border-radius:calc(var(--h) / 2 * var(--k));
+  font-size:calc(var(--s) * var(--k));
+  font-weight:700;
+  line-height:1;
+  text-align:center;
+  white-space:nowrap;
+}
+/* The label paints its own copy of the pill's band through its letters, so a glint lights them as it passes. */
+.home-board__ink { position:absolute; inset:0; display:block; padding-top:calc((var(--b) - .885 * var(--s)) * var(--k)); }
+@supports ((-webkit-background-clip:text) or (background-clip:text)) {
+  .home-board__ink { -webkit-background-clip:text; background-clip:text; color:transparent; }
+}
+
+.home-board__list { position:absolute; left:calc(973 * var(--p)); top:calc(230 * var(--p)); width:calc(972 * var(--p)); height:calc(808 * var(--p)); }
+.home-board__view {
+  position:absolute;
+  left:calc(var(--x) * var(--p));
+  top:calc((37.3 - .885 * var(--s, 25.7)) * var(--p));
+  padding:0;
+  border:0;
+  background:none;
+  color:#a0a9a4;
+  cursor:pointer;
+  font-size:calc(var(--s, 25.7) * var(--p));
+  font-weight:500;
+  line-height:1;
+  white-space:nowrap;
+  transition:color .3s ease;
+}
+.home-board__view:hover { color:#5f6d65; }
+/* The open list's name is set bolder and a touch smaller, as the design draws Top 4. */
+.home-board__view.is-current { --s:25; color:#00250d; font-weight:700; cursor:default; }
+.home-board__table { position:absolute; left:0; top:calc(75.5 * var(--p)); width:100%; height:calc(732.5 * var(--p)); border-radius:calc(12 * var(--p)); background:#f7f7f7; }
+.home-board__head { position:absolute; inset:0 0 auto; height:calc(63 * var(--p)); border-bottom:max(1px, calc(1 * var(--p))) solid #f2f2f2; color:#a1a8a4; font-size:calc(20.3 * var(--p)); font-weight:500; line-height:1; }
+.home-board__head > * { position:absolute; top:calc((39.1 - .885 * 20.3) * var(--p)); white-space:nowrap; }
+.home-board__head-creator { left:calc(33.2 * var(--p)); }
+.home-board__head-figure,
+.home-board__figure { left:calc((var(--c) - 80) * var(--p)); width:calc(160 * var(--p)); text-align:center; }
+.home-board__rows {
+  position:absolute;
+  inset:calc(63 * var(--p)) 0 0;
+  margin:0;
+  padding:0;
+  list-style:none;
+  overflow:hidden auto;
+  scrollbar-width:none;
+}
+.home-board__rows::-webkit-scrollbar { display:none; }
+.home-board__row { position:relative; height:calc(var(--rh) * var(--p)); }
+.home-board__row + .home-board__row { border-top:max(1px, calc(1 * var(--p))) solid #f2f2f2; }
+.home-board__avatar {
+  left:calc(32 * var(--p));
+  top:calc((var(--ay) - var(--d) / 2) * var(--p));
+  width:calc(var(--d) * var(--p));
+  height:calc(var(--d) * var(--p));
+  transition:transform .4s cubic-bezier(.22, 1, .36, 1);
+}
+.home-board__row:hover .home-board__avatar { transform:scale(1.06); }
+.home-board__role,
+.home-board__name,
+.home-board__figure { position:absolute; line-height:1; white-space:nowrap; }
+.home-board__role { left:calc(var(--tx) * var(--p)); top:calc((var(--lb) - .885 * var(--ls)) * var(--p)); color:#a1a8a4; font-size:calc(var(--ls) * var(--p)); font-weight:500; }
+.home-board__name { left:calc(var(--tx) * var(--p)); top:calc((var(--hb) - .885 * var(--hs)) * var(--p)); font-size:calc(var(--hs) * var(--p)); font-weight:700; }
+.home-board__figure { top:calc((var(--fb) - .885 * var(--fs)) * var(--p)); font-size:calc(var(--fs) * var(--p)); font-weight:500; }
+.home-board__figure-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.home-board__rail { position:absolute; left:calc(968.9 * var(--p)); top:calc(120.5 * var(--p)); width:calc(2.5 * var(--p)); height:calc(595 * var(--p)); background:#a6afa9; }
+.home-board__thumb { position:absolute; left:0; top:0; width:100%; height:calc(53 * var(--p)); background:#012d10; }
+/* A drawn scrollbar only shows while its list has more than fits. */
+.home-board__rail.is-idle,
+.home-manage__rail.is-idle { display:none; }
+
+/* Creator Management: the fifth screen. Positions are the design's reference pixels. */
+.home-manage { --green:#41ed98; position:absolute; left:0; top:calc(var(--screen) * 4 + var(--live-extra)); width:100%; height:var(--screen); color:#00250d; }
+/* The app's own heading and paragraph defaults would recolour and narrow these. */
+.home-manage__title { color:#00250d; }
+.home-manage p { max-width:none; }
+/* Held by the right edge: --r is where the text ends. */
+.home-manage__right {
+  position:absolute;
+  right:calc((2000 - var(--r)) * var(--p));
+  top:calc((var(--b) - .885 * var(--s)) * var(--p));
+  margin:0;
+  font-size:calc(var(--s) * var(--p));
+  font-weight:var(--w);
+  line-height:1;
+  white-space:nowrap;
+}
+.home-manage__among { color:#000; }
+.home-manage__green { color:var(--green); }
+.home-manage__money { transform:scaleX(.645); transform-origin:100% 50%; }
+
+.home-manage__search {
+  position:absolute;
+  left:calc(49.5 * var(--p));
+  top:calc(283.6 * var(--p));
+  width:calc(262 * var(--p));
+  height:calc(51 * var(--p));
+  border:max(1px, calc(1 * var(--p))) solid #cde6db;
+  border-radius:calc(25.5 * var(--p));
+}
+.home-manage__search svg { position:absolute; left:calc(14.5 * var(--p)); top:calc(13.5 * var(--p)); width:calc(26 * var(--p)); height:calc(26 * var(--p)); fill:none; stroke:#cfd2d1; stroke-width:1.4; stroke-linecap:round; pointer-events:none; }
+.home-manage__search input {
+  display:block;
+  width:100%;
+  height:100%;
+  padding:calc(2.6 * var(--p)) calc(20 * var(--p)) 0 calc(48.9 * var(--p));
+  border:0;
+  border-radius:inherit;
+  outline:none;
+  background:none;
+  color:#00250d;
+  font:500 calc(18.75 * var(--p)) / 1.25 'Satoshi', sans-serif;
+  -webkit-appearance:none;
+  appearance:none;
+}
+.home-manage__search input::placeholder { color:#d4d6d5; opacity:1; }
+.home-manage__search input::-webkit-search-cancel-button { display:none; }
+.home-manage__search:focus-within { border-color:var(--green); }
+
+/*
+ * Runs to the bottom of the screen, so cards pass out of view at the page's
+ * edge rather than stopping short of it. Leaves 2 for the picked card's border,
+ * which sits half outside it, and room under the last card once scrolled to the end.
+ */
+.home-manage__list {
+  position:absolute;
+  left:calc(47.5 * var(--p));
+  top:calc(380.6 * var(--p));
+  display:flex;
+  flex-direction:column;
+  gap:calc(35 * var(--p));
+  width:calc(266 * var(--p));
+  height:calc(var(--screen) - 380.6 * var(--p));
+  margin:0;
+  padding:calc(2 * var(--p)) calc(2 * var(--p)) calc(48 * var(--p));
+  list-style:none;
+  overflow:hidden auto;
+  scrollbar-width:none;
+}
+.home-manage__list::-webkit-scrollbar { display:none; }
+.home-manage__list > li { flex:none; }
+.home-manage__card {
+  position:relative;
+  display:block;
+  width:calc(262 * var(--p));
+  height:calc(208 * var(--p));
+  padding:0;
+  border:0;
+  border-radius:calc(24 * var(--p));
+  background:transparent;
+  box-shadow:inset 0 0 0 max(1px, calc(1 * var(--p))) #b9bebc;
+  color:#000c03;
+  cursor:pointer;
+  text-align:left;
+  transition:background-color .3s ease, box-shadow .3s ease, color .3s ease;
+}
+.home-manage__card:hover { box-shadow:inset 0 0 0 max(1px, calc(1 * var(--p))) #8fd9b4; }
+.home-manage__card[aria-pressed='true'] { background:#f6fbf9; box-shadow:0 0 0 calc(1 * var(--p)) #9de5c3, inset 0 0 0 calc(1 * var(--p)) #9de5c3; color:var(--green); }
+.home-manage__card-role { color:#9ea8a3; }
+.home-manage__card[aria-pressed='true'] .home-manage__card-role { color:var(--green); }
+.home-manage__card-avatar,
+.home-manage__avatar { position:absolute; display:block; border-radius:50%; overflow:hidden; }
+/* Stacked: the photo centred at the top, then the role and the handle. */
+.home-manage__card-avatar { left:calc(84.25 * var(--p)); top:calc(24 * var(--p)); width:calc(93.5 * var(--p)); height:calc(93.5 * var(--p)); }
+.home-manage__avatar { left:calc(473.5 * var(--p)); top:calc(163.5 * var(--p)); width:calc(184 * var(--p)); height:calc(184 * var(--p)); }
+.home-manage__card-avatar img,
+.home-manage__avatar img { display:block; width:100%; height:100%; max-width:none; object-fit:cover; }
+.home-manage__card-avatar.is-art,
+.home-manage__avatar.is-art { background:#a2f0f8; }
+.home-manage__empty { padding:calc(16 * var(--p)) calc(8 * var(--p)); color:#9ea8a3; font-size:calc(18 * var(--p)); }
+
+/* The profile and the tab row keep the design's layout, set 25% smaller from their top-left corners. */
+.home-manage__profile,
+.home-manage__tabs { position:absolute; inset:0; pointer-events:none; transform:scale(.75); }
+/*
+ * Lowered off the header. The photo's top lines up with the top of the
+ * sidebar's title, and the tabs come down with the profile to keep the gap under it.
+ */
+.home-manage__profile { transform:translateY(calc(80 * var(--p))) scale(.75); transform-origin:calc(473.5 * var(--p)) calc(163.5 * var(--p)); }
+.home-manage__tabs { transform:translateY(calc(16 * var(--p))) scale(.75); transform-origin:calc(490 * var(--p)) calc(412 * var(--p)); }
+.home-manage__profile > *,
+.home-manage__tabs > * { pointer-events:auto; }
+.home-manage__cut { color:var(--green); }
+.home-manage__platform { position:absolute; left:calc(708 * var(--p)); top:calc(226 * var(--p)); width:calc(52 * var(--p)); height:calc(36.8 * var(--p)); }
+.home-manage__platform svg { display:block; width:100%; height:100%; }
+.home-manage__role { color:#9ea8a3; }
+/* A dotted rule under the platform name (not its link icon), exactly as wide as the word. */
+.home-manage__role-text {
+  text-decoration:underline dotted #b0b0b0;
+  text-decoration-thickness:calc(2 * var(--p));
+  text-underline-offset:calc(7 * var(--p));
+  text-decoration-skip-ink:none;
+}
+.home-manage__badge {
+  display:inline-block;
+  width:calc(63 * var(--p));
+  height:calc(25.5 * var(--p));
+  margin-left:calc(14 * var(--p));
+  padding:calc((19 - .885 * 14.8) * var(--p)) 0 0 calc(9.3 * var(--p));
+  border-radius:calc(4 * var(--p));
+  background:var(--green);
+  color:#fff;
+  font-size:calc(14.8 * var(--p));
+  font-weight:700;
+  vertical-align:calc(5.5 * var(--p));
+}
+
+.home-manage__tab { padding:0; border:0; background:none; color:#9ea8a3; cursor:pointer; transition:color .3s ease; }
+.home-manage__tab:hover { color:#5f6d65; }
+.home-manage__tab.is-current { color:#000; cursor:default; }
+.home-manage__tab-line { position:absolute; left:0; right:0; top:calc((.885 * var(--s) + 7) * var(--p)); height:calc(2.5 * var(--p)); background:#000; }
+
+/* Scrolls under the tabs, with no bar of its own; the track inside lays everything out in screen pixels as if it hadn't scrolled. */
+.home-manage__panel {
+  position:absolute;
+  left:calc(470 * var(--p));
+  top:calc(503 * var(--p));
+  width:calc(1075 * var(--p));
+  height:calc(var(--screen) - 503 * var(--p));
+  overflow:hidden auto;
+  scrollbar-width:none;
+}
+.home-manage__panel::-webkit-scrollbar { display:none; }
+/* Content fades out under the tabs rather than being cut off. */
+.home-manage__panel { -webkit-mask-image:linear-gradient(180deg, transparent, #000 calc(32 * var(--p))); mask-image:linear-gradient(180deg, transparent, #000 calc(32 * var(--p))); }
+/* The creators list's scrollbar, drawn like the first screen's posts list: a pale track with a rounded thumb, just right of the cards. */
+.home-manage__rail { position:absolute; left:calc(345 * var(--p)); top:calc(382.6 * var(--p)); width:calc(7 * var(--p)); height:calc(var(--screen) - 452.6 * var(--p)); border-radius:calc(3.5 * var(--p)); background:#f3f6f5; pointer-events:none; }
+.home-manage__thumb { position:absolute; left:calc(1.4 * var(--p)); top:calc(2 * var(--p)); width:calc(4.2 * var(--p)); height:calc(45 * var(--p)); border-radius:calc(2 * var(--p)); background:#012d10; }
+.home-manage__track { position:absolute; left:calc(-470 * var(--p)); top:calc(-503 * var(--p)); width:calc(2000 * var(--p)); height:max(calc(var(--end) * var(--p)), 100%); }
+.home-manage__panel h3 { color:#000; }
+
+/* The Relationship tab's bonus card and call booking, from (470, 713) on the screen. */
+.home-extras { position:absolute; left:calc(470 * var(--p)); top:calc(713 * var(--p)); width:calc(1075 * var(--p)); height:calc(1327.2 * var(--p)); color:#00260a; }
+.home-extras .home-extras__heading { color:#fafafa; }
+.home-extras .home-extras__talk { color:#00370e; }
+.home-extras__pick { color:#032f16; }
+/* Its own card, in the deep green of the Views and Clicks chart panel, lined up with the overview and the booking cards. */
+.home-bonus-card {
+  position:absolute;
+  left:calc(19.5 * var(--p));
+  top:calc(40 * var(--p));
+  width:calc(1040 * var(--p));
+  height:calc(515 * var(--p));
+  border-radius:calc(32 * var(--p));
+  background:#001407;
+  color:#fafafa;
+}
+.home-extras p.home-extras__pitch {
+  position:absolute;
+  left:calc(39 * var(--p));
+  top:calc(79.5 * var(--p));
+  width:calc(960 * var(--p));
+  max-width:none;
+  margin:0;
+  color:#a2afa8;
+  font-size:calc(22 * var(--p));
+  font-weight:400;
+  line-height:calc(32 * var(--p));
+}
+.home-extras__gift {
+  position:absolute;
+  left:calc(40 * var(--p));
+  top:calc(405 * var(--p));
+  width:calc(960 * var(--p));
+  height:calc(70 * var(--p));
+  padding:calc(6 * var(--p)) 0 0;
+  border:0;
+  border-radius:calc(18 * var(--p));
+  background:#41ed98;
+  box-shadow:inset 0 0 calc(9 * var(--p)) rgb(255 255 255 / 55%);
+  color:#fafafa;
+  cursor:pointer;
+  font-size:calc(28 * var(--p));
+  font-weight:700;
+  line-height:1;
+}
+/* Everything from "Talk to your Creator" down, in its own coordinates, a section's gap below the bonus card. */
+.home-extras__booking { position:absolute; left:0; top:calc(190.2 * var(--p)); width:100%; height:calc(1137 * var(--p)); }
+.home-bonus { position:absolute; inset:0; pointer-events:none; }
+.home-bonus__bubble {
+  position:absolute;
+  left:calc(var(--bubble) * var(--p));
+  top:calc(170 * var(--p));
+  width:calc(201 * var(--p));
+  height:calc(122.5 * var(--p));
+  padding:calc((101 - .885 * 105.4) * var(--p)) 0 0 calc(6 * var(--p));
+  border-radius:calc(40 * var(--p));
+  background:#e9ffe1;
+  color:#41ed98;
+  font-size:calc(105.4 * var(--p));
+  font-weight:500;
+  line-height:1;
+  text-align:center;
+  white-space:nowrap;
+}
+.home-bonus__value { display:block; }
+.home-bonus__pointer {
+  position:absolute;
+  left:calc((var(--thumb) - 14) * var(--p));
+  top:calc(292 * var(--p));
+  width:calc(28 * var(--p));
+  height:calc(20 * var(--p));
+  background:#e9ffe1;
+  clip-path:polygon(0 0, 100% 0, 58% 92%, 50% 100%, 42% 92%);
+}
+.home-bonus .home-bonus__end { color:#fafafa; }
+.home-bonus__track { position:absolute; left:calc(40 * var(--p)); top:calc(335 * var(--p)); width:calc(960 * var(--p)); height:calc(12.5 * var(--p)); border-radius:calc(6.25 * var(--p)); background:rgb(250 250 250 / 14%); overflow:hidden; }
+.home-bonus__fill { position:absolute; left:0; top:0; bottom:0; width:calc((var(--thumb) - 40) * var(--p)); background:#41ed98; }
+.home-bonus__thumb { position:absolute; left:calc((var(--thumb) - 20) * var(--p)); top:calc(321.25 * var(--p)); width:calc(40 * var(--p)); height:calc(40 * var(--p)); border:calc(4 * var(--p)) solid #001407; border-radius:50%; background:#42ed98; }
+.home-bonus__bubble,
+.home-bonus__pointer,
+.home-bonus__fill,
+.home-bonus__thumb { transition:left .28s cubic-bezier(.22, 1, .36, 1), width .28s cubic-bezier(.22, 1, .36, 1); }
+/* The real control: invisible, over the track, so dragging and the keyboard both work. */
+.home-bonus__input { position:absolute; left:calc(20 * var(--p)); top:calc(316 * var(--p)); width:calc(1000 * var(--p)); height:calc(52 * var(--p)); margin:0; opacity:0; cursor:pointer; pointer-events:auto; }
+.home-bonus:has(.home-bonus__input:focus-visible) .home-bonus__thumb { outline:2px solid #fafafa; outline-offset:3px; }
+
+.home-extras__app,
+.home-extras__time {
+  position:absolute;
+  left:calc(var(--cx) * var(--p));
+  width:calc(var(--cw) * var(--p));
+  padding:0;
+  border:0;
+  background:#f7f7f7;
+  color:#00260a;
+  cursor:pointer;
+  transition:box-shadow .25s ease, background-color .25s ease;
+}
+/* About a fifth smaller than the design draws the booking section, at its full width. Rounded like Terminate below. */
+.home-extras__app { top:calc(592 * var(--p)); height:calc(124 * var(--p)); border-radius:calc(22 * var(--p)); }
+.home-extras__time { top:calc(784 * var(--p)); height:calc(72 * var(--p)); border-radius:calc(18 * var(--p)); font-size:calc(23.5 * var(--p)); font-weight:600; line-height:1; white-space:nowrap; }
+.home-extras__time-label { position:relative; left:calc(var(--nudge) * var(--p)); }
+.home-extras__app:hover,
+.home-extras__time:hover { background:#f2f2f2; }
+.home-extras__app[aria-pressed='true'],
+.home-extras__time[aria-pressed='true'] { background:#effcf5; box-shadow:inset 0 0 0 calc(2 * var(--p)) #41ed98; }
+.home-extras__icon { position:absolute; left:calc(var(--ix) * var(--p)); top:calc(var(--iy) * var(--p)); width:calc(var(--iw) * var(--p)); height:calc(var(--ih) * var(--p)); }
+.home-extras__icon svg { display:block; width:100%; height:100%; max-width:none; }
+.home-extras__book {
+  position:absolute;
+  left:calc(19 * var(--p));
+  top:calc(884 * var(--p));
+  width:calc(1032 * var(--p));
+  height:calc(70 * var(--p));
+  padding:calc(6 * var(--p)) 0 0;
+  border:0;
+  border-radius:calc(20 * var(--p));
+  background:#41ed98;
+  /* The design softens the button's edge from the inside. */
+  box-shadow:inset 0 0 calc(9 * var(--p)) rgb(255 255 255 / 55%);
+  color:#fff;
+  cursor:pointer;
+  font-size:calc(28 * var(--p));
+  font-weight:700;
+  line-height:1;
+  animation:home-book-in .45s cubic-bezier(.22, 1, .36, 1) both;
+}
+/* Rises into its place once an app and a time are both picked. */
+@keyframes home-book-in {
+  from { opacity:0; transform:translateY(calc(14 * var(--p))) scale(.98); }
+  to { opacity:1; transform:none; }
+}
+/* Under Book Meeting's place, so the booking section and it show whole together with room below. */
+.home-extras__terminate {
+  position:absolute;
+  left:calc(17.5 * var(--p));
+  top:calc(1014 * var(--p));
+  width:calc(1034.5 * var(--p));
+  height:calc(123 * var(--p));
+  padding:0;
+  border:calc(2 * var(--p)) solid #ff2d55;
+  border-radius:calc(22 * var(--p));
+  background:#faeff1;
+  color:#ff2d55;
+  cursor:pointer;
+  font-size:calc(38 * var(--p));
+  font-weight:700;
+  line-height:1;
+}
+.home-manage__handle { color:#000c03; }
+/* Sits on the baseline, which centres the drawn icon on the word's capitals. */
+.home-manage__role-link { display:inline-block; width:calc(22 * var(--p)); height:calc(23 * var(--p)); max-width:none; margin-left:calc(8 * var(--p)); vertical-align:baseline; fill:none; stroke:#a2aaa6; stroke-width:2; }
+.home-manage__body {
+  position:absolute;
+  left:calc(489.6 * var(--p));
+  top:calc(612.4 * var(--p));
+  width:calc(1050 * var(--p));
+  margin:0;
+  color:#000;
+  font-size:calc(22.5 * var(--p));
+  font-weight:400;
+  line-height:calc(48.2 * var(--p));
+}
+
+/*
+ * The Review tab: a folding card per request. The design's cards are set at
+ * the bonus card's width, which makes everything in them about 91% of the
+ * design's size.
+ */
+.home-review {
+  position:absolute;
+  left:calc(470 * var(--p));
+  top:calc(540 * var(--p));
+  display:flex;
+  flex-direction:column;
+  gap:calc(27.3 * var(--p));
+  width:calc(1040 * var(--p));
+  padding-bottom:calc(64 * var(--p));
+}
+/* Rounder open than folded, as the design draws the two. */
+.home-review__card { border-radius:calc(16.4 * var(--p)); background:#dffafc; color:#61aefe; overflow:hidden; transition:border-radius .45s ease; }
+.home-review__card.is-open { border-radius:calc(36.4 * var(--p)); }
+.home-review__heading { margin:0; font:inherit; letter-spacing:inherit; }
+/* The 8 of padding underneath lifts the title to the design's place in the bar. */
+.home-review__toggle {
+  display:flex;
+  align-items:center;
+  gap:calc(24 * var(--p));
+  width:100%;
+  height:calc(88 * var(--p));
+  padding:0 calc(27.3 * var(--p)) calc(8 * var(--p)) calc(28.2 * var(--p));
+  border:0;
+  background:none;
+  color:#61aefe;
+  cursor:pointer;
+  font-size:calc(24.3 * var(--p));
+  font-weight:600;
+  line-height:1;
+  text-align:left;
+}
+.home-review__title { flex:1 1 auto; min-width:0; }
+.home-review__chevron {
+  flex:none;
+  width:calc(21.9 * var(--p));
+  height:calc(13.7 * var(--p));
+  margin-top:calc(8 * var(--p));
+  fill:none;
+  stroke:currentColor;
+  stroke-width:3.5;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  transition:transform .45s cubic-bezier(.22, 1, .36, 1);
+}
+.home-review__card.is-open .home-review__chevron { transform:rotate(180deg); }
+/* Slides open to its own height. The space under it is a margin, so it folds away too. */
+.home-review__body { display:grid; grid-template-rows:0fr; transition:grid-template-rows .5s cubic-bezier(.22, 1, .36, 1); }
+.home-review__card.is-open .home-review__body { grid-template-rows:1fr; }
+.home-review__inner { min-height:0; padding:0 calc(25.5 * var(--p)) 0 calc(28.2 * var(--p)); overflow:hidden; }
+/* Set narrower than the box so the lines break where the design breaks them. */
+.home-review__message {
+  height:calc(224 * var(--p));
+  margin:calc(5.8 * var(--p)) 0 0;
+  padding:calc(34.8 * var(--p)) calc(111.3 * var(--p)) 0 calc(20 * var(--p));
+  border-radius:calc(9.1 * var(--p));
+  background:#fafafa;
+  color:#022d10;
+  font-size:calc(24 * var(--p));
+  font-weight:400;
+  line-height:calc(31.9 * var(--p));
+}
+.home-review__actions { display:flex; align-items:flex-start; gap:calc(13.7 * var(--p)); margin:calc(41.9 * var(--p)) 0 calc(50 * var(--p)); }
+.home-review__accept,
+.home-review__reply {
+  flex:none;
+  width:calc(241.3 * var(--p));
+  height:calc(65.6 * var(--p));
+  padding:0;
+  border-radius:calc(9.1 * var(--p));
+  cursor:pointer;
+  font-size:calc(23.5 * var(--p));
+  font-weight:500;
+  line-height:1;
+  transition:background-color .25s ease;
+}
+.home-review__accept { border:0; background:#61aefe; color:#fafafa; }
+.home-review__accept:hover { background:#4fa3fb; }
+.home-review__reply { border:max(1px, calc(1 * var(--p))) solid #8ecbfd; background:transparent; color:#61aefe; }
+.home-review__reply:hover { background:rgb(97 174 254 / 8%); }
+/* Its baseline sits lower than the buttons' labels, as drawn. */
+.home-review__decline {
+  margin:calc(38.1 * var(--p)) 0 0 calc(7.3 * var(--p));
+  padding:0;
+  border:0;
+  background:none;
+  color:#61aefe;
+  cursor:pointer;
+  font-size:calc(18.7 * var(--p));
+  font-weight:500;
+  line-height:1;
+  text-decoration:underline;
+  text-decoration-thickness:calc(1.8 * var(--p));
+  text-underline-offset:calc(3.6 * var(--p));
+}
+
+/*
+ * The Performance tab: the homepage's chart card for one creator, set at the
+ * bonus card's width. Positions are from the card's top-left; the bars stand
+ * on the base line, 472.3 down.
+ */
+.home-perf { position:absolute; left:calc(470 * var(--p)); top:calc(540 * var(--p)); width:calc(1040 * var(--p)); height:calc(621.2 * var(--p)); border-radius:calc(25.5 * var(--p)); background:#001407; color:#fafafa; }
+.home-perf__chart { position:absolute; inset:0; }
+.home-perf__y {
+  position:absolute;
+  right:calc((1040 - 79.1) * var(--p));
+  top:calc((472.3 - var(--y) - 12) * var(--p));
+  font-size:calc(18.7 * var(--p));
+  line-height:calc(24 * var(--p));
+  white-space:nowrap;
+}
+.home-perf__y--zero { top:calc((472.3 - 4.7 - 12) * var(--p)); }
+.home-perf__axis { position:absolute; left:calc(88.1 * var(--p)); top:calc(137 * var(--p)); width:max(1px, calc(1 * var(--p))); height:calc(335.3 * var(--p)); background:rgb(250 250 250 / 52%); }
+.home-perf__base { position:absolute; left:calc(88.1 * var(--p)); top:calc(472.3 * var(--p)); width:calc(611.4 * var(--p)); height:max(1px, calc(1 * var(--p))); background:rgb(250 250 250 / 62%); }
+.home-perf__bar {
+  position:absolute;
+  left:calc(var(--x) * var(--p));
+  bottom:calc(148.9 * var(--p));
+  width:calc(66.4 * var(--p));
+  height:calc(var(--h) * var(--p));
+  border-radius:calc(2.6 * var(--p));
+  background:#d2fbc2;
+  box-shadow:inset 0 0 calc(5.3 * var(--p)) rgb(255 255 255 / 85%);
+  transform-origin:50% 100%;
+  transition:height .6s cubic-bezier(.22, 1, .36, 1);
+  animation:home-perf-rise .8s cubic-bezier(.22, 1, .36, 1) calc(var(--i) * 60ms) both;
+}
+@keyframes home-perf-rise {
+  from { transform:scaleY(0); }
+}
+/* Inset as the design draws it, closing in on bars too short to hold the full margins. */
+.home-perf__fill {
+  position:absolute;
+  left:calc(15.3 * var(--p));
+  right:calc(15.3 * var(--p));
+  top:min(calc(13.6 * var(--p)), calc(var(--h) * .2 * var(--p)));
+  bottom:min(calc(11.1 * var(--p)), calc(var(--h) * .16 * var(--p)));
+  border-radius:calc(2.6 * var(--p));
+  background:#41ed98;
+  box-shadow:
+    inset 0 calc(1.7 * var(--p)) calc(2.6 * var(--p)) rgb(255 255 255 / 40%),
+    inset calc(4.2 * var(--p)) 0 calc(4.2 * var(--p)) rgb(255 255 255 / 65%),
+    inset calc(-4.2 * var(--p)) 0 calc(4.2 * var(--p)) rgb(255 255 255 / 65%),
+    inset 0 calc(-2.1 * var(--p)) calc(7.1 * var(--p)) rgb(255 255 255 / 71%);
+}
+.home-perf__x { position:absolute; left:calc(var(--x) * var(--p)); top:calc((519.9 - .885 * 22.4) * var(--p)); font-size:calc(22.4 * var(--p)); line-height:1; white-space:nowrap; transform:translateX(-50%); }
+.home-perf__filters { position:absolute; left:calc(757.4 * var(--p)); top:calc(184.7 * var(--p)); display:flex; flex-direction:column; gap:calc(17 * var(--p)); width:calc(246 * var(--p)); }
+/* The homepage's pill, drawn full width with its chevron and label centred together. */
+.home-perf__pill { display:flex; align-items:center; justify-content:center; gap:calc(14.5 * var(--p)); width:100%; height:calc(51.9 * var(--p)); padding:0; border-radius:calc(8 * var(--p)); font-size:calc(26.8 * var(--p)); }
+.home-perf__pill svg { position:static; flex:none; width:calc(18.7 * var(--p)); height:calc(14 * var(--p)); margin:0; }
+.home-perf .home-filter-anchor { --pill:calc(51.9 * var(--p)); }
+.home-perf__total,
+.home-perf__word { position:absolute; left:calc(760 * var(--p)); margin:0; color:#fafafa; font-size:calc(54.5 * var(--p)); font-weight:400; line-height:1; white-space:nowrap; }
+/* Set a little lower than drawn, for more room under the menus. */
+.home-perf__total { top:calc((402.7 - .885 * 54.5) * var(--p)); }
+.home-perf__word { top:calc((473.3 - .885 * 54.5) * var(--p)); }
+
+/*
+ * The History tab: search and menus over a timeline, one card a moment with
+ * its day beside it. The design's width maps onto the bonus card's.
+ */
+.home-history { position:absolute; left:calc(470 * var(--p)); top:calc(540 * var(--p)); width:calc(1040 * var(--p)); padding-bottom:calc(32 * var(--p)); color:#001407; }
+.home-history__tools { display:flex; align-items:flex-start; justify-content:space-between; }
+.home-history__search { position:relative; display:block; width:calc(344 * var(--p)); height:calc(53.6 * var(--p)); border:max(1px, calc(1 * var(--p))) solid #cde6db; border-radius:calc(26.8 * var(--p)); }
+.home-history__search svg { position:absolute; left:calc(17 * var(--p)); top:50%; width:calc(26 * var(--p)); height:calc(26 * var(--p)); margin-top:calc(-13 * var(--p)); fill:none; stroke:#cfd2d1; stroke-width:1.4; stroke-linecap:round; pointer-events:none; }
+.home-history__search input {
+  display:block;
+  width:100%;
+  height:100%;
+  padding:calc(2.6 * var(--p)) calc(20 * var(--p)) 0 calc(52 * var(--p));
+  border:0;
+  border-radius:inherit;
+  outline:none;
+  background:none;
+  color:#00250d;
+  font:500 calc(20 * var(--p)) / 1.25 'Satoshi', sans-serif;
+  -webkit-appearance:none;
+  appearance:none;
+}
+.home-history__search input::placeholder { color:#d4d6d5; opacity:1; }
+.home-history__search input::-webkit-search-cancel-button { display:none; }
+.home-history__search:focus-within { border-color:#41ed98; }
+.home-history__filters { display:flex; gap:calc(11.7 * var(--p)); }
+.home-history__filter {
+  display:flex;
+  align-items:center;
+  gap:calc(14 * var(--p));
+  height:calc(44.3 * var(--p));
+  padding:0 calc(18.7 * var(--p)) 0 calc(16.3 * var(--p));
+  border:max(1px, calc(1 * var(--p))) solid #dfe2e1;
+  border-radius:calc(3.5 * var(--p));
+  background:#fafafa;
+  color:#a2afa8;
+  cursor:pointer;
+  font-size:calc(22 * var(--p));
+  font-weight:500;
+  line-height:1;
+  white-space:nowrap;
+  transition:border-color .25s ease, color .25s ease;
+}
+.home-history__filter:hover { border-color:#c9cecc; }
+.home-history__filter.is-current { border-color:#41ed98; color:#001407; }
+.home-history__filter svg { flex:none; width:calc(17.5 * var(--p)); height:calc(13 * var(--p)); fill:none; stroke:currentColor; stroke-width:3.2; stroke-linecap:round; stroke-linejoin:round; }
+.home-history__list { display:flex; flex-direction:column; gap:calc(60.6 * var(--p)); margin:calc(56 * var(--p)) 0 0; padding:0; list-style:none; }
+.home-history__event { position:relative; padding-left:calc(150.4 * var(--p)); }
+.home-history__date { position:absolute; left:calc(28 * var(--p)); top:calc((60 - .885 * 19.5) * var(--p)); display:flex; flex-direction:column; gap:calc(6.7 * var(--p)); font-size:calc(19.5 * var(--p)); font-weight:500; line-height:1; white-space:nowrap; }
+.home-history__card { position:relative; min-height:calc(143.4 * var(--p)); padding:calc(42.4 * var(--p)) calc(28 * var(--p)) calc(40.9 * var(--p)) calc(23.3 * var(--p)); border-radius:calc(15 * var(--p)); background:#f5f6f6; }
+/* The line joining each moment to the one before it. */
+.home-history__event + .home-history__event .home-history__card::before { content:''; position:absolute; left:calc(293.8 * var(--p)); bottom:100%; width:calc(11.7 * var(--p)); height:calc(60.6 * var(--p)); background:#f5f6f6; }
+.home-history__label { margin:0; color:#16281d; font-size:calc(16.5 * var(--p)); font-weight:400; line-height:1; }
+.home-history__text { margin:calc(13.8 * var(--p)) 0 0; color:#001407; font-size:calc(23.8 * var(--p)); font-weight:600; line-height:1.25; }
+.home-history__link { padding:0; border:0; background:none; color:inherit; cursor:pointer; font:inherit; text-decoration:underline; text-decoration-thickness:calc(1.6 * var(--p)); text-underline-offset:calc(4 * var(--p)); }
+.home-history__empty { margin:calc(56 * var(--p)) 0 0 calc(150.4 * var(--p)); color:#9ea8a3; font-size:calc(20 * var(--p)); }
+
+/*
+ * The Posts tab: three to a row across the bonus card's width, each picture
+ * with its figures under it and where it went out.
+ */
+.home-posts {
+  position:absolute;
+  left:calc(470 * var(--p));
+  top:calc(540 * var(--p));
+  display:grid;
+  grid-template-columns:repeat(3, calc(278.6 * var(--p)));
+  column-gap:calc(102.1 * var(--p));
+  row-gap:calc(75 * var(--p));
+  width:calc(1040 * var(--p));
+  margin:0;
+  padding:0 0 calc(64 * var(--p));
+  color:#062514;
+  list-style:none;
+}
+.home-posts__thumb { position:relative; display:block; aspect-ratio:228 / 338; border-radius:calc(17 * var(--p)); background:#eef0ef; overflow:hidden; }
+.home-posts__thumb.is-art { background:#a2f0f8; }
+.home-posts__thumb img { display:block; width:100%; height:100%; max-width:none; object-fit:cover; }
+/* Frosted glass cut to the play triangle, as the design's background blur. */
+.home-posts__play { position:absolute; left:50%; top:50%; width:18%; aspect-ratio:123.41 / 139.02; transform:translate(-50%, -50%); }
+.home-posts__glass {
+  --triangle:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 123.41 139.02'%3E%3Cpath d='M0 8Q0 0 6.97 3.93L116.44 65.58Q123.41 69.51 116.44 73.44L6.97 135.09Q0 139.02 0 131.02Z'/%3E%3C/svg%3E");
+  position:absolute;
+  inset:0;
+  background:rgb(255 255 255 / 53%);
+  -webkit-backdrop-filter:blur(calc(6 * var(--p)));
+  backdrop-filter:blur(calc(6 * var(--p)));
+  -webkit-mask:var(--triangle) center / 100% 100% no-repeat;
+  mask:var(--triangle) center / 100% 100% no-repeat;
+}
+.home-posts__play svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; fill:none; stroke:rgb(255 255 255 / 90%); stroke-width:1.4; }
+.home-posts__stats { display:flex; justify-content:space-between; margin:calc(20.2 * var(--p)) 0 0; }
+.home-posts__stats > div { display:flex; flex-direction:column-reverse; align-items:center; }
+.home-posts__stats dd { margin:0; font-size:calc(18.7 * var(--p)); font-weight:700; line-height:1; }
+.home-posts__stats dt { margin-top:calc(6.3 * var(--p)); color:#b4b8b5; font-size:calc(15.3 * var(--p)); font-weight:400; line-height:1; }
+.home-posts__foot { display:flex; align-items:center; gap:calc(14.6 * var(--p)); margin-top:calc(36.9 * var(--p)); }
+.home-posts__where { display:flex; align-items:center; gap:calc(5 * var(--p)); margin-right:auto; color:#002212; font-size:calc(17.1 * var(--p)); font-weight:600; line-height:1; }
+.home-posts__where svg { flex:none; width:auto; height:calc(16 * var(--p)); }
+.home-posts__where.is-tiktok svg { height:calc(14 * var(--p)); }
+.home-posts__icon { display:block; flex:none; width:calc(23.2 * var(--p)); height:calc(23.2 * var(--p)); padding:0; border:0; background:none; color:#000; cursor:pointer; }
+.home-posts__icon--star { width:calc(20.8 * var(--p)); height:calc(20.8 * var(--p)); }
+.home-posts__icon svg { display:block; width:100%; height:100%; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transition:fill .2s ease; }
+.home-posts__icon--star[aria-pressed='true'] svg { fill:#41ed98; }
+
+.home-manage__terminate {
+  position:absolute;
+  left:calc(1768 * var(--p));
+  top:calc(495.3 * var(--p));
+  width:calc(191 * var(--p));
+  height:calc(63.6 * var(--p));
+  /* A button centres its label; this lifts it to the design's baseline. */
+  padding:0 0 calc(3.4 * var(--p));
+  border:max(1px, calc(1.3 * var(--p))) solid #ff2d55;
+  border-radius:calc(12 * var(--p));
+  background:#faeff1;
+  color:#ff2d55;
+  cursor:pointer;
+  font-size:calc(14.5 * var(--p));
+  font-weight:650;
+  line-height:1;
+  text-align:center;
+  white-space:nowrap;
+}
+
 @media (prefers-reduced-motion:reduce) {
   .home__toggle,
+  .home-board__view,
+  .home-board__avatar,
+  .home-manage__card,
+  .home-manage__tab,
+  .home-bonus__bubble,
+  .home-bonus__pointer,
+  .home-bonus__fill,
+  .home-bonus__thumb,
+  .home-extras__app,
+  .home-extras__time,
+  .home-review__card,
+  .home-review__chevron,
+  .home-review__body,
+  .home-perf__bar,
+  .home-menu__item span,
+  .home-menu__item span::before,
+  .home-history__filter,
+  .home-posts__icon svg,
   .home-live__filter .home-live__sort,
   .home-channel__art,
   .home-channel__frame,
@@ -988,22 +1853,490 @@
   .home-stat__word,
   .home-stat__filters { transition:none; }
   .home-bar__value,
+  .home-extras__book,
+  .home-perf__bar,
+  .home__toggle img,
+  .home-menu__close,
   .home-legend__row,
   .home__list-actions { animation:none; }
 }
 
+/*
+ * Money Raised: Money Made. One screen. The figures are pure black in the design,
+ * the labels round the split a soft grey that turns dark green on hover.
+ */
+/*
+ * Three stops: Money Made at the top; Progress, reached with the split still
+ * showing above it; then the tasks, with the foot of the Progress card still
+ * showing. Where the tasks start follows the card's height (--progress-h), and
+ * More Tasks adds its rows (--tasks-more) to the page's length.
+ */
+.home__stage--money { min-height:calc((1103 + var(--progress-h, 842)) * var(--p) + var(--screen) * 2 + var(--tasks-more, 0) * 132 * var(--p)); }
+.home__dock-tab--money-made { right:calc(108.5 * var(--p)); padding-inline:calc(14.4 * var(--p)); font-size:calc(19.8 * var(--p)); font-weight:700; }
+.home__dock-tab--progress { right:calc(145.5 * var(--p)); padding-inline:calc(14.4 * var(--p)); font-size:calc(19.7 * var(--p)); font-weight:700; }
+/* The sections menu holds two rows here, so it's shorter and rises less far. */
+.home--money .home-filter--dock { --h:556; }
+.home--money .home-filter-anchor--dock { --y:-389; }
+.home-money { position:absolute; left:0; top:0; width:100%; height:var(--screen); color:#000; }
+.home-money__frame { position:absolute; inset:0; }
+/* The cents sit a hair apart from the dollars, as the design spaces them. */
+.home-money__raised small { margin-left:calc(3.3 * var(--p)); font-size:calc(22.5 * var(--p)); }
+.home-money__day { left:auto; right:calc(588.2 * var(--p)); color:#a5adaa; }
+.home-money__card {
+  position:absolute;
+  left:calc(615.1 * var(--p));
+  top:calc(301.1 * var(--p));
+  width:calc(779.8 * var(--p));
+  height:calc(497.1 * var(--p));
+  transform-origin:50% 100%;
+}
+.home-money__tilt { --shine:0; --shine-x:50%; position:relative; width:100%; height:100%; will-change:transform; }
+.home-money__tilt img { display:block; width:100%; height:100%; user-select:none; -webkit-user-drag:none; }
+/* Light on the card only: a glint that crosses it as it lands, and a soft gleam that follows the pointer. */
+.home-money__shine {
+  --glint:-30%;
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:
+    linear-gradient(105deg, transparent calc(var(--glint) - 12%), rgb(255 255 255 / 26%) var(--glint), transparent calc(var(--glint) + 12%)),
+    radial-gradient(circle at var(--shine-x) 25%, rgb(255 255 255 / calc(var(--shine) * 18%)), transparent 58%);
+  mix-blend-mode:screen;
+  -webkit-mask:url('/assets/founder-home/money-card.webp') 0 0 / 100% 100% no-repeat;
+  mask:url('/assets/founder-home/money-card.webp') 0 0 / 100% 100% no-repeat;
+}
+.home-money__cut small { margin-left:calc(3.5 * var(--p)); font-size:calc(53.5 * var(--p)); }
+/* Its baseline sits 8 above the amount's, as the design sets it. */
+.home-money__cut-label { position:relative; top:calc(-8 * var(--p)); margin-left:calc(10 * var(--p)); font-size:calc(23.5 * var(--p)); letter-spacing:-.01em; }
+.home-money__withdraw {
+  position:absolute;
+  right:calc(586 * var(--p));
+  top:calc((913 - .881 * 26.6) * var(--p));
+  display:flex;
+  align-items:flex-start;
+  gap:calc(9 * var(--p));
+  color:#000;
+  font-size:calc(26.6 * var(--p));
+  font-weight:400;
+  line-height:1;
+  text-decoration:none;
+  transition:color .25s ease;
+}
+.home-money__withdraw svg { flex:none; width:calc(22 * var(--p)); height:calc(18 * var(--p)); margin-top:calc(5.9 * var(--p)); fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transition:transform .35s cubic-bezier(.34, 1.56, .64, 1); }
+/* Dots two wide, a little over four apart, six under the baseline. */
+.home .home-money__withdraw::after {
+  content:'';
+  position:absolute;
+  left:0;
+  right:calc(-.5 * var(--p));
+  top:calc(.881 * 26.6 * var(--p) + 6 * var(--p));
+  height:calc(2 * var(--p));
+  background:linear-gradient(90deg, currentColor 50%, transparent 0) 0 0 / calc(4.2 * var(--p)) 100% repeat-x;
+}
+.home-money__withdraw:hover,
+.home-money__withdraw:focus-visible { color:#1fb873; }
+.home-money__withdraw:hover svg,
+.home-money__withdraw:focus-visible svg { transform:translateX(calc(5 * var(--p))); }
+.home-money__who,
+.home-money__pct { color:#a5adaa; transition:color .3s ease; }
+.home-money__face { position:absolute; display:block; border-radius:50%; object-fit:cover; }
+.home-money__face--founder { left:calc(600.5 * var(--p)); top:calc(1074.6 * var(--p)); width:calc(53 * var(--p)); height:calc(53 * var(--p)); }
+.home-money__faces { position:absolute; left:calc(1038 * var(--p)); top:calc(1081.7 * var(--p)); width:calc(55.5 * var(--p)); height:calc(34 * var(--p)); }
+.home-money__faces .home-money__face { left:calc(var(--i) * 10.75 * var(--p)); top:0; width:calc(34 * var(--p)); height:calc(34 * var(--p)); }
+/* The middle face sits on top of the two either side. */
+.home-money__faces .home-money__face:nth-child(1) { z-index:1; }
+.home-money__faces .home-money__face:nth-child(2) { z-index:3; }
+.home-money__faces .home-money__face:nth-child(3) { z-index:2; }
+.home-money__face--proovd { left:calc(1290.8 * var(--p)); top:calc(1081.8 * var(--p)); width:calc(33.8 * var(--p)); height:calc(33.8 * var(--p)); overflow:visible; }
+.home-money__p { fill:#41ed98; stroke:#d2fbc2; stroke-width:.8; stroke-linejoin:round; }
+.home-money__p-stitch { fill:none; stroke:#d2fbc2; stroke-width:.7; stroke-dasharray:.5 .8; stroke-linecap:round; }
+/* The design's widths, not the percents': the labels above start where their parts do. */
+.home-money__bar { position:absolute; left:calc(589 * var(--p)); top:calc(1148.75 * var(--p)); width:calc(827 * var(--p)); height:calc(10.5 * var(--p)); border-radius:calc(5.25 * var(--p)); overflow:hidden; }
+.home-money__seg { position:absolute; top:0; bottom:0; transform-origin:0 50%; transition:opacity .3s ease; }
+.home-money__seg--founder { left:0; width:calc(431.5 * var(--p)); background:#41ed98; }
+.home-money__seg--creators { left:calc(431.5 * var(--p)); width:calc(264 * var(--p)); background:#003e19; }
+.home-money__seg--proovd { left:calc(695.5 * var(--p)); width:calc(131.5 * var(--p)); background:#d4fbc3; }
+/* Pointing at a share, or its part of the bar, brings that share forward and lets the others fall back. */
+.home-money__split:has(.home-money__share:hover, .home-money__seg:hover) .home-money__seg { opacity:.28; }
+.home-money__split:has(.home-money__share--founder:hover, .home-money__seg--founder:hover) .home-money__seg--founder,
+.home-money__split:has(.home-money__share--creators:hover, .home-money__seg--creators:hover) .home-money__seg--creators,
+.home-money__split:has(.home-money__share--proovd:hover, .home-money__seg--proovd:hover) .home-money__seg--proovd { opacity:1; }
+.home-money__split:has(.home-money__seg--founder:hover) .home-money__share--founder :is(.home-money__who, .home-money__pct),
+.home-money__split:has(.home-money__seg--creators:hover) .home-money__share--creators :is(.home-money__who, .home-money__pct),
+.home-money__split:has(.home-money__seg--proovd:hover) .home-money__share--proovd :is(.home-money__who, .home-money__pct),
+.home-money__share:hover :is(.home-money__who, .home-money__pct) { color:#012d10; }
+@media (prefers-reduced-motion: reduce) {
+  .home-money__withdraw,
+  .home-money__withdraw svg,
+  .home-money__who,
+  .home-money__pct,
+  .home-money__seg { transition:none; }
+}
+
+/*
+ * Progress: the blue card. Positions inside it are from its own top-left. The
+ * bars run on to the card's right edge, which cuts the last one, as drawn.
+ */
+.home-money--progress,
+.home-money--progress .home-money__frame { pointer-events:none; }
+.home-money--progress { top:calc(980 * var(--p)); }
+.home-progress {
+  --card-h:842;
+  position:absolute;
+  left:calc(382.5 * var(--p));
+  top:calc(295.5 * var(--p));
+  width:calc(1232.5 * var(--p));
+  height:calc(var(--card-h) * var(--p));
+  border-radius:calc(44 * var(--p));
+  background:#53afff;
+  color:#defafc;
+  overflow:hidden;
+  pointer-events:auto;
+  transform-origin:50% 0;
+}
+/* Past the goal the row has done its job: the card ends under the figures. */
+.home-progress--over { --card-h:696; }
+.home-progress__panel {
+  position:absolute;
+  left:calc(58 * var(--p));
+  top:calc(45 * var(--p));
+  width:calc(1102 * var(--p));
+  height:calc(306 * var(--p));
+  border-radius:calc(44 * var(--p));
+  background:#fafafa;
+  color:#53afff;
+}
+.home-progress--under .home-progress__panel { height:calc(290 * var(--p)); }
+.home-progress__avg,
+.home-progress__amount { left:auto; }
+.home-progress__avg { right:calc(77 * var(--p)); }
+.home-progress__amount { right:calc(76 * var(--p)); }
+.home-progress__bars { position:absolute; left:calc(7.25 * var(--p)); top:calc(671.9 * var(--p)); width:0; height:calc(130 * var(--p)); }
+.home-progress__bar {
+  position:absolute;
+  left:calc(var(--i) * 20.06 * var(--p));
+  top:0;
+  width:calc(12 * var(--p));
+  height:100%;
+  border-radius:calc(6 * var(--p));
+  background:#2b82ce;
+  transform-origin:50% 100%;
+}
+.home-progress__bar.is-lit { background:#defafc; }
+.home-progress--over .home-progress__bar { transform:scaleY(0); }
+
+/*
+ * Tasks: what to do next. Rows are 132 apart; positions come from the design
+ * with the page resting on this screen.
+ */
+.home-money--tasks,
+.home-money--tasks .home-money__frame { pointer-events:none; }
+.home-money--tasks { top:calc((1103 + var(--progress-h, 842)) * var(--p)); height:calc(var(--screen) + var(--tasks-more, 0) * 132 * var(--p)); color:#001407; }
+.home-money--tasks .home-money__frame > * { pointer-events:auto; }
+.home-tasks__heading {
+  position:absolute;
+  left:calc(338.5 * var(--p));
+  top:calc(318.6 * var(--p));
+  width:calc(1400 * var(--p));
+  margin:0;
+  /* Set here, not inherited: the site's own heading colour would win otherwise. */
+  color:#001407;
+  font-size:calc(62 * var(--p));
+  font-weight:700;
+  line-height:calc(83 * var(--p));
+}
+.home-tasks__word { display:inline-block; }
+.home-tasks__sub { color:#a5adaa; }
+.home-tasks__list { position:absolute; left:0; top:calc(619 * var(--p)); width:100%; }
+.home-tasks__rows { margin:0; padding:0; list-style:none; }
+.home-tasks__row { position:relative; height:calc(132 * var(--p)); }
+.home-tasks__extra { overflow:hidden; }
+.home-tasks__check {
+  position:absolute;
+  left:calc(334.5 * var(--p));
+  top:calc(24 * var(--p));
+  width:calc(55 * var(--p));
+  height:calc(55 * var(--p));
+  padding:0;
+  border:0;
+  border-radius:50%;
+  background:none;
+  cursor:pointer;
+}
+/* The button itself is the reveal's to move; the hover swell is on what it holds. */
+.home-tasks__check svg { display:block; width:100%; height:100%; overflow:visible; transition:scale .3s cubic-bezier(.34, 1.56, .64, 1); }
+/* Eight dashes, one centred on each compass point and between. Done, they close up into a solid ring. */
+.home-tasks__ring {
+  fill:none;
+  stroke:#001407;
+  stroke-width:2.7;
+  stroke-dasharray:1 1;
+  stroke-dashoffset:.5;
+  transform-box:fill-box;
+  transform-origin:center;
+  transition:stroke-dasharray .45s cubic-bezier(.65, 0, .35, 1), stroke .3s ease;
+}
+.home-tasks__fill { fill:#41ed98; transform:scale(0); transform-box:fill-box; transform-origin:center; transition:transform .4s cubic-bezier(.34, 1.56, .64, 1) .1s; }
+.home-tasks__tick { fill:none; stroke:#012d10; stroke-width:3.4; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1; stroke-dashoffset:1; transition:stroke-dashoffset .3s cubic-bezier(.65, 0, .35, 1) .28s; }
+.home-tasks__row:not(.is-done) .home-tasks__check:hover svg { scale:1.08; }
+.home-tasks__row:not(.is-done) .home-tasks__check:hover .home-tasks__ring { animation:home-ring-spin 4s linear infinite; }
+@keyframes home-ring-spin { to { rotate:360deg; } }
+.is-done .home-tasks__ring { stroke:#41ed98; stroke-dasharray:16 0; }
+.is-done .home-tasks__fill { transform:scale(1); }
+.is-done .home-tasks__tick { stroke-dashoffset:0; }
+.home-tasks__label {
+  position:absolute;
+  left:calc(423.5 * var(--p));
+  top:calc((66 - .881 * 36.8) * var(--p));
+  font-size:calc(36.8 * var(--p));
+  font-weight:500;
+  line-height:1;
+  white-space:nowrap;
+  transition:color .35s ease;
+}
+/* A done task is struck through, the line drawn across left to right. */
+.home-tasks__label::after {
+  content:'';
+  position:absolute;
+  left:0;
+  right:0;
+  top:56%;
+  height:calc(2.4 * var(--p));
+  background:currentColor;
+  transform:scaleX(0);
+  transform-origin:0 50%;
+  transition:transform .45s cubic-bezier(.65, 0, .35, 1);
+}
+.is-done .home-tasks__label { color:#a5adaa; }
+.is-done .home-tasks__label::after { transform:scaleX(1); }
+.home-tasks__go {
+  position:absolute;
+  right:calc(338 * var(--p));
+  top:calc((58 - .881 * 28.3) * var(--p));
+  color:#001407;
+  font-size:calc(28.3 * var(--p));
+  font-weight:400;
+  line-height:1;
+  text-decoration:none;
+  white-space:nowrap;
+  transition:color .25s ease;
+}
+/* Dots two wide, a little over four apart, seven under the baseline, as under Withdraw. */
+.home-tasks__dots {
+  position:absolute;
+  left:0;
+  right:0;
+  top:calc((.881 * 28.3 + 7) * var(--p));
+  height:calc(2 * var(--p));
+  background:linear-gradient(90deg, currentColor 50%, transparent 0) 0 0 / calc(4.2 * var(--p)) 100% repeat-x;
+  transform-origin:0 50%;
+}
+.home-tasks__go:hover,
+.home-tasks__go:focus-visible { color:#1fb873; }
+.home-tasks__more {
+  position:relative;
+  display:inline-flex;
+  align-items:flex-start;
+  gap:calc(10 * var(--p));
+  margin:calc(17 * var(--p)) 0 0 calc(338 * var(--p));
+  padding:0;
+  border:0;
+  background:none;
+  color:#1a88e5;
+  cursor:pointer;
+  font-size:calc(28.4 * var(--p));
+  font-weight:500;
+  line-height:1;
+  transition:color .25s ease;
+}
+.home-tasks__arrow { flex:none; display:block; width:calc(19.5 * var(--p)); height:calc(24.5 * var(--p)); margin-top:calc(1 * var(--p)); }
+.home-tasks__more svg { display:block; width:100%; height:100%; fill:none; stroke:currentColor; stroke-width:2.1; stroke-linecap:round; stroke-linejoin:round; transition:rotate .45s cubic-bezier(.34, 1.56, .64, 1); }
+.home-tasks__more:hover,
+.home-tasks__more:focus-visible { color:#2b82ce; }
+.home-tasks__more.is-open svg { rotate:180deg; }
+@media (prefers-reduced-motion: reduce) {
+  .home-tasks__check svg,
+  .home-tasks__ring,
+  .home-tasks__fill,
+  .home-tasks__tick,
+  .home-tasks__label,
+  .home-tasks__label::after,
+  .home-tasks__go,
+  .home-tasks__more,
+  .home-tasks__more svg { transition:none; }
+  .home-tasks__row:not(.is-done) .home-tasks__check:hover .home-tasks__ring { animation:none; }
+}
+
+/*
+ * Money raised over time: a whole screen of its own after the tasks. The chart
+ * card's parts are placed from its top-left; the quick links beside it from
+ * the screen's.
+ */
+.home-money--raised { top:calc((1103 + var(--progress-h, 842)) * var(--p) + var(--screen) + var(--tasks-more, 0) * 132 * var(--p)); }
+.home-raised { position:absolute; left:calc(43 * var(--p)); top:calc(230 * var(--p)); width:calc(1474.5 * var(--p)); height:calc(863.5 * var(--p)); color:#fafafa; }
+.home-raised__card { position:absolute; inset:0; border-radius:calc(30.7 * var(--p)); background:#001407; }
+.home-raised__plot { position:absolute; inset:0; display:block; width:100%; height:100%; overflow:visible; }
+.home-raised__axis { stroke:#fafafa; stroke-width:1.3; }
+/*
+ * The area: green, with a pale edge just inside its outline that melts into
+ * the green, and a whiter rim on the very edge. Each is the outline stroked
+ * twice as wide as it shows, clipped to the inside.
+ */
+.home-raised__fill { fill:#47ed99; }
+.home-raised__glow,
+.home-raised__band,
+.home-raised__crest,
+.home-raised__crest-glow,
+.home-raised__edge { fill:none; stroke-linejoin:round; stroke-linecap:round; }
+/* Eight inside down the sides and along the bottom, thirteen along the top, each fading a few more into the green. */
+.home-raised__band { stroke:#e9ffe1; stroke-width:16; }
+.home-raised__glow { stroke:#e9ffe1; stroke-width:26; }
+.home-raised__crest { stroke:#e9ffe1; stroke-width:26; }
+.home-raised__crest-glow { stroke:#e9ffe1; stroke-width:38; }
+.home-raised__edge { stroke:#f9fff7; stroke-width:6; }
+.home-raised__catch { fill:transparent; cursor:crosshair; }
+/* The hovered point: a dark dot ringed in white on the pale edge, and a guide dropping to the axis. */
+.home-raised__marker { opacity:0; pointer-events:none; transition:opacity .2s ease; }
+.home-raised__marker.is-shown { opacity:1; }
+.home-raised__guide { stroke:#001407; stroke-width:2; stroke-dasharray:6 7; stroke-linecap:round; opacity:.55; }
+.home-raised__point { fill:#001407; stroke:#fafafa; stroke-width:3.5; }
+/* What had been raised by then, just above the point; it turns inward at either end of the chart. */
+.home-raised__tip {
+  position:absolute;
+  left:calc(var(--tx) * var(--p));
+  top:calc((var(--ty) - 22) * var(--p));
+  display:flex;
+  flex-direction:column;
+  gap:calc(3 * var(--p));
+  padding:calc(12 * var(--p)) calc(16 * var(--p)) calc(13 * var(--p));
+  border-radius:calc(14 * var(--p));
+  background:#fafafa;
+  box-shadow:0 calc(10 * var(--p)) calc(28 * var(--p)) rgb(0 0 0 / 28%);
+  color:#001407;
+  opacity:0;
+  pointer-events:none;
+  white-space:nowrap;
+  translate:-50% -100%;
+  scale:.85;
+  transform-origin:50% 100%;
+  transition:left .22s cubic-bezier(.22, 1, .36, 1), top .22s cubic-bezier(.22, 1, .36, 1), opacity .2s ease, scale .3s cubic-bezier(.34, 1.56, .64, 1);
+}
+.home-raised__tip--start { translate:calc(-1 * 24 * var(--p)) -100%; transform-origin:0 100%; }
+.home-raised__tip--end { translate:calc(-100% + 24 * var(--p)) -100%; transform-origin:100% 100%; }
+.home-raised__tip.is-shown { opacity:1; scale:1; }
+.home-raised__tip strong { font-size:calc(30 * var(--p)); font-weight:600; line-height:1; }
+.home-raised__tip span { color:#68756e; font-size:calc(16 * var(--p)); font-weight:500; line-height:1.2; }
+.home-raised__tick-label { left:auto; right:calc(1382.5 * var(--p)); color:#edf9f0; }
+.home-raised__tick-label.is-zero { right:calc(1396.5 * var(--p)); }
+.home-raised__date { color:#c9d6cd; }
+.home-raised__stat { position:absolute; inset:0; pointer-events:none; }
+.home-raised__stat > * { pointer-events:auto; }
+.home .home-raised__pill { position:absolute; left:calc(1006 * var(--p)); top:calc(310.5 * var(--p)); height:calc(61 * var(--p)); padding-right:calc(20 * var(--p)); font-size:calc(29.7 * var(--p)); font-weight:500; }
+.home-raised__total,
+.home-raised__word { color:#fafafa; }
+.home-raised__links { position:absolute; left:calc(1555.5 * var(--p)); top:0; width:calc(402.5 * var(--p)); }
+.home-raised__intro { position:absolute; left:calc(1 * var(--p)); top:calc(256.2 * var(--p)); width:calc(402 * var(--p)); margin:0; color:#04130c; font-size:calc(22.3 * var(--p)); font-weight:500; line-height:calc(30.5 * var(--p)); }
+.home-raised__link {
+  position:absolute;
+  left:0;
+  width:calc(402.5 * var(--p));
+  height:calc(198.5 * var(--p));
+  padding:0;
+  border:0;
+  border-radius:calc(14 * var(--p));
+  overflow:hidden;
+  cursor:pointer;
+  text-align:left;
+}
+.home-raised__link--channel { top:calc(411.5 * var(--p)); background:#fee7a6; color:#f29233; }
+.home-raised__link--creator { top:calc(647.5 * var(--p)); background:#d3fcc3; color:#68936b; }
+.home-raised__link--post { top:calc(882.5 * var(--p)); background:#dffafc; color:#5caef4; }
+.home-raised__link-title { position:absolute; left:calc(17.5 * var(--p)); top:calc(8.95 * var(--p)); font-size:calc(31.3 * var(--p)); font-weight:600; line-height:calc(42 * var(--p)); white-space:nowrap; }
+.home-raised__link-title span,
+.home-raised__chip span { display:block; }
+.home-raised__chip {
+  position:absolute;
+  left:calc(213 * var(--p));
+  top:calc(75 * var(--p));
+  right:calc(17.5 * var(--p));
+  bottom:0;
+  padding:calc(9.9 * var(--p)) 0 0 calc(32.2 * var(--p));
+  border-radius:calc(12 * var(--p)) calc(12 * var(--p)) 0 0;
+  background:#fff3de;
+  font-size:calc(38 * var(--p));
+  font-weight:600;
+  line-height:calc(52 * var(--p));
+}
+.home-raised__photo { position:absolute; left:calc(239.5 * var(--p)); width:calc(150.7 * var(--p)); border-radius:calc(16 * var(--p)); overflow:hidden; transform:rotate(var(--tilt)); transform-origin:0 0; }
+.home-raised__photo img { position:absolute; display:block; max-width:none; height:auto; }
+.home-raised__photo--creator { top:calc(81.5 * var(--p)); height:calc(166.7 * var(--p)); }
+.home-raised__photo--creator img { left:calc(-16 * var(--p)); top:0; width:calc(166.7 * var(--p)); }
+.home-raised__photo--post { top:calc(83.5 * var(--p)); height:calc(249 * var(--p)); }
+.home-raised__photo--post img { left:calc(.55 * var(--p)); top:calc(-19.8 * var(--p)); width:calc(150.2 * var(--p)); }
+@media (prefers-reduced-motion: reduce) {
+  .home-raised__marker,
+  .home-raised__tip { transition:none; }
+}
+
+/*
+ * Backers Feedback: Sentiment Overview. Three columns 619.6 apart, each a grid
+ * of 25 shapes (seven a row) over its share and what it means; then a pale band
+ * of three insights with their bars. Every grid is the same rule, given its
+ * shape's size, spacing and colours.
+ */
+/* Seven screens: the backers table first, then the Sentiment Overview, then the rest in founder-feedback.css. */
+.home__stage--feedback { min-height:calc(var(--screen) * 7 - var(--pulled-up, 0) * var(--u) * 2.5); }
+/* The dock names the screen in view from the design's spot, growing leftward for a longer name. */
+.home__dock-tab--data { right:calc(135.5 * var(--p)); padding-inline:calc(13 * var(--p)); font-size:calc(20.2 * var(--p)); font-weight:700; }
+/* Its sections menu holds seven rows, so it's taller and rises further than Reach's. */
+.home--feedback .home-filter--dock { --h:1364; }
+.home--feedback .home-filter-anchor--dock { --y:-1197; }
+.home-feedback { position:absolute; left:0; top:calc(var(--screen-i, 0) * var(--screen) - var(--pulled-up, 0) * var(--u) * 2.5); width:100%; height:var(--screen); color:#012d10; }
+.home-feedback__col,
+.home-feedback__insight { position:absolute; left:calc((110 + 619.6 * var(--col)) * var(--p)); top:0; width:calc(520 * var(--p)); }
+.home-feedback__col { height:calc(862 * var(--p)); }
+.home-feedback__insight { height:0; }
+.home-feedback__inner { position:absolute; left:0; top:0; width:100%; }
+.home-feedback__grid { position:absolute; left:calc(var(--gx) * var(--p)); top:calc(var(--gy) * var(--p)); }
+.home-feedback__shape {
+  position:absolute;
+  left:calc(var(--x) * var(--pitch-x) * var(--p));
+  top:calc(var(--y) * var(--pitch-y) * var(--p));
+  width:calc(var(--sw) * var(--p));
+  height:calc(var(--sh) * var(--p));
+  background:var(--off);
+}
+.home-feedback__shape.is-filled { background:var(--on); }
+.home-feedback__col--circle { --gx:-.5; --gy:295.5; --pitch-x:75.8; --pitch-y:71; --sw:58; --sh:58; --off:#ebf0f1; --on:#0088ff; }
+.home-feedback__col--circle .home-feedback__shape { border-radius:50%; }
+.home-feedback__col--heart { --gx:-1; --gy:297; --pitch-x:66.1; --pitch-y:62; --sw:58; --sh:51; --off:transparent; --on:transparent; }
+.home-feedback__shape svg { display:block; width:100%; height:100%; overflow:visible; }
+.home-feedback__col--heart .home-feedback__shape path { fill:#e0f9ec; }
+.home-feedback__col--heart .home-feedback__shape.is-filled path { fill:#41ed98; }
+.home-feedback__col--square { --gx:-1; --gy:296.5; --pitch-x:56; --pitch-y:52.5; --sw:43.5; --sh:43.5; --off:#f3e4f8; --on:#c855f5; }
+.home-feedback__col--square .home-feedback__shape { border-radius:calc(2 * var(--p)); }
+.home-feedback__percent { letter-spacing:-.015em; }
+.home-feedback__pct { color:#001407; }
+.home-feedback__count { margin-left:calc(19.5 * var(--p)); font-size:calc(var(--cs) * var(--p)); font-weight:400; }
+.home-feedback__desc { position:absolute; left:0; top:calc(726.7 * var(--p)); width:calc(500 * var(--p)); margin:0; font-size:calc(25.5 * var(--p)); font-weight:400; line-height:calc(36 * var(--p)); }
+/* Edge to edge of the window, even when the screen is drawn smaller and moved in. */
+.home-feedback__band { --inset:calc(-1000 * var(--u) * 2.5 * (1 - var(--fb-scale, 1))); position:absolute; left:var(--inset); right:calc(-1 * var(--inset)); top:calc(862 * var(--p)); height:calc(271 * var(--p)); background:#f8f8f8; }
+.home-feedback__label { color:#ff8d28; }
+.home-feedback__answer { position:absolute; left:0; top:calc((var(--answer) - 41.5) * var(--p)); width:calc(520 * var(--p)); margin:0; font-size:calc(38.3 * var(--p)); font-weight:500; line-height:calc(53.5 * var(--p)); }
+.home-feedback__bar { position:absolute; left:calc(-.5 * var(--p)); top:calc(1083.5 * var(--p)); width:calc(188 * var(--p)); height:calc(12 * var(--p)); border-radius:calc(6 * var(--p)); background:#f9f9f9; overflow:hidden; }
+.home-feedback__fill { display:block; width:calc(var(--share) * 1%); height:100%; border-radius:inherit; background:#fcb371; transform-origin:0 50%; }
+
 /* Phones and small tablets: same parts, stacked */
 @media (max-width:900px) {
-  .home { --p:.5px; --u:.2px; display:block; scroll-snap-type:none; }
+  .home { --p:.5px; --u:.2px; display:block; }
   .home__stage { width:100%; min-height:100%; padding:16px 16px 72px; overflow:visible; }
-  .home__snap { display:none; }
   .home__pins { position:static; height:auto; }
   .home__first { position:static; height:auto; }
-  .home__list { overscroll-behavior-y:auto; }
   /* Each card scales to the phone's width from its own design width. */
   .home-quick { position:static; display:flex; flex-direction:column; gap:12px; width:auto; height:auto; margin-top:24px; }
   .home-quick__card { --p:calc((100vw - 32px) / var(--cw)); position:relative; left:auto; top:auto; flex:none; }
   .home-live { --p:.62px; --u:.248px; position:relative; left:auto; top:auto; width:auto; height:auto; margin-top:32px; }
+  .home-live__bar { position:static; display:block; }
   .home-live__head,
   .home-live__filters { position:static; }
   .home-live__filters { flex-wrap:wrap; gap:8px; margin-top:20px; }
@@ -1013,6 +2346,57 @@
   .home-live__grid,
   .home-live__grid.is-one-row { display:flex; flex-direction:column; gap:24px; height:auto; margin-top:24px; }
   .home-live__card { --p:calc((100vw - 32px) / 376); position:relative; left:auto; top:auto; flex:none; }
+  /* The podium card and the table each scale to the phone's width from their design widths. */
+  .home-board { position:relative; left:auto; top:auto; width:auto; height:auto; margin-top:32px; }
+  .home-board__card { --p:calc((100vw - 32px) / 896.5); position:relative; left:auto; top:auto; }
+  .home-board__list { --p:calc((100vw - 32px) / 972); position:relative; left:auto; top:auto; margin-top:24px; }
+  /* Creator Management reflows into one column at a readable size. */
+  .home-manage { --p:.62px; position:relative; left:auto; top:auto; display:flex; flex-direction:column; align-items:flex-start; gap:12px; width:auto; height:auto; margin-top:40px; }
+  .home-manage > .home-copy,
+  .home-manage__track > .home-copy,
+  .home-manage__right,
+  .home-manage__body,
+  .home-manage__search,
+  .home-manage__list,
+  .home-manage__avatar,
+  .home-manage__platform,
+  .home-manage__terminate { position:relative; left:auto; right:auto; top:auto; }
+  .home-manage__title { font-size:22px; }
+  .home-manage__search,
+  .home-manage__list,
+  .home-manage__card { width:100%; }
+  .home-manage__search { height:44px; }
+  .home-manage__list { height:auto; max-height:360px; padding:2px; }
+  .home-manage__avatar { margin-top:16px; }
+  .home-manage__profile { display:contents; }
+  .home-manage__tabs { position:static; inset:auto; display:flex; gap:20px; max-width:100%; overflow-x:auto; scrollbar-width:none; transform:none; }
+  .home-manage__profile > .home-copy { position:relative; left:auto; top:auto; }
+  .home-manage__tab { position:relative; left:auto; top:auto; flex:none; padding-bottom:8px; }
+  .home-manage__tab-line { top:auto; bottom:0; }
+  .home-manage__body { width:auto; }
+  .home-review { position:relative; left:auto; top:auto; width:100%; padding-bottom:0; }
+  .home-review__toggle { height:auto; min-height:calc(88 * var(--p)); padding-top:12px; padding-bottom:12px; }
+  .home-review__chevron { margin-top:0; }
+  .home-review__message { height:auto; min-height:calc(224 * var(--p)); padding-right:calc(20 * var(--p)); padding-bottom:calc(20 * var(--p)); }
+  .home-review__actions { flex-wrap:wrap; }
+  /* The chart card keeps its layout, scaled to the phone's width. */
+  .home-perf { --p:calc((100vw - 32px) / 1040); position:relative; left:auto; top:auto; }
+  .home-history { position:relative; left:auto; top:auto; width:100%; padding-bottom:0; }
+  .home-history__tools { flex-wrap:wrap; gap:12px; }
+  .home-history__search { width:100%; }
+  .home-history__filters { margin-left:auto; }
+  .home-history__event { padding-left:0; }
+  .home-history__date { position:static; flex-direction:row; gap:4px; margin-bottom:8px; }
+  .home-history__event + .home-history__event .home-history__card::before { display:none; }
+  .home-history__empty { margin-left:0; }
+  .home-posts { position:relative; left:auto; top:auto; grid-template-columns:repeat(2, minmax(0, 1fr)); column-gap:16px; row-gap:28px; width:100%; padding:0; }
+  .home-manage__panel,
+  .home-manage__track { position:static; width:auto; height:auto; overflow:visible; }
+  .home-manage__rail { display:none; }
+  /* The bonus and booking block keeps its layout, scaled to the phone's width. */
+  .home-extras { --p:calc((100vw - 32px) / 1075); position:relative; left:auto; top:auto; margin-top:24px; }
+  .home-manage__money { transform-origin:0 50%; }
+  .home-manage__terminate { margin-top:8px; }
   .home__head { display:flex; align-items:center; gap:12px; }
   .home__toggle { position:static; width:40px; height:36px; margin-right:auto; }
   .home__shop { position:static; text-align:right; }
@@ -1038,7 +2422,8 @@
   .home-tab, .home-tab__off, .home-tab__slider { --p:.885px; }
   .home-tab, .home-tab__off { left:calc(var(--left) * .885px + 16px); }
   .home-tab__slider { left:16px; }
-  .home__add { --p:.885px; left:calc(1244.5 * .885px + 16px); }
+  .home__add { --p:.885px; left:calc(var(--add-left, 1244) * .885px + 16px); }
+  .home-filter-anchor--tab { --p:1px; }
   .home__panel { position:static; height:auto; padding:24px 16px; border-radius:0 18px 18px; }
   /* The labels above the bars need headroom here, where nothing sits above the chart. */
   .home-chart { --p:calc((100vw - 64px) / 940); --u:calc(var(--p) * .4); position:relative; left:0; top:0; width:100%; height:calc(540 * var(--p)); margin-top:calc(var(--n, 0) * 34 * var(--p)); }
@@ -1053,20 +2438,76 @@
   .home-stat__total,
   .home-stat__word { position:static; font-size:44px; line-height:54px; }
   .home-stat__filters { position:static; flex-wrap:wrap; gap:10px; margin-top:16px; }
-  .home-pill { height:46px; padding:0 14px 0 40px; font-size:19px; border-radius:4px; }
+  .home-pill { height:46px; padding:0 14px 0 40px; font-size:19px; border-radius:8px; }
   .home-pill svg { left:13px; width:18px; height:14px; margin-top:-6px; }
   .home-filter-anchor { --u:.3px; --pill:46px; }
   .home-filter-anchor--posts { --u:calc((100vw - 32px) / 812); --pill:48px; }
   .home-filter-anchor--dock { --u:.32px; --pill:60px; --y:-912; }
-  .home-filter-anchor--live-range { --u:.3px; --pill:calc(64.6 * var(--p)); }
+  .home--feedback .home-filter-anchor--dock { --y:-1236; }
+  .home-filter-anchor--live-range { --u:.3px; --pill:calc(52 * var(--p)); }
   .home-filter-anchor--live-platform,
-  .home-filter-anchor--live-creator { --u:.3px; --pill:calc(44 * var(--p)); }
+  .home-filter-anchor--live-creator { --u:.3px; --pill:calc(52 * var(--p)); }
   /* Keeps an open menu above the docked tab. */
   .home__panel:has(.home-filter-anchor) { position:relative; z-index:30; }
-  .home__dock { position:fixed; height:44px; }
+  /* Above the page's own positioned sections, so it can always be tapped; under the side menu's overlay. */
+  .home__dock { position:fixed; z-index:10; height:44px; }
   .home__dock-tab { right:60px; top:6px; height:60px; padding:8px 16px 0; font-size:15px; line-height:20px; background:#fafafa; }
   .home__help { left:auto; right:16px; top:8px; width:36px; height:60px; padding-top:6px; font-size:20px; line-height:24px; background:#fafafa; }
-  .home-menu { --p:.8px; position:fixed; left:8px; top:8px; border-width:1.3px; }
-  .home-menu__close { left:7px; top:7px; width:40px; height:36px; }
+  .home-menu { --p:.8px; position:fixed; left:8px; top:8px; --edge-width:1.3px; }
+  .home-menu__close { left:8.3px; top:8.3px; width:40px; height:36px; }
   .home-menu__overlay.is-settled { -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
+  /* Money Made keeps the design's layout, scaled so its column fills the phone's width. */
+  .home__stage--money { min-height:auto; }
+  .home-money { --p:calc((100vw - 32px) / 830); position:relative; height:calc(1000 * var(--p)); margin-top:24px; overflow:visible; }
+  /* The frame keeps the design's full width, so the parts set from its right edge land where they should. */
+  .home-money__frame { inset:auto; left:0; top:0; width:calc(2000 * var(--p)); height:calc(1239 * var(--p)); translate:calc(-588 * var(--p)) calc(-172 * var(--p)); }
+  /* Progress scales its card, the wider part, to the phone's width. */
+  .home-money--progress { --p:calc((100vw - 32px) / 1240); top:auto; height:calc(860 * var(--p)); margin-top:32px; }
+  .home-money--progress .home-money__frame { translate:calc(-379 * var(--p)) calc(-292 * var(--p)); }
+  /* The tasks reflow into a readable column: ring, task and link in a line, wrapping as they need. */
+  .home-money--tasks { position:relative; top:auto; height:auto; margin-top:40px; }
+  .home-money--tasks .home-money__frame { position:static; width:auto; height:auto; translate:none; }
+  .home-tasks__heading,
+  .home-tasks__sub,
+  .home-tasks__list,
+  .home-tasks__check,
+  .home-tasks__label,
+  .home-tasks__go { position:relative; left:auto; right:auto; top:auto; }
+  .home-tasks__heading { width:auto; font-size:26px; line-height:1.25; }
+  .home-tasks__sub { margin-top:10px; font-size:15px; line-height:1.4; white-space:normal; }
+  .home-tasks__list { margin-top:20px; }
+  .home-tasks__row { display:flex; align-items:center; gap:12px; height:auto; min-height:60px; padding:8px 0; }
+  .home-tasks__check { flex:none; width:32px; height:32px; }
+  .home-tasks__label { flex:1; font-size:16px; line-height:1.3; white-space:normal; }
+  .home-tasks__label::after { height:1.5px; }
+  .home-tasks__go { flex:none; font-size:14px; }
+  .home-tasks__dots { --p:.5px; top:calc(100% + 3px); }
+  .home-tasks__more { margin:14px 0 0; font-size:16px; }
+  .home-tasks__arrow { width:12px; height:16px; }
+  /* The chart scales to the phone's width; the quick links stack under it at a readable size. */
+  .home-money--raised { --p:calc((100vw - 32px) / 1474.5); position:relative; top:auto; height:auto; margin-top:40px; }
+  .home-money--raised .home-money__frame { position:static; width:auto; height:auto; translate:none; }
+  .home-raised { position:relative; left:auto; top:auto; }
+  .home-raised__links { position:static; display:flex; flex-direction:column; gap:12px; width:auto; margin-top:24px; }
+  .home-raised__intro { position:static; width:auto; font-size:15px; line-height:1.4; }
+  .home-raised__link { --p:calc((100vw - 32px) / 402.5); position:relative; top:auto; flex:none; }
+  /* Sentiment Overview stacks its columns, each at the phone's width, then its insights on a pale card. */
+  .home__stage--feedback { min-height:auto; }
+  .home-feedback { position:relative; top:auto; height:auto; margin-top:36px; }
+  .home-feedback__title { position:static; font-size:20px; }
+  .home-feedback__col,
+  .home-feedback__insight { --p:calc((100vw - 32px) / 520); position:relative; left:auto; width:auto; }
+  .home-feedback__col { height:calc(540 * var(--p)); margin-top:20px; }
+  .home-feedback__col .home-feedback__inner { translate:0 calc(-290 * var(--p)); }
+  .home-feedback__band { display:none; }
+  .home-feedback__insight { height:calc(250 * var(--p)); margin-top:12px; border-radius:14px; background:#f3f5f4; }
+  .home-feedback__insight .home-feedback__inner { translate:calc(20 * var(--p)) calc(-870 * var(--p)); }
+  .home-feedback__answer { width:calc(480 * var(--p)); }
+  /* The tooltip stays readable while the chart shrinks to the phone. */
+  .home-raised__tip { gap:2px; padding:6px 9px 7px; border-radius:8px; }
+  .home-raised__tip strong { font-size:15px; }
+  .home-raised__tip span { font-size:11px; }
+  /* The chart's pill scales with the chart, not at the phone's pill size. */
+  .home .home-raised__pill { height:calc(61 * var(--p)); padding:0 calc(20 * var(--p)) 0 calc(57 * var(--p)); border-radius:calc(10 * var(--p)); font-size:calc(29.7 * var(--p)); }
+  .home .home-raised__pill svg { left:calc(18 * var(--p)); width:calc(24 * var(--p)); height:calc(18 * var(--p)); margin-top:calc(-8 * var(--p)); }
 }
