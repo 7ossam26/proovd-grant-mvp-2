@@ -21,10 +21,15 @@ export function HomeHead({ campaignId, shopName, menuButton, menuOpen, onOpenMen
     </button>
     <div className="home__shop">
       <p className="home__shop-name">{own?.title ?? shopName}</p>
-      {!own && <a className="home__shop-link" href={`/campaign/${encodeURIComponent(campaignId)}`} target="_blank" rel="noreferrer" aria-label="Open your campaign page">
-        <span>https://proovd.co</span>
-        <OpenIcon />
-      </a>}
+      {own
+        ? own.link && <a className="home__shop-link" href={own.link.href} target="_blank" rel="noreferrer" aria-label={own.link.label}>
+            <span>{own.link.text}</span>
+            <OpenIcon />
+          </a>
+        : <a className="home__shop-link" href={`/campaign/${encodeURIComponent(campaignId)}`} target="_blank" rel="noreferrer" aria-label="Open your campaign page">
+            <span>https://proovd.co</span>
+            <OpenIcon />
+          </a>}
     </div>
     <img className="home__avatar" src={own?.avatar ?? '/assets/founder-home/shop-avatar.webp'} alt="" />
   </header>;

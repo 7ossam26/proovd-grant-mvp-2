@@ -55,4 +55,8 @@
 .support-reader__close:hover { background:#2ddd88; }
 .support-reader__close svg { width:24px; height:24px; }
 .support-reader button:focus-visible,.support-reader a:focus-visible { outline:2px solid #013f17; outline-offset:3px; }
+/* One page, on a narrow screen: it stays where the book landed, the cover swung away to its left, with the close button at its corner. */
+.support-reader[data-single] .support-reader__page--right { left:3.5%; border-left:0; }
+.support-reader[data-single] .support-reader__folio { display:none; }
+.support-reader[data-single] .support-reader__close { right:max(12px,calc(50% - var(--page-width) / 2)); }
 @media(prefers-reduced-motion:reduce) { .support-shelf,.support-shelf__perspective { transition:none; } .support-shelf__book[data-floating] .support-shelf__perspective,.support-reader__scrim { animation:none; } }

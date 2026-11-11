@@ -1,0 +1,389 @@
+/*
+ * A campaign's own page (CampaignManage.tsx), in the homepage's reference
+ * pixels (--p). The page runs down a wide column; the link, a call with the
+ * founder and ending the partnership are pinned in a narrow one on the right.
+ * Quiet grey-green cards like Management's, white fields on them, green for
+ * the way in. The founder dash's leaderboard and charts are drawn at the
+ * column's width.
+ */
+.ci-manage {
+  /* The page's own unit, for the founder dash's pieces to scale from. */
+  --u-page:var(--u);
+  display:grid;
+  grid-template-columns:minmax(0, 1fr) calc(400 * var(--p));
+  grid-template-rows:auto 1fr;
+  grid-template-areas:"head rail" "main rail";
+  column-gap:calc(120 * var(--p));
+  width:calc(1860 * var(--p));
+  color:#001407;
+}
+.ci-manage__head { grid-area:head; margin-bottom:calc(110 * var(--p)); }
+.ci-manage__main { grid-area:main; min-width:0; }
+.ci-manage__rail { grid-area:rail; position:sticky; top:calc(200 * var(--p)); align-self:start; }
+
+/* Every icon of the page's own (the founder dash's pieces draw theirs). */
+.ci-manage :is(.ci-manage__back, .ci-manage__field, .ci-manage__handed, .ci-manage__post-link, .ci-manage__zip-size, .ci-manage__script-copy, .ci-manage__script-get, .ci-manage__kit-icon, .ci-manage__kit-get, .ci-manage__more-go) > svg {
+  flex:none;
+  width:calc(30 * var(--p));
+  height:calc(30 * var(--p));
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+
+/* The head: back to Management, then whose campaign it is. */
+.ci-manage .ci-manage__back { display:inline-flex; align-items:center; gap:calc(12 * var(--p)); padding:calc(8 * var(--p)) 0; border:0; background:none; color:#4b5a51; font:500 calc(28 * var(--p)) / 1 'Satoshi', sans-serif; cursor:pointer; transition:color .2s ease; }
+.ci-manage .ci-manage__back:hover { color:#001407; }
+.ci-manage__id { display:flex; align-items:center; gap:calc(34 * var(--p)); margin-top:calc(34 * var(--p)); }
+.ci-manage__mark { flex:none; display:grid; place-items:center; width:calc(124 * var(--p)); height:calc(124 * var(--p)); margin:calc(9 * var(--p)); border-radius:50%; outline:calc(4 * var(--p)) solid #41ed98; outline-offset:calc(4 * var(--p)); background:#e4e9e6; overflow:hidden; }
+.ci-manage__mark > * { display:grid; place-items:center; width:100%; height:100%; object-fit:cover; }
+.ci-manage__mark.is-logo { background:#fff; }
+.ci-manage__mark.is-logo > img { width:66%; height:66%; object-fit:contain; }
+.ci-manage__mark .ci-pitch__initial { color:#013f17; font-size:calc(54 * var(--p)); font-weight:700; }
+.ci-manage .ci-manage__name { color:#001407; font-size:calc(76 * var(--p)); font-weight:700; line-height:1.02; letter-spacing:-.025em; overflow-wrap:anywhere; }
+/* The details centred on the name, on its line. */
+.ci-manage__title-row { display:flex; flex-wrap:wrap; align-items:center; gap:calc(6 * var(--p)) calc(30 * var(--p)); min-width:0; }
+.ci-manage .ci-manage__meta { display:flex; flex-wrap:wrap; align-items:center; gap:calc(4 * var(--p)) calc(30 * var(--p)); color:#4b5a51; font-size:calc(30 * var(--p)); font-weight:500; }
+/* Each its own: whether it's live in green, how far in in ink, and whose it is in grey beside the founder's picture. */
+.ci-manage__live { color:#77817e; font-weight:600; }
+.ci-manage__live--on { color:#14794a; }
+.ci-manage__day { color:#001407; }
+.ci-manage__whose { display:inline-flex; align-items:center; gap:calc(12 * var(--p)); color:#77817e; }
+.ci-manage__whose-face { flex:none; display:grid; place-items:center; width:calc(40 * var(--p)); height:calc(40 * var(--p)); border-radius:50%; overflow:hidden; background:#e4e9e6; }
+.ci-manage__whose-face > * { display:grid; place-items:center; width:100%; height:100%; object-fit:cover; }
+.ci-manage__whose-face .ci-pitch__initial { color:#013f17; font-size:calc(18 * var(--p)); font-weight:700; }
+
+/* Each part of the page: its name, a line on where things stand, then the part itself. */
+.ci-manage__section + .ci-manage__section { margin-top:calc(150 * var(--p)); }
+.ci-manage .ci-manage__title { color:#012d10; font-size:calc(48 * var(--p)); font-weight:500; line-height:1.1; letter-spacing:-.015em; }
+.ci-manage .ci-manage__line { margin-top:calc(14 * var(--p)); color:#4b5a51; font-size:calc(28 * var(--p)); font-weight:500; line-height:1.4; }
+.ci-manage__section > :nth-child(3) { margin-top:calc(46 * var(--p)); }
+
+/*
+ * Creator leaderboard: the dash's podium card, and beside it the places
+ * around the Creator's own (theirs on white), roomy, with everyone a press away.
+ */
+.ci-manage__board-body { display:flex; align-items:flex-start; gap:calc(40 * var(--p)); }
+.ci-manage__podium { flex:none; }
+.ci-manage .ci-manage__podium .home-board__card { --k:calc(var(--p) * .33); position:relative; left:auto; top:auto; }
+.ci-manage__ranks-wrap { flex:1; align-self:stretch; min-width:0; display:flex; flex-direction:column; padding:calc(16 * var(--p)); border-radius:calc(30 * var(--p)); background:#f6f7f6; }
+.ci-manage__ranks { flex:1; display:flex; flex-direction:column; gap:calc(6 * var(--p)); margin:0; padding:0; list-style:none; }
+.ci-manage__rank { flex:1; display:grid; grid-template-columns:calc(36 * var(--p)) calc(72 * var(--p)) minmax(0, 1fr) auto; align-items:center; gap:calc(22 * var(--p)); min-height:calc(96 * var(--p)); padding:0 calc(28 * var(--p)) 0 calc(16 * var(--p)); border-radius:calc(24 * var(--p)); }
+.ci-manage__ranks.is-all .ci-manage__rank { flex:none; }
+.ci-manage__rank.is-you { background:#fff; }
+.ci-manage__place { color:#77817e; font-size:calc(26 * var(--p)); font-weight:600; text-align:center; font-variant-numeric:tabular-nums; }
+.ci-manage__avatar { position:relative; display:block; width:calc(72 * var(--p)); height:calc(72 * var(--p)); border-radius:50%; overflow:hidden; background:#e4e9e6; }
+.ci-manage__avatar > img { display:block; width:100%; height:100%; max-width:none; object-fit:cover; }
+.ci-manage__avatar.is-art { background:#a2f0f8; }
+.ci-manage__person { display:flex; flex-direction:column; gap:calc(6 * var(--p)); min-width:0; }
+.ci-manage__handle { overflow:hidden; color:#001407; font-size:calc(28 * var(--p)); font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+.ci-manage__role { color:#77817e; font-size:calc(20 * var(--p)); font-weight:500; }
+.ci-manage__rank.is-you .ci-manage__role { color:#14794a; font-weight:700; }
+.ci-manage__sold { color:#001407; font-size:calc(40 * var(--p)); font-weight:700; letter-spacing:-.01em; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.ci-manage__sold span { color:#77817e; font-size:calc(20 * var(--p)); font-weight:500; letter-spacing:0; }
+.ci-manage__ranks-more { align-self:center; margin-top:calc(12 * var(--p)); padding:calc(12 * var(--p)) calc(26 * var(--p)); border:0; border-radius:999px; background:none; color:#14794a; font:600 calc(22 * var(--p)) / 1 'Satoshi', sans-serif; cursor:pointer; transition:background-color .2s ease; }
+.ci-manage__ranks-more:hover { background:#e3fbe9; }
+.ci-manage .ci-manage__early { flex:1; display:grid; place-items:center; padding:calc(40 * var(--p)); border-radius:calc(30 * var(--p)); background:#f6f7f6; color:#4b5a51; font-size:calc(28 * var(--p)); line-height:1.45; text-align:center; }
+
+/* The two charts are the dash's own, drawn in a unit scaled so each is the column's width. */
+@media (min-width:901px) {
+  .ci-manage__raised { --u:calc(var(--u-page) * 1340 / 1474.5); --p:calc(var(--u) * 2.5); position:relative; height:calc(863.5 * var(--p)); }
+  .ci-manage__raised .home-raised { left:0; top:0; }
+  .ci-manage__perf { --u:calc(var(--u-page) * 1340 / 1561.5); --p:calc(var(--u) * 2.5); position:relative; height:calc(779 * var(--p)); }
+  .ci-manage__perf .home__main { left:0; top:0; height:100%; }
+  .ci-manage__perf .home__panel { top:0; height:100%; }
+}
+/* The section has the chart's name already. */
+.ci-manage .home-perf-chart__title { display:none; }
+
+/*
+ * Your posts: handing one in, then each post as it looks, three to a row,
+ * with what the founder said about it under it.
+ */
+.ci-manage__posts { display:flex; flex-direction:column; padding:calc(40 * var(--p)); border-radius:calc(56 * var(--p)); background:#f6f7f6; }
+.ci-manage .ci-manage__handed { display:flex; align-items:center; gap:calc(10 * var(--p)); color:#14794a; font-size:calc(26 * var(--p)); font-weight:600; }
+.ci-manage .ci-manage__handed:not(:empty) { margin-top:calc(18 * var(--p)); }
+.ci-manage .ci-ccard__problem { padding-left:calc(10 * var(--p)); color:#c4153a; font-size:calc(26 * var(--p)); font-weight:500; }
+.ci-manage__post-list { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); align-items:start; gap:calc(28 * var(--p)); margin:calc(32 * var(--p)) 0 0; padding:0; list-style:none; }
+.ci-manage__post { display:flex; flex-direction:column; padding:calc(16 * var(--p)) calc(16 * var(--p)) calc(24 * var(--p)); border-radius:calc(36 * var(--p)); background:#fff; }
+/* The still: vertical as the platform shows it, the platform's mark on it and how it's doing across its foot. */
+.ci-manage__post-thumb { position:relative; aspect-ratio:2 / 3; border-radius:calc(24 * var(--p)); background:#eef0ef; overflow:hidden; }
+.ci-manage__post-thumb > a { position:absolute; inset:0; display:block; }
+.ci-manage__post-thumb img { display:block; width:100%; height:100%; max-width:none; object-fit:cover; object-position:50% 35%; }
+.ci-manage__post-badge { position:absolute; left:calc(16 * var(--p)); top:calc(16 * var(--p)); display:grid; place-items:center; width:calc(58 * var(--p)); height:calc(58 * var(--p)); border-radius:50%; background:#fff; pointer-events:none; }
+.ci-manage__post-badge > svg { width:calc(28 * var(--p)); height:calc(28 * var(--p)); }
+.ci-manage__post-figures { position:absolute; inset:auto 0 0; display:flex; gap:calc(30 * var(--p)); margin:0; padding:calc(80 * var(--p)) calc(22 * var(--p)) calc(20 * var(--p)); background:linear-gradient(rgb(0 20 7 / 0), rgb(0 20 7 / 64%)); color:#fff; pointer-events:none; }
+.ci-manage__post-figures > div { display:flex; flex-direction:column-reverse; }
+.ci-manage__post-figures dd { margin:0; font-size:calc(34 * var(--p)); font-weight:700; line-height:1; letter-spacing:-.01em; font-variant-numeric:tabular-nums; }
+.ci-manage__post-figures dt { margin-top:calc(6 * var(--p)); font-size:calc(18 * var(--p)); font-weight:500; opacity:.85; }
+.ci-manage__post-wait { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:calc(18 * var(--p)); padding:calc(30 * var(--p)); color:#77817e; font-size:calc(20 * var(--p)); font-weight:500; line-height:1.4; text-align:center; }
+.ci-manage__post-wait > svg { width:calc(64 * var(--p)); height:calc(64 * var(--p)); }
+.ci-manage__post-info { display:flex; flex-direction:column; gap:calc(6 * var(--p)); margin:calc(20 * var(--p)) calc(8 * var(--p)) 0; }
+.ci-manage .ci-manage__post-link { display:inline-flex; align-items:center; gap:calc(8 * var(--p)); width:max-content; max-width:100%; color:#001407; font-size:calc(26 * var(--p)); font-weight:700; text-decoration:none; }
+.ci-manage .ci-manage__post-link:hover { text-decoration:underline; text-underline-offset:.2em; }
+.ci-manage .ci-manage__post-link > svg { width:calc(22 * var(--p)); height:calc(22 * var(--p)); }
+.ci-manage__post-date { color:#77817e; font-size:calc(20 * var(--p)); font-weight:500; }
+.ci-manage__notes { display:flex; flex-direction:column; gap:calc(12 * var(--p)); margin:calc(18 * var(--p)) 0 0; padding:0; list-style:none; }
+.ci-manage__note { display:flex; align-items:flex-start; gap:calc(12 * var(--p)); }
+.ci-manage__note-face { flex:none; display:grid; place-items:center; width:calc(44 * var(--p)); height:calc(44 * var(--p)); border-radius:50%; overflow:hidden; background:#e4e9e6; }
+.ci-manage__note-face > * { display:grid; place-items:center; width:100%; height:100%; object-fit:cover; }
+.ci-manage__note-face .ci-pitch__initial { color:#013f17; font-size:calc(20 * var(--p)); font-weight:700; }
+/* The founder's word, in a bubble from their picture. */
+.ci-manage__note-body { flex:1; min-width:0; padding:calc(14 * var(--p)) calc(18 * var(--p)) calc(16 * var(--p)); border-radius:calc(6 * var(--p)) calc(22 * var(--p)) calc(22 * var(--p)); background:#f6f7f6; }
+.ci-manage .ci-manage__note-who { display:flex; align-items:baseline; gap:calc(10 * var(--p)); font-size:calc(19 * var(--p)); }
+.ci-manage__note-who strong { color:#001407; font-weight:700; }
+.ci-manage__note-who span { color:#77817e; font-weight:500; }
+.ci-manage .ci-manage__note-text { margin-top:calc(6 * var(--p)); color:#1d2b22; font-size:calc(22 * var(--p)); line-height:1.45; }
+.ci-manage .ci-manage__no-notes { margin:calc(16 * var(--p)) calc(8 * var(--p)) 0; color:#77817e; font-size:calc(20 * var(--p)); font-weight:500; }
+.ci-manage .ci-manage__none { margin-top:calc(26 * var(--p)); color:#4b5a51; font-size:calc(26 * var(--p)); }
+
+/* Campaign assets: the zip, big letters on pale mint with what's in it beside, then a card for each script. */
+.ci-manage__zip { display:grid; grid-template-columns:calc(560 * var(--p)) minmax(0, 1fr); align-items:center; gap:calc(72 * var(--p)); }
+.ci-manage__zip-art { position:relative; height:calc(340 * var(--p)); border-radius:calc(48 * var(--p)); background:#eef8f1; overflow:hidden; color:#b9f0cb; }
+.ci-manage__zip-size { position:absolute; right:calc(40 * var(--p)); top:calc(36 * var(--p)); display:flex; align-items:center; gap:calc(12 * var(--p)); font-size:calc(62 * var(--p)); font-weight:500; line-height:1; letter-spacing:-.01em; }
+.ci-manage .ci-manage__zip-size > svg { width:calc(54 * var(--p)); height:calc(54 * var(--p)); stroke-width:2.6; }
+.ci-manage__zip-word { position:absolute; left:calc(4 * var(--p)); bottom:calc(-46 * var(--p)); font-size:calc(250 * var(--p)); font-weight:500; line-height:1; letter-spacing:-.03em; }
+.ci-manage__zip-list { margin:0; padding-left:1.1em; color:#013f17; font-size:calc(31 * var(--p)); font-weight:500; line-height:1.65; }
+.ci-manage .ci-manage__zip-go { margin-top:calc(34 * var(--p)); padding:0; border:0; background:none; color:#41ed98; font:500 calc(42 * var(--p)) / 1.3 'Satoshi', sans-serif; text-align:left; text-decoration:underline; text-decoration-thickness:calc(3 * var(--p)); text-underline-offset:calc(10 * var(--p)); cursor:pointer; transition:color .2s ease; }
+.ci-manage .ci-manage__zip-go:hover { color:#1fb873; }
+.ci-manage .ci-manage__zip-go[aria-busy='true'] { cursor:progress; }
+/* The scripts' own heading, with the room under the zip above it. */
+.ci-manage .ci-manage__subtitle { margin-top:calc(150 * var(--p)); color:#012d10; font-size:calc(38 * var(--p)); font-weight:500; line-height:1.15; letter-spacing:-.01em; }
+.ci-manage__scripts { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:calc(40 * var(--p)); margin:calc(36 * var(--p)) 0 0; padding:0; list-style:none; }
+.ci-manage__scripts > li { display:flex; }
+.ci-manage__script { flex:1; display:flex; flex-direction:column; padding:calc(40 * var(--p)) calc(40 * var(--p)) calc(42 * var(--p)); border:calc(2 * var(--p)) solid #1b1f1d; border-radius:calc(36 * var(--p)); background:#fff; }
+.ci-manage .ci-manage__secs { color:#001407; font-size:calc(88 * var(--p)); font-weight:700; line-height:1; letter-spacing:-.03em; }
+.ci-manage .ci-manage__script-name { margin:calc(34 * var(--p)) 0 0; color:#001407; font-size:calc(32 * var(--p)); font-weight:500; line-height:1.2; }
+.ci-manage .ci-manage__script-blurb { flex:1; margin-top:calc(12 * var(--p)); color:#9aa39f; font-size:calc(23 * var(--p)); line-height:1.5; }
+.ci-manage__script-actions { display:grid; gap:calc(18 * var(--p)); margin-top:calc(36 * var(--p)); }
+.ci-manage__script-copy,
+.ci-manage__script-get { display:inline-flex; align-items:center; justify-content:center; gap:calc(14 * var(--p)); height:calc(80 * var(--p)); border-radius:calc(18 * var(--p)); font:500 calc(27 * var(--p)) / 1 'Satoshi', sans-serif; cursor:pointer; transition:background-color .2s ease, color .2s ease; }
+.ci-manage__script-copy { border:calc(2 * var(--p)) solid #1b1f1d; background:#fff; color:#001407; }
+.ci-manage__script-copy:hover,
+.ci-manage__script-copy.is-copied { background:#e3fbe9; }
+.ci-manage__script-get { border:0; background:#41ed98; color:#fafafa; }
+.ci-manage__script-get:hover { background:#2fdc87; }
+
+/*
+ * Hooks and the social media kit, side by side: each a card in its own pale
+ * tint (the hooks warm, the kit the zip's mint), a white tile for its picture,
+ * and a round white button with the arrow in the card's colour. The whole card
+ * presses it.
+ */
+.ci-manage__kits { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:calc(36 * var(--p)); margin-top:calc(120 * var(--p)); }
+.ci-manage__kit { position:relative; display:flex; align-items:center; gap:calc(26 * var(--p)); padding:calc(32 * var(--p)) calc(30 * var(--p)) calc(32 * var(--p)) calc(30 * var(--p)); border-radius:calc(44 * var(--p)); background:var(--kit-bg); color:var(--kit-ink); }
+.ci-manage__kit--social { --kit-bg:#eef8f1; --kit-ink:#14794a; --kit-title:#013f17; --kit-line:#4b5a51; --kit-hover:#41ed98; }
+.ci-manage__kit--hooks { --kit-bg:#fdf3df; --kit-ink:#d9731a; --kit-title:#5a2e00; --kit-line:#6e5a45; --kit-hover:#f29233; }
+.ci-manage__kit-icon { flex:none; display:grid; place-items:center; width:calc(112 * var(--p)); height:calc(112 * var(--p)); border-radius:calc(28 * var(--p)); background:#fff; }
+.ci-manage .ci-manage__kit-icon > svg { width:calc(58 * var(--p)); height:calc(58 * var(--p)); stroke-width:1.8; }
+.ci-manage .ci-manage__kit-icon > .ci-manage__hook { width:calc(62 * var(--p)); height:calc(62 * var(--p)); stroke-width:2.2; }
+.ci-manage__kit-words { flex:1; min-width:0; }
+.ci-manage .ci-manage__kit-words h3 { color:var(--kit-title); font-size:calc(40 * var(--p)); font-weight:500; line-height:1.15; }
+.ci-manage .ci-manage__kit-words p { margin-top:calc(8 * var(--p)); color:var(--kit-line); font-size:calc(23 * var(--p)); font-weight:500; line-height:1.45; }
+.ci-manage__kit-get { flex:none; display:grid; place-items:center; width:calc(92 * var(--p)); height:calc(92 * var(--p)); border:0; border-radius:50%; background:#fff; color:var(--kit-ink); cursor:pointer; transition:background-color .2s ease, color .2s ease; }
+.ci-manage__kit-get::after { content:''; position:absolute; inset:0; border-radius:calc(44 * var(--p)); }
+.ci-manage__kit:hover .ci-manage__kit-get { background:var(--kit-hover); color:#fff; }
+.ci-manage .ci-manage__kit-get > svg { width:calc(36 * var(--p)); height:calc(36 * var(--p)); stroke-width:2.4; }
+
+/* The way to everything else in Resources, closing the page: a quiet outlined bar, a question and what's there, and an arrow. */
+.ci-manage__more { display:flex; align-items:center; justify-content:space-between; gap:calc(30 * var(--p)); width:100%; min-height:calc(110 * var(--p)); margin-top:calc(120 * var(--p)); padding:calc(24 * var(--p)) calc(50 * var(--p)) calc(24 * var(--p)) calc(56 * var(--p)); border:calc(2 * var(--p)) solid #a6b0ab; border-radius:calc(28 * var(--p)); background:none; color:#001407; font:500 calc(30 * var(--p)) / 1.35 'Satoshi', sans-serif; text-align:left; cursor:pointer; transition:border-color .2s ease, background-color .2s ease; }
+.ci-manage__more:hover { border-color:#41ed98; background:#fff; }
+.ci-manage__more-words { display:flex; flex-wrap:wrap; gap:calc(4 * var(--p)) calc(18 * var(--p)); }
+.ci-manage__more-go { flex:none; display:grid; place-items:center; color:#001407; transition:transform .3s cubic-bezier(.22, 1, .36, 1); }
+.ci-manage__more:hover .ci-manage__more-go { transform:translateX(calc(6 * var(--p))); }
+.ci-manage .ci-manage__more-go > svg { width:calc(34 * var(--p)); height:calc(34 * var(--p)); stroke-width:1.8; }
+
+/*
+ * Pinned on the right, as drawn: the link in an outlined field (the field
+ * copies it), a 1-1 with the founder behind the blue button, and ending the
+ * partnership behind the red outline. No cards round them.
+ */
+.ci-manage .ci-manage__link-label { padding-left:calc(12 * var(--p)); color:#0f1d14; font-size:calc(21 * var(--p)); font-weight:500; }
+.ci-manage__field { display:flex; align-items:center; gap:calc(12 * var(--p)); width:100%; height:calc(68 * var(--p)); margin-top:calc(12 * var(--p)); padding:0 calc(20 * var(--p)) 0 calc(22 * var(--p)); border:calc(2 * var(--p)) solid #262b28; border-radius:calc(20 * var(--p)); background:none; color:#9fa8a3; font:500 calc(22 * var(--p)) / 1 'Satoshi', sans-serif; text-align:left; cursor:pointer; transition:border-color .2s ease, color .2s ease; }
+.ci-manage .ci-manage__field > svg { width:calc(24 * var(--p)); height:calc(24 * var(--p)); }
+.ci-manage__field:hover { color:#4b5a51; }
+.ci-manage__field.is-copied { border-color:#41ed98; color:#14794a; }
+.ci-manage__field-url { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ci-manage .ci-manage__rail-title { margin-top:calc(56 * var(--p)); color:#013f17; font-size:calc(28 * var(--p)); font-weight:500; line-height:1.2; letter-spacing:-.005em; }
+.ci-manage__meet-row { display:flex; align-items:center; gap:calc(22 * var(--p)); margin-top:calc(20 * var(--p)); }
+/* The calendar sticker beside the button. */
+.ci-manage__calendar { flex:none; display:block; width:calc(100 * var(--p)); height:calc(100 * var(--p)); object-fit:contain; }
+.ci-manage__schedule { flex:1; height:calc(76 * var(--p)); border:0; border-radius:calc(18 * var(--p)); background:#0a84ff; color:#fff; font:500 calc(26 * var(--p)) / 1 'Satoshi', sans-serif; cursor:pointer; transition:background-color .2s ease; }
+.ci-manage__schedule:hover,
+.ci-manage__schedule[aria-expanded='true'] { background:#0071e3; }
+.ci-manage__picker { margin-top:calc(18 * var(--p)); padding:calc(20 * var(--p)); border-radius:calc(26 * var(--p)); background:#f6f7f6; overflow:hidden; }
+.ci-manage .ci-manage__pick-label { margin:calc(18 * var(--p)) 0 calc(10 * var(--p)); color:#77817e; font-size:calc(19 * var(--p)); font-weight:500; }
+.ci-manage .ci-manage__pick-label:first-child { margin-top:0; }
+.ci-manage__apps { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:calc(8 * var(--p)); }
+.ci-manage__app { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:calc(8 * var(--p)); height:calc(96 * var(--p)); padding:0 calc(4 * var(--p)); border:0; border-radius:calc(16 * var(--p)); background:#fff; color:#001407; font:600 calc(17 * var(--p)) / 1 'Satoshi', sans-serif; white-space:nowrap; cursor:pointer; transition:background-color .2s ease; }
+.ci-manage__app-icon { display:grid; place-items:center; height:calc(34 * var(--p)); }
+.ci-manage__app-icon svg { display:block; width:auto; height:100%; }
+.ci-manage__app[aria-pressed='true'] { background:#eaf2ff; outline:calc(3 * var(--p)) solid #0a84ff; outline-offset:calc(-3 * var(--p)); }
+.ci-manage__times { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:calc(8 * var(--p)); }
+.ci-manage__time { height:calc(58 * var(--p)); border:0; border-radius:calc(14 * var(--p)); background:#fff; color:#001407; font:600 calc(20 * var(--p)) / 1 'Satoshi', sans-serif; cursor:pointer; transition:background-color .2s ease, color .2s ease; }
+.ci-manage__app:hover,
+.ci-manage__time:hover { background:#eaf2ff; }
+.ci-manage__time[aria-pressed='true'] { background:#0a84ff; color:#fff; }
+.ci-manage__book { width:100%; height:calc(70 * var(--p)); margin-top:calc(18 * var(--p)); border:0; border-radius:calc(18 * var(--p)); background:#0a84ff; color:#fff; font:600 calc(24 * var(--p)) / 1 'Satoshi', sans-serif; cursor:pointer; transition:background-color .2s ease; }
+.ci-manage__book:hover:not(:disabled) { background:#0071e3; }
+.ci-manage__book:disabled { background:#dfe5e1; color:#8f9a95; cursor:default; }
+/* Booked: it takes the button's place, what and when with a way to change it. */
+.ci-manage__booked { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; min-height:calc(76 * var(--p)); padding:calc(12 * var(--p)) calc(20 * var(--p)); border-radius:calc(18 * var(--p)); background:#eaf2ff; }
+.ci-manage .ci-manage__booked p { display:flex; flex-direction:column; gap:calc(4 * var(--p)); }
+.ci-manage__booked strong { color:#1f5fcc; font-size:calc(23 * var(--p)); font-weight:700; line-height:1.2; }
+.ci-manage__booked p span { color:#33507a; font-size:calc(19 * var(--p)); line-height:1.35; }
+.ci-manage__booked button { align-self:flex-start; margin-top:calc(6 * var(--p)); padding:0; border:0; background:none; color:#1f5fcc; font:600 calc(19 * var(--p)) / 1.2 'Satoshi', sans-serif; text-decoration:underline; text-underline-offset:.2em; cursor:pointer; }
+.ci-manage__end { width:100%; height:calc(76 * var(--p)); margin-top:calc(20 * var(--p)); border:calc(2 * var(--p)) solid #f4627a; border-radius:calc(20 * var(--p)); background:none; color:#f0365a; font:500 calc(26 * var(--p)) / 1 'Satoshi', sans-serif; cursor:pointer; transition:background-color .2s ease; }
+.ci-manage__end:hover { background:#fff0f2; }
+.ci-manage__confirm { margin-top:calc(20 * var(--p)); padding:calc(24 * var(--p)); border-radius:calc(26 * var(--p)); background:#f6f7f6; }
+.ci-manage .ci-manage__confirm-title { color:#001407; font-size:calc(25 * var(--p)); font-weight:700; line-height:1.3; }
+.ci-manage .ci-manage__confirm-line { margin-top:calc(8 * var(--p)); color:#4b5a51; font-size:calc(20 * var(--p)); line-height:1.45; }
+.ci-manage__confirm-actions { display:grid; grid-template-columns:1fr 1fr; gap:calc(10 * var(--p)); margin-top:calc(18 * var(--p)); }
+.ci-manage__keep,
+.ci-manage__terminate { height:calc(66 * var(--p)); border:0; border-radius:calc(16 * var(--p)); font:600 calc(21 * var(--p)) / 1 'Satoshi', sans-serif; cursor:pointer; transition:background-color .2s ease; }
+.ci-manage__keep { background:#fff; color:#001407; }
+.ci-manage__keep:hover { background:#eef1ef; }
+.ci-manage__terminate { background:#f0365a; color:#fff; }
+.ci-manage__terminate:hover { background:#d92a4c; }
+.ci-manage .ci-manage__report { display:inline-block; margin-top:calc(14 * var(--p)); color:#4b5a51; font-size:calc(20 * var(--p)); font-weight:500; text-decoration:underline; text-underline-offset:.2em; }
+.ci-manage .ci-manage__report:hover { color:#001407; }
+
+/*
+ * On a phone it's one column: the head, what was pinned, then the page; the
+ * dash's pieces at the column's width, which is the screen less the frame's
+ * 16px and the page's 18px each side.
+ */
+@media (max-width:900px) {
+  .ci-manage { display:flex; flex-direction:column; width:100%; }
+  .ci-manage :is(.ci-manage__back, .ci-manage__field, .ci-manage__handed, .ci-manage__post-link, .ci-manage__script-copy, .ci-manage__script-get) > svg { width:16px; height:16px; }
+  .ci-manage__head { margin-bottom:24px; }
+  .ci-manage .ci-manage__back { gap:6px; padding:4px 0; font-size:15px; }
+  .ci-manage__id { gap:16px; margin-top:14px; }
+  .ci-manage__mark { width:56px; height:56px; margin:4px; outline-width:2px; outline-offset:2px; }
+  .ci-manage__mark .ci-pitch__initial { font-size:24px; }
+  .ci-manage .ci-manage__name { font-size:30px; }
+  .ci-manage__title-row { gap:2px 12px; }
+  .ci-manage .ci-manage__meta { gap:2px 12px; font-size:14px; }
+  .ci-manage__whose { gap:6px; }
+  .ci-manage__whose-face { width:20px; height:20px; }
+  .ci-manage__whose-face .ci-pitch__initial { font-size:10px; }
+
+  .ci-manage__rail { position:static; align-self:stretch; }
+  .ci-manage .ci-manage__link-label { padding-left:6px; font-size:13px; }
+  .ci-manage__field { height:44px; gap:8px; margin-top:6px; padding:0 12px 0 14px; border-width:1.5px; border-radius:12px; font-size:14px; }
+  .ci-manage .ci-manage__field > svg { width:15px; height:15px; }
+  .ci-manage .ci-manage__rail-title { margin-top:24px; font-size:17px; }
+  .ci-manage__meet-row { gap:12px; margin-top:10px; }
+  .ci-manage__calendar { width:52px; height:52px; }
+  .ci-manage__schedule { height:46px; border-radius:12px; font-size:15px; }
+  .ci-manage__picker { margin-top:12px; padding:12px; border-radius:18px; }
+  .ci-manage .ci-manage__pick-label { margin:12px 0 8px; font-size:13px; }
+  .ci-manage .ci-manage__pick-label:first-child { margin-top:0; }
+  .ci-manage__apps,
+  .ci-manage__times { gap:6px; }
+  .ci-manage__app { height:64px; gap:6px; border-radius:12px; font-size:12px; }
+  .ci-manage__app-icon { height:22px; }
+  .ci-manage__time { height:40px; border-radius:10px; font-size:14px; }
+  .ci-manage__book { height:46px; margin-top:12px; border-radius:12px; font-size:15px; }
+  .ci-manage__booked { min-height:50px; padding:8px 12px; border-radius:14px; }
+  .ci-manage__booked strong { font-size:15px; }
+  .ci-manage__booked p span { font-size:13px; }
+  .ci-manage__booked button { margin-top:4px; font-size:13px; }
+  .ci-manage__end { height:46px; margin-top:10px; border-width:1.5px; border-radius:12px; font-size:15px; }
+  .ci-manage__confirm { margin-top:12px; padding:14px; border-radius:18px; }
+  .ci-manage .ci-manage__confirm-title { font-size:16px; }
+  .ci-manage .ci-manage__confirm-line { font-size:14px; }
+  .ci-manage__confirm-actions { gap:8px; margin-top:12px; }
+  .ci-manage__keep,
+  .ci-manage__terminate { height:42px; border-radius:12px; font-size:14px; }
+  .ci-manage .ci-manage__report { margin-top:10px; font-size:13px; }
+
+  .ci-manage__main { margin-top:44px; }
+  .ci-manage__section + .ci-manage__section { margin-top:52px; }
+  .ci-manage .ci-manage__title { font-size:22px; }
+  .ci-manage .ci-manage__line { margin-top:6px; font-size:15px; }
+  .ci-manage__section > :nth-child(3) { margin-top:18px; }
+
+  .ci-manage__board-body { flex-direction:column; gap:12px; }
+  .ci-manage .ci-manage__podium .home-board__card { --k:calc((100vw - 68px) / 2000); }
+  .ci-manage__board-body { align-items:stretch; }
+  .ci-manage__ranks-wrap { padding:6px; border-radius:18px; }
+  .ci-manage__ranks { gap:2px; }
+  .ci-manage__rank { grid-template-columns:20px 40px minmax(0, 1fr) auto; gap:10px; min-height:56px; padding:0 12px 0 6px; border-radius:12px; }
+  .ci-manage__place { font-size:13px; }
+  .ci-manage__avatar { width:40px; height:40px; }
+  .ci-manage__handle { font-size:15px; }
+  .ci-manage__role { font-size:11px; }
+  .ci-manage__sold { font-size:18px; }
+  .ci-manage__sold span { font-size:11px; }
+  .ci-manage__ranks-more { margin-top:4px; padding:8px 14px; font-size:13px; }
+  .ci-manage .ci-manage__early { padding:18px; border-radius:18px; font-size:15px; }
+
+  .ci-manage__raised { --p:calc((100vw - 68px) / 1474.5); --u:calc(var(--p) * .4); }
+  .ci-manage__perf .home__main { margin-top:0; }
+  /* Inside the chart's panel, 16px in from each side. */
+  .ci-manage .home-chart { --p:calc((100vw - 100px) / 940); --u:calc(var(--p) * .4); }
+
+  .ci-manage__posts { padding:12px; border-radius:24px; }
+  .ci-manage .ci-manage__handed { gap:6px; font-size:14px; }
+  .ci-manage .ci-manage__handed:not(:empty) { margin-top:10px; }
+  .ci-manage .ci-ccard__problem { font-size:13px; }
+  /* On a phone each post is a row: its still on the left, the rest beside it. */
+  .ci-manage__post-list { grid-template-columns:minmax(0, 1fr); gap:10px; margin-top:12px; }
+  .ci-manage__post { display:grid; grid-template-columns:104px minmax(0, 1fr); align-items:start; column-gap:12px; padding:10px; border-radius:18px; }
+  .ci-manage__post-thumb { grid-row:span 3; border-radius:12px; }
+  .ci-manage__post-badge { left:6px; top:6px; width:26px; height:26px; }
+  .ci-manage__post-badge > svg { width:14px; height:14px; }
+  .ci-manage__post-figures { gap:10px; padding:26px 8px 8px; }
+  .ci-manage__post-figures dd { font-size:13px; }
+  .ci-manage__post-figures dt { margin-top:2px; font-size:9px; }
+  .ci-manage__post-wait { gap:6px; padding:8px; font-size:10px; }
+  .ci-manage__post-wait > svg { width:26px; height:26px; }
+  .ci-manage__post-info { gap:2px; margin:2px 0 0; }
+  .ci-manage .ci-manage__post-link { gap:4px; font-size:15px; }
+  .ci-manage .ci-manage__post-link > svg { width:13px; height:13px; }
+  .ci-manage__post-date { font-size:12px; }
+  .ci-manage__notes { gap:6px; margin-top:8px; }
+  .ci-manage__note { gap:6px; }
+  .ci-manage__note-face { width:26px; height:26px; }
+  .ci-manage__note-face .ci-pitch__initial { font-size:12px; }
+  .ci-manage__note-body { padding:7px 10px 8px; border-radius:4px 12px 12px; }
+  .ci-manage .ci-manage__note-who { gap:6px; font-size:11px; }
+  .ci-manage .ci-manage__note-text { margin-top:2px; font-size:13px; }
+  .ci-manage .ci-manage__no-notes { margin:8px 0 0; font-size:12px; }
+  .ci-manage .ci-manage__none { margin-top:12px; font-size:14px; }
+
+  .ci-manage__zip { grid-template-columns:minmax(0, 1fr); gap:18px; }
+  .ci-manage__zip-art { height:150px; border-radius:22px; }
+  .ci-manage__zip-size { right:18px; top:16px; gap:6px; font-size:28px; }
+  .ci-manage .ci-manage__zip-size > svg { width:24px; height:24px; }
+  .ci-manage__zip-word { left:2px; bottom:-20px; font-size:118px; }
+  .ci-manage__zip-list { font-size:16px; }
+  .ci-manage .ci-manage__zip-go { margin-top:14px; font-size:19px; text-decoration-thickness:2px; text-underline-offset:5px; }
+  .ci-manage .ci-manage__subtitle { margin-top:44px; font-size:19px; }
+  .ci-manage__scripts { grid-template-columns:minmax(0, 1fr); gap:14px; margin-top:14px; }
+  .ci-manage__script { padding:20px; border-width:1.5px; border-radius:20px; }
+  .ci-manage .ci-manage__secs { font-size:40px; }
+  .ci-manage .ci-manage__script-name { margin:14px 0 0; font-size:18px; }
+  .ci-manage .ci-manage__script-blurb { margin-top:4px; font-size:14px; }
+  .ci-manage__script-actions { gap:8px; margin-top:16px; }
+  .ci-manage__script-copy,
+  .ci-manage__script-get { height:44px; gap:6px; border-radius:12px; font-size:14px; }
+  .ci-manage__script-copy { border-width:1.5px; }
+
+  .ci-manage__kits { grid-template-columns:minmax(0, 1fr); gap:10px; margin-top:44px; }
+  .ci-manage__kit { gap:14px; padding:14px 16px 14px 14px; border-radius:22px; }
+  .ci-manage__kit-icon { width:56px; height:56px; border-radius:16px; }
+  .ci-manage .ci-manage__kit-icon > svg { width:30px; height:30px; }
+  .ci-manage .ci-manage__kit-words h3 { font-size:19px; }
+  .ci-manage .ci-manage__kit-words p { margin-top:2px; font-size:13px; }
+  .ci-manage__kit-get { width:44px; height:44px; }
+  .ci-manage__kit-get::after { border-radius:22px; }
+  .ci-manage .ci-manage__kit-get > svg { width:20px; height:20px; }
+
+  .ci-manage__more { gap:12px; min-height:56px; margin-top:44px; padding:12px 16px 12px 18px; border-width:1.5px; border-radius:16px; font-size:15px; }
+  .ci-manage__more-words { gap:2px 8px; }
+  .ci-manage .ci-manage__more-go > svg { width:18px; height:18px; }
+}

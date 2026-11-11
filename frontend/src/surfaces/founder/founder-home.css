@@ -911,7 +911,6 @@
   cursor:pointer;
 }
 .home-menu__close svg { display:block; width:100%; height:100%; }
-.home-menu__close .home-menu__arrow { position:absolute; inset:0; transform-origin:63.1% 50.5%; }
 .home-menu__list { position:absolute; left:calc(52 * var(--p)); top:calc(174.6 * var(--p)); margin:0; padding:0; list-style:none; }
 .home-menu__list li { height:calc(104 * var(--p)); }
 .home-menu__item {
@@ -931,9 +930,16 @@
 /* Every section that opens a page takes the pointer; the ones not built yet keep the arrow. */
 .home-menu__item:not([aria-disabled='true']) { cursor:pointer; }
 .home-menu__item.is-current { color:#41ed98; font-weight:700; }
-.home-menu__item span { position:relative; display:block; isolation:isolate; transition:color .25s ease, transform .35s cubic-bezier(.22, 1, .36, 1); }
+/* A count beside a section: the same blue circle as the homepage's other counts. It pops in after its row. */
+.home-menu__item:has(.home-menu__count) { display:flex; align-items:center; gap:calc(16 * var(--p)); }
+.home-menu__count { display:grid; place-items:center; flex:none; min-width:calc(34 * var(--p)); height:calc(34 * var(--p)); padding:0 calc(9 * var(--p)); border-radius:999px; background:#0a84ff; color:#fafafa; font-size:calc(20 * var(--p)); font-weight:600; line-height:1; font-variant-numeric:tabular-nums; transition:translate .35s cubic-bezier(.22, 1, .36, 1); animation:home-count-in .5s cubic-bezier(.34, 1.56, .64, 1) .35s both; }
+/* It moves with its label under the pointer. */
+.home-menu__item:not(.is-current):hover .home-menu__count,
+.home-menu__item:not(.is-current):focus-visible .home-menu__count { translate:calc(7 * var(--p)) 0; }
+@keyframes home-count-in { from { opacity:0; transform:scale(.3); } }
+.home-menu__item [data-label] { position:relative; display:block; isolation:isolate; transition:color .25s ease, transform .35s cubic-bezier(.22, 1, .36, 1); }
 /* The soft halo behind a label: full on the current section, and a paler one that fades in under the pointer. */
-.home-menu__item span::before {
+.home-menu__item [data-label]::before {
   content:attr(data-label);
   position:absolute;
   inset:0;
@@ -943,11 +949,11 @@
   opacity:0;
   transition:opacity .25s ease;
 }
-.home-menu__item.is-current span::before { color:#eaffe2; -webkit-text-stroke-color:#eaffe2; opacity:1; }
-.home-menu__item:not(.is-current):hover span,
-.home-menu__item:not(.is-current):focus-visible span { color:#013f17; transform:translateX(calc(7 * var(--p))); }
-.home-menu__item:not(.is-current):hover span::before,
-.home-menu__item:not(.is-current):focus-visible span::before { opacity:1; }
+.home-menu__item.is-current [data-label]::before { color:#eaffe2; -webkit-text-stroke-color:#eaffe2; opacity:1; }
+.home-menu__item:not(.is-current):hover [data-label],
+.home-menu__item:not(.is-current):focus-visible [data-label] { color:#013f17; transform:translateX(calc(7 * var(--p))); }
+.home-menu__item:not(.is-current):hover [data-label]::before,
+.home-menu__item:not(.is-current):focus-visible [data-label]::before { opacity:1; }
 
 /* Quick Facts: the second screen. Positions are the design's reference pixels. */
 .home-quick { position:absolute; left:0; top:var(--screen); width:100%; height:var(--screen); }
@@ -1829,8 +1835,8 @@
   .home-review__chevron,
   .home-review__body,
   .home-perf__bar,
-  .home-menu__item span,
-  .home-menu__item span::before,
+  .home-menu__item [data-label],
+  .home-menu__item [data-label]::before,
   .home-history__filter,
   .home-posts__icon svg,
   .home-live__filter .home-live__sort,
@@ -2007,6 +2013,8 @@
   color:#53afff;
 }
 .home-progress--under .home-progress__panel { height:calc(290 * var(--p)); }
+/* Set smaller, by --fit, only when the headline would otherwise run past its panel; the baseline stays put. */
+.home-progress__title { top:calc((var(--b) - .881 * var(--s) * var(--fit, 1)) * var(--p)); font-size:calc(var(--s) * var(--fit, 1) * var(--p)); }
 .home-progress__avg,
 .home-progress__amount { left:auto; }
 .home-progress__avg { right:calc(77 * var(--p)); }

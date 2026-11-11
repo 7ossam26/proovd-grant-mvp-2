@@ -1,14 +1,23 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Dialog } from 'radix-ui';
 import { helpTopic } from './HelpDrawer.js';
 
 export interface SupportBook { page:string; file:string; cover?:string; title:string; color:string }
 export interface BookOrigin { x:number; y:number; height:number; spine:boolean }
+/** A book's own two pages, for one that isn't a founder help topic. */
+export interface BookPages { left:ReactNode; right:ReactNode }
 
 /** Reference choreography: lift/fly 560ms, open the cover 640ms;
  * close the cover 520ms, then turn and fly back to its shelf in 560ms. */
-export function SupportBookReader({book,origin,param,onClose,returnTarget,returnSpine=true}: {
+export function SupportBookReader({book,origin,param,onClose,returnTarget,returnSpine=true,face,pages,single=false,className}: {
   book:SupportBook; origin:BookOrigin; param:string; onClose:()=>void; returnTarget:()=>HTMLElement|null; returnSpine?:boolean;
+  /** Drawn in place of the cover image: a cover made on the page. */
+  face?:ReactNode;
+  /** The book's own pages, in place of its help topic and "Need a hand?". */
+  pages?:BookPages;
+  /** One page, for a narrow screen: the cover swings away and the page stays where the book landed, holding both pages' words. */
+  single?:boolean;
+  className?:string;
 }) {
   const [element,setElement] = useState<HTMLDivElement|null>(null);
   const close = useRef<()=>void>(() => {});
@@ -51,7 +60,7 @@ export function SupportBookReader({book,origin,param,onClose,returnTarget,return
       spread.style.transform = 'translateX(-50%)';
       await Promise.all([
         animate(leaf,[{transform:'rotateY(-180deg)'},{transform:'rotateY(0deg)'}],520,turn),
-        animate(spread,[{transform:'translateX(0%)'},{transform:'translateX(-50%)'}],520,turn),
+        single ? undefined : animate(spread,[{transform:'translateX(0%)'},{transform:'translateX(-50%)'}],520,turn),
         animate(shade,[{opacity:.16},{opacity:0}],520,turn),
       ]);
       if (disposed) return;
@@ -77,9 +86,9 @@ export function SupportBookReader({book,origin,param,onClose,returnTarget,return
       ]);
       if (disposed) return;
       box.style.visibility = 'hidden'; spread.style.visibility = 'visible';
-      spread.style.transform = 'translateX(0%)'; leaf.style.transform = 'rotateY(-180deg)';
+      spread.style.transform = single ? 'translateX(-50%)' : 'translateX(0%)'; leaf.style.transform = 'rotateY(-180deg)';
       await Promise.all([
-        animate(spread,[{transform:'translateX(-50%)'},{transform:'translateX(0%)'}],640,turn),
+        single ? undefined : animate(spread,[{transform:'translateX(-50%)'},{transform:'translateX(0%)'}],640,turn),
         animate(leaf,[{transform:'rotateY(0deg)'},{transform:'rotateY(-180deg)'}],640,turn),
         animate(shade,[{opacity:0},{opacity:.16}],640,turn),
       ]);
@@ -89,23 +98,27 @@ export function SupportBookReader({book,origin,param,onClose,returnTarget,return
     }
     void open();
     return () => {disposed=true;running.forEach(a=>a.cancel());close.current=()=>{};};
-  },[element,book,origin,onClose,returnTarget,returnSpine]);
+  },[element,book,origin,onClose,returnTarget,returnSpine,single]);
+  const art = face ?? <img src={book.cover ?? `/assets/support-books/${book.file}.webp`} alt="" />;
+  const title = <Dialog.Title>{book.title}</Dialog.Title>;
+  const leftWords = pages ? <div id="support-reader-description">{pages.left}</div> : <p id="support-reader-description">{topic.body}</p>;
+  const rightWords = pages ? pages.right : <><h3>Need a hand?</h3><p>Contact Proovd support for help with this step.</p><a href={`/support?reference=${encodeURIComponent(param)}`}>Contact Proovd support</a></>;
   return <Dialog.Root open onOpenChange={open => {if(!open)close.current();}}>
     <Dialog.Portal>
       <Dialog.Overlay className="support-reader__scrim" />
-      <Dialog.Content ref={setElement} className="support-reader" style={{'--book-color':book.color} as CSSProperties} aria-describedby="support-reader-description" onCloseAutoFocus={event=>{event.preventDefault();returnTarget()?.focus();}}>
+      <Dialog.Content ref={setElement} className={className ? `support-reader ${className}` : 'support-reader'} data-single={single || undefined} style={{'--book-color':book.color} as CSSProperties} aria-describedby="support-reader-description" onCloseAutoFocus={event=>{event.preventDefault();returnTarget()?.focus();}}>
         <button className="support-reader__close" type="button" aria-label="Close book" onClick={()=>close.current()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
         <div className="support-reader__flight" data-reader-flight>
           <div className="support-reader__case-position"><div className="support-reader__case" data-reader-case aria-hidden="true">
-            <div className="support-reader__case-front"><img src={book.cover ?? `/assets/support-books/${book.file}.webp`} alt="" /></div>
+            <div className="support-reader__case-front">{art}</div>
             <div className="support-reader__case-spine"><span>{book.title}</span></div>
           </div></div>
           <div className="support-reader__spread" data-reader-spread>
             <div className="support-reader__board" />
-            <section className="support-reader__page support-reader__page--right"><h3>Need a hand?</h3><p>Contact Proovd support for help with this step.</p><a href={`/support?reference=${encodeURIComponent(param)}`}>Contact Proovd support</a><span className="support-reader__folio">2</span></section>
+            <section className="support-reader__page support-reader__page--right">{single ? <>{title}{leftWords}{rightWords}</> : rightWords}<span className="support-reader__folio">{single ? 1 : 2}</span></section>
             <div className="support-reader__leaf" data-reader-leaf>
-              <div className="support-reader__side support-reader__side--front" aria-hidden="true"><img src={book.cover ?? `/assets/support-books/${book.file}.webp`} alt="" /><i data-reader-shade /></div>
-              <div className="support-reader__side support-reader__side--back"><section className="support-reader__page support-reader__page--left"><Dialog.Title>{book.title}</Dialog.Title><p id="support-reader-description">{topic.body}</p><span className="support-reader__folio">1</span></section></div>
+              <div className="support-reader__side support-reader__side--front" aria-hidden="true">{art}<i data-reader-shade /></div>
+              <div className="support-reader__side support-reader__side--back">{single ? <section className="support-reader__page support-reader__page--left" aria-hidden="true" /> : <section className="support-reader__page support-reader__page--left">{title}{leftWords}<span className="support-reader__folio">1</span></section>}</div>
             </div>
           </div>
         </div>

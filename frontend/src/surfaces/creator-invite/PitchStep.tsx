@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { InviteGate, InviteHeader, inviteGsap, useLeave } from './InviteChrome.js';
+import { homePath } from './creator-home-data.js';
 import { invitePath, useInvite, type Invite } from './invite.js';
 import { EFFORT_FILL, pitchesFor, progressAt, stagesOf, type Pitch, type PitchStage } from './pitches.js';
 import './pitch.css';
@@ -48,6 +49,12 @@ function PitchSequence({ invite, index }: { invite: Invite; index: number }) {
     moving.current = true;
     leave(root.current, invitePath('application', invite.token, index + 1));
   }, [index, invite.token, leave]);
+
+  const backToPitches = () => {
+    if (moving.current) return;
+    moving.current = true;
+    leave(root.current, homePath(invite.token, 'pitches'));
+  };
 
   /** On a beat (or back one): the current beat lifts away, then the next settles in. */
   const go = useCallback((step: 1 | -1) => {
@@ -107,12 +114,14 @@ function PitchSequence({ invite, index }: { invite: Invite; index: number }) {
     data-stage={stage}
     onClick={event => { if (!(event.target as HTMLElement).closest('a, button')) go(1); }}
     onKeyDown={event => {
+      // A button or link answers its own keys: Enter on the back button goes back.
+      if ((event.target as HTMLElement).closest('a, button')) return;
       if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowRight') { event.preventDefault(); go(1); }
       if (event.key === 'ArrowLeft') { event.preventDefault(); go(-1); }
     }}
     tabIndex={-1}
   >
-    <InviteHeader />
+    <InviteHeader back={{ label: 'Back to your pitches', onBack: backToPitches }} />
     <div className="ci-pitch__frame">
       <div className="ci-pitch__stage" ref={stageRef} key={stage} data-page-stage>
         <Beat stage={stage} pitch={pitch} index={index} count={pitches.length} />

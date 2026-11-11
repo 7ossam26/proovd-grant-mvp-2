@@ -113,7 +113,7 @@
 .ci-app__effort .ci-effort { width:21.6vw; height:max(10px, 1.1vw); }
 .ci-app__talk { margin-top:5.6vw; }
 .ci-app__meeting { display:flex; align-items:center; gap:1.5vw; margin-top:2vw; }
-.ci-app__calendar { flex:none; width:4.75vw; height:auto; }
+.ci-app__calendar { flex:none; display:block; width:4.75vw; height:auto; }
 .ci-app__schedule { display:grid; place-items:center; flex:1; height:max(48px, 4.3vw); border:0; border-radius:.7vw; background:#0a84ff; color:#fafafa; font:500 max(16px, 1.5vw)/1 'Satoshi',sans-serif; text-decoration:none; cursor:pointer; transition:background-color .2s ease; }
 .ci-app__schedule:hover { background:#0071e3; }
 .ci-app__aside { margin-top:1vw !important; color:#4b5a51 !important; font-size:max(13px, 1vw); line-height:1.4; }

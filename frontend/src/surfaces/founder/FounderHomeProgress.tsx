@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { Copy, liveGsap, type Timeline } from './FounderHomeScreens.js';
 import { PROGRESS_BARS, litBars, type MoneyProgress, type ProgressState } from './founder-home-data.js';
 import { useHomeKit } from './home-kit.js';
@@ -32,12 +32,36 @@ export function ProgressCard({ state }: { state: ProgressState }) {
   const progress = progressByState[state];
   const lit = litBars(progress.raised);
   const text = PANEL_TEXT[state];
+  const panel = useRef<HTMLDivElement>(null);
+
+  // A headline wider than its panel (a Creator's, about all their campaigns) is set just small enough to fit.
+  useLayoutEffect(() => {
+    const box = panel.current;
+    const title = box?.querySelector<HTMLElement>('.home-progress__title');
+    if (!box || !title) return;
+    let live = true;
+    const fit = () => {
+      if (!live) return;
+      title.style.removeProperty('--fit');
+      const range = document.createRange();
+      if (typeof range.getBoundingClientRect !== 'function') return;
+      range.selectNodeContents(title);
+      // Both measured on screen, so the card's own scale during its entrance cancels out.
+      const width = range.getBoundingClientRect().width;
+      const room = box.getBoundingClientRect().width * 0.92;
+      if (width > room) title.style.setProperty('--fit', String(room / width));
+    };
+    fit();
+    void document.fonts?.ready.then(fit);
+    return () => { live = false; };
+  }, [progress.title]);
+
   return <div
     className={`home-progress home-progress--${state}`}
     role="group"
     aria-label={`${progress.title} ${progress.note}. ${progressLabel} ${progress.raised}% of the goal, averaging $${progress.dailyIncome} a day.`}
   >
-    <div className="home-progress__panel">
+    <div className="home-progress__panel" ref={panel}>
       <Copy center base={text.titleBase} size={text.titleSize} weight={600} className="home-progress__title">{progress.title}</Copy>
       <Copy center base={text.noteBase} size={35} weight={600} className="home-progress__note">{progress.note}</Copy>
     </div>

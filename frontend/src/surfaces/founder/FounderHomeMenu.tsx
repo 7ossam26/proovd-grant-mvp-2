@@ -3,7 +3,6 @@ import { Dialog } from 'radix-ui';
 import { motionLive } from '../../components/anim.js';
 import { useHomeKit, type MenuPage } from './home-kit.js';
 
-const ICON = '/assets/founder-home/sidebar-toggle.svg';
 
 /** The homepage's pages the menu can open. */
 export type HomePage = 'reach' | 'money' | 'shop' | 'feedback' | 'payouts';
@@ -58,12 +57,12 @@ export function FounderHomeMenu({ open, onClosed, returnFocusTo, page = 'reach',
     const gsap = liveGsap();
     if (!gsap) return;
     const items = panel.current.querySelectorAll('.home-menu__item');
-    const arrow = panel.current.querySelector('.home-menu__arrow');
+    const side = panel.current.querySelector('.home-menu__side');
     motion.current = gsap.timeline({ defaults: { ease: 'power3.out' } })
       .fromTo(overlay.current, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.42, ease: 'power2.out' }, 0)
       .fromTo(panel.current, { autoAlpha: 0, x: -26, y: -10, scale: 0.965 }, { autoAlpha: 1, x: 0, y: 0, scale: 1, duration: 0.56, ease: 'expo.out' }, 0)
-      // The artwork already points left; starting mirrored makes it flip from the closed icon's direction.
-      .fromTo(arrow, { scaleX: -1 }, { scaleX: 1, duration: 0.52, ease: 'power3.inOut' }, 0.04)
+      // The icon's side widens as the menu opens, as the menu has, from the closed icon's width.
+      .fromTo(side, { attr: { width: MENU_SIDE } }, { attr: { width: MENU_SIDE_OPEN }, duration: 0.52, ease: 'power3.inOut' }, 0.04)
       .fromTo(items, { autoAlpha: 0, x: -14 }, { autoAlpha: 1, x: 0, duration: 0.46, stagger: 0.05 }, 0.12);
     return () => motion.current?.kill();
   }, [open]);
@@ -88,7 +87,7 @@ export function FounderHomeMenu({ open, onClosed, returnFocusTo, page = 'reach',
     const dy = icon.top - pad - from.top;
     motion.current = gsap.timeline({ onComplete: closed })
       .to(panel.current.querySelectorAll('.home-menu__item'), { autoAlpha: 0, duration: 0.12, ease: 'power1.out' }, 0)
-      .to(panel.current.querySelector('.home-menu__arrow'), { scaleX: -1, duration: 0.3, ease: 'power2.inOut' }, 0)
+      .to(panel.current.querySelector('.home-menu__side'), { attr: { width: MENU_SIDE }, duration: 0.3, ease: 'power2.inOut' }, 0)
       .to(panel.current, { x: `+=${dx}`, y: `+=${dy}`, scale: 1, width: icon.width + pad * 2, height: icon.height + pad * 2, borderRadius: COLLAPSED_RADIUS * unit, ...COLLAPSE }, 0)
       .to(closeButton, { x: -dx, y: -dy, ...COLLAPSE }, 0)
       .to(panel.current, { '--edge': '#fafafa', duration: 0.12, ease: 'none' }, COLLAPSE.duration - 0.12)
@@ -108,8 +107,7 @@ export function FounderHomeMenu({ open, onClosed, returnFocusTo, page = 'reach',
       >
         <Dialog.Title className="home-menu__title">Menu</Dialog.Title>
         <Dialog.Close className="home-menu__close" aria-label="Close menu">
-          <svg viewBox="0 0 772 697" aria-hidden="true"><use href={`${ICON}#frame`} /></svg>
-          <svg className="home-menu__arrow" viewBox="0 0 772 697" aria-hidden="true"><use href={`${ICON}#arrow`} transform="matrix(-1 0 0 1 974.5 0)" /></svg>
+          <MenuMark />
         </Dialog.Close>
         <ul className="home-menu__list">
           {sections.map(section => {
@@ -125,6 +123,10 @@ export function FounderHomeMenu({ open, onClosed, returnFocusTo, page = 'reach',
                 onClick={opens ? () => { goingTo.current = current ? null : section.page ?? null; close(); } : undefined}
               >
                 <span data-label={section.label}>{section.label}</span>
+                {section.count ? <>
+                  <span className="home-menu__count" aria-hidden="true">{section.count}</span>
+                  <span className="sr-only">{`, ${section.count} waiting`}</span>
+                </> : null}
               </button>
             </li>;
           })}
@@ -132,4 +134,21 @@ export function FounderHomeMenu({ open, onClosed, returnFocusTo, page = 'reach',
       </Dialog.Content>
     </>}
   </Dialog.Root>;
+}
+
+/** How wide the menu icon's filled side is, closed and with the menu open (out of the 18 its panel spans). */
+const MENU_SIDE = 6.5;
+const MENU_SIDE_OPEN = 14;
+
+/**
+ * The menu icon, as the page's menu button draws it (`sidebar-toggle.svg`):
+ * a panel with its side filled. In the open menu its side widens, as the menu
+ * has, and narrows again as the menu closes onto the button.
+ */
+function MenuMark() {
+  return <svg viewBox="2.1 3.6 19.8 16.8" fill="none" aria-hidden="true">
+    <defs><clipPath id="home-menu-inside"><rect x="3" y="4.5" width="18" height="15" rx="3.5" /></clipPath></defs>
+    <rect className="home-menu__side" x="3" y="4.5" width={MENU_SIDE} height="15" fill="#022E10" clipPath="url(#home-menu-inside)" />
+    <rect x="3" y="4.5" width="18" height="15" rx="3.5" stroke="#022E10" strokeWidth="1.8" />
+  </svg>;
 }

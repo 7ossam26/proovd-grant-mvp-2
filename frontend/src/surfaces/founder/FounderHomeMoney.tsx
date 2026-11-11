@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { motionLive } from '../../components/anim.js';
+import { CampaignPicker } from './FounderHomeCampaignPick.js';
 import { FounderHomeFilter, type FilterRow } from './FounderHomeFilter.js';
 import { HomeHead } from './FounderHomeHead.js';
 import { FounderHomeMenu, type HomePage } from './FounderHomeMenu.js';
@@ -37,10 +38,10 @@ const DOCK_ROWS: readonly FilterRow<MoneyView>[] = [
   { value: 'money-made', label: 'Money Made', baseline: 191.7 },
   { value: 'progress', label: 'Progress', baseline: 355.6 },
 ];
-/** With a performance screen ahead of Money Made, the dock names three. */
+/** With a performance screen after Money Made, the dock names three. */
 const LEAD_DOCK_ROWS: readonly FilterRow<MoneyView>[] = [
-  { value: 'performance', label: 'Performance', baseline: 191.7 },
-  { value: 'money-made', label: 'Money Made', baseline: 355.6 },
+  { value: 'money-made', label: 'Money Made', baseline: 191.7 },
+  { value: 'performance', label: 'Performance', baseline: 355.6 },
   { value: 'progress', label: 'Progress', baseline: 519.5 },
 ];
 
@@ -91,52 +92,46 @@ export function FounderMoneyScreen({ campaignId, shopName, onPage }: {
   const tasksSection = useRef<HTMLElement>(null);
   const raisedSection = useRef<HTMLElement>(null);
   const madeSection = useRef<HTMLElement>(null);
+  const perfSection = useRef<HTMLElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const { money, head } = useHomeKit();
   const lead = money.lead ?? null;
-  const [view, setView] = useState<MoneyView>(lead ? 'performance' : 'money-made');
-  const [progressState] = useState(() => shownProgress(money.progressShown));
+  const [view, setView] = useState<MoneyView>('money-made');
+  // A campaign picked on a Creator's page can stand differently from the last.
+  const progressState = useMemo(() => shownProgress(money.progressShown), [money.progressShown]);
   const [tasksOpen, setTasksOpen] = useState(false);
   const raised = dollarsAndCents(money.total);
   const cut = dollarsAndCents(money.cut);
   const [founder, creators, proovd] = money.shares;
   const splitLabel = money.shares.map(share => `${share.label} ${share.share}%`).join(', ');
 
-  // Money Made arrives as the page opens, or, behind a performance screen, once it's scrolled to.
-  const madeReveal = useRef<{ play: () => unknown; kill: () => void } | null>(null);
-  useLayoutEffect(() => {
-    if (!root.current) return;
-    const entrance = enterMoney(root.current, Boolean(lead));
-    madeReveal.current = entrance;
-    return () => entrance?.kill();
-    // The lead screen is there or not for the page's whole life.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
+  // Each screen plays as it's reached, Money Made as the page opens. A campaign
+  // picked on a Creator's page sets them up afresh, so the screen in view plays
+  // again with the new numbers and the rest wait to be reached.
   useEffect(() => {
     const card = progressSection.current?.querySelector<HTMLElement>('.home-progress');
     const list = tasksSection.current?.querySelector<HTMLElement>('.home-tasks__list');
-    const chart = raisedSection.current?.querySelector<HTMLElement>('.home-raised__card');
-    if (!root.current || !progressSection.current || !tasksSection.current || !raisedSection.current || !card || !list || !chart) return;
-    const made = lead ? madeSection.current : null;
-    const madeFrame = made?.querySelector<HTMLElement>('.home-money__frame');
+    const raised = money.raisedChart ? raisedSection.current : null;
+    const chart = raised?.querySelector<HTMLElement>('.home-raised__card') ?? null;
+    if (!root.current || !madeSection.current || !progressSection.current || !tasksSection.current || !card || !list || (money.raisedChart && !chart)) return;
     return watchMoney({
       scroller: root.current,
-      made,
+      made: madeSection.current,
+      perf: perfSection.current,
       progress: progressSection.current,
       tasks: tasksSection.current,
-      raised: raisedSection.current,
+      raised,
       reveals: [
-        ...(madeFrame ? [{ target: madeFrame, reveal: madeReveal.current }] : []),
+        { target: madeSection.current, reveal: enterMoney(root.current) },
         { target: card, reveal: buildProgressReveal(card, progressState, money.progress[progressState]) },
         { target: list, reveal: buildTasksReveal(tasksSection.current) },
-        { target: chart, reveal: buildRaisedReveal(raisedSection.current) },
+        ...(raised && chart ? [{ target: chart, reveal: buildRaisedReveal(raised) }] : []),
       ],
       onView: setView,
     });
-  }, [progressState, money, lead]);
+  }, [progressState, money]);
 
   // More Tasks makes the page longer; it then carries on down so the new rows are in view, and back up when they go.
   const shownTasksOpen = useRef(tasksOpen);
@@ -159,9 +154,8 @@ export function FounderMoneyScreen({ campaignId, shopName, onPage }: {
 
   const pickDock = (next: MoneyView) => {
     setView(next);
-    const top = next === 'progress' ? progressSection.current?.offsetTop ?? 0
-      : next === 'money-made' && lead ? madeSection.current?.offsetTop ?? 0 : 0;
-    root.current?.scrollTo?.({ top, behavior: 'smooth' });
+    const section = next === 'progress' ? progressSection.current : next === 'performance' ? perfSection.current : null;
+    root.current?.scrollTo?.({ top: section?.offsetTop ?? 0, behavior: 'smooth' });
   };
 
   // The card leans towards the pointer and its light follows; it settles back when the pointer leaves.
@@ -190,9 +184,9 @@ export function FounderMoneyScreen({ campaignId, shopName, onPage }: {
         <FounderHomeMenu open={menuOpen} onClosed={() => setMenuOpen(false)} returnFocusTo={menuButton} page="money" onPage={onPage} />
       </div>
 
-      {lead && <section className="home-money home-money--perf" aria-label="Performance">{lead}</section>}
       <section className="home-money home-money--made" ref={madeSection} aria-label="Money made">
         <div className="home-money__frame">
+        <CampaignPicker tone="light" align="end" className="home-pick--made" />
         <Copy x={594.5} base={205} size={18.3} weight={500} className="home-money__raised-label">{money.totalLabel}</Copy>
         <Copy x={592} base={255.5} size={35.5} weight={500} className="home-money__raised">
           <span className="home-money__count" data-to={money.total}>{raised.dollars}</span><small>{raised.cents}</small>
@@ -213,7 +207,12 @@ export function FounderMoneyScreen({ campaignId, shopName, onPage }: {
         {/* Withdrawing happens in Stripe; Payouts explains it and links there. */}
         <a className="home-money__withdraw" href={money.withdrawHref(campaignId)} onClick={event => { event.preventDefault(); onPage('payouts'); }}>Withdraw<ArrowIcon /></a>
 
-        <div className="home-money__split" role="group" aria-label={`How the money splits: ${splitLabel}`}>
+        <div
+          className="home-money__split"
+          role="group"
+          aria-label={`How the money splits: ${splitLabel}`}
+          style={{ '--s-founder': founder?.share ?? 0, '--s-creators': creators?.share ?? 0, '--s-proovd': proovd?.share ?? 0 } as CSSProperties}
+        >
           {founder && <div className={shareClass('founder')}>
             <Copy x={601} base={1050} size={33.4} weight={400} className="home-money__who">{founder.label}</Copy>
             <img className="home-money__face home-money__face--founder" src={money.founderFace} alt="" />
@@ -238,9 +237,12 @@ export function FounderMoneyScreen({ campaignId, shopName, onPage }: {
         </div>
       </section>
 
+      {lead && <section className="home-money home-money--perf" ref={perfSection} aria-label="Performance">{lead}</section>}
+
       {/* It starts where the split is left showing across the top, as the design scrolls to it. */}
       <section className="home-money home-money--progress" ref={progressSection} aria-label="Progress">
         <div className="home-money__frame">
+          <CampaignPicker tone="light" align="end" className="home-pick--progress" />
           <ProgressCard state={progressState} />
         </div>
       </section>
@@ -248,16 +250,17 @@ export function FounderMoneyScreen({ campaignId, shopName, onPage }: {
       {/* It rests with the foot of the Progress card still showing across the top, as the design scrolls to it. */}
       <section className="home-money home-money--tasks" ref={tasksSection} aria-label="Tasks">
         <div className="home-money__frame">
+          <CampaignPicker tone="light" align="end" className="home-pick--tasks" />
           <MoneyTasks campaignId={campaignId} open={tasksOpen} onOpen={setTasksOpen} />
         </div>
       </section>
 
-      <section className="home-money home-money--raised" ref={raisedSection} aria-label="Money raised over time">
+      {money.raisedChart && <section className="home-money home-money--raised" ref={raisedSection} aria-label="Money raised over time">
         <div className="home-money__frame">
           <RaisedChart />
           {money.quickLinks && <RaisedLinks onLink={section => onPage('reach', section)} />}
         </div>
-      </section>
+      </section>}
     </div>
   </div>;
 }
@@ -273,23 +276,31 @@ interface Reveal {
  * view, the page settles onto each screen the way Reach's does, each screen
  * plays the first time it's reached, and an open menu holds the page still.
  */
-function watchMoney({ scroller, made, progress, tasks, raised, reveals, onView }: {
+function watchMoney({ scroller, made, perf, progress, tasks, raised, reveals, onView }: {
   scroller: HTMLElement;
-  /** Money Made, when a performance screen comes before it. */
-  made: HTMLElement | null;
+  made: HTMLElement;
+  /** The performance screen after Money Made, when the page has one. */
+  perf: HTMLElement | null;
   progress: HTMLElement;
   tasks: HTMLElement;
-  raised: HTMLElement;
+  /** The money-over-time chart that closes the page, when it has one. */
+  raised: HTMLElement | null;
   reveals: readonly Reveal[];
   onView: (view: MoneyView) => void;
 }): () => void {
   const wide = window.matchMedia?.('(min-width:901px)');
   let frame = 0;
+  // The dock names whichever screen the page is past the halfway mark into.
+  const screens: readonly (readonly [MoneyView, HTMLElement])[] = [['money-made', made], ...(perf ? [['performance', perf] as const] : []), ['progress', progress]];
   const name = () => {
     frame = 0;
     const top = scroller.scrollTop;
-    if (made && top < made.offsetTop / 2) onView('performance');
-    else onView(top >= (made ? made.offsetTop + (progress.offsetTop - made.offsetTop) / 2 : progress.offsetTop / 2) ? 'progress' : 'money-made');
+    let shown: MoneyView = 'money-made';
+    screens.forEach(([screen, section], index) => {
+      const before = index === 0 ? 0 : screens[index - 1]![1].offsetTop;
+      if (index > 0 && top >= before + (section.offsetTop - before) / 2) shown = screen;
+    });
+    onView(shown);
   };
   const onScroll = () => { if (!frame) frame = requestAnimationFrame(name); };
   scroller.addEventListener('scroll', onScroll, { passive: true });
@@ -309,7 +320,7 @@ function watchMoney({ scroller, made, progress, tasks, raised, reveals, onView }
   const tasksSpan = () => (tasksEnd() - tasks.offsetTop > 2 ? [[tasks.offsetTop, tasksEnd()] as const] : []);
   const menuOpen = () => Boolean(scroller.querySelector('.home-menu, .home-filter-anchor'));
   const stopSettling = settleOnto(scroller, {
-    stops: () => [0, ...(made ? [made.offsetTop] : []), progress.offsetTop, tasks.offsetTop, ...tasksSpan().map(([, end]) => end), raised.offsetTop],
+    stops: () => [0, ...(perf ? [perf.offsetTop] : []), progress.offsetTop, tasks.offsetTop, ...tasksSpan().map(([, end]) => end), ...(raised ? [raised.offsetTop] : [])],
     free: tasksSpan,
     paused: () => !wide?.matches || menuOpen(),
   });
@@ -329,16 +340,17 @@ function watchMoney({ scroller, made, progress, tasks, raised, reveals, onView }
 }
 
 /**
- * The screen arrives in one sweep: the total counts up, the card rises and
- * tips flat with a glint crossing it, the cut counts up after it, and the split
- * fills in left to right with each share counting to its percent.
+ * The screen arrives in one sweep, paused until it's in view: the total counts
+ * up, the card rises and tips flat with a glint crossing it, the cut counts up
+ * after it, and the split fills in left to right with each share counting to
+ * its percent.
  */
-function enterMoney(root: HTMLElement, paused = false): { play: () => unknown; kill: () => void } | null {
+function enterMoney(root: HTMLElement): { play: () => unknown; kill: () => void } | null {
   const gsap = liveGsap();
   if (!gsap) return null;
   const scope = root.querySelector<HTMLElement>('.home-money--made') ?? root;
   const all = (selector: string) => Array.from(scope.querySelectorAll<HTMLElement>(selector));
-  const timeline = gsap.timeline({ paused, defaults: { ease: 'expo.out' } });
+  const timeline = gsap.timeline({ paused: true, defaults: { ease: 'expo.out' } });
   const countUp = (node: HTMLElement, at: number, duration: number, write: (value: number) => string) => {
     const to = Number(node.dataset.to);
     const state = { value: 0 };
@@ -357,7 +369,7 @@ function enterMoney(root: HTMLElement, paused = false): { play: () => unknown; k
     .fromTo(all('.home-money__face'), { autoAlpha: 0, scale: 0.4 }, { autoAlpha: 1, scale: 1, duration: 0.6, stagger: 0.06, ease: 'back.out(1.8)' }, 0.84)
     .fromTo(all('.home-money__seg'), { scaleX: 0 }, { scaleX: 1, duration: 0.75, stagger: 0.16, ease: 'power3.inOut' }, 0.92);
 
-  all('.home-money__count').forEach((node, index) => countUp(node, index === 0 ? 0.05 : 0.5, index === 0 ? 1.2 : 1.4, value => `$${Math.round(value)}`));
+  all('.home-money__count').forEach((node, index) => countUp(node, index === 0 ? 0.05 : 0.5, index === 0 ? 1.2 : 1.4, value => dollarsAndCents(value).dollars));
   all('.home-money__pct').forEach(node => countUp(node, 0.92, 1.1, value => `${Math.round(value)}%`));
   return timeline;
 }

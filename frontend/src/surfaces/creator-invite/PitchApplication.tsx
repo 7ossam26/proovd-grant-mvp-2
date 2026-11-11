@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { stageRelayIn } from '../../components/anim.js';
 import { supportMailto } from '../../features/public/states.js';
-import { InviteGate, inviteGsap, useLeave } from './InviteChrome.js';
+import { CalendarMark, InviteGate, inviteGsap, useLeave } from './InviteChrome.js';
 import { invitePath, useInvite, type Invite } from './invite.js';
 import { decisionFor, pitchesFor, recordDecision, type Decision, type Pitch } from './pitches.js';
 import { homePath } from './creator-home-data.js';
@@ -58,7 +58,7 @@ function Application({ invite, index }: { invite: Invite; index: number }) {
   const decide = (next: Decision) => {
     recordDecision(invite, pitch, next);
     setDecision(next);
-    leave(root.current, homePath(invite.token, 'matching', next === 'accept' ? 'active' : 'pitches'));
+    leave(root.current, homePath(invite.token, next === 'accept' ? 'management' : 'pitches'));
   };
   const showMeeting = !!pitch.meetingUrl || invite.sample;
   const hasSocials = !!(pitch.socials.instagram || pitch.socials.tiktok || pitch.socials.discord);
@@ -125,7 +125,7 @@ function Application({ invite, index }: { invite: Invite; index: number }) {
         {showMeeting && <div className="ci-app__talk">
           <p>Want to talk first?</p>
           <div className="ci-app__meeting">
-            <CalendarMark />
+            <CalendarMark className="ci-app__calendar" />
             {pitch.meetingUrl
               ? <a className="ci-app__schedule" href={pitch.meetingUrl} target="_blank" rel="noreferrer">Schedule Meeting</a>
               : <button type="button" className="ci-app__schedule" aria-expanded={meetingNote} onClick={() => setMeetingNote(!meetingNote)}>Schedule Meeting</button>}
@@ -149,17 +149,6 @@ function Application({ invite, index }: { invite: Invite; index: number }) {
 
 function Section({ heading, children }: { heading: string; children: string }) {
   return <section className="ci-app__section" data-app-section><h2>{heading}</h2><p>{children}</p></section>;
-}
-
-function CalendarMark() {
-  return <svg className="ci-app__calendar" viewBox="0 0 64 64" aria-hidden="true">
-    <rect x="7" y="12" width="46" height="44" rx="9" fill="#fff" stroke="#0a84ff" strokeWidth="3.5" />
-    <path d="M7 24h46" stroke="#0a84ff" strokeWidth="3.5" />
-    <rect x="17" y="6" width="6" height="12" rx="3" fill="#fff" stroke="#0a84ff" strokeWidth="3" />
-    <rect x="37" y="6" width="6" height="12" rx="3" fill="#fff" stroke="#0a84ff" strokeWidth="3" />
-    {[0, 1, 2].map(row => [0, 1, 2].map(col => <rect key={`${row}-${col}`} x={14 + col * 11.5} y={29 + row * 8.5} width="8" height="6" rx="1.5" fill={row === 0 && col === 1 ? '#0a84ff' : '#cfe6ff'} stroke="#0a84ff" strokeWidth="1.5" />))}
-    <path d="M42 48c4 0 9-3 11-8" fill="none" stroke="#0a84ff" strokeWidth="3" strokeLinecap="round" />
-  </svg>;
 }
 
 function TikTokMark() {

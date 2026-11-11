@@ -1,45 +1,74 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { supportMailto } from '../../features/public/states.js';
 import { PerformanceChart } from '../founder/FounderHome.js';
+import { CampaignPicker } from '../founder/FounderHomeCampaignPick.js';
 import { FounderHomeMenu } from '../founder/FounderHomeMenu.js';
+import { HomeHead } from '../founder/FounderHomeHead.js';
 import { FounderMoneyScreen } from '../founder/FounderHomeMoney.js';
 import { FounderPayoutsScreen } from '../founder/FounderHomePayouts.js';
 import { HomeKitProvider, type MenuPage } from '../founder/home-kit.js';
 import { InviteGate, inviteGsap } from './InviteChrome.js';
 import { invitePath, useInvite, type Invite } from './invite.js';
-import { asCreatorPage, creatorKit, creatorSeries, homePath, isCreatorPage, resourcesFor, type CreatorPage } from './creator-home-data.js';
-import { decisionFor, pitchesFor, type Pitch } from './pitches.js';
-import { EffortBar, FounderFace } from './PitchStep.js';
+import { ALL_CAMPAIGNS, asCreatorPage, creatorKit, creatorSeriesFor, homePath, isCreatorPage, type CreatorPage } from './creator-home-data.js';
+import { decisionFor, pitchesFor, runningFor, type Pitch } from './pitches.js';
+import { glintWhileVisible } from '../founder/FounderHomeLeaderboard.js';
+import { CampaignCard, revealCampaigns } from './CampaignCard.js';
+import { CampaignManage } from './CampaignManage.js';
+import { CreatorResources } from './CreatorResources.js';
+import { endPartnership, hasEnded } from './campaign-manage-data.js';
+import { PitchCard, pitchSpan, revealPitches } from './PitchCard.js';
 import '../founder/founder-home.css';
 import './creator-home.css';
 
 /**
- * The Creator's homepage, behind the founder homepage's menu icon: Matching /
- * Management (the campaigns they're running, and the pitches waiting), Money
- * made and Payouts (the founder's own pages, in the Creator's words and
- * numbers), and Resources (what each founder hands over for posting).
+ * The Creator's homepage, behind the founder homepage's menu icon: Pitches
+ * (the founder pitches waiting), Management (the campaigns they're running,
+ * each with a page of its own), Money made and Payouts (the founder's own
+ * pages, in the Creator's words and numbers), and Resources (how to sell
+ * Proovd, and guides for every campaign).
  */
 export function CreatorHomeStep() {
-  const { token = '', page } = useParams();
+  const { token = '', page, campaign } = useParams();
   const { invite, unavailable } = useInvite(token);
   return <InviteGate invite={invite} unavailable={unavailable} subject="your homepage">
-    {ready => <CreatorHome invite={ready} page={isCreatorPage(page) ? page : 'matching'} />}
+    {ready => <CreatorHome invite={ready} asked={isCreatorPage(page) ? page : null} campaignId={page === 'management' ? campaign ?? null : null} />}
   </InviteGate>;
 }
 
-function CreatorHome({ invite, page }: { invite: Invite; page: CreatorPage }) {
+function CreatorHome({ invite, asked, campaignId }: { invite: Invite; asked: CreatorPage | null; campaignId: string | null }) {
   const navigate = useNavigate();
   const pitches = pitchesFor(invite);
-  const active = pitches.filter(pitch => decisionFor(invite, pitch) === 'accept');
+  // The campaigns being run: the sample's mock ones, then any pitch accepted on this visit; not one the Creator has ended.
+  const active = [...runningFor(invite), ...pitches.filter(pitch => decisionFor(invite, pitch) === 'accept')].filter(pitch => !hasEnded(invite, pitch));
+  // The bare homepage opens on whatever's waiting: pitches to answer, or else the campaigns being run.
+  const page: CreatorPage = asked ?? (pitches.some(pitch => !decisionFor(invite, pitch)) ? 'pitches' : 'management');
+  // A campaign's own page, under Management; one that isn't being run any more is Management itself.
+  const managed = page === 'management' && campaignId ? active.find(pitch => pitch.id === campaignId) ?? null : null;
   const activeKey = active.map(pitch => pitch.id).join();
-  const earning = invite.sample && active.length > 0;
-  // Money made opens on the Creator's performance, as Reach does on the founder's.
+  const running = active.filter(pitch => pitch.running);
+  const earning = running.length > 0;
+  const waiting = pitches.filter(pitch => !decisionFor(invite, pitch)).length;
+  // Money made covers every campaign being run until one is picked on it; the pick holds for the visit.
+  const [campaign, setCampaign] = useState(ALL_CAMPAIGNS);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const seriesOf = useMemo(() => creatorSeriesFor(running, campaign), [activeKey, campaign]);
+  // Money made has the Creator's performance under its first screen, as Reach
+  // has the founder's, and a campaign picker on every screen when there's more
+  // than one running; the menu counts the pitches still waiting beside Pitches.
   const kit = useMemo(() => {
-    const base = creatorKit(invite, active);
-    return earning ? { ...base, money: { ...base.money, lead: <PerformanceChart title="Your performance" seriesOf={creatorSeries} /> } } : base;
+    const base = creatorKit(invite, active, campaign);
+    const menu = base.menu.map(section => (section.page === 'pitches' && waiting > 0 ? { ...section, count: waiting } : section));
+    if (!earning) return { ...base, menu };
+    const campaigns = running.length > 1 ? {
+      value: campaign,
+      rows: [{ value: ALL_CAMPAIGNS, label: 'All campaigns' }, ...running.map(pitch => ({ value: pitch.id, label: pitch.product }))],
+      onPick: setCampaign,
+    } : undefined;
+    const lead = <PerformanceChart title="Your performance" seriesOf={seriesOf} picker={<CampaignPicker tone="dark" className="home-stat__pick" />} />;
+    return { ...base, menu, money: { ...base.money, campaigns, lead } };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [invite, activeKey, earning]);
+  }, [invite, activeKey, earning, waiting, campaign, seriesOf]);
   const go = (next: MenuPage) => { void navigate(homePath(invite.token, asCreatorPage(next))); };
   const homeId = `creator-${invite.token}`;
 
@@ -51,14 +80,27 @@ function CreatorHome({ invite, page }: { invite: Invite; page: CreatorPage }) {
           title="Money made"
           line="Nothing made yet. Accept a pitch, post, and what you earn shows up here."
           action="See your pitches"
-          to={homePath(invite.token, 'matching', 'pitches')}
+          to={homePath(invite.token, 'pitches')}
         /></CreatorFrame>;
   } else if (page === 'payouts') {
-    content = <FounderPayoutsScreen campaignId={homeId} shopName={kit.head?.title ?? ''} onPage={next => go(next)} onBack={() => go('matching')} />;
+    content = <FounderPayoutsScreen campaignId={homeId} shopName={kit.head?.title ?? ''} onPage={next => go(next)} onBack={() => go('management')} />;
   } else if (page === 'resources') {
-    content = <CreatorFrame page="resources" onPage={go}><Resources invite={invite} active={active} /></CreatorFrame>;
+    content = <CreatorFrame page="resources" onPage={go}><CreatorResources invite={invite} /></CreatorFrame>;
+  } else if (managed) {
+    // Its own frame, so it opens at its top rather than where Management was scrolled to.
+    content = <CreatorFrame key={managed.id} page="management" onPage={go}><CampaignManage
+      invite={invite}
+      pitch={managed}
+      running={running}
+      onBack={() => go('management')}
+      onResources={() => go('resources')}
+      onEnd={() => {
+        endPartnership(invite, managed);
+        void navigate(homePath(invite.token, 'management'), { state: { ended: managed.product } });
+      }}
+    /></CreatorFrame>;
   } else {
-    content = <CreatorFrame page="matching" onPage={go}><Matching invite={invite} pitches={pitches} /></CreatorFrame>;
+    content = <CreatorFrame page={page} onPage={go}><Campaigns key={page} invite={invite} pitches={pitches} active={active} kind={page} /></CreatorFrame>;
   }
   return <HomeKitProvider value={kit}>{content}</HomeKitProvider>;
 }
@@ -70,12 +112,10 @@ function CreatorFrame({ page, onPage, children }: { page: CreatorPage; onPage: (
   return <div className="home ci-home">
     <div className="home__stage ci-home__stage">
       <div className="home__pins ci-home__pins">
-        <header className="home__head">
-          <button type="button" className="home__toggle" ref={menuButton} aria-label="Open menu" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
-            <img src="/assets/founder-home/sidebar-toggle.svg" alt="" />
-          </button>
-          <a className="ci-home__help" href={supportMailto('Help with my Proovd creator homepage')}>HELP</a>
-        </header>
+        <HomeHead campaignId="" shopName="" menuButton={menuButton} menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />
+        <div className="home__dock">
+          <a className="home__help" href={supportMailto('Help with my Proovd creator homepage')} aria-label="Get help"><span>?</span></a>
+        </div>
         <FounderHomeMenu open={menuOpen} onClosed={() => setMenuOpen(false)} returnFocusTo={menuButton} page={page} onPage={onPage} />
       </div>
       <div className="ci-home__body">{children}</div>
@@ -83,92 +123,69 @@ function CreatorFrame({ page, onPage, children }: { page: CreatorPage; onPage: (
   </div>;
 }
 
-/* ── Matching / Management ──────────────────────────────────────────────── */
+/* ── Pitches and Management ─────────────────────────────────────────────── */
 
-function Matching({ invite, pitches }: { invite: Invite; pitches: readonly Pitch[] }) {
+/**
+ * Pitches: the founder pitches still waiting for an answer. Management: the
+ * campaigns the Creator has accepted. Two pages of the menu, each its own list.
+ */
+function Campaigns({ invite, pitches, active, kind }: { invite: Invite; pitches: readonly Pitch[]; active: readonly Pitch[]; kind: 'pitches' | 'management' }) {
   const navigate = useNavigate();
-  const [search] = useSearchParams();
-  const active = pitches.filter(pitch => decisionFor(invite, pitch) === 'accept');
-  const waiting = pitches.filter(pitch => !decisionFor(invite, pitch));
-  const [tab, setTab] = useState<'active' | 'pitches'>(() => (search.get('tab') === 'pitches' ? 'pitches' : 'active'));
-  const switcher = useRef<HTMLDivElement>(null);
-  const list = useRef<HTMLDivElement>(null);
-  const [pill, setPill] = useState({ left: 0, width: 0 });
+  const list = useRef<HTMLElement>(null);
+  const shown = kind === 'pitches' ? pitches.filter(pitch => !decisionFor(invite, pitch)) : active;
+  // Back from ending a partnership: Management says so above what's left.
+  const location = useLocation();
+  const ended = kind === 'management' ? (location.state as { ended?: string } | null)?.ended ?? null : null;
 
-  // The green fill slides under whichever tab is picked.
-  useLayoutEffect(() => {
-    const on = switcher.current?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (on) setPill({ left: on.offsetLeft, width: on.offsetWidth });
-  }, [tab]);
-
-  // The tab's content settles in, card after card.
+  // The pitches open out of their founders' faces; Management's cards on screen as it opens arrive; an empty page's line settles in.
   useLayoutEffect(() => {
     const gsap = inviteGsap();
     const items = list.current?.querySelectorAll('[data-home-in]');
     if (!gsap || !items?.length) return;
+    const pitchCards = list.current?.querySelector<HTMLElement>('.ci-pitches');
+    if (pitchCards) return revealPitches(pitchCards);
+    const campaignCards = list.current?.querySelector<HTMLElement>('.ci-campaigns');
+    if (campaignCards) {
+      const undoArrival = revealCampaigns(campaignCards);
+      // The medals' highlights sweep while they're on screen, as on the podium, but resting longer between passes.
+      const stopGlints = glintWhileVisible(campaignCards, '.ci-ccard__mark--medal', '.ci-ccard__rank--medal', { ringRest: 1.8, pillEvery: 3 });
+      return () => { undoArrival(); stopGlints(); };
+    }
     gsap.fromTo(items, { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.65, ease: 'power3.out', stagger: 0.08, clearProps: 'transform,opacity,visibility' });
-  }, [tab]);
+  }, [kind]);
 
-  const pick = (next: 'active' | 'pitches') => {
-    setTab(next);
-    void navigate(homePath(invite.token, 'matching', next), { replace: true });
-  };
-  const open = (pitch: Pitch, application = false) => {
-    const n = pitches.indexOf(pitch) + 1;
-    void navigate(invitePath(application ? 'application' : 'pitch', invite.token, n));
-  };
+  const open = (pitch: Pitch) => void navigate(invitePath('pitch', invite.token, pitches.indexOf(pitch) + 1));
+  // Managing a campaign opens its own page.
+  const manage = (pitch: Pitch) => void navigate(homePath(invite.token, 'management', pitch.id));
 
-  return <section className="ci-match-home" aria-labelledby="ci-match-title">
-    <h1 className="sr-only" id="ci-match-title">Matching and management</h1>
-    <div className="ci-switch" ref={switcher} role="tablist" aria-label="Your campaigns">
-      <span className="ci-switch__pill" aria-hidden="true" style={{ left: pill.left, width: pill.width }} />
-      <button type="button" role="tab" aria-selected={tab === 'active'} aria-controls="ci-home-panel" onClick={() => pick('active')}>Active</button>
-      <button type="button" role="tab" aria-selected={tab === 'pitches'} aria-controls="ci-home-panel" onClick={() => pick('pitches')}>
-        Pitches{waiting.length > 0 && <span className="ci-switch__count" aria-label={`${waiting.length} waiting`}>{waiting.length}</span>}
-      </button>
-    </div>
-
-    <div className="ci-home__panel" id="ci-home-panel" role="tabpanel" ref={list} key={tab}>
-      {tab === 'active' && active.length === 0 && <div className="ci-home__empty" data-home-in>
-        <ArrowUp />
-        <p>There are no active campaigns right now, Take a look at the pitches tab and come back once you find a fit!</p>
-      </div>}
-      {tab === 'pitches' && waiting.length === 0 && <div className="ci-home__empty ci-home__empty--plain" data-home-in>
-        <p>You’ve answered every pitch. New ones land here as founders match with you.</p>
-      </div>}
-      {((tab === 'active' && active.length > 0) || (tab === 'pitches' && waiting.length > 0)) && <ul className="ci-cards">
-        {(tab === 'active' ? active : waiting).map(pitch => <li key={pitch.id} className="ci-card" data-home-in>
-          <div className="ci-card__who">
-            <span className="ci-card__face"><FounderFace pitch={pitch} /></span>
-            <div>
-              <h2>{pitch.product}{pitch.founder && <span> by {pitch.founder}</span>}</h2>
-              {tab === 'active' && <span className="ci-card__state">Accepted</span>}
-            </div>
-          </div>
-          {pitch.tagline && <p className="ci-card__tagline">{pitch.tagline}</p>}
-          <div className="ci-card__terms">
-            {pitch.commission != null && <span><b>{pitch.commission}%</b> per sale</span>}
-            {pitch.effort && <span className="ci-card__effort">{pitch.effort} effort <EffortBar effort={pitch.effort} /></span>}
-          </div>
-          <div className="ci-card__actions">
-            {tab === 'pitches'
-              ? <button type="button" className="ci-card__go" onClick={() => open(pitch)}>See {pitch.product}’s pitch</button>
-              : <>
-                  <button type="button" className="ci-card__go" onClick={() => void navigate(homePath(invite.token, 'resources'))}>Open resources</button>
-                  <button type="button" className="ci-card__link" onClick={() => open(pitch, true)}>{pitch.product}’s application</button>
-                </>}
-          </div>
-        </li>)}
-      </ul>}
-    </div>
+  return <section className="ci-match-home" ref={list} aria-labelledby="ci-campaigns-title">
+    <h1 className="sr-only" id="ci-campaigns-title">{kind === 'pitches' ? 'Pitches' : 'Management'}</h1>
+    {ended && <p className="ci-home__ended" role="status">Your partnership with {ended} has ended.</p>}
+    {kind === 'management' && shown.length === 0 && <div className="ci-home__empty" data-home-in>
+      <ArrowToMenu />
+      <p>There are no active campaigns right now, Take a look at the pitches tab and come back once you find a fit!</p>
+    </div>}
+    {kind === 'pitches' && shown.length === 0 && <div className="ci-home__empty ci-home__empty--plain" data-home-in>
+      <p>You’ve answered every pitch. New ones land here as founders match with you.</p>
+    </div>}
+    {kind === 'pitches' && shown.length > 0 && <ul className="ci-pitches">
+      {shown.map((pitch, index) => <li key={pitch.id} className={pitchSpan(index, shown.length) || undefined} data-home-in>
+        <PitchCard pitch={pitch} onOpen={() => open(pitch)} />
+      </li>)}
+    </ul>}
+    {kind === 'management' && shown.length > 0 && <ul className="ci-campaigns">
+      {shown.map(pitch => <li key={pitch.id} data-home-in>
+        <CampaignCard invite={invite} pitch={pitch} onManage={() => manage(pitch)} />
+      </li>)}
+    </ul>}
   </section>;
 }
 
-/** The dashed arrow from the empty Active tab up to Pitches. */
-function ArrowUp() {
-  return <svg className="ci-home__arrow" viewBox="0 0 60 300" aria-hidden="true">
-    <path d="M10 296C34 230 42 140 26 14" fill="none" stroke="#0a84ff" strokeWidth="3.2" strokeLinecap="round" strokeDasharray="9 9" />
-    <path d="M12 26 26 10l16 14" fill="none" stroke="#0a84ff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+/** The dashed arrow from the empty Management page up to the menu, where Pitches is. */
+function ArrowToMenu() {
+  return <svg className="ci-home__arrow ci-home__arrow--menu" viewBox="0 0 240 472" aria-hidden="true">
+    <path d="M226 462C210 300 120 140 16 12" fill="none" stroke="#0a84ff" strokeWidth="3.2" strokeLinecap="round" strokeDasharray="9 9" />
+    <path d="M20 29 16 12 33 17" fill="none" stroke="#0a84ff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
   </svg>;
 }
 
@@ -178,74 +195,5 @@ function Empty({ title, line, action, to }: { title: string; line: string; actio
     <h1 className="sr-only">{title}</h1>
     <p>{line}</p>
     <button type="button" className="ci-card__go" onClick={() => void navigate(to)}>{action}</button>
-  </div>;
-}
-
-/* ── Resources ─────────────────────────────────────────────────────────── */
-
-function Resources({ invite, active }: { invite: Invite; active: readonly Pitch[] }) {
-  const [pickedId, setPickedId] = useState(active[0]?.id ?? '');
-  const [copied, setCopied] = useState<string | null>(null);
-  const root = useRef<HTMLDivElement>(null);
-  const pitch = active.find(item => item.id === pickedId) ?? active[0];
-
-  useLayoutEffect(() => {
-    const gsap = inviteGsap();
-    const items = root.current?.querySelectorAll('[data-home-in]');
-    if (!gsap || !items?.length) return;
-    gsap.fromTo(items, { y: 28, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.6, ease: 'power3.out', stagger: 0.06, clearProps: 'transform,opacity,visibility' });
-  }, [pitch?.id]);
-
-  if (!pitch) return <Empty title="Resources" line="Resources open once you accept a pitch: every script, hook and content idea the founder made for you." action="See your pitches" to={homePath(invite.token, 'matching', 'pitches')} />;
-  const kit = resourcesFor(pitch);
-  const copy = async (text: string) => {
-    try { await navigator.clipboard.writeText(text); setCopied(text); window.setTimeout(() => setCopied(current => (current === text ? null : current)), 1800); } catch { /* the text stays selectable */ }
-  };
-
-  return <div className="ci-res" ref={root}>
-    <div className="ci-res__top" data-home-in>
-      <h1>Resources</h1>
-      {active.length > 1 && <div className="ci-res__pick" role="tablist" aria-label="Campaign">
-        {active.map(item => <button key={item.id} type="button" role="tab" aria-selected={item.id === pitch.id} onClick={() => setPickedId(item.id)}>{item.product}</button>)}
-      </div>}
-    </div>
-    <p className="ci-res__lead" data-home-in>Everything {pitch.founder ?? 'the founder'} made for posting about {pitch.product}. Copy it, change it, make it yours.</p>
-
-    {kit && kit.hooks.length > 0 && <section className="ci-res__section" data-home-in>
-      <h2>Hooks</h2>
-      <ul className="ci-res__hooks">{kit.hooks.map(hook => <li key={hook}>
-        <p>“{hook}”</p>
-        <button type="button" onClick={() => void copy(hook)} aria-label={`Copy the hook: ${hook}`}>{copied === hook ? 'Copied' : 'Copy'}</button>
-      </li>)}</ul>
-    </section>}
-
-    {kit && kit.scripts.length > 0 && <section className="ci-res__section" data-home-in>
-      <h2>Scripts</h2>
-      <div className="ci-res__scripts">{kit.scripts.map(script => <article key={script.title}>
-        <h3>{script.title}</h3>
-        <ol>{script.lines.map(line => <li key={line}>{line}</li>)}</ol>
-        <button type="button" onClick={() => void copy(script.lines.join('\n'))} aria-label={`Copy the script: ${script.title}`}>{copied === script.lines.join('\n') ? 'Copied' : 'Copy script'}</button>
-      </article>)}</div>
-    </section>}
-
-    {kit && kit.ideas.length > 0 && <section className="ci-res__section" data-home-in>
-      <h2>Content ideas</h2>
-      <ul className="ci-res__ideas">{kit.ideas.map(idea => <li key={idea.title}><h3>{idea.title}</h3><p>{idea.detail}</p></li>)}</ul>
-    </section>}
-
-    {(pitch.interview || pitch.shots.length > 0 || pitch.logo || pitch.colors.length > 0) && <section className="ci-res__section" data-home-in>
-      <h2>Brand kit</h2>
-      <div className="ci-res__assets">
-        {pitch.interview && <a className="ci-res__asset" href={pitch.interview} download><img src={pitch.interview} alt="" /><span>Founder interview still</span></a>}
-        {pitch.shots.map((shot, at) => <a key={shot} className="ci-res__asset ci-res__asset--shot" href={shot} download><img src={shot} alt="" /><span>Product shot {at + 1}</span></a>)}
-        {pitch.logo && <a className="ci-res__asset ci-res__asset--logo" href={pitch.logo} download><span className="ci-res__logo"><img src={pitch.logo} alt="" /></span><span>Logo</span></a>}
-      </div>
-      {pitch.colors.length > 0 && <ul className="ci-res__colors" aria-label="Brand colours">{pitch.colors.map(color => <li key={color}>
-        <span style={{ background: color }} />
-        <button type="button" onClick={() => void copy(color)} aria-label={`Copy the colour ${color}`}>{copied === color ? 'Copied' : color.toUpperCase()}</button>
-      </li>)}</ul>}
-    </section>}
-
-    {!kit && <p className="ci-res__lead" data-home-in>{pitch.founder ?? 'The founder'}’s scripts and hooks arrive here once your account is set up.</p>}
   </div>;
 }

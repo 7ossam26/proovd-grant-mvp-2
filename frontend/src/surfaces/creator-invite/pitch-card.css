@@ -1,0 +1,107 @@
+/*
+ * The Pitches page's cards: one quiet grey-green card for every pitch, no
+ * outlines and no shadows; the colour is the campaign's own and Proovd's
+ * green, and nothing leaves the card. Sizes are reference pixels (--p) like
+ * the rest of the homepage; inside the visual they're in container units of
+ * its height, so a wider card shows the same things with more room.
+ *
+ * Three to a row, every row filled: when the last row would be short, its
+ * cards share it (two across, or the last four as two and two), as wide as
+ * they need to be and the same height as the rest. One pitch on its own sits
+ * in the middle at its usual size.
+ */
+.ci-pitches { display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:calc(56 * var(--p)); width:calc(1792 * var(--p)); margin:calc(80 * var(--p)) 0 0; padding:0; list-style:none; }
+.ci-pitches > li { display:flex; grid-column:span 2; }
+.ci-pitches > li.is-wide { grid-column:span 3; }
+.ci-pitches > li.is-alone { grid-column:3 / span 2; }
+
+.ci-pcard {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  gap:calc(30 * var(--p));
+  width:100%;
+  padding:calc(36 * var(--p));
+  border-radius:calc(52 * var(--p));
+  background:#f6f7f6;
+  color:#001407;
+}
+.ci-pcard:has(.ci-pcard__go:focus-visible) { outline:calc(4 * var(--p)) solid #001407; outline-offset:calc(6 * var(--p)); }
+
+.ci-pcard__who { display:flex; align-items:center; gap:calc(24 * var(--p)); min-width:0; }
+/* One ring, in Proovd's green, as a picked creator's face has on the founder's side. */
+.ci-pcard__face { flex:none; display:block; width:calc(104 * var(--p)); height:calc(104 * var(--p)); margin:calc(7 * var(--p)); border-radius:50%; outline:calc(4 * var(--p)) solid #41ed98; outline-offset:calc(4 * var(--p)); }
+.ci-pcard__face > * { display:grid; place-items:center; width:100%; height:100%; border-radius:50%; background:#e4e9e6; object-fit:cover; }
+.ci-pcard__face .ci-pitch__initial { color:#013f17; font-size:calc(46 * var(--p)); }
+.ci-pcard .ci-pcard__name { color:#001407; font-size:calc(50 * var(--p)); font-weight:700; line-height:1.05; letter-spacing:-.02em; overflow-wrap:anywhere; }
+/* The founder's name sits on a row of dots, as it does at the start of their pitch. */
+.ci-pcard .ci-pcard__founder { position:relative; display:inline-block; margin-top:calc(8 * var(--p)); padding-bottom:calc(10 * var(--p)); color:#77817e; font-size:calc(30 * var(--p)); font-weight:500; line-height:1.2; }
+.ci-pcard__dots { position:absolute; left:0; right:0; bottom:0; height:calc(5 * var(--p)); background:radial-gradient(circle, #013f17 calc(2 * var(--p)), transparent calc(2.4 * var(--p))) 0 50% / calc(11 * var(--p)) calc(5 * var(--p)) repeat-x; }
+
+/* The visual: one thing from the campaign, held inside a rounded frame. */
+.ci-pcard__frame { position:relative; container-type:size; height:calc(325 * var(--p)); border-radius:calc(34 * var(--p)); background:#e4e9e6; overflow:hidden; }
+.ci-pcard__frame img { display:block; max-width:none; }
+
+.ci-pcard__hero { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 28%; }
+.ci-pcard__play { position:absolute; left:6.75cqh; bottom:6.75cqh; display:grid; place-items:center; width:16.5cqh; height:16.5cqh; border-radius:50%; background:#fafafa; }
+.ci-pcard__play svg { width:36%; margin-left:7%; fill:#001407; }
+
+.ci-pcard__shots { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; gap:5.25cqh; }
+.ci-pcard__shots img { width:auto; height:80%; border-radius:5.4cqh; }
+
+/* No pictures: a board in the brand's colours. */
+.ci-pcard__board { position:absolute; inset:0; background:var(--board); }
+/* The name sits a little up from the foot, so its descenders clear the frame. */
+.ci-pcard__brand { position:absolute; left:10.5cqh; right:10.5cqh; bottom:9cqh; color:var(--board-ink); font-size:min(30cqh, calc(150cqw / var(--chars))); font-weight:700; line-height:1.2; letter-spacing:-.035em; white-space:nowrap; }
+.ci-pcard__swatches { position:absolute; top:9.75cqh; right:9.75cqh; display:flex; gap:3cqh; }
+.ci-pcard__swatches span { width:15cqh; height:15cqh; border-radius:50%; background:var(--swatch); }
+.ci-pcard__tones { position:absolute; left:9.75cqh; top:11.25cqh; display:flex; flex-wrap:wrap; gap:2.7cqh; max-width:78cqh; }
+.ci-pcard__tones span { padding:1.95cqh 4.8cqh; border-radius:999px; background:var(--tone); color:#1c1b22; font-size:6cqh; font-weight:600; line-height:1.2; }
+
+/* What the startup does, in a line or three. */
+.ci-pcard .ci-pcard__about { display:-webkit-box; overflow:hidden; color:#4b5a51; font-size:calc(30 * var(--p)); font-weight:500; line-height:1.4; -webkit-box-orient:vertical; -webkit-line-clamp:3; }
+
+/* The way in: Proovd's green, the card's whole width; its hit area is the whole card, and under the pointer only it answers. */
+.ci-pcard__go {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:calc(14 * var(--p));
+  width:100%;
+  height:calc(96 * var(--p));
+  margin-top:auto;
+  padding:0 calc(28 * var(--p));
+  border:0;
+  border-radius:calc(28 * var(--p));
+  background:#41ed98;
+  color:#fafafa;
+  font:700 calc(32 * var(--p)) / 1 'Satoshi', sans-serif;
+  cursor:pointer;
+  transition:background-color .25s ease;
+}
+.ci-pcard:hover .ci-pcard__go { background:#2fdc87; }
+.ci-pcard__go:focus-visible { outline:none; }
+.ci-pcard__go::after { content:''; position:absolute; inset:0; z-index:2; border-radius:calc(52 * var(--p)); }
+.ci-pcard__go svg { flex:none; width:calc(34 * var(--p)); height:calc(24 * var(--p)); fill:none; stroke:currentColor; stroke-width:2.8; stroke-linecap:round; stroke-linejoin:round; transition:translate .35s cubic-bezier(.22, 1, .36, 1); }
+.ci-pcard:hover .ci-pcard__go svg { translate:calc(10 * var(--p)) 0; }
+
+@media (max-width:900px) {
+  .ci-pitches { grid-template-columns:minmax(0, 1fr); width:100%; gap:16px; margin-top:32px; }
+  .ci-pitches > li,
+  .ci-pitches > li.is-wide,
+  .ci-pitches > li.is-alone { grid-column:auto; }
+  .ci-pcard { gap:16px; padding:18px; border-radius:26px; }
+  .ci-pcard__go::after { border-radius:26px; }
+  .ci-pcard__face { width:52px; height:52px; margin:4px; outline-width:2px; }
+  .ci-pcard__face .ci-pitch__initial { font-size:24px; }
+  .ci-pcard .ci-pcard__name { font-size:24px; }
+  .ci-pcard .ci-pcard__founder { margin-top:4px; padding-bottom:7px; font-size:15px; }
+  .ci-pcard__frame { height:auto; aspect-ratio:3 / 2; border-radius:18px; }
+  .ci-pcard .ci-pcard__about { font-size:16px; }
+  .ci-pcard__go { height:50px; border-radius:14px; font-size:17px; }
+  .ci-pcard__go svg { width:18px; height:13px; }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .ci-pcard__go, .ci-pcard__go svg { transition:none; }
+}

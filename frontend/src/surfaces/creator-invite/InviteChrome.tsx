@@ -35,9 +35,14 @@ export function useLeave() {
 }
 
 /** The wordmark and HELP, as the founder flow's full-bleed pages draw them. */
-export function InviteHeader() {
+/** The wordmark and HELP; on a founder's pitch a back button takes the wordmark's place. */
+export function InviteHeader({ back }: { back?: { label: string; onBack: () => void } } = {}) {
   return <header className="ci-head">
-    <img src="/assets/proovd-logo.svg" alt="Proovd" />
+    {back
+      ? <button type="button" className="ci-head__back" aria-label={back.label} onClick={back.onBack}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
+        </button>
+      : <img src="/assets/proovd-logo.svg" alt="Proovd" />}
     <a className="ci-head__help" href={supportMailto('Help with my Proovd creator invitation')}>HELP</a>
   </header>;
 }
@@ -64,6 +69,11 @@ export function CreatorPhoto({ invite, className }: { invite: Invite; className?
 }
 
 /** The platform's mark, beside its name. */
+/** The blue calendar sticker beside Schedule Meeting: on a founder's application, and on a campaign's own page. */
+export function CalendarMark({ className }: { className: string }) {
+  return <img className={className} src="/assets/creator-invite/calendar.png" alt="" />;
+}
+
 export function PlatformIcon({ platform }: { platform: string | null }) {
   if (platform === 'youtube') return <svg className="ci-icon" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#ff0000" /><path d="M11 5.6v8.8l7.6-4.4z" fill="#fff" /></svg>;
   if (platform === 'tiktok') return <svg className="ci-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 3c.4 2.2 1.8 3.7 4 4v3.1a7.3 7.3 0 0 1-4-1.2v6.3A6.1 6.1 0 1 1 10.5 9v3.2a3 3 0 1 0 2.9 3V3h3.2Z" fill="#111" /></svg>;

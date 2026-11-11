@@ -761,6 +761,7 @@ type Vars = Record<string, unknown>;
 interface Timeline {
   fromTo: (target: unknown, from: Vars, to: Vars, at?: number) => Timeline;
   to: (target: unknown, vars: Vars, at?: number) => Timeline;
+  play: () => void;
   kill: () => void;
 }
 interface Gsap {
@@ -780,11 +781,13 @@ function liveGsap(): Gsap | null {
  * Reach's bar chart on its own, for a page other than Reach: the same bars,
  * axes, hover tip, Metric and Time range menus and total, arriving and
  * changing the way they do on Reach. The series comes from the page, so a
- * Creator's performance reads their own numbers.
+ * Creator's performance reads their own numbers; a picker the page passes
+ * (which campaign) sits above the two menus.
  */
-export function PerformanceChart({ title, seriesOf }: {
+export function PerformanceChart({ title, seriesOf, picker }: {
   title: string;
   seriesOf: (metric: Metric, range: Range) => HomeSeries;
+  picker?: React.ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [metric, setMetric] = useState<Metric>('sales');
@@ -792,20 +795,47 @@ export function PerformanceChart({ title, seriesOf }: {
   const series = useMemo(() => seriesOf(metric, range), [seriesOf, metric, range]);
   const shown = useRef({ value: 0 });
   const drawn = useRef(series);
+  const entrance = useRef<{ play: () => void; kill: () => void; played: boolean } | null>(null);
 
-  // The first paint, as Reach's: a remount plays it again.
+  // The first paint, as Reach's, once the chart is scrolled to: a remount plays it again.
   useLayoutEffect(() => {
-    if (!root.current) return;
+    const node = root.current;
+    if (!node) return;
     drawn.current = series;
-    return enterHome(root.current, series, shown.current);
+    entrance.current = { ...buildEntrance(node, series, shown.current, true), played: false };
+    const arrive = () => {
+      const now = entrance.current;
+      if (!now || now.played) return;
+      now.played = true;
+      now.play();
+    };
+    const seen = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      arrive();
+      seen?.disconnect();
+    }, { threshold: 0.35 });
+    if (seen) seen.observe(node);
+    else arrive();
+    return () => {
+      seen?.disconnect();
+      entrance.current?.kill();
+    };
     // Only on arrival; later series are the effect below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // A new metric or range: the bars and total move to it.
+  // A new metric, range or campaign: the bars and total move to it. Before the
+  // chart has been reached, its first paint is set up again for the new series.
   useLayoutEffect(() => {
-    if (!root.current || drawn.current === series) return;
+    const node = root.current;
+    if (!node || drawn.current === series) return;
     drawn.current = series;
-    changeSeries(root.current, series, shown.current, 0);
+    const waiting = entrance.current;
+    if (waiting && !waiting.played) {
+      waiting.kill();
+      entrance.current = { ...buildEntrance(node, series, shown.current, true), played: false };
+      return;
+    }
+    changeSeries(node, series, shown.current, 0);
   }, [series]);
 
   return <div className="home__main home-perf-chart" ref={root}>
@@ -833,6 +863,7 @@ export function PerformanceChart({ title, seriesOf }: {
         </div>
       </div>
       <div className="home-stat">
+        {picker}
         <div className="home-stat__filters">
           <FounderHomeFilter kind="metric" label="Metric" value={metric} rows={METRIC_ROWS} onPick={setMetric} />
           <FounderHomeFilter kind="range" label="Time range" value={range} rows={RANGE_ROWS} onPick={setRange} />
@@ -872,6 +903,11 @@ function writeLabels(targets: ReturnType<typeof chartTargets>, series: HomeSerie
 
 /** The first paint: panel, then axes, then the bars grow out of the baseline as the total counts up. */
 function enterHome(root: HTMLElement, series: HomeSeries, shown: { value: number }): () => void {
+  return buildEntrance(root, series, shown, false).kill;
+}
+
+/** The first paint, playing now or, paused, when it's played. */
+function buildEntrance(root: HTMLElement, series: HomeSeries, shown: { value: number }, paused: boolean): { play: () => void; kill: () => void } {
   const targets = chartTargets(root, series);
   writeLabels(targets, series);
   const gsap = liveGsap();
@@ -879,7 +915,7 @@ function enterHome(root: HTMLElement, series: HomeSeries, shown: { value: number
     targets.bars.forEach((bar, index) => bar.style.setProperty('--h', String(targets.heights[index] ?? 0)));
     targets.number.textContent = formatTotal(series.total);
     shown.value = series.total;
-    return () => undefined;
+    return { play: () => undefined, kill: () => undefined };
   }
 
   const count = { value: 0 };
@@ -898,7 +934,7 @@ function enterHome(root: HTMLElement, series: HomeSeries, shown: { value: number
   const rail = within(root, '.home__rail');
   const dock = within(root, '.home__dock > *');
 
-  const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+  const tl = gsap.timeline({ paused, defaults: { ease: 'power3.out' } });
   tl.fromTo(headItems, { autoAlpha: 0, y: -14 }, { autoAlpha: 1, y: 0, duration: 0.7, stagger: 0.07 }, 0)
     .fromTo(leftItems, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.6, stagger: 0.07 }, 0.05)
     .fromTo(posts, { autoAlpha: 0, y: 26, scale: 0.94 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.8, stagger: 0.07, ease: 'expo.out' }, 0.14)
@@ -923,9 +959,12 @@ function enterHome(root: HTMLElement, series: HomeSeries, shown: { value: number
     .fromTo(statItems, { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.65, stagger: 0.08 }, 1)
     .fromTo(dock, { yPercent: 110 }, { yPercent: 0, duration: 0.7, stagger: 0.08, ease: 'expo.out' }, 1.25);
 
-  return () => {
-    tl.kill();
-    gsap.killTweensOf([...targets.bars, targets.number, count]);
+  return {
+    play: () => tl.play(),
+    kill: () => {
+      tl.kill();
+      gsap.killTweensOf([...targets.bars, targets.number, count]);
+    },
   };
 }
 

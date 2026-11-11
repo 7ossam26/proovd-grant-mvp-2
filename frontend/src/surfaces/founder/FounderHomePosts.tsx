@@ -52,7 +52,7 @@ function TikTokMark() {
  */
 const PLAY_PATH = 'M0 8Q0 0 6.97 3.93L116.44 65.58Q123.41 69.51 116.44 73.44L6.97 135.09Q0 139.02 0 131.02Z';
 
-function PlayMark() {
+export function PlayMark() {
   return <span className="home-posts__play" aria-hidden="true">
     <span className="home-posts__glass" />
     <svg viewBox="-1 -1 125.41 141.02"><path d={PLAY_PATH} /></svg>

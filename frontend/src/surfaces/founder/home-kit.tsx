@@ -36,16 +36,18 @@ import {
  */
 
 /** Every page a homepage's menu can open, the founder's and the Creator's. */
-export type MenuPage = 'reach' | 'money' | 'shop' | 'feedback' | 'payouts' | 'matching' | 'resources';
+export type MenuPage = 'reach' | 'money' | 'shop' | 'feedback' | 'payouts' | 'pitches' | 'management' | 'resources';
 
 export interface HomeKit {
-  /** The menu's sections, in order. */
-  menu: readonly { label: string; page: MenuPage }[];
+  /** The menu's sections, in order; a count beside one is what's waiting there (the Creator's unanswered pitches). */
+  menu: readonly { label: string; page: MenuPage; count?: number }[];
   /** The head's name, link and picture; null keeps the founder's shop. */
-  head: { title: string; avatar: string } | null;
+  head: { title: string; avatar: string; link: { href: string; text: string; label: string } | null } | null;
   money: {
-    /** A screen ahead of Money made, when the page has one: the Creator's performance chart. */
+    /** A screen after Money made, when the page has one: the Creator's performance chart. */
     lead?: ReactNode;
+    /** The campaign everything on the page covers, when there's more than one to pick from (a Creator's). */
+    campaigns?: { value: string; rows: readonly { value: string; label: string }[]; onPick: (value: string) => void };
     totalLabel: string;
     total: number;
     /** The line under the total; null leaves it out. */
@@ -71,6 +73,8 @@ export interface HomeKit {
     seriesVerb: string;
     /** Whether the chart's quick links into Reach show. */
     quickLinks: boolean;
+    /** Whether the money-over-time chart closes the page; a Creator's ends with the tasks. */
+    raisedChart: boolean;
   };
   payouts: {
     split: readonly PayoutSlice[];
@@ -83,6 +87,8 @@ export interface HomeKit {
     balance: PayoutBalance;
     withdrawals: readonly Withdrawal[];
     projectedCaption: string;
+    /** Payouts already set up, so the page opens without asking: someone with withdrawals behind them has. */
+    alreadySetUp?: boolean;
   };
 }
 
@@ -120,6 +126,7 @@ export const FOUNDER_KIT: HomeKit = {
     seriesWord: 'total raised',
     seriesVerb: 'raised',
     quickLinks: true,
+    raisedChart: true,
   },
   payouts: {
     split: PAYOUT_SPLIT,

@@ -9,9 +9,9 @@ const ASSETS = '/assets/founder-home';
  * export of the card, which every measurement here was taken from.
  * Gradient stops are where the drawn highlight starts, peaks and ends.
  */
-type Stops = readonly [number, number, number];
+export type Stops = readonly [number, number, number];
 
-interface Place {
+export interface Place {
   rank: 'first' | 'second' | 'third';
   /** `glow` is the highlight's brightest colour. */
   ring: { x: number; y: number; outer: number; photo: number; angle: number; stops: Stops; color: string; glow: string };
@@ -30,7 +30,8 @@ const BRONZE_GLOW = '#dcae8c';
 /* Also not from the design: with its highlight away most of the time, the design's #bebdbb silver pill read as flat grey, so it is lighter and its label darker. */
 const SILVER_PILL = '#dddcda';
 
-const PLACES: readonly Place[] = [
+/** The podium's places, which a Creator's top campaigns on Management also wear. */
+export const PLACES: readonly Place[] = [
   {
     rank: 'first',
     ring: { x: 999.5, y: 635, outer: 612.8, photo: 483.4, angle: 124.1, stops: [26.5, 33, 41], color: '#fef390', glow: '#fff' },
@@ -59,7 +60,7 @@ const PLACES: readonly Place[] = [
  * and pills. `--glint` slides the band along the gradient without changing its
  * shape; at rest it sits where the design puts it.
  */
-const shine = (angle: number, stops: Stops, color: string, glow: string) => {
+export const shine = (angle: number, stops: Stops, color: string, glow: string) => {
   const [from, peak, to] = stops.map(stop => `calc(${stop}% + var(--glint, 0%))`);
   return `linear-gradient(${angle}deg, ${color} ${from}, ${glow} ${peak}, ${color} ${to})`;
 };
@@ -68,11 +69,11 @@ const shine = (angle: number, stops: Stops, color: string, glow: string) => {
  * The same band across a pill's label. Its brightest colour fades in with
  * `--glint-on` while a glint runs, so at rest the label is the design's flat ink.
  */
-const shimmer = (angle: number, stops: Stops, ink: string, light: string) =>
+export const shimmer = (angle: number, stops: Stops, ink: string, light: string) =>
   shine(angle, stops, ink, `color-mix(in srgb, ${light} calc(var(--glint-on, 0) * 100%), ${ink})`);
 
 /** How far the highlight can slide each way before it has left the ring or pill entirely. */
-const glintData = ([from, , to]: Stops) => ({ 'data-glint-out': 100 - from, 'data-glint-back': to });
+export const glintData = ([from, , to]: Stops) => ({ 'data-glint-out': 100 - from, 'data-glint-back': to });
 
 /** Places a picture in its circle: covering it, or cut where the design cuts an illustration. */
 const cropStyle = (crop?: ArtCrop) => (crop ? { '--aw': crop.width, '--al': crop.left, '--at': crop.top } : {}) as CSSProperties;
@@ -101,13 +102,20 @@ interface Tween { kill: () => void; progress: (value: number) => unknown }
 /**
  * Every ring keeps its highlight sweeping across it at a steady pace: in from
  * one edge, out the far one, round again. Every pill flashes on a beat. It
- * only runs while the podium is on screen.
+ * only runs while the podium (or whatever else wears the medals) is on screen.
+ * Elsewhere the highlight can rest off a ring between passes (`ringRest`,
+ * seconds) and the pills flash less often (`pillEvery`).
  */
-function glintWhileVisible(card: HTMLElement): () => void {
+export function glintWhileVisible(
+  card: HTMLElement,
+  ringSelector = '.home-board__ring',
+  pillSelector = '.home-board__pill',
+  { ringRest = 0, pillEvery = PILL_GLINT_EVERY }: { ringRest?: number; pillEvery?: number } = {},
+): () => void {
   const gsap = liveGsap();
   if (!gsap || typeof IntersectionObserver === 'undefined') return () => undefined;
-  const rings = Array.from(card.querySelectorAll<HTMLElement>('.home-board__ring'));
-  const pills = Array.from(card.querySelectorAll<HTMLElement>('.home-board__pill'));
+  const rings = Array.from(card.querySelectorAll<HTMLElement>(ringSelector));
+  const pills = Array.from(card.querySelectorAll<HTMLElement>(pillSelector));
   const shiny = [...rings, ...pills];
   // Fixed per visit to the page, so each ring keeps its own rhythm.
   const loops = rings.map(ring => glintLoop(Number(ring.dataset.glintOut) + Number(ring.dataset.glintBack)));
@@ -124,13 +132,13 @@ function glintWhileVisible(card: HTMLElement): () => void {
   const start = () => {
     rings.forEach((ring, index) => {
       const { duration, phase } = loops[index]!;
-      const loop = sweep(ring, { duration });
+      const loop = sweep(ring, { duration, repeatDelay: ringRest });
       loop.progress(phase);
       running.push(loop);
     });
     pills.forEach((pill, index) => {
       running.push(
-        sweep(pill, { duration: PILL_GLINT_SWEEP, repeatDelay: PILL_GLINT_EVERY - PILL_GLINT_SWEEP, delay: (index * PILL_GLINT_EVERY) / pills.length }),
+        sweep(pill, { duration: PILL_GLINT_SWEEP, repeatDelay: pillEvery - PILL_GLINT_SWEEP, delay: (index * pillEvery) / pills.length }),
         gsap.to(pill, { '--glint-on': 1, duration: 0.3 }) as Tween,
       );
     });
@@ -152,14 +160,15 @@ function glintWhileVisible(card: HTMLElement): () => void {
   };
 }
 
-function Podium() {
+/** The podium card: the three best sellers (the dash's own, or a campaign's on a Creator's page), or an empty stand while there are none. */
+export function Podium({ creators = PODIUM }: { creators?: readonly LeaderboardCreator[] }) {
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => (card.current ? glintWhileVisible(card.current) : undefined), []);
   return <div className="home-board__card" ref={card}>
     <img className="home-board__sky" src={`${ASSETS}/leaderboard-sky.webp`} alt="" />
     <img className="home-board__stand" src={`${ASSETS}/leaderboard-podium.webp`} alt="" />
     <ol className="home-board__places" aria-label="Top sellers">
-      {PODIUM.map((creator, index) => {
+      {creators.slice(0, PLACES.length).map((creator, index) => {
         const place = PLACES[index]!;
         const { ring, pill } = place;
         return <li

@@ -1,0 +1,138 @@
+/*
+ * Management's campaign cards: the Pitches page's quiet card, laid out wide.
+ * No outlines and no shadows; white fields sit on the grey-green, and green
+ * is for the way in. Sizes are reference pixels (--p) like the rest of the
+ * homepage.
+ */
+.ci-campaigns { display:flex; flex-direction:column; gap:calc(72 * var(--p)); width:calc(1500 * var(--p)); margin:calc(80 * var(--p)) 0 0; padding:0; list-style:none; }
+
+.ci-ccard { display:grid; gap:calc(36 * var(--p)); padding:calc(46 * var(--p)) calc(50 * var(--p)) calc(50 * var(--p)); border-radius:calc(56 * var(--p)); background:#f6f7f6; color:#001407; }
+
+.ci-ccard__top { display:flex; align-items:center; justify-content:space-between; gap:calc(52 * var(--p)); }
+.ci-ccard__who { display:flex; align-items:center; gap:calc(30 * var(--p)); min-width:0; }
+/* Whose campaign it is: the logo on white, or else the founder's picture; in the green ring the Pitches page uses. */
+.ci-ccard__mark { flex:none; display:grid; place-items:center; width:calc(112 * var(--p)); height:calc(112 * var(--p)); margin:calc(9 * var(--p)); border-radius:50%; outline:calc(4 * var(--p)) solid #41ed98; outline-offset:calc(4 * var(--p)); }
+.ci-ccard__face { display:grid; place-items:center; width:100%; height:100%; border-radius:50%; background:#e4e9e6; overflow:hidden; }
+.ci-ccard__face > * { display:grid; place-items:center; width:100%; height:100%; border-radius:50%; object-fit:cover; }
+.ci-ccard__face .ci-pitch__initial { color:#013f17; font-size:calc(50 * var(--p)); }
+.ci-ccard__face--logo { background:#fff; }
+.ci-ccard__face--logo > img { width:68%; height:68%; border-radius:0; object-fit:contain; }
+/*
+ * Once the Creator is on a campaign's creator leaderboard, the card wears the
+ * creator rankings' medal for their place: gold, silver, or bronze from third
+ * down, a ring in place of the green one with its highlight sweeping round,
+ * and a pill with the place. The ring takes the same room the green ring does.
+ */
+.ci-ccard__mark--medal { width:calc(130 * var(--p)); height:calc(130 * var(--p)); margin:0; padding:calc(12 * var(--p)); outline:none; }
+/* Too early to rank, the place is said on a plain white pill. */
+.ci-ccard__rank { flex:none; display:block; border-radius:999px; background:#fff; color:#4b5a51; font-size:calc(22 * var(--p)); font-weight:800; letter-spacing:.06em; line-height:1; text-transform:uppercase; white-space:nowrap; }
+/* A medal's lettering covers the whole pill, so its band lines up with the pill's own. */
+.ci-ccard__rank-ink { display:block; padding:calc(12 * var(--p)) calc(20 * var(--p)) calc(11 * var(--p)); border-radius:inherit; }
+@supports ((-webkit-background-clip:text) or (background-clip:text)) {
+  .ci-ccard__rank--medal .ci-ccard__rank-ink { -webkit-background-clip:text; background-clip:text; color:transparent; }
+}
+.ci-ccard .ci-ccard__name { color:#001407; font-size:calc(54 * var(--p)); font-weight:700; line-height:1.05; letter-spacing:-.02em; overflow-wrap:anywhere; }
+/* The name with whether it's live beside it, and under them where they stand, on a line of its own. */
+.ci-ccard__title { display:flex; flex-wrap:wrap; align-items:baseline; gap:calc(4 * var(--p)) calc(16 * var(--p)); }
+.ci-ccard .ci-ccard__live { color:#4b5a51; font-size:calc(30 * var(--p)); font-weight:500; line-height:1.2; white-space:nowrap; }
+.ci-ccard__posts { white-space:pre; }
+.ci-ccard__state { display:flex; margin-top:calc(15 * var(--p)); }
+
+.ci-ccard__stats { display:flex; gap:calc(88 * var(--p)); margin:0; }
+.ci-ccard__stats > div { display:flex; flex-direction:column-reverse; }
+.ci-ccard__stats dd { margin:0; color:#001407; font-size:calc(62 * var(--p)); font-weight:700; line-height:1; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+.ci-ccard__stats dt { margin-top:calc(11 * var(--p)); color:#77817e; font-size:calc(28 * var(--p)); font-weight:500; }
+
+/* The link, on white, with its copy button at the end. */
+.ci-ccard__link { display:flex; align-items:center; gap:calc(26 * var(--p)); height:calc(108 * var(--p)); padding:0 calc(18 * var(--p)) 0 calc(40 * var(--p)); border-radius:calc(30 * var(--p)); background:#fff; }
+.ci-ccard__link-label { flex:none; color:#77817e; font-size:calc(30 * var(--p)); font-weight:500; }
+.ci-ccard__link-url { flex:1; min-width:0; overflow:hidden; color:#001407; font-size:calc(32 * var(--p)); font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+.ci-ccard__copy { flex:none; display:inline-flex; align-items:center; gap:calc(12 * var(--p)); height:calc(74 * var(--p)); padding:0 calc(28 * var(--p)); border:0; border-radius:calc(22 * var(--p)); background:#f6f7f6; color:#001407; font:600 calc(30 * var(--p)) / 1 'Satoshi', sans-serif; cursor:pointer; transition:background-color .2s ease, color .2s ease; }
+.ci-ccard__copy:hover { background:#e3fbe9; }
+.ci-ccard__copy.is-copied { background:#e3fbe9; color:#14794a; }
+
+.ci-ccard svg:not(.ci-icon) { flex:none; width:calc(30 * var(--p)); height:calc(30 * var(--p)); fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+/*
+ * The way in, wide and green, with handing in a post beside it. Opening the
+ * post form, Submit a post grows across the row and pushes Manage campaign
+ * out of its way, so Manage campaign squeezes without its words wrapping.
+ */
+.ci-ccard__actions { display:flex; gap:calc(22 * var(--p)); }
+.ci-ccard__manage,
+.ci-ccard__post { display:inline-flex; align-items:center; justify-content:center; gap:calc(12 * var(--p)); height:calc(108 * var(--p)); overflow:hidden; border:0; border-radius:calc(30 * var(--p)); font:700 calc(32 * var(--p)) / 1 'Satoshi', sans-serif; white-space:nowrap; cursor:pointer; transition:background-color .25s ease; }
+.ci-ccard__manage { flex:1; background:#41ed98; color:#fafafa; font-size:calc(36 * var(--p)); }
+.ci-ccard__manage:hover { background:#2fdc87; }
+.ci-ccard__post { flex:none; padding:0 calc(48 * var(--p)); background:#fff; color:#001407; font-weight:600; }
+.ci-ccard__post:hover { background:#e3fbe9; }
+
+/* The post form: the white bar Submit a post grew into, holding where it went up, its link, and in. */
+.ci-ccard__compose { display:grid; gap:calc(12 * var(--p)); }
+.ci-ccard__bar { display:flex; align-items:center; gap:calc(8 * var(--p)); height:calc(108 * var(--p)); padding:calc(8 * var(--p)); border-radius:calc(30 * var(--p)); background:#fff; }
+.ci-ccard__bar:has(.ci-ccard__input:focus) { outline:calc(3 * var(--p)) solid #41ed98; outline-offset:calc(-3 * var(--p)); }
+.ci-ccard__bar:has(.ci-ccard__input[aria-invalid='true']) { outline:calc(3 * var(--p)) solid #ff2d55; outline-offset:calc(-3 * var(--p)); }
+.ci-ccard__platforms { display:flex; gap:calc(4 * var(--p)); height:100%; margin:0; padding:0; border:0; }
+.ci-ccard__platform { position:relative; display:grid; place-items:center; width:calc(92 * var(--p)); height:100%; border-radius:calc(22 * var(--p)); cursor:pointer; transition:background-color .2s ease; }
+.ci-ccard__platform input { position:absolute; inset:0; margin:0; opacity:0; cursor:pointer; }
+.ci-ccard__platform .ci-icon { width:calc(42 * var(--p)); }
+.ci-ccard__platform:hover { background:#f6f7f6; }
+.ci-ccard__platform:has(input:checked) { box-shadow:inset 0 0 0 calc(4 * var(--p)) #41ed98; }
+.ci-ccard__platform:has(input:focus-visible) { outline:calc(3 * var(--p)) solid #001407; outline-offset:calc(2 * var(--p)); }
+.ci-ccard__input { flex:1; min-width:0; height:100%; padding:0 calc(22 * var(--p)); border:0; background:transparent; color:#001407; font:500 calc(32 * var(--p)) 'Satoshi', sans-serif; }
+.ci-ccard__input::placeholder { color:#9ea8a3; }
+.ci-ccard__input:focus { outline:none; }
+.ci-ccard__send,
+.ci-ccard__cancel { display:inline-flex; align-items:center; justify-content:center; height:100%; border:0; border-radius:calc(22 * var(--p)); font:700 calc(32 * var(--p)) / 1 'Satoshi', sans-serif; cursor:pointer; transition:background-color .25s ease; }
+.ci-ccard__send { padding:0 calc(48 * var(--p)); background:#41ed98; color:#fafafa; }
+.ci-ccard__send:hover { background:#2fdc87; }
+.ci-ccard__cancel { width:calc(92 * var(--p)); background:transparent; color:#4b5a51; }
+.ci-ccard__cancel:hover { background:#f6f7f6; }
+.ci-ccard .ci-ccard__problem { padding-left:calc(10 * var(--p)); color:#c4153a; font-size:calc(28 * var(--p)); font-weight:500; }
+
+/* Handed in: the row says so for a moment. */
+.ci-ccard .ci-ccard__thanks { display:flex; align-items:center; justify-content:center; gap:calc(12 * var(--p)); height:calc(108 * var(--p)); border-radius:calc(30 * var(--p)); background:#e3fbe9; color:#14794a; font-size:calc(32 * var(--p)); font-weight:600; animation:ci-ccard-thanks .4s ease both; }
+@keyframes ci-ccard-thanks { from { opacity:0; } }
+
+@media (max-width:900px) {
+  .ci-campaigns { width:100%; gap:24px; margin-top:32px; }
+  .ci-ccard { gap:16px; padding:18px; border-radius:26px; }
+  .ci-ccard__top { flex-direction:column; align-items:stretch; gap:16px; }
+  .ci-ccard__mark { width:52px; height:52px; margin:4px; outline-width:2px; outline-offset:2px; }
+  .ci-ccard__mark--medal { width:60px; height:60px; margin:0; padding:5px; }
+  .ci-ccard__face .ci-pitch__initial { font-size:24px; }
+  .ci-ccard__rank { font-size:10px; }
+  .ci-ccard__rank-ink { padding:6px 9px 5px; }
+  .ci-ccard .ci-ccard__name { font-size:24px; }
+  .ci-ccard__title { gap:2px 8px; }
+  .ci-ccard .ci-ccard__live { font-size:14px; }
+  .ci-ccard__state { margin-top:6px; }
+  .ci-ccard__stats { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+  .ci-ccard__stats dd { font-size:24px; }
+  .ci-ccard__stats dt { margin-top:4px; font-size:12px; }
+  .ci-ccard__link { flex-wrap:wrap; height:auto; gap:4px 10px; padding:10px 10px 10px 16px; border-radius:14px; }
+  .ci-ccard__link-label { flex-basis:100%; font-size:12px; }
+  .ci-ccard__link-url { font-size:14px; }
+  .ci-ccard__copy { height:36px; padding:0 14px; border-radius:10px; font-size:14px; }
+  .ci-ccard svg:not(.ci-icon) { width:16px; height:16px; }
+  /* Stacked, the green bar keeps its own height rather than sharing a row. */
+  .ci-ccard__actions { flex-direction:column; gap:10px; }
+  .ci-ccard__manage { flex:none; }
+  .ci-ccard__manage, .ci-ccard__post { height:50px; border-radius:14px; font-size:16px; }
+  /* The post form wraps inside its white bar: the platforms, then the link, then in. */
+  .ci-ccard__compose { gap:8px; }
+  .ci-ccard__bar { flex-wrap:wrap; height:auto; gap:6px; padding:6px; border-radius:14px; }
+  .ci-ccard__platforms { flex-basis:100%; height:46px; }
+  .ci-ccard__platform { flex:1; width:auto; border-radius:10px; }
+  .ci-ccard__platform .ci-icon { width:22px; }
+  .ci-ccard__platform:has(input:checked) { box-shadow:inset 0 0 0 2px #41ed98; }
+  .ci-ccard__input { flex-basis:100%; height:46px; padding:0 12px; font-size:16px; }
+  .ci-ccard__send, .ci-ccard__cancel { height:46px; border-radius:10px; font-size:16px; }
+  .ci-ccard__send { flex:1; }
+  .ci-ccard__cancel { width:46px; }
+  .ci-ccard .ci-ccard__problem { font-size:13px; }
+  .ci-ccard .ci-ccard__thanks { height:auto; min-height:50px; padding:10px 14px; border-radius:14px; font-size:15px; text-align:center; }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .ci-ccard .ci-ccard__thanks { animation:none; }
+}

@@ -548,6 +548,7 @@ const rootChildren: RouteObject[] = [
   { path: 'creator-invitation/:token/pitch/:n/application', element: <CreatorPitchApplication /> },
   { path: 'creator-invitation/:token/home', element: <CreatorHomeStep /> },
   { path: 'creator-invitation/:token/home/:page', element: <CreatorHomeStep /> },
+  { path: 'creator-invitation/:token/home/:page/:campaign', element: <CreatorHomeStep /> },
   {
     /*
      * Every session-scoped CREATOR address, behind one guard.

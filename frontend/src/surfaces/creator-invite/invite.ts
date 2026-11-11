@@ -11,6 +11,7 @@
 import { useEffect, useState } from 'react';
 import { fetchInvitation, saveInvitation, type CreatorInvitationState, type CreatorPatch } from '../creator/api.js';
 import { PITCH_DEMO } from '../founder-flow/referenceWalkthrough.js';
+import { SAMPLE_PITCHES } from './pitches.js';
 import { canSkipEmailForLocalTesting } from '../founder-flow/localEmailTesting.js';
 
 export const SAMPLE_TOKEN = 'reference';
@@ -118,7 +119,7 @@ function sampleInvite(): Invite {
     token: SAMPLE_TOKEN,
     sample: true,
     profile: readSample(),
-    pitches: 3,
+    pitches: SAMPLE_PITCHES.length,
     campaign: { productName: null, founderName: null },
     testCode: true,
     save: async patch => {

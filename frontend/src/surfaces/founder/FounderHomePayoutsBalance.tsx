@@ -141,7 +141,7 @@ export function buildMoneyReveal(screen: HTMLElement): Timeline | null {
     const to = Number(node.dataset.to);
     const state = { value: 0 };
     node.textContent = dollars(0);
-    timeline.fromTo(state, { value: 0 }, { value: to, duration: 1.1, ease: 'power2.out', onUpdate: () => { node.textContent = dollars(Math.round(state.value)); } }, 0.35 + index * 0.12);
+    timeline.fromTo(state, { value: 0 }, { value: to, duration: 1.1, ease: 'power2.out', onUpdate: () => { node.textContent = state.value >= to ? dollars(to) : dollars(Math.floor(state.value)); } }, 0.35 + index * 0.12);
   });
   return timeline;
 }

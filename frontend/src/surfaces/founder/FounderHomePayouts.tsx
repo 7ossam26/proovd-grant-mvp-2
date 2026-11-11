@@ -86,7 +86,8 @@ export function FounderPayoutsScreen({ campaignId, shopName, onPage, onBack }: {
   /** Leaves the page without setting up, for wherever the founder came from. */
   onBack: () => void;
 }) {
-  const [ready, setReady] = useState(() => payoutsReady(campaignId));
+  const setUpBefore = useHomeKit().payouts.alreadySetUp ?? false;
+  const [ready, setReady] = useState(() => setUpBefore || payoutsReady(campaignId));
   const [allSet, setAllSet] = useState(false);
   const setUp = () => {
     rememberReady(campaignId);

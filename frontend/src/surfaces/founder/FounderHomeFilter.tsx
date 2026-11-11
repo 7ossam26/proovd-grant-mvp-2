@@ -118,7 +118,7 @@ function Chevron() {
 }
 
 export function FounderHomeFilter<T extends string>({ kind, pillClass = `home-pill home-pill--${kind}`, align = 'start', label, value, rows, onPick }: {
-  kind: 'metric' | 'range' | 'posts' | 'dock' | 'live-range' | 'live-platform' | 'live-creator';
+  kind: 'metric' | 'range' | 'posts' | 'dock' | 'live-range' | 'live-platform' | 'live-creator' | 'campaign';
   pillClass?: string;
   /** Which edge of the pill the menu lines up with. */
   align?: 'start' | 'end';

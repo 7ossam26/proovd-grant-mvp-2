@@ -82,7 +82,7 @@ function BonusSlider({ value, onChange }: { value: number; onChange: (next: numb
  * fifth smaller than it draws them; icons and labels are placed from each
  * card's top-left.
  */
-const MEET_APPS: readonly { id: string; label: string; card: { x: number; width: number }; icon: { x: number; y: number; width: number; height: number }; art: ReactNode }[] = [
+export const MEET_APPS: readonly { id: string; label: string; card: { x: number; width: number }; icon: { x: number; y: number; width: number; height: number }; art: ReactNode }[] = [
   {
     id: 'google-meet',
     label: 'Google Meet',
@@ -123,7 +123,7 @@ const MEET_APPS: readonly { id: string; label: string; card: { x: number; width:
 ];
 
 /** `nudge` moves a label off its slot's centre, as the design sets two of them. */
-const TIMES: readonly { label: string; x: number; width: number; nudge: number }[] = [
+export const TIMES: readonly { label: string; x: number; width: number; nudge: number }[] = [
   { label: 'Tue 10:00', x: 22, width: 211, nudge: 0 },
   { label: 'Wed 14:00', x: 293, width: 213, nudge: 2 },
   { label: 'Thu 09:30', x: 566, width: 211, nudge: -2.5 },

@@ -5,6 +5,11 @@
 .ci-head > img { width:clamp(100px,6.93vw,142px); }
 .ci-head__help { pointer-events:auto; padding:8px 0; color:#41ed98; font:900 clamp(14px,.98vw,20px)/1.2 'Satoshi',sans-serif; text-decoration:underline; text-underline-offset:4px; }
 .ci-head__help:focus-visible { outline:2px solid #013f17; outline-offset:4px; border-radius:2px; }
+/* In the wordmark's place on a founder's pitch: back to the pitches, drawn as the application's back button is. */
+.ci-head__back { pointer-events:auto; display:grid; place-items:center; width:max(44px, 3.2vw); height:max(44px, 3.2vw); padding:0; border:1.5px solid #0f1d14; border-radius:50%; background:transparent; color:#0f1d14; cursor:pointer; transition:background-color .2s ease; }
+.ci-head__back:hover { background:rgb(1 63 23 / 6%); }
+.ci-head__back svg { width:45%; height:45%; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.ci-head__back:focus-visible { outline:2px solid #013f17; outline-offset:4px; }
 
 /* ── A creator's photo, or their initial ── */
 .ci-photo { display:block; width:100%; height:100%; overflow:hidden; background:#e7efe9; }
