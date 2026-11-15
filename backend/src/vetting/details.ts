@@ -45,6 +45,8 @@ export interface FounderDetailsView {
   readonly phone: string | null;
   /** `YYYY-MM-DD`, or null. A date, never an age. */
   readonly dateOfBirth: string | null;
+  /** `preset:NN` (one of Proovd's avatars), the Founder's own photo as a data URL, or null. */
+  readonly avatar: string | null;
   /** Admin-prepared matching summary shown on the next onboarding screen. */
   readonly affiliateMatches: number | null;
   readonly affiliateType: string | null;
@@ -55,7 +57,27 @@ export interface FounderDetailsPatch {
   readonly username?: string | null;
   readonly phone?: string | null;
   readonly dateOfBirth?: string | null;
+  readonly avatar?: string | null;
 }
+
+/** How many illustrated avatars Proovd offers (`preset:01` to `preset:12`). */
+export const AVATAR_PRESETS = 12;
+/** An uploaded photo is resized in the browser first; anything bigger than this was not. */
+const AVATAR_PHOTO_MAX = 200_000;
+
+/** A profile picture this record can hold: a preset Proovd ships, or a small image of the Founder's own. */
+export function isAvatar(value: string): boolean {
+  const preset = /^preset:(\d{2})$/.exec(value);
+  if (preset) {
+    const n = Number(preset[1]);
+    return n >= 1 && n <= AVATAR_PRESETS;
+  }
+  return value.length <= AVATAR_PHOTO_MAX && /^data:image\/(webp|jpeg|png);base64,[a-z0-9+/]+=*$/i.test(value);
+}
+
+/** What the audit trail records for a picture: which preset, or that a photo was uploaded (never the image). */
+const avatarNote = (value: string | null) =>
+  value === null ? null : value.startsWith('preset:') ? value : 'uploaded photo';
 
 export type SaveFounderDetailsResult =
   | { ok: true; details: FounderDetailsView }
@@ -67,6 +89,7 @@ function project(row: {
   username: string | null;
   phone: string | null;
   dateOfBirth: string | null;
+  avatar: string | null;
   affiliateMatches: number | null;
   affiliateType: string | null;
   affiliateTypes: string[] | null;
@@ -80,6 +103,7 @@ function project(row: {
     username: row.username?.trim() || null,
     phone: row.phone?.trim() || null,
     dateOfBirth: row.dateOfBirth ?? null,
+    avatar: row.avatar ?? null,
     affiliateMatches: row.affiliateMatches,
     affiliateType: row.affiliateType,
     affiliateTypes: row.affiliateTypes,
@@ -97,6 +121,7 @@ export async function readFounderDetails(
       username: founderClaimProfiles.username,
       phone: founderClaimProfiles.phone,
       dateOfBirth: founderClaimProfiles.dateOfBirth,
+      avatar: founderClaimProfiles.avatar,
       affiliateMatches: campaignDrafts.prefillAffiliateMatches,
       affiliateType: campaignDrafts.prefillAffiliateType,
       affiliateTypes: campaignDrafts.prefillAffiliateTypes,
@@ -120,6 +145,16 @@ export async function saveFounderDetails(
     patch.phone === undefined ? undefined : (patch.phone ?? '').trim() || null;
   const dob =
     patch.dateOfBirth === undefined ? undefined : (patch.dateOfBirth ?? '').trim() || null;
+  const avatar =
+    patch.avatar === undefined ? undefined : (patch.avatar ?? '').trim() || null;
+
+  if (avatar !== undefined && avatar !== null && !isAvatar(avatar)) {
+    return {
+      ok: false,
+      code: 'invalid',
+      message: 'That picture could not be used. Pick one of ours, or a JPG, PNG or WebP photo.',
+    };
+  }
 
   if (dob !== undefined && dob !== null && !isCalendarDate(dob)) {
     return {
@@ -199,6 +234,11 @@ export async function saveFounderDetails(
       prior['dateOfBirth'] = row.dateOfBirth ?? null;
       wrote['dateOfBirth'] = dob;
     }
+    if (avatar !== undefined && avatar !== (row.avatar ?? null)) {
+      next['avatar'] = avatar;
+      prior['avatar'] = avatarNote(row.avatar ?? null);
+      wrote['avatar'] = avatarNote(avatar);
+    }
 
     if (Object.keys(wrote).length === 0) {
       return {
@@ -232,6 +272,7 @@ export async function saveFounderDetails(
         username: founderClaimProfiles.username,
         phone: founderClaimProfiles.phone,
         dateOfBirth: founderClaimProfiles.dateOfBirth,
+        avatar: founderClaimProfiles.avatar,
         affiliateMatches: campaignDrafts.prefillAffiliateMatches,
         affiliateType: campaignDrafts.prefillAffiliateType,
         affiliateTypes: campaignDrafts.prefillAffiliateTypes,

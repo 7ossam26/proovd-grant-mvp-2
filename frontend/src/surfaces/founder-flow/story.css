@@ -70,3 +70,36 @@
  .ff[data-back-navigation] .ff-story-v2 .ff-story-v2__back { position:absolute !important; }
 }
 @media(prefers-reduced-motion:reduce) { .ff-story-v2__panel { transition:none; } }
+
+/* Phones: centred while read; while the story is being typed the column rises
+   to just under the logo bar (the discount pill steps aside, as on Visuals)
+   and the box shortens so it and Next stay above the keyboard (the text
+   scrolls inside). The box gives up what the keyboard takes (--kb-height,
+   from keyboardLift.ts; Apple's iPhone keyboard is 334.5pt): keyboard + 20px
+   + the 76px Next row + the 182px above the box. keyboardLift.ts sets the
+   attribute and seats Next 20px above the keyboard. */
+@media(max-width:600px) {
+ .ff-story-v2__stage { box-sizing:border-box; min-height:100svh; display:flex; flex-direction:column; justify-content:center; padding:130px 20px 100px; }
+ .ff[data-input-active='true'] .ff-story-v2__stage { justify-content:flex-start; padding-top:calc(76px + env(safe-area-inset-top,0px)); }
+ .ff[data-input-active='true'] .ff-story-v2__discount { display:none; }
+ .ff[data-input-active='true'] .ff-story-v2__panel { height:clamp(150px,calc(100svh - var(--kb-height,334.5px) - 278px - env(safe-area-inset-top,0px)),280px); }
+}
+
+/* Typed text never runs behind the mic: the field ends just above the mic row
+   (row bottom 5.2cqw + its height, at least 44px, + a 2cqw gap) and scrolls
+   inside that space, rather than filling the box with the mic floating over
+   it. Recording keeps its own field height (the rule above is more specific). */
+.ff-story-v2__field { height:calc(100% - max(14cqw, 7.2cqw + 44px)); padding-bottom:2cqw; }
+@media(max-width:600px) {
+ /* Mic row: 24px from the bottom, 48px tall, plus a 12px gap. */
+ .ff-story-v2__field { height:calc(100% - 84px); padding-bottom:12px; }
+}
+
+/* Wider than a phone: the title, box and Next sit in the middle of the
+   screen, between the logo bar and Back, instead of a quarter of the way
+   down; and the page no longer runs past the window (which also brought a
+   scrollbar that nudged everything left of centre). */
+@media(min-width:601px) {
+ .ff-story-v2__stage { box-sizing:border-box; min-height:100svh; display:flex; flex-direction:column; padding:max(112px,12.6svh) 24px max(100px,11.7svh); }
+ .ff-story-v2__col { margin:auto; }
+}

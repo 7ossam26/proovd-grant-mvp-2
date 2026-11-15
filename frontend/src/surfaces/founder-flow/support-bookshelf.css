@@ -19,6 +19,7 @@
 .support-shelf__spine-hit { position:absolute; bottom:0; height:100%; border:0; padding:0; background:transparent; cursor:pointer; pointer-events:auto; }
 .support-shelf__cover-hit { border:0; padding:0; background:transparent; cursor:pointer; pointer-events:auto; }
 .support-shelf button[hidden] { display:none; }
+.support-shelf__scrim { display:none; }
 .support-shelf__cover-hit span { position:absolute; top:calc(100% + 16px); left:0; right:0; white-space:nowrap; text-align:center; color:#a2afa8; font:400 clamp(11px,.88vw,18px)/1.4 'Satoshi',sans-serif; }
 .support-shelf button:focus-visible { outline:2px solid #013f17; outline-offset:4px; border-radius:2px; }
 @media(max-width:1100px) {
@@ -60,3 +61,47 @@
 .support-reader[data-single] .support-reader__folio { display:none; }
 .support-reader[data-single] .support-reader__close { right:max(12px,calc(50% - var(--page-width) / 2)); }
 @media(prefers-reduced-motion:reduce) { .support-shelf,.support-shelf__perspective { transition:none; } .support-shelf__book[data-floating] .support-shelf__perspective,.support-reader__scrim { animation:none; } }
+
+/* Phones: the guide rests in the bottom-right corner, on Back's line, fully on
+   screen. In the page flow it landed just below the first screen with its tall
+   floating cover poking up, cut off. The "(Click to open)" hint is dropped;
+   tapping the cover still opens it. Scoped to the flow's own shelf (a direct
+   child of the page), not the FAQ page's inline guide. */
+@media(max-width:600px) {
+  .ff > .support-shelf,.ff > .support-shelf[data-first] {
+    --shelf-height:88px; --cover-height:88px; --rise:0px;
+    position:fixed; right:max(20px, env(safe-area-inset-right)); bottom:calc(20px + env(safe-area-inset-bottom)); left:auto; top:auto;
+    width:var(--cover-width); margin:0; transition:none;
+  }
+  .ff > .support-shelf[data-book-phase='returning'],.ff > .support-shelf[data-book-phase='shelved'] { margin-top:0; }
+  /* The guide comes in big in the middle of the screen, long enough to read
+     its title, then shrinks into the corner and rests there face-out
+     (support-book-motion.ts reads --book-rest). The anchor is that big
+     middle box; the cover is tappable there while it is up. */
+  .ff > .support-shelf { --book-rest:cover; }
+  .ff > .support-shelf .support-shelf__anchor,.ff > .support-shelf .support-shelf__cover-hit {
+    position:fixed; left:50%; top:50%; right:auto; bottom:auto;
+    height:min(44svh,360px); width:calc(min(44svh,360px) * .66593);
+    transform:translate(-50%,-50%);
+  }
+  .ff > .support-shelf .support-shelf__cover-hit span { display:none; }
+  /* A spread pile: the page dims a little behind the row of covers, and a
+     tap on it gathers the pile back. The shelf line goes with the books. */
+  .ff > .support-shelf .support-shelf__scrim { display:block; position:fixed; inset:0; border:0; padding:0; margin:0; background:rgb(1 23 8 / 16%); opacity:0; pointer-events:none; transition:opacity .25s; }
+  .ff > .support-shelf[data-spread] .support-shelf__scrim { opacity:1; pointer-events:auto; }
+  .ff > .support-shelf .support-shelf__scrim[hidden] { display:block; }
+  .ff > .support-shelf .support-shelf__bar { transition:opacity .2s; }
+  .ff > .support-shelf[data-spread] .support-shelf__bar { opacity:0; }
+  /* The book is twice Back's height, so the pages it stands on keep their
+     last control (Next) 16px clear of it: 20px inset + 88px book + 16px. On a
+     short phone, where the page scrolls, that holds at the end of the scroll. */
+  .ff[data-flow-page]:has(> .support-shelf) :is(.ff-position__stage,.ff-product__stage,.ff-colors,.ff-story-v2__stage) {
+    padding-bottom:calc(124px + env(safe-area-inset-bottom,0px));
+  }
+}
+
+/* Phones: nothing on the shelf answers a tap while a guide is flying in
+   (or waiting to). The covers come alive once it has landed in its corner. */
+@media(max-width:600px) {
+  .support-shelf:not([data-book-phase='shelved']) :is(.support-shelf__cover-hit, .support-shelf__spine-hit) { pointer-events:none; }
+}

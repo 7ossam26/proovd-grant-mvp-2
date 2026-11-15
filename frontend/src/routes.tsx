@@ -79,6 +79,7 @@ import { CreatorPaymentStep } from './surfaces/founder-flow/CreatorPaymentStep.j
 import { ApplicationReviewStep } from './surfaces/founder-flow/ApplicationReviewStep.js';
 import { ThresholdStep } from './surfaces/founder-flow/ThresholdStep.js';
 import { FaqsStep } from './surfaces/founder-flow/FaqsStep.js';
+import { ProfilePictureStep } from './surfaces/founder-flow/ProfilePictureStep.js';
 import { CommunityStep } from './surfaces/founder-flow/CommunityStep.js';
 import { CampaignRevealStep } from './surfaces/founder-flow/CampaignRevealStep.js';
 import { CampaignReadyStep } from './surfaces/founder-flow/CampaignReadyStep.js';
@@ -740,6 +741,11 @@ const rootChildren: RouteObject[] = [
   {
     path: 'campaigns/:campaignId/setup/socials',
     element: <SocialsStep />,
+  },
+  {
+    /* The profile picture, between Socials and the page that claims the username. */
+    path: 'campaigns/:campaignId/setup/profile-picture',
+    element: <ProfilePictureStep />,
   },
   {
     path: 'campaigns/:campaignId/setup/review',

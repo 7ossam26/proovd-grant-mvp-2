@@ -225,7 +225,7 @@ function VisualsScreen({
       </div>
 
       <div className="ff-product__stage" data-page-stage="1">
-        <div className="ff-product__col">
+        <div className="ff-product__col" data-kb-group>
           <span className="ff-product__discount-slot"><DiscountPill fee={state.fee} item="visuals" className="ff-product__pill" celebration={uploadCelebration} ready={state.visuals.some((asset) => asset.state === 'stored')} /></span>
 
           <h1 className="ff-product__head" data-stage-anim="head">
@@ -357,20 +357,23 @@ function VisualsScreen({
               <div className="ff-product__empty" aria-hidden="true" />
             )}
           </div>
-          <button
-            type="button"
-            className="ff-product__cta"
-            data-stage-anim="cta"
-            aria-label={fromReview ? 'Next — back to Last look' : 'Next — your brand'}
-            onClick={next}
-          >
-            Next
-          </button>
-          {failure ? (
-            <p className="ff-product__failline" role="alert">
-              {failure}
-            </p>
-          ) : null}
+          {/* Phones pin this above Back and the guide while the list scrolls (visuals.css). */}
+          <div className="ff-product__footer">
+            <button
+              type="button"
+              className="ff-product__cta"
+              data-stage-anim="cta"
+              aria-label={fromReview ? 'Next — back to Last look' : 'Next — your brand'}
+              onClick={next}
+            >
+              Next
+            </button>
+            {failure ? (
+              <p className="ff-product__failline" role="alert">
+                {failure}
+              </p>
+            ) : null}
+          </div>
           <p className="ff-product__live sr-only" role="status" aria-live="polite">
             {said}
           </p>

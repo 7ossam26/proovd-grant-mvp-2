@@ -1,13 +1,15 @@
 /** Brand colors share the existing branding answer and its server-calculated discount. */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { founderFlowPath } from '@proovd/shared';
 import { SurfaceLoading } from '../../features/public/states.js';
 import { StatePanel, NO_ACTION } from '../../components/index.js';
 import { describeSaveState } from '../../lib/autosave.js';
 import type { WorkspaceState } from '../founder/api.js';
-import { FlowPage, HelpDrawer, useFlowNav } from './FlowPage.js';
+import { stageRelayIn } from '../../components/anim.js';
+import { FlowPage, HelpDrawer, flowDirection, useFlowNav } from './FlowPage.js';
 import { useSetupWorkspace, type SetupWorkspace } from './useSetup.js';
+import { usePhoneLayout } from './usePhoneLayout.js';
 import { DiscountPill } from './DiscountPill.js';
 import './colors.css';
 
@@ -114,7 +116,12 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
   const [angle, setAngle] = useState(90);
   const [celebration, setCelebration] = useState(0);
   const pendingCelebration = useRef(false);
+  // The entrance: pill, title, the picker card, Next, and the palette cascading in.
+  const stageRoot = useRef<HTMLDivElement>(null);
+  const arrival = useRef(flowDirection());
+  useLayoutEffect(() => stageRelayIn(stageRoot.current, arrival.current ?? 1, ['pill', 'head', 'panel', 'cta']), []);
   const locked = state.listingPaid;
+  const phone = usePhoneLayout();
   const draft = hsvHex(h, s, v);
   const solid = withOpacity(draft, opacity);
   const currentStops = stops.map((value, index) => index === stop ? solid : value);
@@ -254,15 +261,15 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
     void autosave.flush().then(() => leave(`${founderFlowPath('branding', campaignId)}${fromReview ? '?from=review' : ''}`, -1));
   }
   const arrow = <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M20 12H4m7-7-7 7 7 7" /></svg>;
-  return <div className="ff-colors" data-mode={mode}>
+  return <div className="ff-colors" ref={stageRoot} data-mode={mode} data-locked={locked || undefined}>
     <header className="ff-colors__top">
       <img src="/assets/proovd-logo.svg" alt="Proovd" />
       <HelpDrawer pageId="color" param={campaignId} trigger={<button type="button" className="ff-colors__help">Help</button>} />
     </header>
-    <div className="ff-colors__content">
+    <div className="ff-colors__content" data-kb-group>
       <DiscountPill fee={state.fee} item="branding" className="ff-colors__pill" celebration={celebration} />
-      <h1>Show us your colors!</h1>
-      <div className="ff-colors__panel">
+      <h1 data-stage-anim="head">Show us your colors!</h1>
+      <div className="ff-colors__panel" data-stage-anim="panel">
         <div className="ff-colors__picker">
           <div className="ff-colors__tabs" role="tablist" aria-label="Color type">
             {(['color', 'gradient'] as const).map((value) => <button key={value} id={`color-tab-${value}`} type="button" role="tab" aria-selected={mode === value} aria-controls="color-picker" tabIndex={mode === value ? 0 : -1} onClick={() => setMode(value)} onKeyDown={(event) => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) { event.preventDefault(); const other = event.key === 'Home' ? 'color' : event.key === 'End' ? 'gradient' : mode === 'color' ? 'gradient' : 'color'; setMode(other); document.getElementById(`color-tab-${other}`)?.focus(); } }}>{value === 'color' ? 'Color' : 'Gradient'}</button>)}
@@ -275,15 +282,21 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
             <div className="ff-colors__plane" style={{ backgroundColor: hsvHex(h, 1, 1) }} tabIndex={locked ? -1 : 0} role="group" aria-label="Pick a shade. Left and right change saturation; up and down change brightness." onPointerDown={(event) => startDrag(event, 'sv')} onKeyDown={planeKeys}>
               <span className="ff-colors__handle" style={{ left: `${s * 100}%`, top: `${(1 - v) * 100}%` }} />
             </div>
-            <div className="ff-colors__values">
+            <div className="ff-colors__values" data-kb-anchor>
               <select aria-label="Color format" value={format} onChange={(event) => { setFormat(event.target.value as 'hex' | 'rgb'); setHexDraft(null); }}><option value="hex">Hex</option><option value="rgb">RGB</option></select>
               <span className="ff-colors__chip" style={{ background: solid }} aria-hidden="true" />
-              <input id="brand-color-code" aria-label="Colour code" value={shownHex} aria-invalid={!validInput} spellCheck={false} autoComplete="off" disabled={locked} onChange={(event) => {
+              <input id="brand-color-code" aria-label="Colour code" value={shownHex} aria-invalid={!validInput} spellCheck={false} autoComplete="off" autoCapitalize="characters" autoCorrect="off" enterKeyHint="done" disabled={locked} onChange={(event) => {
                 const value = event.target.value; setHexDraft(value);
                 if (format === 'hex') applyHex(value.startsWith('#') ? value : `#${value}`);
                 else if (validRgb(value)) applyHex('#' + value.split(',').map((part) => Number(part.trim()).toString(16).padStart(2, '0')).join(''));
-              }} onBlur={() => { if (validInput) setHexDraft(null); }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }} />
-              <label><input aria-label="Color opacity" type="number" min="0" max="100" value={opacity} disabled={locked} onChange={(event) => setOpacity(Math.max(0, Math.min(100, Number(event.target.value))))} /><span>%</span></label>
+              }} onBlur={() => { if (validInput) setHexDraft(null); }} onKeyDown={(event) => {
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                // Phones: the keyboard's "done" closes the keyboard (the code is
+                // already applied as it is typed). Desktop: Enter adds the colour.
+                if (phone) event.currentTarget.blur(); else commit();
+              }} />
+              <label><input aria-label="Color opacity" type="number" inputMode="numeric" min="0" max="100" value={opacity} disabled={locked} onChange={(event) => setOpacity(Math.max(0, Math.min(100, Number(event.target.value))))} /><span>%</span></label>
             </div>
             <div className="ff-colors__hue" tabIndex={locked ? -1 : 0} role="slider" aria-label="Colour" aria-valuemin={0} aria-valuemax={360} aria-valuenow={Math.round(h)} onPointerDown={(event) => startDrag(event, 'hue')} onKeyDown={hueKeys}>
               <span className="ff-colors__handle" style={{ left: `${h / 360 * 100}%` }} />
@@ -293,14 +306,14 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
         <div className="ff-colors__swatches" aria-label="Your color palette">
           {Array.from({ length: SLOTS }, (_, index) => {
             const color = saved[index];
-            if (!color && index === saved.length) return <div key={`draft-${index}`} className="ff-colors__addcard" data-palette-slot={index + 1}>
+            if (!color && index === saved.length) return <div key={`draft-${index}`} className="ff-colors__addcard" data-palette-slot={index + 1} data-stage-each>
               <div style={{ background: paint }} aria-label="Selected color preview" />
               <button type="button" disabled={locked || !validInput} onClick={commit}>Add</button>
             </div>;
-            return color ? <div key={color} className="ff-colors__saved" data-palette-slot={index + 1} style={{ background: color }}>
+            return color ? <div key={color} className="ff-colors__saved" data-palette-slot={index + 1} data-stage-each style={{ background: color }}>
               <button type="button" aria-label={`Remove ${color.toUpperCase()}`} disabled={locked} onClick={() => removeColor(color)}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
               <span>{color.startsWith('linear-gradient') ? 'Gradient' : color.toUpperCase()}</span>
-            </div> : <button type="button" key={index} className="ff-colors__empty" aria-label="Choose another color" disabled={locked} onClick={() => document.getElementById('brand-color-code')?.focus()}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M12 3v18M3 12h18" /></svg></button>;
+            </div> : <button type="button" key={index} className="ff-colors__empty" data-stage-each aria-label={phone ? 'Add this color' : 'Choose another color'} disabled={locked} onClick={() => { if (phone) commit(); else document.getElementById('brand-color-code')?.focus(); }}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M12 3v18M3 12h18" /></svg></button>;
           })}
         </div>
       </div>
@@ -308,7 +321,7 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
         {locked ? 'Your listing fee is paid, so your campaign colors stay as they were checked.' : autosave.state.status === 'failed' || autosave.state.status === 'retrying' ? describeSaveState(autosave.state) : said}
         {autosave.state.status === 'failed' && <button type="button" onClick={() => void autosave.flush()}>Retry save</button>}
       </div>
-      <button type="button" className="ff-colors__next" aria-label={fromReview ? 'Next \u2014 back to Last look' : 'Next \u2014 your interview'} onClick={next}>Next</button>
+      <button type="button" className="ff-colors__next" data-stage-anim="cta" aria-label={fromReview ? 'Next \u2014 back to Last look' : 'Next \u2014 your interview'} onClick={next}>Next</button>
     </div>
     <button type="button" className="ff-colors__back" aria-label="Back to your brand" onClick={back}>{arrow}Back</button>
   </div>;

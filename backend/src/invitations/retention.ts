@@ -188,6 +188,8 @@ export async function anonymiseDraft(
         phone: null,
         phonePrefilled: null,
         dateOfBirth: null,
+        // A photo of the person is as personal as anything here.
+        avatar: null,
         country: null,
         stateRegion: null,
         businessName: null,

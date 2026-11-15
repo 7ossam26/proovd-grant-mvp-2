@@ -55,7 +55,9 @@
  .ff-interview__next { min-height:60px; }
 }
 @media(max-width:600px) {
- .ff-interview { padding:100px 20px 90px; }
+ /* Pill, title, scheduler and Next are one group, centred on the screen; the
+    96px above clears the logo bar and the 96px below clears Back. */
+ .ff-interview { display:flex; flex-direction:column; justify-content:center; padding:96px 20px; }
  .ff-interview__top { top:24px; left:24px; right:24px; }
  .ff-interview__content { width:100%; }
  .ff-interview__pill { font-size:16px; padding:10px 14px; margin-bottom:28px; }
@@ -74,5 +76,35 @@
  .ff[data-flow-page='interview'][data-back-navigation] .ff-interview .ff-interview__back { position:absolute !important; }
 }
 @media(prefers-reduced-motion:reduce) { .ff-interview__platforms button { transition:none; } }
+/* A time was chosen without a way to meet: the platform buttons ask for one. */
+.ff-interview__platforms[data-attention] button:not([aria-pressed='true']) { border-color:#f97066; }
+/* Phones: duration and timezone show their value with the chevron right
+   beside it; the native select lies invisible over each, so a tap opens the
+   iPhone's own picker (InterviewStep renders this only at phone width). */
+@media(max-width:600px) {
+ .ff-interview__settings { align-items:center; }
+ .ff-interview__picker { position:relative; display:inline-flex; align-items:center; gap:6px; min-height:44px; color:#102719; font-size:16px; font-weight:700; white-space:nowrap; }
+ .ff-interview__picker svg { flex:none; width:16px; height:16px; color:#838e87; }
+ .ff-interview .ff-interview__settings .ff-interview__picker select { position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; padding:0; border:0; background:none; opacity:0; font-size:16px; cursor:pointer; }
+}
 
 .ff-interview__wheel-row { scroll-snap-stop:always; }
+
+/* The first row of each wheel is "nothing booked" (the interview is
+   optional); it names what to pick, quietly, instead of leaving the green
+   band empty. */
+.ff-interview__wheel-row[data-blank]::before { content:attr(data-blank); color:#b3bdb7; }
+
+/* Wider than a phone: the page sits in the middle of the screen (auto
+   margins, so a short window still scrolls rather than cutting the top off),
+   and the day-and-time wheels line up with Next (both 74.5% wide and
+   centred) with the platform buttons hanging to their left, instead of the
+   pair being centred and the wheels pushed right of Next. */
+@media(min-width:601px) {
+ .ff-interview { box-sizing:border-box; display:flex; flex-direction:column; }
+ .ff-interview__content { margin:auto; }
+ .ff-interview__scheduler { grid-template-columns:8.17% 74.5%; column-gap:4.58%; padding-right:0; }
+}
+@media(min-width:1025px) and (min-height:801px) {
+ .ff-interview { padding-top:max(112px,12.6svh); padding-bottom:max(100px,11.7svh); }
+}

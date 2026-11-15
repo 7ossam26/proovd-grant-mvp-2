@@ -1,6 +1,6 @@
 import { Fragment, useRef } from 'react';
 
-function phoneParts(value: string) {
+export function phoneParts(value: string) {
   const digits = value.replace(/\D/g, '');
   const international = value.trim().startsWith('+') && !value.trim().startsWith('+1');
   const national = !international && (value.trim().startsWith('+1') || (digits.length === 11 && digits.startsWith('1')))

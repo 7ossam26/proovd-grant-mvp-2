@@ -1,10 +1,11 @@
 /* Sized in Figma units (--u = one Figma pixel), so the whole letter and its
-   button scale together to fit the window. */
+   button scale together to fit the window. It fills 83% of the room it could,
+   so the letter sits in the sky with air around it rather than edge to edge. */
 .ff[data-flow-page='campaign-ready'] .ff__top { display:none; }
 
 .campaign-ready {
   --edge:clamp(16px, 4dvh, 40px);
-  --u:max(.5px, min(calc((100vw - 48px) / 1209), calc((100dvh - 2 * var(--edge)) / 1200)));
+  --u:max(.5px, calc(min(calc((100vw - 48px) / 1209), calc((100dvh - 2 * var(--edge)) / 1200)) * .83));
   position:fixed;
   inset:0;
   z-index:30;
@@ -126,4 +127,30 @@
   .campaign-ready__begin { transition:none; }
   .campaign-ready__begin:hover,
   .campaign-ready__begin:active { transform:none; }
+}
+
+/* Phones: the whole letter and Begin Tour on one screen, with air around it.
+   The type steps down to a comfortable reading size (it scales a little with
+   the screen's height, so a shorter phone still fits), the paragraphs breathe
+   evenly, and the signature sits small at the left, under the letter. */
+@media (max-width:600px) {
+  .campaign-ready { --fit:min(1px, calc(100svh / 860)); overflow-y:auto; }
+  .campaign-ready__stage {
+    justify-content:center;
+    padding:max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  }
+  .campaign-ready__card {
+    padding:calc(32 * var(--fit)) 26px calc(26 * var(--fit));
+    border-radius:22px;
+    font-size:calc(14.5 * var(--fit));
+    line-height:1.5;
+  }
+  .campaign-ready__card p + p,
+  .campaign-ready__card h1 + p { margin-top:calc(18 * var(--fit)); }
+  .campaign-ready__aside { margin-top:2px; }
+  .campaign-ready__card .campaign-ready__emails { gap:2px 16px; margin-top:calc(18 * var(--fit)); font-size:calc(13.5 * var(--fit)); line-height:1.7; }
+  .campaign-ready__signoff { align-self:flex-start; padding-top:calc(26 * var(--fit)); text-align:left; }
+  .campaign-ready__card .campaign-ready__signature { font-size:calc(25 * var(--fit)); line-height:1.25; }
+  .campaign-ready__card .campaign-ready__role { margin-top:0; font-size:calc(14 * var(--fit)); }
+  .campaign-ready__begin { height:calc(66 * var(--fit)); margin-top:calc(18 * var(--fit)); border-radius:16px; font-size:22px; }
 }

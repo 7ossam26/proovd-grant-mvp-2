@@ -165,25 +165,35 @@
   .ff-verify__actions { width: 100%; margin-top: 48px; }
   .ff-verify__cta { height: 68px; font-size: 28px; border-radius: 14px; box-shadow: inset 0 3px 12px rgb(255 255 255 / 75%); }
 }
-/* Phone: full readable address, native email keyboard and a thumb-reachable CTA. */
+/* Phone: full readable address, native email keyboard and a thumb-reachable CTA.
+   Title, address and button are one group, centred on the screen. While the
+   address is being edited the group sits just above the keyboard
+   (keyboardLift.ts seats it there and glides it from where it was). */
 @media (max-width: 600px) {
   .ff-verify__stage {
     flex-direction: column;
     align-items: center;
-    padding: calc(100px + env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+    padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
   }
   .ff-verify__col { flex: 1; width: min(100%, 440px); align-items: stretch; }
-  .ff-verify__head { margin-top: clamp(24px, 6svh, 56px); font-size: clamp(30px, 8.5cqw, 36px); font-weight: 500; line-height: 1.2; text-align: left; text-wrap: pretty; }
+  /* `margin-top: auto` here and `margin-bottom: auto` on the actions centre
+     the group in the screen. */
+  .ff-verify__head { margin-top: auto; font-size: clamp(30px, 8.5cqw, 36px); font-weight: 500; line-height: 1.2; text-align: left; text-wrap: pretty; }
   .ff-verify__field { margin-top: 40px; padding-bottom: 16px; gap: 8px; }
   .ff-verify__field::after { height: 1px; background-size: auto; }
-  .ff-verify__display { display: block; min-height: 44px; align-content: center; font-size: clamp(20px, 6.7cqw, 28px); font-weight: 700; line-height: 1.4; letter-spacing: -.025em; overflow-wrap: anywhere; }
-  .ff-verify__input { position: absolute; inset: 0; height: 100%; font-size: clamp(20px, 6.7cqw, 28px); line-height: 1.4; letter-spacing: -.025em; opacity: 0; }
+  .ff-verify__display { display: block; min-height: 44px; align-content: center; font-size: clamp(22px, 7.4cqw, 30px); font-weight: 700; line-height: 1.4; letter-spacing: -.025em; overflow-wrap: anywhere; }
+  .ff-verify__input { position: absolute; inset: 0; height: 100%; font-size: clamp(22px, 7.4cqw, 30px); line-height: 1.4; letter-spacing: -.025em; opacity: 0; }
   .ff-verify__address[data-editing='true'] .ff-verify__input { opacity: 1; }
   .ff-verify__address[data-editing='true'] .ff-verify__display { visibility: hidden; }
   .ff-verify__pencil { width: 44px; height: 44px; padding: 10px; }
-  .ff-verify__actions { margin-top: auto; padding-top: 48px; }
-  .ff-verify__cta { height: 56px; font-size: 20px; border-radius: 12px; }
-    .ff-verify[data-editing='true'] .ff-verify__head { margin-top: 0; }
+  .ff-verify__actions { margin-top: 40px; margin-bottom: auto; padding-top: 0; }
+  .ff-verify__cta { height: clamp(58px, 16.5vw, 72px); font-size: clamp(23px, 6.6vw, 29px); border-radius: clamp(14px, 4vw, 18px); }
+  /* Editing: the group drops its centring and takes only its own height, so
+     keyboardLift.ts can seat it on the keyboard without it running past the
+     screen's bottom edge. */
+  .ff[data-input-active='true'] .ff-verify__col { flex: none; }
+  .ff[data-input-active='true'] .ff-verify__head { margin-top: 0; }
+  .ff[data-input-active='true'] .ff-verify__actions { margin-bottom: 0; }
 }
 @media (max-height: 500px) {
   .ff-verify__stage { padding-top: 72px; padding-bottom: 24px; }

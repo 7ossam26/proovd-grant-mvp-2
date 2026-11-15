@@ -125,8 +125,11 @@ export function createAdminLaunchRouter(deps: AdminLaunchDeps): Router {
 
     const status =
       result.status === 'not_found' ? 404 : result.status === 'not_due' || result.status === 'not_scheduled' ? 409 : 422;
+    // `title` is what the Admin client keys on: a refusal without one is shown
+    // as "answered N with no explanation", which hides the reason below.
     res.status(status).json({
       error: result.status,
+      title: 'The campaign was not launched',
       whatHappened:
         result.status === 'not_found'
           ? 'That campaign could not be found.'
@@ -134,7 +137,15 @@ export function createAdminLaunchRouter(deps: AdminLaunchDeps): Router {
             ? 'No launch time is scheduled for this campaign yet.'
             : result.status === 'not_due'
               ? `The scheduled launch time (${result.campaignLiveAt.toISOString()}) has not arrived yet.`
-              : result.reason,
+              : `It cannot launch because ${result.reason}.`,
+      next:
+        result.status === 'not_found'
+          ? 'Reload the panel. Nothing was changed.'
+          : result.status === 'not_scheduled'
+            ? 'Schedule a launch time first. Scheduling needs every launch-required Creator to be ready.'
+            : result.status === 'not_due'
+              ? 'Launch again once the scheduled time has passed. Nothing was changed.'
+              : 'Nothing was changed. Schedule a launch time once every launch-required Creator is ready.',
     });
   });
 

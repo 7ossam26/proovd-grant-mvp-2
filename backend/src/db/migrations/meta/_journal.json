@@ -568,6 +568,13 @@
       "when": 1794182400001,
       "tag": "0080_reward_after_launch_price",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1794182400002,
+      "tag": "0081_founder_avatar",
+      "breakpoints": true
     }
   ]
 }

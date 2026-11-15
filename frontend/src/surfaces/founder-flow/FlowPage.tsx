@@ -44,6 +44,7 @@ import {
 } from '@proovd/shared';
 import { Button } from '../../components/Button.js';
 import { pageExit, relayIn } from '../../components/anim.js';
+import { keyboardLift } from './keyboardLift.js';
 import { useProovdMotion } from '../../motion/MotionProvider.js';
 import { HelpDrawer } from './HelpDrawer.js';
 import { SupportBookshelf } from './SupportBookshelf.js';
@@ -147,6 +148,11 @@ interface FlowPageProps {
 export function FlowPage({ pageId, param, meta, badge, children }: FlowPageProps) {
   const navigate = useNavigate();
   const stageRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+
+  // Phones: centred at rest, lifted above the keyboard while a field is in
+  // use. See keyboardLift.ts.
+  useLayoutEffect(() => keyboardLift(mainRef.current), [pageId]);
 
   // Content under `data-*` motion attributes changes with the page, so the
   // runtime has to be re-bound (DNA §6). Skipping this is how animations die
@@ -206,7 +212,7 @@ export function FlowPage({ pageId, param, meta, badge, children }: FlowPageProps
 
   return (
     <FlowNavContext.Provider value={{ leave, leaveToPage, swapToPage, param }}>
-      <main className="ff" data-flow-page={pageId} data-back-navigation={hasBackNavigation || undefined}>
+      <main className="ff" ref={mainRef} data-flow-page={pageId} data-back-navigation={hasBackNavigation || undefined}>
         <div className="ff__stage" ref={stageRef}>
           <div className="ff__top">
             {/* Not a link. A draft address is not a site, and the way out of a

@@ -257,6 +257,12 @@ export const founderClaimProfiles = pgTable(
      * the same provenance quartet every other claim field has.
      */
     username: text('username'),
+    /**
+     * The profile picture (migration 0081): `preset:NN` for one of Proovd's
+     * illustrated avatars, or the Founder's own photo as a small data URL.
+     * Cleared with everything else when the record is anonymised.
+     */
+    avatar: text('avatar'),
     usernameSupplier: fieldSupplier('username_supplier'),
     usernamePrefilled: text('username_prefilled'),
     usernameEditedAt: timestamp('username_edited_at', { withTimezone: true }),

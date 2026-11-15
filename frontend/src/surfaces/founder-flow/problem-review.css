@@ -39,12 +39,18 @@
   text-align: center;
   margin: 0 0 1.15cqw;
 }
+/* Words are inline-block only so the entrance can lift each one; without
+   overflow clipping their baseline stays the line's own. */
+.ff-prob--reference .ff-prob__word { display: inline-block; }
 .ff-prob--reference[data-answer] .ff-prob__sticker {
   width: auto;
   height: 8.9cqw;
   vertical-align: -2.1cqw;
   margin: 0 1.25cqw;
 }
+/* Phones put the sticker after the last word instead; that copy is hidden
+   here, and the phone block swaps which one shows. */
+.ff-prob--reference .ff-prob__end-sticker { display: none; }
 .ff-prob--reference .ff-prob__head--edit { min-height: 8.9cqw; gap: 1.6cqw; }
 .ff-prob--reference .ff-prob__panel {
   position: relative;
@@ -106,7 +112,8 @@
 }
 .ff-prob--reference .ff-prob__edit svg { width: 2.3cqw; height: 2.3cqw; }
 .ff-prob--reference .ff-prob__edit .ff-prob__edit-outline { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-dasharray: 9 8; pointer-events: none; }
-.ff-prob--reference .ff-prob__edit:hover { background: #e9ffe1; }
+/* The brand mint (--brand, #41ED98) at low opacity. */
+.ff-prob--reference .ff-prob__edit:hover { background: rgb(65 237 152 / 12%); }
 .ff-prob--reference .ff-prob__cta {
   height: 11.0345cqw;
   margin-top: 4.25cqw;
@@ -158,6 +165,110 @@
   .ff-prob--reference[data-editing='true'] .ff-prob__col { width: min(100%, 640px); }
   .ff-prob--reference[data-editing='true'] .ff-prob__head { min-height: 0; font-size: clamp(24px, 4.486cqw, 32px); margin-bottom: 20px; }
   .ff-prob--reference[data-editing='true'] .ff-prob__edit { width: 128px; height: 48px; font-size: 24px; }
+}
+/* Phones only — iOS-native proportions on the same design. Desktop and tablet
+   (above 600px) keep the rules above untouched. Instead of one centred block
+   pushed down by a desktop-sized top padding, the title (with its sticker at
+   the end of the sentence) sits directly above the card, the two are centred
+   as one group, and the Confirm button is a full-width bar flush with the
+   bottom edge. The sizes keep the desktop design's own proportions
+   (answer text about 0.8 of the title, button label close to the title) at
+   a 375pt phone: a 29pt title, 23pt answer, 62pt button, 16pt margins and
+   touch targets of 44pt or more. They grow with the screen up to 600px. */
+@media (max-width: 600px) {
+  /* The title and card centred as one group above the Confirm bar, which sits
+     at the bottom edge (no padding under or beside it, so it touches the
+     screen's edges). Side margins live on the title and the card rather than
+     on the column, so the bar can run edge to edge. */
+  .ff-prob--reference .ff-prob__stage {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    height: 100svh;
+    min-height: 0;
+    /* +16px balances the extra 16px under the title, so the title holds its
+       place and only the card moves down. */
+    padding: calc(max(env(safe-area-inset-top), 12px) + 44px) 0 0;
+  }
+  .ff-prob--reference .ff-prob__col,
+  .ff-prob--reference[data-editing='true'] .ff-prob__col {
+    --side-l: max(clamp(16px, 4.3vw, 24px), env(safe-area-inset-left));
+    --side-r: max(clamp(16px, 4.3vw, 24px), env(safe-area-inset-right));
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+  .ff-prob--reference .ff-prob__head,
+  .ff-prob--reference[data-editing='true'] .ff-prob__head {
+    font-size: clamp(28px, 7.7vw, 40px);
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    margin: auto 0 calc(clamp(22px, 6.4vw, 30px) + 16px);
+    padding: 0 var(--side-r) 0 var(--side-l);
+  }
+  /* The edit heading is one short sentence; a step smaller keeps it on a
+     single line on a 375pt phone. */
+  .ff-prob--reference[data-editing='true'] .ff-prob__head { font-size: clamp(23px, 6.4vw, 34px); }
+  /* The sticker ends the sentence on phones: the copy before the last word is
+     hidden and the one after it shows, kept on the last word's line. */
+  .ff-prob--reference .ff-prob__sticker--mid { display: none; }
+  .ff-prob--reference .ff-prob__end { white-space: nowrap; }
+  .ff-prob--reference .ff-prob__end-sticker { display: inline; }
+  .ff-prob--reference[data-answer] .ff-prob__end-sticker .ff-prob__sticker { height: 1.85em; vertical-align: -.55em; margin: 0; }
+  /* Directly under the title. The title's `margin-top: auto` and this
+     `margin-bottom: auto` centre the pair between the top and the bar. Long
+     answers scroll inside it. */
+  .ff-prob--reference .ff-prob__panel {
+    --pad-y: clamp(22px, 6.4vw, 30px);
+    --pad-x: clamp(20px, 5.9vw, 28px);
+    --pad-b: clamp(88px, 24.5vw, 112px);
+    flex: none;
+    margin: 0 var(--side-r) auto var(--side-l);
+    height: clamp(300px, 44svh, 520px);
+    padding: var(--pad-y) var(--pad-x) var(--pad-b);
+    border-radius: clamp(20px, 5.3vw, 26px);
+  }
+  .ff-prob--reference .ff-prob__panel::before { border-radius: clamp(12px, 3.2vw, 16px); }
+  .ff-prob--reference .ff-prob__sheet { position: absolute; inset: var(--pad-y) var(--pad-x) var(--pad-b); height: auto; }
+  .ff-prob--reference .ff-prob__text { font-size: clamp(23px, 6.6vw, 30px); line-height: 1.42; letter-spacing: -0.01em; }
+  .ff-prob--reference .ff-prob__editrow { bottom: clamp(22px, 6.4vw, 30px); }
+  .ff-prob--reference .ff-prob__edit,
+  .ff-prob--reference[data-editing='true'] .ff-prob__edit {
+    width: clamp(124px, 34vw, 156px);
+    height: clamp(46px, 12.8vw, 56px);
+    gap: clamp(8px, 2.4vw, 11px);
+    font-size: clamp(19px, 5.3vw, 24px);
+  }
+  .ff-prob--reference .ff-prob__edit svg { width: clamp(18px, 4.8vw, 22px); height: clamp(18px, 4.8vw, 22px); }
+  /* The Confirm bar: full width and flush with the bottom edge, like an iOS
+     bottom bar. Its label stays above the home indicator; the extra height
+     under it is the safe area, filled with the bar's own colour. */
+  .ff-prob--reference .ff-prob__cta {
+    flex: none;
+    width: 100%;
+    height: calc(clamp(88px, 23vw, 104px) + env(safe-area-inset-bottom));
+    margin: clamp(20px, 5.3vw, 28px) 0 0;
+    padding: 0 0 env(safe-area-inset-bottom);
+    border-radius: 0;
+    font-size: clamp(25px, 7vw, 31px);
+  }
+  /* Editing brings up the keyboard over the bottom half: the title and card
+     move to the top and the bar folds away (the base rule collapses it). */
+  .ff-prob--reference[data-editing='true'] .ff-prob__head { margin-top: 0; }
+  .ff-prob--reference[data-editing='true'] .ff-prob__cta { padding: 0; margin: 0; }
+  /* With the keyboard up (keyboardLift.ts gives its height) the title and card
+     sit on it: the card ends 20px above the keyboard, and on a short screen
+     the card gives up height rather than run under it. */
+  .ff[data-input-active='true'] .ff-prob--reference[data-editing='true'] .ff-prob__stage { padding-bottom: 0; }
+  .ff[data-input-active='true'] .ff-prob--reference[data-editing='true'] .ff-prob__head { margin-top: auto; }
+  .ff[data-input-active='true'] .ff-prob--reference[data-editing='true'] .ff-prob__panel {
+    flex: 0 1 auto;
+    min-height: 180px;
+    margin-bottom: calc(var(--kb-height, 334.5px) + 20px);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .ff-prob--reference .ff-prob__stage,

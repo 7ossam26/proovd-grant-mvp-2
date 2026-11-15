@@ -15,6 +15,8 @@ import { FlowPage, HelpDrawer, flowDirection, useFlowNav } from './FlowPage.js';
 import './details.css';
 import { DetailsBirthday } from './DetailsBirthday.js';
 import { DetailsPhone } from './DetailsPhone.js';
+import { DetailsPhoneField } from './DetailsPhoneField.js';
+import { usePhoneLayout } from './usePhoneLayout.js';
 import { preloadMatchArtwork } from './MatchStep.js';
 import {
   fetchFounderDetails,
@@ -24,7 +26,7 @@ import {
 } from '../founder/api.js';
 
 /** `verifyIntro`'s fixed list, filtered to what this page has. */
-const RELAY = ['panel', 'art', 'cta'] as const;
+const RELAY = ['art', 'panel', 'cta'] as const;
 
 /* ── The copy, verbatim ────────────────────────────────────────────────────
    Every string below is the reference's own. `Next` is not in §33.11.4's
@@ -137,6 +139,14 @@ function ageFrom(iso: string | null): number | null {
   return age;
 }
 
+/** What the page's picture shows for the profile picture on the account. */
+function profileArt(avatar: string | null | undefined): { src: string; kind?: 'avatar' | 'photo' } {
+  const preset = avatar ? /^preset:(\d{2})$/.exec(avatar)?.[1] : undefined;
+  if (preset) return { src: `/assets/avatars/cutout-${preset}.webp`, kind: 'avatar' };
+  if (avatar?.startsWith('data:image/')) return { src: avatar, kind: 'photo' };
+  return { src: '/assets/founder-diving.png' };
+}
+
 export function DetailsStep() {
   const { campaignId = '' } = useParams();
   const [details, setDetails] = useState<FounderDetails | null>(null);
@@ -201,6 +211,7 @@ function Screen({
      reinstate a digit somebody had just deleted. */
   const [username, setUsername] = useState<string | null>(null);
   const [phone, setPhone] = useState<string | null>(null);
+  const phoneLayout = usePhoneLayout();
   const [dob, setDob] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const seeded = useRef(false);
@@ -283,8 +294,8 @@ function Screen({
       <button
         type="button"
         className="ff-hl__back"
-        aria-label="Back to Your socials"
-        onClick={() => leaveToPage('socials', -1)}
+        aria-label="Back to Your profile picture"
+        onClick={() => leaveToPage('profile-picture', -1)}
       >
         <svg
           viewBox="0 0 24 24"
@@ -342,14 +353,22 @@ function Screen({
       ) : (
         <div className="ff-hl__stage" data-page-stage="1">
           <div className="ff-hl__grid">
-            <img
-              className="ff-hl__art"
-              data-stage-anim="art"
-              src="/assets/founder-diving.png"
-              alt=""
-            />
+            {/* The profile picture from the step before: their own photo, or
+                the avatar they chose standing on its cyan. Nothing chosen yet
+                keeps the reference's photograph. */}
+            {profileArt(details.avatar).kind === 'avatar'
+              ? <div className="ff-hl__art" data-stage-anim="art" data-art="avatar">
+                  <img className="ff-hl__art-figure" src={profileArt(details.avatar).src} alt="" />
+                </div>
+              : <img
+                  className="ff-hl__art"
+                  data-stage-anim="art"
+                  data-art={profileArt(details.avatar).kind}
+                  src={profileArt(details.avatar).src}
+                  alt=""
+                />}
 
-            <div className="ff-hl__panel" data-stage-anim="panel">
+            <div className="ff-hl__panel" data-kb-group data-stage-anim="panel">
               <h1 className="ff-hl__greet">{details.name?.trim() ? `Good to have you, ${details.name.trim().split(/\s+/)[0]}!` : GREETING}</h1>
 
               <div className="ff-hl__row ff-hl__row--name">
@@ -371,12 +390,19 @@ function Screen({
               </div>
 
               <div className="ff-hl__row ff-hl__row--phone">
-                <label className="ff-hl__label" htmlFor="ff-hl-phone">
+                <label className="ff-hl__label" id="ff-hl-phone-label" htmlFor={phoneLayout ? 'ff-hl-phone-field' : 'ff-hl-phone'}>
                   {PHONE_LABEL}
                 </label>
-                <DetailsPhone value={phone ?? ''} onChange={setPhone} onBlur={() => {
-                  if ((phone ?? '') !== (details.phone ?? '')) void save({ phone });
-                }} />
+                {/* Phones get the number as one native field; desktop keeps the digit boxes. */}
+                {phoneLayout ? (
+                  <DetailsPhoneField value={phone ?? ''} onChange={setPhone} labelledBy="ff-hl-phone-label" onBlur={() => {
+                    if ((phone ?? '') !== (details.phone ?? '')) void save({ phone });
+                  }} />
+                ) : (
+                  <DetailsPhone value={phone ?? ''} onChange={setPhone} onBlur={() => {
+                    if ((phone ?? '') !== (details.phone ?? '')) void save({ phone });
+                  }} />
+                )}
               </div>
 
               <DetailsBirthday

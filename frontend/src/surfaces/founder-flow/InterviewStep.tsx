@@ -1,12 +1,14 @@
 /** Interview selection uses the existing booking endpoint; confirmation and discounts stay server-owned. */
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import type { MeetingProvider } from '@proovd/shared';
 import { SurfaceLoading } from '../../features/public/states.js';
 import { StatePanel, NO_ACTION } from '../../components/index.js';
 import { bookInterview, rescheduleInterview, FounderRequestError, type WorkspaceState } from '../founder/api.js';
 import { InterviewEmbed } from '../founder/InterviewBooking.js';
-import { FlowPage, HelpDrawer, useFlowNav } from './FlowPage.js';
+import { stageRelayIn } from '../../components/anim.js';
+import { FlowPage, HelpDrawer, flowDirection, useFlowNav } from './FlowPage.js';
+import { usePhoneLayout } from './usePhoneLayout.js';
 import { useSetupWorkspace } from './useSetup.js';
 import { DiscountPill } from './DiscountPill.js';
 import { InterviewWheel } from './InterviewWheel.js';
@@ -24,6 +26,7 @@ const ZONES = [
   ['Australia/Sydney', 'Sydney'], ['UTC', 'UTC'],
 ];
 const HOURS = [10, 11, 12, 13, 14, 15, 16, 17];
+const DURATIONS = ['10', '15', '30'];
 function dateKey(at: Date, timezone: string) {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: timezone, year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(at);
   const part = (type: string) => parts.find((value) => value.type === type)!.value;
@@ -93,15 +96,24 @@ function InterviewScreen({ campaignId, state, refresh }: {
   const interview = state.interview;
   const booking = interview.booking;
   const [now] = useState(() => new Date());
-  const [timezone, setTimezone] = useState(booking?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+  // New York unless a booking already chose a zone.
+  const [timezone, setTimezone] = useState(booking?.timezone || 'America/New_York');
   const [platform, setPlatform] = useState<MeetingProvider | null>((PLATFORMS.find((entry) => entry.id === booking?.provider)?.id) ?? null);
   const [day, setDay] = useState<string | null>(booking?.scheduledAt ? dateKey(new Date(booking.scheduledAt), timezone) : null);
   const [hour, setHour] = useState<number | null>(booking?.scheduledAt ? Number(new Intl.DateTimeFormat('en-GB', { timeZone:timezone, hour:'2-digit', hourCycle:'h23' }).format(new Date(booking.scheduledAt))) : null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [needPlatform, setNeedPlatform] = useState(false);
+  const [duration, setDuration] = useState('15');
+  const phone = usePhoneLayout();
   const [selectedHere, setSelectedHere] = useState(false);
   const [celebration, setCelebration] = useState(0);
   const saving = useRef<Promise<boolean> | null>(null);
+  // The entrance: pill, title, the three ways to meet popping in, the
+  // wheels drifting up (never scaled: they measure their own rows), Next.
+  const stageRoot = useRef<HTMLDivElement>(null);
+  const arrival = useRef(flowDirection());
+  useLayoutEffect(() => stageRelayIn(stageRoot.current, arrival.current ?? 1, ['pill', 'head', 'hint', 'cta']), []);
   const live = selectedHere || !!booking && ['selected', 'confirmed'].includes(booking.status);
   const locked = state.listingPaid;
   const disabled = busy || locked;
@@ -136,7 +148,7 @@ function InterviewScreen({ campaignId, state, refresh }: {
     return work;
   }
   function pickPlatform(value: MeetingProvider) {
-    setPlatform(value); setFailure(null);
+    setPlatform(value); setFailure(null); setNeedPlatform(false);
   }
   function pickDay(value: string | null) {
     setDay(value); setFailure(null);
@@ -146,6 +158,13 @@ function InterviewScreen({ campaignId, state, refresh }: {
   }
   async function next() {
     if (saving.current) { if (!await saving.current) return; }
+    // A time without a way to meet cannot be booked: ask for the platform
+    // rather than moving on as if no time had been chosen.
+    else if (!locked && !live && (day !== null || hour !== null) && !platform) {
+      setNeedPlatform(true);
+      setFailure('Choose how you’d like to meet: Google Meet, Zoom or Teams.');
+      return;
+    }
     else if (!locked && (!live || timeChanged)) {
       if (live && (!day || hour === null)) { setFailure('Choose a date and time before continuing.'); return; }
       if (platform && day && hour !== null && !await save(platform, day, hour)) return;
@@ -156,27 +175,41 @@ function InterviewScreen({ campaignId, state, refresh }: {
   // Keep the saved row in place while scrolling away from it, including dates
   // outside the current two-week window. Removing it would shift every slot.
   if (bookedDay && !dateOptions.some((entry) => entry.value === bookedDay)) dateOptions.unshift({ value:bookedDay, label:dateLabel(bookedDay), accessibleLabel:dateLabel(bookedDay) });
-  return <div className="ff-interview">
+  return <div className="ff-interview" ref={stageRoot}>
     <header className="ff-interview__top">
       <img src="/assets/proovd-logo.svg" alt="Proovd" />
       <HelpDrawer pageId="interview" param={campaignId} trigger={<button type="button" className="ff-interview__help">Help</button>} />
     </header>
     <div className="ff-interview__content">
       <DiscountPill fee={state.fee} item="interview" className="ff-interview__pill" celebration={celebration} />
-      <h1>Book your founder interview</h1>
+      <h1 data-stage-anim="head">Book your founder interview</h1>
       <div className="ff-interview__scheduler">
-        <div className="ff-interview__platforms" role="group" aria-label="Choose how to meet">
-          {PLATFORMS.map((entry) => <button key={entry.id} type="button" aria-label={entry.label} title={entry.label} aria-pressed={platform === entry.id} disabled={disabled || live} onClick={() => pickPlatform(entry.id)}><PlatformIcon kind={entry.icon} /></button>)}
+        <div className="ff-interview__platforms" role="group" aria-label="Choose how to meet" data-attention={needPlatform || undefined}>
+          {PLATFORMS.map((entry) => <button key={entry.id} type="button" aria-label={entry.label} title={entry.label} aria-pressed={platform === entry.id} disabled={disabled || live} data-stage-each onClick={() => pickPlatform(entry.id)}><PlatformIcon kind={entry.icon} /></button>)}
         </div>
-        <div className="ff-interview__calendar">
+        <div className="ff-interview__calendar" data-stage-anim="hint">
           <div className="ff-interview__settings">
-            <select aria-label="Interview duration" defaultValue="30" disabled={disabled}><option value="30">30 min</option></select>
-            <select aria-label="Interview timezone" value={timezone} disabled={disabled || live} onChange={(event) => { setTimezone(event.target.value); setDay(null); setHour(null); setFailure(null); }}>
-              {zones.map(([zone, label]) => {
+            {(() => {
+              const durationSelect = <select aria-label="Interview duration" value={duration} disabled={disabled} onChange={(event) => setDuration(event.target.value)}>
+                {DURATIONS.map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}
+              </select>;
+              const zoneOptions = zones.map(([zone, label]) => {
                 const short = new Intl.DateTimeFormat('en-US', { timeZone:zone, timeZoneName:'short' }).formatToParts(now).find((part) => part.type === 'timeZoneName')?.value;
-                return <option key={zone} value={zone}>{label} ({short})</option>;
-              })}
-            </select>
+                return { zone, text:`${label} (${short})` };
+              });
+              const zoneSelect = <select aria-label="Interview timezone" value={timezone} disabled={disabled || live} onChange={(event) => { setTimezone(event.target.value); setDay(null); setHour(null); setFailure(null); setNeedPlatform(false); }}>
+                {zoneOptions.map((option) => <option key={option.zone} value={option.zone}>{option.text}</option>)}
+              </select>;
+              if (!phone) return <>{durationSelect}{zoneSelect}</>;
+              // Phones: each shows its value with the chevron right beside it,
+              // and the native select lies invisible over the pair, so a tap
+              // still opens the iPhone's own picker.
+              const chevron = <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>;
+              return <>
+                <label className="ff-interview__picker"><span>{duration} min</span>{chevron}{durationSelect}</label>
+                <label className="ff-interview__picker"><span>{zoneOptions.find((option) => option.zone === timezone)?.text ?? timezone}</span>{chevron}{zoneSelect}</label>
+              </>;
+            })()}
           </div>
           <div className="ff-interview__wheels">
             <div className="ff-interview__selection" aria-hidden="true" />
@@ -189,7 +222,7 @@ function InterviewScreen({ campaignId, state, refresh }: {
         {busy ? 'Saving your time...' : failure ? failure : locked ? 'Your listing fee is paid, so your interview selection is locked.' : timeChanged ? 'New time selected. Press Next to save.' : live ? booking?.status === 'confirmed' ? 'Your interview is confirmed.' : 'Time selected. Awaiting confirmation.' : ''}
         {failure && platform && day && hour !== null && <button type="button" onClick={() => void save(platform,day,hour)}>Try again</button>}
       </div>
-      <button type="button" className="ff-interview__next" aria-label={fromReview ? 'Next - back to Last look' : 'Next - your story'} disabled={busy} onClick={() => void next()}>Next</button>
+      <button type="button" className="ff-interview__next" data-stage-anim="cta" aria-label={fromReview ? 'Next - back to Last look' : 'Next - your story'} disabled={busy} onClick={() => void next()}>Next</button>
       {interview.embed.available && interview.embed.eventTypeLink && interview.embed.reference && !live && !locked && <details className="ff-interview__embed"><summary>Book it on the calendar instead</summary><InterviewEmbed eventTypeLink={interview.embed.eventTypeLink} reference={interview.embed.reference} /></details>}
     </div>
     <button type="button" className="ff-interview__back" disabled={busy} aria-label={fromReview ? 'Back to Last look' : 'Back to Your brand colours'} onClick={() => leaveToPage(fromReview ? 'last-look' : 'color', -1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Back</button>

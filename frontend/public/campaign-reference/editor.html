@@ -196,7 +196,7 @@ input[type=color]::-webkit-color-swatch{border:0;border-radius:4px}
   </div>
  </div>
  <div class="bar-c">
-  <button class="fs" id="fullscreen" type="button" title="Close the editor and go back to your page"><svg class="i" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="t">Close editor</span></button>
+  <button class="fs" id="fullscreen" type="button" title="Close the editor and go back to your page"><svg class="i" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="t">Close editor</span><span class="t-done">Done</span></button>
   <span class="zoom" id="zoom-chip" title="Zoomed out to fit your window" hidden></span>
  </div>
  <div class="bar-r">
@@ -213,10 +213,17 @@ input[type=color]::-webkit-color-swatch{border:0;border-radius:4px}
   <div class="device" id="device" style="left:var(--pv-frame);top:var(--pv-bar);width:calc(100vw - 2 * var(--pv-frame));height:calc(100vh - var(--pv-bar) - var(--pv-frame))"><iframe id="frame" data-src="./Main.dc.html" title="Your campaign page"></iframe></div>
  </section>
 
+ <!-- phones: what to do, and the way into brand settings (which open as a sheet) -->
+ <div class="mbar" id="mbar">
+  <p>Tap anything on the page to edit it</p>
+  <button class="mbar-brand" id="brand-open" type="button" aria-controls="panel" aria-expanded="false"><svg class="i"><use href="#i-color"/></svg><span>Brand</span></button>
+ </div>
+
  <aside class="panel" id="panel" aria-label="Edit panel">
  <div class="grip" id="grip" role="separator" aria-orientation="vertical" aria-label="Resize panel" tabindex="0"></div>
   <!-- nothing selected: brand settings -->
   <div class="view" id="view-page">
+   <div class="ph sheet-head"><div class="ph-t"><h2>Brand</h2></div><button class="ghost" id="brand-done" type="button">Done</button></div>
    <div class="pb">
     <div class="tips">
      <p>Click anything on the page to edit it</p>
@@ -299,6 +306,7 @@ input[type=color]::-webkit-color-swatch{border:0;border-radius:4px}
   </div>
  </aside>
 </main>
+<div class="sheet-scrim" id="sheet-scrim" aria-hidden="true"></div>
 
 <div class="pv" id="pv">
  <div class="pv-bar">
@@ -373,7 +381,8 @@ function setMode(next) {
  mode = next;
  if (mode === 'edit') enable(); else { clearInterval(retry); editingOn = false; post({ type: 'clipzy:edit:disable' }); }
  document.body.classList.toggle('previewing', mode === 'preview');
- $('.bar').inert = $('#panel').inert = mode === 'preview';
+ $('.bar').inert = $('#panel').inert = $('#mbar').inert = mode === 'preview';
+ if (mode === 'preview') brandSheet(false);
  pv.inert = mode !== 'preview';
  layout();
  const last = dev.getBoundingClientRect();
@@ -469,7 +478,19 @@ grip.addEventListener('keydown', e => {
  if (e.key === 'ArrowRight') { e.preventDefault(); setPanel(w - 16, true); }
 });
 $('#pv-panel').addEventListener('click', openPanel);
-$('.bar').inert = $('#panel').inert = true;
+$('.bar').inert = $('#panel').inert = $('#mbar').inert = true;
+
+/* Phones: the page fills the screen and its own toolbar edits whatever is tapped. Brand settings open from the bottom bar
+   as a sheet over the page; Done, the shade above it or Escape put it away. */
+const brandOpen = $('#brand-open');
+function brandSheet(on) {
+ document.body.classList.toggle('brand-open', on);
+ brandOpen.setAttribute('aria-expanded', String(on));
+ if (on) { $('#view-page .pb').scrollTop = 0; $('#brand-done').focus({ preventScroll: true }); }
+}
+brandOpen.addEventListener('click', () => { post({ type: 'clipzy:edit:deselect' }); brandSheet(true); });
+$('#brand-done').addEventListener('click', () => { brandSheet(false); brandOpen.focus({ preventScroll: true }); });
+$('#sheet-scrim').addEventListener('click', () => brandSheet(false));
 layout();
 
 /* ------------------------------------------------------------ connection to the page */
@@ -550,6 +571,7 @@ addEventListener('keydown', e => {
  if (mod && (k === 'z' || k === 'y') && !typing) { e.preventDefault(); post({ type: 'clipzy:edit:' + (e.shiftKey || k === 'y' ? 'redo' : 'undo') }); }
  if (e.key === 'Escape') {
   if (!$('#sections-menu').hidden) { closeMenu(true); return; }
+  if (document.body.classList.contains('brand-open')) { brandSheet(false); brandOpen.focus({ preventScroll: true }); return; }
   if (!typing && current) post({ type: 'clipzy:edit:deselect' });
  }
 });

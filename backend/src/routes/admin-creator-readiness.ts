@@ -206,7 +206,12 @@ export function createAdminCreatorReadinessRouter(deps: AdminCreatorReadinessDep
     const raw = typeof body['liveAt'] === 'string' ? body['liveAt'] : '';
     const liveAt = raw ? new Date(raw) : null;
     if (!liveAt || Number.isNaN(liveAt.getTime())) {
-      res.status(422).json({ error: 'invalid_live_at', whatHappened: 'A launch time needs a valid date/time.' });
+      res.status(422).json({
+        error: 'invalid_live_at',
+        title: 'The launch was not scheduled',
+        whatHappened: 'A launch time needs a valid date/time.',
+        next: 'Pick a launch time and try again. Nothing was changed.',
+      });
       return;
     }
     const result = await scheduleCampaignLive(db, { audit, mode: mode() }, {
@@ -216,9 +221,15 @@ export function createAdminCreatorReadinessRouter(deps: AdminCreatorReadinessDep
     });
     if (!result.ok) {
       const status = result.code === 'not_found' ? 404 : result.code === 'not_ready' ? 409 : 422;
+      // `title` is what the Admin client keys on; without it the refusal is
+      // shown as "no explanation". The blockers are folded into the sentence
+      // too, because the client renders only title, whatHappened and next.
+      const blockers = result.code === 'not_ready' ? (result.blockers ?? []) : [];
       res.status(status).json({
         error: result.code,
-        whatHappened: result.message,
+        title: 'The launch was not scheduled',
+        whatHappened: blockers.length ? `${result.message} ${blockers.join(' ')}` : result.message,
+        next: 'Nothing was changed. Resolve the above, then schedule again.',
         ...(result.code === 'not_ready' ? { blockers: result.blockers } : {}),
       });
       return;

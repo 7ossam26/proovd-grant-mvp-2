@@ -778,7 +778,7 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
       </div>
 
       <div className="ff-position__stage" data-page-stage="1">
-        <div className="ff-position__col">
+        <div className="ff-position__col" data-kb-group data-kb-anchor>
           <h1 className="ff-position__head" data-stage-anim="head">
             Lets talk about your competitors...<span className="ff-position__required" aria-hidden="true">*</span>
           </h1>

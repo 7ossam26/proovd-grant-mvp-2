@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Dialog } from 'radix-ui';
 import { SupportBookReader, type BookOrigin } from './SupportBookReader.js';
 import { SingleSupportBook } from './SupportBookshelf.js';
+import { usePhoneLayout } from './usePhoneLayout.js';
 import './plans-guide.css';
 
 const book = { page: 'rewards', file: 'plans', cover: '/assets/plans-guide.png', title: 'Features that sell more', color: '#8915fe' };
@@ -12,6 +13,7 @@ export function PlansGuide({ campaignId }: { campaignId: string }) {
   const [closing, setClosing] = useState(false);
   const [origin, setOrigin] = useState<BookOrigin | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
+  const phone = usePhoneLayout();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const dismiss = useCallback(() => setClosing(true), []);
   useEffect(() => {
@@ -44,7 +46,7 @@ export function PlansGuide({ campaignId }: { campaignId: string }) {
             <span className="plans-guide__copy">
               <Dialog.Title>You’re about to set your plans,</Dialog.Title>
               <span id="plans-guide-description">we recommend taking a minute to read our guide for higher conversion</span>
-              <span className="plans-guide__hint">(click to read)</span>
+              <span className="plans-guide__hint">{phone ? '(tap to read)' : '(click to read)'}</span>
             </span>
             <img src="/assets/plans-guide.png" alt="Features that sell more" />
           </button>

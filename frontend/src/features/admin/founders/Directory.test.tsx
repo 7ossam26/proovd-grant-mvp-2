@@ -52,7 +52,13 @@ describe('Admin Founder creation', () => {
     await user.type(within(dialog).getByLabelText('Founder name'), 'Maya Hassan');
     await user.type(within(dialog).getByLabelText('Email'), 'maya@example.com');
     await user.type(within(dialog).getByLabelText('Business'), 'Maya Labs');
-    await user.type(within(dialog).getByLabelText(/^Owner/), 'Nadia Admin');
+    const owner = within(dialog).getByLabelText('Owner');
+    expect(
+      within(owner).getAllByRole('option').map((option) => option.textContent),
+    ).toEqual(['Seif', 'Ziad', 'Hoss', 'Me5a']);
+    expect(owner).toHaveValue('Seif');
+    await user.selectOptions(owner, 'Ziad');
+    expect(within(dialog).queryByLabelText('Campaign type')).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText('Invitation source')).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText('What Proovd understood')).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: /send invite/i })).not.toBeInTheDocument();
@@ -68,10 +74,145 @@ describe('Admin Founder creation', () => {
       legalName: 'Maya Hassan',
       email: 'maya@example.com',
       productName: 'Maya Labs',
-      internalOwner: 'Nadia Admin',
+      internalOwner: 'Ziad',
     });
     expect(requests.some((request) => request.url.includes('create-and-invite'))).toBe(false);
     expect(requests.some((request) => /\/send$/.test(request.url))).toBe(false);
     await waitFor(() => expect(openFounder).toHaveBeenCalledWith('prospect-1'));
+  });
+});
+
+describe('Admin Founder bulk deletion', () => {
+  const founder = (id: string, legalName: string, email: string) => ({
+    prospectId: id,
+    legalName,
+    email,
+    businessName: `${legalName} Co`,
+    campaignCount: 1,
+    typeLabel: 'Idea Campaign',
+    lifecycle: 'Campaign setup',
+    workflowStage: null,
+    workflowStatus: 'Building campaign',
+    owner: 'Seif',
+    lastActiveAt: null,
+    searchText: `${legalName} ${email}`,
+    currentCampaign: null,
+    setup: { stage: 'Draft' },
+  });
+
+  let founders: ReturnType<typeof founder>[] = [];
+  /** Per-prospect answers for DELETE; anything unlisted succeeds. */
+  let deleteAnswers: Record<string, { status: number; body: unknown }> = {};
+
+  beforeEach(() => {
+    founders = [
+      founder('p-1', 'Ada One', 'ada@example.com'),
+      founder('p-2', 'Ben Two', 'ben@example.com'),
+      founder('p-3', 'Cy Three', 'cy@example.com'),
+    ];
+    deleteAnswers = {};
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
+      requests.push({ url, method, body });
+      if (url.endsWith('/api/admin/founders') && method === 'GET') {
+        return response(200, { founders });
+      }
+      const match = /\/api\/admin\/founders\/([^/]+)$/.exec(url);
+      if (match && method === 'DELETE') {
+        const id = decodeURIComponent(match[1] ?? '');
+        const answer = deleteAnswers[id];
+        if (answer) return response(answer.status, answer.body);
+        founders = founders.filter((row) => row.prospectId !== id);
+        return response(200, { deleted: true, email: body?.['confirmationEmail'] });
+      }
+      return response(404, { error: 'not_found', title: 'No stub' });
+    });
+  });
+
+  const deletes = () => requests.filter((request) => request.method === 'DELETE');
+
+  async function selectAndOpen(user: ReturnType<typeof userEvent.setup>, names: string[]) {
+    for (const name of names) {
+      await user.click(await screen.findByRole('checkbox', { name: `Select ${name}` }));
+    }
+    await user.click(screen.getByRole('button', { name: `Delete ${names.length} selected` }));
+    return screen.getByRole('dialog', { name: 'Permanently delete Founders' });
+  }
+
+  it('deletes each selected Founder through its own recorded delete', async () => {
+    const user = userEvent.setup();
+    render(<Directory onOpenFounder={vi.fn()} />);
+
+    const dialog = await selectAndOpen(user, ['Ada One', 'Cy Three']);
+    const list = within(dialog).getByRole('list', { name: 'Founders to delete' });
+    expect(within(list).getByText('Ada One')).toBeInTheDocument();
+    expect(within(list).getByText('Cy Three')).toBeInTheDocument();
+    expect(within(list).queryByText('Ben Two')).not.toBeInTheDocument();
+
+    const submit = within(dialog).getByRole('button', { name: 'Delete 2 Founders permanently' });
+    await user.type(within(dialog).getByLabelText('Type delete 2 founders to confirm'), 'delete 2 founders');
+    expect(submit).toBeDisabled(); // the reason is still missing
+    await user.type(within(dialog).getByLabelText('Required deletion reason'), 'Test data');
+    await user.click(submit);
+
+    await screen.findByText('2 Founders deleted permanently');
+    expect(deletes().map((request) => [request.url, request.body])).toEqual([
+      ['/api/admin/founders/p-1', { confirmationEmail: 'ada@example.com', reason: 'Test data' }],
+      ['/api/admin/founders/p-3', { confirmationEmail: 'cy@example.com', reason: 'Test data' }],
+    ]);
+    await waitFor(() => expect(screen.queryByText('Ada One')).not.toBeInTheDocument());
+    expect(screen.getByText('Ben Two')).toBeInTheDocument();
+    expect(screen.getByText('Select all shown')).toBeInTheDocument();
+  });
+
+  it('keeps going past a protected Founder and reports it', async () => {
+    deleteAnswers['p-1'] = {
+      status: 409,
+      body: {
+        error: 'deletion_blocked',
+        title: 'That Founder was not deleted',
+        whatHappened: 'A protected related record prevented permanent deletion. Nothing was deleted.',
+      },
+    };
+    const user = userEvent.setup();
+    render(<Directory onOpenFounder={vi.fn()} />);
+
+    const dialog = await selectAndOpen(user, ['Ada One', 'Ben Two']);
+    await user.type(within(dialog).getByLabelText('Type delete 2 founders to confirm'), 'Delete 2 Founders');
+    await user.type(within(dialog).getByLabelText('Required deletion reason'), 'Test data');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete 2 Founders permanently' }));
+
+    const report = await screen.findByRole('dialog', { name: 'Founders not deleted' });
+    expect(within(report).getByText('1 of 2 deleted')).toBeInTheDocument();
+    expect(within(report).getByText(/protected related record/)).toBeInTheDocument();
+    expect(deletes()).toHaveLength(2);
+
+    await user.click(within(report).getByRole('button', { name: 'Done' }));
+    await screen.findByText('1 Founder deleted permanently; 1 not deleted');
+    expect(screen.getByRole('checkbox', { name: 'Select Ada One' })).toBeChecked();
+  });
+
+  it('stops when a refusal would apply to every remaining Founder', async () => {
+    deleteAnswers['p-1'] = {
+      status: 401,
+      body: { error: 'reauth_required', title: 'Sign in again', whatHappened: 'Your admin session expired.' },
+    };
+    const user = userEvent.setup();
+    render(<Directory onOpenFounder={vi.fn()} />);
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Select all shown' }));
+    await user.click(screen.getByRole('button', { name: 'Delete 3 selected' }));
+    const dialog = screen.getByRole('dialog', { name: 'Permanently delete Founders' });
+    await user.type(within(dialog).getByLabelText('Type delete 3 founders to confirm'), 'delete 3 founders');
+    await user.type(within(dialog).getByLabelText('Required deletion reason'), 'Test data');
+    await user.click(within(dialog).getByRole('button', { name: 'Delete 3 Founders permanently' }));
+
+    const report = await screen.findByRole('dialog', { name: 'Founders not deleted' });
+    expect(within(report).getByText('0 of 3 deleted')).toBeInTheDocument();
+    expect(within(report).getByText(/Your admin session expired/)).toBeInTheDocument();
+    expect(within(report).getAllByText('Not attempted')).toHaveLength(2);
+    expect(deletes()).toHaveLength(1);
   });
 });

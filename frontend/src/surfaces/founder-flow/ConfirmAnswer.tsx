@@ -10,7 +10,12 @@ import {
 import { useParams, useSearchParams } from 'react-router';
 import { founderFlowPath } from '@proovd/shared';
 import { Measure, Section, StatePanel } from '../../components/index.js';
-import { problemReviewIntro, problemToggle } from '../../components/anim.js';
+import {
+  problemGroupGlide,
+  problemReviewFlourish,
+  problemReviewIntro,
+  problemToggle,
+} from '../../components/anim.js';
 import './problem-review.css';
 import { describeSaveState } from '../../lib/autosave.js';
 import { useAutosave } from '../../lib/useAutosave.js';
@@ -66,6 +71,9 @@ const EMPTY_ANSWER: Record<AnswerField, string> = {
   solution:
     'Your campaign cannot be submitted without the solution, so this one cannot be skipped. Write it in your own words — a sentence or two is plenty.',
 };
+
+/** The read headline before the sticker, word by word for the entrance. */
+const HEAD_WORDS = ['This', 'is', 'how', 'we', 'understood', 'your'];
 
 export function ProblemConfirm() {
   return <ConfirmAnswer config={CONFIG.problem} />;
@@ -138,7 +146,10 @@ function PaperScreen({
   const root = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  const col = useRef<HTMLDivElement>(null);
   const stopIntro = useRef<() => void>(() => {});
+  // Where the card sat just before the read/edit swap, for the phone glide.
+  const panelTopBefore = useRef<number | null>(null);
 
   /**
    * Where `Next` goes when Positioning sent somebody here to fill this in.
@@ -155,7 +166,13 @@ function PaperScreen({
   const returnTo = params.get('from') === 'positioning' ? 'positioning' : null;
 
   const [value, setValue] = useState(initial);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditingState] = useState(false);
+  /** Every read/edit swap goes through here, so the card's spot is recorded first. */
+  function setEditing(next: boolean | ((on: boolean) => boolean)) {
+    panelTopBefore.current =
+      root.current?.querySelector('[data-prob-part="panel"]')?.getBoundingClientRect().top ?? null;
+    setEditingState(next);
+  }
   const [alert, setAlert] = useState<string | null>(null);
 
   const autosave = useAutosave<VettingPatch>(
@@ -164,7 +181,11 @@ function PaperScreen({
 
   useLayoutEffect(() => {
     stopIntro.current = problemReviewIntro(root.current);
-    return () => stopIntro.current();
+    const stopFlourish = problemReviewFlourish(root.current);
+    return () => {
+      stopIntro.current();
+      stopFlourish();
+    };
     // Mount only: re-running it would stage the page a second time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -185,21 +206,37 @@ function PaperScreen({
     wasEditing.current = editing;
     stopIntro.current();
     const stop = problemToggle(root.current, head.current, editing);
+
+    // Focus first: on a phone that brings the keyboard and its layout
+    // (keyboardLift.ts marks the page and its height), so the glide below
+    // measures where the card really ends up.
     const ta = field.current;
-    if (ta) {
-      if (editing) {
-        ta.focus();
-        const end = ta.value.length;
-        try {
-          ta.setSelectionRange(end, end);
-        } catch {
-          /* a field that refuses a caret is still an editable field */
-        }
-      } else {
-        ta.blur();
+    if (ta && editing) {
+      ta.focus();
+      const end = ta.value.length;
+      try {
+        ta.setSelectionRange(end, end);
+      } catch {
+        /* a field that refuses a caret is still an editable field */
       }
     }
-    return stop;
+
+    // Phones only: the group is centred while reading and sits on the
+    // keyboard while editing. Glide it from the spot it was in rather than
+    // letting the layout change cut. Desktop keeps its own behaviour.
+    let stopGlide: () => void = () => {};
+    const before = panelTopBefore.current;
+    panelTopBefore.current = null;
+    const panel = root.current?.querySelector('[data-prob-part="panel"]');
+    if (before !== null && panel && window.matchMedia?.('(max-width: 600px)').matches) {
+      stopGlide = problemGroupGlide(col.current, before - panel.getBoundingClientRect().top);
+    }
+
+    if (ta && !editing) ta.blur();
+    return () => {
+      stop();
+      stopGlide();
+    };
   }, [editing]);
 
   function update(next: string) {
@@ -250,7 +287,7 @@ function PaperScreen({
   return (
     <div className="ff-prob ff-prob--reference" data-answer={config.field} data-editing={editing} ref={root}>
       <div className="ff-prob__stage" data-page-stage="1">
-        <div className="ff-prob__col">
+        <div className="ff-prob__col" ref={col}>
           {editing ? (
             /* Both answer editors use the same quiet, sticker-free heading. */
             <h1
@@ -264,17 +301,40 @@ function PaperScreen({
             /* The read headline. The sticker is inline in the sentence and
                sits on the baseline through its own negative `vertical-align`;
                the words either side of it carry no space of their own, because
-               the reference's spacing is the image's margins. */
+               the reference's spacing is the image's margins.
+
+               Desktop shows it before the last word (the reference's place);
+               phones show it after the last word instead. Both are rendered and
+               CSS shows one, so neither layout moves DOM that React owns. */
             <h1 className="ff-prob__head" data-prob-part="head" ref={head}>
-              {'This is how we understood your'}
-              {' '}
+              {/* Each word is its own span so the entrance can lift it in; the
+                  spans are React's, so GSAP never splits DOM React owns. The
+                  heading still reads as one sentence. */}
+              {HEAD_WORDS.map((word, i) => (
+                <span key={i}>
+                  <span className="ff-prob__word" data-prob-word="lead">{word}</span>{' '}
+                </span>
+              ))}
               <img
-                className="ff-prob__sticker"
+                className="ff-prob__sticker ff-prob__sticker--mid"
                 src={`/assets/sticker-${config.field}.webp`}
                 alt=""
               />
               {' '}
-              {config.word}
+              {/* The last word and the phone sticker never part: an image is a
+                  line break opportunity, and a sticker alone on a line reads as
+                  a stray. */}
+              <span className="ff-prob__end">
+                <span className="ff-prob__word" data-prob-word="last">{config.word}</span>
+                <span className="ff-prob__end-sticker">
+                  {' '}
+                  <img
+                    className="ff-prob__sticker"
+                    src={`/assets/sticker-${config.field}.webp`}
+                    alt=""
+                  />
+                </span>
+              </span>
             </h1>
           )}
 

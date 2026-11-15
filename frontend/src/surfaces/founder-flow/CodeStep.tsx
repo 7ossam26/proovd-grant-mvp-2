@@ -196,7 +196,7 @@ function CodeScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
   return (
     <div className="ff-otp" ref={root}>
       <div className="ff-otp__stage">
-        <div className="ff-otp__col">
+        <div className="ff-otp__col" data-kb-group>
           <h1 className="ff-otp__head" data-stage-anim="head">
             Enter the six digit code we just sent you
           </h1>
@@ -209,7 +209,7 @@ function CodeScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
               {EMAIL_CODE_CREATES_NO_ACCOUNT}
             </p>
             {SLOTS.map((index) => (
-              <label key={index} className="ff-otp__slot">
+              <label key={index} className="ff-otp__slot" data-stage-each>
                 <span className="sr-only">
                   Digit {index + 1} of {EMAIL_CODE_LENGTH}
                 </span>

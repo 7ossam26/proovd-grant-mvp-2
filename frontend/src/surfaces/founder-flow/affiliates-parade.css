@@ -52,6 +52,21 @@
   }
 }
 
+/* Phones: the composition scales with --fw, which left the button 33px tall
+   with 13px text. The headline grows a step and the button takes phone sizes
+   (full width, touch height, readable label) instead of its scaled ones. */
+@media (max-width: 600px) {
+  .affiliates-parade__stage { --fw: min(184vw, 162svh); }
+  /* Doubled class: the base button rule comes later in this file. */
+  .affiliates-parade .affiliates-parade__cta {
+    width: calc(100vw - 2 * clamp(16px, 4.3vw, 24px));
+    height: clamp(58px, 16.5vw, 72px);
+    margin-top: clamp(36px, 10vw, 52px);
+    border-radius: clamp(14px, 4vw, 18px);
+    font-size: clamp(21px, 5.9vw, 26px);
+  }
+}
+
 .affiliates-parade__content {
   display: flex;
   flex-direction: column;

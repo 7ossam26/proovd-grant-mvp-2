@@ -28,7 +28,9 @@
 .ff-payment-split__error { position:absolute; top:635px; width:100%; text-align:center; color:#b42318; font-size:24px; }
 .ff-payment-split ::selection { background:#d2fbc2; color:#013f17; }
 @media(max-width:600px) {
- .ff-payment-split__stage { position:relative; inset:auto; width:100%; height:auto; min-height:100svh; transform:none !important; padding:110px 22px 40px; }
+ /* The bar, line, slices and button are one group, centred on the screen
+    (the logo bar is absolutely placed above it). */
+ .ff-payment-split__stage { position:relative; inset:auto; width:100%; height:auto; min-height:100svh; transform:none !important; box-sizing:border-box; display:flex; flex-direction:column; justify-content:center; padding:96px 22px; }
  .ff-payment-split__top { top:28px; left:24px; right:24px; align-items:center; }
  .ff-payment-split__top img { width:108px; height:auto; }
  .ff-payment-split__help { font-size:15px; }
@@ -45,4 +47,15 @@
  .ff-payment-split__shares figcaption span { font-size:16px; }
  .ff-payment-split__cta { width:100%; height:64px; margin-top:70px; font-size:26px; border-radius:14px; }
  .ff-payment-split__error { position:static; font-size:16px; margin-top:24px; }
+ /* The line, then the cakes, then the split bar under them, as one group
+    centred above "I understand", which is a full-width bar flush with the
+    bottom edge like Problem's Confirm (the extra height under its label is
+    the home indicator's safe area, in the bar's own colour). */
+ .ff-payment-split__stage { justify-content:flex-start; padding:96px 22px 0; }
+ .ff-payment-split__content { flex:1 1 auto; display:flex; flex-direction:column; }
+ .ff-payment-split__content h1 { order:1; margin:auto 0 0; }
+ .ff-payment-split__shares { order:2; margin-top:48px; }
+ .ff-payment-split__bar { order:3; margin:40px 0 auto; }
+ .ff-payment-split__error { order:4; }
+ .ff-payment-split__cta { order:5; flex:none; width:calc(100% + 44px); height:calc(clamp(88px,23vw,104px) + env(safe-area-inset-bottom)); margin:28px -22px 0; padding:0 0 env(safe-area-inset-bottom); border-radius:0; font-size:clamp(25px,7vw,31px); }
 }

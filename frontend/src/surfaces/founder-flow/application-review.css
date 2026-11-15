@@ -15,7 +15,10 @@
 .ff-application-review__action { margin-top:32px; }
 .ff-application-review ::selection { background:#d2fbc2; color:#013f17; }
 @media(max-width:600px) {
- .ff-application-review__stage { position:relative; inset:auto; width:100%; height:auto; min-height:100svh; padding:150px 24px 56px; transform:none !important; }
+ /* Picture, title, lines and button are one group, centred a little below
+    the screen's middle (40px: the top padding is 80px more than the bottom),
+    clear of the logo bar that is absolutely placed above it. */
+ .ff-application-review__stage { position:relative; inset:auto; width:100%; height:auto; min-height:100svh; box-sizing:border-box; display:flex; flex-direction:column; justify-content:center; padding:136px 24px 56px; transform:none !important; }
  .ff-application-review__top { top:28px; left:24px; right:24px; align-items:center; }
  .ff-application-review__logo { width:108px; height:auto; }
  .ff-application-review__help { font-size:15px; }

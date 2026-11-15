@@ -228,6 +228,20 @@ export const FOUNDER_FLOW_PAGES: readonly FounderFlowPage[] = [
     stage: 3,
   },
   {
+    /*
+      The Founder's profile picture, just before the page where they claim
+      their username: one of Proovd's illustrated avatars or a photo of
+      their own. Optional in effect (one is always picked for them to
+      start), and it writes the same account record Your details does.
+    */
+    id: 'profile-picture',
+    path: '/campaigns/:campaignId/setup/profile-picture',
+    param: 'campaignId',
+    title: 'Your profile picture',
+    help: 'The picture next to your name on Proovd. Pick one of ours or upload your own; you can change it later.',
+    stage: 3,
+  },
+  {
     id: 'last-look',
     path: '/campaigns/:campaignId/setup/review',
     param: 'campaignId',

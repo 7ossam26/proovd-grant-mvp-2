@@ -17,7 +17,7 @@ import { useSetupWorkspace } from './useSetup.js';
 import { DiscountPill } from './DiscountPill.js';
 import './socials.css';
 
-const RELAY = ['head', 'panel', 'cta'] as const;
+const RELAY = ['pill', 'head', 'panel', 'cta'] as const;
 const ROWS = [
   {
     id: 'instagram',
@@ -181,7 +181,7 @@ function SocialsScreen({ campaignId, state, refresh }: {
   }
   return <div className="ff-socials" ref={root}>
     <header className="ff-socials__top"><img src="/assets/proovd-logo.svg" alt="Proovd" /><HelpDrawer pageId="socials" param={campaignId} trigger={<button type="button" className="ff-socials__help">Help</button>} /></header>
-    <div className="ff-socials__stage"><div className="ff-socials__col">
+    <div className="ff-socials__stage"><div className="ff-socials__col" data-kb-group>
       <div className="ff-socials__discount"><DiscountPill fee={state.fee} item="socials" className="ff-socials__pill" celebration={celebration} /></div>
       <h1 data-stage-anim="head">Links to your socials?</h1>
       <div className="ff-socials__grid" data-stage-anim="panel">
@@ -192,7 +192,7 @@ function SocialsScreen({ campaignId, state, refresh }: {
             const editing = active === index;
             const displaced = active !== null && Math.floor(active / 2) === pair && !editing;
             return <div key={row.id} className="ff-socials__card" data-active={editing || undefined} data-displaced={displaced || undefined} data-saved={!!profile || undefined} aria-hidden={displaced || undefined}>
-              {editing ? <form className="ff-socials__editor" data-social-editor="1" onSubmit={event => { event.preventDefault(); void submit(index); }}>
+              {editing ? <form className="ff-socials__editor" data-social-editor="1" data-kb-anchor onSubmit={event => { event.preventDefault(); void submit(index); }}>
                 <img src={row.icon} alt="" />
                 <label className="ff-socials__entry"><span>{PREFIXES[index]}</span><input ref={input} aria-label={`${row.label} link`} type="text" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} value={draft} placeholder={PLACEHOLDERS[index]} disabled={busy} onChange={event => { setDraft(shortValue(event.target.value, index)); setFailure(''); }} /></label>
                 <button type="button" className="ff-socials__cancel" aria-label={`Cancel ${row.label} edit`} disabled={busy} onClick={() => { setActive(null); setFailure(''); }}>×</button>
@@ -206,7 +206,7 @@ function SocialsScreen({ campaignId, state, refresh }: {
         </div>)}
       </div>
       {failure && <p className="ff-socials__error" role="alert">{failure}</p>}
-      <button type="button" className="ff-socials__next" data-stage-anim="cta" aria-label="Continue to Your details" disabled={busy} onClick={() => leave(founderFlowPath('last-look', campaignId), 1)}>Next</button>
+      <button type="button" className="ff-socials__next" data-stage-anim="cta" aria-label={fromReview ? 'Continue to Your details' : 'Continue to Your profile picture'} disabled={busy} onClick={() => leave(founderFlowPath(fromReview ? 'last-look' : 'profile-picture', campaignId), 1)}>Next</button>
       <p className="sr-only" role="status" aria-live="polite">{said}</p>
     </div></div>
     <button type="button" className="ff-socials__back" disabled={busy} aria-label={fromReview ? 'Back to Last look' : 'Back to Your story'} onClick={() => leaveToPage(fromReview ? 'last-look' : 'story', -1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Back</button>

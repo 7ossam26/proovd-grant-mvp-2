@@ -73,6 +73,33 @@
  .plans-editor__next { position:static; width:100%; max-width:400px; height:56px; margin-top:28px; font-size:22px; }
 }
 
+/* Phones: the plan card, the add-plan button and Next on one screen. The
+   card takes its content's height instead of the desktop card's fixed
+   proportion (which left a tall empty band above the description), the
+   spacing inside it tightens, and the description is 16px so iOS does not
+   zoom in when it is tapped. */
+@media(max-width:600px) {
+ .plans-editor__stage { padding:144px 20px 28px; }
+ .plans-editor__preview { top:86px; }
+ .plans-editor__board { margin-top:0; }
+ .plans-editor__card { height:auto; padding:20px 18px; }
+ .plans-editor__highlight { margin-bottom:14px; font-size:15px; line-height:20px; }
+ .plans-editor .plans-editor__name { height:48px; font-size:18px; }
+ .plans-editor__prices { margin-top:14px; gap:16px; }
+ .plans-editor__price-field { gap:6px; font-size:14px; }
+ .plans-editor__price { height:50px; font-size:34px; }
+ .plans-editor__price input { font-size:22px; border-radius:14px; }
+ .plans-editor__includes { margin:14px 0 8px; font-size:14px; line-height:20px; }
+ .plans-editor__perks input { height:44px; font-size:16px; }
+ .plans-editor__add-perk { margin:10px 0 0 30px; font-size:15px; line-height:24px; }
+ .plans-editor__bottom { padding-top:14px; }
+ .plans-editor__bottom textarea { height:64px; font-size:16px; resize:none; scrollbar-width:none; }
+ /* It still scrolls with a finger; the bar just isn't drawn. */
+ .plans-editor__bottom textarea::-webkit-scrollbar { display:none; }
+ .plans-editor__add { width:48px; height:48px; margin:14px auto 0; padding:12px; border-radius:14px; }
+ .plans-editor__next { margin-top:18px; }
+}
+
 /* Carry the live pricing hierarchy into the editable cards. */
 .plans-editor__card[data-highlighted='true'] { background:#fcfffd; }
 .plans-editor__card[data-highlighted='true'] .plans-editor__outline { color:#41ed98; }
@@ -84,3 +111,36 @@
 .plans-editor__price-field { display:flex; flex-direction:column; gap:calc(8 * var(--plan-unit)); min-width:0; font-size:calc(18 * var(--plan-unit)); line-height:1.4; }
 .plans-editor__price--regular { color:#7f8e86; }
 .plans-editor__price-field input { max-width:calc(100% - 42 * var(--plan-unit)); }
+
+/* Each card's top row: the plan's name, then Highlight (on a plan that isn't
+   the highlighted one) and a quiet remove cross, instead of a dark disc over
+   the card's corner. Sized in the card's own units on wide screens; the row
+   plus its margin keep the 80 units the name label used to take. */
+.plans-editor__card-head { display:flex; align-items:center; gap:calc(8 * var(--plan-unit)); min-height:max(32px, calc(40 * var(--plan-unit))); margin-bottom:calc(40 * var(--plan-unit)); }
+.plans-editor__card-head .plans-editor__highlight { flex:1; min-width:0; margin:0; }
+.plans-editor__make-highlight { display:inline-flex; align-items:center; gap:6px; height:max(32px, calc(40 * var(--plan-unit))); padding:0 max(12px, calc(16 * var(--plan-unit))) 0 max(10px, calc(13 * var(--plan-unit))); border:1px solid #d3d8d5; border-radius:999px; background:#fff; color:#013f17; font:500 max(13px, calc(16 * var(--plan-unit)))/1 'Satoshi',sans-serif; white-space:nowrap; cursor:pointer; transition:border-color .16s ease, background-color .16s ease; }
+.plans-editor__make-highlight svg { width:16px; height:16px; color:#41ed98; }
+.plans-editor__make-highlight:hover:not(:disabled) { border-color:#41ed98; background:#f0fff7; }
+.plans-editor__card-head .plans-editor__delete { position:static; flex:none; width:max(32px, calc(40 * var(--plan-unit))); height:max(32px, calc(40 * var(--plan-unit))); padding:max(8px, calc(11 * var(--plan-unit))); border-radius:10px; background:transparent; color:#8b968f; transition:background-color .16s ease, color .16s ease; }
+.plans-editor__card-head .plans-editor__delete:hover:not(:disabled) { background:#eef2ef; color:#013f17; }
+.plans-editor__card[data-just-highlighted] { animation:plans-highlighted 1.1s ease-out; }
+
+/* Phones: a calm top row in each card, the plan's name at the left, then
+   Highlight (on a plan that isn't the highlighted one) and a quiet remove
+   cross, instead of the dark disc sitting over the card's corner. The dashed
+   edge is the card's own border: the drawn outline stretched with the card's
+   height and its dashes and corners went uneven. */
+@media(max-width:600px) {
+ .plans-editor__outline { display:none; }
+ .plans-editor__card { border:1.5px dashed #a2afa8; border-radius:28px; }
+ .plans-editor__card[data-highlighted='true'] { border:2px solid #41ed98; }
+ .plans-editor__card-head { display:flex; align-items:center; gap:6px; min-height:36px; margin:-6px -8px 12px 0; }
+ .plans-editor__card-head .plans-editor__highlight { flex:1; min-width:0; margin:0; }
+ .plans-editor__make-highlight { display:inline-flex; align-items:center; gap:6px; height:36px; padding:0 14px 0 11px; border:1px solid #d3d8d5; border-radius:18px; background:#fff; color:#013f17; font:500 14px/1 'Satoshi',sans-serif; white-space:nowrap; cursor:pointer; }
+ .plans-editor__make-highlight svg { width:16px; height:16px; color:#41ed98; }
+ .plans-editor__make-highlight:active:not(:disabled) { background:#f0fff7; border-color:#41ed98; }
+ .plans-editor__card-head .plans-editor__delete { position:static; flex:none; width:40px; height:40px; padding:11px; border-radius:12px; background:transparent; color:#8b968f; }
+ .plans-editor__card-head .plans-editor__delete:hover:not(:disabled) { background:#eef2ef; color:#013f17; }
+}
+@keyframes plans-highlighted { 0% { box-shadow:0 0 0 0 rgb(65 237 152 / 55%); } 100% { box-shadow:0 0 0 18px rgb(65 237 152 / 0%); } }
+@media(prefers-reduced-motion:reduce) { .plans-editor__card[data-just-highlighted] { animation:none; } }

@@ -210,7 +210,7 @@ function BrandLogoScreen({
         <HelpDrawer pageId="branding" param={campaignId} trigger={<button type="button" className="ff-product__help">Help</button>} />
       </div>
       <div className="ff-product__stage" data-page-stage="1">
-        <div className="ff-product__col">
+        <div className="ff-product__col" data-kb-group>
           <DiscountPill fee={state.fee} item="branding" className="ff-product__pill" celebration={celebration} />
           <h1 className="ff-product__head" data-stage-anim="head">Lets see {state.businessName ? `${state.businessName}’s` : 'your'} logo...</h1>
           <div data-stage-anim="panel">
@@ -229,8 +229,11 @@ function BrandLogoScreen({
             {state.brand.logos.length ? <ul className="ff-brandlogo__list ff-logo__files">{state.brand.logos.map((asset, index) => <LogoRow key={asset.id} asset={asset} index={index} locked={locked} onRemove={() => { void refresh(removeAsset(campaignId, asset.id)); setSaid('Logo removed.'); }} />)}</ul> : null}
             {state.brand.logoUrl && <div className="ff-logo__link-card"><a href={state.brand.logoUrl} target="_blank" rel="noreferrer">{state.brand.logoUrl}</a><button type="button" disabled={locked || linkBusy} aria-label="Remove logo link" onClick={() => void saveLogoLink(null)}>&times;</button></div>}
           </div>
-          <button type="button" className="ff-product__cta" data-stage-anim="cta" aria-label="Next - choose your brand colours" onClick={next}>Next</button>
-          {failure && <p className="ff-product__failline" id="ff-brandlogo-failure" role="alert">{failure}</p>}
+          {/* Phones pin this above Back and the guide while the list scrolls (visuals.css). */}
+          <div className="ff-product__footer">
+            <button type="button" className="ff-product__cta" data-stage-anim="cta" aria-label="Next - choose your brand colours" onClick={next}>Next</button>
+            {failure && <p className="ff-product__failline" id="ff-brandlogo-failure" role="alert">{failure}</p>}
+          </div>
           <p className="sr-only" role="status" aria-live="polite">{said}</p>
         </div>
       </div>

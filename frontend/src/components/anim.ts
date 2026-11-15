@@ -418,6 +418,139 @@ export function fillOnScroll(
    to fit. What did change is that three near-identical eases (`power3.out`,
    `power3.inOut`, `power2.in`) resolve to the three the system already names. */
 
+/* ── The stage entrance: each piece arrives in character ───────────────────
+   One entrance for every screen of the flow, quick (the last piece has landed
+   about 0.65s in) and with a little personality rather than everything
+   sliding in from the side at once:
+
+     head            is unveiled from its top edge as it settles up
+     pill            pops in with a small tilt
+     panel, content,
+     field, boxes,
+     fee             rise and settle with a soft overshoot, from their base
+     art, grow       ease up to size with a slight turn toward the travel
+     sub, note,
+     hint, body,
+     edit            drift up quietly
+     cta             springs in last
+
+   Everything leans a few pixels toward the direction of travel, so going
+   back still reads as going back. Any `[data-stage-each]` inside the screen
+   (code boxes, swatches, chips, plan cards…) then cascades in one by one.
+
+   Distances are screen pixels: a piece inside a scaled `[data-page-stage]`
+   is given the larger number that renders as that distance. */
+
+type StagePiece = { el: HTMLElement; role: string };
+
+const STAGE_CLEAR = 'transform,opacity,visibility,clipPath,transformOrigin';
+/** Seconds between one piece starting and the next. */
+const STAGE_STEP = 0.055;
+
+function playStage(g: GSAP, root: HTMLElement, pieces: StagePiece[], direction: 1 | -1, cascade = true): () => void {
+  const touched: HTMLElement[] = [];
+  // Back navigation plays the same pieces from the last, so the one the
+  // person is returning toward arrives first.
+  const ordered = direction === -1 ? [...pieces].reverse() : pieces;
+
+  ordered.forEach(({ el, role }, i) => {
+    const k = 1 / stageRatio(el);
+    const lean = 16 * k * direction;
+    const delay = refDur(i * STAGE_STEP);
+    const done = { clearProps: STAGE_CLEAR, overwrite: 'auto', delay, force3D: true };
+    touched.push(el);
+    g.killTweensOf(el);
+
+    // A piece its stylesheet already places with a transform (centred with
+    // translate, say) only fades: moving it would knock it out of place.
+    if (getComputedStyle(el).transform !== 'none') {
+      g.fromTo(el, { autoAlpha: 0 }, { autoAlpha: 1, duration: refDur(0.4), ease: 'power2.out', clearProps: 'opacity,visibility', overwrite: 'auto', delay });
+      return;
+    }
+
+    if (role === 'head') {
+      g.fromTo(el,
+        { y: 18 * k, x: lean, autoAlpha: 0, clipPath: 'inset(-12% -6% 100% -6%)' },
+        { y: 0, x: 0, autoAlpha: 1, clipPath: 'inset(-12% -6% -30% -6%)', duration: refDur(0.5), ease: 'power3.out', ...done });
+    } else if (role === 'pill') {
+      g.fromTo(el,
+        { scale: 0.5, rotation: -10, y: 10 * k, autoAlpha: 0, transformOrigin: '50% 50%' },
+        { scale: 1, rotation: 0, y: 0, autoAlpha: 1, duration: refDur(0.44), ease: 'back.out(2.6)', ...done });
+    } else if (role === 'art' || role === 'art2' || role === 'grow' || role === 'photo') {
+      g.fromTo(el,
+        { scale: role === 'grow' ? 0.6 : 0.9, rotation: -2 * direction, autoAlpha: 0, transformOrigin: '50% 60%' },
+        { scale: 1, rotation: 0, autoAlpha: 1, duration: refDur(0.55), ease: 'back.out(1.5)', ...done });
+    } else if (role === 'cta') {
+      g.fromTo(el,
+        { y: 18 * k, scale: 0.92, autoAlpha: 0, transformOrigin: '50% 100%' },
+        { y: 0, scale: 1, autoAlpha: 1, duration: refDur(0.46), ease: 'back.out(2.2)', ...done });
+    } else if (role === 'sub' || role === 'note' || role === 'hint' || role === 'body' || role === 'edit') {
+      g.fromTo(el,
+        { y: 14 * k, x: lean, autoAlpha: 0 },
+        { y: 0, x: 0, autoAlpha: 1, duration: refDur(0.42), ease: 'power3.out', ...done });
+    } else {
+      g.fromTo(el,
+        { y: 30 * k, x: lean, scale: 0.97, autoAlpha: 0, transformOrigin: '50% 100%' },
+        { y: 0, x: 0, scale: 1, autoAlpha: 1, duration: refDur(0.52), ease: 'back.out(1.25)', ...done });
+    }
+  });
+
+  // The cascade. It starts as the first pieces land and never runs longer
+  // than a third of a second however many there are.
+  // Only a screen's own entrance runs it: the page-level relay would otherwise
+  // start a second cascade over the same elements.
+  const each = cascade ? Array.from(root.querySelectorAll<HTMLElement>('[data-stage-each]')) : [];
+  if (each.length) {
+    touched.push(...each);
+    g.killTweensOf(each);
+    const stagger = { each: Math.min(0.035, 0.32 / each.length), from: direction === -1 ? 'end' : 'start' };
+    const free = each.filter((el) => getComputedStyle(el).transform === 'none');
+    const placed = each.filter((el) => !free.includes(el));
+    // Small things (a code box, a swatch, a chip) pop; big ones (a plan card)
+    // are dealt in with a gentler rise, since a large surface bouncing from
+    // 60% reads as a jolt rather than a flourish.
+    const big = free.filter((el) => el.offsetHeight > 180);
+    const small = free.filter((el) => !big.includes(el));
+    if (small.length) {
+      g.fromTo(small,
+        { scale: 0.6, y: 8, autoAlpha: 0, transformOrigin: '50% 60%' },
+        {
+          scale: 1, y: 0, autoAlpha: 1, duration: refDur(0.34), ease: 'back.out(2.2)',
+          delay: refDur(0.14), stagger, clearProps: STAGE_CLEAR, overwrite: 'auto', force3D: true,
+        });
+    }
+    if (big.length) {
+      g.fromTo(big,
+        { scale: 0.95, y: 28, rotation: 1.2 * direction, autoAlpha: 0, transformOrigin: '50% 100%' },
+        {
+          scale: 1, y: 0, rotation: 0, autoAlpha: 1, duration: refDur(0.5), ease: 'back.out(1.4)',
+          delay: refDur(0.08), stagger: { each: 0.07, from: direction === -1 ? 'end' : 'start' },
+          clearProps: STAGE_CLEAR, overwrite: 'auto', force3D: true,
+        });
+    }
+    if (placed.length) {
+      g.fromTo(placed, { autoAlpha: 0 }, {
+        autoAlpha: 1, duration: refDur(0.3), ease: 'power2.out', delay: refDur(0.14), stagger,
+        clearProps: 'opacity,visibility', overwrite: 'auto',
+      });
+    }
+  }
+
+  // The stuck sweep: a tween dropped in a background tab must not leave a
+  // blank page with a working keyboard path.
+  const sweep = window.setTimeout(() => {
+    for (const el of touched) {
+      if (Number(getComputedStyle(el).opacity) < 0.9 || el.style.clipPath) g.set(el, { clearProps: STAGE_CLEAR });
+    }
+  }, 2200);
+
+  return () => {
+    window.clearTimeout(sweep);
+    g.killTweensOf(touched);
+    g.set(touched, { clearProps: STAGE_CLEAR });
+  };
+}
+
 /**
  * The relay entrance. Every page in the flow uses it.
  *
@@ -438,59 +571,14 @@ export function fillOnScroll(
 export function relayIn(stage: HTMLElement | null, direction: 1 | -1): () => void {
   const g = gsap();
   if (!g || !stage || !motionLive()) return () => {};
-  const all = Array.from(stage.querySelectorAll('[data-anim]'));
-  const grows = all.filter((el) => el.getAttribute('data-anim') === 'grow');
-  const relay = all.filter((el) => el.getAttribute('data-anim') !== 'grow');
-  const travel = Math.min(56, window.innerWidth / 8) * direction;
-
-  if (relay.length) {
-    g.fromTo(
-      relay,
-      { x: travel, autoAlpha: 0 },
-      {
-        x: 0,
-        autoAlpha: 1,
-        duration: dur('slow'), // 0.60 stands in for the reference's 0.62
-        ease: ease('out'), // power3.out
-        stagger: {
-          each: window.Proovd?.MOTION.stagger.base ?? 0.08,
-          // Back navigation relays from the LAST child, so the element the
-          // person is returning toward is the one that arrives first.
-          from: direction === -1 ? 'end' : 'start',
-        },
-        overwrite: 'auto',
-      },
-    );
-  }
-
-  // The grow is the reference's `back.out(1.35)`; `snap` is `back.out(1.4)`.
-  if (grows.length) {
-    g.fromTo(
-      grows,
-      { scale: 0.6, autoAlpha: 0 },
-      {
-        scale: 1,
-        autoAlpha: 1,
-        duration: dur('slow'),
-        ease: ease('snap'),
-        overwrite: 'auto',
-      },
-    );
-  }
-
-  // The README's own stuck sweep, and the runtime's 3s force-reveal applied to
-  // a set it cannot see: `holdHidden` only registers `[data-reveal]`, and these
-  // elements are staged by an inline `fromTo` instead. A dropped tween would
-  // otherwise leave a blank page with a working keyboard path — the worst
-  // failure this flow has, because nothing about it looks broken.
-  const sweep = window.setTimeout(() => {
-    for (const el of all) {
-      if (Number(getComputedStyle(el).opacity) < 0.9) {
-        g.set(el, { clearProps: 'transform,opacity,visibility' });
-      }
-    }
-  }, 2200);
-  return () => window.clearTimeout(sweep);
+  // Each `data-anim` names its piece (`head`, `note`, `art`, `cta`, `grow`…);
+  // `playStage` gives each its own arrival.
+  const pieces = Array.from(stage.querySelectorAll<HTMLElement>('[data-anim]')).map((el) => ({
+    el,
+    role: el.getAttribute('data-anim') ?? '',
+  }));
+  if (!pieces.length) return () => {};
+  return playStage(g, stage, pieces, direction, false);
 }
 
 /**
@@ -1208,46 +1296,227 @@ function revealHead(
  * been built: it is where the surface measures its scroll rail, because the
  * rail's geometry is only true once the field is at its real size.
  */
-/** Screenshot-matched problem review: one GSAP sequence, no detached text clones.
- * Keep geometry in CSS so resizing and mobile text reflow never fight a tween. */
+/**
+ * Screens 2 and 3 — the problem / solution review entrance.
+ *
+ * One timeline with a little character and nothing that loops:
+ *   - the headline's words rise in one after another, each with a slight tilt
+ *     that settles (the words are React-rendered `[data-prob-word]` spans, so
+ *     no DOM is split behind React's back);
+ *   - the sticker is slapped on last, spinning in and overshooting into place;
+ *   - the card settles up with a slight overshoot, then the answer is wiped in
+ *     left to right, like it is being written;
+ *   - the edit pill's dashed outline marches into place as the pencil flicks;
+ *   - the confirm button rises last.
+ *
+ * Geometry stays in CSS so resizing and mobile reflow never fight a tween, and
+ * every staged property is cleared on completion, on the fallback, and on
+ * cleanup, so a background tab or a mid-intro reduced-motion change can never
+ * leave the form hidden.
+ */
+/**
+ * How far down a text field its written lines reach (its top padding
+ * included), measured on a hidden copy laid out the same way. A field taller
+ * than its words would otherwise spend the reveal on empty space.
+ */
+function writtenHeight(field: HTMLElement, style: CSSStyleDeclaration): number {
+  const text = (field as HTMLTextAreaElement).value ?? field.textContent ?? '';
+  const probe = document.createElement('div');
+  const copy = ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'wordSpacing', 'lineHeight',
+    'textTransform', 'textIndent', 'paddingTop', 'paddingLeft', 'paddingRight'] as const;
+  for (const key of copy) probe.style[key] = style[key];
+  Object.assign(probe.style, {
+    position: 'absolute', left: '-9999px', top: '0', visibility: 'hidden', boxSizing: 'border-box',
+    width: `${field.clientWidth}px`, paddingBottom: '0', border: '0', whiteSpace: 'pre-wrap', overflowWrap: 'break-word',
+  });
+  probe.textContent = text || ' ';
+  document.body.append(probe);
+  const height = probe.offsetHeight;
+  probe.remove();
+  return Math.min(height, field.clientHeight || height);
+}
+
 export function problemReviewIntro(root: HTMLElement | null): () => void {
   const g = gsap();
   if (!g || !root || !motionLive()) return () => {};
+  // Every duration and start time in this entrance, scaled together.
+  const PACE = 0.8;
+  const d = (seconds: number) => refDur(seconds * PACE);
   const pick = (name: string) => root.querySelector<HTMLElement>(`[data-prob-part="${name}"]`);
   const head = pick('head');
   const panel = pick('panel');
   const field = pick('field');
   const edit = pick('edit');
   const cta = pick('cta');
-  const sticker = head?.querySelector('img');
-  const parts = [head, panel, field, edit, cta, sticker].filter(Boolean);
-  const clear = () => g.set(parts, { clearProps: 'opacity,visibility,transform,transformOrigin' });
+  // The headline renders two stickers and CSS shows one (desktop: before the
+  // last word; phone: after it). Animate whichever is on screen.
+  const sticker = head
+    ? (Array.from(head.querySelectorAll<HTMLElement>('img')).find((img) => img.offsetParent !== null) ?? null)
+    : null;
+  const words = head ? Array.from(head.querySelectorAll<HTMLElement>('[data-prob-word]')) : [];
+  const lead = words.filter((w) => w.dataset['probWord'] !== 'last');
+  const last = words.filter((w) => w.dataset['probWord'] === 'last');
+  const pencil = edit?.querySelector<SVGElement>('svg:not(.ff-prob__edit-outline)') ?? null;
+  const outline = edit?.querySelector<SVGRectElement>('.ff-prob__edit-outline rect') ?? null;
+
+  const parts = [head, panel, field, edit, cta, sticker, pencil, outline, ...words].filter(Boolean);
+  const clear = () => {
+    g.set(parts, {
+      clearProps: 'opacity,visibility,transform,transformOrigin,clipPath,strokeDashoffset',
+    });
+    if (field) { field.style.maskImage = ''; field.style.webkitMaskImage = ''; }
+  };
   const tl = g.timeline({ onComplete: clear });
-  if (head) tl.fromTo(head, { autoAlpha: 0, y: 20 }, {
-    autoAlpha: 1, y: 0, duration: refDur(0.65), ease: 'power4.out',
-  }, 0);
-  if (sticker) tl.fromTo(sticker, { scale: 0.7, rotation: -10 }, {
-    scale: 1, rotation: 0, duration: refDur(0.7), ease: 'back.out(1.35)',
-  }, refDur(0.12));
-  if (panel) tl.fromTo(panel, { autoAlpha: 0, scaleX: 0.94, y: 18 }, {
-    autoAlpha: 1, scaleX: 1, y: 0, duration: refDur(0.75), ease: 'power4.out',
-  }, refDur(0.16));
-  for (const [element, delay] of [[field, 0.3], [edit, 0.43], [cta, 0.49]] as const) {
-    if (element) tl.fromTo(element, { autoAlpha: 0, y: 12 }, {
-      autoAlpha: 1, y: 0, duration: refDur(0.6), ease: 'power4.out',
-    }, refDur(delay));
+
+  // A headline without word spans (the edit heading) still arrives.
+  if (head && words.length === 0) {
+    tl.fromTo(head, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: d(0.6), ease: 'power4.out' }, 0);
   }
+  if (lead.length) {
+    tl.fromTo(lead, { autoAlpha: 0, yPercent: 55, rotation: 3, transformOrigin: '0% 100%' }, {
+      autoAlpha: 1, yPercent: 0, rotation: 0, duration: d(0.6), ease: 'power4.out', stagger: d(0.05),
+    }, 0);
+  }
+  if (sticker) {
+    tl.fromTo(sticker, { autoAlpha: 0, scale: 0.2, rotation: -38, y: -14, transformOrigin: '50% 60%' }, {
+      autoAlpha: 1, scale: 1, rotation: 0, y: 0, duration: d(0.6), ease: 'back.out(2.1)',
+    }, d(0.34));
+  }
+  if (last.length) {
+    tl.fromTo(last, { autoAlpha: 0, yPercent: 55, rotation: 3, transformOrigin: '0% 100%' }, {
+      autoAlpha: 1, yPercent: 0, rotation: 0, duration: d(0.6), ease: 'power4.out',
+    }, d(0.46));
+  }
+  if (panel) {
+    tl.fromTo(panel, { autoAlpha: 0, y: 30, scale: 0.965, transformOrigin: '50% 100%' }, {
+      autoAlpha: 1, y: 0, scale: 1, duration: d(0.75), ease: 'back.out(1.25)',
+    }, d(0.22));
+  }
+  if (field && window.matchMedia?.('(max-width: 600px)').matches) {
+    // Phones: the answer wraps onto several lines, and a wipe across them
+    // uncovered every line at once. Here it is read in: a soft edge runs
+    // down the written lines, so each line comes in after the one above it.
+    const style = getComputedStyle(field);
+    const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.4;
+    const written = writtenHeight(field, style);
+    const feather = line * 1.3;
+    const sweep = { y: 0 };
+    const paint = () => {
+      const mask = `linear-gradient(to bottom, #000 ${sweep.y - feather}px, transparent ${sweep.y}px)`;
+      field.style.maskImage = mask;
+      field.style.webkitMaskImage = mask;
+    };
+    paint();
+    const lines = Math.max(1, written / line);
+    tl.to(sweep, {
+      y: written + feather, duration: d(Math.min(1.5, 0.35 + lines * 0.17)), ease: 'power1.inOut', onUpdate: paint,
+    }, d(0.55));
+    tl.fromTo(field, { y: 8 }, { y: 0, duration: d(0.9), ease: 'power3.out' }, d(0.55));
+  } else if (field) {
+    tl.fromTo(field, { clipPath: 'inset(0% 100% 0% 0%)' }, {
+      clipPath: 'inset(0% 0% 0% 0%)', duration: d(0.8), ease: 'power2.inOut',
+    }, d(0.55));
+  }
+  if (edit) {
+    tl.fromTo(edit, { autoAlpha: 0, y: 10 }, {
+      autoAlpha: 1, y: 0, duration: d(0.5), ease: 'power3.out',
+    }, d(0.95));
+  }
+  if (outline) {
+    tl.fromTo(outline, { strokeDashoffset: 68 }, {
+      strokeDashoffset: 0, duration: d(0.7), ease: 'power2.out',
+    }, d(0.95));
+  }
+  if (pencil) {
+    tl.fromTo(pencil, { rotation: -32, transformOrigin: '15% 85%' }, {
+      rotation: 0, duration: d(0.55), ease: 'back.out(2.6)',
+    }, d(1.02));
+  }
+  if (cta) {
+    tl.fromTo(cta, { autoAlpha: 0, y: 22 }, {
+      autoAlpha: 1, y: 0, duration: d(0.6), ease: 'power3.out',
+    }, d(1.05));
+  }
+
   // Background tabs and a reduced-motion setting changed mid-intro must not
   // leave the form hidden. Cleanup also makes StrictMode replay deterministic.
   const finish = () => { tl.kill(); g.killTweensOf(parts); clear(); };
   const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   const onMotion = () => { if (media?.matches) finish(); };
   media?.addEventListener('change', onMotion);
-  const fallback = window.setTimeout(finish, 2000);
+  const fallback = window.setTimeout(finish, 3000);
   return () => {
     window.clearTimeout(fallback);
     media?.removeEventListener('change', onMotion);
     finish();
+  };
+}
+
+/**
+ * Screens 2 and 3 — two small responses to the pointer, and nothing else:
+ * the sticker gives one wiggle when the pointer reaches it, and the pencil
+ * tilts like it is about to write when the pointer reaches the edit pill.
+ * Delegated from `root`, because the headline and its sticker are swapped out
+ * by React when the page enters and leaves editing.
+ */
+export function problemReviewFlourish(root: HTMLElement | null): () => void {
+  const g = gsap();
+  if (!g || !root || !motionLive()) return () => {};
+  const busy = new WeakSet<Element>();
+
+  const wiggle = (sticker: HTMLElement) => {
+    if (busy.has(sticker)) return;
+    busy.add(sticker);
+    g.set(sticker, { transformOrigin: '50% 60%' });
+    g.to(sticker, {
+      keyframes: { rotation: [0, -13, 10, -6, 3, 0], scale: [1, 1.08, 1.08, 1.04, 1.02, 1] },
+      duration: 0.6,
+      ease: 'power1.inOut',
+      onComplete: () => {
+        busy.delete(sticker);
+        g.set(sticker, { clearProps: 'transform' });
+      },
+    });
+  };
+
+  const tilt = (pencil: Element, on: boolean) => {
+    g.to(pencil, {
+      rotation: on ? -18 : 0,
+      y: on ? -1 : 0,
+      transformOrigin: '15% 85%',
+      duration: on ? 0.35 : 0.45,
+      ease: on ? 'back.out(3)' : 'power3.out',
+      overwrite: 'auto',
+    });
+  };
+
+  const pencilOf = (pill: Element) => pill.querySelector('svg:not(.ff-prob__edit-outline)');
+
+  const onOver = (event: PointerEvent) => {
+    const target = event.target as Element | null;
+    const from = event.relatedTarget as Element | null;
+    const sticker = target?.closest<HTMLElement>('.ff-prob__sticker');
+    if (sticker) wiggle(sticker);
+    const pill = target?.closest('.ff-prob__edit');
+    if (pill && !(from && pill.contains(from))) {
+      const pencil = pencilOf(pill);
+      if (pencil) tilt(pencil, true);
+    }
+  };
+  const onOut = (event: PointerEvent) => {
+    const pill = (event.target as Element | null)?.closest('.ff-prob__edit');
+    const to = event.relatedTarget as Element | null;
+    if (pill && !(to && pill.contains(to))) {
+      const pencil = pencilOf(pill);
+      if (pencil) tilt(pencil, false);
+    }
+  };
+
+  root.addEventListener('pointerover', onOver);
+  root.addEventListener('pointerout', onOut);
+  return () => {
+    root.removeEventListener('pointerover', onOver);
+    root.removeEventListener('pointerout', onOut);
   };
 }
 
@@ -1395,6 +1664,60 @@ export function problemToggle(
 
   return () => {
     g.killTweensOf(head);
+  };
+}
+
+/**
+ * Screens 2 and 3, phones only — the group's move on the read/edit swap.
+ *
+ * On a phone the group sits centred while reading and at the top while
+ * editing (so the keyboard cannot cover it). That change of place is a layout
+ * change, which cuts; this plays it as a glide instead. `deltaY` is how far
+ * the group's old spot is from its new one, so it starts where it was and
+ * settles where the layout now puts it. The curve is the stylesheet's own
+ * `cubic-bezier(.22,1,.36,1)` (a quint out) at its `.55s`, so the glide lands
+ * with the card's other transitions.
+ */
+/**
+ * The keyboard seat (founder-flow keyboardLift.ts): glides a group from
+ * `fromY` to `toY` (px, relative to where the layout puts it) with the same
+ * motion as `problemGroupGlide`, and leaves it at `toY`: a group sitting on the
+ * keyboard keeps its offset. Returns a stop that kills the glide and puts the
+ * group back where the layout has it.
+ */
+export function keyboardSeatGlide(el: HTMLElement, fromY: number, toY: number): () => void {
+  const g = gsap();
+  if (!g) {
+    el.style.transform = Math.abs(toY) < 1 ? '' : `translateY(${toY}px)`;
+    return () => { el.style.transform = ''; };
+  }
+  const stop = () => {
+    g.killTweensOf(el);
+    g.set(el, { clearProps: 'transform' });
+  };
+  g.killTweensOf(el);
+  const rest = Math.abs(toY) < 1;
+  if (!motionLive() || Math.abs(toY - fromY) < 1) {
+    if (rest) g.set(el, { clearProps: 'transform' });
+    else g.set(el, { y: toY });
+    return stop;
+  }
+  g.fromTo(el, { y: fromY }, { y: rest ? 0 : toY, duration: 0.55, ease: 'power4.out', ...(rest ? { clearProps: 'transform' } : {}) });
+  return stop;
+}
+
+export function problemGroupGlide(el: HTMLElement | null, deltaY: number): () => void {
+  const g = gsap();
+  if (!g || !el || !motionLive() || Math.abs(deltaY) < 1) return () => {};
+  g.killTweensOf(el);
+  g.fromTo(
+    el,
+    { y: deltaY },
+    { y: 0, duration: 0.55, ease: 'power4.out', clearProps: 'transform' },
+  );
+  return () => {
+    g.killTweensOf(el);
+    g.set(el, { clearProps: 'transform' });
   };
 }
 
@@ -1934,65 +2257,23 @@ export function stageRelayIn(
   const g = gsap();
   if (!g || !root || !motionLive()) return () => {};
 
-  const relay = order
-    .map((name) =>
-      root.querySelector<HTMLElement>('[data-stage-anim="' + name + '"]'),
-    )
-    .filter((el): el is HTMLElement => !!el);
+  const pieces = order
+    .map((name) => ({ el: root.querySelector<HTMLElement>('[data-stage-anim="' + name + '"]'), role: name }))
+    .filter((piece): piece is StagePiece => !!piece.el);
   // The reference's mail badge is a separate looping beat (`data-mailbell`)
   // from the page relay. Founder Flow keeps the badge's screen-specific class
   // but the `__mail` suffix is shared by every one of those badges.
   const bells = Array.from(root.querySelectorAll<HTMLElement>('[class$="__mail"]'));
-  if (!relay.length && !bells.length) return () => {};
+  const cascades = root.querySelector('[data-stage-each]');
+  if (!pieces.length && !bells.length && !cascades) return () => {};
 
   const stopBells = bells.map((bell) => mailBellLoop(bell));
-
-  if (relay.length) {
-    g.killTweensOf(relay);
-    g.fromTo(
-      relay,
-      { x: 150 * direction, autoAlpha: 0 },
-      {
-        x: 0,
-        autoAlpha: 1,
-        // The reference's literal numbers, through `refDur`, on the same
-        // `problemIntro` licence recorded above: this file's convention is to
-        // round to the nearest §6.1 token, and the brief for these pages is a
-        // 1:1 behavioural reproduction. `slow` 0.60 and `stagger.base` 0.08 were
-        // what stood here, and against a frame-by-frame capture of the reference
-        // the three elements land 20ms and 15ms early — small, but the whole
-        // point of a relay is when each piece arrives. 0.62 is inside §6.1's
-        // `grand: 0.90` ceiling, and §6.1's phone factor still applies.
-        duration: refDur(0.62), // between slow 0.60 and grand 0.90
-        ease: ease('out'), // power3.out
-        force3D: true,
-        stagger: {
-          each: refDur(0.085), // its own number; stagger.base 0.08 is the token
-          // Back navigation relays from the LAST child, so the element the
-          // person is returning toward is the one that arrives first.
-          from: direction === -1 ? 'end' : 'start',
-        },
-        clearProps: 'transform,opacity,visibility',
-        overwrite: 'auto',
-      },
-    );
-  }
-
-  // The reference's own `this.later(... clearProps ...)` backstop, and
-  // `relayIn`'s stuck sweep: the runtime's 3s force-reveal only registers
-  // `[data-reveal]`, and these are staged by an inline `fromTo`. A dropped
-  // tween would otherwise leave a blank page with a working keyboard path.
-  const sweep = window.setTimeout(() => {
-    for (const el of relay) {
-      if (Number(getComputedStyle(el).opacity) < 0.9) {
-        g.set(el, { clearProps: 'transform,opacity,visibility' });
-      }
-    }
-  }, 3400);
+  // `order` is still the order the pieces arrive in; how each one arrives is
+  // `playStage`'s (the head unveils, the panel settles, the button springs…).
+  const stopStage = pieces.length || cascades ? playStage(g, root, pieces, direction) : () => {};
 
   return () => {
-    window.clearTimeout(sweep);
-    g.killTweensOf(relay);
+    stopStage();
     stopBells.forEach((stop) => stop());
   };
 }
@@ -2744,7 +3025,8 @@ function reachRnd(i: number): number {
  */
 export function reachIntro(
   root: HTMLElement | null,
-  onCta: () => void,
+  /** `animatedOut`: true when the headline has already animated away. */
+  onCta: (animatedOut: boolean) => void,
   target: number = REACH_TARGET,
 ): () => void {
   if (!root) return () => {};
@@ -2967,7 +3249,8 @@ export function reachIntro(
     }
     setNum(target);
     frame(0);
-    onCta();
+    // Nothing animated out, so the caller keeps its reading pause.
+    onCta(false);
   };
 
   clock = 0;
@@ -3033,15 +3316,18 @@ export function reachIntro(
   const counter = { v: 0 };
   setNum(0);
 
-  const tl = g.timeline({ delay: 0.12 });
+  // The count waits for the headline to be readable, then climbs on a gentle
+  // curve so the digits are seen counting rather than jumping (power2.out over
+  // 1s spent most of the figure in the first 0.3s, before the head was in).
+  const tl = g.timeline({ delay: refDur(0.3) });
 
   // The phones are popped BY the count rather than beside it: each card owns a
   // threshold and pops when the number passes it, so the last phone lands on
   // the last digit however long a frame took.
   tl.to(counter, {
     v: target,
-    duration: refDur(1),
-    ease: 'power2.out',
+    duration: refDur(1.4),
+    ease: 'power1.out',
     snap: { v: 1 },
     onUpdate: () => {
       const v = Math.round(counter.v);
@@ -3072,7 +3358,28 @@ export function reachIntro(
     '+=0.35',
   );
 
-  tl.call(() => onCta());
+  // The exit, so the page does not sit still once the phones have gone: the
+  // figure gives one last pop as the ring leaves, then the headline lifts away
+  // and the step hands over the moment it is gone.
+  if (num) {
+    tl.to(
+      num,
+      {
+        scale: 1.14,
+        transformOrigin: '50% 60%',
+        duration: refDur(0.16),
+        ease: 'power2.out',
+        yoyo: true,
+        repeat: 1,
+      },
+      '<',
+    );
+  }
+  if (head) {
+    tl.to(head, { y: -26, autoAlpha: 0, duration: refDur(0.36), ease: 'power3.in' }, '-=0.1');
+  }
+
+  tl.call(() => onCta(true));
 
   return () => {
     g.ticker.remove(tick);

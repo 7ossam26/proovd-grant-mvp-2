@@ -56,3 +56,28 @@
 .campaign-review__primary svg { position:absolute; right:18px; top:50%; transform:translateY(-50%); }
 .campaign-review h2, .campaign-review p { width:100%; margin-inline:auto; text-align:center; }
 .campaign-review p { text-wrap:balance; }
+/* Phones: the in-review card at full size. Nearly the screen's width, the
+   picture across the card instead of a 130px strip, and the title, lines and
+   button a step up, so it reads as the moment it is rather than a small
+   notice. */
+@media(max-width:600px) {
+  .campaign-review { width:calc(100vw - 24px); padding:62px 24px 28px; border-radius:28px; }
+  .campaign-review__close { top:14px; right:14px; width:44px; height:44px; }
+  .campaign-review__art { width:100%; max-height:200px; margin-bottom:28px; border-radius:16px; }
+  .campaign-review h2 { font-size:42px; }
+  .campaign-review p { margin:20px auto 28px; font-size:18px; }
+  .campaign-review__primary { min-height:64px; border-radius:16px; font-size:22px; }
+}
+/* Wider screens: the in-review card at a size that reads as the moment it
+   is: wider, the picture larger, the title and line a step up, and a taller
+   button. */
+@media(min-width:601px) {
+  .campaign-review { width:min(720px,calc(100vw - 48px)); padding:64px 64px 52px; border-radius:32px; }
+  .campaign-review__close { top:22px; right:22px; width:48px; height:48px; }
+  .campaign-review__close svg { width:24px; height:24px; }
+  .campaign-review__art { width:300px; max-height:200px; margin-bottom:36px; }
+  .campaign-review h2 { font-size:clamp(48px,4.6vw,64px); }
+  .campaign-review p { margin:26px auto 34px; max-width:40ch; font-size:20px; }
+  .campaign-review__primary { min-height:76px; border-radius:18px; font-size:clamp(22px,2vw,26px); }
+  .campaign-review__primary svg { right:24px; width:26px; height:26px; }
+}

@@ -133,3 +133,107 @@
 @media(max-width:760px) {
  .faqs-editor[data-preview='true'] .faqs-editor__canvas { gap:40px; }
 }
+
+/* Phone fixes (the editor view only; the preview keeps its own layout).
+   1. The guide book kept its desktop `top`/`left` offsets while `position:
+      relative`, so it was pushed 318px down behind the questions and left an
+      empty slot under the suggestions. It now sits after the questions, at
+      the right, where the other steps keep their guide.
+   2. Back is `position: fixed` flow-wide, which works on one-screen steps but
+      on this scrolling page it floated over the question box. Here it is the
+      last thing on the page and scrolls with it.
+   3. Suggestion chips were 13px text in 40px rows; they take iOS sizes. */
+@media (max-width: 760px) {
+  .faqs-editor:not([data-preview='true']) .faqs-editor__sidebar { display: contents; }
+  .faqs-editor:not([data-preview='true']) .faqs-editor__canvas { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .faqs-editor:not([data-preview='true']) .faqs-editor__content { order: 1; }
+  .faqs-editor:not([data-preview='true']) .faqs-editor__guide { order: 2; top: auto; left: auto; align-self: flex-end; margin: 24px 0 0; }
+  .ff[data-back-navigation] .faqs-editor .faqs-editor__back {
+    position: absolute !important;
+    inset: auto auto calc(24px + env(safe-area-inset-bottom)) 24px !important;
+  }
+  .faqs-editor__suggestions p, .faqs-editor__suggestions button { font-size: 15px; }
+  .faqs-editor__suggestions button { min-height: 44px; }
+  .faqs-editor__next { height: clamp(58px, 16.5vw, 72px); border-radius: clamp(14px, 4vw, 18px); }
+}
+
+/* Phones: the editor is one screen. The title and the preview switch, the
+   suggested questions in one sideways row of chips, then the questions (which
+   scroll among themselves once there are several), Add a question and Next.
+   Back rests bottom-left and the guide face-out bottom-right, as on every
+   other step. While a field is in use the screen shortens to the room above
+   the keyboard (keyboardLift.ts sets --kb-height): the title, switch, chips,
+   Back and guide step aside, and the questions, Add and Next sit right on the
+   keyboard with the card being typed in scrolled into view. */
+@media (max-width: 600px) {
+  .faqs-editor:not([data-preview='true']) { overflow: hidden; }
+  .faqs-editor:not([data-preview='true']) .faqs-editor__canvas {
+    height: 100%; min-height: 0; justify-content: center;
+    /* Nearly even top and bottom, so the page sits in the middle of the
+       screen; the status line under Next is what reaches into the corner
+       book's band, and Next itself stays clear of it. */
+    padding: 76px 20px calc(84px + env(safe-area-inset-bottom));
+  }
+  .faqs-editor:not([data-preview='true']) h1 { font-size: 32px; line-height: 1.2; }
+  .faqs-editor:not([data-preview='true']) .faqs-editor__toggle { flex: none; margin-top: 14px; height: 32px; gap: 12px; font-size: 19px; }
+  .faqs-editor:not([data-preview='true']) .faqs-editor__toggle > span:first-child { width: 56px; padding: 3px; }
+  .faqs-editor:not([data-preview='true']) .faqs-editor__toggle > span:first-child::before { width: 30px; }
+  .faqs-editor:not([data-preview='true']) .faqs-editor__toggle[aria-checked='true'] > span:first-child::before { transform: translateX(20px); }
+  .faqs-editor__suggestions { flex: none; margin-top: 20px; }
+  .faqs-editor .faqs-editor__suggestions p { margin: 0 0 10px; font-size: 14px; line-height: 18px; }
+  .faqs-editor__chips {
+    display: flex; gap: 8px; margin: 0 -20px; padding: 0 20px;
+    overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 0 20px;
+  }
+  .faqs-editor__chips::-webkit-scrollbar { display: none; }
+  .faqs-editor__suggestions .faqs-editor__chips button {
+    flex: none; width: auto; max-width: none; height: 44px; min-height: 44px; margin: 0;
+    padding: 0 16px 0 12px; gap: 8px; border-radius: 22px; font-size: 15px; scroll-snap-align: start;
+  }
+  .faqs-editor__suggestions .faqs-editor__chips button > span { font-size: 20px; line-height: 1; }
+  .faqs-editor:not([data-preview='true']) .faqs-editor__content {
+    flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin-top: 20px;
+  }
+  /* One card and the top of the next: the list scrolls rather than pushing
+     the page up under the logo, so the page stays centred however many
+     questions there are. */
+  .faqs-editor:not([data-preview='true']) .faqs-editor__questions {
+    flex: 0 1 auto; min-height: 0; max-height: 248px; overflow-y: auto; overscroll-behavior: contain;
+  }
+  .faqs-editor__question { padding-bottom: 16px; }
+  .faqs-editor__question + .faqs-editor__question { padding-top: 16px; }
+  .faqs-editor__question-line { height: 56px; border-radius: 16px; }
+  .faqs-editor__question-line input { font-size: 18px; padding: 0 16px; }
+  .faqs-editor__question-line button { width: 56px; }
+  .faqs-editor__question textarea {
+    height: 130px; min-height: 0; margin-top: 10px; padding: 14px 16px;
+    border-radius: 16px; font-size: 17px; resize: none;
+  }
+  .faqs-editor__add { flex: none; height: 52px; margin-top: 14px; gap: 10px; border-radius: 16px; font-size: 17px; }
+  .faqs-editor__add > span { font-size: 24px; }
+  .faqs-editor__next { flex: none; height: 58px; margin: 16px 0 0; border-radius: 16px; font-size: 24px; }
+  .faqs-editor__status { flex: none; min-height: 20px; margin-top: 8px; font-size: 13px; }
+
+  /* The guide: big in the middle first, then face-out in the corner. */
+  .faqs-editor:not([data-preview='true']) .faqs-editor__guide { position: static; width: 0; height: 0; margin: 0; }
+  .faqs-editor__guide .support-shelf {
+    --shelf-height: 88px; --cover-height: 88px; --cover-width: calc(88px * .6974); --rise: 0px; --book-rest: cover;
+    position: fixed; inset: auto max(20px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) auto;
+    width: var(--cover-width); height: var(--shelf-height); z-index: 30;
+  }
+  .faqs-editor__guide .support-shelf .support-shelf__anchor,
+  .faqs-editor__guide .support-shelf .support-shelf__cover-hit {
+    position: fixed; left: 50%; top: 50%; right: auto; bottom: auto;
+    height: min(44svh, 360px); width: calc(min(44svh, 360px) * .6974); transform: translate(-50%, -50%);
+  }
+  .faqs-editor__guide .support-shelf .support-shelf__cover-hit span { display: none; }
+
+  /* While typing. */
+  .ff[data-input-active='true'] .faqs-editor:not([data-preview='true']) .faqs-editor__canvas {
+    height: calc(100% - var(--kb-height, 334.5px)); padding-bottom: 20px; justify-content: flex-end;
+  }
+  .ff[data-input-active='true'] .faqs-editor:not([data-preview='true']) :is(h1, .faqs-editor__toggle, .faqs-editor__suggestions, .faqs-editor__status) { display: none; }
+  /* Back's flow-wide rule pins its display, so it is hidden rather than removed. */
+  .ff[data-input-active='true'] :is(.faqs-editor__guide, .faqs-editor__back) { visibility: hidden; }
+  .ff[data-input-active='true'] .faqs-editor:not([data-preview='true']) .faqs-editor__content { margin-top: 0; }
+}

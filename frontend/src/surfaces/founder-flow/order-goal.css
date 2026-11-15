@@ -22,16 +22,26 @@
 .ff-goal__guide span { display:block; margin-top:20px; color:#a2afa8; font:400 18px/1.5 'Satoshi',sans-serif; }
 @media(max-width:600px) {
  .ff-goal { overflow:auto; }
- .ff-goal__stage { position:relative; inset:auto; width:100%; height:auto; min-height:100svh; transform:none!important; padding:160px 24px 40px; display:flex; flex-direction:column-reverse; }
+ /* Top to bottom: title, amount, note, button, then the guide. It used to be
+    column-reverse, which packs content from the BOTTOM of the screen, so on a
+    phone the title started halfway down and the rest ran off the end. */
+ /* Centred like the other steps. The guide book is a small fixed cover in the
+    bottom-right corner on phones (support-bookshelf.css), so the bottom
+    padding keeps the group clear of it: 20px inset + 88px book + 16px, and
+    the top padding matches so the group sits at the true centre. While the
+    amount is typed, keyboardLift.ts seats the column on the keyboard. */
+ .ff-goal__stage { position:relative; inset:auto; width:100%; height:auto; min-height:100svh; transform:none!important; box-sizing:border-box; padding:calc(124px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(124px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); display:flex; flex-direction:column; justify-content:center; }
  .ff-goal__column { position:relative; inset:auto; width:100%; }
  .ff-goal__note { font-size:28px; }
  .ff-goal__panel,.ff-goal__panel[data-empty='true'] { width:100%; height:150px; margin-top:36px; }
  .ff-goal__input,.ff-goal__example-value { font-size:56px; }
  .ff-goal__body { width:100%; font-size:20px; margin-top:28px; }
  .ff-goal__minimum { font-size:18px; }
- .ff-goal__continue { width:100%; height:64px; font-size:26px; }
- .ff-goal__guide { position:relative; inset:auto; width:130px; align-self:flex-end; margin-top:32px; }
- .ff-goal__guide img { width:130px; height:auto; }
+ .ff-goal__continue { width:100%; height:clamp(58px, 16.5vw, 72px); font-size:clamp(23px, 6.6vw, 29px); border-radius:clamp(14px, 4vw, 18px); }
+ .ff-goal__guide { position:relative; inset:auto; left:auto; top:auto; width:104px; align-self:flex-end; margin-top:28px; }
+ .ff-goal__guide img { width:104px; height:auto; }
+ .ff-goal__top { top:max(env(safe-area-inset-top), 12px); left:0; right:0; }
+ .ff-goal__logo { width:auto; height:26px; }
  .ff-goal__guide span { font-size:14px; }
 }
 

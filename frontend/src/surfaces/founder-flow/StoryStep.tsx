@@ -14,7 +14,7 @@ import { DiscountPill } from './DiscountPill.js';
 import { startVoiceMeter } from './voice-meter.js';
 import './story.css';
 
-const RELAY = ['head', 'panel', 'cta'] as const;
+const RELAY = ['pill', 'head', 'panel', 'cta'] as const;
 
 const WAVE = Array.from({ length:72 }, (_, index) => index);
 
@@ -426,7 +426,7 @@ function StoryScreen({
       <HelpDrawer pageId="story" param={campaignId} trigger={<button type="button" className="ff-story-v2__help">Help</button>} />
     </header>
     <div className="ff-story-v2__stage">
-      <div className="ff-story-v2__col">
+      <div className="ff-story-v2__col" data-kb-group data-kb-anchor>
         <div className="ff-story-v2__discount" hidden={!state.story.text?.trim() && !celebration}>
           <DiscountPill fee={state.fee} item="story" className="ff-story-v2__pill" celebration={celebration} />
         </div>

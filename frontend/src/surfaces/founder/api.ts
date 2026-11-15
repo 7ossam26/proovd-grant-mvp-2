@@ -305,6 +305,8 @@ export interface FounderDetails {
   phone: string | null;
   /** `YYYY-MM-DD`, or null. A date, never an age. */
   dateOfBirth: string | null;
+  /** `preset:NN` (one of Proovd's avatars), the Founder's own photo as a data URL, or null. */
+  avatar?: string | null;
   affiliateMatches: number | null;
   affiliateType: string | null;
   affiliateTypes: string[] | null;
@@ -314,6 +316,7 @@ export interface FounderDetailsPatch {
   username?: string | null;
   phone?: string | null;
   dateOfBirth?: string | null;
+  avatar?: string | null;
 }
 
 export const fetchFounderDetails = (

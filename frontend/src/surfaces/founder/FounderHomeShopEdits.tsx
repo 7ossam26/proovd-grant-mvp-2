@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { CommunityScreen } from '../founder-flow/CommunityStep.js';
 import { FaqScreen, type FaqStore } from '../founder-flow/FaqsStep.js';
-import { PlansEditor } from '../founder-flow/PlansEditor.js';
+import { PlansEditor, highlightPlan } from '../founder-flow/PlansEditor.js';
 import type { FaqView } from './api.js';
 
 /*
@@ -144,6 +144,7 @@ export function ShopEditPage({ campaignId, section, pending, onSection, onDone, 
       onPatch={patch => patchPlan(0, patch)}
       onPatchAt={patchPlan}
       onRemoveAt={removePlan}
+      onHighlight={i => change({ ...edits, plans: highlightPlan(edits.plans, i) })}
       onRemove={() => removePlan(0)}
       onAdd={() => change({ ...edits, plans: [...edits.plans, blankPlan()] })}
       onMove={() => undefined}

@@ -6,7 +6,7 @@
 import { useLayoutEffect, useRef, useState, useEffect } from 'react';
 import { useParams } from 'react-router';
 import { stageRelayIn } from '../../components/anim.js';
-import { InviteGate, useLeave } from './InviteChrome.js';
+import { InviteGate, KeyboardHost, useLeave } from './InviteChrome.js';
 import { invitePath, useInvite, type Invite } from './invite.js';
 import '../founder-flow/email-verification.css';
 
@@ -105,9 +105,10 @@ function VerifyScreen({ invite }: { invite: Invite }) {
   }
 
   return (
+    <KeyboardHost>
     <div className="ff-verify" ref={root} data-editing={focused}>
       <div className="ff-verify__stage">
-        <div className="ff-verify__col">
+        <div className="ff-verify__col" data-kb-group>
           <h1 className="ff-verify__head" data-stage-anim="head">To save your progress verify your email:</h1>
           <div className="ff-verify__field" data-stage-anim="field">
             <div className="ff-verify__address" data-editing={focused}>
@@ -153,5 +154,6 @@ function VerifyScreen({ invite }: { invite: Invite }) {
         </div>
       </div>
     </div>
+    </KeyboardHost>
   );
 }

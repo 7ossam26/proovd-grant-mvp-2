@@ -73,7 +73,34 @@
  .community__bubble[data-done='true'] { left:calc(50% - 36px); width:72px; }
  .community__saved { width:26px; height:26px; border-width:2px; }
 }
+/* Phones: title, bubbles and Skip are one group, centred on the screen. The
+   80px above clears the logo bar and the 80px below keeps Skip above the
+   fixed Back button. */
+@media(max-width:600px) {
+ .community__canvas { display:flex; flex-direction:column; justify-content:center; padding:80px 20px; }
+ /* Its bubbles are all absolutely placed, so as a flex item with auto side
+    margins it would shrink to nothing; it keeps its full (max 480px) width. */
+ .community__field { flex:none; width:100%; }
+}
 @media(prefers-reduced-motion:reduce) {
  .community__bubble, .community__big { transition:none; }
  .community__input-row, .community__bubble[data-done='true'] .community__confirmation { animation:none; opacity:1; }
 }
+
+/* The entrance: the title settles, then the community bubbles pop in one after
+   another, and Skip arrives last. Done with the `scale` and `translate`
+   properties so it never touches the transforms the bubbles drift with. */
+.community h1 { animation:community-rise .5s cubic-bezier(.22,1,.36,1) backwards; }
+.community__bubble { animation:community-pop .44s cubic-bezier(.34,1.56,.64,1) backwards; }
+.community__bubble:nth-child(1) { animation-delay:.10s; }
+.community__bubble:nth-child(2) { animation-delay:.14s; }
+.community__bubble:nth-child(3) { animation-delay:.18s; }
+.community__bubble:nth-child(4) { animation-delay:.22s; }
+.community__bubble:nth-child(5) { animation-delay:.26s; }
+.community__bubble:nth-child(6) { animation-delay:.30s; }
+.community__bubble:nth-child(n+7) { animation-delay:.34s; }
+.community__continue { animation:community-fade .4s .42s ease-out backwards; }
+@keyframes community-rise { from { opacity:0; translate:0 18px; } }
+@keyframes community-pop { from { opacity:0; scale:.5; } }
+@keyframes community-fade { from { opacity:0; } }
+@media(prefers-reduced-motion:reduce) { .community h1, .community__bubble, .community__continue { animation:none; } }

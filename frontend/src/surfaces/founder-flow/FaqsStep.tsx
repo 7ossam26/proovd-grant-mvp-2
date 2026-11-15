@@ -5,11 +5,13 @@ import { StatePanel, NO_ACTION } from '../../components/index.js';
 import { describeSaveState } from '../../lib/autosave.js';
 import { useAutosave } from '../../lib/useAutosave.js';
 import { removeFaq, saveFaq, type FaqView } from '../founder/api.js';
-import { FlowPage, HelpDrawer, useFlowNav } from './FlowPage.js';
+import { stageRelayIn } from '../../components/anim.js';
+import { FlowPage, HelpDrawer, flowDirection, useFlowNav } from './FlowPage.js';
 import { useBuildFlow, type BuildFlowState } from './useBuild.js';
 import { type SupportBook } from './SupportBookReader.js';
 import { SingleSupportBook } from './SupportBookshelf.js';
 import { FaqsPreview } from './FaqsPreview.js';
+import { usePhoneLayout } from './usePhoneLayout.js';
 import { isReferenceWalkthrough, readReferenceDraft, writeReferenceDraft } from './referenceWalkthrough.js';
 import './faqs-editor.css';
 
@@ -18,6 +20,21 @@ type FaqPatch = Record<string, true>;
 const EDITABLE_STATUSES = ['affiliate_response_and_build', 'changes_required'];
 const SUGGESTIONS = ['When will I get access?', 'What if the funding goal isn’t reached?', 'Can I cancel my reservation?', 'Whose clips can I use?'];
 const FAQ_BOOK: SupportBook = { page: 'faqs', file: 'faqs', cover: '/assets/faq-guide.png', title: 'Predicting questions', color: '#ff0c61' };
+/**
+ * Phones: the question list scrolls on its own above the keyboard, so the card
+ * being typed in is scrolled into it whole (or, when it is taller than the
+ * list, the field itself).
+ */
+function revealCard(field: HTMLElement) {
+  const list = field.closest<HTMLElement>('.faqs-editor__questions');
+  const card = field.closest<HTMLElement>('.faqs-editor__question');
+  if (!list || !card) return;
+  const room = list.getBoundingClientRect();
+  const whole = card.getBoundingClientRect();
+  const box = whole.height <= room.height ? whole : field.getBoundingClientRect();
+  if (box.bottom > room.bottom) list.scrollTop += box.bottom - room.bottom;
+  else if (box.top < room.top) list.scrollTop -= room.top - box.top;
+}
 function seed(campaignId: string, faqs: readonly FaqView[], walkthrough: boolean): Card[] {
   const draft = walkthrough ? readReferenceDraft(campaignId, 'faqs') : null;
   if (Array.isArray(draft) && draft.length && draft.every((v: unknown) => typeof v === 'object' && v !== null && typeof (v as Card).t === 'string' && typeof (v as Card).b === 'string')) {
@@ -73,6 +90,17 @@ export function FaqScreen({ campaignId, faqs, walkthrough, locked, store, onBack
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [focusKey, setFocusKey] = useState('');
+  // The entrance: title, the Preview switch, the suggestions cascading in,
+  // the questions, Add a question, Next.
+  const stageRoot = useRef<HTMLDivElement>(null);
+  const arrival = useRef(flowDirection());
+  useLayoutEffect(() => stageRelayIn(stageRoot.current, arrival.current ?? 1, ['head', 'sub', 'panel', 'hint', 'cta']), []);
+  const phone = usePhoneLayout();
+  const onFieldFocus = (event: { currentTarget: HTMLElement }) => {
+    if (!phone) return;
+    const field = event.currentTarget;
+    requestAnimationFrame(() => revealCard(field));
+  };
   useLayoutEffect(() => {
     if (!focusKey) return;
     fields.current.get(focusKey)?.focus();
@@ -143,27 +171,27 @@ export function FaqScreen({ campaignId, faqs, walkthrough, locked, store, onBack
   }
   const visibleCards = cards.filter(card => card.t.trim() || card.b.trim());
   const status = describeSaveState(autosave.state);
-  return <div className="faqs-editor" data-preview={preview} aria-labelledby="faqs-heading">
+  return <div className="faqs-editor" ref={stageRoot} data-preview={preview} aria-labelledby="faqs-heading">
     <div className="faqs-editor__canvas">
       <header className="faqs-editor__header">
         <img src="/assets/proovd-logo.svg" alt="Proovd" />
         <HelpDrawer pageId="faqs" param={campaignId} trigger={<button type="button">HELP</button>} />
       </header>
       <aside className="faqs-editor__sidebar">
-        <h1 id="faqs-heading">Edit your FAQs.</h1>
-        <button type="button" role="switch" aria-checked={preview} className="faqs-editor__toggle" onClick={() => setPreview(value => !value)}><span aria-hidden="true" /><span>Preview Live</span></button>
+        <h1 id="faqs-heading" data-stage-anim="head">Edit your FAQs.</h1>
+        <button type="button" role="switch" aria-checked={preview} className="faqs-editor__toggle" data-stage-anim="sub" onClick={() => setPreview(value => !value)}><span aria-hidden="true" /><span>Preview Live</span></button>
         <div className="faqs-editor__suggestions"><p>Suggested questions</p>
-          {SUGGESTIONS.map(question => <button key={question} type="button" disabled={locked || busy} onClick={() => add(question)}><span aria-hidden="true">+</span>{question}</button>)}
+          <div className="faqs-editor__chips">{SUGGESTIONS.map(question => <button key={question} type="button" data-stage-each disabled={locked || busy} onClick={() => add(question)}><span aria-hidden="true">+</span>{question}</button>)}</div>
         </div>
         <div className="faqs-editor__guide"><SingleSupportBook book={FAQ_BOOK} param={campaignId} /></div>
       </aside>
       {!preview && <button type="button" className="faqs-editor__back" disabled={busy} aria-label={backLabel} onClick={() => void goBack()}><span aria-hidden="true">←</span> Back</button>}
       <section className="faqs-editor__content" aria-label={preview ? 'FAQ live preview' : 'FAQ editor'}>
         {preview ? <FaqsPreview faqs={visibleCards} /> : <>
-          <div className="faqs-editor__questions">
+          <div className="faqs-editor__questions" data-stage-anim="panel">
             {cards.map((card, index) => <div key={card.key} className="faqs-editor__question">
               <div className="faqs-editor__question-line">
-                <input aria-label={`FAQ ${index + 1} Title`} placeholder="Write your own question" value={card.t} disabled={locked || busy}
+                <input aria-label={`FAQ ${index + 1} Title`} placeholder="Write your own question" value={card.t} disabled={locked || busy} enterKeyHint="next" onFocus={onFieldFocus}
                   ref={element => { const key = `${card.key}-question`; if (element) fields.current.set(key, element); else fields.current.delete(key); }} onChange={event => edit(card.key, { t: event.target.value })}
                   onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); fields.current.get(`${card.key}-answer`)?.focus(); } }} />
                 <button type="button" aria-label={`Delete FAQ ${index + 1}`} disabled={locked || busy} onClick={() => void drop(card.key)}>
@@ -171,12 +199,15 @@ export function FaqScreen({ campaignId, faqs, walkthrough, locked, store, onBack
                 </button>
               </div>
               <textarea aria-label={`FAQ ${index + 1} Body`} placeholder="Write your answer here..." value={card.b} disabled={locked || busy}
+                enterKeyHint={phone ? 'done' : undefined} onFocus={onFieldFocus}
+                // Phones: the keyboard's "done" closes the keyboard; an answer is a short paragraph.
+                onKeyDown={event => { if (phone && event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.blur(); } }}
                 ref={element => { const key = `${card.key}-answer`; if (element) fields.current.set(key, element); else fields.current.delete(key); }} onChange={event => edit(card.key, { b: event.target.value })} />
             </div>)}
           </div>
-          <button type="button" className="faqs-editor__add" disabled={locked || busy} onClick={() => add()}><span aria-hidden="true">+</span>Add a question</button>
+          <button type="button" className="faqs-editor__add" data-stage-anim="hint" disabled={locked || busy} onClick={() => add()}><span aria-hidden="true">+</span>Add a question</button>
         </>}
-        <button type="button" className="faqs-editor__next" disabled={busy} onClick={() => void goNext()}>Next</button>
+        <button type="button" className="faqs-editor__next" data-stage-anim="cta" disabled={busy} onClick={() => void goNext()}>Next</button>
         <div className="faqs-editor__status" aria-live="polite">
           {error ? <p role="alert">{error}</p> : <span>{locked ? 'These FAQs are currently read-only.' : status}</span>}
           {autosave.state.status === 'failed' && <button type="button" onClick={() => void autosave.flush()}>Try saving again</button>}

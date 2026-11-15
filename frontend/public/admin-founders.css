@@ -7216,10 +7216,9 @@ html.no-motion .live-kpis article.primary:hover {
 .create-founder-form .form-grid > label:has([name="email"]) { grid-column: span 7; }
 .create-founder-form .form-grid > label:has([name="company"]) { grid-column: span 7; }
 .create-founder-form .form-grid > label:has([name="phone"])   { grid-column: span 5; }
-/* location keeps the full row: it is a combobox whose placeholder is a
-   sentence, and truncating an address field is exactly what §9.4 forbids */
-.create-founder-form .form-grid > label:has([name="location"]) { grid-column: span 12; }
-.create-founder-form .form-grid > label:has([name="campaign"]) { grid-column: span 7; }
+/* location takes the wide side of its row (its placeholder is a sentence), and
+   the owner picker, a short name, takes the narrow side */
+.create-founder-form .form-grid > label:has([name="location"]) { grid-column: span 7; }
 .create-founder-form .form-grid > label:has([name="owner"])    { grid-column: span 5; }
 
 .form-note {
@@ -7870,4 +7869,108 @@ select {
 
 @media (max-width: 760px) {
   .invite-link-row { grid-template-columns: 1fr; }
+}
+
+/* ═══════════════════════════════════════ DIRECTORY SELECTION + BULK DELETE
+   A checkbox column sits beside each row rather than inside it: the row is a
+   button, and a control inside a button is not a control. The row's own seven
+   cells are untouched, so every nth-child rule above still lands. */
+
+.founder-bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-12);
+  min-height: var(--touch);
+  margin-block-start: clamp(1rem, 2.4svh, 1.75rem);
+}
+.directory .founder-bulk-bar + .founder-table { margin-block-start: var(--sp-8); }
+
+.founder-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  margin: 0;
+  font-size: 1rem;
+  color: var(--body);
+  cursor: pointer;
+}
+.founder-bulk-actions { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+/* Centred in the same 2.75rem column as the row checkboxes below it. */
+.founder-select-all input { margin-inline: calc((2.75rem - 1.15rem) / 2); }
+.founder-select input { margin-inline: 0; }
+/* Destructive, so it takes the same dark fill as the permanent-delete dialog's button. */
+.founder-bulk-actions .hard-delete-button {
+  background: var(--dark);
+  border-color: var(--dark);
+  color: #fafafa;
+}
+
+.founder-select input,
+.founder-select-all input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-block: 0;
+  accent-color: var(--dark);
+  cursor: pointer;
+}
+
+.directory .founder-select-head,
+.directory .founder-select-row {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  align-items: center;
+}
+.directory .founder-select-head {
+  align-items: end;
+  border-bottom: var(--hair) solid var(--brand);
+}
+.directory .founder-select-head .founder-table-head {
+  border-bottom: 0;
+  padding-inline-start: 0;
+}
+
+.founder-select {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  margin: 0;
+  cursor: pointer;
+}
+
+/* The stripe, hover and selection move to the wrapper, so the checkbox cell
+   shares the row's field. */
+.directory .founder-select-row { border-radius: var(--radius); }
+.directory .founder-select-row .founder-table-row {
+  padding-inline-start: 0;
+  background: transparent;
+  border-radius: 0;
+}
+.directory .founder-select-row.is-even { background: var(--grey-lightest); }
+.directory .founder-select-row:hover { background: var(--brand-5); }
+.directory .founder-select-row.is-selected {
+  background: var(--brand-5);
+  box-shadow: inset var(--bw) 0 0 var(--brand);
+}
+
+.bulk-delete-list {
+  display: grid;
+  gap: var(--sp-8);
+  max-height: 14rem;
+  margin: 0;
+  padding: var(--sp-12) var(--sp-16);
+  overflow-y: auto;
+  list-style: none;
+  border-radius: var(--radius);
+  background: var(--grey-lightest);
+}
+.bulk-delete-list li { display: grid; gap: 2px; }
+.bulk-delete-list strong { font-weight: 700; color: var(--ink); }
+.bulk-delete-list small { color: var(--faint); }
+
+@media (max-width: 900px) {
+  .directory .founder-select-head { display: none; }
+  .directory .founder-select-row { align-items: start; }
+  .founder-select { align-self: start; padding-block-start: var(--sp-16); }
 }

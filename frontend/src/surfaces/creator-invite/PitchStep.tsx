@@ -14,13 +14,15 @@ import './pitch.css';
  * the last beat hands over to the whole application.
  */
 
-const HINTS: Partial<Record<PitchStage, string>> = {
-  intro: 'Click anywhere to start',
-  problem: 'Click anywhere to continue',
-  solution: 'Click anywhere to continue',
-  cake: 'Click anywhere to continue',
-  headstart: 'one last click...',
+const HINTS: Partial<Record<PitchStage, readonly [click: string, tap: string]>> = {
+  intro: ['Click anywhere to start', 'Tap anywhere to start'],
+  problem: ['Click anywhere to continue', 'Tap anywhere to continue'],
+  solution: ['Click anywhere to continue', 'Tap anywhere to continue'],
+  cake: ['Click anywhere to continue', 'Tap anywhere to continue'],
+  headstart: ['one last click...', 'one last tap...'],
 };
+/** A finger, not a mouse: the hints say "tap". */
+const touchScreen = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse), (max-width: 600px)').matches === true;
 /** How long the heads-up stays before the application opens by itself. */
 const HEADS_UP_HOLD = 3600;
 
@@ -107,7 +109,7 @@ function PitchSequence({ invite, index }: { invite: Invite; index: number }) {
 
   if (!pitch) return <Navigate to={invitePath('pitch', invite.token, 1)} replace />;
 
-  const hint = HINTS[stage];
+  const hint = HINTS[stage]?.[touchScreen() ? 1 : 0];
   return <main
     className="ci-page ci-pitch"
     ref={root}

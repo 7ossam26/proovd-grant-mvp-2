@@ -7,7 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useParams } from 'react-router';
 import { EMAIL_CODE_CREATES_NO_ACCOUNT, EMAIL_CODE_LENGTH, EMAIL_CODE_REJECTION, EMAIL_CODE_RESEND_SECONDS } from '@proovd/shared';
 import { stageRelayIn } from '../../components/anim.js';
-import { InviteGate, useLeave } from './InviteChrome.js';
+import { InviteGate, KeyboardHost, useLeave } from './InviteChrome.js';
 import { invitePath, useInvite, type Invite } from './invite.js';
 import '../founder-flow/code-verification.css';
 
@@ -109,15 +109,16 @@ function CodeScreen({ invite }: { invite: Invite }) {
   const counting = resendIn > 0;
 
   return (
+    <KeyboardHost>
     <div className="ff-otp" ref={root}>
       <div className="ff-otp__stage">
-        <div className="ff-otp__col">
+        <div className="ff-otp__col" data-kb-group>
           <h1 className="ff-otp__head" data-stage-anim="head">Enter the six digit code we just sent you</h1>
           <fieldset className="ff-otp__boxes" data-stage-anim="boxes" aria-busy={busy}>
             <legend className="sr-only">The six-digit code we emailed you</legend>
             <p className="sr-only" id="ci-otp-scope">{EMAIL_CODE_CREATES_NO_ACCOUNT}</p>
             {SLOTS.map(index => (
-              <label key={index} className="ff-otp__slot">
+              <label key={index} className="ff-otp__slot" data-stage-each>
                 <span className="sr-only">Digit {index + 1} of {EMAIL_CODE_LENGTH}</span>
                 <input
                   ref={node => { boxes.current[index] = node; }}
@@ -178,5 +179,6 @@ function CodeScreen({ invite }: { invite: Invite }) {
         </div>
       </div>
     </div>
+    </KeyboardHost>
   );
 }

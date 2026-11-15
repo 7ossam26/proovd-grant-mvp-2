@@ -152,3 +152,66 @@ input[type=color]{width:46px;height:46px;border-radius:12px}
  :root.in-home .bar-c { grid-column:2; }
  :root.in-home .bar #fullscreen { height:42px; padding:0 14px; font-size:14px; }
 }
+
+/* ------------------------------------------------ phones: the editor rebuilt for one hand.
+   The page fills the screen at its own phone layout, and the page's own toolbar edits whatever is tapped (the
+   desktop side panel only repeated it). The top bar keeps undo, redo and a Done that closes the editor; a bottom
+   bar says what to do and opens brand settings, which rise as a sheet over the page. */
+.mbar, .sheet-head, .sheet-scrim, #fullscreen .t-done { display:none; }
+@media(max-width:680px) {
+ body { grid-template-rows:60px minmax(0,1fr); }
+ .bar { display:flex; align-items:center; gap:2px; padding:0 12px 0 16px; }
+ .bar-l { flex:1; min-width:0; }
+ .bar .proovd-wordmark { width:88px; }
+ .bar-r { display:flex; order:2; gap:0; }
+ .bar-r :is(.fs-toggle, .status, #reset-all) { display:none; }
+ .bar-r .icon { width:44px; height:44px; color:var(--text); }
+ .bar-r .icon svg { width:20px; height:20px; }
+ .bar-c { order:3; margin-left:8px; }
+ :root.in-home .bar-c { padding-left:0; }
+ #fullscreen { height:40px; padding:0 20px; border:0; border-radius:12px; background:var(--primary); color:#fafafa; font-size:16px; font-weight:700; }
+ #fullscreen:hover { background:var(--primary-hover); }
+ #fullscreen svg, #fullscreen .t { display:none; }
+ #fullscreen .t-done { display:inline; }
+
+ .work { display:flex; flex-direction:column; }
+ .canvas { flex:1; min-height:0; }
+ .mbar {
+  display:flex; align-items:center; gap:12px; flex:none;
+  min-height:calc(72px + env(safe-area-inset-bottom)); padding:0 16px env(safe-area-inset-bottom) 20px;
+  border-top:1px solid var(--line); background:var(--chrome);
+ }
+ .mbar p { flex:1; min-width:0; color:var(--text-2); font-size:15px; line-height:1.35; }
+ .mbar-brand { display:inline-flex; align-items:center; gap:8px; flex:none; height:44px; padding:0 18px 0 14px; border:1px solid var(--line-2); border-radius:12px; background:#fff; color:var(--text); font-size:16px; font-weight:700; }
+ .mbar-brand svg { width:18px; height:18px; }
+
+ /* Brand settings: a sheet with a grabber, the title and Done, and its own scroll. */
+ .panel {
+  position:fixed; left:0; right:0; bottom:0; z-index:8; max-height:min(82svh, 700px);
+  border:0; border-radius:22px 22px 0 0; box-shadow:0 -12px 40px rgb(1 35 15 / 16%);
+  transform:translateY(105%); visibility:hidden;
+  transition:transform .34s cubic-bezier(.22,1,.36,1), visibility 0s .34s;
+ }
+ body.brand-open .panel { transform:none; visibility:visible; transition:transform .34s cubic-bezier(.22,1,.36,1); }
+ #view-sel { display:none !important; }
+ #view-page[hidden] { display:flex !important; }
+ .panel .tips { display:none; }
+ .sheet-head { position:relative; display:flex; height:68px; padding:10px 12px 0 24px; border-bottom:1px solid var(--line); }
+ .sheet-head::before { content:""; position:absolute; top:8px; left:50%; width:38px; height:5px; margin-left:-19px; border-radius:3px; background:var(--line-2); }
+ .sheet-head h2 { font-size:21px; }
+ #brand-done { height:44px; padding:0 14px; color:var(--text); font-size:17px; font-weight:700; }
+ .panel .pb { padding-bottom:env(safe-area-inset-bottom); }
+ .panel .grp { padding:22px 24px; }
+ .panel .lab, .panel .color-heading label { font-size:16px; }
+ .panel .hex, .panel select { min-height:48px; font-size:16px; }
+ .panel input[type=color] { width:48px; height:48px; }
+ .panel .role-control label, .panel .color-assignment, .panel .palette-help, .panel .vibe-ends, .panel .swatches span, .panel #brand-status { font-size:14px; }
+ .panel .remove-color { height:36px; padding:0 10px; font-size:14px; }
+ .panel .btn { min-height:50px; font-size:16px; border-radius:14px; }
+ .panel .mode-switch button { height:44px; font-size:16px; }
+ .panel .vibe input { height:32px; }
+ .panel .swatch { height:48px; }
+ .sheet-scrim { display:block; position:fixed; inset:0; z-index:7; background:rgb(1 35 15 / 30%); opacity:0; pointer-events:none; transition:opacity .25s; }
+ body.brand-open .sheet-scrim { opacity:1; pointer-events:auto; }
+}
+@media(max-width:680px) and (prefers-reduced-motion:reduce) { .panel, .sheet-scrim { transition:none !important; } }

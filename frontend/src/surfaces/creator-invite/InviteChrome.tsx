@@ -1,8 +1,9 @@
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { motionLive, pageExit } from '../../components/anim.js';
 import { SurfaceLoading, supportMailto } from '../../features/public/states.js';
 import { LinkUnavailable } from '../LinkUnavailable.js';
+import { keyboardLift } from '../founder-flow/keyboardLift.js';
 import type { Invite } from './invite.js';
 import './creator-invite.css';
 
@@ -34,7 +35,18 @@ export function useLeave() {
   }, [navigate]);
 }
 
-/** The wordmark and HELP, as the founder flow's full-bleed pages draw them. */
+/**
+ * Phones: the founder flow's keyboard behaviour for the screens copied from it
+ * (email, code, password). While a field is in use the page's `[data-kb-group]`
+ * sits just above the keyboard (keyboardLift.ts); the shared stylesheets key
+ * that state on `.ff[data-input-active]`, which is why the host carries `.ff`.
+ */
+export function KeyboardHost({ children }: { children: ReactNode }) {
+  const host = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => keyboardLift(host.current), []);
+  return <div className="ff ci-ff" ref={host}>{children}</div>;
+}
+
 /** The wordmark and HELP; on a founder's pitch a back button takes the wordmark's place. */
 export function InviteHeader({ back }: { back?: { label: string; onBack: () => void } } = {}) {
   return <header className="ci-head">

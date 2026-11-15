@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useParams } from 'react-router';
 import { stageRelayIn } from '../../components/anim.js';
 import { CreatorPhoto, InviteGate, InviteHeader, PlatformIcon, inviteGsap, useLeave } from './InviteChrome.js';
+import { keyboardLift } from '../founder-flow/keyboardLift.js';
 import {
   INVITE_PLATFORMS,
   audienceWord,
@@ -42,6 +43,8 @@ function ProfileScreen({ invite }: { invite: Invite }) {
   const first = useRef(true);
 
   useLayoutEffect(() => stageRelayIn(stage.current, 1, ['photo', 'card', 'cta']), []);
+  // Phones: the field being typed in stays above the keyboard, as in the founder flow.
+  useLayoutEffect(() => keyboardLift(root.current), []);
 
   // Swapping between the card and its fields: the new one's lines settle in, top to bottom.
   useLayoutEffect(() => {
@@ -87,10 +90,10 @@ function ProfileScreen({ invite }: { invite: Invite }) {
     <div className="ci-profile__stage" ref={stage} data-page-stage>
       <div className="ci-profile__grid">
         <div className="ci-profile__photo" data-stage-anim="photo"><CreatorPhoto invite={{ ...invite, profile }} /></div>
-        {editing ? <form className="ci-profile__card ci-profile__card--edit" data-stage-anim="card" ref={el => { card.current = el; }} onSubmit={event => void done(event)} noValidate>
+        {editing ? <form className="ci-profile__card ci-profile__card--edit" data-kb-group data-stage-anim="card" ref={el => { card.current = el; }} onSubmit={event => void done(event)} noValidate>
           <h1 className="ci-profile__kicker">Tell us what we got wrong</h1>
           <div className="ci-profile__who">
-            <input ref={handleField} className="ci-profile__field ci-profile__field--handle" aria-label="Your handle" autoComplete="off" autoCapitalize="none" spellCheck={false} value={draft.handle} onChange={event => setDraft({ ...draft, handle: event.target.value })} />
+            <input ref={handleField} className="ci-profile__field ci-profile__field--handle" aria-label="Your handle" autoComplete="off" autoCapitalize="none" spellCheck={false} enterKeyHint="next" value={draft.handle} onChange={event => setDraft({ ...draft, handle: event.target.value })} />
             <label className="ci-profile__select">
               <svg className="ci-profile__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7" /></svg>
               <PlatformIcon platform={draft.platform} />
@@ -101,7 +104,7 @@ function ProfileScreen({ invite }: { invite: Invite }) {
             </label>
           </div>
           <div className="ci-profile__count">
-            <input className="ci-profile__field ci-profile__field--count" aria-label={`Your ${word.toLowerCase()}`} inputMode="text" autoComplete="off" spellCheck={false} placeholder="0" value={draft.audience} onChange={event => setDraft({ ...draft, audience: event.target.value.toUpperCase() })} />
+            <input className="ci-profile__field ci-profile__field--count" aria-label={`Your ${word.toLowerCase()}`} inputMode="text" autoComplete="off" spellCheck={false} enterKeyHint="next" placeholder="0" value={draft.audience} onChange={event => setDraft({ ...draft, audience: event.target.value.toUpperCase() })} />
             <span aria-hidden="true">{word}</span>
           </div>
           <textarea className="ci-profile__field ci-profile__field--bio" aria-label="What your content is about" placeholder="What your content is about" value={draft.bio} onChange={event => setDraft({ ...draft, bio: event.target.value })} />

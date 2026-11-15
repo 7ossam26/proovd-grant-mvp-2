@@ -1,0 +1,103 @@
+/* The phone date sheet (DateWheelSheet.tsx): an iPhone-style wheel picker in
+   Proovd's colours. A pale sheet with a grabber, the question in the flow's
+   heading type, three wheels turning on a drum behind a mint band, and the
+   flow's own green Set button. */
+.date-wheel__shade {
+  position:fixed; inset:0; z-index:1200;
+  background:rgb(1 23 8 / 46%);
+  animation:date-wheel-shade-in .3s ease both;
+}
+.date-wheel__shade[data-state='closed'] { animation:date-wheel-shade-out .28s ease both; }
+
+.date-wheel {
+  --drag:0px;
+  position:fixed; left:0; right:0; bottom:0; z-index:1201;
+  box-sizing:border-box;
+  display:flex; flex-direction:column;
+  padding:0 20px calc(20px + env(safe-area-inset-bottom));
+  border-radius:28px 28px 0 0;
+  background:#fafafa;
+  color:#013f17;
+  font-family:'Satoshi',sans-serif;
+  transform:translateY(var(--drag));
+  animation:date-wheel-in .42s cubic-bezier(.22,1,.36,1) both;
+  outline:none;
+}
+.date-wheel[data-settling] { transition:transform .32s cubic-bezier(.22,1,.36,1); }
+.date-wheel[data-state='closed'] { animation:date-wheel-out .3s cubic-bezier(.4,0,1,1) both; }
+.date-wheel *, .date-wheel *::before { box-sizing:border-box; }
+
+.date-wheel__head { display:flex; flex-direction:column; padding:10px 4px 0; touch-action:none; cursor:grab; }
+.date-wheel__grabber { align-self:center; width:44px; height:5px; border-radius:3px; background:#d3d8d5; }
+.date-wheel__title { margin:30px 0 0; font-size:26px; font-weight:500; line-height:1.25; letter-spacing:-.02em; }
+
+/* Three wheels side by side over one band: month to the left, day and year. */
+.date-wheel__wheels {
+  position:relative; display:grid; grid-template-columns:1fr 64px 96px; gap:4px;
+  height:238px; margin:28px 0 0;
+  -webkit-mask-image:linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent);
+  mask-image:linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent);
+}
+.date-wheel__band {
+  position:absolute; left:0; right:0; top:97px; height:44px;
+  border-radius:14px; background:#e9ffe1;
+  box-shadow:inset 0 0 0 1px #c9f5d8;
+  pointer-events:none;
+}
+.date-wheel__wheel {
+  position:relative; height:238px; padding:97px 0;
+  overflow-y:auto; overscroll-behavior:contain;
+  scroll-snap-type:y mandatory; scrollbar-width:none;
+  outline:none;
+}
+.date-wheel__wheel::-webkit-scrollbar { display:none; }
+.date-wheel__wheel:focus-visible { border-radius:14px; box-shadow:inset 0 0 0 2px #013f17; }
+.date-wheel__row {
+  display:flex; align-items:center; justify-content:center;
+  height:44px; padding:0 6px;
+  scroll-snap-align:center;
+  color:#8b968f; font-size:22px; font-weight:400; line-height:1;
+  font-variant-numeric:tabular-nums; white-space:nowrap;
+  cursor:pointer; user-select:none;
+}
+.date-wheel__row > span { display:block; backface-visibility:hidden; }
+.date-wheel__row[data-centre] { color:#013f17; font-weight:500; }
+.date-wheel__wheel--month .date-wheel__row { justify-content:flex-start; padding-left:22px; }
+
+.date-wheel__problem { min-height:20px; margin:10px 4px 0; color:#9b3030; font-size:14px; line-height:20px; text-align:center; }
+
+.date-wheel__set {
+  height:60px; margin-top:14px; border:0; border-radius:18px;
+  background:#41ed98; color:#fff;
+  font:900 24px/1 'Satoshi',sans-serif;
+  box-shadow:inset 0 3px 8px #ffffff80;
+  cursor:pointer; transition:background-color .18s ease;
+}
+.date-wheel__set:active { background:#2ddd88; }
+.date-wheel__set:disabled { background:#a2afa8; box-shadow:inset 0 3px 8px #ffffff59; cursor:default; }
+.date-wheel__set:focus-visible { outline:2px solid #013f17; outline-offset:4px; }
+
+/* Wider screens: the same picker as a card in the middle of the screen. */
+@media (min-width:601px) {
+  .date-wheel {
+    left:50%; right:auto; top:50%; bottom:auto;
+    width:min(460px, calc(100vw - 48px));
+    padding:0 28px 28px; border-radius:28px;
+    transform:translate(-50%, calc(-50% + var(--drag)));
+    animation:date-wheel-pop-in .3s cubic-bezier(.22,1,.36,1) both;
+  }
+  .date-wheel[data-state='closed'] { animation:date-wheel-pop-out .2s ease-in both; }
+  .date-wheel__head { cursor:default; }
+  .date-wheel__grabber { display:none; }
+  .date-wheel__title { margin-top:32px; }
+}
+@keyframes date-wheel-pop-in { from { opacity:0; transform:translate(-50%, calc(-50% + 18px)) scale(.97); } }
+@keyframes date-wheel-pop-out { to { opacity:0; transform:translate(-50%, calc(-50% + 18px)) scale(.97); } }
+@keyframes date-wheel-in { from { transform:translateY(100%); } }
+@keyframes date-wheel-out { from { transform:translateY(var(--drag)); } to { transform:translateY(100%); } }
+@keyframes date-wheel-shade-in { from { opacity:0; } }
+@keyframes date-wheel-shade-out { to { opacity:0; } }
+@media (prefers-reduced-motion:reduce) {
+  .date-wheel, .date-wheel[data-state='closed'], .date-wheel__shade, .date-wheel__shade[data-state='closed'] { animation-duration:.01ms; }
+  .date-wheel[data-settling] { transition:none; }
+}

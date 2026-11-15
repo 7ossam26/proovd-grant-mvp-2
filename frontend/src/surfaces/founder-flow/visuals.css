@@ -103,4 +103,32 @@
 @media(max-width:600px) {
  .ff-product__discount-slot { margin-bottom:30px; min-height:66px; }
  .ff-product__pill[data-discount='ready'] { padding:13px 16px; gap:10px; max-width:calc(100% - 24px); }
+ /* Once something is added, the list is what matters and the upload area
+    makes room for it (the same compact box as while a link is typed), so a
+    file and Next still fit on the screen above Back and the guide. */
+ .ff-product__col:has(.ff-product__file, .ff-brandlogo__file, .ff-logo__link-card) .ff-product__drop { height:120px; padding:16px 20px; }
+ .ff-product__col:has(.ff-product__file, .ff-brandlogo__file, .ff-logo__link-card) .ff-product__drop svg { width:40px; height:40px; }
+ .ff-product__col:has(.ff-product__file, .ff-brandlogo__file, .ff-logo__link-card) .ff-product__droplabel { margin-top:8px; }
+ /* Up to six files do not fit on any phone, so the page scrolls; Next never
+    goes under Back and the guide. While the page fits, the footer sits where
+    Next always sat. Once it does not, Next pins 16px above the guide
+    (20px inset + 88px book + 16px) on a band of the page's own colour that
+    runs to the bottom edge, and the list scrolls under it, fading at the
+    band's top. Back and the guide float above the band. */
+ .ff-product__footer { position:sticky; bottom:calc(124px + env(safe-area-inset-bottom,0px)); z-index:2; margin:12px -20px 0; padding:16px 20px 0; background:linear-gradient(rgb(250 250 250 / 0), #fafafa 16px); }
+ .ff-product__footer::after { content:''; position:absolute; left:0; right:0; top:100%; height:calc(124px + env(safe-area-inset-bottom,0px)); background:#fafafa; pointer-events:none; }
+ .ff-product__footer .ff-product__cta,.ff-logo .ff-product__footer .ff-product__cta { margin-top:0; }
+}
+
+/* Phones: while a link is being pasted, the column rises to just under the
+   logo bar and compacts (the discount pill hides and the upload area
+   shortens), so the link field and Next stay above the keyboard.
+   keyboardLift.ts glides the column. Shared by the visuals and logo steps. */
+@media(max-width:600px) {
+ .ff[data-input-active='true'] .ff-product__stage { align-items:flex-start; padding-top:calc(76px + env(safe-area-inset-top,0px)); }
+ /* Visuals holds its pill in a slot; the logo step puts the pill straight in the column. */
+ .ff[data-input-active='true'] :is(.ff-product__discount-slot, .ff-product__col > .ff-product__pill) { display:none; }
+ .ff[data-input-active='true'] .ff-product__drop { height:120px; padding:16px 20px; }
+ .ff[data-input-active='true'] .ff-product__drop svg { width:40px; height:40px; }
+ .ff[data-input-active='true'] .ff-product__droplabel { margin-top:8px; }
 }

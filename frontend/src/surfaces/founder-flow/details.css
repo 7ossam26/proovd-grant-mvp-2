@@ -61,6 +61,59 @@
 .ff-birthday__option[data-highlighted] { background:#eff1ef; }
 .ff-birthday__option[data-state=checked] { background:#e9ffe1; color:#013f17; }
 .ff-birthday__error { font-size:13px; color:#9b3030; }
+/* The birthdate field: one box that opens the date on wheels (DateWheelSheet). */
+.ff-birthday__field { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; height:52px; margin:0; padding:0 14px; border:1px solid #d3d8d5; border-radius:9px; background:#f7f7f7; color:#013f17; font:inherit; font-size:16px; text-align:left; cursor:pointer; transition:border-color .16s ease, background-color .16s ease; }
+.ff-birthday__field[data-placeholder] { color:#65736b; }
+.ff-birthday__field svg { flex:none; width:20px; height:20px; color:#65736b; }
+.ff-birthday__field:hover,.ff-birthday__field[aria-expanded='true'],.ff-birthday__field:focus-visible { border-color:#41ed98; background:#f0fff7; outline:none; }
 @keyframes birthday-in { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
 @media(prefers-reduced-motion:reduce) { .ff-birthday__menu { animation:none; } .ff-birthday__chevron { transition:none; } }
 @media(max-width:700px) { .ff-birthday { gap:8px; } .ff-birthday__trigger { padding:0 10px; font-size:14px; } }
+
+/* Phones: an iPhone form. A smaller photo; every field the same filled,
+   rounded 52px box at 17px (the username field, one phone-number field with
+   the phone keypad, and one birthdate field that opens the date on wheels in a
+   sheet, DateWheelSheet.tsx); the form centred between the logo bar and
+   Back, and Back fixed in the bottom-left corner like every other step so it
+   is always on screen. */
+@media(max-width:600px) {
+ .ff-hl { min-height:100svh; box-sizing:border-box; padding-bottom:calc(84px + env(safe-area-inset-bottom,0px)); }
+ .ff-hl__stage { margin:auto 20px; }
+ .ff-hl__grid { gap:24px; }
+ .ff-hl__art { height:150px; border-radius:16px; object-position:center 58%; }
+ .ff-hl__greet { font-size:24px; }
+ .ff-hl__row--name,.ff-hl__row--phone,.ff-hl__row--dob { margin-top:20px; }
+ .ff-hl__row--dob { gap:8px; }
+ .ff-hl__input { height:52px; min-height:52px; margin-top:8px; padding:0 14px; border:1px solid #d3d8d5; border-radius:12px; background:#f7f7f7; font-size:17px; color:#013f17; }
+ .ff-hl__input:focus { border-color:#41ed98; background:#f0fff7; }
+ .ff-hl__input::placeholder { color:#8b968f; }
+ .ff-hl__phone-field { display:flex; align-items:center; gap:8px; height:52px; margin-top:8px; padding:0 14px; border:1px solid #d3d8d5; border-radius:12px; background:#f7f7f7; }
+ .ff-hl__phone-field:focus-within { border-color:#41ed98; background:#f0fff7; }
+ .ff-hl__phone-prefix { color:#013f17; font-size:17px; }
+ .ff-hl__phone-field input { flex:1; min-width:0; height:100%; margin:0; padding:0; border:0; background:transparent; color:#013f17; font:inherit; font-size:17px; }
+ .ff-hl__phone-field input::placeholder { color:#8b968f; }
+ .ff-birthday__field { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; height:52px; margin:0; padding:0 14px; border:1px solid #d3d8d5; border-radius:12px; background:#f7f7f7; color:#013f17; font:inherit; font-size:17px; text-align:left; cursor:pointer; }
+ .ff-birthday__field[data-placeholder] { color:#8b968f; }
+ .ff-birthday__field svg { flex:none; width:20px; height:20px; color:#65736b; }
+ .ff-birthday__field[aria-expanded='true'],.ff-birthday__field:focus-visible { border-color:#41ed98; background:#f0fff7; outline:none; }
+ .ff-hl__cta { height:60px; min-height:60px; margin-top:24px; border-radius:16px; font-size:26px; }
+ .ff[data-back-navigation] .ff-hl button.ff-hl__back { position:fixed !important; margin:0 !important; }
+}
+
+/* Phones: while a field is being typed in, the photo folds away and the form
+   closes up a little (rows 18px apart instead of 28px), so the whole form and
+   Match me fit between the logo bar and the keyboard. keyboardLift.ts seats it
+   just above the keyboard and glides it there. */
+@media(max-width:600px) {
+ .ff[data-input-active='true'] .ff-hl__art { display:none; }
+ .ff[data-input-active='true'] .ff-hl__row--name { margin-top:16px; }
+ .ff[data-input-active='true'] :is(.ff-hl__row--phone, .ff-hl__row--dob, .ff-hl__cta) { margin-top:18px; }
+}
+
+/* The profile picture in the page's picture frame (DetailsStep's
+   `profileArt`): a chosen avatar's cut-out rises from the bottom edge of the
+   avatars' cyan like a bust, its base cropped by the frame rather than
+   floating in the middle; the Founder's own photo fills the frame. */
+.ff-hl .ff-hl__art[data-art='avatar'] { position:relative; overflow:hidden; background:hsl(184 84% 80%); }
+.ff-hl__art-figure { position:absolute; left:50%; bottom:-6%; height:90%; width:auto; max-width:none; transform:translateX(-50%); pointer-events:none; user-select:none; }
+.ff-hl .ff-hl__art[data-art='photo'] { object-fit:cover; object-position:center; }

@@ -4395,7 +4395,7 @@ a.tsk-ref:hover { background: var(--brand); border-color: var(--brand); color: v
   padding: 1px 6px;
   outline: none;
 }
-.ff-prob__edit:hover { background: #E9FFE1; }
+.ff-prob__edit:hover { background: rgb(65 237 152 / 12%); }
 .ff-prob__edit:focus-visible { outline: 4px solid #41ED98; outline-offset: 4px; }
 .ff-prob__edit svg { flex: none; }
 

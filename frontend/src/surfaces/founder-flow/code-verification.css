@@ -139,11 +139,15 @@
   .ff-otp__note { margin-top: 48px; font-size: 22px; }
 }
 @media (max-width: 600px) {
+  /* Centred while the page is read; lifted to the top while a box is being
+     typed into, so it stays above the keyboard (keyboardLift.ts sets the
+     attribute and glides the column between the two). */
   .ff-otp__stage {
-    align-items: flex-start;
-    padding: calc(100px + env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px)) calc(32px + env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
+    align-items: center;
+    padding: max(24px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px)) calc(32px + env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
   }
-  .ff-otp__col { width: 100%; margin-top: 6svh; }
+  .ff[data-input-active='true'] .ff-otp__stage { align-items: flex-start; padding-top: calc(56px + env(safe-area-inset-top, 0px)); }
+  .ff-otp__col { width: 100%; margin-top: 0; }
   .ff-otp__head { font-size: clamp(30px, 7.7vw, 36px); line-height: 1.2; text-align: left; text-wrap: initial; }
   .ff-otp__boxes { width: 100%; gap: clamp(4px, 2vw, 10px); margin-top: 40px; }
   .ff-otp__box { min-height: 56px; border-width: 1.5px; font-size: 30px; }

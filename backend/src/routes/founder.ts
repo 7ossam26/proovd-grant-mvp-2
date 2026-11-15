@@ -464,7 +464,7 @@ export function createFounderRouter(config: FounderRouterConfig): Router {
       if (!campaignId) return;
 
       const body = req.body as Record<string, unknown>;
-      const patch: { username?: string | null; phone?: string | null; dateOfBirth?: string | null } = {};
+      const patch: { username?: string | null; phone?: string | null; dateOfBirth?: string | null; avatar?: string | null } = {};
       const text = (key: string) =>
         typeof body[key] === 'string' || body[key] === null
           ? (body[key] as string | null)
@@ -476,6 +476,8 @@ export function createFounderRouter(config: FounderRouterConfig): Router {
       if (phone !== undefined) patch.phone = phone;
       const dob = text('dateOfBirth');
       if (dob !== undefined) patch.dateOfBirth = dob;
+      const avatar = text('avatar');
+      if (avatar !== undefined) patch.avatar = avatar;
 
       const result = await saveFounderDetails(db, {
         campaignId,

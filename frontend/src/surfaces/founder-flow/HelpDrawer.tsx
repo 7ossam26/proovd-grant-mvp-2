@@ -65,6 +65,10 @@ const HELP: Readonly<Record<string, HelpTopic>> = {
     title: 'Public profiles',
     body: 'Add only profiles that belong to you or the product. They help review and may be shown on the approved campaign page.',
   },
+  'profile-picture': {
+    title: 'Your profile picture',
+    body: 'The picture shown next to your name on Proovd. Pick one of our illustrated avatars or upload a photo of your own; you can change it later in your settings.',
+  },
   'last-look': {
     title: 'Review your answers',
     body: 'Check the complete onboarding record before moving into campaign build. Nothing is public at this point.',

@@ -84,14 +84,17 @@ import './scribble-invitation.css';
   /* ---------------------------------------------------------------------------
    * Intro motion. Every frame is a pure function of time, so the intro lasts
    * exactly SCHEDULE.total seconds at any frame rate. The six pictures play
-   * `passes` times. The napkin holds `holds.first`; from the notebook on, each
-   * hold eases down toward `holds.floor` by `holds.ratio`, so the speed-up
+   * `passes` times. The napkin holds `holds.first` and the notebook
+   * `holds.second`; from the third picture on, each hold starts at `holds.ramp`
+   * and eases down toward `holds.floor` by `holds.ratio`, so the speed-up
    * builds gradually. Springs are { w: stiffness in rad/s, z: damping ratio }.
    * ------------------------------------------------------------------------- */
   const MOTION = {
     passes: 2,
     startAt: 0.45,                                 // first picture appears as the headline lands
-    holds: { first: 1.0, second: 1.1, floor: 0.06, ratio: 0.6 },
+    // The napkin and the notebook linger; from the third picture on, holds start at
+    // `ramp` and shrink by `ratio` toward `floor`. (Was 1.0 / 1.1, then 0.68 → 0.06.)
+    holds: { first: 1.05, second: 1.05, ramp: 0.52, floor: 0.045, ratio: 0.56 },
     land: 0.45,                                    // after the final swap, time to settle
     maxMorph: 0.26,                                // longest cross-fade
     morphShare: 0.6,                               // a cross-fade never takes more than this share of its hold
@@ -267,7 +270,7 @@ import './scribble-invitation.css';
     const starts = [M.startAt];
     const holds = [];
     for (let k = 0; k < n - 1; k++) {
-      holds.push(k === 0 ? H.first : H.floor + (H.second - H.floor) * Math.pow(H.ratio, k - 1));
+      holds.push(k === 0 ? H.first : k === 1 ? H.second : H.floor + (H.ramp - H.floor) * Math.pow(H.ratio, k - 2));
       starts.push(starts[k] + holds[k]);
     }
     holds.push(1);   // the last picture stays; used only to pace its line

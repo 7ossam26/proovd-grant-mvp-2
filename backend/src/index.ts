@@ -122,7 +122,10 @@ async function main() {
         secretAccessKey: env.R2_SECRET_ACCESS_KEY!,
         bucket: env.R2_BUCKET!,
       })
-    : env.NODE_ENV === 'development'
+    : // Local development, or a deployment that explicitly names a directory
+      // for uploads (the pitch build, which has no R2 bucket: its uploads are
+      // kept on the server's own disk, under the same one-time upload grants).
+      env.NODE_ENV === 'development' || env.DEVELOPMENT_STORAGE_DIR
       ? createDevelopmentStorage({
           appBaseUrl: env.APP_BASE_URL,
           maxBytes: MAX_UPLOAD_BYTES,

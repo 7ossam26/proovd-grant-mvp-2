@@ -519,6 +519,7 @@ function ReplaceSheet({
       <div
         className="ff-vc__sheet"
         ref={box}
+        data-kb-group
         role="dialog"
         aria-modal="true"
         aria-label={REPLACE_TITLE}
@@ -642,6 +643,7 @@ function AddSheet({
       <div
         className="ff-vc__sheet ff-vc__sheet--add"
         ref={box}
+        data-kb-group
         role="dialog"
         aria-modal="true"
         aria-label={`${brand} ${ADD_TITLE_TAIL}`}

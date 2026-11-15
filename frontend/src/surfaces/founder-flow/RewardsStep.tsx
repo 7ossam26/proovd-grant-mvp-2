@@ -25,7 +25,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { useParams } from 'react-router';
-import { PlansEditor } from './PlansEditor.js';
+import { PlansEditor, highlightPlan } from './PlansEditor.js';
 import { PlansGuide } from './PlansGuide.js';
 import { BuildStepPage } from './BuildStepPage.js';
 import { useBuildFlow } from './useBuild.js';
@@ -300,7 +300,14 @@ function RewardsBody({
     }
   };
 
+  // The highlighted plan is the second one: highlighting another swaps it into that place (saved in that order on Next).
+  const highlight = (target: number) => setCards((current) => {
+    const next = highlightPlan(current, target);
+    if (walkthrough) writeReferenceDraft(campaignId, 'rewards', next);
+    return next;
+  });
+
   return <PlansEditor campaignId={campaignId} card={card} plans={cards} index={index} count={cards.length} busy={saving} error={error}
-    onPatch={patchCard} onPatchAt={(i,patch)=>patchCard(patch,i)} onRemoveAt={i=>void removeCurrent(i)} onBack={()=>void goBack()} onAdd={()=>void addOrContinue()} onMove={i=>void moveTo(i)} onRemove={()=>void removeCurrent()}
+    onPatch={patchCard} onPatchAt={(i,patch)=>patchCard(patch,i)} onRemoveAt={i=>void removeCurrent(i)} onHighlight={highlight} onBack={()=>void goBack()} onAdd={()=>void addOrContinue()} onMove={i=>void moveTo(i)} onRemove={()=>void removeCurrent()}
     onNext={()=>{void (async()=>{for(let i=0;i<cards.length;i++){if(!(await persist(cards[i]!,i)))return;}leaveToPage('faqs');})();}} />;
 }

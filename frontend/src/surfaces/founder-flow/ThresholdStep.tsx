@@ -149,7 +149,7 @@ function GoalScreen({
       </div>
 
       <div className="ff-goal__stage" data-page-stage="1" ref={stage}>
-        <div className="ff-goal__column">
+        <div className="ff-goal__column" data-kb-group>
           <h1 className="ff-goal__note" data-stage-anim="note">Set your order goal</h1>
           <span className="ff-goal__sub" data-stage-anim="sub">(USD)</span>
           <div ref={panel} className="ff-goal__panel" data-stage-anim="panel" data-empty={empty ? 'true' : 'false'}>

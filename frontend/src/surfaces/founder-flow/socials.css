@@ -67,3 +67,13 @@
  .ff-socials__next { width:100%; height:56px; margin-top:40px; border-radius:14px; font-size:26px; }
  .ff[data-back-navigation] .ff-socials .ff-socials__back { position:absolute !important; }
 }
+
+/* Phones: centred while read; while a link is being typed, keyboardLift.ts
+   seats the open card (field and Add) just above the keyboard and glides the
+   column there. The discount pill steps aside, as on Visuals and Story, so it
+   never rides up into the logo bar. */
+@media(max-width:600px) {
+ .ff-socials__stage { box-sizing:border-box; min-height:100svh; display:flex; flex-direction:column; justify-content:center; padding:130px 20px 100px; }
+ .ff[data-input-active='true'] .ff-socials__stage { justify-content:flex-start; }
+ .ff[data-input-active='true'] .ff-socials__discount { display:none; }
+}

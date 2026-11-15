@@ -16,6 +16,7 @@ import { policyReacceptanceGate } from './enforcement/reacceptance.js';
 import { crossOriginWriteGuard } from './auth/origin-guard.js';
 import { creatorStandingGate, founderStandingGate } from './enforcement/standing.js';
 import { createAdminFoundersRouter } from './routes/admin-founders.js';
+import { createDevTestInviteRouter } from './routes/dev-test-invites.js';
 import { createAdminFounderPanelRouter } from './routes/admin-founder-panel.js';
 import { createAdminAffiliatesRouter } from './routes/admin-affiliates.js';
 import { createAdminCreatorsRouter } from './routes/admin-creators.js';
@@ -520,6 +521,13 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
         : {}),
     }),
   );
+  // Local test invites — DEVELOPMENT ONLY, and unguarded, so never mounted in
+  // any other environment. See routes/dev-test-invites.ts.
+  if (config.nodeEnv === 'development') {
+    app.use(
+      createDevTestInviteRouter({ db, audit, tokens, context: config.invitationContext }),
+    );
+  }
   // The Admin Founder panel's own records (migration 0059) — the eleven-stage
   // workflow position, the application-review decision §9 defines no lifecycle
   // state for, the Admin offers §14.2 keeps out of `proposal_versions`, the

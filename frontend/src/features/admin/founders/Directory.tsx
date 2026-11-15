@@ -23,7 +23,7 @@
  * browser and so cannot be in the server's string.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FOUNDER_WORKFLOW_LABELS,
   isFounderWorkflowStage,
@@ -32,6 +32,7 @@ import {
 import {
   AdminRequestError,
   createFounder,
+  deleteFounder,
   listFounders,
   setCampaignPath,
   updateFounderField,
@@ -41,6 +42,11 @@ import {
 import { CreateFounderDialog, type CreateFounderValues } from './CreateFounderDialog.js';
 import { buildSearchCorpus, SearchDialog, type SearchItem } from './dialogs/SearchDialog.js';
 import { DetailDialog } from './dialogs/DetailDialog.js';
+import {
+  BulkDeleteFoundersDialog,
+  deleteFoundersInTurn,
+  type BulkDeleteOutcome,
+} from './dialogs/BulkDeleteFoundersDialog.js';
 import { Toast, useToast } from './dialogs/Toast.js';
 import { useOverlayShortcuts } from './dialogs/Overlay.js';
 import { relativeTime } from './format.js';
@@ -48,6 +54,7 @@ import { relativeTime } from './format.js';
 type DirectoryOverlay =
   | { kind: 'create' }
   | { kind: 'search' }
+  | { kind: 'bulk-delete' }
   | { kind: 'detail'; title: string; body: string };
 
 /** The workflow stage the server recorded, or null while it is not composed. */
@@ -69,12 +76,23 @@ export function Directory({ onOpenFounder }: Props) {
   // reopening — the reference's behaviour, and the useful one when a search is
   // interrupted by the thing it found.
   const [searchQuery, setSearchQuery] = useState('');
+  // Selected Founders, by prospect id. Kept across searches, so the delete
+  // dialog lists every selected name, including any the search is hiding.
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  // While a bulk delete is walking, Escape must not drop the dialog that is
+  // reporting it.
+  const bulkRunning = useRef(false);
   const toast = useToast();
 
   const load = useCallback(() => {
     setError(null);
     listFounders()
-      .then((response) => setRows(response.founders))
+      .then((response) => {
+        setRows(response.founders);
+        // Forget selections for Founders that no longer exist.
+        const present = new Set(response.founders.map((row) => row.prospectId));
+        setSelected((prev) => new Set([...prev].filter((id) => present.has(id))));
+      })
       .catch((caught: unknown) => {
         if (caught instanceof AdminRequestError) setError(caught);
         setRows([]);
@@ -84,7 +102,9 @@ export function Directory({ onOpenFounder }: Props) {
   useEffect(load, [load]);
 
   const openSearch = useCallback(() => setOverlay({ kind: 'search' }), []);
-  const closeOverlay = useCallback(() => setOverlay(null), []);
+  const closeOverlay = useCallback(() => {
+    if (!bulkRunning.current) setOverlay(null);
+  }, []);
   useOverlayShortcuts({ onSearch: openSearch, onEscape: closeOverlay });
 
   const visible = useMemo(() => {
@@ -114,6 +134,62 @@ export function Directory({ onOpenFounder }: Props) {
   );
 
   const corpus = useMemo(() => buildSearchCorpus(rows ?? [], null), [rows]);
+
+  /* ── Selection ─────────────────────────────────────────────────────────── */
+
+  const selectedRows = useMemo(
+    () => (rows ?? []).filter((row) => selected.has(row.prospectId)),
+    [rows, selected],
+  );
+  const visibleSelected = visible.filter((row) => selected.has(row.prospectId)).length;
+  const allVisibleSelected = visible.length > 0 && visibleSelected === visible.length;
+  const hiddenSelected = selectedRows.length - visibleSelected;
+
+  const toggle = (prospectId: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(prospectId)) next.delete(prospectId);
+      else next.add(prospectId);
+      return next;
+    });
+
+  /** Selects every row the search shows, or clears them if all are selected. */
+  const toggleVisible = () =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const row of visible) {
+        if (allVisibleSelected) next.delete(row.prospectId);
+        else next.add(row.prospectId);
+      }
+      return next;
+    });
+
+  async function bulkDelete(reason: string, onProgress: (done: number) => void) {
+    bulkRunning.current = true;
+    try {
+      return await deleteFoundersInTurn(selectedRows, reason, deleteFounder, onProgress);
+    } finally {
+      bulkRunning.current = false;
+    }
+  }
+
+  function finishBulkDelete(outcome: BulkDeleteOutcome | null) {
+    setOverlay(null);
+    if (!outcome) return;
+    const removed = new Set(
+      [...outcome.deleted, ...outcome.missing].map((target) => target.prospectId),
+    );
+    setSelected((prev) => new Set([...prev].filter((id) => !removed.has(id))));
+    load();
+    if (removed.size > 0) {
+      toast.show(
+        `${removed.size} Founder${removed.size === 1 ? '' : 's'} deleted permanently` +
+          (outcome.failed.length + outcome.notAttempted.length > 0
+            ? `; ${outcome.failed.length + outcome.notAttempted.length} not deleted`
+            : ''),
+      );
+    }
+  }
 
   async function create(values: CreateFounderValues) {
     const input: CreateFounderInput = {
@@ -189,15 +265,54 @@ export function Directory({ onOpenFounder }: Props) {
           />
         </div>
 
+        {rows && rows.length > 0 ? (
+          <div className="founder-bulk-bar" role="toolbar" aria-label="Selected Founders">
+            <label className="founder-select-all">
+              <input
+                type="checkbox"
+                checked={allVisibleSelected}
+                disabled={visible.length === 0}
+                ref={(input) => {
+                  if (input) input.indeterminate = visibleSelected > 0 && !allVisibleSelected;
+                }}
+                onChange={toggleVisible}
+              />
+              <span>
+                {selectedRows.length === 0
+                  ? 'Select all shown'
+                  : `${selectedRows.length} selected` +
+                    (hiddenSelected > 0 ? ` · ${hiddenSelected} hidden by search` : '')}
+              </span>
+            </label>
+            {selectedRows.length > 0 ? (
+              <div className="founder-bulk-actions">
+                <button type="button" onClick={() => setSelected(new Set())}>
+                  Clear
+                </button>
+                <button
+                  className="primary hard-delete-button"
+                  type="button"
+                  onClick={() => setOverlay({ kind: 'bulk-delete' })}
+                >
+                  Delete {selectedRows.length} selected
+                </button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
         <div className="founder-table" role="table">
-          <div className="founder-table-head" role="row">
-            <span>Founder</span>
-            <span>Business</span>
-            <span>Campaign</span>
-            <span>Now</span>
-            <span>Status</span>
-            <span>Owner</span>
-            <span>Last active</span>
+          <div className="founder-select-head">
+            <span className="founder-select" aria-hidden="true" />
+            <div className="founder-table-head" role="row">
+              <span>Founder</span>
+              <span>Business</span>
+              <span>Campaign</span>
+              <span>Now</span>
+              <span>Status</span>
+              <span>Owner</span>
+              <span>Last active</span>
+            </div>
           </div>
 
           {error ? (
@@ -223,40 +338,57 @@ export function Directory({ onOpenFounder }: Props) {
               </span>
             </div>
           ) : (
-            visible.map((row) => {
+            visible.map((row, index) => {
               const stage = stageOf(row);
+              const isSelected = selected.has(row.prospectId);
               return (
-                <button
+                <div
                   key={row.prospectId}
-                  className="founder-table-row"
                   role="row"
-                  type="button"
-                  onClick={() => onOpenFounder(row.prospectId)}
+                  className={
+                    'founder-select-row' +
+                    (index % 2 === 1 ? ' is-even' : '') +
+                    (isSelected ? ' is-selected' : '')
+                  }
                 >
-                  <span>
-                    <strong>{row.legalName}</strong>
-                    <small>{row.email}</small>
-                  </span>
-                  <span>
-                    <strong>{row.businessName ?? 'No business recorded'}</strong>
-                    <small>
-                      {row.campaignCount === undefined
-                        ? 'Campaigns not counted'
-                        : `${row.campaignCount} campaigns`}
-                    </small>
-                  </span>
-                  <span>{row.typeLabel.replace(' Campaign', '')}</span>
-                  <span>
-                    <strong>{stage ? FOUNDER_WORKFLOW_LABELS[stage] : row.lifecycle}</strong>
-                  </span>
-                  <span>
-                    {row.workflowStatus ?? row.currentCampaign?.status ?? row.setup.stage}
-                  </span>
-                  <span>{row.owner ?? 'Unassigned'}</span>
-                  <span>
-                    {row.lastActiveAt ? relativeTime(row.lastActiveAt) : 'Not recorded'}
-                  </span>
-                </button>
+                  <label className="founder-select">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${row.legalName}`}
+                      checked={isSelected}
+                      onChange={() => toggle(row.prospectId)}
+                    />
+                  </label>
+                  <button
+                    className="founder-table-row"
+                    type="button"
+                    onClick={() => onOpenFounder(row.prospectId)}
+                  >
+                    <span>
+                      <strong>{row.legalName}</strong>
+                      <small>{row.email}</small>
+                    </span>
+                    <span>
+                      <strong>{row.businessName ?? 'No business recorded'}</strong>
+                      <small>
+                        {row.campaignCount === undefined
+                          ? 'Campaigns not counted'
+                          : `${row.campaignCount} campaigns`}
+                      </small>
+                    </span>
+                    <span>{row.typeLabel.replace(' Campaign', '')}</span>
+                    <span>
+                      <strong>{stage ? FOUNDER_WORKFLOW_LABELS[stage] : row.lifecycle}</strong>
+                    </span>
+                    <span>
+                      {row.workflowStatus ?? row.currentCampaign?.status ?? row.setup.stage}
+                    </span>
+                    <span>{row.owner ?? 'Unassigned'}</span>
+                    <span>
+                      {row.lastActiveAt ? relativeTime(row.lastActiveAt) : 'Not recorded'}
+                    </span>
+                  </button>
+                </div>
               );
             })
           )}
@@ -285,6 +417,14 @@ export function Directory({ onOpenFounder }: Props) {
 
       {overlay?.kind === 'detail' ? (
         <DetailDialog title={overlay.title} body={overlay.body} onClose={closeOverlay} />
+      ) : null}
+
+      {overlay?.kind === 'bulk-delete' && selectedRows.length > 0 ? (
+        <BulkDeleteFoundersDialog
+          targets={selectedRows}
+          onDelete={bulkDelete}
+          onClose={finishBulkDelete}
+        />
       ) : null}
 
       <Toast message={toast.message} />

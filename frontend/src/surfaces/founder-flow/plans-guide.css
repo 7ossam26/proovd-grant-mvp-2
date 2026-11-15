@@ -8,9 +8,10 @@
 #plans-guide-description { max-width:25ch; }
 .plans-guide__hint { margin:0; color:#82938a; font-size:clamp(14px,1.1vw,18px); }
 .plans-guide__read img { display:block; width:clamp(176px,19.5vw,300px); max-height:48svh; object-fit:contain; }
-.plans-guide__close { position:absolute; top:clamp(20px,2vw,32px); right:calc(clamp(40px,4.5vw,76px) - 8px); display:grid; place-items:center; width:44px; height:44px; padding:12px; border:0; border-radius:50%; background:#41ed98; color:#fff; cursor:pointer; }
+/* A quiet dark cross in the corner, not a green disc competing with the guide. */
+.plans-guide__close { position:absolute; top:clamp(16px,1.6vw,26px); right:clamp(16px,1.6vw,26px); display:grid; place-items:center; width:48px; height:48px; padding:13px; border:0; border-radius:50%; background:transparent; color:#013f17; cursor:pointer; transition:background-color .16s ease; }
 .plans-guide__close svg { display:block; width:20px; height:20px; }
-.plans-guide__close:hover { background:#2ddd88; }
+.plans-guide__close:hover { background:#e8f2ec; }
 .plans-guide button:focus-visible { outline:2px solid #013f17; outline-offset:4px; }
 .plans-guide__read:focus-visible { border-radius:8px; }
 .plans-guide[data-closing='true'] { animation:plans-card-out .35s ease-in both; pointer-events:none; }
@@ -22,12 +23,27 @@ body:has(.plans-preview) .plans-guide-shelf { visibility:hidden; }
 @keyframes plans-shade-in { from { opacity:0; } }
 @keyframes plans-shade-out { to { opacity:0; } }
 @media(max-width:600px) {
- .plans-guide { width:calc(100vw - 32px); padding:72px 24px 28px; border-radius:28px; }
- .plans-guide__close { top:12px; right:16px; }
- .plans-guide__read { grid-template-columns:1fr; gap:24px; font-size:20px; }
- .plans-guide__copy { gap:20px; }
- .plans-guide__read img { width:110px; max-height:24svh; justify-self:center; }
- .plans-guide-shelf .support-shelf { --shelf-height:64px; --cover-height:140px; --rise:80px; width:110px; right:16px; bottom:16px; }
+ /* One centred column: the two lines, the guide's cover large under them,
+    then "(tap to read)" under the cover. The close control is a quiet dark
+    cross in the corner rather than a green disc over the card's edge. */
+ .plans-guide { width:calc(100vw - 24px); padding:56px 24px 32px; border-radius:28px; }
+ .plans-guide__close { top:12px; right:12px; width:44px; height:44px; padding:11px; background:transparent; color:#013f17; }
+ .plans-guide__close:hover { background:#e8f2ec; }
+ .plans-guide__read { display:flex; flex-direction:column; align-items:center; gap:0; font-size:21px; line-height:1.4; text-align:center; }
+ .plans-guide__copy { display:contents; }
+ .plans-guide__copy h2 { order:1; }
+ #plans-guide-description { order:2; max-width:28ch; margin-top:12px; }
+ .plans-guide__read img { order:3; width:min(200px,52vw); max-height:38svh; margin-top:28px; }
+ .plans-guide__hint { order:4; margin-top:14px; font-size:16px; }
+ /* After it closes, the guide rests in the bottom-right corner face-out, the
+    same as every other step's guide on a phone (support-book-motion.ts). */
+ .plans-guide-shelf .support-shelf { --shelf-height:88px; --cover-height:88px; --rise:0px; --book-rest:cover; width:var(--cover-width); right:max(20px, env(safe-area-inset-right)); bottom:calc(20px + env(safe-area-inset-bottom)); }
+ /* Its flight passes the middle of the screen at full size, as every other step's guide does. */
+ .plans-guide-shelf .support-shelf__anchor,.plans-guide-shelf .support-shelf__cover-hit {
+  position:fixed; left:50%; top:50%; right:auto; bottom:auto;
+  height:min(44svh,360px); width:calc(min(44svh,360px) * .6914498141); transform:translate(-50%,-50%);
+ }
+ .plans-guide-shelf .support-shelf__cover-hit span { display:none; }
 }
 @media(prefers-reduced-motion:reduce) { .plans-guide,.plans-guide__overlay { animation-duration:.01ms!important; } }
 

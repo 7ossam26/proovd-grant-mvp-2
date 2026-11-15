@@ -2345,12 +2345,17 @@ describe('the five §12 answers (10–14)', () => {
     await screen.findByRole('heading', { name: /we want to see your product/i });
   });
 
-  it('continues from Socials directly to Your details', async () => {
+  it('continues from Socials to the profile picture, then to Your details', async () => {
     const user = userEvent.setup();
     stubStage3();
     renderAt(at('socials'));
     await screen.findByRole('heading', { level: 1 });
-    await user.click(screen.getByRole('button', { name: 'Continue to Your details' }));
+    await user.click(screen.getByRole('button', { name: 'Continue to Your profile picture' }));
+    await screen.findByRole('heading', { name: 'Pick your profile picture' });
+    // It opens on the upload, so Confirm waits for a photo or an avatar.
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+    await user.click(screen.getByRole('radio', { name: 'Avatar 1' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
     await screen.findByLabelText('Username:');
   });
 });
@@ -2364,11 +2369,11 @@ describe('Details replaces the review screen', () => {
     expect(screen.getByRole('button', { name: 'Match me with creators' })).toBeInTheDocument();
   });
 
-  it('returns to Socials without looping back to itself', async () => {
+  it('returns to the profile picture without looping back to itself', async () => {
     stubStage3();
     renderAt(at('last-look'));
-    await userEvent.click(await screen.findByRole('button', { name: 'Back to Your socials' }));
-    await screen.findByRole('heading', { name: 'Links to your socials?' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Back to Your profile picture' }));
+    await screen.findByRole('heading', { name: 'Pick your profile picture' });
   });
 });
 

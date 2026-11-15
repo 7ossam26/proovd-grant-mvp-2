@@ -89,9 +89,26 @@
  .ff-position__say svg { width:24px; height:32px; }
  .ff-position__row { margin-top:20px; }
  .ff-position__next { height:60px; font-size:24px; border-radius:14px; }
+ /* While the answer is being typed: the column rises to just under the logo
+    bar and the box shortens, so the box and Next stay above the keyboard
+    (keyboardLift.ts glides the column). The text scrolls inside the box.
+    The box gives up what the keyboard takes (--kb-height, from keyboardLift;
+    Apple's iPhone keyboard is 334.5pt): keyboard + 20px + the 79px Next row
+    + the 186px above the box. keyboardLift then seats Next 20px above it. */
+ .ff[data-input-active='true'] .ff-position__stage { align-items:flex-start; padding-top:calc(76px + env(safe-area-inset-top,0px)); }
+ .ff[data-input-active='true'] .ff-position__panel { height:clamp(150px,calc(100svh - var(--kb-height,334.5px) - 285px - env(safe-area-inset-top,0px)),300px); }
 }
 @media(prefers-reduced-motion:reduce) { .ff-position__panel { transition:none; } }
 @media(max-height:500px) and (min-width:601px) {
  .ff-position__stage { padding-block:110px; }
  .ff-position__col { width:min(100%,600px); }
+}
+
+/* Typed text never runs behind the mic: the field ends just above the mic row
+   (row bottom 5.2cqw + row height 6.56cqw + a 2cqw gap) and scrolls inside
+   that space, rather than filling the box with the mic floating over it. */
+.ff-position__field { height:calc(100% - 14cqw); padding-bottom:2cqw; }
+@media(max-width:600px) {
+ /* Mic row: 24px from the bottom, 48px tall, plus a 12px gap. */
+ .ff-position__field { height:calc(100% - 84px); padding-bottom:12px; }
 }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { PlansEditor } from './PlansEditor.js';
-vi.mock('./FlowPage.js',()=>({HelpDrawer:({trigger}:{trigger:React.ReactNode})=>trigger}));
+vi.mock('./FlowPage.js',()=>({HelpDrawer:({trigger}:{trigger:React.ReactNode})=>trigger,flowDirection:()=>1}));
 vi.mock('./SupportBookReader.js',()=>({SupportBookReader:()=>null}));
 const base={campaignId:'test',index:0,count:1,busy:false,error:null,onPatch:vi.fn(),onAdd:vi.fn(),onNext:vi.fn(),onMove:vi.fn(),onRemove:vi.fn(),onBack:vi.fn()};
 const filled={title:'Starter',price:'25',afterLaunchPrice:'40',body:'Access\nUpdates',commitment:'For early supporters',date:'March 2027'};

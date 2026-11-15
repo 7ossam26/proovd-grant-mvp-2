@@ -1,9 +1,9 @@
 /**
  * Create Founder — Spec §7's first act.
  *
- * The reference's own dialog, field for field and string for string: name,
- * email, business, phone, location (the fifty states plus Washington, DC),
- * expected campaign path, owner.
+ * Name, email, business, phone, location (the fifty states plus Washington,
+ * DC) and owner. There is no campaign-type field: every new Founder starts on
+ * an Idea campaign, which `Directory` sets as the draft's path after creation.
  *
  * ── The client check is a courtesy, never the gate ──────────────────────────
  * `POST /api/admin/founders` requires `legalName` and `email` and refuses
@@ -21,12 +21,10 @@
  * the DRAFT, not the person, and §9 keeps it changeable until vetting is
  * submitted — a third subject, and a third route.
  *
- * ── The owner is free text, and the reference's roster is not reproduced ────
- * `founder_prospects.internal_owner` is free text (the 2026-08-16 decision) and
- * no roster endpoint exists. The reference offers `Sarah` and `Omar`, which are
- * its fixture's two names; shipping them would put two people who do not exist
- * into a real record. The control keeps its name, its grid position and its
- * label, and says what it actually is.
+ * ── The owner is picked from the team ──────────────────────────────────────
+ * `founder_prospects.internal_owner` is still free text on the server and no
+ * roster endpoint exists, so the team's names live in `FOUNDER_OWNERS` below.
+ * Records created before this list keep whatever owner text they already have.
  */
 
 import { useState, type FormEvent } from 'react';
@@ -43,9 +41,11 @@ export interface CreateFounderValues {
   company: string;
   phone: string;
   location: string;
-  campaign: string;
   owner: string;
 }
+
+/** The people who can own a Founder record, in the order the team lists them. */
+export const FOUNDER_OWNERS = ['Seif', 'Ziad', 'Hoss', 'Me5a'] as const;
 
 interface Props {
   onSubmit: (values: CreateFounderValues) => Promise<void>;
@@ -71,7 +71,6 @@ export function CreateFounderDialog({ onSubmit, onClose, onRefuse }: Props) {
       company: read('company'),
       phone: read('phone'),
       location: read('location'),
-      campaign: read('campaign'),
       owner: read('owner'),
     };
 
@@ -131,13 +130,14 @@ export function CreateFounderDialog({ onSubmit, onClose, onRefuse }: Props) {
             </datalist>
           </label>
           <label>
-            <span>Campaign type</span>
-            <input name="campaign" value="Idea Campaign" readOnly />
-          </label>
-          <label>
             <span>Owner</span>
-            <input name="owner" placeholder="Who owns this record" />
-            <small>There is no owner roster; this is recorded as free text.</small>
+            <select name="owner" defaultValue={FOUNDER_OWNERS[0]}>
+              {FOUNDER_OWNERS.map((owner) => (
+                <option key={owner} value={owner}>
+                  {owner}
+                </option>
+              ))}
+            </select>
           </label>
         </div>
 

@@ -6,6 +6,7 @@ import { SurfaceLoading } from '../../features/public/states.js';
 import { LinkUnavailable } from '../LinkUnavailable.js';
 import { DraftRequestError, fetchClaim, saveDraftPassword } from '../draft/api.js';
 import { FlowPage, flowDirection, useFlowNav } from './FlowPage.js';
+import { usePhoneLayout } from './usePhoneLayout.js';
 import './draft-password.css';
 
 const requirements = [
@@ -44,16 +45,34 @@ function PasswordFields() {
   const strong = requirements.every(requirement => requirement.met(password));
   const ready = strong && confirmation === password && !continuing;
   const mismatch = confirmTouched && confirmation.length > 0 && confirmation !== password;
+  const confirmField = useRef<HTMLInputElement>(null);
+  // Phones, while a password is being typed: the keyboard covers the bottom of
+  // the screen, so the requirements move up into the line under the title
+  // (they replace it), where they stay in sight as each one is met.
+  const phone = usePhoneLayout();
+  const [typing, setTyping] = useState(false);
+  const requirementsUp = phone && typing;
   useLayoutEffect(() => stageRelayIn(root.current, direction.current, ['art', 'content']), []);
+  const requirementList = (className = '') => <ul className={`ff-draft-pw__requirements ${className}`.trim()} id="draft-password-requirements" aria-label="Password requirements">
+    {requirements.map(requirement => <li key={requirement.label} data-met={requirement.met(password)}>
+      <span className="ff-draft-pw__tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m6 12 4 5 8-10" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+      <span>{requirement.label}<span className="sr-only">{requirement.met(password) ? ' — met' : ' — not yet met'}</span></span>
+    </li>)}
+  </ul>;
 
   return (
     <div className="ff-draft-pw" ref={root}>
       <div className="ff-draft-pw__layout">
         <div className="ff-draft-pw__placeholder" data-stage-anim="art" aria-hidden="true" />
-        <section className="ff-draft-pw__content" data-stage-anim="content" aria-labelledby="draft-password-heading">
+        <section className="ff-draft-pw__content" data-kb-group data-stage-anim="content" data-strong={strong || undefined} aria-labelledby="draft-password-heading">
           <h1 id="draft-password-heading">Don’t lose your progress!</h1>
-          <p className="ff-draft-pw__intro">Set a password to access your last save point and later on your dashboard</p>
-          <form onSubmit={async event => {
+          {requirementsUp
+            ? requirementList('ff-draft-pw__requirements--up')
+            : <p className="ff-draft-pw__intro">Set a password to access your last save point and later on your dashboard</p>}
+          <form
+            onFocus={() => setTyping(true)}
+            onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setTyping(false); }}
+            onSubmit={async event => {
             event.preventDefault();
             if (!ready) return;
             setContinuing(true);
@@ -79,21 +98,25 @@ function PasswordFields() {
                 <label htmlFor="draft-new-password">New Password</label>
                 <button type="button" className="ff-draft-pw__show" aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? 'Hide password' : 'Show password'}</button>
               </div>
-              <input id="draft-new-password" type={visible ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false} aria-describedby={strong ? undefined : 'draft-password-requirements'} value={password} onChange={event => setPassword(event.target.value)} />
+              {/* The keyboard's key says "next" and goes to the second field. */}
+              <input id="draft-new-password" type={visible ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false} enterKeyHint="next" aria-describedby={strong ? undefined : 'draft-password-requirements'} value={password} onChange={event => setPassword(event.target.value)}
+                onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); confirmField.current?.focus(); } }} />
             </div>
             <div className="ff-draft-pw__field">
               <div className="ff-draft-pw__label-row"><label htmlFor="draft-confirm-password">One more time</label></div>
-              <input id="draft-confirm-password" type={visible ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false} value={confirmation} onChange={event => setConfirmation(event.target.value)} onBlur={() => setConfirmTouched(true)} aria-invalid={mismatch || undefined} aria-describedby={mismatch ? 'draft-password-mismatch' : undefined} />
+              {/* "done" continues when the two match and the password is strong; otherwise it closes the keyboard. */}
+              <input ref={confirmField} id="draft-confirm-password" type={visible ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false} enterKeyHint="done" value={confirmation} onChange={event => setConfirmation(event.target.value)} onBlur={() => setConfirmTouched(true)} aria-invalid={mismatch || undefined} aria-describedby={mismatch ? 'draft-password-mismatch' : undefined}
+                onKeyDown={event => {
+                  if (event.key !== 'Enter') return;
+                  event.preventDefault();
+                  if (ready) event.currentTarget.form?.requestSubmit();
+                  else event.currentTarget.blur();
+                }} />
               {mismatch && <p className="ff-draft-pw__error" id="draft-password-mismatch" role="alert">Those passwords do not match.</p>}
             </div>
           </div>
           <div className="ff-draft-pw__completion">
-          {strong ? <button className="ff-draft-pw__continue" type="submit" disabled={!ready}>{continuing ? 'Continuing…' : 'Continue'}</button> : <ul className="ff-draft-pw__requirements" id="draft-password-requirements" aria-label="Password requirements">
-            {requirements.map(requirement => <li key={requirement.label} data-met={requirement.met(password)}>
-              <span className="ff-draft-pw__tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m6 12 4 5 8-10" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
-              <span>{requirement.label}<span className="sr-only">{requirement.met(password) ? ' — met' : ' — not yet met'}</span></span>
-            </li>)}
-          </ul>}
+          {strong ? <button className="ff-draft-pw__continue" type="submit" disabled={!ready}>{continuing ? 'Continuing…' : 'Continue'}</button> : requirementsUp ? null : requirementList()}
           </div>
           {submitError && <p className="ff-draft-pw__error" role="alert">{submitError}</p>}
           {needsSignIn && <p><Link to={`/signin?next=${encodeURIComponent(founderFlowPath('draft-password', param))}`}>Sign in</Link> · <Link to="/reset-password">Reset your password</Link></p>}

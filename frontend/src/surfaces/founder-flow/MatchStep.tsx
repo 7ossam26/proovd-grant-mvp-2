@@ -41,12 +41,14 @@ export function MatchStep() {
         const last=window.setTimeout(advance,6000);
         dispose=()=>{clearTimeout(first);clearTimeout(last);}; return;
       }
+      // Phones: the "It's a match" sticker comes, holds and goes in 1.8s rather than 3s.
+      const pace=window.matchMedia('(max-width: 600px)').matches ? .6 : 1;
       const ctx=gsap.context(()=>{
         gsap.set(result,{autoAlpha:0});
         gsap.timeline({onComplete:advance})
-          .fromTo(intro,{y:100,autoAlpha:0,scale:.94},{y:0,autoAlpha:1,scale:1,duration:.85,ease:'power3.out'})
-          .to(intro,{y:-35,duration:1.35,ease:'none'})
-          .to(intro,{y:()=>-window.innerHeight,autoAlpha:0,duration:.85,ease:'power2.in'})
+          .fromTo(intro,{y:100,autoAlpha:0,scale:.94},{y:0,autoAlpha:1,scale:1,duration:.85*pace,ease:'power3.out'})
+          .to(intro,{y:-35,duration:1.35*pace,ease:'none'})
+          .to(intro,{y:()=>-window.innerHeight,autoAlpha:0,duration:.85*pace,ease:'power2.in'})
           .set(host,{attr:{'data-phase':'result'}})
           .fromTo(result,{y:100,autoAlpha:0},{y:0,autoAlpha:1,duration:.8,ease:'power3.out'},'-=.15')
           .fromTo(host.querySelectorAll('[data-cupid]'),{y:140,autoAlpha:0},{y:0,autoAlpha:1,duration:.85,stagger:.1,ease:'power3.out'},'<')

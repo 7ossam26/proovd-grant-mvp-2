@@ -110,6 +110,8 @@ function VerifyScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
   if (direction.current === null) direction.current = flowDirection();
 
   const [address, setAddress] = useState(loaded.profile.fields.email.value ?? '');
+  // Phones: while the address is being edited, keyboardLift.ts (FlowPage)
+  // seats the group (`data-kb-group`) just above the keyboard.
   const [focused, setFocused] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -157,25 +159,6 @@ function VerifyScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
     };
   }, [address]);
 
-  // Use the visible phone viewport so the keyboard cannot cover the action.
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    const resize = () => {
-      if (window.innerWidth <= 600 && focused && viewport) {
-        root.current?.style.setProperty('--verify-viewport-height', viewport.height + 'px');
-      } else {
-        root.current?.style.removeProperty('--verify-viewport-height');
-      }
-    };
-    resize();
-    viewport?.addEventListener('resize', resize);
-    window.addEventListener('resize', resize);
-    return () => {
-      viewport?.removeEventListener('resize', resize);
-      window.removeEventListener('resize', resize);
-    };
-  }, [focused]);
-
   const status = describeSaveState(autosave.state);
   const valid = looksLikeAddress(address);
 
@@ -209,7 +192,7 @@ function VerifyScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
   return (
     <div className="ff-verify" ref={root} data-editing={focused}>
       <div className="ff-verify__stage">
-        <div className="ff-verify__col">
+        <div className="ff-verify__col" data-kb-group>
           <h1 className="ff-verify__head" data-stage-anim="head">
             To save your progress verify your email:
           </h1>

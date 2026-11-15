@@ -84,7 +84,8 @@ export function InterviewWheel({ label, options, value, disabled, onChange }: {
         const next = event.key === 'ArrowDown' ? index + 1 : event.key === 'ArrowUp' ? index - 1 : event.key === 'Home' ? 1 : event.key === 'End' ? options.length : null;
         if (next !== null) { event.preventDefault(); moveTo(next); }
       }}>
-      <div className="ff-interview__wheel-row" aria-hidden="true" />
+      {/* Nothing booked: the band shows what to pick rather than an empty box. */}
+      <div className="ff-interview__wheel-row" aria-hidden="true" data-blank={label} />
       {options.map((option, position) => <div key={option.value} id={`${id}-${position + 1}`}
         className="ff-interview__wheel-row" role="option" aria-label={option.accessibleLabel ?? option.label}
         aria-selected={value === option.value} onClick={() => moveTo(position + 1)}>{option.label}</div>)}

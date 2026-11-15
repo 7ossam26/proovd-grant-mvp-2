@@ -109,5 +109,10 @@
   .ci-profile__error { font-size:15px; margin-top:10px; }
   .ci-profile__done { min-width:120px; height:48px; margin-top:20px; border-width:2px; border-radius:24px; font-size:20px; }
   .ci-match .match-sequence__copy h1 { font-size:40px; white-space:normal; }
+  /* While a field is being typed in (keyboardLift.ts marks the page): the photo
+     folds away and the fields sit whole above the keyboard, as the founder
+     flow's password screen does with its art. */
+  .ci-profile[data-input-active='true'] .ci-profile__photo { display:none; }
+  .ci-profile[data-input-active='true'] .ci-profile__field--bio { height:104px; }
 }
 .ci-match__next { position:fixed; z-index:6; background:#013f17; }

@@ -133,24 +133,32 @@ function ReachScreen({
 }) {
   const navigate = useNavigate();
   const root = useRef<HTMLDivElement>(null);
-  const [finished, setFinished] = useState(false);
+  // null until the screen has played; then how long to hold before moving on.
+  const [holdMs, setHoldMs] = useState<number | null>(null);
 
-  // The whole screen: layout, ticker, count, pop, then collapse.
-  // Mount only — re-running it would restart the count under somebody.
+  // The whole screen: layout, ticker, count, pop, collapse, then the headline
+  // animating out. Mount only — re-running it would restart the count under
+  // somebody.
   useLayoutEffect(() => {
-    return reachIntro(root.current, () => setFinished(true), viewsCount ?? 0);
+    return reachIntro(
+      root.current,
+      // When the headline has animated away there is nothing left to read, so
+      // the step hands over at once. Without motion nothing left the screen,
+      // so a brief reading beat stays.
+      (animatedOut) => setHoldMs(animatedOut ? 0 : 1500),
+      viewsCount ?? 0,
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // A brief reading beat replaces the redundant second invitation button.
   // Unmounting cancels the handoff, including when navigating away via HELP.
   useEffect(() => {
-    if (!finished) return;
+    if (holdMs === null) return;
     const timer = window.setTimeout(() => {
       void navigate(founderFlowPath('email', token));
-    }, 1500);
+    }, holdMs);
     return () => window.clearTimeout(timer);
-  }, [finished, navigate, token]);
+  }, [holdMs, navigate, token]);
 
   return (
     <div className="ff-reach" ref={root}>

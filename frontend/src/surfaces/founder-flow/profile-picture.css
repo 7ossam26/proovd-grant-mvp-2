@@ -1,0 +1,126 @@
+/* The profile picture step (ProfilePictureStep.tsx): the title, a dark card
+   holding the picked picture large with arrows either side and the row of
+   choices under it (the reference mockup), then Confirm. */
+.ff[data-flow-page='profile-picture'] .ff__top { display:none; }
+.ff[data-flow-page='profile-picture'] .ff__stage { padding:0; gap:0; }
+.ff[data-flow-page='profile-picture'] .ff__body { display:block; width:100%; max-width:none; margin:0; padding:0; }
+
+.ff-pp {
+  --pp-ink:#013f17; --pp-mint:#41ed98; --pp-card:#011408;
+  --pp-big:min(280px, 30svh); --pp-thumb:88px; --pp-gap:22px;
+  position:relative; box-sizing:border-box; min-height:100svh;
+  display:flex; flex-direction:column;
+  padding:max(112px, 12.6svh) 24px max(100px, 11.7svh);
+  background:#fafafa; color:var(--pp-ink); font-family:'Satoshi',sans-serif;
+}
+.ff-pp *, .ff-pp *::before { box-sizing:border-box; }
+.ff-pp button { font-family:inherit; cursor:pointer; }
+.ff-pp button:disabled { cursor:default; }
+.ff-pp :focus-visible { outline:2px solid var(--pp-ink); outline-offset:4px; }
+
+.ff-pp__top { position:absolute; top:6.64svh; left:4.2vw; right:7.7vw; display:flex; align-items:center; justify-content:space-between; }
+.ff-pp__top img { width:clamp(100px,6.94vw,142px); height:auto; }
+.ff-pp__help { min-height:44px; padding:0; border:0; background:none; color:var(--pp-mint); font-size:clamp(16px,.98vw,20px); font-weight:900; text-decoration:underline; text-underline-offset:4px; }
+
+.ff-pp__col { width:min(720px, 100%); margin:auto; display:flex; flex-direction:column; align-items:stretch; }
+.ff-pp h1 { margin:0 0 24px; font-size:clamp(32px, 3.4vw, 52px); line-height:1.15; font-weight:500; letter-spacing:-.01em; text-align:center; }
+
+.ff-pp__card { position:relative; overflow:hidden; padding:32px 0 28px; border-radius:44px; background:var(--pp-card); }
+
+/* The picked picture, large, with an arrow either side of it. */
+.ff-pp__stage { display:flex; align-items:center; justify-content:center; gap:clamp(20px, 4vw, 48px); padding:0 28px; touch-action:pan-y; user-select:none; }
+.ff-pp__preview { position:relative; flex:none; width:var(--pp-big); aspect-ratio:1; animation:pp-in-next .32s cubic-bezier(.22,1,.36,1) both; }
+.ff-pp__stage[data-direction='prev'] .ff-pp__preview { animation-name:pp-in-prev; }
+.ff-pp__preview > img { display:block; width:100%; height:100%; border-radius:50%; object-fit:cover; -webkit-user-drag:none; }
+/* The upload choice: a soft wash of Proovd's mint on the dark card, with a
+   plus in a white badge. */
+.ff-pp__upload-big {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px;
+  width:100%; height:100%; border:0; border-radius:50%;
+  background:rgb(65 237 152 / 16%); color:#e9ffe1; font-size:19px; font-weight:700; letter-spacing:-.01em; gap:10px;
+  transition:background-color .16s ease, transform .2s cubic-bezier(.22,1,.36,1);
+}
+/* Just the plus, in Proovd's mint: no white disc behind it. */
+.ff-pp__upload-badge { display:grid; place-items:center; color:var(--pp-mint); }
+.ff-pp__upload-badge svg { width:52px; height:52px; }
+.ff-pp__upload-big:hover { background:rgb(65 237 152 / 24%); }
+.ff-pp__upload-big:active { transform:scale(.98); }
+.ff-pp__replace {
+  position:absolute; left:50%; bottom:-6px; transform:translateX(-50%);
+  height:34px; padding:0 14px; border:0; border-radius:17px;
+  background:#fafafa; color:var(--pp-ink); font-size:14px; font-weight:600; white-space:nowrap;
+}
+.ff-pp__arrow {
+  flex:none; display:grid; place-items:center; width:52px; height:52px; padding:0;
+  border:1px solid rgb(255 255 255 / 18%); border-radius:50%;
+  background:rgb(255 255 255 / 6%); color:#e9ffe1;
+  transition:background-color .16s ease, border-color .16s ease, color .16s ease, opacity .16s ease;
+}
+.ff-pp__arrow svg { width:22px; height:22px; }
+.ff-pp__arrow:hover:not(:disabled) { border-color:var(--pp-mint); background:rgb(65 237 152 / 14%); color:var(--pp-mint); }
+.ff-pp__arrow:disabled { opacity:.28; }
+.ff-pp .ff-pp__arrow:focus-visible, .ff-pp .ff-pp__thumb:focus-visible, .ff-pp .ff-pp__upload-big:focus-visible { outline-color:var(--pp-mint); }
+.ff-pp .ff-pp__upload-big:focus-visible { outline-offset:6px; }
+
+/* The row of choices: the upload first, then the twelve avatars. It scrolls
+   sideways, fading out at its edges; the picked one wears a mint ring. */
+.ff-pp__strip {
+  display:flex; gap:var(--pp-gap); margin-top:30px; padding:8px 32px;
+  overflow-x:auto; scrollbar-width:none; scroll-snap-type:x proximity; scroll-padding:0 32px;
+  -webkit-mask-image:linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  mask-image:linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}
+.ff-pp__strip::-webkit-scrollbar { display:none; }
+.ff-pp__thumb {
+  flex:none; display:grid; place-items:center; width:var(--pp-thumb); height:var(--pp-thumb); padding:0;
+  border:0; border-radius:50%; background:transparent; scroll-snap-align:center;
+  box-shadow:0 0 0 0 var(--pp-mint); transform:scale(.9);
+  transition:box-shadow .2s ease, transform .2s cubic-bezier(.22,1,.36,1);
+}
+.ff-pp__thumb img { display:block; width:100%; height:100%; border-radius:50%; object-fit:cover; -webkit-user-drag:none; pointer-events:none; }
+.ff-pp__thumb:hover:not([aria-checked='true']) { transform:scale(.95); }
+.ff-pp__thumb[aria-checked='true'] { transform:scale(1); box-shadow:0 0 0 5px var(--pp-mint); }
+.ff-pp__thumb--upload { background:rgb(65 237 152 / 16%); color:var(--pp-mint); }
+.ff-pp__thumb--upload svg { width:34px; height:34px; }
+
+.ff-pp__confirm {
+  height:72px; margin-top:28px; border:0; border-radius:18px;
+  background:var(--pp-mint); color:#fafafa; font-size:30px; font-weight:900;
+  box-shadow:inset 0 4px 10px rgb(209 255 191 / .85);
+  transition:background-color .16s ease;
+}
+.ff-pp__confirm:hover:not(:disabled) { background:#34e58f; }
+.ff-pp__confirm:disabled { background:#a2afa8; box-shadow:inset 0 4px 10px #ffffff59; }
+.ff-pp__error { min-height:22px; margin:6px 0 0; color:#9b3030; font-size:15px; text-align:center; }
+
+@keyframes pp-in-next { from { opacity:0; transform:translateX(28px) scale(.94); } }
+@keyframes pp-in-prev { from { opacity:0; transform:translateX(-28px) scale(.94); } }
+
+/* Phones: one column the width of the screen. The card runs nearly edge to
+   edge; the picture is swiped (or stepped with the smaller arrows beside
+   it); the row of choices scrolls under a thumb and snaps; Confirm is the
+   full-width button at the bottom, and Back rests in its corner. */
+@media (max-width:600px) {
+  .ff-pp { --pp-big:min(58vw, 34svh, 240px); --pp-thumb:64px; --pp-gap:14px; padding:92px 16px calc(84px + env(safe-area-inset-bottom)); }
+  .ff-pp__top { top:24px; left:24px; right:24px; }
+  .ff-pp__top img { width:100px; }
+  .ff-pp__help { font-size:15px; }
+  .ff-pp h1 { margin-bottom:22px; font-size:30px; text-wrap:balance; }
+  .ff-pp__card { padding:28px 0 22px; border-radius:32px; }
+  .ff-pp__stage { gap:12px; padding:0 12px; }
+  .ff-pp__arrow { width:44px; height:44px; }
+  .ff-pp__arrow svg { width:20px; height:20px; }
+  .ff-pp__upload-big { font-size:16px; gap:12px; }
+  .ff-pp__upload-badge svg { width:42px; height:42px; }
+  .ff-pp__strip { margin-top:28px; padding:8px 22px; scroll-snap-type:x mandatory; scroll-padding:0 22px;
+    -webkit-mask-image:linear-gradient(to right, transparent, #000 20px, #000 calc(100% - 20px), transparent);
+    mask-image:linear-gradient(to right, transparent, #000 20px, #000 calc(100% - 20px), transparent); }
+  .ff-pp__thumb[aria-checked='true'] { box-shadow:0 0 0 4px var(--pp-mint); }
+  .ff-pp__thumb--upload svg { width:28px; height:28px; }
+  .ff-pp__confirm { height:60px; margin-top:20px; border-radius:16px; font-size:24px; }
+  .ff-pp__error { font-size:14px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .ff-pp__preview { animation:none; }
+  .ff-pp__thumb, .ff-pp__arrow, .ff-pp__upload-big { transition:none; }
+}
