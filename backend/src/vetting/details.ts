@@ -47,6 +47,13 @@ export interface FounderDetailsView {
   readonly dateOfBirth: string | null;
   /** `preset:NN` (one of Proovd's avatars), the Founder's own photo as a data URL, or null. */
   readonly avatar: string | null;
+  /**
+   * A picture Admin prepared for the Founder (2026-11-16, migration 0088), as a
+   * data URL `isAvatar` accepts — the profile picture step offers it first after
+   * "Upload your own", and choosing it saves it as `avatar` unchanged. Null when
+   * Admin has prepared none.
+   */
+  readonly avatarSuggestion: string | null;
   /** Admin-prepared matching summary shown on the next onboarding screen. */
   readonly affiliateMatches: number | null;
   readonly affiliateType: string | null;
@@ -65,6 +72,15 @@ export const AVATAR_PRESETS = 12;
 /** An uploaded photo is resized in the browser first; anything bigger than this was not. */
 const AVATAR_PHOTO_MAX = 200_000;
 
+/**
+ * A photo this record can hold: a small JPG, PNG or WebP as a data URL. The
+ * Founder's own upload and the picture Admin prepares for them (2026-11-16)
+ * both pass this rule, so the Founder can always save Admin's as their own.
+ */
+export function isAvatarPhoto(value: string): boolean {
+  return value.length <= AVATAR_PHOTO_MAX && /^data:image\/(webp|jpeg|png);base64,[a-z0-9+/]+=*$/i.test(value);
+}
+
 /** A profile picture this record can hold: a preset Proovd ships, or a small image of the Founder's own. */
 export function isAvatar(value: string): boolean {
   const preset = /^preset:(\d{2})$/.exec(value);
@@ -72,7 +88,7 @@ export function isAvatar(value: string): boolean {
     const n = Number(preset[1]);
     return n >= 1 && n <= AVATAR_PRESETS;
   }
-  return value.length <= AVATAR_PHOTO_MAX && /^data:image\/(webp|jpeg|png);base64,[a-z0-9+/]+=*$/i.test(value);
+  return isAvatarPhoto(value);
 }
 
 /** What the audit trail records for a picture: which preset, or that a photo was uploaded (never the image). */
@@ -90,6 +106,9 @@ function project(row: {
   phone: string | null;
   dateOfBirth: string | null;
   avatar: string | null;
+  avatarSuggestion: string | null;
+  /** The draft's copy, which only holds a picture until the claim profile exists (it moves there). */
+  stagedAvatarSuggestion: string | null;
   affiliateMatches: number | null;
   affiliateType: string | null;
   affiliateTypes: string[] | null;
@@ -104,6 +123,7 @@ function project(row: {
     phone: row.phone?.trim() || null,
     dateOfBirth: row.dateOfBirth ?? null,
     avatar: row.avatar ?? null,
+    avatarSuggestion: row.avatarSuggestion ?? row.stagedAvatarSuggestion ?? null,
     affiliateMatches: row.affiliateMatches,
     affiliateType: row.affiliateType,
     affiliateTypes: row.affiliateTypes,
@@ -122,6 +142,8 @@ export async function readFounderDetails(
       phone: founderClaimProfiles.phone,
       dateOfBirth: founderClaimProfiles.dateOfBirth,
       avatar: founderClaimProfiles.avatar,
+      avatarSuggestion: founderClaimProfiles.avatarSuggestion,
+      stagedAvatarSuggestion: campaignDrafts.prefillAvatarSuggestion,
       affiliateMatches: campaignDrafts.prefillAffiliateMatches,
       affiliateType: campaignDrafts.prefillAffiliateType,
       affiliateTypes: campaignDrafts.prefillAffiliateTypes,
@@ -200,6 +222,7 @@ export async function saveFounderDetails(
         affiliateMatches: campaignDrafts.prefillAffiliateMatches,
         affiliateType: campaignDrafts.prefillAffiliateType,
         affiliateTypes: campaignDrafts.prefillAffiliateTypes,
+        stagedAvatarSuggestion: campaignDrafts.prefillAvatarSuggestion,
       })
       .from(campaignDrafts)
       .where(eq(campaignDrafts.id, row.draftId))
@@ -245,6 +268,7 @@ export async function saveFounderDetails(
         ok: true as const,
         details: project({
           ...row,
+          stagedAvatarSuggestion: draft?.stagedAvatarSuggestion ?? null,
           affiliateMatches: draft?.affiliateMatches ?? null,
           affiliateType: draft?.affiliateType ?? null,
           affiliateTypes: draft?.affiliateTypes ?? null,
@@ -273,6 +297,8 @@ export async function saveFounderDetails(
         phone: founderClaimProfiles.phone,
         dateOfBirth: founderClaimProfiles.dateOfBirth,
         avatar: founderClaimProfiles.avatar,
+        avatarSuggestion: founderClaimProfiles.avatarSuggestion,
+        stagedAvatarSuggestion: campaignDrafts.prefillAvatarSuggestion,
         affiliateMatches: campaignDrafts.prefillAffiliateMatches,
         affiliateType: campaignDrafts.prefillAffiliateType,
         affiliateTypes: campaignDrafts.prefillAffiliateTypes,

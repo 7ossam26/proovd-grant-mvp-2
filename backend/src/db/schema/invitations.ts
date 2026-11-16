@@ -262,6 +262,13 @@ export const campaignDrafts = pgTable(
     /** Two independent controls in the reference, so two columns. */
     prefillBrandVoice1: text('prefill_brand_voice_1'),
     prefillBrandVoice2: text('prefill_brand_voice_2'),
+    /**
+     * The profile picture Admin prepared before the Founder opened the
+     * invitation (migration 0088). It moves to the claim profile's
+     * `avatar_suggestion` when that is created, so it is only ever set on an
+     * invitation nobody has opened. Cleared when the draft is anonymised.
+     */
+    prefillAvatarSuggestion: text('prefill_avatar_suggestion'),
 
     /** Set by the retention sweep, in the same transaction as the revocation. */
     anonymisedAt: timestamp('anonymised_at', { withTimezone: true }),

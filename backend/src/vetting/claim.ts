@@ -223,8 +223,11 @@ export async function ensureClaimProfile(
   const email = row.prospect.email;
   const phone = row.prospect.phone;
   const username = row.prospect.username;
+  // A profile picture Admin prepared before the invitation was opened (2026-11-16)
+  // waits on the draft; it moves here with the rest of the prefill.
+  const staged = row.draft.prefillAvatarSuggestion;
 
-  await db
+  const created = await db
     .insert(founderClaimProfiles)
     .values({
       draftId,
@@ -249,9 +252,21 @@ export async function ensureClaimProfile(
       phone,
       phonePrefilled: phone,
       phoneSupplier: phone === null ? null : 'proovd',
+      avatarSuggestion: staged,
       updatedBy: actor,
     })
-    .onConflictDoNothing({ target: founderClaimProfiles.draftId });
+    .onConflictDoNothing({ target: founderClaimProfiles.draftId })
+    .returning({ id: founderClaimProfiles.id });
+
+  // Moved, not copied: the draft holds the picture only until there is a claim
+  // profile, so it is never kept in two places. Only the value carried over is
+  // cleared, so a picture Admin set in the same moment is not lost.
+  if (created.length > 0 && staged !== null) {
+    await db
+      .update(campaignDrafts)
+      .set({ prefillAvatarSuggestion: null })
+      .where(and(eq(campaignDrafts.id, draftId), eq(campaignDrafts.prefillAvatarSuggestion, staged)));
+  }
 
   return readClaimProfile(db, draftId);
 }

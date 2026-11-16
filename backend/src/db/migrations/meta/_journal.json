@@ -603,6 +603,27 @@
       "when": 1794182400006,
       "tag": "0085_affiliate_photo",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1794182400007,
+      "tag": "0086_affiliate_hard_delete",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1794182400008,
+      "tag": "0087_interview_audio",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1794182400009,
+      "tag": "0088_founder_avatar_suggestion",
+      "breakpoints": true
     }
   ]
 }

@@ -1358,7 +1358,8 @@ export async function affiliateAsset(
         eq(campaignAssets.campaignId, match.campaignId),
         eq(campaignAssets.state, 'stored'),
         isNull(campaignAssets.removedAt),
-        inArray(campaignAssets.purpose, ['visual', 'logo']),
+        // The page a matched creator sees plays the interview's recording too (2026-11-16).
+        inArray(campaignAssets.purpose, ['visual', 'logo', 'interview_audio']),
       ),
     )
     .limit(1);

@@ -9,7 +9,8 @@ import './profile-picture.css';
 /**
  * The profile picture, on the step before the page that claims the username.
  *
- * The first choice is the Founder's own photo; after it, Proovd's twelve
+ * The first choice is the Founder's own photo; after it, the picture Admin
+ * uploaded for them when there is one (2026-11-17), then Proovd's twelve
  * illustrated avatars. The big circle shows the one picked; the arrows either
  * side of it (or a swipe across it on a phone) step through them, and the row
  * underneath picks one directly. Confirm saves it to the Founder's account
@@ -18,8 +19,8 @@ import './profile-picture.css';
 
 const AVATARS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
 const avatarSrc = (n: string) => `/assets/avatars/avatar-${n}.webp`;
-/** The upload is slot 0; avatar `NN` is slot NN. */
-const COUNT = AVATARS.length + 1;
+/** How Admin's picture for the Founder is named to assistive technology. */
+const SUGGESTION_LABEL = 'The picture Proovd chose for you';
 /** Photos are cropped square and resized before they are saved. */
 const PHOTO_SIZE = 360;
 
@@ -34,6 +35,12 @@ function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [photo, setPhoto] = useState<string | null>(null);
+  /** The picture Admin uploaded for this Founder, if any (`avatarSuggestion`). */
+  const [suggestion, setSuggestion] = useState<string | null>(null);
+  // Slot 0 is the Founder's own upload, slot 1 Admin's picture when there is
+  // one, then the twelve avatars.
+  const extra = suggestion ? 1 : 0;
+  const count = AVATARS.length + 1 + extra;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -49,9 +56,14 @@ function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
     let cancelled = false;
     fetchFounderDetails(campaignId)
       .then(({ details }) => {
-        if (cancelled || !details.avatar) return;
+        if (cancelled) return;
+        const offered = details.avatarSuggestion?.startsWith('data:image/') ? details.avatarSuggestion : null;
+        setSuggestion(offered);
+        if (!details.avatar) return;
+        const shift = offered ? 1 : 0;
         const preset = /^preset:(\d{2})$/.exec(details.avatar);
-        if (preset) setIndex(Math.max(1, Math.min(AVATARS.length, Number(preset[1]))));
+        if (preset) setIndex(shift + Math.max(1, Math.min(AVATARS.length, Number(preset[1]))));
+        else if (offered && details.avatar === offered) setIndex(1);
         else if (details.avatar.startsWith('data:image/')) { setPhoto(details.avatar); setIndex(0); }
       })
       .catch(() => undefined);
@@ -69,7 +81,7 @@ function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
   }, [index]);
 
   const go = (next: number) => {
-    const clamped = Math.max(0, Math.min(COUNT - 1, next));
+    const clamped = Math.max(0, Math.min(count - 1, next));
     if (clamped === index) return;
     setDirection(clamped > index ? 1 : -1);
     setIndex(clamped);
@@ -90,7 +102,7 @@ function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
   }
 
   async function confirm() {
-    const avatar = index === 0 ? photo : `preset:${AVATARS[index - 1]}`;
+    const avatar = index === 0 ? photo : suggestion && index === 1 ? suggestion : `preset:${AVATARS[index - 1 - extra]}`;
     if (!avatar || saving) return;
     setSaving(true);
     setError(null);
@@ -107,10 +119,10 @@ function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const moves: Record<string, number> = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: COUNT - 1 };
+    const moves: Record<string, number> = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: count - 1 };
     if (!(event.key in moves)) return;
     event.preventDefault();
-    const next = Math.max(0, Math.min(COUNT - 1, moves[event.key]!));
+    const next = Math.max(0, Math.min(count - 1, moves[event.key]!));
     go(next);
     (strip.current?.children[next] as HTMLElement | undefined)?.focus();
   };
@@ -129,7 +141,7 @@ function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
   };
 
   const ready = index > 0 || photo !== null;
-  const picked = index === 0 ? 'Your own photo' : `Avatar ${index}`;
+  const picked = index === 0 ? 'Your own photo' : suggestion && index === 1 ? SUGGESTION_LABEL : `Avatar ${index - extra}`;
 
   return <section className="ff-pp" ref={stageRoot} aria-labelledby="ff-pp-heading">
     <header className="ff-pp__top">
@@ -138,9 +150,8 @@ function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
     </header>
 
     <div className="ff-pp__col">
-      <h1 id="ff-pp-heading" data-stage-anim="head">Pick your profile picture</h1>
-
       <div className="ff-pp__card" data-stage-anim="panel">
+        <h1 id="ff-pp-heading">Pick your profile picture</h1>
         <div className="ff-pp__stage" data-direction={direction > 0 ? 'next' : 'prev'} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={() => { swipe.current = null; }}>
           <button type="button" className="ff-pp__arrow ff-pp__arrow--prev" aria-label="Previous picture" disabled={index === 0} onClick={() => go(index - 1)}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
@@ -153,10 +164,10 @@ function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
                   </span>
                   <span>Upload your photo</span>
                 </button>
-              : <img src={index === 0 ? photo! : avatarSrc(AVATARS[index - 1]!)} alt={picked} draggable={false} />}
+              : <img src={index === 0 ? photo! : suggestion && index === 1 ? suggestion : avatarSrc(AVATARS[index - 1 - extra]!)} alt={picked} draggable={false} />}
             {index === 0 && photo && <button type="button" className="ff-pp__replace" onClick={() => file.current?.click()}>Change photo</button>}
           </div>
-          <button type="button" className="ff-pp__arrow ff-pp__arrow--next" aria-label="Next picture" disabled={index === COUNT - 1} onClick={() => go(index + 1)}>
+          <button type="button" className="ff-pp__arrow ff-pp__arrow--next" aria-label="Next picture" disabled={index === count - 1} onClick={() => go(index + 1)}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
           </button>
         </div>
@@ -168,8 +179,12 @@ function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
               ? <img src={photo} alt="" draggable={false} />
               : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12" /></svg>}
           </button>
-          {AVATARS.map((n, i) => <button key={n} type="button" role="radio" aria-checked={index === i + 1} tabIndex={index === i + 1 ? 0 : -1}
-            aria-label={`Avatar ${i + 1}`} className="ff-pp__thumb" data-stage-each onClick={() => go(i + 1)}>
+          {suggestion && <button type="button" role="radio" aria-checked={index === 1} tabIndex={index === 1 ? 0 : -1}
+            aria-label={SUGGESTION_LABEL} className="ff-pp__thumb" data-stage-each onClick={() => go(1)}>
+            <img src={suggestion} alt="" draggable={false} />
+          </button>}
+          {AVATARS.map((n, i) => <button key={n} type="button" role="radio" aria-checked={index === i + 1 + extra} tabIndex={index === i + 1 + extra ? 0 : -1}
+            aria-label={`Avatar ${i + 1}`} className="ff-pp__thumb" data-stage-each onClick={() => go(i + 1 + extra)}>
             <img src={avatarSrc(n)} alt="" loading={i < 6 ? 'eager' : 'lazy'} draggable={false} />
           </button>)}
         </div>

@@ -1,0 +1,53 @@
+/* "Good moments deserve another view." holds a video (2026-11-16): a 16:9 frame with a round black play button in
+   its centre. The Founder's own video plays in it; without one it stays a pale, branded placeholder. The frame keeps
+   the section's scroll-linked aperture (choreography.js): it opens from a smaller window as it is reached, while the
+   picture inside settles from a slight zoom. No shadows: a hairline in the brand tint holds the frame. */
+#story .story-video { box-sizing:border-box; width:100%; max-width:880px; margin:56px auto 0; }
+#story .story-aperture {
+  position:relative;
+  box-sizing:border-box;
+  aspect-ratio:16 / 9;
+  overflow:hidden;
+  border:1px solid color-mix(in srgb,var(--brand-solid,#121212) 12%,transparent);
+  border-radius:16px;
+  background:color-mix(in srgb,var(--brand-solid,#121212) 6%,var(--brand-surface,#ffffff));
+}
+#story .story-video-media { position:absolute; inset:0; }
+#story .story-video-media video { display:block; width:100%; height:100%; object-fit:contain; background:transparent; }
+#story .story-video-media video:focus-visible { outline:none; }
+
+#story .story-play {
+  position:absolute;
+  left:50%;
+  top:50%;
+  z-index:2;
+  box-sizing:border-box;
+  display:grid;
+  place-items:center;
+  width:clamp(64px,8vw,88px);
+  aspect-ratio:1;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:50%;
+  background:#000000;
+  color:#ffffff;
+  transform:translate(-50%,-50%);
+  transition:background-color 220ms var(--cz-ease-soft,ease),scale 420ms var(--cz-ease-spring,ease),opacity 220ms ease;
+}
+#story .story-play svg { display:block; width:40%; height:40%; margin-left:7%; fill:currentColor; }
+#story button.story-play { cursor:pointer; }
+@media (hover:hover) { #story button.story-play:hover { background:#262626; } }
+#story button.story-play:active { scale:.95; }
+#story button.story-play:focus-visible { outline:2px solid #000000; outline-offset:4px; }
+#story span.story-play { pointer-events:none; }
+#story .story-aperture[data-playing=true] .story-play { opacity:0; pointer-events:none; }
+
+/* On a dark page the button turns over, so it stays a clear mark on the frame. */
+html[data-brand-mode=dark] #story .story-play { background:#ffffff; color:#000000; }
+@media (hover:hover) { html[data-brand-mode=dark] #story button.story-play:hover { background:#e6e6e6; } }
+html[data-brand-mode=dark] #story button.story-play:focus-visible { outline-color:#ffffff; }
+
+@media (max-width:600px) { #story .story-video { margin-top:40px; } }
+@media (prefers-reduced-motion:reduce) { #story .story-play { transition:none; } }
+@media (forced-colors:active) { #story .story-aperture { border-color:CanvasText; } #story .story-play { forced-color-adjust:none; } }

@@ -141,6 +141,8 @@ export async function anonymiseDraft(
         whatWeUnderstood: null,
         whyInvited: null,
         expectedSetupTime: null,
+        // A picture of the person Admin prepared before anyone opened the invitation (0088).
+        prefillAvatarSuggestion: null,
         status: 'expired',
         anonymisedAt: now,
       })
@@ -188,8 +190,10 @@ export async function anonymiseDraft(
         phone: null,
         phonePrefilled: null,
         dateOfBirth: null,
-        // A photo of the person is as personal as anything here.
+        // A photo of the person is as personal as anything here — the one they
+        // chose, and the one Admin prepared for them (0088).
         avatar: null,
+        avatarSuggestion: null,
         country: null,
         stateRegion: null,
         businessName: null,

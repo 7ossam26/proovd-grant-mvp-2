@@ -15,7 +15,7 @@
 .ff-logo .ff-logo__files { display:flex; flex-direction:column; list-style:none; width:100%; margin:20px 0 0; padding:0; gap:12px; }
 .ff-logo .ff-brandlogo__file,.ff-logo__link-card { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px 22px; margin:0; background:#defafc; color:#0095ff; border-radius:20px; font-size:20px; }
 .ff-logo .ff-brandlogo__fileactions { display:flex; align-items:center; gap:16px; font-size:14px; }
-.ff-logo .ff-brandlogo__file button,.ff-logo__link-card button { flex-shrink:0; width:36px; height:36px; padding:0; border:0; border-radius:50%; background:#0095ff; color:#fafafa; font:500 24px/1 'Satoshi',sans-serif; cursor:pointer; }
+.ff-logo .ff-brandlogo__file button,.ff-logo__link-card button { flex-shrink:0; display:grid; place-items:center; width:36px; height:36px; padding:0; border:0; border-radius:50%; background:#0095ff; color:#fafafa; font:500 24px/1 'Satoshi',sans-serif; cursor:pointer; }
 .ff-logo__link-card { margin-top:16px; }
 .ff-logo__link-card a { color:inherit; overflow-wrap:anywhere; min-width:0; }
 @media(max-width:1024px) {

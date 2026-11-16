@@ -6,6 +6,7 @@
 <title>Proovd campaign editor</title>
 <script src="./proovd-scope.js"></script>
 <script src="./brand-theme.js?v=20261105-tints"></script>
+<script src="./page-design.js?v=20261116-owner"></script>
 
 <style>
 :root[data-ui=dark]{color-scheme:dark!important;--chrome:#0C0C0D;--canvas:#000000;--raise:#161618;--hover:#1E1E21;--line:#232326;--line-2:#3B3B40;--text:#F7F7F8;--text-2:#A7A7AE;--text-3:#74747B;--inv:#0A0A0A;--primary:#F7F7F8;--primary-hover:#D9D9DD;--danger:#FF7B6F}
@@ -165,6 +166,24 @@ input[type=color]::-webkit-color-swatch{border:0;border-radius:4px}
 .swatches span{display:block;margin-top:6px;color:var(--text-2);font-size:12px}
 #brand-status{min-height:17px;margin:14px 0 12px;color:var(--text-3);font-size:12px;line-height:17px}
 
+/* the feature list's check marks, and (Admin) the idea box's lines — page-design.js on the page (2026-11-16) */
+.check-icons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.check-icons button{display:grid;justify-items:center;gap:6px;min-width:0;padding:10px 0 8px;border:1px solid var(--line);border-radius:12px;background:transparent;color:var(--text-2);font-size:12px;line-height:1.2}
+.check-icons button:hover{background:var(--hover);color:var(--text)}
+.check-icons button[aria-checked=true]{border-color:var(--primary);background:var(--hover);color:var(--text);font-weight:600;box-shadow:inset 0 0 0 1px var(--primary)}
+.check-icons .ck{display:grid;place-items:center;width:28px;height:28px;border-radius:7px;background:var(--ck-box,#000);color:var(--ck-tick,#fff)}
+.check-icons svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:3.3;stroke-linecap:round;stroke-linejoin:round}
+.check-icons [data-icon=star] svg{stroke-width:2.5}
+.check-icons [data-icon=dot] svg{stroke-width:4.2}
+.check-colors{display:grid;gap:12px;margin-top:16px}
+.check-colors > div{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:10px}
+.check-colors label{color:var(--text-2);font-size:12px;font-weight:600}
+.check-colors .color-row .hex{flex:1;min-width:0}
+.grp.flash{animation:grp-flash 1.4s ease}
+@keyframes grp-flash{0%,40%{background:var(--hover)}100%{background:transparent}}
+#ideas-text{min-height:132px}
+#ideas-note.bad{color:var(--danger)}
+
 @media (max-width:1180px){.title span,.status{display:none}}
 @media (max-width:860px){.ghost .t{display:none}}
 /* Admin's page editor (host=admin, 2026-11-16): none of the Founder's own controls */
@@ -257,6 +276,20 @@ html.in-admin #pv-application,html.in-admin #application-status,html.in-admin .p
      </div>
      <p id="brand-status" role="status"></p>
      <button class="btn full" id="brand-reset" type="button">Reset brand settings</button>
+    </div>
+    <div class="grp" id="g-checks">
+     <div class="lab"><span id="checks-label">Check marks</span><button class="link" id="checks-reset" type="button" hidden>Reset</button></div>
+     <div class="check-icons" id="check-icons" role="radiogroup" aria-labelledby="checks-label"></div>
+     <div class="check-colors">
+      <div><label for="checks-box-hex">Box</label><div class="color-row"><input type="color" id="checks-box" aria-label="Check box color"><input class="hex" id="checks-box-hex" spellcheck="false" autocomplete="off"></div></div>
+      <div><label for="checks-tick-hex">Icon</label><div class="color-row"><input type="color" id="checks-tick" aria-label="Check icon color"><input class="hex" id="checks-tick-hex" spellcheck="false" autocomplete="off"></div></div>
+     </div>
+     <p class="note" id="checks-note" role="status">The boxes on the feature list. They follow your brand until you pick their colors.</p>
+    </div>
+    <div class="grp" id="g-ideas" hidden>
+     <label class="lab" for="ideas-text">Idea box lines</label>
+     <textarea id="ideas-text" rows="5" spellcheck="true" aria-describedby="ideas-note"></textarea>
+     <p class="note" id="ideas-note" role="status">One line each, up to 12. The idea box types them out in turn; leave it empty for the examples shown.</p>
     </div>
    </div>
   </div>
@@ -458,6 +491,8 @@ function adminSaved(m) {
   $('#pv-status').classList.add('saved'); $('#pv-status-text').textContent = 'Saved';
  } else note(m.message || 'That could not be saved. Nothing has changed.', true);
  if (m.what === 'brand') brandStatus.textContent = m.ok ? 'Saved to the campaign.' : (m.message || 'The brand could not be saved.');
+ if (m.what === 'checks') checksNote.textContent = m.ok ? 'Saved to the campaign.' : (m.message || 'The check marks could not be saved.');
+ if (m.what === 'ideas') { ideasNote.classList.toggle('bad', !m.ok); ideasNote.textContent = m.ok ? 'Saved to the campaign. The idea box types these out in turn.' : (m.message || 'The idea lines could not be saved.'); if (!m.ok) ideasSent = null; }
 }
 const manageButton = $('#pv-manage');
 if (inHome) { document.documentElement.classList.add('in-home'); manageButton.hidden = false; }
@@ -533,6 +568,7 @@ addEventListener('message', e => {
  if (m.type === 'proovd:page:hello') sendPageContent();
  if (inAdmin && m.type === 'clipzy:edit:field' && typeof m.key === 'string') { savingNote(); parentPost({ type: 'proovd:campaign:field', key: m.key, value: m.value }); }
  if (inAdmin && m.type === 'clipzy:edit:design') { savingNote(); parentPost({ type: 'proovd:campaign:design', items: m.items }); }
+ if (m.type === 'clipzy:edit:panel') showPanelGroup(m.group);
  if (m.type === 'clipzy:edit:pageReady') { hideLoading(); pageLoaded = true; savedState({ ok: true, readiness: true, count: m.count || 0 }); parentPost({ type: 'proovd:campaign:ready', count: m.count || 0 }); }
  if (m.type === 'clipzy:edit:ready') {
   if (mode !== 'edit') { editingOn = false; post({ type: 'clipzy:edit:disable' }); return; }
@@ -541,6 +577,8 @@ addEventListener('message', e => {
   lastCount = m.count || 0; savedState({ ok: true, readiness: true, count: lastCount, canUndo: !!m.canUndo, canRedo: !!m.canRedo });
   if (m.mode) setUi(m.mode);
   sendBrand();
+  if (checksTouched) sendChecks();
+  if (ideasTouched) post({ type: 'clipzy:ideas:set', ideas: ideasKit.normalize(ideasText.value.split('\n')) });
  }
  if (m.type === 'clipzy:edit:saved') { savedState(m); if (m.sections) { sectionList = m.sections; renderSections(); } }
  if (m.type === 'clipzy:edit:select') {
@@ -691,6 +729,7 @@ function flushPendingText() {
  post({ type: 'clipzy:edit:set', key: change.key, prop: 'text', value: change.value, live: true });
 }
 function flushPage() {
+ saveWaiting();                                                  // check marks and idea lines still waiting to save
  flushPendingText();
  post({ type: 'clipzy:edit:endLive' });
  const requestId = ++saveSequence;
@@ -819,7 +858,7 @@ const sendBrand = () => { if (ready) post({ type: 'clipzy:brand:set', ...setting
 function updateBrand({ rebuild = false } = {}) {
  settings = brand.normalizeSettings(settings);
  rebuild ? renderColors() : updateAssignments();
- updateModes(); updateVibe(); swatches(); setUi(settings.mode); sendBrand();
+ updateModes(); updateVibe(); swatches(); setUi(settings.mode); sendBrand(); renderChecks();
  const ok = brand.saveSettings(settings.color, settings.mode, settings.vibe, settings.colors);
  brandStatus.textContent = ok ? 'Saved in this browser. Preview updated.' : 'Preview updated. Browser storage is unavailable.';
  if (inAdmin) {
@@ -867,6 +906,118 @@ $('#brand-reset').addEventListener('click', () => { settings = brand.normalizeSe
 renderColors(); updateModes(); updateVibe(); swatches(); setUi(settings.mode);
 brandStatus.textContent = 'Using your saved brand settings.';
 
+/* ------------------------------------------------------------ check marks and idea lines (page-design.js, 2026-11-16)
+   The feature list's check marks — box colour, icon colour, icon — save as the brand does: in this browser for a
+   Founder, to the campaign's page design for Admin. The idea box's lines are Admin's alone and save to the campaign.
+   The page shows either at once (clipzy:checks:set, clipzy:ideas:set); it only hears from this panel once something
+   here has changed, so until then it keeps what the campaign and this browser say. */
+const designKit = window.ProovdChecks, ideasKit = window.ProovdIdeas;
+const checkIcons = $('#check-icons'), checksNote = $('#checks-note'), ideasText = $('#ideas-text'), ideasNote = $('#ideas-note');
+let checks = { ...designKit.DEFAULTS, ...(designKit.read() || {}) }, checksTouched = false, checksAdopted = false;
+let ideasTouched = false, ideasAdopted = false, ideasSent = null;
+const waiting = new Map();                                       // saves waiting out a pause in typing or dragging
+const saveLater = (key, ms, fn) => { clearTimeout(waiting.get(key)?.t); waiting.set(key, { fn, t: setTimeout(() => { waiting.delete(key); fn(); }, ms) }); };
+const saveWaiting = () => { for (const [key, w] of waiting) { clearTimeout(w.t); waiting.delete(key); w.fn(); } };
+function shownChecks() {
+ const p = brand.palette(settings.color, settings.mode, settings.vibe, settings.colors);
+ return { box: checks.box || normHex(p.solid) || '#000000', tick: checks.tick || normHex(p['on-solid']) || '#FFFFFF' };
+}
+function renderChecks() {
+ if (!checkIcons.children.length) Object.keys(designKit.ICONS).forEach(icon => {
+  const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.icon = icon;
+  b.innerHTML = '<span class="ck"><svg viewBox="0 0 24 24" aria-hidden="true"><path></path></svg></span><span></span>';
+  b.querySelector('path').setAttribute('d', designKit.ICONS[icon]); b.lastChild.textContent = designKit.NAMES[icon];
+  checkIcons.append(b);
+ });
+ const shown = shownChecks();
+ checkIcons.style.setProperty('--ck-box', shown.box); checkIcons.style.setProperty('--ck-tick', shown.tick);
+ [...checkIcons.children].forEach(b => { const on = b.dataset.icon === checks.icon; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
+ ['box', 'tick'].forEach(part => {                               // an empty field follows the brand; its placeholder says the colour
+  const picker = $('#checks-' + part), field = $('#checks-' + part + '-hex');
+  if (document.activeElement !== picker) picker.value = shown[part].toLowerCase();
+  if (document.activeElement !== field) { field.value = checks[part] || ''; field.placeholder = shown[part]; field.removeAttribute('aria-invalid'); }
+ });
+ $('#checks-reset').hidden = !designKit.normalize(checks);
+}
+const sendChecks = () => post({ type: 'clipzy:checks:set', checks: designKit.normalize(checks) });
+function updateChecks(change, pause = 300) {
+ checks = { ...checks, ...change }; checksTouched = true;
+ renderChecks(); sendChecks();
+ const stored = designKit.normalize(checks);
+ if (!inAdmin) { checksNote.textContent = designKit.save(stored) ? 'Saved in this browser. Preview updated.' : 'Preview updated. Browser storage is unavailable.'; return; }
+ checksNote.textContent = 'Saving to the campaign…';
+ saveLater('checks', pause, () => { savingNote(); parentPost({ type: 'proovd:campaign:checks', checks: stored }); });
+}
+checkIcons.addEventListener('click', e => { const b = e.target.closest('[data-icon]'); if (b) updateChecks({ icon: b.dataset.icon }); });
+checkIcons.addEventListener('keydown', e => {                    // one radio group: the arrows move the choice
+ const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!step) return;
+ e.preventDefault();
+ const icons = Object.keys(designKit.ICONS), next = icons[(icons.indexOf(checks.icon) + step + icons.length) % icons.length];
+ updateChecks({ icon: next }); checkIcons.querySelector(`[data-icon="${next}"]`).focus();
+});
+['box', 'tick'].forEach(part => {
+ const picker = $('#checks-' + part), field = $('#checks-' + part + '-hex');
+ picker.addEventListener('input', () => updateChecks({ [part]: picker.value.toUpperCase() }, 700));
+ const commit = () => {
+  if (!field.value.trim()) { if (checks[part]) updateChecks({ [part]: null }); return; }   // cleared: back to the brand
+  const v = normHex(field.value);
+  if (v) { field.value = v; updateChecks({ [part]: v }); }
+  else { field.setAttribute('aria-invalid', 'true'); checksNote.textContent = 'Enter a six-digit hex code, like #9147FF, or leave it empty to follow the brand.'; }
+ };
+ field.addEventListener('change', commit);
+ field.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } });
+ field.addEventListener('input', () => field.removeAttribute('aria-invalid'));
+});
+$('#checks-reset').addEventListener('click', () => { checks = { ...designKit.DEFAULTS }; updateChecks({}); checksNote.textContent = inAdmin ? 'Back to the brand’s check marks. Saving to the campaign…' : 'Back to the brand’s check marks.'; });
+
+const IDEAS_HELP = ideasNote.textContent;
+function updateIdeas(pause) {
+ const lines = ideasText.value.split('\n').map(line => line.replace(/\s+/g, ' ').trim()).filter(Boolean);
+ const long = lines.some(line => line.length > ideasKit.MAX_IDEA_LENGTH);
+ ideasNote.classList.toggle('bad', long || lines.length > ideasKit.MAX_IDEAS);
+ if (long) { ideasNote.textContent = `Keep each line to ${ideasKit.MAX_IDEA_LENGTH} characters — the idea box takes no more.`; return; }
+ if (lines.length > ideasKit.MAX_IDEAS) { ideasNote.textContent = `The idea box cycles up to ${ideasKit.MAX_IDEAS} lines.`; return; }
+ const stored = ideasKit.normalize(lines), json = JSON.stringify(stored || []);
+ if (json === ideasSent) { ideasNote.textContent = IDEAS_HELP; return; }
+ ideasTouched = true;
+ post({ type: 'clipzy:ideas:set', ideas: stored });
+ ideasNote.textContent = 'Saving to the campaign…';
+ saveLater('ideas', pause, () => { ideasSent = json; savingNote(); parentPost({ type: 'proovd:campaign:ideas', ideas: stored || [] }); });
+}
+if (inAdmin) {
+ $('#g-ideas').hidden = false;
+ ideasText.addEventListener('input', () => updateIdeas(900));
+ ideasText.addEventListener('blur', () => updateIdeas(0));
+}
+/* What the campaign holds, once it arrives: the check marks unless this browser has its own (a Founder's) or they were
+   changed here, and — for Admin — the idea lines, with the page's own examples, in this campaign's name, as the hint. */
+function adoptDesignExtras(content) {
+ const design = content && content.design;
+ if (!checksTouched && (inAdmin ? !checksAdopted : !designKit.read())) {
+  checks = { ...designKit.DEFAULTS, ...(designKit.normalize(design && design.checks) || {}) };
+  checksAdopted = true; renderChecks();
+ }
+ if (!inAdmin) return;
+ const name = content && typeof content.name === 'string' && content.name.trim() ? content.name.trim() : 'Clipzy';
+ ideasText.placeholder = ideasKit.EXAMPLES.map(example => `I wish ${name} could ${example}`).join('\n');
+ if (!ideasAdopted && !ideasTouched) {
+  ideasAdopted = true;
+  const lines = ideasKit.normalize(design && design.ideas) || [];
+  ideasText.value = lines.join('\n'); ideasSent = JSON.stringify(lines);
+ }
+}
+/* A click on a check box (or, for Admin, the idea box) on the page opens its part of this panel. */
+function showPanelGroup(group) {
+ const part = group === 'checks' ? $('#g-checks') : group === 'ideas' && inAdmin ? $('#g-ideas') : null;
+ if (!part) return;
+ showSelection(null);
+ if (getComputedStyle($('#mbar')).display !== 'none') brandSheet(true);   // phones: the panel is a sheet
+ part.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+ part.classList.remove('flash'); void part.offsetWidth; part.classList.add('flash');
+ (group === 'checks' ? checkIcons.querySelector('[aria-checked=true]') : ideasText)?.focus({ preventScroll: true });
+}
+renderChecks();
+
 /* ------------------------------------------------------------ the Founder's own content (founder-content.js)
    The host page fetches what the Founder supplied in setup and posts it here; it is passed on to the page every time
    the page asks (a reload, the first load). The colours given in setup stand in for this panel's until a colour is
@@ -888,12 +1039,12 @@ function adoptSetupColors(content) {
  if (designed && normHex(designed.color)) {
   settings = brand.normalizeSettings({ ...settings, color: designed.color, mode: designed.mode, vibe: designed.vibe,
    ...(Array.isArray(designed.colors) && designed.colors.length ? { colors: designed.colors } : {}) });
-  renderColors(); updateModes(); updateVibe(); swatches(); setUi(settings.mode); sendBrand();
+  renderColors(); updateModes(); updateVibe(); swatches(); setUi(settings.mode); sendBrand(); renderChecks();
   brandStatus.textContent = inAdmin ? 'The campaign’s brand, as last saved.' : 'Using the brand Proovd set for your page.';
   return;
  }
  settings = brand.normalizeSettings({ ...settings, color: colors[0], vibe: SETUP_MID_VIBE, colors: colors.map((color, i) => ({ color, role: i === 0 ? 'primary' : 'auto' })) });
- renderColors(); updateModes(); updateVibe(); swatches(); setUi(settings.mode); sendBrand();
+ renderColors(); updateModes(); updateVibe(); swatches(); setUi(settings.mode); sendBrand(); renderChecks();
  brandStatus.textContent = chosen.length ? 'Using the colors from your campaign setup.' : 'No colour was chosen, so your page starts in black.';
 }
 
@@ -918,7 +1069,7 @@ addEventListener('message', event => {
  }
  if (inAdmin && event.data.type === 'proovd:campaign:saved') adminSaved(event.data);
  if (event.data.type === 'proovd:campaign:mode') { if (event.data.mode === 'edit') openPanel(); else if (event.data.mode === 'preview') closeEditor(); }
- if (event.data.type === 'proovd:page:content') { pageContent = event.data.content ?? null; sendPageContent(); adoptSetupColors(pageContent); }
+ if (event.data.type === 'proovd:page:content') { pageContent = event.data.content ?? null; sendPageContent(); adoptSetupColors(pageContent); adoptDesignExtras(pageContent); }
 });
 parentPost({ type: 'proovd:page:hello' });
 window.__editor = { post, get current() { return current; }, get ready() { return ready; }, get mode() { return mode; }, get connected() { return connected; } };

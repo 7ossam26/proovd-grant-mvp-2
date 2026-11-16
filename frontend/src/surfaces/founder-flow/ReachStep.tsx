@@ -62,6 +62,7 @@ import { useNavigate, useParams } from 'react-router';
 import { founderFlowPath } from '@proovd/shared';
 import { Measure, Section, StatePanel } from '../../components/index.js';
 import { reachIntro } from '../../components/anim.js';
+import { REACH_PHONES } from '../../components/reach-layout.js';
 import {
   fetchDraftLanding,
   type DraftLanding,
@@ -69,8 +70,8 @@ import {
 import { LinkUnavailable } from '../LinkUnavailable.js';
 import { FlowPage } from './FlowPage.js';
 
-/** Keep forty slots available; layout selects each viewport's ring density. */
-const PHONE_SLOTS = 40;
+/** One element per phone the orbit can draw (`REACH_PHONES`); each ring's capacity caps its share. */
+const PHONE_SLOTS = REACH_PHONES.wide;
 
 export function ReachStep() {
   const { token = '' } = useParams();
@@ -133,6 +134,10 @@ function ReachScreen({
 }) {
   const navigate = useNavigate();
   const root = useRef<HTMLDivElement>(null);
+  const figure = viewsCount === null ? '—' : viewsCount.toLocaleString('en-US');
+  // Five digits or fewer is narrower than the reserved `5.4ch`, and the
+  // right-aligned figure left that space between "of" and the number.
+  const short = viewsCount === null || viewsCount < 100_000;
   // null until the screen has played; then how long to hold before moving on.
   const [holdMs, setHoldMs] = useState<number | null>(null);
 
@@ -171,9 +176,12 @@ function ReachScreen({
         <div className="ff-reach__group" data-reach-group="1">
           {Array.from({ length: PHONE_SLOTS }, (_, i) => (
             <div className="ff-reach__phone" data-rphone="1" key={i}>
-              {/* Decorative: the headline is the content. The image carries
-                  no alt text in the reference either. */}
-              <img src="/assets/reach-phone-front.webp" alt="" />
+              {/* Decorative: the headline is the content. The images carry
+                  no alt text in the reference either. The second is the
+                  phone's back, which the frame loop fades in as it turns
+                  away. */}
+              <img src="/assets/reach-phone-front.webp" alt="" decoding="async" />
+              <img src="/assets/reach-phone-back.webp" alt="" decoding="async" />
             </div>
           ))}
         </div>
@@ -182,14 +190,30 @@ function ReachScreen({
       {/* §33.11.2: the page's own title, and the number is inside it so a
           screen reader reads one sentence rather than a fragment and a digit.
           `min-width: 5.4ch` + tabular figures on the span is what stops the
-          words either side of it shifting as the count runs. */}
+          words either side of it shifting as the count runs.
+
+          A figure of five digits or fewer is centred instead, in a box sized
+          by the final figure itself: a hidden copy holds the width, so the
+          words still stay put while the count runs, and nothing is left over
+          beside the number once it lands. */}
       <h1 className="ff-reach__head" data-reach-head="1">
         We can get {productName} in front
         <br />
         of{' '}
-        <span className="ff-reach__num" data-reach-num="1">
-          {viewsCount === null ? '—' : viewsCount.toLocaleString('en-US')}
-        </span>
+        {short ? (
+          <span className="ff-reach__num ff-reach__num--short">
+            <span className="ff-reach__num-size" aria-hidden="true">
+              {figure}
+            </span>
+            <span className="ff-reach__num-run" data-reach-num="1">
+              {figure}
+            </span>
+          </span>
+        ) : (
+          <span className="ff-reach__num" data-reach-num="1">
+            {figure}
+          </span>
+        )}
         &nbsp;new people
       </h1>
 

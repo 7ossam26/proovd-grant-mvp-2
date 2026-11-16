@@ -120,7 +120,7 @@
   border-radius: calc(var(--fw) * 0.00975);
   background: var(--parade-green);
   /* Figma: inner shadow X 0, Y 6.81, blur 27.92, #FFFFFF 75% */
-  box-shadow: inset 0 calc(var(--fw) * 0.001364) calc(var(--fw) * 0.005594) rgba(255, 255, 255, 0.75);
+  box-shadow: none;
   color: var(--parade-cta-text);
   font-family: inherit;
   font-size: calc(var(--fw) * 0.0204);

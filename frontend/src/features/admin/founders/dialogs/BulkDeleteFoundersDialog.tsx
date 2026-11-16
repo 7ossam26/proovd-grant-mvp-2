@@ -21,6 +21,11 @@
  * expired admin session, the server unreachable — would refuse every remaining
  * Founder for the same reason, so the walk stops and says how many were not
  * attempted.
+ *
+ * ── Affiliates use the same dialog ──────────────────────────────────────────
+ * The Affiliates list deletes through `DELETE /api/admin/creators/:prospectId`
+ * on the same terms, so it renders this dialog with its own `noun` and `lead`.
+ * The `email` slot then carries whatever that route confirms against.
  */
 
 import { useState, type FormEvent } from 'react';
@@ -40,15 +45,31 @@ export interface BulkDeleteOutcome {
   stopReason: string | null;
 }
 
-/** The phrase a person types to confirm deleting `count` Founders. */
-export function bulkDeletionPhrase(count: number): string {
-  return `delete ${count} founder${count === 1 ? '' : 's'}`;
+/** What the records being deleted are called, as a heading says them. */
+export interface BulkDeleteNoun {
+  one: string;
+  many: string;
 }
 
-export function bulkDeletionIsConfirmed(typed: string, count: number, reason: string): boolean {
+export const FOUNDER_NOUN: BulkDeleteNoun = { one: 'Founder', many: 'Founders' };
+
+const counted = (count: number, noun: BulkDeleteNoun) =>
+  `${count} ${count === 1 ? noun.one : noun.many}`;
+
+/** The phrase a person types to confirm deleting `count` records. */
+export function bulkDeletionPhrase(count: number, noun: BulkDeleteNoun = FOUNDER_NOUN): string {
+  return `delete ${counted(count, noun).toLowerCase()}`;
+}
+
+export function bulkDeletionIsConfirmed(
+  typed: string,
+  count: number,
+  reason: string,
+  noun: BulkDeleteNoun = FOUNDER_NOUN,
+): boolean {
   return (
     count > 0 &&
-    typed.trim().toLowerCase().replace(/\s+/g, ' ') === bulkDeletionPhrase(count) &&
+    typed.trim().toLowerCase().replace(/\s+/g, ' ') === bulkDeletionPhrase(count, noun) &&
     reason.trim().length > 0
   );
 }
@@ -97,21 +118,34 @@ export async function deleteFoundersInTurn(
   return outcome;
 }
 
+const FOUNDER_LEAD =
+  'This permanently deletes each Founder record below, every linked campaign and draft, and each Founder account and its sessions. This cannot be undone.';
+
 interface Props {
   targets: BulkDeleteTarget[];
   onDelete: (reason: string, onProgress: (done: number) => void) => Promise<BulkDeleteOutcome>;
   /** Called once the person is done with the dialog, with whatever happened. */
   onClose: (outcome: BulkDeleteOutcome | null) => void;
+  /** What the records are called. Founders unless said otherwise. */
+  noun?: BulkDeleteNoun;
+  /** What a deletion takes with it, said before anything is typed. */
+  lead?: string;
 }
 
-export function BulkDeleteFoundersDialog({ targets, onDelete, onClose }: Props) {
+export function BulkDeleteFoundersDialog({
+  targets,
+  onDelete,
+  onClose,
+  noun = FOUNDER_NOUN,
+  lead = FOUNDER_LEAD,
+}: Props) {
   const [typed, setTyped] = useState('');
   const [reason, setReason] = useState('');
   const [progress, setProgress] = useState<number | null>(null);
   const [outcome, setOutcome] = useState<BulkDeleteOutcome | null>(null);
 
   const count = targets.length;
-  const phrase = bulkDeletionPhrase(count);
+  const phrase = bulkDeletionPhrase(count, noun);
   const running = progress !== null && outcome === null;
   const close = () => {
     if (!running) onClose(outcome);
@@ -119,7 +153,7 @@ export function BulkDeleteFoundersDialog({ targets, onDelete, onClose }: Props) 
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (running || !bulkDeletionIsConfirmed(typed, count, reason)) return;
+    if (running || !bulkDeletionIsConfirmed(typed, count, reason, noun)) return;
     setProgress(0);
     const result = await onDelete(reason.trim(), setProgress);
     // Everything went: nothing left to read here, so the dialog gets out of the way.
@@ -133,7 +167,7 @@ export function BulkDeleteFoundersDialog({ targets, onDelete, onClose }: Props) 
   if (outcome) {
     const removed = outcome.deleted.length + outcome.missing.length;
     return (
-      <Overlay label="Founders not deleted" onClose={close}>
+      <Overlay label={`${noun.many} not deleted`} onClose={close}>
         <div className="decision-form hard-delete-form bulk-delete-form">
           <p className="dialog-kicker">Permanent deletion</p>
           <h2>
@@ -141,8 +175,8 @@ export function BulkDeleteFoundersDialog({ targets, onDelete, onClose }: Props) 
           </h2>
           <p className="dialog-lead">
             {outcome.stopReason
-              ? `Deletion stopped at a refusal that would apply to every Founder after it, so ${outcome.notAttempted.length} ${outcome.notAttempted.length === 1 ? 'was' : 'were'} not attempted. The Founders below are still selected.`
-              : 'The Founders below were not deleted and are still selected. Everyone else is gone.'}
+              ? `Deletion stopped at a refusal that would apply to every ${noun.one} after it, so ${outcome.notAttempted.length} ${outcome.notAttempted.length === 1 ? 'was' : 'were'} not attempted. The ${noun.many} below are still selected.`
+              : `The ${noun.many} below were not deleted and are still selected. Everyone else is gone.`}
           </p>
           <ul className="bulk-delete-list">
             {outcome.failed.map(({ target, message }) => (
@@ -169,17 +203,12 @@ export function BulkDeleteFoundersDialog({ targets, onDelete, onClose }: Props) 
   }
 
   return (
-    <Overlay label="Permanently delete Founders" onClose={close}>
+    <Overlay label={`Permanently delete ${noun.many}`} onClose={close}>
       <form className="decision-form hard-delete-form bulk-delete-form" onSubmit={(e) => void submit(e)}>
         <p className="dialog-kicker">Permanent deletion</p>
-        <h2>
-          Delete {count} Founder{count === 1 ? '' : 's'}
-        </h2>
-        <p className="dialog-lead">
-          This permanently deletes each Founder record below, every linked campaign and draft, and
-          each Founder account and its sessions. This cannot be undone.
-        </p>
-        <ul className="bulk-delete-list" aria-label="Founders to delete">
+        <h2>Delete {counted(count, noun)}</h2>
+        <p className="dialog-lead">{lead}</p>
+        <ul className="bulk-delete-list" aria-label={`${noun.many} to delete`}>
           {targets.map((target) => (
             <li key={target.prospectId}>
               <strong>{target.legalName}</strong>
@@ -213,11 +242,11 @@ export function BulkDeleteFoundersDialog({ targets, onDelete, onClose }: Props) 
           <button
             className="primary hard-delete-button"
             type="submit"
-            disabled={running || !bulkDeletionIsConfirmed(typed, count, reason)}
+            disabled={running || !bulkDeletionIsConfirmed(typed, count, reason, noun)}
           >
             {running
               ? `Deleting ${Math.min(progress + 1, count)} of ${count}…`
-              : `Delete ${count} Founder${count === 1 ? '' : 's'} permanently`}
+              : `Delete ${counted(count, noun)} permanently`}
           </button>
         </div>
       </form>

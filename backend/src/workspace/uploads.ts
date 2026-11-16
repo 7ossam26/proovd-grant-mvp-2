@@ -43,11 +43,14 @@ import {
   ALLOWED_LOGO_TYPES,
   MAX_UPLOAD_BYTES,
   MIN_VISUAL_EDGE_PX,
+  audioMatches,
+  audioType,
   isImageType,
 } from '../storage/media.js';
 import type { EvidenceRejection } from './registry.js';
 
-export type AssetPurpose = 'visual' | 'logo';
+/** `interview_audio` (2026-11-16): the founder interview's recording, which Admin uploads. */
+export type AssetPurpose = 'visual' | 'logo' | 'interview_audio';
 
 /** Logos may intentionally be compact; only campaign visuals use the 320px floor. */
 export function imageIsPlaceholder(
@@ -90,6 +93,10 @@ const EXTENSIONS: Record<string, string> = {
   'image/gif': 'gif',
   'video/mp4': 'mp4',
   'video/quicktime': 'mov',
+  'audio/mpeg': 'mp3',
+  'audio/mp4': 'm4a',
+  'audio/wav': 'wav',
+  'audio/webm': 'webm',
 };
 
 export async function requestUpload(
@@ -106,9 +113,15 @@ export async function requestUpload(
     };
   }
 
-  const allowed = input.purpose === 'logo' ? ALLOWED_LOGO_TYPES : ALLOWED_CONTENT_TYPES;
-  if (!allowed.includes(input.contentType)) {
-    return { ok: false, code: 'file_type_unsupported', message: 'That kind of file cannot be used.' };
+  // A recording is stored under one name for its format, whatever the browser called it.
+  const contentType = input.purpose === 'interview_audio' ? audioType(input.contentType) : input.contentType;
+  const allowed = input.purpose === 'logo' ? ALLOWED_LOGO_TYPES : input.purpose === 'interview_audio' ? null : ALLOWED_CONTENT_TYPES;
+  if (!contentType || (allowed && !allowed.includes(contentType))) {
+    return {
+      ok: false,
+      code: 'file_type_unsupported',
+      message: input.purpose === 'interview_audio' ? 'Upload the recording as MP3, M4A, WAV or WebM.' : 'That kind of file cannot be used.',
+    };
   }
 
   if (!Number.isInteger(input.byteSize) || input.byteSize <= 0) {
@@ -122,7 +135,7 @@ export async function requestUpload(
   }
 
   const key = `campaigns/${input.campaignId}/${input.purpose}/${randomUUID()}.${
-    EXTENSIONS[input.contentType] ?? 'bin'
+    EXTENSIONS[contentType] ?? 'bin'
   }`;
 
   let assetId: string;
@@ -135,7 +148,7 @@ export async function requestUpload(
         storageKey: key,
         storageBucket: storage.bucket,
         originalFilename: input.originalFilename ?? null,
-        contentType: input.contentType,
+        contentType,
         byteSize: BigInt(input.byteSize),
         checksumSha256: input.checksumSha256.toLowerCase(),
         state: 'pending',
@@ -159,7 +172,7 @@ export async function requestUpload(
 
   const presigned = await storage.presignUpload({
     key,
-    contentType: input.contentType,
+    contentType,
     contentLength: input.byteSize,
   });
 
@@ -246,7 +259,11 @@ export async function verifyUpload(
       // The bytes are not a format we recognise. Includes the case that matters
       // most: something that is not an image at all, stored under an image type.
       rejection = 'file_unreadable';
-    } else if (facts.detectedType !== asset.contentType) {
+    } else if (
+      asset.purpose === 'interview_audio'
+        ? !audioMatches(asset.contentType, facts.detectedType)
+        : facts.detectedType !== asset.contentType
+    ) {
       rejection = 'file_type_unsupported';
     } else if (facts.byteSize > MAX_UPLOAD_BYTES) {
       rejection = 'file_too_large';

@@ -20,11 +20,12 @@ export function DiscountPill({ fee, item, className, celebration = 0, ready = fa
     const celebrate = celebration !== previous.current.celebration || (earned && !previous.current.earned);
     previous.current = { earned, celebration };
     if (!celebrate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // The pop alone: no shadow or glow anywhere in the flow (2026-11-16).
     const animation = badge.current?.animate?.([
-      { transform: 'translateY(0) scale(1)', boxShadow: '0 0 0 0 rgb(65 237 152 / 0)' },
-      { transform: 'translateY(-8px) scale(1.16)', boxShadow: '0 14px 32px 4px rgb(65 237 152 / .36)', offset: .28 },
-      { transform: 'translateY(-4px) scale(1.08)', boxShadow: '0 10px 24px 2px rgb(65 237 152 / .24)', offset: .62 },
-      { transform: 'translateY(0) scale(1)', boxShadow: '0 0 0 0 rgb(65 237 152 / 0)' },
+      { transform: 'translateY(0) scale(1)' },
+      { transform: 'translateY(-8px) scale(1.16)', offset: .28 },
+      { transform: 'translateY(-4px) scale(1.08)', offset: .62 },
+      { transform: 'translateY(0) scale(1)' },
     ], { duration: 1000, easing: 'cubic-bezier(.16,1,.3,1)' });
     return () => animation?.cancel();
   }, [earned, celebration]);

@@ -121,6 +121,20 @@ export interface CampaignPageDesign {
     colors: Array<{ color: string; role: string }>;
   } | null;
   items: Record<string, { text?: string[]; suppressBreaks?: boolean; color?: string; fill?: string }>;
+  /**
+   * The feature list's check marks (2026-11-16): box and icon colours (null
+   * follows the brand) and the icon. Absent while they are the defaults.
+   */
+  checks?: { box: string | null; tick: string | null; icon: 'tick' | 'plus' | 'star' | 'arrow' | 'dot' };
+  /** The lines the idea box types out, as Admin set them. Absent: the page's own examples. */
+  ideas?: string[];
+  /**
+   * The reviews section (2026-11-16): shown only once Admin switches it on
+   * with at least one review; its heading (null: the page's own) and reviews.
+   */
+  reviews?: { on: boolean; heading: string | null; items: Array<{ quote: string; name: string; label: string }> };
+  /** The founder interview's transcript (2026-11-16). Its audio is `CampaignPageContent.interview`. */
+  interview?: { transcript: string };
 }
 
 export interface CampaignPageContent {
@@ -141,6 +155,12 @@ export interface CampaignPageContent {
   faqs: CampaignPageFaq[];
   communityUrl: string | null;
   socials: CampaignPageSocial[];
+  /**
+   * The founder interview (2026-11-16): the recording Admin uploaded (the
+   * latest), and its transcript. Each null until there is one; the page keeps
+   * its "not added yet" player and transcript until then.
+   */
+  interview: { audio: { id: string; src: string; contentType: string } | null; transcript: string | null };
   orderThreshold: number | null;
   /**
    * §21's threshold measure: distinct Backers behind active pre-orders, the
@@ -163,7 +183,7 @@ export interface CampaignPageContent {
 
 export interface CampaignPageSourceAsset {
   id: string;
-  purpose: 'visual' | 'logo';
+  purpose: 'visual' | 'logo' | 'interview_audio';
   contentType: string;
   width: number | null;
   height: number | null;
@@ -315,6 +335,8 @@ export function buildCampaignPageContent(
   const usable = sources.assets.filter((asset) => asset.approved);
   const logos = usable.filter((asset) => asset.purpose === 'logo');
   const latestLogo = logos[logos.length - 1] ?? null;
+  const recordings = usable.filter((asset) => asset.purpose === 'interview_audio');
+  const latestRecording = recordings[recordings.length - 1] ?? null;
 
   const visuals = usable
     .filter((asset) => asset.purpose === 'visual')
@@ -362,6 +384,10 @@ export function buildCampaignPageContent(
       .map((faq) => ({ id: faq.id, question: faq.question.trim(), answer: faq.answer.trim() }))
       .filter((faq) => faq.question && faq.answer),
     communityUrl: text(build?.communityUrl),
+    interview: {
+      audio: latestRecording ? { id: latestRecording.id, src: assetUrl(latestRecording.id), contentType: latestRecording.contentType } : null,
+      transcript: text(sources.design?.interview?.transcript),
+    },
     socials: sources.socials.filter((social) => text(social.url)),
     orderThreshold: build?.orderThreshold ?? null,
     backers: Number.isFinite(sources.backers) && sources.backers > 0 ? Math.trunc(sources.backers) : 0,
@@ -418,7 +444,7 @@ export async function readCampaignPageSources(
             eq(campaignAssets.campaignId, campaignId),
             eq(campaignAssets.state, 'stored'),
             isNull(campaignAssets.removedAt),
-            inArray(campaignAssets.purpose, ['visual', 'logo']),
+            inArray(campaignAssets.purpose, ['visual', 'logo', 'interview_audio']),
           ),
         )
         .orderBy(asc(campaignAssets.createdAt)),

@@ -104,6 +104,7 @@ import {
   type ContentEditResult,
 } from '../founders/panel/content-edits.js';
 import { extendCampaignClose } from '../founders/panel/campaign-window.js';
+import { readAvatarSuggestion, saveAvatarSuggestion } from '../founders/panel/avatar-suggestion.js';
 import {
   APPLICATION_FIELDS,
   APPLICATION_FIELD_GROUPS,
@@ -270,7 +271,8 @@ export function createAdminFounderPanelRouter(deps: AdminFounderPanelDeps): Rout
         )
         .limit(1);
 
-      if (!asset || (asset.purpose !== 'logo' && asset.purpose !== 'visual')) {
+      // The interview's recording plays on the page through this address too (2026-11-16).
+      if (!asset || (asset.purpose !== 'logo' && asset.purpose !== 'visual' && asset.purpose !== 'interview_audio')) {
         notFound(res, 'There is no downloadable Founder image at that address.');
         return;
       }
@@ -445,6 +447,43 @@ export function createAdminFounderPanelRouter(deps: AdminFounderPanelDeps): Rout
       res.json({ prefills: result.prefills });
     },
   );
+
+  /* ══ 3b. A profile picture prepared for the Founder (2026-11-16) ══════════ */
+
+  /**
+   * The picture the Founder's profile picture step offers first after "Upload
+   * your own" (`founders/panel/avatar-suggestion.ts`). Read with the record;
+   * set, replaced and removed on a FRESH session, each change one audit row
+   * that says "uploaded picture" or "removed", never the picture. `{ image }`
+   * is a small square photo as a data URL — the browser crops and shrinks it —
+   * held to the Founder's own photo rule. Its own parser: a picture can pass
+   * the panel's 128 kB.
+   */
+  const pictureJson: RequestHandler = express.json({ limit: '512kb' });
+  const sendPicture = (res: Response, result: Awaited<ReturnType<typeof readAvatarSuggestion>>) => {
+    if (!result.ok) {
+      sendRefusal(res, result);
+      return;
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ avatarSuggestion: result.avatarSuggestion });
+  };
+  router.get(`${ADMIN_PANEL_FOUNDERS_PATH}/:draftId/avatar-suggestion`, admin, async (req, res) => {
+    sendPicture(res, await readAvatarSuggestion(db, String(req.params['draftId'] ?? '')));
+  });
+  router.put(`${ADMIN_PANEL_FOUNDERS_PATH}/:draftId/avatar-suggestion`, admin, fresh, pictureJson, async (req, res) => {
+    const body = bodyOf(req);
+    sendPicture(
+      res,
+      await saveAvatarSuggestion(db, whoOf(req), {
+        draftId: String(req.params['draftId'] ?? ''),
+        image: 'image' in body ? body['image'] : undefined,
+      }),
+    );
+  });
+  router.delete(`${ADMIN_PANEL_FOUNDERS_PATH}/:draftId/avatar-suggestion`, admin, fresh, async (req, res) => {
+    sendPicture(res, await saveAvatarSuggestion(db, whoOf(req), { draftId: String(req.params['draftId'] ?? ''), image: null }));
+  });
 
   /* ══ 4–6. Application review ═══════════════════════════════════════════ */
 
@@ -908,10 +947,13 @@ export function createAdminFounderPanelRouter(deps: AdminFounderPanelDeps): Rout
 
   /**
    * What Admin sets in the page editor that is design rather than copy — the
-   * brand, and the editor's per-element changes (`founders/panel/page-design.ts`).
-   * Copy goes through `PATCH …/setup/:fieldKey`. `items`, `brand` or both; FRESH,
-   * before launch only, recorded in History as "Page design". Its own parser:
-   * a page's worth of changes can pass the panel's 128 kB.
+   * brand, the editor's per-element changes, the check marks and the idea
+   * box's lines, the reviews section and the interview transcript
+   * (`founders/panel/page-design.ts`). Copy goes through
+   * `PATCH …/setup/:fieldKey`. Any of `items`, `brand`, `checks`, `ideas`,
+   * `reviews`, `interview`; FRESH, before launch only — the reviews alone may
+   * change once live, with a reason — and recorded in History as "Page
+   * design". Its own parser: a page's worth of changes can pass the panel's 128 kB.
    */
   const designJson: RequestHandler = express.json({ limit: '256kb' });
   router.put(`${SETUP}/page-design`, admin, fresh, designJson, async (req, res) => {
@@ -920,6 +962,10 @@ export function createAdminFounderPanelRouter(deps: AdminFounderPanelDeps): Rout
       campaignId: param(req, 'campaignId'),
       ...('items' in body ? { items: body['items'] } : {}),
       ...('brand' in body ? { brand: body['brand'] } : {}),
+      ...('checks' in body ? { checks: body['checks'] } : {}),
+      ...('ideas' in body ? { ideas: body['ideas'] } : {}),
+      ...('reviews' in body ? { reviews: body['reviews'] } : {}),
+      ...('interview' in body ? { interview: body['interview'] } : {}),
       internalReason: str(body, 'internalReason'),
     });
     if (!result.ok) {

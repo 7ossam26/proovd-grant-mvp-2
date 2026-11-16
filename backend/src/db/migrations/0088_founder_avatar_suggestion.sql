@@ -1,0 +1,21 @@
+-- A profile picture Admin prepares for the Founder (2026-11-16).
+--
+-- Admin uploads a picture of the Founder in the Admin panel; the "Pick your
+-- profile picture" step offers it as the first choice after "Upload your own".
+-- It is the same kind of value the Founder's own photo is — a small square
+-- image held as a data URL, checked by the same rule (vetting/details.ts,
+-- `isAvatarPhoto`) — so choosing it saves it as their `avatar` unchanged.
+--
+-- It lives on the claim profile, beside `avatar` (0081), and is cleared with it
+-- when the record is anonymised. A claim profile only exists once the Founder
+-- has opened their invitation, though, and Admin often prepares one before
+-- that; until then the picture waits on the draft, as the other onboarding
+-- prefills do, and moves to the claim profile the moment it is created
+-- (vetting/claim.ts, `ensureClaimProfile`). So the draft column is only ever
+-- set for an invitation nobody has opened yet.
+--
+-- Neither column is in record_claim_profile_edits' field list (0007), so the
+-- image never lands in draft_field_edits; the audit trail says "uploaded
+-- picture" or "removed", never the picture.
+ALTER TABLE "founder_claim_profiles" ADD COLUMN "avatar_suggestion" text;--> statement-breakpoint
+ALTER TABLE "campaign_drafts" ADD COLUMN "prefill_avatar_suggestion" text;

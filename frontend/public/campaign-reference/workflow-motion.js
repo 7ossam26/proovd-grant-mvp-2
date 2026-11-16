@@ -1,5 +1,5 @@
 /* "Keep the moment. Lose the busywork." — one choreographed entrance.
-   The heading rises word by word, the launch artwork opens up from below,
+   The heading rises word by word, the product shot opens up from below,
    then the three steps slide out from behind it in workflow order (choose,
    make, finish). Afterwards the cards drift a little with scroll and catch a
    soft brand light under the pointer. Transform and opacity only. */
@@ -84,7 +84,7 @@
         .to(this.portrait, { y: 0, clipPath: 'inset(0% 0% 0% 0% round 24px)', duration: 1.15, onComplete: () => g.set(this.portrait, { clearProps: 'clipPath' }) }, .12)
         .to(this.img, { scale: 1, duration: 1.6, ease: 'expo.out' }, .12);
 
-      // Steps leave the artwork in the order you'd use them.
+      // Steps leave the product shot in the order you'd use them.
       [[this.keepers, .5], [this.yours, .64], [this.finish, .74]].forEach(([t, at]) => {
         tl.to(t, { autoAlpha: 1, duration: .3, ease: 'power1.out' }, at)
           .to(t, { xPercent: 0, y: 0, scale: 1, duration: 1.05, ease: 'expo.out' }, at)

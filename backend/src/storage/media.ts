@@ -49,6 +49,45 @@ export const ALLOWED_CONTENT_TYPES: readonly string[] = [
 /** A logo has to be an image. A video wordmark is not a thing §12 describes. */
 export const ALLOWED_LOGO_TYPES: readonly string[] = [...ALLOWED_IMAGE_TYPES];
 
+/**
+ * The founder interview's recording (2026-11-16): MP3, M4A (AAC in MP4), WAV
+ * or WebM, under the same size cap as every upload — a three-minute MP3 or M4A
+ * is a few megabytes; a WAV that long is near the cap.
+ */
+export const ALLOWED_AUDIO_TYPES = ['audio/mpeg', 'audio/mp4', 'audio/wav', 'audio/webm'] as const;
+
+/** The names browsers give the same audio formats, as the one each is stored under. */
+const AUDIO_ALIASES: Record<string, (typeof ALLOWED_AUDIO_TYPES)[number]> = {
+  'audio/mpeg': 'audio/mpeg',
+  'audio/mp3': 'audio/mpeg',
+  'audio/mpeg3': 'audio/mpeg',
+  'audio/x-mpeg-3': 'audio/mpeg',
+  'audio/mp4': 'audio/mp4',
+  'audio/m4a': 'audio/mp4',
+  'audio/x-m4a': 'audio/mp4',
+  'audio/aac': 'audio/mp4',
+  'audio/wav': 'audio/wav',
+  'audio/wave': 'audio/wav',
+  'audio/x-wav': 'audio/wav',
+  'audio/vnd.wave': 'audio/wav',
+  'audio/webm': 'audio/webm',
+  'video/webm': 'audio/webm',
+};
+
+/** The stored type for a recording the browser declared, or null when it is not one we play. */
+export function audioType(declared: string): (typeof ALLOWED_AUDIO_TYPES)[number] | null {
+  return AUDIO_ALIASES[declared.trim().toLowerCase()] ?? null;
+}
+
+/**
+ * Whether bytes read as `detected` are the recording declared as `stored`. An
+ * M4A is an MP4 container: one written with a generic brand (`isom`, `mp42`)
+ * reads as `video/mp4` and is still the audio file it says it is.
+ */
+export function audioMatches(stored: string, detected: string | null): boolean {
+  return detected === stored || (stored === 'audio/mp4' && detected === 'video/mp4');
+}
+
 export interface MediaFacts {
   /** The type read from the bytes, not the one the browser declared. */
   detectedType: string | null;
@@ -87,6 +126,26 @@ function isWebp(b: Buffer): boolean {
     b.subarray(0, 4).toString('latin1') === 'RIFF' &&
     b.subarray(8, 12).toString('latin1') === 'WEBP'
   );
+}
+
+/** WAV: a RIFF file of WAVE chunks. */
+function isWav(b: Buffer): boolean {
+  return (
+    b.length >= 12 &&
+    b.subarray(0, 4).toString('latin1') === 'RIFF' &&
+    b.subarray(8, 12).toString('latin1') === 'WAVE'
+  );
+}
+
+/** WebM (Matroska): the EBML header's magic number. */
+function isWebm(b: Buffer): boolean {
+  return b.length >= 4 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3;
+}
+
+/** MP3: an ID3v2 tag, or straight into an MPEG audio frame (eleven sync bits, layer III). */
+function isMp3(b: Buffer): boolean {
+  if (b.length >= 3 && b.subarray(0, 3).toString('latin1') === 'ID3') return true;
+  return b.length >= 2 && b[0] === 0xff && (b[1]! & 0xe0) === 0xe0 && (b[1]! & 0x06) === 0x02;
 }
 
 /** ISO base media file format — MP4 and QuickTime both carry an `ftyp` box. */
@@ -180,11 +239,15 @@ export function inspectMedia(body: Buffer): MediaFacts {
     }
     const brand = isoBrand(body);
     if (brand) {
-      // QuickTime declares `qt  `; everything else in this family is MP4 as far
-      // as a campaign page is concerned.
-      const detectedType = brand.startsWith('qt') ? 'video/quicktime' : 'video/mp4';
+      // QuickTime declares `qt  `; an audio-only file `M4A `/`M4B ` (2026-11-16);
+      // everything else in this family is MP4 as far as a campaign page is concerned.
+      const detectedType = brand.startsWith('qt') ? 'video/quicktime' : /^M4[AB] $/.test(brand) ? 'audio/mp4' : 'video/mp4';
       return { detectedType, width: null, height: null, byteSize };
     }
+    // The founder interview's recording (2026-11-16).
+    if (isWav(body)) return { detectedType: 'audio/wav', width: null, height: null, byteSize };
+    if (isWebm(body)) return { detectedType: 'audio/webm', width: null, height: null, byteSize };
+    if (isMp3(body)) return { detectedType: 'audio/mpeg', width: null, height: null, byteSize };
   } catch {
     // A malformed header is an unreadable file, not a crash.
     return { detectedType: null, width: null, height: null, byteSize };

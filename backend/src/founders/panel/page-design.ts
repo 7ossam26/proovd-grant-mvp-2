@@ -19,7 +19,34 @@
  * `brand-theme.js`), checked here: an element path, and only the properties
  * the editor writes. Images are not stored — a product shot or logo changes by
  * upload, never as a picture inside this document.
+ *
+ * More settings ride along (2026-11-16), each absent while it says nothing:
+ *  · `checks` — the feature list's check marks: the box colour, the icon's
+ *    colour (each null to follow the brand) and which icon. Absent while they
+ *    are the defaults (brand box, white tick). `page-design.js` on the page.
+ *  · `ideas` — the lines the idea box types out in turn, set by Admin. Absent
+ *    while the page uses its own examples.
+ *  · `reviews` — the reviews section: whether it shows, its heading, and each
+ *    review (quote, name, label). A campaign's page leaves the section out
+ *    until Admin switches it on with at least one review. Unlike the rest it
+ *    can change once the campaign is live — reviews arrive then — with a reason.
+ *  · `interview` — the founder interview's transcript. Its audio is an upload
+ *    (`campaign_assets`, purpose `interview_audio`), like a product shot.
  */
+
+/** The icons a check mark can show; `tick` is the page's own. */
+export const CHECK_ICONS = ['tick', 'plus', 'star', 'arrow', 'dot'] as const;
+export type CheckIcon = (typeof CHECK_ICONS)[number];
+
+export interface PageDesignChecks {
+  box: string | null;
+  tick: string | null;
+  icon: CheckIcon;
+}
+
+/** The idea box: at most this many lines, each as long as the box takes (its `maxlength`). */
+export const MAX_IDEAS = 12;
+export const MAX_IDEA_LENGTH = 140;
 
 export interface PageDesignBrand {
   color: string;
@@ -35,10 +62,36 @@ export interface PageDesignItem {
   fill?: string;
 }
 
+export interface PageDesignReview {
+  quote: string;
+  name: string;
+  /** The small line beside the name ("Backer", "Verified buyer"); empty shows none. */
+  label: string;
+}
+
+export interface PageDesignReviews {
+  on: boolean;
+  /** Null keeps the page's own ("Here's what people like you are saying about …"). */
+  heading: string | null;
+  items: PageDesignReview[];
+}
+
+export const MAX_REVIEWS = 40;
+export const MAX_REVIEW_QUOTE = 600;
+export const MAX_REVIEW_NAME = 80;
+export const MAX_REVIEW_LABEL = 60;
+export const MAX_REVIEWS_HEADING = 200;
+/** A three-minute interview runs to about 500 words; this leaves room for a long one. */
+export const MAX_TRANSCRIPT = 20_000;
+
 export interface PageDesign {
   v: 1;
   brand: PageDesignBrand | null;
   items: Record<string, PageDesignItem>;
+  checks?: PageDesignChecks;
+  ideas?: string[];
+  reviews?: PageDesignReviews;
+  interview?: { transcript: string };
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -108,16 +161,132 @@ export function normalizeItems(raw: unknown): Record<string, PageDesignItem> | '
   return out;
 }
 
+/**
+ * The check marks, or null for the defaults (brand box, white tick) — which is
+ * also what a document of only defaults comes to. 'invalid' when the shape is wrong.
+ */
+export function normalizeChecks(raw: unknown): PageDesignChecks | null | 'invalid' {
+  if (raw === null) return null;
+  if (!isRecord(raw)) return 'invalid';
+  const colour = (value: unknown): string | null | 'invalid' => {
+    if (value === undefined || value === null) return null;
+    return typeof value === 'string' && HEX.test(value) ? value.toUpperCase() : 'invalid';
+  };
+  const box = colour(raw['box']);
+  const tick = colour(raw['tick']);
+  const icon = raw['icon'] === undefined ? 'tick' : raw['icon'];
+  if (box === 'invalid' || tick === 'invalid' || !(CHECK_ICONS as readonly unknown[]).includes(icon)) return 'invalid';
+  if (box === null && tick === null && icon === 'tick') return null;
+  return { box, tick, icon: icon as CheckIcon };
+}
+
+/**
+ * The idea box's lines: whitespace tidied, empty lines and repeats dropped.
+ * Null or an empty list is "use the page's own examples". 'invalid' for more
+ * lines than the box cycles, a line longer than the box takes, or a non-string.
+ */
+export function normalizeIdeas(raw: unknown): string[] | 'invalid' {
+  if (raw === null) return [];
+  if (!Array.isArray(raw) || raw.length > MAX_IDEAS) return 'invalid';
+  const out: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== 'string') return 'invalid';
+    const line = entry.replace(/\s+/g, ' ').trim();
+    if (line.length > MAX_IDEA_LENGTH) return 'invalid';
+    if (line && !out.includes(line)) out.push(line);
+  }
+  return out;
+}
+
+/** One line of copy: whitespace tidied; null when empty; 'invalid' when not a string or too long. */
+const line = (value: unknown, max: number): string | null | 'invalid' => {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') return 'invalid';
+  const tidy = value.replace(/\s+/g, ' ').trim();
+  if (tidy.length > max) return 'invalid';
+  return tidy || null;
+};
+
+/**
+ * The reviews section, or null when there is nothing to keep (off, no heading,
+ * no reviews). A review needs its quote; the name and label may be empty.
+ */
+export function normalizeReviews(raw: unknown): PageDesignReviews | null | 'invalid' {
+  if (raw === null) return null;
+  if (!isRecord(raw)) return 'invalid';
+  if (raw['on'] !== undefined && typeof raw['on'] !== 'boolean') return 'invalid';
+  const heading = line(raw['heading'], MAX_REVIEWS_HEADING);
+  if (heading === 'invalid') return 'invalid';
+  const list = raw['items'] === undefined ? [] : raw['items'];
+  if (!Array.isArray(list) || list.length > MAX_REVIEWS) return 'invalid';
+  const items: PageDesignReview[] = [];
+  for (const entry of list) {
+    if (!isRecord(entry)) return 'invalid';
+    const quote = line(entry['quote'], MAX_REVIEW_QUOTE);
+    const name = line(entry['name'], MAX_REVIEW_NAME);
+    const label = line(entry['label'], MAX_REVIEW_LABEL);
+    if (quote === 'invalid' || name === 'invalid' || label === 'invalid' || quote === null) return 'invalid';
+    items.push({ quote, name: name ?? '', label: label ?? '' });
+  }
+  const on = raw['on'] === true;
+  if (!on && heading === null && items.length === 0) return null;
+  return { on, heading, items };
+}
+
+/** The interview's transcript, paragraphs kept; null when empty. */
+export function normalizeInterview(raw: unknown): { transcript: string } | null | 'invalid' {
+  if (raw === null) return null;
+  if (!isRecord(raw)) return 'invalid';
+  const value = raw['transcript'];
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') return 'invalid';
+  const transcript = value
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t ]+/g, ' ')
+    .replace(/ ?\n ?/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (transcript.length > MAX_TRANSCRIPT) return 'invalid';
+  return transcript ? { transcript } : null;
+}
+
+/** The document, with each optional setting only when it says something. */
+export function pageDesignOf(parts: {
+  brand: PageDesignBrand | null;
+  items: Record<string, PageDesignItem>;
+  checks?: PageDesignChecks | null;
+  ideas?: string[];
+  reviews?: PageDesignReviews | null;
+  interview?: { transcript: string } | null;
+}): PageDesign {
+  const { brand, items, checks, ideas, reviews, interview } = parts;
+  return {
+    v: 1,
+    brand,
+    items,
+    ...(checks ? { checks } : {}),
+    ...(ideas?.length ? { ideas } : {}),
+    ...(reviews ? { reviews } : {}),
+    ...(interview ? { interview } : {}),
+  };
+}
+
 /** A stored document, read tolerantly: anything malformed is left out rather than trusted. */
 export function readPageDesign(raw: unknown): PageDesign | null {
   if (!isRecord(raw)) return null;
-  const brand = raw['brand'] === undefined ? null : normalizeBrand(raw['brand']);
-  const items = raw['items'] === undefined ? {} : normalizeItems(raw['items']);
-  return {
-    v: 1,
-    brand: brand === 'invalid' ? null : brand,
-    items: items === 'invalid' ? {} : items,
+  const read = <T>(key: string, normalize: (value: unknown) => T | 'invalid', otherwise: T): T => {
+    if (raw[key] === undefined) return otherwise;
+    const value = normalize(raw[key]);
+    return value === 'invalid' ? otherwise : value;
   };
+  return pageDesignOf({
+    brand: read('brand', normalizeBrand, null),
+    items: read('items', normalizeItems, {}),
+    checks: read('checks', normalizeChecks, null),
+    ideas: read('ideas', normalizeIdeas, []),
+    reviews: read('reviews', normalizeReviews, null),
+    interview: read('interview', normalizeInterview, null),
+  });
 }
 
 /** One line for History: what the design holds now. */
@@ -126,5 +295,18 @@ export function describePageDesign(design: PageDesign | null): string | null {
   const count = Object.keys(design.items).length;
   const parts = [`${count} change${count === 1 ? '' : 's'} on the page`];
   if (design.brand) parts.push(`brand ${design.brand.color}, ${design.brand.mode}, Vibe ${design.brand.vibe}`);
+  if (design.checks) {
+    const { icon, box, tick } = design.checks;
+    parts.push(`check marks: ${icon}${box ? `, box ${box}` : ''}${tick ? `, icon ${tick}` : ''}`);
+  }
+  if (design.ideas?.length) parts.push(`${design.ideas.length} idea box line${design.ideas.length === 1 ? '' : 's'}`);
+  if (design.reviews) {
+    const n = design.reviews.items.length;
+    parts.push(`reviews ${design.reviews.on ? 'shown' : 'hidden'} (${n} review${n === 1 ? '' : 's'})`);
+  }
+  if (design.interview) {
+    const words = design.interview.transcript.split(/\s+/).filter(Boolean).length;
+    parts.push(`interview transcript, ${words} word${words === 1 ? '' : 's'}`);
+  }
   return parts.join('; ');
 }

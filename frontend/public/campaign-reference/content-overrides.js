@@ -199,6 +199,10 @@
   while (text && getComputedStyle(text).display === 'inline' && text.parentElement && isText(text.parentElement)) text = text.parentElement;
   return text;
  }
+ /* Set in the editor's panel rather than on the page (2026-11-16): the feature list's check marks, and — for Admin —
+    the lines the idea box types out. Clicking one opens that part of the panel (page-design.js applies them). */
+ const PANEL_PARTS = '#feature-suggestions .feature-check' + (ADMIN ? ', #feature-suggestions .idea-input-wrap' : '');
+ const panelOf = el => { const p = el.closest(PANEL_PARTS); return p ? { el: p, group: p.matches('.feature-check') ? 'checks' : 'ideas' } : null; };
 
  /* the thing under the pointer, in plain terms */
  function hit(node) {
@@ -208,6 +212,7 @@
   if (!ADMIN && isImage(el)) return { kind: 'image', el };
   const media = el.closest('.product-bento-media, .workflow-portrait');
   if (media && !ADMIN) { const img = media.querySelector('img'); if (img && isImage(img)) return { kind: 'image', el: img }; }
+  const panel = panelOf(el); if (panel) return { kind: 'panel', el: panel.el, group: panel.group };
   if (skipped(el)) return null;
   let text = textTarget(el);
   if (text && boundOf(text)) text = null;                       // Admin: the campaign's data with no field of its own
@@ -218,7 +223,7 @@
   return null;
  }
  const textElOf = t => !t ? null : t.kind === 'text' ? t.el : t.kind === 'button' ? t.text : null;
- const nameOf = t => ({ text: 'Text', button: 'Button', image: 'Product shot', logo: 'Logo', card: 'Card', section: sectionName(t.el) + ' section' })[t.kind];
+ const nameOf = t => ({ text: 'Text', button: 'Button', image: 'Product shot', logo: 'Logo', card: 'Card', section: sectionName(t.el) + ' section', panel: t.group === 'checks' ? 'Check marks' : 'Idea box' })[t.kind];
 
  /* ---------- colors */
  let probe = null, cx = null;
@@ -734,7 +739,7 @@
   });
   return r;
  }
- const chipText = h => h.kind === 'text' ? (inlineOk(h.el) ? 'Text · click to type' : 'Text · click to edit') : h.kind === 'button' ? 'Button · click to edit' : h.kind === 'logo' ? 'Logo · click to replace' : h.kind === 'card' ? 'Card · click to change its color' : h.kind === 'section' ? sectionName(h.el) + ' · click to change the background' : '';
+ const chipText = h => h.kind === 'panel' ? (h.group === 'checks' ? 'Check marks · click to style them' : 'Idea box · click to set its lines') : h.kind === 'text' ? (inlineOk(h.el) ? 'Text · click to type' : 'Text · click to edit') : h.kind === 'button' ? 'Button · click to edit' : h.kind === 'logo' ? 'Logo · click to replace' : h.kind === 'card' ? 'Card · click to change its color' : h.kind === 'section' ? sectionName(h.el) + ' · click to change the background' : '';
  function placeToolbar(sr) {
   const tb = $('.tb'), pop = $('.pop');
   if (!sr || sr.bottom < 0 || sr.top > innerHeight) { tb.style.visibility = pop.style.visibility = 'hidden'; return; }
@@ -792,8 +797,9 @@
   e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
   if (e.button !== 0) return;
   const t = hit(e.target);
+  if (t && t.kind === 'panel') { select(null); post({ type: 'clipzy:edit:panel', group: t.group }); return; }
   select(t);
-  pendingPick = t && (t.kind === 'image' || t.kind === 'logo') ? t : null;
+  pendingPick =t && (t.kind === 'image' || t.kind === 'logo') ? t : null;
   if (t && t.kind === 'text' && inlineOk(t.el)) { startInline(t.el, e.clientX, e.clientY); renderToolbar(); }
   else if (t && textElOf(t)) setTimeout(focusLabel);
  }
@@ -871,11 +877,12 @@
  function markHints() {
   const page = [...document.querySelectorAll('#campaign-page')].find(p => !p.closest('x-dc'));
   if (!page) { hints = []; return; }
-  const keep = new Set();
+  const keep = new Set(), panels = new Set();
   page.querySelectorAll('*').forEach(n => {
-   if (!(n.tagName === 'IMG' || n.matches(LOGO) || hasDirectText(n))) return;
+   if (!(n.tagName === 'IMG' || n.matches(LOGO) || hasDirectText(n) || n.matches(PANEL_PARTS))) return;
    const t = hit(n);
-   if (t && (t.kind === 'text' || t.kind === 'button' || t.kind === 'image' || t.kind === 'logo')) keep.add(t.el);
+   if (t && (t.kind === 'text' || t.kind === 'button' || t.kind === 'image' || t.kind === 'logo' || t.kind === 'panel')) keep.add(t.el);
+   if (t && t.kind === 'panel') panels.add(t.el);                // its controls are in the panel, reached by keyboard there
   });
   const unseen = el => { for (let n = el; n && n !== page; n = n.parentElement) { const cs = getComputedStyle(n); if (+cs.opacity < .05 || cs.visibility === 'hidden' || cs.display === 'none') return true; } return false; };
   hints = [...keep].filter(el => !unseen(el)).map(el => {
@@ -884,7 +891,7 @@
    return { el, clip };
   });
   if (enabled) {
-   const focusable = new Set(hints.map(item => item.el));
+   const focusable = new Set(hints.map(item => item.el).filter(el => !panels.has(el)));
    for (const [el, previous] of keyboardItems) {
     if (focusable.has(el)) continue;
     if (previous === null) el.removeAttribute('tabindex'); else el.setAttribute('tabindex', previous);

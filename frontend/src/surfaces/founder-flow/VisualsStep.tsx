@@ -1,5 +1,6 @@
 import { DiscountPill } from './DiscountPill.js';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { bonusReturn } from './bonusReturn.js';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { EVIDENCE_REJECTIONS, founderFlowPath } from '@proovd/shared';
 import { SurfaceLoading } from '../../features/public/states.js';
@@ -80,7 +81,7 @@ function VisualsScreen({
   const { leave, leaveToPage } = useFlowNav();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const fromReview = params.get('from') === 'review';
+  const { fromReview, backPage } = bonusReturn(params);
 
   const root = useRef<HTMLDivElement>(null);
   const [uploadCelebration, setUploadCelebration] = useState(0);
@@ -99,6 +100,9 @@ function VisualsScreen({
   const [linkBusy, setLinkBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [said, setSaid] = useState('');
+  const list = useRef<HTMLUListElement>(null);
+  /** The list holds more below what it shows: the fade at its foot is on. */
+  const [more, setMore] = useState(false);
 
   useLayoutEffect(() => stageRelayIn(root.current, direction.current ?? 1, RELAY), []);
 
@@ -106,6 +110,19 @@ function VisualsScreen({
   const uploads = state.uploadsAvailable && !locked;
   const items = state.visuals;
   const links = state.visualLinks ?? [];
+
+  const measureList = useCallback(() => {
+    const el = list.current;
+    setMore(Boolean(el && el.scrollTop + el.clientHeight < el.scrollHeight - 2));
+  }, []);
+  useEffect(() => {
+    measureList();
+    const el = list.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measureList);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [measureList, items.length, links.length]);
 
   /**
    * The reference's `addFile` — presign, PUT, then the server reads the object
@@ -202,14 +219,14 @@ function VisualsScreen({
 
   /** `visualsNext:()=>this.afterSection({vStep:4,brandStage:'logo'})` — Your brand. */
   function next() {
-    if (fromReview) leaveToPage('last-look', 1);
+    if (fromReview) leaveToPage(backPage, 1);
     else leave(founderFlowPath('branding', campaignId), 1);
   }
 
 
   return (
     <div className="ff-product" ref={root}>
-      <button type="button" className="ff-product__back" aria-label={fromReview ? 'Back to Last look' : 'Back to the previous step'} onClick={() => { if (fromReview) leaveToPage('last-look', -1); else void navigate(-1); }}>Back</button>
+      <button type="button" className="ff-product__back" aria-label={fromReview ? 'Back to Last look' : 'Back to the previous step'} onClick={() => { if (fromReview) leaveToPage(backPage, -1); else void navigate(-1); }}>Back</button>
 
       <div className="ff-product__top">
         <img className="ff-product__logo" src="/assets/proovd-logo.svg" alt="Proovd" />
@@ -238,13 +255,18 @@ function VisualsScreen({
                 ref={fileInput}
                 type="file"
                 id="ff-vis-file"
-                aria-label="Choose a product file"
+                aria-label="Choose product files"
                 className="ff-product__fileinput"
                 accept="image/*,video/mp4,video/quicktime"
+                multiple
                 disabled={!uploads || busy}
                 onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) void upload(file);
+                  // Several can be picked at once; each goes up in turn, the
+                  // same way one does.
+                  const files = Array.from(event.target.files ?? []);
+                  void (async () => {
+                    for (const file of files) await upload(file);
+                  })();
                 }}
               />
               <button
@@ -313,7 +335,8 @@ function VisualsScreen({
             </div>
 
             {items.length || links.length ? (
-              <ul className="ff-product__list">
+              <div className="ff-product__listwrap" data-more={more || undefined}>
+              <ul className="ff-product__list" ref={list} onScroll={measureList}>
                 {items.map((asset, index) => (
                   <FileRow
                     key={asset.id}
@@ -350,6 +373,7 @@ function VisualsScreen({
                   />
                 ))}
               </ul>
+              </div>
             ) : (
               /* The reference's own empty panel: a dashed rule and nothing
                  inside it. It says nothing, so it is not in the reading order —
@@ -416,7 +440,7 @@ function FileRow({
             aria-label={`Remove ${name}`}
             onClick={onRemove}
           >
-            ×
+            <svg className="ff-remove-x" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
           </button>
         )}
       </div>
@@ -486,7 +510,7 @@ function LinkRow({
             aria-label={`Remove ${url}`}
             onClick={onRemove}
           >
-            ×
+            <svg className="ff-remove-x" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
           </button>
         )}
       </div>

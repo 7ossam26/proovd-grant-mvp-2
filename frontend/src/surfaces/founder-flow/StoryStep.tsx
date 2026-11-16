@@ -8,6 +8,7 @@ import { recIntro, sayHandoff, stageRelayIn } from '../../components/anim.js';
 import { describeSaveState } from '../../lib/autosave.js';
 import { transcribeStory, type WorkspaceState } from '../founder/api.js';
 import { FlowPage, HelpDrawer, flowDirection, useFlowNav } from './FlowPage.js';
+import { bonusReturn } from './bonusReturn.js';
 import { speechSupported, startSpeech, type SpeechSession } from './speech.js';
 import { useSetupWorkspace, type SetupWorkspace } from './useSetup.js';
 import { DiscountPill } from './DiscountPill.js';
@@ -79,7 +80,7 @@ function StoryScreen({
 }) {
   const { leaveToPage } = useFlowNav();
   const [params] = useSearchParams();
-  const fromReview = params.get('from') === 'review';
+  const { fromReview, backPage } = bonusReturn(params);
 
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -180,8 +181,8 @@ function StoryScreen({
 
   const previous = founderAnswerPrevious('story');
   const next = founderAnswerNext('story');
-  const backId = fromReview ? 'last-look' : (previous?.pageId ?? 'last-look');
-  const forwardId = fromReview ? 'last-look' : (next?.pageId ?? 'last-look');
+  const backId = fromReview ? backPage : (previous?.pageId ?? 'last-look');
+  const forwardId = fromReview ? backPage : (next?.pageId ?? 'last-look');
 
   function change(nextText: string) {
     setAnswer(nextText);

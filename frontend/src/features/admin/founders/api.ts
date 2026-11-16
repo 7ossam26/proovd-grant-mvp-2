@@ -501,6 +501,30 @@ export const saveFounderPrefills = (
     body: JSON.stringify(patch),
   });
 
+/* ── A profile picture prepared for the Founder (2026-11-16) ────────────────── */
+
+/**
+ * `GET | PUT | DELETE /api/admin/founders/:draftId/avatar-suggestion`: the
+ * picture the Founder's "Pick your profile picture" step offers first after
+ * "Upload your own". `image` is a small square photo as a data URL
+ * (`lib/squareImage.ts`). Writes need a recent sign-in.
+ */
+export interface AvatarSuggestionView {
+  avatarSuggestion: string | null;
+}
+
+const avatarSuggestionPath = (draftId: string) =>
+  `/api/admin/founders/${encodeURIComponent(draftId)}/avatar-suggestion`;
+
+export const fetchAvatarSuggestion = (draftId: string): Promise<AvatarSuggestionView> =>
+  call(avatarSuggestionPath(draftId));
+
+export const saveAvatarSuggestion = (draftId: string, image: string): Promise<AvatarSuggestionView> =>
+  call(avatarSuggestionPath(draftId), { method: 'PUT', body: JSON.stringify({ image }) });
+
+export const removeAvatarSuggestion = (draftId: string): Promise<AvatarSuggestionView> =>
+  call(avatarSuggestionPath(draftId), { method: 'DELETE' });
+
 /* ── The application review (added 2026-08-22) ─────────────────────────────── */
 
 /**

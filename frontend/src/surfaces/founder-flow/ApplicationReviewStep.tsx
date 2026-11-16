@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { founderFlowPath } from '@proovd/shared';
-import { Button, NO_ACTION, StatePanel } from '../../components/index.js';
+import { NO_ACTION, StatePanel } from '../../components/index.js';
 import { SurfaceLoading } from '../../features/public/states.js';
 import {
   fetchApplicationReview,
@@ -10,23 +10,7 @@ import {
   type FounderApplicationReviewState,
 } from '../founder/api.js';
 import { FlowPage, HelpDrawer, useFlowNav } from './FlowPage.js';
-import { PITCH_DEMO } from './referenceWalkthrough.js';
 import './application-review.css';
-
-/**
- * Local builds only: stands in for the Admin's "Approve application" on a test
- * Founder from `/draft/reference`. The development-only backend route refuses
- * any other Founder, and does not exist outside development.
- */
-/**
- * The approval shortcut is for local development only. A deployed pitch build
- * (demo mode on, payments simulated) is approved from the Admin Founders panel
- * like any other campaign, and its server has no shortcut route to call.
- */
-const localTesting = () => PITCH_DEMO && import.meta.env.DEV;
-
-const devApproveReviewPath = (campaignId: string) =>
-  `/api/dev/founder-test-invite/campaigns/${encodeURIComponent(campaignId)}/approve-review`;
 
 type Gsap = {
   set: (target: unknown, vars: Record<string, unknown>) => void;
@@ -58,7 +42,6 @@ export function ApplicationReviewStep() {
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Local testing only: why the approval shortcut was refused, shown on this screen.
-  const [devNote, setDevNote] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -150,33 +133,6 @@ export function ApplicationReviewStep() {
     state.review?.customerExplanation ??
     (changes.map((request) => `${request.fieldKey}: ${request.reason}`).join('\n') || null);
 
-  async function approveForLocalTesting() {
-    setBusy(true);
-    setDevNote(null);
-    try {
-      const response = await fetch(devApproveReviewPath(campaignId), {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'content-type': 'application/json' },
-        body: '{}',
-      });
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { whatHappened?: string } | null;
-        setDevNote(
-          body?.whatHappened ??
-            `The local approval shortcut answered ${response.status}. Approve it from the Admin Founders panel instead.`,
-        );
-        return;
-      }
-      const { applicationReview } = await fetchApplicationReview(campaignId);
-      setState(applicationReview);
-    } catch {
-      setDevNote('The local approval shortcut could not be reached. Approve it from the Admin Founders panel instead.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function resubmit() {
     setBusy(true);
     setFailure(null);
@@ -219,44 +175,37 @@ export function ApplicationReviewStep() {
       <ApplicationReviewScreen
         heading={heading}
         detail={approved ? '' : detail}
-        next={devNote ?? next}
+        next={next}
         /* Each button is keyed so a change of state brings a new element.
            The site's hover script writes its sweep colours inline on the
            secondary Approve button; reused for Jump In, that left its label
-           the same mint as the button. */
+           the same mint as the button.
+
+           Jump In and Resubmit are plain buttons (2026-11-16): as `.btn` the
+           site's motion script grew them to 1.3x on hover and squashed them
+           to 0.78x on press. Their hover is this page's own, a 2% grow. */
         action={
           approved ? (
-            <Button
+            <button
+              type="button"
               key="jump-in"
               className="ff-application-review__action"
               data-review-anim="copy"
-              tier="primary"
               onClick={() => void navigate(founderFlowPath('fee', campaignId))}
             >
               Jump In
-            </Button>
+            </button>
           ) : resubmittable ? (
-            <Button
+            <button
+              type="button"
               key="resubmit"
               className="ff-application-review__action"
               data-review-anim="copy"
-              tier="primary"
               disabled={busy}
               onClick={() => void resubmit()}
             >
               {busy ? 'Resubmitting…' : 'Resubmit application'}
-            </Button>
-          ) : localTesting() && outcome !== 'rejected' ? (
-            <Button
-              key="approve-local"
-              className="ff-application-review__action"
-              data-review-anim="copy"
-              tier="secondary"
-              disabled={busy}
-              onClick={() => void approveForLocalTesting()}
-            >
-              {busy ? 'Approving…' : 'Approve (local testing)'}
-            </Button>
+            </button>
           ) : null
         }
       />

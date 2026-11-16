@@ -6,24 +6,26 @@
 <title>Clipzy campaign page</title>
 <script src="./proovd-scope.js"></script>
 <script src="./founder-content.js"></script>
+<script src="./page-design.js?v=20261116-owner"></script>
+<script src="./communities.js?v=20261116-owner"></script>
 <script src="./vendor/react.js"></script>
 <script src="./vendor/react-dom.js"></script>
 <script>(function(d){try{if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&"IntersectionObserver" in window&&window.CSS&&CSS.supports("translate","0 1px")){d.classList.add("cz-armed");window.__czFailsafe=setTimeout(function(){d.classList.remove("cz-armed")},4000)}}catch(e){}})(document.documentElement);</script>
-<script src="./choreography.js?v=20261110-replay"></script>
+<script src="./choreography.js?v=20261116-owner"></script>
 <script src="./interactions.js"></script>
 <script src="./vendor/gsap.min.js"></script>
 <script src="./feature-suggestions.js?v=20261106-smooth"></script>
 <script src="./product-gallery.js"></script>
 <script src="./workflow-motion.js?v=20261106-editable"></script>
 <script src="./benefits-bento.js?v=20261106-entrance"></script>
-<script src="./founder-interview.js?v=20261106-sample-player4"></script>
+<script src="./founder-interview.js?v=20261116-owner"></script>
 <script src="./brand-theme.js?v=20261105-tints"></script>
-<script src="./content-overrides.js?v=20261110-replay"></script>
+<script src="./content-overrides.js?v=20261116-owner"></script>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="./campaign-theme.css?v=20261105-color-theory">
-<link rel="stylesheet" href="./compact-plans.css?v=20261106-later-price">
-<link rel="stylesheet" href="./benefits-bento.css?v=20261106-entrance">
-<link rel="stylesheet" href="./updates-mailbox.css">
+<link rel="stylesheet" href="./compact-plans.css?v=20261116-owner">
+<link rel="stylesheet" href="./benefits-bento.css?v=20261116-owner">
+<link rel="stylesheet" href="./updates-mailbox.css?v=20261116-owner">
 <link rel="stylesheet" href="./media-variants.css">
 <link rel="stylesheet" href="./funding-progress.css">
 <link rel="stylesheet" href="./funding-variants.css">
@@ -34,9 +36,10 @@
 <link rel="stylesheet" href="./campaign-chrome.css">
 <link rel="stylesheet" href="./feature-suggestions.css?v=20261106-fullscreen">
 <link rel="stylesheet" href="./product-gallery.css?v=20261106-one-tint">
-<link rel="stylesheet" href="./founder-interview.css?v=20261106-sample-player4">
+<link rel="stylesheet" href="./founder-interview.css?v=20261116-owner">
 <link rel="stylesheet" href="./campaign-refinements.css?v=20261105-equal-tweet2">
-<link rel="stylesheet" href="./choreography.css?v=20261105-considered-motion">
+<link rel="stylesheet" href="./choreography.css?v=20261116-owner">
+<link rel="stylesheet" href="./story-video.css?v=20261116-owner">
 <link rel="stylesheet" href="./hero-media-replicas.css?v=20261105-reviews-spacing">
 <link rel="stylesheet" href="./section-refresh.css?v=20261105-reviews-spacing">
 <script src="./campaign-chrome.js?v=20261105-corners2" defer></script>
@@ -45,9 +48,9 @@
 <link rel="stylesheet" href="./page-finishing.css?v=20261105-plain-pricing-audio">
 <script src="./rounded-elements.js?v=20261105-corners2" defer></script>
 <link rel="stylesheet" href="./hero-media-frame.css?v=20261106-dots">
-<link rel="stylesheet" href="./brand-coverage.css?v=20261106-inbox-white2">
-<link rel="stylesheet" href="./placeholder-labels.css?v=20261109-brand">
-<link rel="stylesheet" href="./hero-split.css?v=20261109-brand">
+<link rel="stylesheet" href="./brand-coverage.css?v=20261116-owner">
+<link rel="stylesheet" href="./placeholder-labels.css?v=20261116-owner">
+<link rel="stylesheet" href="./hero-split.css?v=20261116-owner">
 <style>@font-face{font-family:Satoshi;src:url('/fonts/Satoshi-Variable.woff2') format('woff2');font-style:normal;font-weight:300 900;font-display:swap}</style>
 </head>
 <body>
@@ -276,8 +279,8 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 <sc-if value="{{ hCur.isDiscord }}" hint-placeholder-val="{{ false }}">
 <div style="box-sizing: border-box; width: 100%; max-width: 480px; background: #121212; color: #ffffff; border: 1px solid #2c2c2c; border-radius: 20px; overflow: hidden">
 <div style="display: flex; align-items: center; gap: 8px; padding: 15px 20px; border-bottom: 1px solid #2c2c2c; font-size: 16px; line-height: 1.4">
-<span aria-hidden="true" style="font-size: 20.5px; color: #8a8a8a">#</span><strong style="font-weight: 600">general</strong>
-<span style="margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 14px; color: #8a8a8a"><span role="img" aria-label="Discord logo" style="width: 16px; height: 16px; border-radius: 4px; background: #3a3a3a"></span>Clip Lab</span>
+<sc-if value="{{ hCur.hash }}"><span aria-hidden="true" style="font-size: 20.5px; color: #8a8a8a">#</span></sc-if><strong style="font-weight: 600">{{ hCur.place }}</strong>
+<span style="margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 14px; color: #8a8a8a"><span role="img" aria-label="{{ hCur.iconLabel }}" style="width: 16px; height: 16px"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" style="display: block; width: 100%; height: 100%"><path d="{{ hCur.icon }}"></path></svg></span>{{ hCur.community }}</span>
 </div>
 <div style="display: flex; align-items: flex-start; gap: 12px; padding: 24px 20px">
 <img src="{{ hCur.avatar }}" alt="" width="605" height="601" style="flex: none; display: block; width: auto; height: auto; max-width: 46px; max-height: 46px; border-radius: 50%">
@@ -287,7 +290,7 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 <p style="display: flex; gap: 6px; margin: 10px 0 0; font-size: 14px; color: #cfcfcf"><span style="padding: 2px 8px; border: 1px solid #3a3a3a; border-radius: 8px">🔥 12</span><span style="padding: 2px 8px; border: 1px solid #3a3a3a; border-radius: 8px">👍 7</span></p>
 </div>
 </div>
-<div aria-hidden="true" style="display: flex; align-items: center; gap: 10px; margin: 0 16px 16px; padding: 14px 14px; border-radius: 8px; background: #1f1f1f; font-size: 15px; color: #8a8a8a"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#8a8a8a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 8v8M8 12h8"></path></svg>Message #general</div>
+<div aria-hidden="true" style="display: flex; align-items: center; gap: 10px; margin: 0 16px 16px; padding: 14px 14px; border-radius: 8px; background: #1f1f1f; font-size: 15px; color: #8a8a8a"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#8a8a8a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 8v8M8 12h8"></path></svg>{{ hCur.composer }}</div>
 </div>
 </sc-if>
 
@@ -388,18 +391,18 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 <div class="feature-list-viewport">
 <div class="feature-history-track">
 <div class="feature-suggestion-list" role="list" aria-label="Clipzy features">
-<div class="feature-list-row feature-existing" role="listitem"><span class="feature-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="m5 12 4 4L19 6"/></svg></span><span>Review your Twitch clips</span></div>
-<div class="feature-list-row feature-existing" role="listitem"><span class="feature-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="m5 12 4 4L19 6"/></svg></span><span>Keep or archive, with undo</span></div>
-<div class="feature-list-row feature-existing" role="listitem"><span class="feature-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="m5 12 4 4L19 6"/></svg></span><span>Vertical framing &amp; trimming</span></div>
-<div class="feature-list-row feature-existing" role="listitem"><span class="feature-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="m5 12 4 4L19 6"/></svg></span><span>Combine face-cam and gameplay</span></div>
-<div class="feature-list-row feature-existing" role="listitem"><span class="feature-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="m5 12 4 4L19 6"/></svg></span><span>Editable captions</span></div>
-<div class="feature-list-row feature-existing" role="listitem"><span class="feature-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="m5 12 4 4L19 6"/></svg></span><span>Save videos to your camera roll</span></div>
+<div class="feature-list-row feature-existing" role="listitem"><span class="feature-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="{{ checkPath }}"/></svg></span><span>Review your Twitch clips</span></div>
+<div class="feature-list-row feature-existing" role="listitem"><span class="feature-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="{{ checkPath }}"/></svg></span><span>Keep or archive, with undo</span></div>
+<div class="feature-list-row feature-existing" role="listitem"><span class="feature-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="{{ checkPath }}"/></svg></span><span>Vertical framing &amp; trimming</span></div>
+<div class="feature-list-row feature-existing" role="listitem"><span class="feature-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="{{ checkPath }}"/></svg></span><span>Combine face-cam and gameplay</span></div>
+<div class="feature-list-row feature-existing" role="listitem"><span class="feature-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="{{ checkPath }}"/></svg></span><span>Editable captions</span></div>
+<div class="feature-list-row feature-existing" role="listitem"><span class="feature-check" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="{{ checkPath }}"/></svg></span><span>Save videos to your camera roll</span></div>
 </div>
 <div class="fs-idea-panel">
 <form class="feature-list-row feature-suggestion-row" aria-label="Add a feature idea" onSubmit="{{ submitFeatureIdea }}">
 <label class="feature-idea-label" for="build-together-idea">Your idea</label>
 <div class="feature-suggestion-controls">
-<span class="corner-focus-wrap idea-input-wrap"><input id="build-together-idea" type="text" maxlength="140" required="" autocomplete="off" aria-label="Your feature suggestion for Clipzy" aria-describedby="feature-suggestion-status" placeholder="I wish Clipzy could…" value="{{ idea }}" onChange="{{ onIdea }}"></span>
+<span class="corner-focus-wrap idea-input-wrap"><input id="build-together-idea" type="text" maxlength="140" required="" autocomplete="off" aria-label="{{ ideaLabel }}" aria-describedby="feature-suggestion-status" placeholder="{{ ideaStem }}" data-stem="{{ ideaStem }}" value="{{ idea }}" onChange="{{ onIdea }}"></span>
 <span class="corner-focus-wrap idea-submit-wrap"><button type="submit">Add my idea</button></span>
 </div>
 </form>
@@ -415,39 +418,43 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 <section id="story" data-cz-scene style="background:var(--brand-surface,#ffffff); text-align:center">
 <div style="box-sizing:border-box; max-width:1168px; width:calc(100% - clamp(40px, 8.75vw, 112px)); margin:0 auto; padding:104px 0">
 <h2 data-cz="head" style="margin:0 auto; font-size:clamp(36.4px, 4.186vw, 54.6px); font-weight:500; line-height:1.05; letter-spacing:-.055em">Good moments<br>deserve another view.</h2>
-<sc-if value="{{ storyImageShown }}">
-<figure style="width:91%; max-width:382.2px; margin:56px auto 0">
-<div class="story-aperture"><img src="{{ storyImage }}" alt="{{ storyImageAlt }}" width="935" height="1384" style="display:block; width:100%; height:auto; aspect-ratio:935 / 1384; object-fit:cover; border-radius:16px"></div>
+<figure class="story-video">
+<div class="story-aperture" data-placeholder="{{ storyVideoPlaceholder }}">
+<div class="story-video-media"><sc-if value="{{ storyVideoShown }}"><video src="{{ storyVideoSrc }}" preload="metadata" playsinline="" aria-label="{{ storyVideoLabel }}"></video></sc-if></div>
+<sc-if value="{{ storyVideoShown }}"><button type="button" class="story-play" aria-label="{{ storyPlayLabel }}" onClick="{{ playStoryVideo }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.6v12.8a1 1 0 0 0 1.52.85l10.1-6.4a1 1 0 0 0 0-1.7l-10.1-6.4a1 1 0 0 0-1.52.85z"/></svg></button></sc-if>
+<sc-if value="{{ storyVideoMissing }}"><span class="story-play" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.6v12.8a1 1 0 0 0 1.52.85l10.1-6.4a1 1 0 0 0 0-1.7l-10.1-6.4a1 1 0 0 0-1.52.85z"/></svg></span></sc-if>
+</div>
 </figure>
-</sc-if>
 <p data-cz-scene data-cz="soft" style="max-width:540px; margin:40px auto 0; font-size:17px; line-height:1.75; color:var(--brand-body,#666666); white-space:pre-line" data-field="build.public_story" data-empty="{{ storyEmpty }}">{{ storyText }}</p>
 </div>
 </section>
 
+<sc-if value="{{ loveShown }}">
 <section id="love" aria-labelledby="love-heading" style="overflow:hidden; background:var(--brand-surface,#ffffff); color:var(--brand-body,#121212); font-family:'DM Sans', Arial, sans-serif; font-size:16px; line-height:1.55; -webkit-font-smoothing:antialiased">
 <div data-cz-scene style="box-sizing:border-box; max-width:1168px; width:calc(100% - clamp(40px, 8.75vw, 112px)); margin:0 auto; padding:104px 0 0; text-align:center">
-<h2 id="love-heading" data-cz="head" style="max-width:760px; margin:0 auto; font-size:clamp(38px, 4.4vw, 56px); font-weight:500; line-height:1.06; letter-spacing:-.055em">{{ loveHeading }}</h2>
+<h2 id="love-heading" data-cz="head" data-bound="true" style="max-width:760px; margin:0 auto; font-size:clamp(38px, 4.4vw, 56px); font-weight:500; line-height:1.06; letter-spacing:-.055em">{{ loveHeading }}</h2>
 </div>
 
 <div class="love-rows" data-cz-scene style="display:grid; gap:16px; margin-top:64px; padding-bottom:104px">
 <div class="love-track" data-cz="soft" style="display:flex; gap:16px; width:max-content; animation:loveLeft 36s linear infinite; --d:0; --cz-fo:1000ms">
 <sc-for list="{{ rowA }}" as="q" hint-placeholder-count="10">
-<figure style="box-sizing:border-box; flex:none; width:360px; margin:0; padding:22px 24px; border:1px solid var(--brand-border,#e3e3e3); background:var(--brand-raised,#f7f7f7); border-radius:20px">
+<figure data-bound="true" style="box-sizing:border-box; flex:none; width:360px; margin:0; padding:22px 24px; border:1px solid var(--brand-border,#e3e3e3); background:var(--brand-raised,#f7f7f7); border-radius:20px">
 <blockquote style="margin:0; font-size:16px; line-height:1.5; color:var(--brand-ink,#2a2a2a)">“{{ q.text }}”</blockquote>
-<figcaption style="display:flex; align-items:center; gap:10px; margin-top:16px; font-size:13px; color:var(--brand-body,#777777)"><strong style="font-weight:600; color:var(--brand-ink,#121212)">{{ q.name }}</strong><span>Sample review</span></figcaption>
+<sc-if value="{{ q.hasCaption }}"><figcaption style="display:flex; align-items:center; gap:10px; margin-top:16px; font-size:13px; color:var(--brand-body,#777777)"><sc-if value="{{ q.hasName }}"><strong style="font-weight:600; color:var(--brand-ink,#121212)">{{ q.name }}</strong></sc-if><sc-if value="{{ q.hasLabel }}"><span>{{ q.label }}</span></sc-if></figcaption></sc-if>
 </figure>
 </sc-for>
 </div>
-<div class="love-track" data-cz="soft" style="display:flex; gap:16px; width:max-content; animation:loveRight 42s linear infinite; --d:120; --cz-fo:1000ms">
+<sc-if value="{{ rowBShown }}"><div class="love-track" data-cz="soft" style="display:flex; gap:16px; width:max-content; animation:loveRight 42s linear infinite; --d:120; --cz-fo:1000ms">
 <sc-for list="{{ rowB }}" as="q" hint-placeholder-count="10">
-<figure style="box-sizing:border-box; flex:none; width:360px; margin:0; padding:22px 24px; border:1px solid var(--brand-border,#e3e3e3); background:var(--brand-raised,#f7f7f7); border-radius:20px">
+<figure data-bound="true" style="box-sizing:border-box; flex:none; width:360px; margin:0; padding:22px 24px; border:1px solid var(--brand-border,#e3e3e3); background:var(--brand-raised,#f7f7f7); border-radius:20px">
 <blockquote style="margin:0; font-size:16px; line-height:1.5; color:var(--brand-ink,#2a2a2a)">“{{ q.text }}”</blockquote>
-<figcaption style="display:flex; align-items:center; gap:10px; margin-top:16px; font-size:13px; color:var(--brand-body,#777777)"><strong style="font-weight:600; color:var(--brand-ink,#121212)">{{ q.name }}</strong><span>Sample review</span></figcaption>
+<sc-if value="{{ q.hasCaption }}"><figcaption style="display:flex; align-items:center; gap:10px; margin-top:16px; font-size:13px; color:var(--brand-body,#777777)"><sc-if value="{{ q.hasName }}"><strong style="font-weight:600; color:var(--brand-ink,#121212)">{{ q.name }}</strong></sc-if><sc-if value="{{ q.hasLabel }}"><span>{{ q.label }}</span></sc-if></figcaption></sc-if>
 </figure>
 </sc-for>
-</div>
+</div></sc-if>
 </div>
 </section>
+</sc-if>
 
 <sc-if value="{{ plansShown }}">
 <section id="rewards" class="compact-plans" aria-labelledby="plans-heading" style="background:var(--brand-surface,#ffffff);">
@@ -463,7 +470,7 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 <p class="plan-price" data-bound="true"><span class="plan-full-price">{{ plan.price }}</span><span class="plan-price-label">Preorder price</span></p>
 <div class="plan-benefits">
 <ul data-field="{{ plan.featuresKey }}" data-field-list="true">
-<sc-for list="{{ plan.features }}" as="feature" hint-placeholder-count="0"><li><svg class="plan-benefit-check" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12 5 5L20 6.5"/></svg><span>{{ feature.text }}</span></li></sc-for>
+<sc-for list="{{ plan.features }}" as="feature" hint-placeholder-count="0"><li><svg class="plan-benefit-check" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12 5 5L20 6.5"/></svg><span>{{ feature.text }}<sc-if value="{{ feature.hasDetail }}"><small class="plan-benefit-detail"><span class="plan-benefit-sep"> — </span>{{ feature.detail }}</small></sc-if></span></li></sc-for>
 </ul>
 </div>
 <sc-if value="{{ plan.hasDescription }}"><p class="plan-description" data-field="{{ plan.descriptionKey }}">{{ plan.description }}</p></sc-if>
@@ -598,8 +605,8 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 <h3 id="community-heading">Get the next update first.</h3>
 <p>{{ communityLine }}</p>
 </div>
-<sc-if value="{{ communityLinked }}"><span class="corner-focus-wrap mailbox-button-wrap"><a class="mailbox-discord-button" data-bound="true" href="{{ communityHref }}" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><span>{{ communityLabel }}</span></a></span></sc-if>
-<sc-if value="{{ communityMissing }}"><span class="corner-focus-wrap mailbox-button-wrap"><button class="mailbox-discord-button" type="button" disabled="" aria-label="Join the Discord; invite not configured"><svg viewBox="0 0 24 24" width="28" height="28" fill="#ffffff" aria-hidden="true" style="flex:none"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"></path></svg><span>Join the Discord</span></button></span></sc-if>
+<sc-if value="{{ communityLinked }}"><span class="corner-focus-wrap mailbox-button-wrap"><a class="mailbox-discord-button" data-community="{{ communityId }}" data-bound="true" href="{{ communityHref }}" target="_blank" rel="noopener noreferrer" style="text-decoration:none; --community-bg:{{ communityColor }}; --community-ink:{{ communityInk }}"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" style="flex:none"><path d="{{ communityIcon }}"></path></svg><span>{{ communityLabel }}</span></a></span></sc-if>
+<sc-if value="{{ communitySample }}"><span class="corner-focus-wrap mailbox-button-wrap"><button class="mailbox-discord-button" type="button" disabled="" aria-label="Join the Discord; invite not configured"><svg viewBox="0 0 24 24" width="28" height="28" fill="#ffffff" aria-hidden="true" style="flex:none"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"></path></svg><span>Join the Discord</span></button></span></sc-if>
 </aside>
 </div>
 </div>
@@ -610,9 +617,9 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 <div class="workflow-inner">
 <h2 id="workflow-heading">Keep the moment. Lose the busywork.</h2>
 <div class="workflow-grid">
-<figure class="workflow-portrait">
-<img src="./assets/a3e16640fbfbf46f22aa71fef787120a.jpg" alt="Clipzy launch artwork showing its review feed, vertical editor, and caption tools on three phones" width="636" height="856">
-<figcaption>Clipzy’s current app  iPhone &amp; Android</figcaption>
+<figure class="workflow-portrait" data-shot="{{ workflowShotKind }}" data-placeholder="{{ workflowShotPlaceholder }}">
+<div class="workflow-shot"><img src="{{ workflowShot }}" alt="{{ workflowShotAlt }}" width="{{ workflowShotWidth }}" height="{{ workflowShotHeight }}"></div>
+<sc-if value="{{ workflowCaptionShown }}"><figcaption data-bound="true">{{ workflowCaption }}</figcaption></sc-if>
 </figure>
 <div class="workflow-left">
 <article class="workflow-tile workflow-keepers">
@@ -678,6 +685,8 @@ class Component extends DCLogic {
     // first paint, so the page re-renders with it and the scenes it adds (one
     // card per product visual, one per plan or FAQ) join the entrance motion.
     this.unsubscribePage = window.ProovdPageContent ? window.ProovdPageContent.subscribe(page => this.setState({ page })) : null;
+    // The check marks' icon is drawn from the page design (page-design.js), which the editor changes live.
+    this.unsubscribeDesign = window.ProovdChecks ? window.ProovdChecks.subscribe(() => this.setState({ designAt: Date.now() })) : null;
     this.scheduleLogoAlignment = () => {
       cancelAnimationFrame(this.logoFrame);
       this.logoFrame = requestAnimationFrame(() => this.alignHeroLogo());
@@ -742,6 +751,7 @@ class Component extends DCLogic {
       this.productGallery = new window.ClipzyProductGallery(document.getElementById('product'));
     }
     this.founderInterview = new window.ClipzyFounderInterview(document.getElementById('maker'));
+    this.founderInterview.setContent?.(this.interviewOf());
     if (window.ClipzyFeatureSuggestions) {
       this.featureSuggestions = new window.ClipzyFeatureSuggestions(document.getElementById('feature-suggestions'), {
         restoreDraft: idea => this.setState({ idea })
@@ -750,6 +760,7 @@ class Component extends DCLogic {
   }
   componentDidUpdate(prevProps, prevState) {
     if (prevState && prevState.page !== this.state.page) {
+      this.founderInterview?.setContent?.(this.interviewOf());
       requestAnimationFrame(() => {
         if (this.motion && this.motion.adopt) this.motion.adopt();
         this.scheduleLogoAlignment && this.scheduleLogoAlignment();
@@ -788,6 +799,7 @@ class Component extends DCLogic {
   }
   componentWillUnmount() {
     if (this.unsubscribePage) this.unsubscribePage();
+    if (this.unsubscribeDesign) this.unsubscribeDesign();
     if (this.mediaAlignment) this.mediaAlignment.destroy();
     if (this.mediaMotion) this.mediaMotion.destroy();
     const content = document.getElementById('hero-media-content');
@@ -866,9 +878,37 @@ class Component extends DCLogic {
       { kind: 'club', tab: 'Club', caption: 'NYU Finance Club', link: '#', source: 'In person', who: 'NYU Finance Club', media: './assets/0d55fa6dbf0e3ed4ef9eeb686e092715.png', mw: 752, mh: 884, alt: 'NYU Finance Club members at their first meeting', overlay: 'The NYU Finance Club’s 1st meeting', heading: '', body: '', meta: 'Sep 18, 2026' },
       { kind: 'tweet', tab: 'Post', caption: 'Ksenia’s post', link: '#', source: 'Post on X', who: 'Ksenia Moskalenko', media: './assets/e649542698102ccb9ad8dd41eb9065e4.png', mw: 824, mh: 199, alt: 'Ksenia Moskalenko, @kseniam0s', heading: '', body: 'Sample post. Ksenia’s real post about Clipzy goes here, word for word, at about this length.', meta: '9:41 AM  Oct 14, 2026  12.4K Views' },
       { kind: 'blog', tab: 'Blog', caption: 'The Creator Ledger', link: '#', source: 'Blog', who: 'The Creator Ledger', heading: 'The cheapest way to turn your streams into short videos', body: 'Sample excerpt. The sentence or two where the post mentions Clipzy goes here.', meta: 'Alex Morgan  Oct 2, 2026' },
-      { kind: 'discord', tab: 'Discord', caption: 'Clip Lab on Discord', link: '#', source: 'Discord', who: 'nightowl', avatar: './assets/401eedd3a3be9ff06ffc8a9ecf0aa1f1.png', heading: '', body: 'Sample message. The member’s real message about Clipzy goes here.', meta: 'Clip Lab  #general' },
+      this.heroCommunity(),
       { kind: 'course', tab: 'Course', caption: 'Personal Finance Fundamentals', link: '#', source: 'Course', who: 'Taylor Brooks', media: './assets/course-thumbnail.png', mw: 480, mh: 270, alt: 'Course thumbnail showing a presenter beside savings and financial growth artwork', heading: 'Personal Finance Fundamentals', body: '', meta: '' }
     ];
+  }
+  /*
+   * The hero's community card (2026-11-16): a chat-style card for the community the Founder linked on "Backers need
+   * a community" — its name, logo and wording (communities.js) — rather than always Discord. The supplied reference
+   * keeps its Discord server, Clip Lab; a campaign with no community linked shows a plain one.
+   */
+  /* The campaign's founder interview (2026-11-16): the recording and transcript Admin added, or null for the sample. */
+  interviewOf() {
+    const page = this.state.page && typeof this.state.page === 'object' ? this.state.page : null;
+    return page && page.interview && typeof page.interview === 'object' ? page.interview : null;
+  }
+  heroCommunity() {
+    const page = this.state.page && typeof this.state.page === 'object' ? this.state.page : null;
+    const C = window.ProovdCommunities;
+    const card = { kind: 'discord', link: '#', who: 'nightowl', avatar: './assets/401eedd3a3be9ff06ffc8a9ecf0aa1f1.png', heading: '', meta: '' };
+    if (!page || !C) {
+      const discord = C && C.byId('discord');
+      return Object.assign(card, { tab: 'Discord', caption: 'Clip Lab on Discord', source: 'Discord', body: 'Sample message. The member’s real message about Clipzy goes here.', community: 'Clip Lab', place: 'general', hash: true, composer: 'Message #general', icon: discord ? discord.icon : '', iconLabel: 'Discord logo' });
+    }
+    const name = typeof page.name === 'string' && page.name.trim() ? page.name.trim() : 'the product';
+    const c = (typeof page.communityUrl === 'string' && C.forUrl(page.communityUrl.trim())) || C.other;
+    const named = c.id !== 'other';
+    return Object.assign(card, {
+      tab: named ? c.name : 'Community', source: named ? c.name : 'Community',
+      caption: named ? name + ' on ' + c.name : name + ' community',
+      body: 'Sample message. The member’s real message about ' + name + ' goes here.',
+      community: name, place: c.place, hash: c.hash, composer: c.composer, icon: c.icon, iconLabel: c.label
+    });
   }
   renderVals() {
     const i = this.state.slide;
@@ -913,9 +953,12 @@ class Component extends DCLogic {
       { name: 'Chris B.', text: 'Having the finished clip in my camera roll makes the last step feel easy. Edit it, save it, share it.' }
     ];
     const loveWrap = (list) => list.concat(list);
-    return Object.assign(this.pageVals(), {
-      rowA: loveWrap(loveA),
-      rowB: loveWrap(loveB),
+    const sampleRow = (list) => loveWrap(list.map((q) => ({ text: q.text, name: q.name, hasName: true, label: 'Sample review', hasLabel: true, hasCaption: true })));
+    const vals = this.pageVals();
+    return Object.assign(vals, {
+      rowA: vals.reviewRowA || sampleRow(loveA),
+      rowB: vals.reviewRowA ? vals.reviewRowB : sampleRow(loveB),
+      rowBShown: vals.reviewRowA ? vals.reviewRowB.length > 0 : true,
       ideaEmpty: this.state.idea.length === 0,
       idea: idea,
       ideaCount: idea.length,
@@ -985,6 +1028,8 @@ class Component extends DCLogic {
     };
 
     const brand = page && has(page.name) ? page.name.trim() : 'Clipzy';
+    // Admin's page editor (host=admin): what is still to write keeps a slot to click.
+    const adminHost = new URLSearchParams(location.search).get('host') === 'admin';
     const logoSrc = page && page.logo ? safeImage(page.logo.src) : '';
     // The page copy is Proovd's to write: with a campaign behind the page, an
     // unwritten headline, description or story says so, never borrowing the
@@ -1010,12 +1055,34 @@ class Component extends DCLogic {
         titleKey: 'visual.' + v.id + '.title', bodyKey: 'visual.' + v.id + '.body',
         titleEmpty: has(v.title) ? 'false' : 'true', bodyEmpty: has(v.body) ? 'false' : 'true',
         hasTitle: true, title: has(v.title) ? v.title.trim() : 'Heading not written yet',
-        hasBody: true, body: has(v.body) ? v.body.trim() : 'Description not written yet.',
+        // A shot with no description shows none (2026-11-16) — no placeholder, no empty line. Only Admin's editor,
+        // where the description is written, keeps its "not written yet" slot to click.
+        hasBody: has(v.body) || adminHost, body: has(v.body) ? v.body.trim() : 'Description not written yet.',
         hasText: true,
         width: v.width || 1200, height: v.height || 900
       };
     });
-    const storyVisual = visuals.find((v) => v.kind !== 'video');
+    /* "Keep the moment" shows the Founder's product shot — their first picture — and the reference's own product
+       shot until there is one (2026-11-16; it showed a launch email). A tall screenshot stands in a phone-shaped
+       frame like the product cards'; anything else fills the frame. */
+    const shotVisual = visuals.find((v) => v.kind !== 'video');
+    const shot = shotVisual
+      ? { src: shotVisual.src, alt: has(shotVisual.alt) ? shotVisual.alt : brand + ' product shot', width: shotVisual.width || 1200, height: shotVisual.height || 900, tall: !!(shotVisual.width && shotVisual.height && shotVisual.height / shotVisual.width >= 1.6) }
+      : { src: './assets/83382832cc373dfab3d5542a8c137aa0.jpg', alt: 'Clipzy vertical editor with a stacked layout, trim timeline, and caption control', width: 917, height: 2048, tall: true };
+    /* "Good moments deserve another view" holds a video (2026-11-16): the Founder's first video, else a placeholder. */
+    const storyVideo = visuals.find((v) => v.kind === 'video');
+
+    /* Reviews (2026-11-16): a campaign's page shows its own, as Admin wrote them, and only once Admin switches the
+       section on with at least one review — never the reference's samples. Few reviews make one row; each row
+       repeats until it is long enough to drift without a gap. */
+    const reviewsDesign = page && page.design && page.design.reviews && typeof page.design.reviews === 'object' ? page.design.reviews : null;
+    const reviews = reviewsDesign ? list(reviewsDesign.items).filter((r) => r && has(r.quote)).map((r) => ({
+      text: r.quote.trim(), name: has(r.name) ? r.name.trim() : '', hasName: has(r.name), label: has(r.label) ? r.label.trim() : '', hasLabel: has(r.label), hasCaption: has(r.name) || has(r.label)
+    })) : [];
+    const loveShown = !page || (!!reviewsDesign && reviewsDesign.on === true && reviews.length > 0);
+    const fill = (row) => { if (!row.length) return row; let out = row; while (out.length < 6) out = out.concat(row); return out.concat(out); };
+    const reviewRowA = page ? fill(reviews.length > 3 ? reviews.filter((_, i) => i % 2 === 0) : reviews) : null;
+    const reviewRowB = page ? fill(reviews.length > 3 ? reviews.filter((_, i) => i % 2 === 1) : []) : null;
 
     /* Plans: the Founder's reward packages, the second one highlighted as the rewards step shows it. */
     const founderPlans = page ? list(page.plans).filter((p) => p && has(p.title)) : [];
@@ -1026,7 +1093,12 @@ class Component extends DCLogic {
       order: i === highlight ? '0' : '1',
       title: p.title.trim(),
       price: money(p.priceCents),
-      features: list(p.features).filter(has).map((text) => ({ text })),
+      // A perk can carry a description after " — " (perkLine.ts, 2026-11-16), shown smaller under its name. Admin's
+      // editor keeps the whole line as one piece of text, so editing it there never drops the description.
+      features: list(p.features).filter(has).map((line) => {
+        const at = adminHost ? -1 : line.indexOf(' — ');
+        return at < 0 ? { text: line, hasDetail: false, detail: '' } : { text: line.slice(0, at), hasDetail: true, detail: line.slice(at + 3) };
+      }),
       hasDescription: has(p.description), description: has(p.description) ? p.description.trim() : '',
       buttonClass: i === highlight ? 'plan-preorder campaign-primary' : 'plan-preorder',
       hasLater: !!p.afterLaunchPriceCents && money(p.afterLaunchPriceCents) !== '', later: p.afterLaunchPriceCents ? money(p.afterLaunchPriceCents) : ''
@@ -1049,9 +1121,11 @@ class Component extends DCLogic {
       : daysLeft ? (daysLeft === 1 ? '1 day left' : daysLeft + ' days left') : '';
     const ofGoal = goal ? ' of ' + fmt(goal) : '';
 
+    /* The community the Founder linked (communities.js): its name, logo, colour and wording, never assumed Discord
+       (2026-11-16). With none linked a campaign shows no button; the reference keeps its disabled Discord one. */
     const communityHref = page && has(page.communityUrl) ? safeLink(page.communityUrl.trim()) : '';
-    const communityHost = communityHref ? new URL(communityHref).hostname.replace(/^www\./, '') : '';
-    const communityLabel = /discord\.(gg|com)$/.test(communityHost) ? 'Join the Discord' : /reddit\.com$/.test(communityHost) ? 'Join the subreddit' : 'Join the community';
+    const community = communityHref && window.ProovdCommunities ? window.ProovdCommunities.forUrl(communityHref) : null;
+    const checks = window.ProovdChecks ? window.ProovdChecks.current() : null;
 
     return {
       brandHomeLabel: brand + ' campaign home',
@@ -1078,10 +1152,35 @@ class Component extends DCLogic {
       productCount: String(page ? productTiles.length : 3),
       productLabel: brand + (page ? ' product visuals' : ' product screenshots'),
       storyText: page ? (has(page.story) ? page.story.trim() : 'Story not written yet.') : 'Your stream keeps moving. Clipzy helps you revisit the moments, pick your favorites, and make them ready for a vertical feed.',
-      storyImageShown: !page || !!storyVisual,
-      storyImage: page ? (storyVisual ? storyVisual.src : '') : './assets/be932026e0821c835fb1acad88992f21.jpg',
-      storyImageAlt: page ? (storyVisual && has(storyVisual.alt) ? storyVisual.alt : brand) : 'Creator campaign image',
-      loveHeading: 'Here’s what people like you are saying about ' + brand + '.',
+      storyVideoShown: !!storyVideo, storyVideoMissing: !storyVideo,
+      storyVideoPlaceholder: storyVideo ? 'false' : 'true',
+      // A moment in, so the frame shows a picture before it plays (the URL's own fragment, never sent to the server).
+      storyVideoSrc: storyVideo ? (storyVideo.src.includes('#') ? storyVideo.src : storyVideo.src + '#t=0.1') : '',
+      storyVideoLabel: storyVideo ? (has(storyVideo.alt) ? storyVideo.alt : brand + ' video') : '',
+      storyPlayLabel: 'Play the ' + brand + ' video',
+      playStoryVideo: (e) => {
+        const frame = e.currentTarget.closest('.story-aperture');
+        const video = frame && frame.querySelector('video');
+        if (!video) return;
+        const stop = () => { frame.dataset.playing = 'false'; video.controls = false; };
+        if (!video.dataset.wired) { video.dataset.wired = 'true'; video.addEventListener('ended', stop); }
+        frame.dataset.playing = 'true';
+        video.controls = true;
+        const played = video.play();
+        if (played && played.catch) played.catch(stop);
+        video.focus({ preventScroll: true });
+      },
+      workflowShot: shot.src, workflowShotAlt: shot.alt, workflowShotWidth: shot.width, workflowShotHeight: shot.height,
+      workflowShotKind: shot.tall ? 'phone' : 'photo',
+      // A campaign with no picture of its own shows the reference's, marked as a placeholder.
+      workflowShotPlaceholder: page && !shotVisual ? 'true' : 'false',
+      workflowCaptionShown: !page || !!shotVisual,
+      workflowCaption: page ? (shotVisual && has(shotVisual.title) ? shotVisual.title.trim() : brand) : 'Clipzy’s current app  iPhone & Android',
+      checkPath: checks ? window.ProovdChecks.path(checks.icon) : 'm5 12 4 4L19 6',
+      ideaStem: 'I wish ' + brand + ' could…',
+      ideaLabel: 'Your feature suggestion for ' + brand,
+      loveShown, reviewRowA, reviewRowB,
+      loveHeading: reviewsDesign && has(reviewsDesign.heading) ? reviewsDesign.heading.trim() : 'Here’s what people like you are saying about ' + brand + '.',
       plansShown: !page || plans.length > 0,
       plansSample: !page,
       plans,
@@ -1092,9 +1191,14 @@ class Component extends DCLogic {
       mailName: page ? founderName : 'Fr0zair',
       founderPhotoAlt: founderName + ', creator of ' + brand,
       founderTopic: 'Why I’m building ' + brand,
-      communityLinked: !!communityHref, communityMissing: !communityHref,
-      communityHref, communityLabel,
-      communityLine: page ? (communityHref ? founderFirst + ' shares every change with the community before it lands here.' : founderFirst + ' will share every change here as the campaign moves.') : 'Fr0zair posts every change in the Discord before it lands here.',
+      communityLinked: !!communityHref, communitySample: !page,
+      communityHref,
+      communityId: community ? community.id : 'other',
+      communityLabel: community ? community.join : 'Join the community',
+      communityIcon: community ? community.icon : '',
+      communityColor: community ? community.color : 'var(--brand-solid,#121212)',
+      communityInk: community ? community.ink : 'var(--brand-on-solid,#FFFFFF)',
+      communityLine: page ? (communityHref ? founderFirst + ' shares every change ' + (community ? community.where : 'with the community') + ' before it lands here.' : founderFirst + ' will share every change here as the campaign moves.') : 'Fr0zair posts every change in the Discord before it lands here.',
       faqsShown: !page || faqs.length > 0,
       faqsSample: !page,
       faqs,

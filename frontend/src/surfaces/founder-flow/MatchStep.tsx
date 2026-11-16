@@ -60,22 +60,47 @@ export function MatchStep() {
       const gsap=(window as unknown as {gsap?:any}).gsap;
       const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if(!gsap || reduced){
-        const first=window.setTimeout(()=>{host.dataset.phase='result';},2000);
-        const last=window.setTimeout(advance,6000);
+        // The group waits hidden for the motion to bring it in; here it just shows.
+        if(intro instanceof HTMLElement) intro.style.visibility='visible';
+        const first=window.setTimeout(()=>{host.dataset.phase='result';},1500);
+        const last=window.setTimeout(advance,4000);
         dispose=()=>{clearTimeout(first);clearTimeout(last);}; return;
       }
-      // Phones: the "It's a match" sticker comes, holds and goes in 1.8s rather than 3s.
-      const pace=window.matchMedia('(max-width: 600px)').matches ? .6 : 1;
+      /*
+        2026-11-16: about 4.9s end to end (it was 7.6s).
+
+        "It's a match" (~2.2s): the cupids glide in from the left and right
+        edges to either side of the sticker while it settles in, hold a beat
+        while they bob, then glide back out to their own sides as the sticker
+        shrinks away. Then the count (~2.7s): the number counts up, the creator
+        types arrive one after another, the line under them follows, a short
+        hold, and it lifts away.
+      */
+      const sticker=host.querySelector('[data-match-sticker]');
+      const left=host.querySelector('[data-cupid=left]');
+      const right=host.querySelector('[data-cupid=right]');
+      const countEl=host.querySelector<HTMLElement>('[data-match-count]');
+      const target=Number(countEl?.textContent ?? '0');
+      const off=()=>window.innerWidth*.6;
       const ctx=gsap.context(()=>{
         gsap.set(result,{autoAlpha:0});
+        gsap.set(intro,{autoAlpha:1});
+        const counter={v:0};
         gsap.timeline({onComplete:advance})
-          .fromTo(intro,{y:100,autoAlpha:0,scale:.94},{y:0,autoAlpha:1,scale:1,duration:.85*pace,ease:'power3.out'})
-          .to(intro,{y:-35,duration:1.35*pace,ease:'none'})
-          .to(intro,{y:()=>-window.innerHeight,autoAlpha:0,duration:.85*pace,ease:'power2.in'})
+          .fromTo(sticker,{scale:.82,autoAlpha:0},{scale:1,autoAlpha:1,duration:.6,ease:'back.out(1.5)'},0)
+          .fromTo(left,{x:()=>-off(),rotate:-8},{x:0,rotate:0,duration:.75,ease:'power3.out'},0)
+          .fromTo(right,{x:()=>off(),rotate:8},{x:0,rotate:0,duration:.75,ease:'power3.out'},0)
+          .to([left,right],{y:-8,duration:.4,ease:'sine.inOut',yoyo:true,repeat:1},.75)
+          .to(left,{x:()=>-off(),rotate:-6,duration:.55,ease:'power2.in'},1.6)
+          .to(right,{x:()=>off(),rotate:6,duration:.55,ease:'power2.in'},1.6)
+          .to(sticker,{scale:.9,autoAlpha:0,duration:.4,ease:'power2.in'},1.75)
           .set(host,{attr:{'data-phase':'result'}})
-          .fromTo(result,{y:100,autoAlpha:0},{y:0,autoAlpha:1,duration:.8,ease:'power3.out'},'-=.15')
-          .fromTo(host.querySelectorAll('[data-cupid]'),{y:140,autoAlpha:0},{y:0,autoAlpha:1,duration:.85,stagger:.1,ease:'power3.out'},'<')
-          .to(result,{y:()=>-window.innerHeight,autoAlpha:0,duration:.9,ease:'power2.inOut'},'+=3');
+          .fromTo(result,{autoAlpha:0},{autoAlpha:1,duration:.01})
+          .fromTo(host.querySelector('.match-sequence__row h1'),{y:24,autoAlpha:0},{y:0,autoAlpha:1,duration:.5,ease:'power3.out'},'<')
+          .to(counter,{v:target,duration:.6,ease:'power2.out',onUpdate:()=>{if(countEl&&target)countEl.textContent=String(Math.round(counter.v));}},'<')
+          .fromTo(host.querySelectorAll('.match-sequence__types p'),{x:18,autoAlpha:0},{x:0,autoAlpha:1,duration:.4,stagger:.08,ease:'power3.out'},'<.15')
+          .fromTo(host.querySelector('.match-sequence__subtitle'),{y:12,autoAlpha:0},{y:0,autoAlpha:1,duration:.4,ease:'power3.out'},'<.1')
+          .to(result,{y:-40,autoAlpha:0,duration:.45,ease:'power2.in'},'+=1.5');
       },host);
       dispose=()=>ctx.revert();
     });
@@ -86,10 +111,16 @@ export function MatchStep() {
   const lines=summary?.lines.length ? summary.lines : ['Finding the right creator types'];
   return <FlowPage pageId="match" param={campaignId}><main className="match-sequence" ref={root} data-phase="intro">
     <header className="match-sequence__header"><img src="/assets/proovd-logo.svg" alt="Proovd"/><HelpDrawer pageId="match" param={campaignId} trigger={<button className="match-sequence__help">HELP</button>}/></header>
-    <div className="match-sequence__intro" data-match-intro><img src={STICKER} alt="It's a match!"/></div>
+    {/* The sticker and its two cupids are one group. */}
+    <div className="match-sequence__intro" data-match-intro>
+      <div className="match-sequence__group">
+        <div className="match-sequence__cupid match-sequence__cupid--left" data-cupid="left"><img src={CUPID} alt=""/></div>
+        <img className="match-sequence__sticker" data-match-sticker src={STICKER} alt="It's a match!"/>
+        <div className="match-sequence__cupid match-sequence__cupid--right" data-cupid="right"><img src={CUPID} alt=""/></div>
+      </div>
+    </div>
     <section className="match-sequence__result" data-match-result aria-label="Your affiliate matches">
-      <div className="match-sequence__copy"><div className="match-sequence__row"><h1>{count==null?'Matches pending':`${count} ${count===1?'Affiliate':'Affiliates'}`}</h1><div className="match-sequence__types">{lines.map(line=><p key={line}>{line}</p>)}</div></div><p className="match-sequence__subtitle">{count ? 'In your category are ready to promote this' : 'We’re finding affiliates for your category'}</p></div>
-      <div className="match-sequence__cupid match-sequence__cupid--left" data-cupid><img src={CUPID} alt=""/></div><div className="match-sequence__cupid match-sequence__cupid--right" data-cupid><img src={CUPID} alt=""/></div>
+      <div className="match-sequence__copy"><div className="match-sequence__row"><h1>{count==null?'Matches pending':<><span data-match-count>{count}</span> {count===1?'Affiliate':'Affiliates'}</>}</h1><div className="match-sequence__types">{lines.map(line=><p key={line}>{line}</p>)}</div></div><p className="match-sequence__subtitle">{count ? 'In your category are ready to promote this' : 'We’re finding affiliates for your category'}</p></div>
     </section>
   </main></FlowPage>;
 }

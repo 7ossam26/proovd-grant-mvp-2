@@ -118,14 +118,19 @@ interface Gsap {
 type SplitTextCtor = new (target: Element[], vars: Vars) => { lines: Element[]; revert: () => void };
 
 const ENTRANCE_FONT_WAIT_MS = 1200;
+/** Seconds per character: the whole letter types in about two seconds. */
+const TYPE_CHAR = 0.003;
+const CHAR_CLASS = 'campaign-ready__ch';
+const CARET_CLASS = 'campaign-ready__ch--caret';
 // The signature writes itself: "Seif", a beat while the pen lifts, then "Shahin".
 const SIGNATURE_HIDDEN = 'inset(-30% 100% -40% -5%)';
 const SIGNATURE_FIRST_NAME = 'inset(-30% 67% -40% -5%)';
 const SIGNATURE_WRITTEN = 'inset(-30% -5% -40% -5%)';
 
 /**
- * Delivered, then read, then signed: the card lands like paper set on a desk,
- * the words come in with a reader's cadence, and the signature is written last.
+ * Delivered, then typed, then signed: the card lands like paper set on a desk,
+ * the letter types itself out quickly behind a mint caret, paragraph by
+ * paragraph (2026-11-16), and the signature is written last.
  * Nothing loops. Every element is visible by default, so without GSAP or with
  * reduced motion the finished letter is simply there.
  */
@@ -153,7 +158,14 @@ function letterEntrance(root: HTMLElement, signatureFont: Promise<unknown>): () 
   let cancelled = false;
   let timeline: Timeline | null = null;
   let split: { lines: Element[]; revert: () => void } | null = null;
+  let caretAt: Element | null = null;
+  const caret = (el: Element | null) => {
+    caretAt?.classList.remove(CARET_CLASS);
+    caretAt = el;
+    el?.classList.add(CARET_CLASS);
+  };
   const settle = () => {
+    caret(null);
     split?.revert();
     split = null;
     gsap.set([...staged, ...sky, ...signature], { clearProps: 'all' });
@@ -166,8 +178,14 @@ function letterEntrance(root: HTMLElement, signatureFont: Promise<unknown>): () 
   ]).then(() => {
     if (cancelled) return;
     const SplitText = (window as unknown as { SplitText?: SplitTextCtor }).SplitText;
-    split = SplitText ? new SplitText(paragraphs, { type: 'lines', mask: 'lines' }) : null;
-    if (split) gsap.set(paragraphs, { autoAlpha: 1 });
+    // Typed in reading order: the greeting, its aside, each paragraph, each email.
+    const typed = [...greeting, ...aside, ...paragraphs, ...emails];
+    split = SplitText ? new SplitText(typed, { type: 'words,chars', charsClass: CHAR_CLASS }) : null;
+    const runs = split ? typed.map(el => Array.from(el.querySelectorAll<HTMLElement>('.' + CHAR_CLASS))) : [];
+    if (split) {
+      runs.flat().forEach(ch => { ch.style.visibility = 'hidden'; });
+      gsap.set(typed, { autoAlpha: 1 });
+    }
     const distance = Math.min(window.innerHeight * 0.14, 120);
 
     const tl = gsap.timeline({ defaults: { ease: 'power3.out' }, onComplete: settle });
@@ -177,26 +195,46 @@ function letterEntrance(root: HTMLElement, signatureFont: Promise<unknown>): () 
       .fromTo(card,
         { y: distance, rotation: -2.2, scale: 0.965, transformOrigin: '50% 100%' },
         { y: 0, rotation: 0, scale: 1, duration: 1, ease: 'back.out(1.3)' }, 0.1)
-      .fromTo(card, { '--stroke': 0 }, { '--stroke': 1, duration: 0.55, ease: 'power2.out' }, 0.5)
-      .fromTo(greeting, { y: 14 }, { autoAlpha: 1, y: 0, duration: 0.5 }, 0.62)
-      // The aside is an afterthought, so it arrives like one.
-      .fromTo(aside,
-        { y: 8, rotation: -1.4, transformOrigin: '0% 50%' },
-        { autoAlpha: 1, y: 0, rotation: 0, duration: 0.55, ease: 'back.out(2.2)' }, 0.98);
+      .fromTo(card, { '--stroke': 0 }, { '--stroke': 1, duration: 0.55, ease: 'power2.out' }, 0.5);
 
-    if (split) tl.fromTo(split.lines, { yPercent: 112 }, { yPercent: 0, duration: 0.62, stagger: 0.05 }, 1.05);
-    else tl.fromTo(paragraphs, { y: 16 }, { autoAlpha: 1, y: 0, duration: 0.55, stagger: 0.12 }, 1.05);
+    // The typewriter: one run per block, a short beat between blocks (a
+    // slightly longer one before the aside and the emails), each character
+    // shown as the run passes it and the caret on the last one shown.
+    let at = 0.62;
+    if (split) {
+      runs.forEach((chars, index) => {
+        const el = typed[index];
+        if (index > 0) at += el && (aside.includes(el) || el === emails[0]) ? 0.16 : emails.includes(el as Element) ? 0.04 : 0.09;
+        const state = { n: 0 };
+        let shown = 0;
+        const duration = Math.max(0.1, chars.length * TYPE_CHAR);
+        tl.to(state, {
+          n: chars.length, duration, ease: 'none',
+          onUpdate: () => {
+            const upTo = Math.min(chars.length, Math.ceil(state.n));
+            for (; shown < upTo; shown++) chars[shown]!.style.visibility = 'visible';
+            if (upTo) caret(chars[upTo - 1] ?? null);
+          },
+        }, at);
+        at += duration;
+      });
+      tl.to({}, { duration: 0.01, onComplete: () => caret(null) }, at + 0.12);
+    } else {
+      tl.fromTo([...greeting, ...aside], { y: 14 }, { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.3 }, 0.62)
+        .fromTo(paragraphs, { y: 16 }, { autoAlpha: 1, y: 0, duration: 0.55, stagger: 0.12 }, 1.05)
+        .fromTo(emails, { y: 10 }, { autoAlpha: 1, y: 0, duration: 0.42, stagger: 0.07 }, 1.85);
+      at = 2.05;
+    }
 
-    tl.fromTo(emails, { y: 10 }, { autoAlpha: 1, y: 0, duration: 0.42, stagger: 0.07 }, 1.85)
-      .to(signature, {
+    tl.to(signature, {
         keyframes: [
           { clipPath: SIGNATURE_FIRST_NAME, duration: 0.34, ease: 'power1.inOut' },
           { clipPath: SIGNATURE_FIRST_NAME, duration: 0.09 },
           { clipPath: SIGNATURE_WRITTEN, duration: 0.5, ease: 'power1.inOut' },
         ],
-      }, 2.15)
-      .fromTo(role, { y: 5 }, { autoAlpha: 1, y: 0, duration: 0.35 }, 2.92)
-      .fromTo(begin, { y: 36, scale: 0.96 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.65, ease: 'back.out(1.7)' }, 3.02);
+      }, at + 0.1)
+      .fromTo(role, { y: 5 }, { autoAlpha: 1, y: 0, duration: 0.35 }, at + 0.87)
+      .fromTo(begin, { y: 36, scale: 0.96 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.65, ease: 'back.out(1.7)' }, at + 0.97);
   });
 
   return () => {

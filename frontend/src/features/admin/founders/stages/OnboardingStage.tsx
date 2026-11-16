@@ -30,6 +30,7 @@ import { useState } from 'react';
 import { AdminRequestError, call } from '../../api.js';
 import { MessageDialog } from '../dialogs/MessageDialog.js';
 import { relativeTime } from '../format.js';
+import { FounderPictureSuggestion } from './founderPicture.js';
 import {
   RecordGroup,
   StageFrame,
@@ -189,6 +190,8 @@ export function OnboardingStage({ detail, panel }: StageProps) {
           <RecordGroup title="Core campaign answers" rows={group2} />
           <RecordGroup title="Optional items and listing-fee effect" rows={group3} />
           <RecordGroup title="Persistent setup" rows={group4} />
+          {/* Offered first on the Founder's profile picture step, later in this onboarding (2026-11-16). */}
+          <FounderPictureSuggestion draftId={overview.vetting.draftId} founderName={header.preferredName} />
 
           <div className="actionbar">
             <div>

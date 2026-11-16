@@ -1,4 +1,7 @@
+import { useLayoutEffect, useRef } from 'react';
+import { founderFlowPath } from '@proovd/shared';
 import type { FeeState } from '../founder/api.js';
+import { feeSummaryIn } from '../../components/anim.js';
 import { useFlowNav } from './FlowPage.js';
 
 const rows = [
@@ -15,10 +18,13 @@ const money = (cents: string) => {
 };
 
 export function FeeSummary({ fee, busy, onCheckout }: { fee: FeeState; busy: boolean; onCheckout: () => void }) {
-  const { leaveToPage } = useFlowNav();
+  const { leave, leaveToPage, param } = useFlowNav();
   const allDone = fee.completedItems >= rows.length;
+  const root = useRef<HTMLElement>(null);
+  // The page's entrance, once per arrival.
+  useLayoutEffect(() => feeSummaryIn(root.current), []);
   return (
-    <section className="ff-fee-summary" data-all-done={allDone || undefined} aria-labelledby="fee-summary-title">
+    <section ref={root} className="ff-fee-summary" data-all-done={allDone || undefined} aria-labelledby="fee-summary-title">
       <h1 id="fee-summary-title">Last look.</h1>
       <div className="ff-fee-summary__columns">
         <div>
@@ -31,7 +37,7 @@ export function FeeSummary({ fee, busy, onCheckout }: { fee: FeeState; busy: boo
           <div className="ff-fee-summary__rows">
             {rows.map(([key, title, description]) => {
               const complete = fee.discountLines.some(line => line.item === key);
-              return <button key={key} className="ff-fee-summary__row" data-complete={complete || undefined} onClick={() => leaveToPage(key, -1)}>
+              return <button key={key} className="ff-fee-summary__row" data-complete={complete || undefined} onClick={() => leave(`${founderFlowPath(key, param)}?from=fee`, -1)}>
                 <span className="ff-fee-summary__plus" aria-label={complete ? 'Completed' : 'Add'}>{complete ? '✓' : '+'}</span>
                 <span><strong>{title}</strong><small>{description}</small></span>
                 <b>- {money(fee.itemDiscountCents)}</b>

@@ -163,6 +163,29 @@ export interface NewAffiliate {
 export const createAffiliate = (input: NewAffiliate): Promise<{ prospectId: string }> =>
   call('/api/admin/creators', { method: 'POST', body: JSON.stringify(input) });
 
+export interface DeletedAffiliate {
+  deleted: true;
+  legalName: string | null;
+  email: string | null;
+  associationCount: number;
+  deletedAccount: boolean;
+  deletedRows: number;
+}
+
+/**
+ * Permanently deletes one affiliate, with everything that hangs off them. The
+ * confirmation is their email, or their handle when no email is on file.
+ */
+export const deleteAffiliate = (
+  prospectId: string,
+  confirmation: string,
+  reason: string,
+): Promise<DeletedAffiliate> =>
+  call(`/api/admin/creators/${enc(prospectId)}`, {
+    method: 'DELETE',
+    body: JSON.stringify({ confirmation, reason }),
+  });
+
 export interface InvitationLink {
   url: string;
   expiresAt: string | null;
@@ -201,6 +224,13 @@ export const MATCH_STATE_LABELS: Record<MatchState, string> = {
   passed: 'Passed',
   ended: 'Ended by the affiliate',
 };
+
+/**
+ * Every affiliate's share of each sale they drive (2026-11-17): always 35%,
+ * the "Creators 35%" a Founder is shown on the payment split. Admin no longer
+ * types one; both forms that set an affiliate for a Founder send this.
+ */
+export const AFFILIATE_SHARE_PERCENT = 35;
 
 /** `35` → `35%`, `12.5` → `12.5%`. */
 export const percentLabel = (percent: number): string => `${Number(percent.toFixed(1))}%`;

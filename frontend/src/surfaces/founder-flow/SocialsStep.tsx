@@ -13,6 +13,7 @@ import {
   type WorkspaceState,
 } from '../founder/api.js';
 import { FlowPage, HelpDrawer, flowDirection, useFlowNav } from './FlowPage.js';
+import { bonusReturn } from './bonusReturn.js';
 import { useSetupWorkspace } from './useSetup.js';
 import { DiscountPill } from './DiscountPill.js';
 import './socials.css';
@@ -125,7 +126,7 @@ function SocialsScreen({ campaignId, state, refresh }: {
 }) {
   const { leave, leaveToPage } = useFlowNav();
   const [params] = useSearchParams();
-  const fromReview = params.get('from') === 'review';
+  const { fromReview, backPage } = bonusReturn(params);
   const root = useRef<HTMLDivElement>(null);
   const pairs = useRef<(HTMLDivElement | null)[]>([]);
   const input = useRef<HTMLInputElement>(null);
@@ -206,9 +207,9 @@ function SocialsScreen({ campaignId, state, refresh }: {
         </div>)}
       </div>
       {failure && <p className="ff-socials__error" role="alert">{failure}</p>}
-      <button type="button" className="ff-socials__next" data-stage-anim="cta" aria-label={fromReview ? 'Continue to Your details' : 'Continue to Your profile picture'} disabled={busy} onClick={() => leave(founderFlowPath(fromReview ? 'last-look' : 'profile-picture', campaignId), 1)}>Next</button>
+      <button type="button" className="ff-socials__next" data-stage-anim="cta" aria-label={fromReview ? 'Continue to Your details' : 'Continue to Your profile picture'} disabled={busy} onClick={() => leave(founderFlowPath(fromReview ? backPage : 'profile-picture', campaignId), 1)}>Next</button>
       <p className="sr-only" role="status" aria-live="polite">{said}</p>
     </div></div>
-    <button type="button" className="ff-socials__back" disabled={busy} aria-label={fromReview ? 'Back to Last look' : 'Back to Your story'} onClick={() => leaveToPage(fromReview ? 'last-look' : 'story', -1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Back</button>
+    <button type="button" className="ff-socials__back" disabled={busy} aria-label={fromReview ? 'Back to Last look' : 'Back to Your story'} onClick={() => leaveToPage(fromReview ? backPage : 'story', -1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Back</button>
   </div>;
 }

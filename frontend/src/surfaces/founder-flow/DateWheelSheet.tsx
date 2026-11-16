@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { Dialog } from 'radix-ui';
+import { morphFromField, morphToField } from '../../components/anim.js';
 import './date-wheel.css';
 
 /**
@@ -29,7 +31,40 @@ interface Option { value: string; label: string }
 const pad2 = (n: number) => String(n).padStart(2, '0');
 export const daysIn = (year: string, month: string) => new Date(Number(year) || 2000, Number(month) || 1, 0).getDate();
 
-export function DateWheelSheet({ open, onOpenChange, title, initial, firstYear, lastYear, problem, onSet }: {
+/** On a wide screen the card opens under the field that opened it (2026-11-17). */
+function canAnchor(origin: RefObject<HTMLElement | null> | undefined): boolean {
+  if (!origin?.current || typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(min-width: 601px)').matches;
+}
+/** …and, with motion on, grows out of it. */
+const motionOn = () => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/** Space kept between the card and the field, and between the card and the window's edges. */
+const ANCHOR_GAP = 10;
+const ANCHOR_EDGE = 16;
+
+/**
+ * The card under the field that opened it, like the field's own dropdown: its
+ * left edge on the field's and as wide as the field (360px at least), moved in
+ * to stay on screen. If it does not fit below and there is more room above, it
+ * opens above instead, the way any dropdown does near the bottom of a window.
+ */
+function placeUnder(card: HTMLElement, field: HTMLElement): void {
+  const f = field.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const width = Math.min(Math.max(360, f.width), vw - ANCHOR_EDGE * 2);
+  card.style.width = `${width}px`;
+  const height = card.offsetHeight;
+  const below = vh - f.bottom - ANCHOR_GAP - ANCHOR_EDGE;
+  const above = f.top - ANCHOR_GAP - ANCHOR_EDGE;
+  const top = height <= below || below >= above ? f.bottom + ANCHOR_GAP : f.top - ANCHOR_GAP - height;
+  const left = Math.min(Math.max(ANCHOR_EDGE, f.left), vw - ANCHOR_EDGE - width);
+  card.style.left = `${Math.round(left)}px`;
+  card.style.top = `${Math.round(Math.min(Math.max(ANCHOR_EDGE, top), vh - ANCHOR_EDGE - height))}px`;
+}
+
+export function DateWheelSheet({ open, onOpenChange, title, initial, firstYear, lastYear, problem, onSet, origin }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
@@ -40,8 +75,50 @@ export function DateWheelSheet({ open, onOpenChange, title, initial, firstYear, 
   /** Why the date on the wheels can't be set, if it can't (Set waits until it can). */
   problem: (date: WheelDate) => string | null;
   onSet: (date: WheelDate) => void;
+  /** The field that opens it: on a wide screen the card morphs out of it and back (GSAP). */
+  origin?: RefObject<HTMLElement | null>;
 }) {
   const [drag, setDrag] = useState(0);
+  // Decided as it opens and kept through its closing, so it leaves the way it came.
+  const [wasOpen, setWasOpen] = useState(open);
+  const [anchored, setAnchored] = useState(false);
+  const [morph, setMorph] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      const anchor = canAnchor(origin);
+      setAnchored(anchor);
+      setMorph(anchor && motionOn());
+    }
+  }
+  const anchoring = useRef(false);
+  anchoring.current = anchored;
+  const morphing = useRef(false);
+  morphing.current = morph;
+  const card = useRef<HTMLDivElement | null>(null);
+  const ghost = useRef<HTMLDivElement>(null);
+  // Radix mounts the card a render after `open` turns true (its portal waits
+  // for the page), so the morph starts from the card's own ref, before paint.
+  const cardRef = useCallback((node: HTMLDivElement | null) => {
+    const mounted = node && node !== card.current;
+    card.current = node;
+    if (!mounted) return;
+    // Placed first, so the morph grows toward where the card really is.
+    if (anchoring.current && origin?.current) placeUnder(node, origin.current);
+    if (morphing.current && !morphFromField(origin?.current ?? null, node, ghost.current)) setMorph(false);
+  }, [origin]);
+  // A window resized while it is open keeps it under its field.
+  useEffect(() => {
+    if (!open || !anchored) return;
+    const again = () => {
+      if (card.current && origin?.current) placeUnder(card.current, origin.current);
+    };
+    window.addEventListener('resize', again);
+    return () => window.removeEventListener('resize', again);
+  }, [open, anchored, origin]);
+  useLayoutEffect(() => {
+    if (!open && morph) morphToField(origin?.current ?? null, card.current, ghost.current);
+  }, [open, morph, origin]);
   const [settling, setSettling] = useState(false);
   const grab = useRef<{ y: number; id: number } | null>(null);
   useEffect(() => { if (open) { setDrag(0); setSettling(false); } }, [open]);
@@ -63,9 +140,14 @@ export function DateWheelSheet({ open, onOpenChange, title, initial, firstYear, 
   };
 
   return <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    {origin && typeof document !== 'undefined' ? createPortal(<div ref={ghost} className="date-wheel__ghost" aria-hidden="true" />, document.body) : null}
     <Dialog.Portal>
-      <Dialog.Overlay className="date-wheel__shade" />
-      <Dialog.Content className="date-wheel" aria-describedby={undefined} data-settling={settling || undefined}
+      <Dialog.Overlay className="date-wheel__shade" data-anchored={anchored || undefined} />
+      {/* Focus lands on the card itself, not the month wheel, so no focus ring
+          is drawn across the wheels as it opens; Tab moves into them. */}
+      <Dialog.Content ref={cardRef} tabIndex={-1} className="date-wheel" aria-describedby={undefined} data-settling={settling || undefined}
+        data-morph={morph || undefined} data-anchored={anchored || undefined}
+        onOpenAutoFocus={event => { event.preventDefault(); card.current?.focus({ preventScroll: true }); }}
         style={{ '--drag': `${drag}px` } as CSSProperties}>
         <div className="date-wheel__head" onPointerDown={onGrab} onPointerMove={onPull} onPointerUp={onLetGo} onPointerCancel={onLetGo}>
           <span className="date-wheel__grabber" aria-hidden="true" />

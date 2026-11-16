@@ -49,6 +49,7 @@ import {
 } from '../api.js';
 import { absoluteTime } from '../format.js';
 import { InvitationPreviewDialog } from './InvitationPreviewDialog.js';
+import { FounderPictureSuggestion } from './founderPicture.js';
 import {
   StageFrame,
   StateStrip,
@@ -501,6 +502,9 @@ export function InviteStage({ detail, panel, onSaved }: StageProps) {
         {/* The affiliates this Founder will meet, set before the invite goes out:
             "It's a match" counts them and names their types. */}
         <div className="record-groups">
+          {/* Saved for onboarding too, but outside the invitation's fields: it stays
+              open after the invitation is accepted (2026-11-16). */}
+          <FounderPictureSuggestion draftId={draftId} founderName={header.preferredName} />
           <CampaignMatchesSection
             campaignId={detail.campaigns.current?.campaignId ?? null}
             founderName={header.preferredName.trim().split(/\s+/)[0] || 'the Founder'}

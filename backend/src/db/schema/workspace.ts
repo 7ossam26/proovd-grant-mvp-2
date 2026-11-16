@@ -101,8 +101,12 @@ export const meetingProvider = pgEnum('meeting_provider', [
   'microsoft_teams',
 ]);
 
-/** What an uploaded object is for. Decides which §12 rule evaluates it. */
-export const assetPurpose = pgEnum('asset_purpose', ['visual', 'logo']);
+/**
+ * What an uploaded object is for. Decides which §12 rule evaluates it.
+ * `interview_audio` (2026-11-16, migration 0087) is the founder interview's
+ * recording, which Admin uploads for the page; it is never a product visual.
+ */
+export const assetPurpose = pgEnum('asset_purpose', ['visual', 'logo', 'interview_audio']);
 
 /**
  * Where an upload is in its life.

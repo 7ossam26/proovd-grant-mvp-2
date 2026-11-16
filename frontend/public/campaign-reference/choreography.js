@@ -349,14 +349,16 @@
     this.scrubbers = [];
     var aperture = this.page.querySelector('.story-aperture');
     if (aperture) {
-      var img = aperture.querySelector('img');
+      // The video frame (2026-11-16): its picture layer settles, never the play button over it.
+      var media = aperture.querySelector('.story-video-media');
       this.scrubbers.push({
         el: aperture,
         update: function (p) {
-          // Opens over the first half of its pass: the photo "deserves another view".
+          // Opens over the first half of its pass: the moment "deserves another view".
           var k = smooth(.04, .5, p), ki = 1 - k;
           aperture.style.clipPath = 'inset(' + (9 * ki).toFixed(2) + '% ' + (13 * ki).toFixed(2) + '% round ' + (16 + 12 * ki).toFixed(1) + 'px)';
-          if (img) img.style.scale = (1 + .14 * (1 - smooth(0, .62, p))).toFixed(4);
+          // A video someone is watching is left at its own size.
+          if (media) media.style.scale = aperture.dataset.playing === 'true' ? '' : (1 + .14 * (1 - smooth(0, .62, p))).toFixed(4);
         }
       });
     }
@@ -603,32 +605,62 @@
   /* ------------------------------------------------------------ feature idea prompt
      While the field is empty and unfocused, its placeholder finishes the
      sentence with real examples, typed and erased at a human pace. It stops
-     the moment the reader focuses the field, and never runs off screen. */
+     the moment the reader focuses the field, and never runs off screen.
+
+     The lines are Admin's for the campaign when it set some (page-design.js,
+     2026-11-16), else the page's own examples after its stem ("I wish Clipzy
+     could…"). The words every line shares stay put and the rest is typed, so
+     Admin's "I wish Acme could …" lines move exactly as the examples do; lines
+     with nothing in common are typed whole, resting on the stem between them.
+     Both are read again at each new line, so a change shows at the next one. */
+  // page-design.js keeps the examples; these stand in only if it did not load.
+  var EXAMPLES = (window.ProovdIdeas && window.ProovdIdeas.EXAMPLES) || ['post straight to TikTok', 'put my face-cam on top', 'make clips longer than 30 seconds', 'give captions more styles'];
+  // The words at the start of every line, leaving each at least one word to type; '' when they share none.
+  var sharedLead = function (lines) {
+    if (lines.length < 2) return '';
+    var words = lines.map(function (line) { return line.split(' '); });
+    var n = 0;
+    while (words.every(function (w) { return n < w.length - 1 && w[n] === words[0][n]; })) n++;
+    return n ? words[0].slice(0, n).join(' ') + ' ' : '';
+  };
   P.initIdeaPrompt = function () {
     var input = document.getElementById('build-together-idea');
     if (!input || reduceQuery.matches) return;
     var self = this;
-    var stem = input.getAttribute('placeholder') || 'I wish Clipzy could…';
-    var lead = stem.replace(/…$/, '').trimEnd() + ' ';
-    var examples = ['post straight to TikTok', 'put my face-cam on top', 'make clips longer than 30 seconds', 'give captions more styles'];
+    var plan = function () {
+      var stem = input.dataset.stem || input.getAttribute('placeholder') || 'I wish Clipzy could…';
+      var own = window.ProovdIdeas && window.ProovdIdeas.lines();
+      if (own && own.length) {
+        var lead = sharedLead(own);
+        return { key: JSON.stringify(own), rest: lead ? lead.trimEnd() + '…' : stem, lead: lead, words: own.map(function (line) { return line.slice(lead.length); }) };
+      }
+      return { key: stem, rest: stem, lead: stem.replace(/…$/, '').trimEnd() + ' ', words: EXAMPLES };
+    };
+    var now = plan();
     var visible = false, idx = 0, len = 0, phase = 'hold', timer = 0;
     var idle = function () { return visible && !input.value && document.activeElement !== input && !document.hidden; };
     var step = function () {
       timer = 0;
-      if (!idle()) { input.setAttribute('placeholder', stem); len = 0; phase = 'hold'; return; }
-      var word = examples[idx], wait;
-      if (phase === 'type') {
+      if (!idle()) { now = plan(); input.setAttribute('placeholder', now.rest); len = 0; phase = 'hold'; return; }
+      var word, wait;
+      if (phase === 'hold') {
+        var next = plan();
+        if (next.key !== now.key) idx = 0;
+        now = next;
+        idx = idx % now.words.length;
+        phase = 'type'; wait = 60;
+      } else if (phase === 'type') {
+        word = now.words[idx];
         len++;
-        input.setAttribute('placeholder', lead + word.slice(0, len));
+        input.setAttribute('placeholder', now.lead + word.slice(0, len));
         wait = len >= word.length ? (phase = 'show', 2200) : 38 + Math.random() * 46;
       } else if (phase === 'show') {
         phase = 'erase'; wait = 24;
-      } else if (phase === 'erase') {
-        len--;
-        input.setAttribute('placeholder', len > 0 ? lead + word.slice(0, len) : stem);
-        wait = len > 0 ? 22 : (phase = 'hold', idx = (idx + 1) % examples.length, 900);
       } else {
-        phase = 'type'; wait = 60;
+        word = now.words[idx];
+        len--;
+        input.setAttribute('placeholder', len > 0 ? now.lead + word.slice(0, len) : now.rest);
+        wait = len > 0 ? 22 : (phase = 'hold', idx = (idx + 1) % now.words.length, 900);
       }
       timer = self.later(step, wait);
     };
@@ -636,7 +668,7 @@
     var io = new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; kick(); });
     io.observe(input);
     this.ideaIO = io;
-    this.on(input, 'focus', function () { input.setAttribute('placeholder', stem); });
+    this.on(input, 'focus', function () { now = plan(); input.setAttribute('placeholder', now.rest); });
     this.on(input, 'blur', kick);
     this.on(input, 'input', kick);
   };

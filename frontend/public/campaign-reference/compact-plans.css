@@ -93,3 +93,7 @@
  #rewards.compact-plans .plans-grid[data-count="1"]{grid-template-columns:minmax(0,420px);justify-content:center}
  #rewards.compact-plans .plans-grid[data-count="2"]{grid-template-columns:repeat(2,minmax(0,420px));justify-content:center}
 }
+/* A perk's description, after " — " in its line (2026-11-16): smaller, under the perk's name. The dash stays in
+   the text for screen readers and copying, out of sight. */
+#campaign-page #rewards .plan-benefit-detail { display:block; margin-top:calc(2 * var(--plan-unit,1px)); color:var(--plan-body,var(--brand-body,#555)); font-size:.86em; line-height:1.45; }
+#campaign-page #rewards .plan-benefit-sep { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }

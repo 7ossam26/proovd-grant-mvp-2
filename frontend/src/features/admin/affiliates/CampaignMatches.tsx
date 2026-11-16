@@ -13,24 +13,26 @@
  * they said and lets Admin change who is set.
  *
  * ── Edited where it stands ─────────────────────────────────────────────────
- * No dialog and no reason box: pick, type a percentage, set. A percentage is
- * changed in its own cell, and can be until somebody has accepted it — after
- * that the server refuses, and says to remove and set again so both are asked
- * afresh. The record of each change is the offer history the server keeps.
+ * No dialog and no reason box: tick one or several, set. The share is always
+ * 35% (2026-11-17, `AFFILIATE_SHARE_PERCENT`), so there is nothing to type;
+ * one set before that rule at another share can be put to 35% from its row,
+ * until somebody has accepted it — after that the server refuses, and says to
+ * remove and set again so both are asked afresh. The record of each change is
+ * the offer history the server keeps.
  */
 
-import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { AdminRequestError } from '../api.js';
 import { AddAffiliateDialog } from './AddAffiliateDialog.js';
 import { AffiliateFace, MatchPosts } from './AffiliateParts.js';
 import {
+  AFFILIATE_SHARE_PERCENT,
   MATCH_STATE_LABELS,
   channelLabel,
   decisionLabel,
   fetchCampaignMatches,
   issueInvitationLink,
-  percentFrom,
   percentLabel,
   removeCampaignMatch,
   setCampaignMatch,
@@ -103,100 +105,26 @@ export function useInvitationLinks() {
   return { links, make };
 }
 
-/* ── The percentage, edited in its own cell ───────────────────────────────── */
+/* ── The share ──────────────────────────────────────────────────────────── */
 
-export function PercentCell({
-  who,
-  percent,
-  editing,
-  onEditing,
-  onSave,
-}: {
-  /** Whose share this is, for the control's name: `Maya Lin`. */
-  who: string;
-  percent: number;
-  editing: boolean;
-  onEditing: (editing: boolean) => void;
-  /** Resolves to null once saved, or to what went wrong. */
-  onSave: (percent: number) => Promise<string | null>;
-}) {
-  const [draft, setDraft] = useState(String(percent));
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const cancelled = useRef(false);
-  const field = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!editing) return;
-    cancelled.current = false;
-    setDraft(String(percent));
-    setProblem(null);
-    field.current?.focus();
-    field.current?.select();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editing]);
-
-  async function commit() {
-    if (saving || cancelled.current) return;
-    const typed = percentFrom(draft);
-    if (typed === null) {
-      setProblem('Enter a percentage between 0.1 and 50.');
-      return;
-    }
-    if (typed === percent) {
-      onEditing(false);
-      return;
-    }
-    setSaving(true);
-    const result = await onSave(typed);
-    setSaving(false);
-    if (result) {
-      setProblem(result);
-      return;
-    }
-    onEditing(false);
-  }
-
-  if (!editing) {
-    return (
-      <button
-        type="button"
-        className="inline-value"
-        aria-label={`Edit ${who}’s share: ${percentLabel(percent)}`}
-        onClick={() => onEditing(true)}
-      >
-        {percentLabel(percent)}
-      </button>
-    );
-  }
-
+/** The fixed share, said where the form used to ask for one. */
+export function FixedShare() {
   return (
-    <span className="inline-edit">
-      <input
-        ref={field}
-        className="inline-input"
-        inputMode="decimal"
-        aria-label={`${who}’s share of each sale, in percent`}
-        value={draft}
-        readOnly={saving}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={() => void commit()}
-        onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            cancelled.current = true;
-            onEditing(false);
-          } else if (event.key === 'Enter') {
-            event.preventDefault();
-            void commit();
-          }
-        }}
-      />
-      <small className={problem ? 'inline-edit__problem' : 'inline-edit__hint'} role={problem ? 'alert' : undefined}>
-        {saving ? 'Saving…' : (problem ?? 'Enter or click away to save · Esc to cancel')}
-      </small>
-    </span>
+    <div className="matching-share">
+      <span>Their share of each sale</span>
+      <strong>{percentLabel(AFFILIATE_SHARE_PERCENT)}</strong>
+      <small>Always {percentLabel(AFFILIATE_SHARE_PERCENT)}, for every affiliate.</small>
+    </div>
   );
+}
+
+/** Who an affiliate on the list is, for the chooser and for what is said after. */
+const poolName = (row: { name: string | null; handle: string | null }) => row.name ?? row.handle ?? 'Unnamed affiliate';
+
+/** `Maya`, `Maya and Omar`, `Maya, Omar and Lina`. */
+function joinNames(names: string[]): string {
+  if (names.length < 2) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
 /* ── The block ────────────────────────────────────────────────────────────── */
@@ -211,12 +139,12 @@ export function CampaignMatchesSection({ campaignId, founderName: givenName, onC
     report.current?.(next);
   }, []);
   const [loadProblem, setLoadProblem] = useState<string | null>(null);
-  const [chosen, setChosen] = useState('');
-  const [percent, setPercent] = useState('');
+  /** The affiliates ticked in the chooser (several at once, 2026-11-17). */
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
+  const [find, setFind] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const { links, make } = useInvitationLinks();
@@ -255,26 +183,54 @@ export function CampaignMatchesSection({ campaignId, founderName: givenName, onC
     }
   }
 
+  /**
+   * Every ticked affiliate is set at 35%, one after another in the list's
+   * order. One the server refuses stays ticked, with its reason said, and the
+   * rest go ahead.
+   */
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!campaignId || busy) return;
-    const value = percentFrom(percent);
-    if (!chosen || value === null) {
-      setProblem('Choose an affiliate and enter a percentage between 0.1 and 50.');
+    const picked = (view?.pool ?? []).filter((row) => chosen.has(row.prospectId));
+    if (picked.length === 0) {
+      setProblem('Tick at least one affiliate to set.');
       return;
     }
-    const who = view?.pool.find((row) => row.prospectId === chosen);
-    const failed = await write(
-      () => setCampaignMatch(campaignId, chosen, value),
-      `${who?.name ?? who?.handle ?? 'The affiliate'} is set for ${founderName} at ${percentLabel(value)}.`,
-    );
-    if (failed) {
-      setProblem(failed);
-      return;
+    setBusy(true);
+    setProblem(null);
+    setSaid(null);
+    const set: string[] = [];
+    const refused: string[] = [];
+    const left = new Set<string>();
+    for (const row of picked) {
+      try {
+        setView(await setCampaignMatch(campaignId, row.prospectId, AFFILIATE_SHARE_PERCENT));
+        set.push(poolName(row));
+      } catch (caught: unknown) {
+        refused.push(`${poolName(row)} was not set: ${refusal(caught)}`);
+        left.add(row.prospectId);
+      }
     }
-    setChosen('');
-    setPercent('');
+    setBusy(false);
+    setChosen(left);
+    if (set.length > 0) {
+      onChanged?.();
+      setSaid(
+        set.length === 1
+          ? `${set[0]} is set for ${founderName} at ${percentLabel(AFFILIATE_SHARE_PERCENT)}.`
+          : `${joinNames(set)} are set for ${founderName} at ${percentLabel(AFFILIATE_SHARE_PERCENT)}.`,
+      );
+    }
+    if (refused.length > 0) setProblem(refused.join(' '));
   }
+
+  const toggle = (prospectId: string) =>
+    setChosen((current) => {
+      const next = new Set(current);
+      if (next.has(prospectId)) next.delete(prospectId);
+      else next.add(prospectId);
+      return next;
+    });
 
   const matches = view?.matches ?? [];
   const pool = view?.pool ?? [];
@@ -284,9 +240,14 @@ export function CampaignMatchesSection({ campaignId, founderName: givenName, onC
       ? 'Reading the list…'
       : loadProblem
         ? 'The list could not be read'
-        : pool.length === 0
-          ? 'Everyone on the list is already set'
-          : 'Choose an affiliate';
+        : 'Everyone on the list is already set';
+  // The find box narrows the list once it is long enough to need it.
+  const needle = find.trim().toLowerCase();
+  const shown = needle
+    ? pool.filter((row) => [row.name, row.handle, row.audience].some((part) => part?.toLowerCase().includes(needle)))
+    : pool;
+  const allShownChosen = shown.length > 0 && shown.every((row) => chosen.has(row.prospectId));
+  const count = [...chosen].filter((id) => pool.some((row) => row.prospectId === id)).length;
 
   return (
     <>
@@ -304,49 +265,72 @@ export function CampaignMatchesSection({ campaignId, founderName: givenName, onC
             </button>
           </span>
         </div>
-        <label>
-          <span>Affiliate</span>
-          <select
-            value={chosen}
-            onChange={(event) => setChosen(event.target.value)}
-            disabled={!campaignId || pool.length === 0}
-          >
-            <option value="">{placeholder}</option>
-            {pool.map((row) => (
-              <option key={row.prospectId} value={row.prospectId}>
-                {[row.name, row.handle, row.audience].filter(Boolean).join(' · ') || 'Unnamed affiliate'}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Their share of each sale</span>
-          <div className="percentage-input">
+        <fieldset className="matching-pick" disabled={!campaignId || busy}>
+          <legend>Affiliates</legend>
+          {pool.length > 6 ? (
             <input
-              type="number"
-              min="0.1"
-              max="50"
-              step="0.1"
-              placeholder="30"
-              value={percent}
-              onChange={(event) => setPercent(event.target.value)}
+              type="search"
+              className="matching-pick__find"
+              aria-label="Find an affiliate"
+              placeholder="Find by name, handle or audience"
+              value={find}
+              onChange={(event) => setFind(event.target.value)}
             />
-            {/* Said by the label; the sign is for the eye. */}
-            <b aria-hidden="true">%</b>
-          </div>
-        </label>
-        <button className="primary" type="submit" disabled={busy || !campaignId}>
-          Set for {founderName}
+          ) : null}
+          {pool.length === 0 ? (
+            <p className="matching-pick__empty">{placeholder}</p>
+          ) : (
+            <div className="matching-pick__list" role="group" aria-label={`Affiliates to set for ${founderName}`}>
+              {shown.map((row) => (
+                <label key={row.prospectId} className="matching-pick__row">
+                  <input type="checkbox" checked={chosen.has(row.prospectId)} onChange={() => toggle(row.prospectId)} />
+                  <span className="matching-pick__name">{poolName(row)}</span>
+                  <span className="matching-pick__meta">
+                    {[row.handle, channelLabel(row.platform), row.audience].filter(Boolean).join(' · ') || 'Nothing else recorded'}
+                  </span>
+                </label>
+              ))}
+              {shown.length === 0 ? <p className="matching-pick__empty">Nobody on the list matches “{find.trim()}”.</p> : null}
+            </div>
+          )}
+          {pool.length > 0 ? (
+            <div className="matching-pick__tools">
+              <span>{count === 0 ? 'None ticked' : `${count} ticked`}</span>
+              {shown.length > 1 ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setChosen((current) => {
+                      const next = new Set(current);
+                      for (const row of shown) {
+                        if (allShownChosen) next.delete(row.prospectId);
+                        else next.add(row.prospectId);
+                      }
+                      return next;
+                    })
+                  }
+                >
+                  {allShownChosen ? 'Untick these' : needle ? 'Tick all shown' : 'Tick all'}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </fieldset>
+        <FixedShare />
+        <button className="primary" type="submit" disabled={busy || !campaignId || count === 0}>
+          {count > 1 ? `Set ${count} for ${founderName}` : `Set for ${founderName}`}
         </button>
       </form>
 
+      {/* Both can be true after setting several: some set, one refused. */}
+      {said ? (
+        <p className="match-line" role="status">
+          {said}
+        </p>
+      ) : null}
       {problem ?? loadProblem ? (
         <p className="match-line match-line--problem" role="alert">
           {problem ?? loadProblem}
-        </p>
-      ) : said ? (
-        <p className="match-line" role="status">
-          {said}
         </p>
       ) : null}
 
@@ -388,20 +372,7 @@ export function CampaignMatchesSection({ campaignId, founderName: givenName, onC
                 </div>
                 <div>
                   <dt>Share of each sale</dt>
-                  <dd>
-                    <PercentCell
-                      who={name}
-                      percent={match.percent}
-                      editing={editing === match.associationId}
-                      onEditing={(next) => setEditing(next ? match.associationId : null)}
-                      onSave={(value) =>
-                        write(
-                          () => setCampaignMatch(campaignId as string, match.prospectId, value),
-                          `${name}’s share is now ${percentLabel(value)}.`,
-                        )
-                      }
-                    />
-                  </dd>
+                  <dd>{percentLabel(match.percent)}</dd>
                 </div>
                 <div>
                   <dt>{name.split(/\s+/)[0]}’s answer</dt>
@@ -421,9 +392,24 @@ export function CampaignMatchesSection({ campaignId, founderName: givenName, onC
               </dl>
               <MatchPosts posts={match.posts} who={name.split(/\s+/)[0] ?? name} state={match.state} />
               <div className="inline-actions">
-                <button type="button" onClick={() => setEditing(match.associationId)}>
-                  Edit percentage
-                </button>
+                {match.percent === AFFILIATE_SHARE_PERCENT ? null : (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-label={`Make ${name}’s share ${percentLabel(AFFILIATE_SHARE_PERCENT)}`}
+                    onClick={() =>
+                      void (async () => {
+                        const failed = await write(
+                          () => setCampaignMatch(campaignId as string, match.prospectId, AFFILIATE_SHARE_PERCENT),
+                          `${name}’s share is now ${percentLabel(AFFILIATE_SHARE_PERCENT)}.`,
+                        );
+                        if (failed) setProblem(failed);
+                      })()
+                    }
+                  >
+                    Make it {percentLabel(AFFILIATE_SHARE_PERCENT)}
+                  </button>
+                )}
                 {match.hasAccount ? null : (
                   <button
                     type="button"
@@ -483,13 +469,13 @@ export function CampaignMatchesSection({ campaignId, founderName: givenName, onC
           onClose={() => setAdding(false)}
           onCreated={(prospectId, name) => {
             setAdding(false);
-            setSaid(`${name} is on the list. Set their share to add them for ${founderName}.`);
+            setSaid(`${name} is on the list and ticked. Set them for ${founderName} when you are ready.`);
             setProblem(null);
             if (campaignId) {
               fetchCampaignMatches(campaignId)
                 .then((next) => {
                   setView(next);
-                  setChosen(prospectId);
+                  setChosen((current) => new Set(current).add(prospectId));
                 })
                 .catch(() => undefined);
             }

@@ -22,7 +22,7 @@
 .ff-position__say svg { display:block; width:3.2cqw; height:4.6cqw; }
 .ff-position__say:disabled { cursor:default; }
 .ff-position__row { margin-top:4.16cqw; }
-.ff-position__next { display:block; width:100%; min-height:56px; height:11.15cqw; border:0; border-radius:2.2cqw; background:#41ed98; color:#fafafa; font:900 4.8cqw/1.2 'Satoshi',sans-serif; box-shadow:inset 0 4px 16px rgb(255 255 255 / 75%); cursor:pointer; }
+.ff-position__next { display:block; width:100%; min-height:56px; height:11.15cqw; border:0; border-radius:2.2cqw; background:#41ed98; color:#fafafa; font:900 4.8cqw/1.2 'Satoshi',sans-serif; box-shadow:none; cursor:pointer; }
 .ff-position__next:disabled { background:#a2afa8; opacity:1; cursor:default; }
 .ff-position button:focus-visible { outline:2px solid #013f17; outline-offset:4px; }
 .ff-position__back { position:absolute; left:max(24px,4.2vw); bottom:calc(clamp(40px,6svh,76px) + env(safe-area-inset-bottom,0px)); display:inline-flex; align-items:center; gap:12px; min-height:48px; padding:8px 4px; border:0; background:transparent; color:#013f17; font:500 26px/1.4 'Satoshi',sans-serif; cursor:pointer; }
@@ -35,9 +35,12 @@
 .ff-position__status[data-state='failed'],.ff-position__status[data-state='working'] { position:static; width:auto; height:auto; overflow:visible; clip-path:none; white-space:normal; }
 .ff-position__alert { color:#013f17; }
 .ff-position__alert a { color:inherit; text-decoration:underline; }
-.ff-position__panel { height:55.0855cqw; transition:height .38s cubic-bezier(.22,1,.36,1),border-radius .38s ease,border-color .25s ease; }
-.ff-position__panel[data-rec='on'] { height:72.2cqw; aspect-ratio:auto; border:2px solid #41ed98; border-radius:1.1cqw; background:#fafafa; }
-.ff-position[data-recording] .ff-position__required { visibility:hidden; }
+/* The shape change into and out of recording is GSAP's (anim.ts boxShapes):
+   height, border colour and corners on one tween with Next. This transition
+   is for what is left: a focus ring's colour, a phone keyboard's resize. */
+.ff-position__panel { height:55.0855cqw; transition:height .38s cubic-bezier(.22,1,.36,1),border-color .25s ease; }
+.ff-position__panel:is([data-rec='on'],[data-rec='arming']) { height:72.2cqw; aspect-ratio:auto; border:2px solid #41ed98; border-radius:1.1cqw; background:#fafafa; }
+.ff-position[data-recording] .ff-position__required { opacity:0; }
 .ff-position__panel[data-rec='on'] .ff-position__field { color:transparent; caret-color:transparent; pointer-events:none; }
 .ff-position__panel[data-rec='on'] .ff-position__field::placeholder { color:transparent; }
 .ff-position__transcript { position:absolute; inset:0 0 28cqw; overflow-y:auto; padding:6.8cqw 12cqw 2cqw 6.1cqw; color:#013f17; font:400 3.5cqw/1.4 'Satoshi',sans-serif; white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -69,7 +72,7 @@
  .ff-position__head { font-size:32px; line-height:1.2; text-align:left; padding-right:16px; }
  .ff-position__required { top:0; }
  .ff-position__panel { margin-top:32px; aspect-ratio:auto; height:clamp(320px,45svh,440px); border-radius:20px; }
- .ff-position__panel[data-rec='on'] { height:clamp(440px,62svh,620px); border-radius:10px; }
+ .ff-position__panel:is([data-rec='on'],[data-rec='arming']) { height:clamp(440px,62svh,620px); border-radius:10px; }
  .ff-position__transcript { inset:0 0 210px; padding:24px 20px; font-size:20px; }
  .ff-position__overlay { bottom:150px; height:60px; }
  .ff-position__wave { height:36px; padding:8px; gap:2px; }

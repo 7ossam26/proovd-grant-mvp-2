@@ -7,10 +7,10 @@
 
 .ff-pp {
   --pp-ink:#013f17; --pp-mint:#41ed98; --pp-card:#011408;
-  --pp-big:min(280px, 30svh); --pp-thumb:88px; --pp-gap:22px;
+  --pp-big:min(248px, 27svh); --pp-thumb:88px; --pp-gap:22px;
   position:relative; box-sizing:border-box; min-height:100svh;
   display:flex; flex-direction:column;
-  padding:max(112px, 12.6svh) 24px max(100px, 11.7svh);
+  padding:max(96px, 12svh) 24px max(84px, 10.5svh);
   background:#fafafa; color:var(--pp-ink); font-family:'Satoshi',sans-serif;
 }
 .ff-pp *, .ff-pp *::before { box-sizing:border-box; }
@@ -22,10 +22,11 @@
 .ff-pp__top img { width:clamp(100px,6.94vw,142px); height:auto; }
 .ff-pp__help { min-height:44px; padding:0; border:0; background:none; color:var(--pp-mint); font-size:clamp(16px,.98vw,20px); font-weight:900; text-decoration:underline; text-underline-offset:4px; }
 
-.ff-pp__col { width:min(720px, 100%); margin:auto; display:flex; flex-direction:column; align-items:stretch; }
-.ff-pp h1 { margin:0 0 24px; font-size:clamp(32px, 3.4vw, 52px); line-height:1.15; font-weight:500; letter-spacing:-.01em; text-align:center; }
+.ff-pp__col { width:min(780px, 100%); margin:auto; display:flex; flex-direction:column; align-items:stretch; }
+/* The title sits inside the dark card, in Proovd's white (2026-11-16). */
+.ff-pp h1 { margin:0 0 26px; padding:0 28px; color:#fafafa; font-size:clamp(30px, 3vw, 46px); line-height:1.15; font-weight:500; letter-spacing:-.01em; text-align:center; }
 
-.ff-pp__card { position:relative; overflow:hidden; padding:32px 0 28px; border-radius:44px; background:var(--pp-card); }
+.ff-pp__card { position:relative; overflow:hidden; padding:40px 0 40px; border-radius:44px; background:var(--pp-card); }
 
 /* The picked picture, large, with an arrow either side of it. */
 .ff-pp__stage { display:flex; align-items:center; justify-content:center; gap:clamp(20px, 4vw, 48px); padding:0 28px; touch-action:pan-y; user-select:none; }
@@ -37,12 +38,12 @@
 .ff-pp__upload-big {
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px;
   width:100%; height:100%; border:0; border-radius:50%;
-  background:rgb(65 237 152 / 16%); color:#e9ffe1; font-size:19px; font-weight:700; letter-spacing:-.01em; gap:10px;
+  background:rgb(65 237 152 / 16%); color:#e9ffe1; font-size:16px; font-weight:700; letter-spacing:-.01em; gap:10px;
   transition:background-color .16s ease, transform .2s cubic-bezier(.22,1,.36,1);
 }
 /* Just the plus, in Proovd's mint: no white disc behind it. */
 .ff-pp__upload-badge { display:grid; place-items:center; color:var(--pp-mint); }
-.ff-pp__upload-badge svg { width:52px; height:52px; }
+.ff-pp__upload-badge svg { width:44px; height:44px; }
 .ff-pp__upload-big:hover { background:rgb(65 237 152 / 24%); }
 .ff-pp__upload-big:active { transform:scale(.98); }
 .ff-pp__replace {
@@ -65,7 +66,7 @@
 /* The row of choices: the upload first, then the twelve avatars. It scrolls
    sideways, fading out at its edges; the picked one wears a mint ring. */
 .ff-pp__strip {
-  display:flex; gap:var(--pp-gap); margin-top:30px; padding:8px 32px;
+  display:flex; gap:var(--pp-gap); margin-top:24px; padding:8px 32px;
   overflow-x:auto; scrollbar-width:none; scroll-snap-type:x proximity; scroll-padding:0 32px;
   -webkit-mask-image:linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
   mask-image:linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
@@ -84,13 +85,13 @@
 .ff-pp__thumb--upload svg { width:34px; height:34px; }
 
 .ff-pp__confirm {
-  height:72px; margin-top:28px; border:0; border-radius:18px;
+  height:72px; margin-top:22px; border:0; border-radius:18px;
   background:var(--pp-mint); color:#fafafa; font-size:30px; font-weight:900;
-  box-shadow:inset 0 4px 10px rgb(209 255 191 / .85);
+  box-shadow:none;
   transition:background-color .16s ease;
 }
 .ff-pp__confirm:hover:not(:disabled) { background:#34e58f; }
-.ff-pp__confirm:disabled { background:#a2afa8; box-shadow:inset 0 4px 10px #ffffff59; }
+.ff-pp__confirm:disabled { background:#a2afa8; box-shadow:none; }
 .ff-pp__error { min-height:22px; margin:6px 0 0; color:#9b3030; font-size:15px; text-align:center; }
 
 @keyframes pp-in-next { from { opacity:0; transform:translateX(28px) scale(.94); } }
@@ -101,17 +102,17 @@
    it); the row of choices scrolls under a thumb and snaps; Confirm is the
    full-width button at the bottom, and Back rests in its corner. */
 @media (max-width:600px) {
-  .ff-pp { --pp-big:min(58vw, 34svh, 240px); --pp-thumb:64px; --pp-gap:14px; padding:92px 16px calc(84px + env(safe-area-inset-bottom)); }
+  .ff-pp { --pp-big:min(52vw, 31svh, 216px); --pp-thumb:64px; --pp-gap:14px; padding:92px 16px calc(84px + env(safe-area-inset-bottom)); }
   .ff-pp__top { top:24px; left:24px; right:24px; }
   .ff-pp__top img { width:100px; }
   .ff-pp__help { font-size:15px; }
-  .ff-pp h1 { margin-bottom:22px; font-size:30px; text-wrap:balance; }
-  .ff-pp__card { padding:28px 0 22px; border-radius:32px; }
+  .ff-pp h1 { margin-bottom:24px; padding:0 18px; font-size:28px; text-wrap:balance; }
+  .ff-pp__card { padding:32px 0 32px; border-radius:32px; }
   .ff-pp__stage { gap:12px; padding:0 12px; }
   .ff-pp__arrow { width:44px; height:44px; }
   .ff-pp__arrow svg { width:20px; height:20px; }
-  .ff-pp__upload-big { font-size:16px; gap:12px; }
-  .ff-pp__upload-badge svg { width:42px; height:42px; }
+  .ff-pp__upload-big { font-size:14px; gap:10px; }
+  .ff-pp__upload-badge svg { width:36px; height:36px; }
   .ff-pp__strip { margin-top:28px; padding:8px 22px; scroll-snap-type:x mandatory; scroll-padding:0 22px;
     -webkit-mask-image:linear-gradient(to right, transparent, #000 20px, #000 calc(100% - 20px), transparent);
     mask-image:linear-gradient(to right, transparent, #000 20px, #000 calc(100% - 20px), transparent); }
@@ -123,4 +124,23 @@
 @media (prefers-reduced-motion:reduce) {
   .ff-pp__preview { animation:none; }
   .ff-pp__thumb, .ff-pp__arrow, .ff-pp__upload-big { transition:none; }
+}
+
+/* More room to breathe (2026-11-17). The card is wider, the arrows sit
+   further from the picture, and the space around the title, the picture and
+   the row grows with the window's height: at 800px tall it is what it was, so
+   the page still fits without scrolling, and on a 1080–1240px screen it nearly
+   doubles. Phones keep their own spacing. */
+@media (min-width:601px) {
+  .ff-pp { --pp-big:min(248px, 25svh); --pp-gap:clamp(22px, 1.8vw, 32px); }
+  .ff-pp__col { width:min(900px, 100%); }
+  .ff-pp__card { padding:clamp(40px, 11svh - 48px, 88px) 0 clamp(40px, 10svh - 40px, 80px); }
+  .ff-pp h1 { margin-bottom:clamp(26px, 7svh - 30px, 64px); }
+  .ff-pp__stage { gap:clamp(28px, 5vw, 80px); }
+  .ff-pp__strip {
+    margin-top:clamp(24px, 7svh - 32px, 64px); padding:10px 44px; scroll-padding:0 44px;
+    -webkit-mask-image:linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent);
+    mask-image:linear-gradient(to right, transparent, #000 44px, #000 calc(100% - 44px), transparent);
+  }
+  .ff-pp__confirm { margin-top:clamp(22px, 3svh, 36px); }
 }

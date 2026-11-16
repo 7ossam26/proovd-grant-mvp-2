@@ -263,6 +263,13 @@ export const founderClaimProfiles = pgTable(
      * Cleared with everything else when the record is anonymised.
      */
     avatar: text('avatar'),
+    /**
+     * A picture Admin prepared for the Founder (migration 0088): offered on the
+     * profile picture step as the first choice after "Upload your own". A small
+     * square photo as a data URL, by the same rule as `avatar`'s own photos.
+     * Cleared with `avatar` when the record is anonymised.
+     */
+    avatarSuggestion: text('avatar_suggestion'),
     usernameSupplier: fieldSupplier('username_supplier'),
     usernamePrefilled: text('username_prefilled'),
     usernameEditedAt: timestamp('username_edited_at', { withTimezone: true }),

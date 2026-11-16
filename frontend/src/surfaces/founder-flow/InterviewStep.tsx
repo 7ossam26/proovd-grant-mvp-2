@@ -8,6 +8,7 @@ import { bookInterview, rescheduleInterview, FounderRequestError, type Workspace
 import { InterviewEmbed } from '../founder/InterviewBooking.js';
 import { stageRelayIn } from '../../components/anim.js';
 import { FlowPage, HelpDrawer, flowDirection, useFlowNav } from './FlowPage.js';
+import { bonusReturn } from './bonusReturn.js';
 import { usePhoneLayout } from './usePhoneLayout.js';
 import { useSetupWorkspace } from './useSetup.js';
 import { DiscountPill } from './DiscountPill.js';
@@ -92,7 +93,7 @@ function InterviewScreen({ campaignId, state, refresh }: {
 }) {
   const { leaveToPage } = useFlowNav();
   const [params] = useSearchParams();
-  const fromReview = params.get('from') === 'review';
+  const { fromReview, backPage } = bonusReturn(params);
   const interview = state.interview;
   const booking = interview.booking;
   const [now] = useState(() => new Date());
@@ -169,7 +170,7 @@ function InterviewScreen({ campaignId, state, refresh }: {
       if (live && (!day || hour === null)) { setFailure('Choose a date and time before continuing.'); return; }
       if (platform && day && hour !== null && !await save(platform, day, hour)) return;
     }
-    leaveToPage(fromReview ? 'last-look' : 'story', 1);
+    leaveToPage(fromReview ? backPage : 'story', 1);
   }
   const dateOptions = days.map((entry) => ({ value:entry.key, label:entry.label, accessibleLabel:dateLabel(entry.key) }));
   // Keep the saved row in place while scrolling away from it, including dates
@@ -225,7 +226,7 @@ function InterviewScreen({ campaignId, state, refresh }: {
       <button type="button" className="ff-interview__next" data-stage-anim="cta" aria-label={fromReview ? 'Next - back to Last look' : 'Next - your story'} disabled={busy} onClick={() => void next()}>Next</button>
       {interview.embed.available && interview.embed.eventTypeLink && interview.embed.reference && !live && !locked && <details className="ff-interview__embed"><summary>Book it on the calendar instead</summary><InterviewEmbed eventTypeLink={interview.embed.eventTypeLink} reference={interview.embed.reference} /></details>}
     </div>
-    <button type="button" className="ff-interview__back" disabled={busy} aria-label={fromReview ? 'Back to Last look' : 'Back to Your brand colours'} onClick={() => leaveToPage(fromReview ? 'last-look' : 'color', -1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Back</button>
+    <button type="button" className="ff-interview__back" disabled={busy} aria-label={fromReview ? 'Back to Last look' : 'Back to Your brand colours'} onClick={() => leaveToPage(fromReview ? backPage : 'color', -1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Back</button>
   </div>;
 }
 function PlatformIcon({ kind }: { kind: string }) {

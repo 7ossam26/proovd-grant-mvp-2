@@ -23,6 +23,25 @@
 
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const stamp = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+  /* A transcript's timed lines, or null when it has fewer than two (it is then plain text). Reads "0:18 Line",
+     "[01:02:05] Line", and SRT/WebVTT cues (a "00:00:18,000 --> …" line, then the cue's text). */
+  const seconds = t => t.split(':').map(Number).reduce((sum, n) => sum * 60 + n, 0);
+  function parseTranscript(text) {
+    const out = [];
+    let cue = null;
+    for (const raw of text.split('\n')) {
+      const line = raw.trim();
+      const range = line.match(/^((?:\d{1,2}:)?\d{1,2}:\d{2})(?:[.,]\d+)?\s*-->/);
+      if (range) { cue = { t: seconds(range[1]), text: '' }; out.push(cue); continue; }
+      const inline = line.match(/^\[?((?:\d{1,2}:)?\d{1,2}:\d{2})\]?\s*[-–—:]?\s+(.+)$/);
+      if (inline) { cue = null; out.push({ t: seconds(inline[1]), text: inline[2] }); continue; }
+      if (!line || /^(WEBVTT|\d+)$/.test(line)) { if (!line) cue = null; continue; }
+      if (cue) cue.text = (cue.text ? cue.text + ' ' : '') + line.replace(/<[^>]+>/g, '');
+    }
+    const lines = out.filter(l => l.text).sort((a, b) => a.t - b.t);
+    return lines.length >= 2 ? lines : null;
+  }
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
   class ClipzyFounderInterview {
@@ -121,12 +140,38 @@
 
       // Transcript: every line is a jump point; the spoken one is marked.
       this.transcript.querySelectorAll(':scope > p').forEach(p => { p.hidden = true; });
-      const note = document.createElement('p');
-      note.className = 'founder-lines-note';
-      note.textContent = 'Sample outline. The full transcript arrives with the recording.';
+      this.renderTranscript(null);
+    }
+
+    /* The transcript under the player: the sample outline, or the campaign's own (2026-11-16). A transcript whose
+       lines carry times ("0:18 …", "[01:02] …", or SRT/WebVTT cues) keeps the jump points and the live caption;
+       plain text is shown as its paragraphs. */
+    renderTranscript(text) {
+      this.transcript.querySelectorAll('.founder-own').forEach(el => el.remove());
+      const timed = text ? parseTranscript(text) : null;
+      this.lines = text ? (timed || []) : SAMPLE_TRANSCRIPT.map(([t, line]) => ({ t, text: line }));
+      this.current = -1;
+      const parts = [];
+      if (!text) {
+        const note = document.createElement('p');
+        note.className = 'founder-lines-note';
+        note.textContent = 'Sample outline. The full transcript arrives with the recording.';
+        parts.push(note);
+      }
+      if (text && !timed) {
+        const prose = document.createElement('div');
+        prose.className = 'founder-transcript-text';
+        text.split(/\n{2,}/).forEach(paragraph => {
+          const p = document.createElement('p');
+          p.textContent = paragraph.trim();
+          if (p.textContent) prose.appendChild(p);
+        });
+        parts.push(prose);
+      }
       const list = document.createElement('ol');
       list.className = 'founder-lines';
-      this.lineEls = this.lines.map((line, i) => {
+      list.hidden = !this.lines.length;
+      this.lineEls = this.lines.map(line => {
         const li = document.createElement('li');
         const b = document.createElement('button');
         b.type = 'button';
@@ -140,7 +185,25 @@
         list.appendChild(li);
         return b;
       });
-      this.transcript.append(note, list);
+      parts.push(list);
+      parts.forEach(el => el.classList.add('founder-own'));
+      this.transcript.append(...parts);
+    }
+
+    /* The campaign's own interview (content.interview, 2026-11-16): Admin's recording and transcript. Either may be
+       missing; with neither, the sample stays exactly as it was. Only a same-site address is played. */
+    setContent(interview) {
+      const audio = interview && interview.audio;
+      const src = audio && typeof audio.src === 'string' && /^\/(?!\/)/.test(audio.src) ? audio.src : '';
+      const text = interview && typeof interview.transcript === 'string' ? interview.transcript.trim() : '';
+      if ((this.audio.getAttribute('src') || '') !== src) {
+        if (this.on) this.pause();
+        this.t = 0;
+        if (src) this.audio.setAttribute('src', src); else this.audio.removeAttribute('src');
+        this.audio.load();
+      }
+      if (text !== (this.ownText || '')) { this.ownText = text; this.renderTranscript(text || null); }
+      this.refresh();
     }
 
     /* ---------------------------------------------------------- control */

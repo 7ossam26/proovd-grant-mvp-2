@@ -1823,7 +1823,7 @@ describe('the five §12 answers (10–14)', () => {
     renderAt(at('visuals'));
     await screen.findByRole('heading', { level: 1 });
     (document.querySelector('.ff-product__pill') as HTMLElement).animate = animate;
-    await user.upload(screen.getByLabelText('Choose a product file'), new File(['image'], 'product.png', { type: 'image/png' }));
+    await user.upload(screen.getByLabelText('Choose product files'), new File(['image'], 'product.png', { type: 'image/png' }));
     if (result === 'failed') {
       await screen.findByRole('alert');
       expect(verify).not.toHaveBeenCalled();
@@ -1920,7 +1920,7 @@ describe('the five §12 answers (10–14)', () => {
 
     expect(screen.getByText('Logo 1 added')).toBeInTheDocument();
     expect(screen.queryByText('founder-final-logo-v7.png')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Remove Logo 1 added' })).toHaveTextContent('x');
+    expect(screen.getByRole('button', { name: 'Remove Logo 1 added' }).querySelector('svg.ff-remove-x')).not.toBeNull();
   });
 
   it('keeps Socials to the reference input and Add controls only', async () => {

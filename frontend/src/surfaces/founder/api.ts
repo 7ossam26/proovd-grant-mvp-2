@@ -308,6 +308,12 @@ export interface FounderDetails {
   dateOfBirth: string | null;
   /** `preset:NN` (one of Proovd's avatars), the Founder's own photo as a data URL, or null. */
   avatar?: string | null;
+  /**
+   * A picture Admin uploaded for this Founder (2026-11-17), as a small data URL
+   * in the same form as `avatar`, or null. The profile picture step offers it
+   * first after the Founder's own upload; choosing it saves it as `avatar`.
+   */
+  avatarSuggestion?: string | null;
   affiliateMatches: number | null;
   affiliateType: string | null;
   affiliateTypes: string[] | null;

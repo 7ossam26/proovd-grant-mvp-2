@@ -38,6 +38,10 @@ let list: AffiliateListRow[] = [];
 let record: AffiliateRecord | null = null;
 /** What the next write is refused with, when a test wants one refused. */
 let refusal: { status: number; body: unknown } | null = null;
+/** One affiliate whose setting the server refuses, when a test wants only that one refused. */
+let refuseProspect: string | null = null;
+/** Per-affiliate answers for a permanent DELETE; anything unlisted succeeds. */
+let deleteAnswers: Record<string, { status: number; body: unknown }> = {};
 let stylesheet: HTMLLinkElement;
 
 const respond = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response;
@@ -48,6 +52,8 @@ beforeEach(() => {
   list = [];
   record = null;
   refusal = null;
+  refuseProspect = null;
+  deleteAnswers = {};
   // The panel waits for its stylesheet before drawing; mark it present.
   stylesheet = document.createElement('link');
   stylesheet.rel = 'stylesheet';
@@ -61,6 +67,9 @@ beforeEach(() => {
     requests.push({ url, method, body });
     const write = method !== 'GET';
     if (write && refusal) return respond(refusal.status, refusal.body);
+    if (write && refuseProspect && body?.['prospectId'] === refuseProspect) {
+      return respond(409, { error: 'paused', title: 'That could not be saved', whatHappened: 'Omar is paused.' });
+    }
 
     if (url === `/api/admin/campaigns/${CAMPAIGN}/matches`) {
       if (method === 'POST' && body) {
@@ -81,6 +90,13 @@ beforeEach(() => {
       return respond(201, { url: 'https://proovd.test/creator-invitation/raw-token-value', expiresAt: '2026-12-16T10:00:00.000Z', associationId: 'a-1' });
     }
     if (url === '/api/admin/affiliate-directory') return respond(200, { affiliates: list });
+    const gone = /^\/api\/admin\/creators\/([^/]+)$/.exec(url);
+    if (gone && method === 'DELETE') {
+      const answer = deleteAnswers[gone[1]!];
+      if (answer) return respond(answer.status, answer.body);
+      list = list.filter(row => row.prospectId !== gone[1]);
+      return respond(200, { deleted: true, email: body?.['confirmation'] ?? null, associationCount: 0, deletedAccount: false, deletedRows: 1, legalName: null });
+    }
     if (url === '/api/admin/creators' && method === 'POST') return respond(201, { prospectId: 'p-9' });
     if (/^\/api\/admin\/creators\/[^/]+\/photo$/.test(url) && method === 'PUT' && body) {
       if (record) record = { ...record, photo: (body['photo'] as string | null) ?? null };
@@ -149,51 +165,59 @@ describe('the affiliates set for a Founder', () => {
     expect(faces[1]?.textContent).toBe('O');
   });
 
-  it('sets an affiliate at a percentage in one step, with no reason asked', async () => {
+  // 2026-11-17: the share is always 35% and several are set at once.
+  it('sets every ticked affiliate at 35% in one step, with no percentage or reason asked', async () => {
     const user = userEvent.setup();
+    view = { matches: [match()], pool: [inPool(), inPool({ prospectId: 'p-3', name: 'Lina Farouk', handle: '@linacooks', platform: 'instagram', audience: '40K followers' })] };
     renderBlock();
     await screen.findByRole('heading', { level: 3, name: 'Maya Lin' });
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Affiliate' }), 'p-2');
-    await user.type(screen.getByRole('spinbutton', { name: 'Their share of each sale' }), '25');
-    await user.click(screen.getByRole('button', { name: 'Set for Mohab' }));
-    expect(await screen.findByRole('heading', { level: 3, name: 'Omar Said' })).toBeTruthy();
-    expect(writes()).toEqual([['POST', `/api/admin/campaigns/${CAMPAIGN}/matches`, { prospectId: 'p-2', percent: 25 }]]);
-    expect(screen.getByRole('status').textContent).toBe('Omar Said is set for Mohab at 25%.');
-    expect(screen.getByText('2 affiliates · 0 partnerships on')).toBeTruthy();
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+    expect(screen.getByText('Always 35%, for every affiliate.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Set for Mohab' })).toBeDisabled();
+
+    await user.click(screen.getByRole('checkbox', { name: /Omar Said/ }));
+    await user.click(screen.getByRole('checkbox', { name: /Lina Farouk/ }));
+    expect(screen.getByText('2 ticked')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Set 2 for Mohab' }));
+    expect(await screen.findByRole('heading', { level: 3, name: 'Lina Farouk' })).toBeTruthy();
+    expect(writes()).toEqual([
+      ['POST', `/api/admin/campaigns/${CAMPAIGN}/matches`, { prospectId: 'p-2', percent: 35 }],
+      ['POST', `/api/admin/campaigns/${CAMPAIGN}/matches`, { prospectId: 'p-3', percent: 35 }],
+    ]);
+    expect(screen.getByRole('status').textContent).toBe('Omar Said and Lina Farouk are set for Mohab at 35%.');
+    expect(screen.getByText('3 affiliates · 0 partnerships on')).toBeTruthy();
   });
 
-  it('asks for an affiliate and a percentage in range before sending anything', async () => {
+  it('keeps an affiliate the server refuses ticked, says why, and sets the rest', async () => {
     const user = userEvent.setup();
+    view = { matches: [match()], pool: [inPool(), inPool({ prospectId: 'p-3', name: 'Lina Farouk', handle: '@linacooks' })] };
+    refuseProspect = 'p-2';
     renderBlock();
     await screen.findByRole('heading', { level: 3, name: 'Maya Lin' });
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Affiliate' }), 'p-2');
-    await user.type(screen.getByRole('spinbutton', { name: 'Their share of each sale' }), '80');
-    await user.click(screen.getByRole('button', { name: 'Set for Mohab' }));
-    expect(screen.getByRole('alert').textContent).toBe('Choose an affiliate and enter a percentage between 0.1 and 50.');
-    expect(writes()).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Tick all' }));
+    await user.click(screen.getByRole('button', { name: 'Set 2 for Mohab' }));
+    expect(await screen.findByRole('heading', { level: 3, name: 'Lina Farouk' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Lina Farouk is set for Mohab at 35%.');
+    expect(screen.getByRole('alert').textContent).toBe('Omar Said was not set: That could not be saved — Omar is paused.');
+    expect(screen.getByRole('checkbox', { name: /Omar Said/ })).toBeChecked();
   });
 
-  it('edits a share in its own cell, and says the server’s refusal there', async () => {
+  it('puts a share set before the 35% rule to 35% from its row, and says a refusal there', async () => {
     const user = userEvent.setup();
     renderBlock();
-    await user.click(await screen.findByRole('button', { name: 'Edit Maya Lin’s share: 30%' }));
-    const field = screen.getByRole('textbox', { name: 'Maya Lin’s share of each sale, in percent' });
-    await user.clear(field);
-    await user.type(field, '12.5{Enter}');
-    expect(await screen.findByRole('button', { name: 'Edit Maya Lin’s share: 12.5%' })).toBeTruthy();
-    expect(writes()).toEqual([['POST', `/api/admin/campaigns/${CAMPAIGN}/matches`, { prospectId: 'p-1', percent: 12.5 }]]);
-
     // Once somebody has accepted the number, it cannot move underneath them.
     refusal = { status: 422, body: { error: 'already_accepted', title: 'That could not be saved', whatHappened: 'This percentage has already been accepted.', next: 'Remove the affiliate and set them again.' } };
-    await user.click(screen.getByRole('button', { name: 'Edit percentage' }));
-    const again = screen.getByRole('textbox', { name: 'Maya Lin’s share of each sale, in percent' });
-    await user.clear(again);
-    await user.type(again, '20{Enter}');
+    await user.click(await screen.findByRole('button', { name: 'Make Maya Lin’s share 35%' }));
     expect((await screen.findByRole('alert')).textContent).toBe('That could not be saved — This percentage has already been accepted. — Remove the affiliate and set them again.');
-    // What was typed is kept, and Escape puts the saved share back.
-    expect((again as HTMLInputElement).value).toBe('20');
-    await user.keyboard('{Escape}');
-    expect(screen.getByRole('button', { name: 'Edit Maya Lin’s share: 12.5%' })).toBeTruthy();
+
+    refusal = null;
+    await user.click(screen.getByRole('button', { name: 'Make Maya Lin’s share 35%' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Make Maya Lin’s share 35%' })).toBeNull());
+    expect(writes()).toEqual([
+      ['POST', `/api/admin/campaigns/${CAMPAIGN}/matches`, { prospectId: 'p-1', percent: 35 }],
+      ['POST', `/api/admin/campaigns/${CAMPAIGN}/matches`, { prospectId: 'p-1', percent: 35 }],
+    ]);
+    expect(screen.getByRole('status').textContent).toBe('Maya Lin’s share is now 35%.');
   });
 
   it('removes an affiliate only when asked twice', async () => {
@@ -223,7 +247,7 @@ describe('the affiliates set for a Founder', () => {
     expect(screen.getByRole('button', { name: 'Make a new invitation link' })).toBeTruthy();
   });
 
-  it('adds someone new to the list from the block, ready to be given a share', async () => {
+  it('adds someone new to the list from the block, ticked and ready to set', async () => {
     const user = userEvent.setup();
     renderBlock();
     await user.click(await screen.findByRole('button', { name: 'Add someone new to the list' }));
@@ -236,9 +260,9 @@ describe('the affiliates set for a Founder', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Add affiliate' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(writes()).toEqual([['POST', '/api/admin/creators', { legalName: 'Lina Farouk', publicHandle: '@linacooks', email: 'lina@example.com', platform: 'instagram' }]]);
-    // The new affiliate is chosen in the form, waiting only for their share.
-    await waitFor(() => expect((screen.getByRole('combobox', { name: 'Affiliate' }) as HTMLSelectElement).value).toBe('p-9'));
-    expect(screen.getByRole('status').textContent).toBe('Lina Farouk is on the list. Set their share to add them for Mohab.');
+    // The new affiliate is ticked in the form, waiting only for Set.
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /Lina Farouk/ })).toBeChecked());
+    expect(screen.getByRole('status').textContent).toBe('Lina Farouk is on the list and ticked. Set them for Mohab when you are ready.');
   });
 });
 
@@ -318,11 +342,12 @@ describe('the Affiliates tab', () => {
     // What is on file, with an absence said rather than left blank.
     expect(screen.getByText('No bio recorded')).toBeTruthy();
 
+    // The share is always 35%: there is nothing to type.
+    expect(screen.queryByRole('spinbutton')).toBeNull();
     await user.selectOptions(screen.getByRole('combobox', { name: 'Founder and campaign' }), CAMPAIGN);
-    await user.type(screen.getByRole('spinbutton', { name: 'Their share of each sale' }), '20');
     await user.click(screen.getByRole('button', { name: 'Set for this Founder' }));
-    await waitFor(() => expect(writes()).toEqual([['POST', `/api/admin/campaigns/${CAMPAIGN}/matches`, { prospectId: 'p-1', percent: 20 }]]));
-    expect((await screen.findByRole('status')).textContent).toBe('Maya is set for Ada at 20%.');
+    await waitFor(() => expect(writes()).toEqual([['POST', `/api/admin/campaigns/${CAMPAIGN}/matches`, { prospectId: 'p-1', percent: 35 }]]));
+    expect((await screen.findByRole('status')).textContent).toBe('Maya is set for Ada at 35%.');
   });
 
   it('puts a profile picture on the record, and takes it off again', async () => {
@@ -403,6 +428,87 @@ describe('the Affiliates tab', () => {
     renderPanel('/admin/creators/nobody');
     expect(await screen.findByRole('heading', { level: 1, name: 'Affiliate not found' })).toBeTruthy();
     expect(screen.getByText(/There is no affiliate at that address/)).toBeTruthy();
+  });
+
+  describe('bulk deletion', () => {
+    const three = () => [
+      row(),
+      row({ prospectId: 'p-2', name: 'Omar Said', handle: '@omarbuilds', email: 'omar@example.com' }),
+      // No email on file: the handle is what confirms them.
+      row({ prospectId: 'p-3', name: 'Lina Haddad', handle: '@linamakes', email: null }),
+    ];
+    const deletes = () => requests.filter(request => request.method === 'DELETE').map(request => [request.url, request.body]);
+
+    async function selectAndOpen(user: ReturnType<typeof userEvent.setup>, names: string[]) {
+      for (const name of names) await user.click(await screen.findByRole('checkbox', { name: `Select ${name}` }));
+      await user.click(screen.getByRole('button', { name: `Delete ${names.length} selected` }));
+      return screen.getByRole('dialog', { name: 'Permanently delete Affiliates' });
+    }
+
+    it('deletes each selected affiliate through its own recorded delete, with what confirms them', async () => {
+      const user = userEvent.setup();
+      list = three();
+      renderPanel();
+      const dialog = await selectAndOpen(user, ['Maya Lin', 'Lina Haddad']);
+      const listed = within(dialog).getByRole('list', { name: 'Affiliates to delete' });
+      expect(within(listed).getAllByRole('listitem').map(item => item.textContent)).toEqual(['Maya Linmaya@example.com', 'Lina Haddad@linamakes']);
+
+      const submit = within(dialog).getByRole('button', { name: 'Delete 2 Affiliates permanently' });
+      await user.type(within(dialog).getByLabelText('Type delete 2 affiliates to confirm'), 'delete 2 affiliates');
+      expect((submit as HTMLButtonElement).disabled).toBe(true);
+      await user.type(within(dialog).getByLabelText('Required deletion reason'), 'Test records');
+      await user.click(submit);
+
+      await screen.findByText('2 affiliates deleted permanently');
+      expect(deletes()).toEqual([
+        ['/api/admin/creators/p-1', { confirmation: 'maya@example.com', reason: 'Test records' }],
+        ['/api/admin/creators/p-3', { confirmation: '@linamakes', reason: 'Test records' }],
+      ]);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await waitFor(() => expect(screen.queryByRole('button', { name: /^Maya Lin/ })).toBeNull());
+      expect(screen.getByRole('button', { name: /^Omar Said/ })).toBeTruthy();
+      expect(screen.getByText('Select all shown')).toBeTruthy();
+    });
+
+    it('keeps a refused affiliate selected and carries on with the rest', async () => {
+      const user = userEvent.setup();
+      list = three();
+      deleteAnswers['p-1'] = {
+        status: 409,
+        body: { error: 'deletion_blocked', title: 'That affiliate was not deleted', whatHappened: 'A protected related record prevented permanent deletion. Nothing was deleted.' },
+      };
+      renderPanel();
+      const dialog = await selectAndOpen(user, ['Maya Lin', 'Omar Said']);
+      await user.type(within(dialog).getByLabelText('Type delete 2 affiliates to confirm'), 'Delete 2 Affiliates');
+      await user.type(within(dialog).getByLabelText('Required deletion reason'), 'Test records');
+      await user.click(within(dialog).getByRole('button', { name: 'Delete 2 Affiliates permanently' }));
+
+      const report = await screen.findByRole('dialog', { name: 'Affiliates not deleted' });
+      expect(within(report).getByText('1 of 2 deleted')).toBeTruthy();
+      expect(within(report).getByText(/A protected related record prevented permanent deletion/)).toBeTruthy();
+      expect(deletes()).toHaveLength(2);
+      await user.click(within(report).getByRole('button', { name: 'Done' }));
+      await screen.findByText('1 affiliate deleted permanently; 1 not deleted');
+      expect((screen.getByRole('checkbox', { name: 'Select Maya Lin' }) as HTMLInputElement).checked).toBe(true);
+    });
+
+    it('stops at a refusal that would stop every one after it', async () => {
+      const user = userEvent.setup();
+      list = three();
+      deleteAnswers['p-1'] = { status: 401, body: { error: 'reauth_required', title: 'Sign in again', whatHappened: 'Your admin session is too old for this.' } };
+      renderPanel();
+      await user.click(await screen.findByRole('checkbox', { name: 'Select all shown' }));
+      await user.click(screen.getByRole('button', { name: 'Delete 3 selected' }));
+      const dialog = screen.getByRole('dialog', { name: 'Permanently delete Affiliates' });
+      await user.type(within(dialog).getByLabelText('Type delete 3 affiliates to confirm'), 'delete 3 affiliates');
+      await user.type(within(dialog).getByLabelText('Required deletion reason'), 'Test records');
+      await user.click(within(dialog).getByRole('button', { name: 'Delete 3 Affiliates permanently' }));
+
+      const report = await screen.findByRole('dialog', { name: 'Affiliates not deleted' });
+      expect(within(report).getByText('0 of 3 deleted')).toBeTruthy();
+      expect(within(report).getAllByText('Not attempted')).toHaveLength(2);
+      expect(deletes()).toHaveLength(1);
+    });
   });
 });
 

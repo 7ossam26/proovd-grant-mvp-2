@@ -17,9 +17,9 @@
 .ff-colors__picker { min-width:0; }
 .ff-colors__tabs { display:flex; height:5cqw; margin-bottom:2.65cqw; padding:2px; border-radius:1.4cqw; background:#f3f3f3; }
 .ff-colors__tabs button { flex:1; min-width:0; border:0; border-radius:1.15cqw; padding:0; background:transparent; font-size:2cqw; color:#222; }
-.ff-colors__tabs button[aria-selected='true'] { background:#fafafa; box-shadow:0 1px 4px rgb(0 0 0 / .1); }
+.ff-colors__tabs button[aria-selected='true'] { background:#fafafa; box-shadow:none; }
 .ff-colors__plane { position:relative; height:36.7cqw; border-radius:1.3cqw; overflow:hidden; touch-action:none; cursor:crosshair; background-image:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent); }
-.ff-colors__handle { position:absolute; display:block; width:2.5cqw; height:2.5cqw; border:3px solid #fafafa; border-radius:50%; box-shadow:0 1px 3px rgb(0 0 0 / .25); transform:translate(-50%,-50%); pointer-events:none; }
+.ff-colors__handle { position:absolute; display:block; width:2.5cqw; height:2.5cqw; border:3px solid #fafafa; border-radius:50%; box-shadow:none; transform:translate(-50%,-50%); pointer-events:none; }
 .ff-colors__values { display:flex; align-items:center; height:5cqw; margin-top:2.1cqw; background:#f3f3f3; color:#222; border-radius:1.3cqw; overflow:hidden; font-size:2cqw; }
 .ff-colors__values select { width:27%; height:100%; border:0; border-right:2px solid #fafafa; background:transparent; padding:0 1cqw; color:inherit; font-size:inherit; }
 .ff-colors__chip { flex:0 0 4cqw; height:4cqw; margin-left:.6cqw; border-radius:.8cqw; border:1px solid #dadfdc; }
@@ -54,7 +54,7 @@
 .ff-colors__angle output { min-width:36px; text-align:right; font-variant-numeric:tabular-nums; }
 .ff-colors__feedback { min-height:6.8cqw; padding:12px 0; text-align:center; font-size:clamp(12px,1.65cqw,16px); }
 .ff-colors__feedback button { margin-left:12px; border:0; background:none; text-decoration:underline; color:#013f17; }
-.ff-colors__next { display:block; width:100%; height:11.2cqw; padding:0; border:0; border-radius:2.2cqw; background:#41ed98; box-shadow:inset 0 4px 10px rgb(209 255 191 / .85); color:#fafafa; font-size:4.8cqw; font-weight:900; }
+.ff-colors__next { display:block; width:100%; height:11.2cqw; padding:0; border:0; border-radius:2.2cqw; background:#41ed98; box-shadow:none; color:#fafafa; font-size:4.8cqw; font-weight:900; }
 .ff-colors__next:hover { background:#34e58f; }
 .ff-colors__next:active { transform:scale(.99); }
 .ff-colors :focus-visible { outline:2px solid #013f17; outline-offset:4px; }
@@ -166,4 +166,15 @@
  .ff-colors__values > input,.ff-colors__values label input { height:100%; }
  .ff-colors__saved > button { width:36px; height:36px; padding:8px; top:4px; right:4px; }
  .ff-colors__saved > button::after { content:''; position:absolute; inset:-4px; }
+}
+
+/* Desktop, about a tenth smaller all round (2026-11-16): the picker, the
+   palette tiles, the heading and Next. Tablet and phone keep their sizes. */
+@media(min-width:1025px) {
+ .ff-colors { --plane-height:clamp(126px,27svh,315px); }
+ .ff-colors__content { width:min(74vw,86svh,940px); }
+ .ff-colors h1 { font-size:clamp(32px,4.6svh,58px); }
+ .ff-colors__addcard,.ff-colors__saved,.ff-colors__empty { height:clamp(100px,18svh,180px); }
+ .ff-colors__empty svg { width:48px; height:48px; }
+ .ff-colors__next { height:clamp(50px,6.4svh,68px); font-size:clamp(24px,3.2svh,38px); }
 }

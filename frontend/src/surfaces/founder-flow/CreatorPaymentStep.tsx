@@ -265,9 +265,6 @@ function PaymentExplainer({ campaignId }: { campaignId: string }) {
           <HelpDrawer pageId="creator-payment" param={param} trigger={<button type="button" className="ff-payment-split__help">HELP</button>} />
         </header>
         <div className="ff-payment-split__content">
-          <div className="ff-payment-split__bar" aria-label="You keep 57%, Creators 35%, Proovd 8%">
-            <span>You keep 57%</span><span>Creators 35%</span><span>Proovd 8%</span>
-          </div>
           <h1>Creators and proovd make a cut on each sale driven to your campaign</h1>
           <div className="ff-payment-split__shares">
             <figure><div><img src="/assets/payment-founder-cake.png" alt="" /></div><figcaption><strong>57%</strong><span>You keep</span></figcaption></figure>

@@ -61,8 +61,7 @@
   border-radius: 2.9885cqw;
   transition: border-radius .55s cubic-bezier(.22,1,.36,1);
   background: #013f17;
-  box-shadow: inset 0.3831cqw 0 1.7395cqw rgb(255 255 255 / 64%),
-    inset -0.3831cqw 0 1.7395cqw rgb(255 255 255 / 19%);
+  box-shadow: none;
 }
 .ff-prob--reference .ff-prob__panel::before {
   content: '';
@@ -124,7 +123,7 @@
   font-size: 4.486cqw;
   font-weight: 900;
   line-height: 1.2;
-  box-shadow: inset 0 0.3065cqw 1.2567cqw rgb(255 255 255 / 75%);
+  box-shadow: none;
   transition: height .5s cubic-bezier(.22,1,.36,1), margin-top .5s cubic-bezier(.22,1,.36,1);
 }
 .ff-prob--reference[data-editing='true'] .ff-prob__cta { height: 0; margin-top: 0; opacity: 0; }
@@ -154,13 +153,13 @@
   .ff-prob--reference .ff-prob__col { width: min(100%, 640px); }
   .ff-prob--reference .ff-prob__head { font-size: clamp(24px, 4.486cqw, 32px); line-height: 1.35; margin-bottom: 20px; text-wrap: balance; }
   .ff-prob--reference[data-answer] .ff-prob__sticker { height: 2.1em; vertical-align: -.6em; margin: 0 .2em; }
-  .ff-prob--reference .ff-prob__panel { height: max(340px, 48.7356cqw); padding: 30px 26px 92px; border-radius: 22px; box-shadow: inset 3px 0 14px rgb(255 255 255 / 64%), inset -3px 0 14px rgb(255 255 255 / 19%); }
+  .ff-prob--reference .ff-prob__panel { height: max(340px, 48.7356cqw); padding: 30px 26px 92px; border-radius: 22px; box-shadow: none; }
   .ff-prob--reference .ff-prob__panel::before { border-radius: 13px; }
   .ff-prob--reference .ff-prob__text { font-size: clamp(18px, 3.7383cqw, 24px); line-height: 1.4; }
   .ff-prob--reference .ff-prob__editrow { bottom: 28px; }
   .ff-prob--reference .ff-prob__edit { width: 112px; height: 44px; gap: 10px; font-size: 20px; }
   .ff-prob--reference .ff-prob__edit svg { width: 18px; height: 18px; }
-  .ff-prob--reference .ff-prob__cta { height: max(58px, 11.0345cqw); margin-top: 24px; border-radius: 12px; font-size: clamp(24px, 4.486cqw, 32px); box-shadow: inset 0 3px 12px rgb(255 255 255 / 75%); }
+  .ff-prob--reference .ff-prob__cta { height: max(58px, 11.0345cqw); margin-top: 24px; border-radius: 12px; font-size: clamp(24px, 4.486cqw, 32px); box-shadow: none; }
   .ff-prob--reference[data-editing='true'] .ff-prob__stage { padding-bottom: max(32px, env(safe-area-inset-bottom)); }
   .ff-prob--reference[data-editing='true'] .ff-prob__col { width: min(100%, 640px); }
   .ff-prob--reference[data-editing='true'] .ff-prob__head { min-height: 0; font-size: clamp(24px, 4.486cqw, 32px); margin-bottom: 20px; }

@@ -21,7 +21,7 @@
                   CTA 820 · reassurance 1000 · pagination 1250
    List ......... heading 0 · rows 120 +70 each · ticks draw 220 after row ·
                   your-idea row 600 · price note 780
-   Story ........ heading 0 · photo aperture opens with scroll · copy on its own cue
+   Story ........ heading 0 · video frame's aperture opens with scroll · copy on its own cue
    Gallery ...... individual card pop 600ms · screen +90 · title +170 · copy +240
                   cards stagger 145ms left→right; mobile cues each card in view
    Voices ....... heading 0 · rows 0 / 120 · marquee eases from rest to speed
@@ -155,7 +155,7 @@ html.cz-armed #product .product-bento-tile.cz-in:not(.cz-settled) p {
    states before the first frame so nothing pops on load)
    -------------------------------------------------------------------------- */
 html.cz-armed .story-aperture { clip-path: inset(9% 13% round 28px); }
-html.cz-armed .story-aperture > img { scale: 1.14; }
+html.cz-armed .story-aperture > .story-video-media { scale: 1.14; }
 .story-aperture { will-change: clip-path; }
 
 /* --------------------------------------------------------------------------
@@ -227,7 +227,7 @@ html.cz-armed .story-aperture > img { scale: 1.14; }
   html.cz-armed #campaign-page #product .product-bento-tile,
   html.cz-armed #campaign-page #product .product-bento-tile :is(.product-bento-media,h3,p) { animation: none !important; opacity: 1 !important; transform: none !important; clip-path: none !important; }
   html.cz-armed [data-cz], html.cz-armed [data-cz-scene] { opacity: 1 !important; translate: none !important; scale: none !important; filter: none !important; clip-path: none !important; stroke-dashoffset: 0 !important; transition: none !important; }
-  html.cz-armed .story-aperture, html.cz-armed .story-aperture > img { clip-path: none !important; scale: none !important; }
+  html.cz-armed .story-aperture, html.cz-armed .story-aperture > .story-video-media { clip-path: none !important; scale: none !important; }
   #campaign-page * { scroll-behavior: auto !important; }
   #campaign-page :is(.campaign-primary, .plan-preorder, .mailbox-discord-button, .feature-suggestion-row button, .mailbox-thread, .plan-card, .faq-plus-stem) { transition: none !important; }
 }

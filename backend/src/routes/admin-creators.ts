@@ -94,6 +94,8 @@ import {
 } from '../affiliates/workspace/relationship-mutations.js';
 import type { AskContext } from '../affiliates/workspace/asks.js';
 import { isCreatorHistoryCategory } from '../affiliates/workspace/labels.js';
+import { hardDeleteAffiliate } from '../affiliates/hard-delete.js';
+import { postgresErrorCode } from '../founders/hard-delete.js';
 
 export const ADMIN_CREATORS_PATH = '/api/admin/creators';
 
@@ -293,6 +295,59 @@ export function createAdminCreatorsRouter({
       }
       await sendWorkspace(res, prospectId);
     } catch (error) {
+      next(error);
+    }
+  });
+
+  /**
+   * Permanently removes one affiliate: their record, every campaign
+   * relationship and what hangs below it, their invitation links, and their
+   * affiliate account. The Admin hard-delete for disposable or incorrectly
+   * created records, the affiliate counterpart of
+   * `DELETE /api/admin/founders/:prospectId` — distinct from §25.8's
+   * deletion-request record above. It takes the freshness gate and requires a
+   * typed confirmation (their email, or their handle when none is on file) and
+   * a reason at the database boundary (migration 0086).
+   */
+  router.delete(`${ADMIN_CREATORS_PATH}/:prospectId`, admin, fresh, json, async (req, res, next) => {
+    const { prospectId } = req.params as { prospectId: string };
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    if (!looksLikeRecordId(prospectId)) {
+      notFound(res, 'Affiliate not found', 'There is no Affiliate at that address.');
+      return;
+    }
+
+    try {
+      const deleted = await hardDeleteAffiliate(db, {
+        prospectId,
+        confirmation: str(body, 'confirmation') ?? '',
+        reason: str(body, 'reason') ?? '',
+        actor: actorOf(req),
+      });
+      res.json({ deleted: true, ...deleted });
+    } catch (error) {
+      const code = postgresErrorCode(error);
+      if (code === 'P0002') {
+        notFound(res, 'Affiliate not found', 'There is no Affiliate at that address.');
+        return;
+      }
+      if (code === '22023') {
+        badRequest(
+          res,
+          error instanceof Error ? error.message : 'The deletion confirmation was not valid.',
+          'Check the affiliate email and give a deletion reason. Nothing was deleted.',
+        );
+        return;
+      }
+      if (code === '54001' || code === '23503' || code === 'P0001') {
+        res.status(409).json({
+          error: 'deletion_blocked',
+          title: 'That affiliate was not deleted',
+          whatHappened: 'A protected related record prevented permanent deletion. Nothing was deleted.',
+          next: 'Keep their record for retention review, or remove the protected test data first.',
+        });
+        return;
+      }
       next(error);
     }
   });

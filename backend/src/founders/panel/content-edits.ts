@@ -53,9 +53,16 @@ import {
   MAX_PAGE_DESIGN_BYTES,
   describePageDesign,
   normalizeBrand,
+  normalizeChecks,
+  normalizeIdeas,
+  normalizeInterview,
   normalizeItems,
+  normalizeReviews,
+  pageDesignOf,
   readPageDesign,
   type PageDesign,
+  type PageDesignChecks,
+  type PageDesignReviews,
 } from './page-design.js';
 
 export interface ContentEditResult {
@@ -359,6 +366,10 @@ export type UploadGrantResult =
   | { ok: true; assetId: string; url: string; requiredHeaders: Record<string, string>; expiresAt: string }
   | PanelRefusal;
 
+/** What an upload is, in History. */
+const uploadLabel = (purpose: string | undefined): string =>
+  purpose === 'logo' ? 'Logo' : purpose === 'interview_audio' ? 'Interview audio' : 'Product visual';
+
 /**
  * Step one of an Admin upload: the same one-object grant a Founder's upload
  * gets. Nothing is on the campaign yet — the file is only counted once
@@ -382,7 +393,7 @@ export async function requestCampaignUpload(
   if (closed) return closed;
   const result = await requestUpload(db, storage, {
     campaignId: input.campaignId,
-    purpose: input.purpose === 'logo' ? 'logo' : 'visual',
+    purpose: input.purpose === 'logo' || input.purpose === 'interview_audio' ? input.purpose : 'visual',
     contentType: text(input.contentType),
     byteSize: Number(input.byteSize ?? 0),
     checksumSha256: text(input.checksumSha256),
@@ -432,7 +443,7 @@ export async function verifyCampaignUpload(
       campaignId: input.campaignId,
       fieldKey: `asset.${input.assetId}`,
       prior: null,
-      next: `${asset?.purpose === 'logo' ? 'Logo' : 'Product visual'}: ${asset?.originalFilename ?? 'file'}`,
+      next: `${uploadLabel(asset?.purpose)}: ${asset?.originalFilename ?? 'file'}`,
       internalReason: reason,
       materiality: 'non_material',
       action: 'campaign.admin_upload_added',
@@ -471,7 +482,7 @@ export async function removeCampaignUpload(
     const recorded = await record(tx, who, {
       campaignId: input.campaignId,
       fieldKey: `asset.${asset.id}`,
-      prior: `${asset.purpose === 'logo' ? 'Logo' : 'Product visual'}: ${asset.originalFilename ?? 'file'}`,
+      prior: `${uploadLabel(asset.purpose)}: ${asset.originalFilename ?? 'file'}`,
       next: null,
       internalReason: reason,
       materiality: 'non_material',
@@ -632,31 +643,63 @@ export async function removeCampaignSocial(
 /* ── The page's design, from the page editor (2026-11-16) ─────────────────── */
 
 /**
- * Saves what Admin set in the page editor that is design rather than copy:
- * the brand, and the editor's per-element changes (`page-design.ts`). Either
- * may be sent alone; what is not sent is kept. Before launch only, like every
- * change here, and recorded in History as "Page design".
+ * Saves what Admin set for the page that is design rather than copy: the
+ * brand, the editor's per-element changes, the check marks, the idea box's
+ * lines, the reviews section and the interview transcript (`page-design.ts`).
+ * Any may be sent alone; what is not sent is kept. Recorded in History as
+ * "Page design".
+ *
+ * Before launch only, like every change here — except the reviews (2026-11-16):
+ * Admin switches the section on "when there are enough reviews", which is
+ * after launch as often as not. A change to the reviews alone goes through on
+ * a live campaign, and there, like any live change, it needs its reason.
  */
 export async function savePageDesign(
   db: Database,
   who: PanelActor,
-  input: { campaignId: string; items?: unknown; brand?: unknown; internalReason: string },
+  input: {
+    campaignId: string;
+    items?: unknown;
+    brand?: unknown;
+    checks?: unknown;
+    ideas?: unknown;
+    reviews?: unknown;
+    interview?: unknown;
+    internalReason: string;
+  },
 ): Promise<{ ok: true; design: PageDesign; draftVersion: number; editId: string } | PanelRefusal> {
   if (!looksLikeId(input.campaignId)) return MISSING_CAMPAIGN();
-  if (input.items === undefined && input.brand === undefined) {
-    return refuse('invalid_value', 'Send the page’s changes, its brand, or both.', NOTHING_CHANGED);
+  const sent = (['items', 'brand', 'checks', 'ideas', 'reviews', 'interview'] as const).filter((key) => input[key] !== undefined);
+  if (!sent.length) {
+    return refuse('invalid_value', 'Send something the page editor changed: the page, its brand, its check marks, idea lines, reviews or interview.', NOTHING_CHANGED);
   }
   const items = input.items === undefined ? undefined : normalizeItems(input.items);
   const brand = input.brand === undefined ? undefined : normalizeBrand(input.brand);
-  if (items === 'invalid' || brand === 'invalid') {
+  const checks = input.checks === undefined ? undefined : normalizeChecks(input.checks);
+  const ideas = input.ideas === undefined ? undefined : normalizeIdeas(input.ideas);
+  const reviews = input.reviews === undefined ? undefined : normalizeReviews(input.reviews);
+  const interview = input.interview === undefined ? undefined : normalizeInterview(input.interview);
+  if ([items, brand, checks, ideas, reviews, interview].includes('invalid')) {
     return refuse('invalid_value', 'That is not a design the page editor writes.', NOTHING_CHANGED);
   }
   const reason = reasonOf(input.internalReason);
   if (typeof reason !== 'string') return reason;
+  const reviewsOnly = sent.length === 1 && sent[0] === 'reviews';
 
   return db.transaction(async (tx) => {
-    const closed = await openForEdit(tx, input.campaignId, 'the page design');
-    if (closed) return closed;
+    if (reviewsOnly) {
+      const campaign = await lockCampaign(tx, input.campaignId);
+      if (!campaign) return MISSING_CAMPAIGN();
+      if (campaign.archivedAt !== null) {
+        return refuse('archived', 'This campaign is archived, so its saved values are a historical record.', NOTHING_CHANGED);
+      }
+      if (campaign.campaignLiveAt !== null && !input.internalReason.trim()) {
+        return refuse('reason_required', 'The campaign is live, so a change to its reviews carries a reason.', 'Say why it changes now. Nothing has changed.');
+      }
+    } else {
+      const closed = await openForEdit(tx, input.campaignId, 'the page design');
+      if (closed) return closed;
+    }
     // The build row may not exist yet; creating it invents nothing (every column stays null).
     await tx.insert(campaignBuild).values({ campaignId: input.campaignId, updatedBy: who.actor }).onConflictDoNothing();
     const [row] = await tx
@@ -665,11 +708,14 @@ export async function savePageDesign(
       .where(eq(campaignBuild.campaignId, input.campaignId))
       .for('update');
     const prior = readPageDesign(row?.pageDesign ?? null);
-    const next: PageDesign = {
-      v: 1,
-      brand: brand === undefined ? (prior?.brand ?? null) : brand,
-      items: items === undefined ? (prior?.items ?? {}) : items,
-    };
+    const next: PageDesign = pageDesignOf({
+      brand: brand === undefined ? (prior?.brand ?? null) : (brand as PageDesign['brand']),
+      items: items === undefined ? (prior?.items ?? {}) : (items as PageDesign['items']),
+      checks: checks === undefined ? (prior?.checks ?? null) : (checks as PageDesignChecks | null),
+      ideas: ideas === undefined ? (prior?.ideas ?? []) : (ideas as string[]),
+      reviews: reviews === undefined ? (prior?.reviews ?? null) : (reviews as PageDesignReviews | null),
+      interview: interview === undefined ? (prior?.interview ?? null) : (interview as { transcript: string } | null),
+    });
     if (JSON.stringify(next).length > MAX_PAGE_DESIGN_BYTES) {
       return refuse('too_large', 'That is more change than one page holds.', NOTHING_CHANGED);
     }

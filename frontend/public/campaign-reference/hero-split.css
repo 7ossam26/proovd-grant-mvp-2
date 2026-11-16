@@ -86,7 +86,8 @@
   }
   html body #campaign-page #hero #hero-media[data-kind=discord] .cp-content > div > div:first-child > span:first-child { font-size: 1.25em !important; }
   html body #campaign-page #hero #hero-media[data-kind=discord] .cp-content > div > div:first-child > span:last-child { gap: .4em !important; font-size: .85em !important; }
-  html body #campaign-page #hero #hero-media[data-kind=discord] .cp-content > div > div:first-child > span:last-child > span { width: 1.1em !important; height: 1.1em !important; }
+  /* The community's logo (communities.js), not the name beside it. */
+  html body #campaign-page #hero #hero-media[data-kind=discord] .cp-content > div > div:first-child > span:last-child > span[role=img] { width: 1.1em !important; height: 1.1em !important; }
   html body #campaign-page #hero #hero-media[data-kind=discord] .cp-content > div > div:nth-child(2) {
     gap: 3cqw !important;
     padding: 5cqw 4.4cqw 4cqw !important;

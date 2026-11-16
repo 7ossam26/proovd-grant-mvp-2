@@ -8,6 +8,7 @@ import { describeSaveState } from '../../lib/autosave.js';
 import type { WorkspaceState } from '../founder/api.js';
 import { stageRelayIn } from '../../components/anim.js';
 import { FlowPage, HelpDrawer, flowDirection, useFlowNav } from './FlowPage.js';
+import { bonusReturn } from './bonusReturn.js';
 import { useSetupWorkspace, type SetupWorkspace } from './useSetup.js';
 import { usePhoneLayout } from './usePhoneLayout.js';
 import { DiscountPill } from './DiscountPill.js';
@@ -100,7 +101,7 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
   const { state, autosave } = setup;
   const { leave, leaveToPage } = useFlowNav();
   const [params] = useSearchParams();
-  const fromReview = params.get('from') === 'review';
+  const { fromReview, backPage, backQuery } = bonusReturn(params);
   const [colors, setColors] = useState(state.brand.colors ?? '');
   const initial = hexToHsv(INITIAL)!;
   const [h, setH] = useState(initial.h);
@@ -255,10 +256,10 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
     setSaid('Color removed.');
   }
   function next() {
-    void autosave.flush().then(() => fromReview ? leaveToPage('last-look', 1) : leaveToPage('interview', 1));
+    void autosave.flush().then(() => fromReview ? leaveToPage(backPage, 1) : leaveToPage('interview', 1));
   }
   function back() {
-    void autosave.flush().then(() => leave(`${founderFlowPath('branding', campaignId)}${fromReview ? '?from=review' : ''}`, -1));
+    void autosave.flush().then(() => leave(`${founderFlowPath('branding', campaignId)}${fromReview ? backQuery : ''}`, -1));
   }
   const arrow = <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M20 12H4m7-7-7 7 7 7" /></svg>;
   return <div className="ff-colors" ref={stageRoot} data-mode={mode} data-locked={locked || undefined}>
@@ -267,7 +268,10 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
       <HelpDrawer pageId="color" param={campaignId} trigger={<button type="button" className="ff-colors__help">Help</button>} />
     </header>
     <div className="ff-colors__content" data-kb-group>
-      <DiscountPill fee={state.fee} item="branding" className="ff-colors__pill" celebration={celebration} />
+      {/* One saved color is this page's half of the branding discount, so the
+          badge lights as "ready" then, the way Visuals does after an upload;
+          the server still decides "saved" (it needs the logo too). */}
+      <DiscountPill fee={state.fee} item="branding" className="ff-colors__pill" celebration={celebration} ready={saved.length > 0} />
       <h1 data-stage-anim="head">Show us your colors!</h1>
       <div className="ff-colors__panel" data-stage-anim="panel">
         <div className="ff-colors__picker">

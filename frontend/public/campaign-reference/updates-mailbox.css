@@ -1,4 +1,4 @@
-/* An inbox and reading pane share one mailbox; Discord belongs to the reader. */
+/* An inbox and reading pane share one mailbox; the community button belongs to the reader. */
 #updates{--mail-ink:#202124;--mail-body:#44474e;--mail-muted:#686d76;--mail-paper:#fff;--mail-chrome:var(--brand-section);--mail-divider:color-mix(in srgb,var(--brand-solid) 12%,#dde1e8)}
 #updates .updates-mailbox{overflow:hidden;border:1px solid var(--mail-divider);border-radius:24px;background:var(--mail-paper);color:var(--mail-ink);box-shadow:none}
 #updates .mailbox-toolbar{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:96px;padding:18px 28px;border-bottom:1px solid var(--mail-divider);background:var(--mail-chrome)}
@@ -33,12 +33,14 @@
 #updates .mailbox-community-copy{flex:1 1 260px;min-width:0}
 #campaign-page #updates #community-heading{margin:0;color:var(--mail-ink);font-size:24px;font-weight:500;line-height:1.2;letter-spacing:-.025em}
 #updates .mailbox-community-copy p{margin:9px 0 0;color:var(--mail-body);font-size:16px;line-height:1.55}
-/* Discord's fixed Blurple, per https://discord.com/branding; never a campaign token. */
-#campaign-page #updates .mailbox-discord-button{box-sizing:border-box;display:flex;flex:none;align-items:center;justify-content:center;gap:12px;min-width:240px;min-height:64px;max-width:100%;margin:0;padding:17px 26px;border:1px solid #5865f2 !important;border-radius:14px;background:#5865f2 !important;color:#fff !important;font-family:inherit;font-size:19px;font-weight:600;line-height:1.4;opacity:1;filter:none;box-shadow:none;white-space:nowrap;cursor:pointer}
+/* The community's own colour, never a campaign token (2026-11-16): the platform the Founder linked sets
+   --community-bg / --community-ink (communities.js); Discord's fixed Blurple, per https://discord.com/branding,
+   is the reference's. A link to anywhere else uses the brand. */
+#campaign-page #updates .mailbox-discord-button{--community-bg:#5865f2;--community-ink:#fff;box-sizing:border-box;display:flex;flex:none;align-items:center;justify-content:center;gap:12px;min-width:240px;min-height:64px;max-width:100%;margin:0;padding:17px 26px;border:1px solid var(--community-bg) !important;border-radius:14px;background:var(--community-bg) !important;color:var(--community-ink) !important;font-family:inherit;font-size:19px;font-weight:600;line-height:1.4;opacity:1;filter:none;box-shadow:none;white-space:nowrap;cursor:pointer}
 #campaign-page #updates .mailbox-discord-button:disabled{cursor:not-allowed}
-#campaign-page #updates .mailbox-discord-button>span{color:#fff !important}
-#updates .mailbox-discord-button svg{display:block;flex:none;width:28px;height:28px;fill:#fff !important;color:#fff !important}
-#updates .mailbox-discord-button:focus-visible{outline:2px solid #5865f2;outline-offset:4px}
+#campaign-page #updates .mailbox-discord-button>span{color:var(--community-ink) !important}
+#updates .mailbox-discord-button svg{display:block;flex:none;width:28px;height:28px;fill:var(--community-ink,#fff) !important;color:var(--community-ink,#fff) !important}
+#updates .mailbox-discord-button:focus-visible{outline:2px solid var(--community-bg,#5865f2);outline-offset:4px}
 html[data-brand-mode=dark] #updates{--mail-ink:var(--brand-ink);--mail-body:var(--brand-body);--mail-muted:var(--brand-muted);--mail-paper:var(--brand-raised);--mail-chrome:var(--brand-section);--mail-divider:var(--brand-border)}
 @media(hover:hover) and (pointer:fine){#campaign-page #updates .mailbox-thread:not([aria-selected=true]):hover{background:color-mix(in srgb,var(--brand-solid) 6%,var(--mail-paper))}}
 @media(max-width:900px){

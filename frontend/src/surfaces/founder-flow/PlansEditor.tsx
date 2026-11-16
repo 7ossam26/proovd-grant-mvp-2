@@ -1,9 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { stageRelayIn } from '../../components/anim.js';
+import { boxIn, plansFromAdd, stageRelayIn } from '../../components/anim.js';
 import { HelpDrawer, flowDirection } from './FlowPage.js';
 import './plans-editor.css';
 import { PlansPreview } from './PlansPreview.js';
 import { usePhoneLayout } from './usePhoneLayout.js';
+import { joinPerk, splitPerk } from './perkLine.js';
+
+/** Wide screens with the add-a-plan button showing: the cards grow out of it. */
+const growsFromAdd = (count:number) => count < 3 && typeof window !== 'undefined' && window.matchMedia?.('(min-width: 761px)').matches === true;
 type Plan = { title:string; price:string; afterLaunchPrice?:string; body:string; commitment:string; date:string };
 /** With more than one plan, the second is the highlighted one (the middle card on a wide screen). */
 export const highlightedPlanIndex = (count:number) => count > 1 ? 1 : 0;
@@ -24,10 +28,38 @@ export function PlansEditor({campaignId,card,plans,count,busy,error,onPatch,onPa
  onPatch:(patch:Partial<Plan>)=>void;onAdd:()=>void;onNext:()=>void;onMove:(index:number)=>void;onRemove:()=>void;onBack:()=>void;
 }) {
  const [preview,setPreview]=useState(false);
- // The entrance: the Preview switch, the plan cards dealt in one by one, add-a-plan, Next.
+ // Which perks have their description open, as "plan:perk".
+ const [open,setOpen]=useState<ReadonlySet<string>>(()=>new Set());
+ const toggleDetail=(key:string)=>setOpen(current=>{ const next=new Set(current); if(next.has(key)) next.delete(key); else next.add(key); return next; });
+ // The entrance. On a wide screen with add-a-plan showing, the button pops in
+ // and each card grows out of it, one after another (2026-11-16); otherwise
+ // the cards are dealt in. The Preview switch and Next relay in either way.
  const stageRoot=useRef<HTMLElement>(null);
  const arrival=useRef(flowDirection());
- useLayoutEffect(()=>stageRelayIn(stageRoot.current,arrival.current ?? 1,['sub','hint','cta']),[]);
+ const emerge=useRef(growsFromAdd(count));
+ useLayoutEffect(()=>{
+  const root=stageRoot.current;
+  const stage=root?.querySelector<HTMLElement>('.plans-editor__stage') ?? null;
+  const add=root?.querySelector<HTMLElement>('.plans-editor__add') ?? null;
+  const cards=Array.from(root?.querySelectorAll<HTMLElement>('.plans-editor__card') ?? []);
+  const grow=emerge.current && add ? plansFromAdd(stage,boxIn(stage,add),cards,0.1,add) : ()=>{};
+  const relay=stageRelayIn(root,arrival.current ?? 1,emerge.current && add ? ['sub','cta'] : ['sub','hint','cta']);
+  return ()=>{ grow(); relay(); };
+ },[]);
+ // A plan added later grows out of the button too, from where it was pressed.
+ const pressedAdd=useRef<ReturnType<typeof boxIn>>(null);
+ const seenCount=useRef(count);
+ useLayoutEffect(()=>{
+  const from=pressedAdd.current;
+  pressedAdd.current=null;
+  const grew=count>seenCount.current;
+  seenCount.current=count;
+  if(!from || !grew || !growsFromAdd(count-1)) return;
+  const root=stageRoot.current;
+  const cards=Array.from(root?.querySelectorAll<HTMLElement>('.plans-editor__card') ?? []);
+  const last=cards[cards.length-1];
+  return last ? plansFromAdd(root?.querySelector<HTMLElement>('.plans-editor__stage') ?? null,from,[last]) : undefined;
+ },[count]);
  const allPlans=plans ?? [card];
 
  const valid=allPlans.every(p=>Boolean(p.title.trim() && Number(p.price.replace('$',''))>0 && p.body.trim() && p.commitment.trim()));
@@ -46,7 +78,7 @@ export function PlansEditor({campaignId,card,plans,count,busy,error,onPatch,onPa
    <div className="plans-editor__board" data-kb-group>
    <div className="plans-editor__cards">
    {allPlans.map((card,index)=>{const perks=card.body.split('\n'); const patch=(value:Partial<Plan>)=>onPatchAt?onPatchAt(index,value):onPatch(value); const highlighted=index===highlightedPlanIndex(count); return (
-   <article className="plans-editor__card" data-stage-each data-highlighted={highlighted} key={index} aria-label={`Plan ${index+1}`}>
+   <article className="plans-editor__card" {...(emerge.current ? {} : {'data-stage-each':''})} data-highlighted={highlighted} key={index} aria-label={`Plan ${index+1}`}>
     <svg className="plans-editor__outline" viewBox="0 0 552 802" preserveAspectRatio="none" aria-hidden="true"><rect x=".5" y=".5" width="551" height="801" rx="48" fill="none" stroke="currentColor" strokeDasharray="10 9"/></svg>
     {/* The plan's name, Highlight and remove share one row at the top of the card. */}
     <div className="plans-editor__card-head">
@@ -74,13 +106,20 @@ export function PlansEditor({campaignId,card,plans,count,busy,error,onPatch,onPa
     </div>
     {/* As the live preview reads: the first plan lists what it includes; each later one builds on the plan before it. */}
     <p className="plans-editor__includes">{index===0 ? 'What’s included:' : `Everything in ${allPlans[index-1]?.title.trim() || `Plan ${index}`}, plus:`}</p>
-    <div className="plans-editor__perks">{perks.map((perk,i)=><div key={i}><span>›</span><><input aria-label={`Feature ${i+1}`} enterKeyHint="done" placeholder={`Feature ${i+1} included`} value={perk} onChange={e=>patch({body:perks.map((p,j)=>j===i?e.target.value:p).join('\n')})}/><button aria-label={`Remove feature ${i+1}`} onClick={()=>patch({body:perks.filter((_,j)=>j!==i).join('\n')})}>×</button></></div>)}</div>
+    {/* The arrow beside each perk opens a line to describe it (kept on the
+        perk's own line after " — ", see perkLine.ts). */}
+    <div className="plans-editor__perks">{perks.map((perk,i)=>{ const {name,detail}=splitPerk(perk); const key=`${index}:${i}`; const expanded=open.has(key); const setPerk=(nextName:string,nextDetail:string)=>patch({body:perks.map((p,j)=>j===i?joinPerk(nextName,nextDetail):p).join('\n')}); return <div key={i} className="plans-editor__perk" data-open={expanded || undefined}>
+     <button type="button" className="plans-editor__perk-toggle" aria-expanded={expanded} aria-label={`${expanded?'Close':'Open'} the description of feature ${i+1}`} data-has-detail={detail.trim() ? true : undefined} onClick={()=>toggleDetail(key)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+     <input aria-label={`Feature ${i+1}`} enterKeyHint="done" placeholder={`Feature ${i+1} included`} value={name} onChange={e=>setPerk(e.target.value,detail)}/>
+     <button aria-label={`Remove feature ${i+1}`} onClick={()=>patch({body:perks.filter((_,j)=>j!==i).join('\n')})}>×</button>
+     {expanded && <textarea className="plans-editor__perk-detail" aria-label={`Feature ${i+1} description`} placeholder="Describe what this includes" rows={2} value={detail} onChange={e=>setPerk(name,e.target.value)}/>}
+    </div>; })}</div>
     {!preview && <button className="plans-editor__add-perk" onClick={()=>patch({body:card.body+'\n'})}>+ &nbsp;Add a perk</button>}
     <div className="plans-editor__bottom"><textarea aria-label="Plan description" placeholder="A short description summing up who this plan is for" value={card.commitment} onChange={e=>patch({commitment:e.target.value})}/>
     </div>
    </article>);})}
    </div>
-   {!preview && count<3 && <button className="plans-editor__add" data-stage-anim="hint" aria-label="Add plan" disabled={busy} onClick={onAdd}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>}
+   {!preview && count<3 && <button className="plans-editor__add" data-stage-anim="hint" aria-label="Add plan" disabled={busy} onClick={event=>{ const root=stageRoot.current; pressedAdd.current=boxIn(root?.querySelector<HTMLElement>('.plans-editor__stage') ?? null,event.currentTarget); onAdd(); }}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>}
    </div>
    <button className="plans-editor__next" data-stage-anim="cta" disabled={!valid||busy} onClick={onNext}>{busy?'Saving…':'Next'}</button>
   </div>

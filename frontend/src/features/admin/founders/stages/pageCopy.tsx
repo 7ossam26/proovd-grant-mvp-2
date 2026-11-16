@@ -25,7 +25,8 @@ import {
   type StageProps,
 } from './recordGroup.js';
 import { buildContentGroups, readSupplement, type SetupRow } from './setupFields.js';
-import { centsFromDollars } from './contentEdits.js';
+import { centsFromDollars, savePageDesign } from './contentEdits.js';
+import { PageExtras } from './pageExtras.js';
 
 const enc = encodeURIComponent;
 
@@ -148,15 +149,16 @@ export function CampaignPagePreview({
 
 /* ── The page editor (2026-11-16) ─────────────────────────────────────────── */
 
-/** `PUT …/setup/page-design`: the editor's design — its per-element changes, its brand, or both. */
-export const savePageDesign = (
-  campaignId: string,
-  body: { items?: unknown; brand?: unknown },
-): Promise<unknown> =>
-  call(`/api/admin/campaigns/${enc(campaignId)}/setup/page-design`, {
-    method: 'PUT',
-    body: JSON.stringify({ ...body, internalReason: '' }),
-  });
+// `PUT …/setup/page-design` lives with the other setup calls (`contentEdits.tsx`).
+export { savePageDesign };
+
+/** The editor's design messages, and the part of the design each one saves. */
+const DESIGN_MESSAGES = new Map<unknown, 'design' | 'brand' | 'checks' | 'ideas'>([
+  ['proovd:campaign:design', 'design'],
+  ['proovd:campaign:brand', 'brand'],
+  ['proovd:campaign:checks', 'checks'],
+  ['proovd:campaign:ideas', 'ideas'],
+]);
 
 /**
  * The Founder's own page editor (`editor.html`), editing the campaign itself
@@ -169,7 +171,9 @@ export const savePageDesign = (
  *    field (`PATCH …/setup/:fieldKey`, no reason before launch), and the panel
  *    reloads so every surface agrees;
  *  · everything else the editor changes — text in the page's own sections, text
- *    and background colours, the brand — saves as the page's design.
+ *    and background colours, the brand, the feature list's check marks, and the
+ *    lines the idea box types out (which only Admin sets) — saves as the page's
+ *    design.
  *
  * The editor says "Saving…" and "Saved to the campaign" from the replies this
  * sends back. A refused change is said in the editor, and the reload puts the
@@ -196,7 +200,9 @@ export function AdminPageEditor({
       refusalLine(asRequestError(e)) ?? 'That could not be saved. Nothing has changed.';
     const receive = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
-      const data = event.data as { type?: unknown; key?: unknown; value?: unknown; items?: unknown; brand?: unknown } | null;
+      const data = event.data as
+        | { type?: unknown; key?: unknown; value?: unknown; items?: unknown; brand?: unknown; checks?: unknown; ideas?: unknown }
+        | null;
       const { campaignId: id, onSaved: saved } = latest.current;
       if (data?.type === 'proovd:campaign:ready') {
         // Straight into editing: Admin is here to write the page.
@@ -215,9 +221,14 @@ export function AdminPageEditor({
           },
         );
       }
-      if (data?.type === 'proovd:campaign:design' || data?.type === 'proovd:campaign:brand') {
-        const what = data.type === 'proovd:campaign:design' ? 'design' : 'brand';
-        void savePageDesign(id, what === 'design' ? { items: data.items } : { brand: data.brand }).then(
+      const what = DESIGN_MESSAGES.get(data?.type);
+      if (data && what) {
+        const body =
+          what === 'design' ? { items: data.items }
+          : what === 'brand' ? { brand: data.brand }
+          : what === 'checks' ? { checks: data.checks ?? null }
+          : { ideas: data.ideas ?? [] };
+        void savePageDesign(id, body).then(
           () => reply({ ok: true, what }),
           (e: unknown) => reply({ ok: false, what, message: failed(e) }),
         );
@@ -295,6 +306,7 @@ export function PageCopySection({ detail, panel, onSaved }: StageProps) {
           The Founder sees this page once you approve them for payment.
         </p>
       ) : null}
+      <PageExtras campaignId={campaignId} content={content} live={live} onSaved={onSaved} />
       <RecordGroup
         title="Page details"
         rows={details}

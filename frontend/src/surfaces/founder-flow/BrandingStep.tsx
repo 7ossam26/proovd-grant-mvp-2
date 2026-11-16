@@ -1,4 +1,5 @@
 import { DiscountPill } from './DiscountPill.js';
+import { bonusReturn } from './bonusReturn.js';
 /**
  * More about your brand… — Founder Flow v2, the reference's `[data-brandlogo]`.
  * This is the first half of the one branding answer. Its Next is a bare hop to
@@ -92,7 +93,7 @@ function BrandLogoScreen({
 }) {
   const { leave } = useFlowNav();
   const [params] = useSearchParams();
-  const fromReview = params.get('from') === 'review';
+  const { fromReview, backQuery } = bonusReturn(params);
   const root = useRef<HTMLDivElement>(null);
   const [linkDraft, setLinkDraft] = useState('');
   const [linkBusy, setLinkBusy] = useState(false);
@@ -174,7 +175,7 @@ function BrandLogoScreen({
   function next() {
     leave(
       fromReview
-        ? `${founderFlowPath('color', campaignId)}?from=review`
+        ? `${founderFlowPath('color', campaignId)}${backQuery}`
         : founderFlowPath('color', campaignId),
       1,
     );
@@ -183,7 +184,7 @@ function BrandLogoScreen({
   function back() {
     leave(
       fromReview
-        ? `${founderFlowPath('visuals', campaignId)}?from=review`
+        ? `${founderFlowPath('visuals', campaignId)}${backQuery}`
         : founderFlowPath('visuals', campaignId),
       -1,
     );
@@ -215,7 +216,7 @@ function BrandLogoScreen({
           <h1 className="ff-product__head" data-stage-anim="head">Lets see {state.businessName ? `${state.businessName}’s` : 'your'} logo...</h1>
           <div data-stage-anim="panel">
             <div className="ff-product__left ff-logo__upload-panel">
-              <input ref={fileInput} id="ff-brandlogo-file" className="ff-product__fileinput" type="file" aria-label="Upload logo file" accept="image/png,image/jpeg,image/svg+xml" disabled={!canUpload} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
+              <input ref={fileInput} id="ff-brandlogo-file" className="ff-product__fileinput" type="file" aria-label="Upload logo file" accept="image/png,image/jpeg,image/svg+xml" multiple disabled={!canUpload} onChange={(event) => { const files = Array.from(event.target.files ?? []); void (async () => { for (const file of files) await upload(file); })(); }} />
               <button type="button" className="ff-product__drop" aria-label="Upload logo" disabled={busy} aria-describedby={failure ? 'ff-brandlogo-failure' : undefined} onClick={openPicker}>
                 <svg viewBox="0 0 74 90" width="74" height="90" fill="currentColor" aria-hidden="true"><path d="M37 0 0 37h21v32h32V37h21z"/><path d="M0 79h74v11H0z"/></svg>
                 <span className="ff-product__droplabel">{busy ? 'Adding your file.' : locked ? 'Your logo is locked' : 'Tap to add a file'}</span>
@@ -227,7 +228,7 @@ function BrandLogoScreen({
               </div>
             </div>
             {state.brand.logos.length ? <ul className="ff-brandlogo__list ff-logo__files">{state.brand.logos.map((asset, index) => <LogoRow key={asset.id} asset={asset} index={index} locked={locked} onRemove={() => { void refresh(removeAsset(campaignId, asset.id)); setSaid('Logo removed.'); }} />)}</ul> : null}
-            {state.brand.logoUrl && <div className="ff-logo__link-card"><a href={state.brand.logoUrl} target="_blank" rel="noreferrer">{state.brand.logoUrl}</a><button type="button" disabled={locked || linkBusy} aria-label="Remove logo link" onClick={() => void saveLogoLink(null)}>&times;</button></div>}
+            {state.brand.logoUrl && <div className="ff-logo__link-card"><a href={state.brand.logoUrl} target="_blank" rel="noreferrer">{state.brand.logoUrl}</a><button type="button" disabled={locked || linkBusy} aria-label="Remove logo link" onClick={() => void saveLogoLink(null)}><svg className="ff-remove-x" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></button></div>}
           </div>
           {/* Phones pin this above Back and the guide while the list scrolls (visuals.css). */}
           <div className="ff-product__footer">
@@ -289,7 +290,7 @@ function LogoRow({
               : `Automatic file check: ${uploadRejectionLabel(asset.rejection)}`}
           </span>
         )}
-        {locked ? null : <button type="button" aria-label={`Remove ${label}`} onClick={onRemove}>x</button>}
+        {locked ? null : <button type="button" aria-label={`Remove ${label}`} onClick={onRemove}><svg className="ff-remove-x" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></button>}
       </span>
     </li>
   );

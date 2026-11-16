@@ -642,3 +642,133 @@ async function prospectOf(campaignId: string): Promise<string> {
   const result = await h.db.execute(sql`SELECT prospect_id FROM campaign_drafts WHERE campaign_id = ${campaignId}`);
   return String((result.rows[0] as { prospect_id: string }).prospect_id);
 }
+
+// The owner's asks of 2026-11-16: the check marks, the idea box's lines, the
+// reviews section and the founder interview, all set by Admin for the page.
+describe('the page design keeps the check marks, idea lines, reviews and interview (2026-11-16)', () => {
+  it('saves each part alone, keeps the rest, refuses what the page never writes, and says so in History', async () => {
+    const campaignId = await claimedCampaign();
+    const put = (body: Record<string, unknown>) =>
+      request(h.app).put(`${setup(campaignId)}/page-design`).set('cookie', admin.cookie).send(body);
+
+    const checks = await put({ checks: { box: '#ffd400', tick: null, icon: 'star' } }).expect(200);
+    expect(checks.body.design).toEqual({ v: 1, brand: null, items: {}, checks: { box: '#FFD400', tick: null, icon: 'star' } });
+
+    const ideas = await put({ ideas: ['  I wish Clipline   could fly ', '', 'I wish Clipline could fly', 'I wish Clipline could swim'] }).expect(200);
+    expect(ideas.body.design.ideas).toEqual(['I wish Clipline could fly', 'I wish Clipline could swim']);
+    expect(ideas.body.design.checks).toEqual(checks.body.design.checks);
+
+    const reviews = await put({
+      reviews: { on: true, heading: ' People love it. ', items: [{ quote: 'Great.', name: 'Ana P.', label: 'Backer' }, { quote: 'Again!' }] },
+    }).expect(200);
+    expect(reviews.body.design.reviews).toEqual({
+      on: true,
+      heading: 'People love it.',
+      items: [{ quote: 'Great.', name: 'Ana P.', label: 'Backer' }, { quote: 'Again!', name: '', label: '' }],
+    });
+
+    const interview = await put({ interview: { transcript: '0:00 Hello\r\n\r\n\r\n0:18 Why   we built it' } }).expect(200);
+    expect(interview.body.design.interview).toEqual({ transcript: '0:00 Hello\n\n0:18 Why we built it' });
+    expect(interview.body.design.reviews).toEqual(reviews.body.design.reviews);
+
+    // Back to the defaults, a part leaves the document.
+    expect((await put({ checks: { icon: 'tick' } }).expect(200)).body.design.checks).toBeUndefined();
+
+    for (const body of [
+      { checks: { icon: 'heart' } },
+      { checks: { box: 'red' } },
+      { ideas: 'one line' },
+      { ideas: ['x'.repeat(141)] },
+      { reviews: { on: 'yes' } },
+      { reviews: { items: [{ name: 'No quote' }] } },
+      { interview: { transcript: 7 } },
+    ]) {
+      expect((await put(body).expect(400)).body.error).toBe('invalid_value');
+    }
+
+    const rows = (await trail(campaignId))
+      .filter((r) => r.fieldKey === 'build.page_design')
+      .sort((a, b) => a.editedAt.getTime() - b.editedAt.getTime());
+    expect(rows.at(-1)!.newValue).toBe('0 changes on the page; 2 idea box lines; reviews shown (2 reviews); interview transcript, 7 words');
+
+    const panel = await request(h.app)
+      .get(`/api/admin/founder-panel/${await prospectOf(campaignId)}`)
+      .set('cookie', admin.cookie)
+      .expect(200);
+    expect(panel.body.setup.page.content.design.reviews.on).toBe(true);
+    expect(panel.body.setup.page.content.interview).toEqual({ audio: null, transcript: '0:00 Hello\n\n0:18 Why we built it' });
+  });
+
+  it('lets the reviews alone change once the campaign is live, with a reason', async () => {
+    const campaignId = await claimedCampaign();
+    await h.db.execute(sql`UPDATE campaigns SET campaign_live_at = now() WHERE id = ${campaignId}`);
+    const put = (body: Record<string, unknown>) =>
+      request(h.app).put(`${setup(campaignId)}/page-design`).set('cookie', admin.cookie).send(body);
+    const reviews = { on: true, heading: null, items: [{ quote: 'Arrived and works.', name: 'Lee', label: 'Backer' }] };
+
+    expect((await put({ reviews }).expect(400)).body.error).toBe('reason_required');
+    const saved = await put({ reviews, ...why('Enough reviews are in.') }).expect(200);
+    expect(saved.body.design.reviews).toEqual(reviews);
+    // Switched off again, at any time.
+    expect((await put({ reviews: { ...reviews, on: false }, ...why('Pausing it.') }).expect(200)).body.design.reviews.on).toBe(false);
+    // Anything else is still a before-launch change.
+    expect((await put({ reviews, checks: { icon: 'plus' }, ...why() }).expect(422)).body.error).toBe('live_edit_refused');
+    expect((await put({ interview: { transcript: 'Hello' }, ...why() }).expect(422)).body.error).toBe('live_edit_refused');
+
+    const rows = (await trail(campaignId)).filter((r) => r.fieldKey === 'build.page_design');
+    expect(rows.map((r) => r.internalReason).sort()).toEqual(['Enough reviews are in.', 'Pausing it.']);
+  });
+
+  it('takes the interview recording as an upload, plays it through the page, and never counts it as a product visual', async () => {
+    const campaignId = await claimedCampaign();
+    const wav = Buffer.alloc(44 + 800);
+    wav.write('RIFF', 0);
+    wav.writeUInt32LE(36 + 800, 4);
+    wav.write('WAVE', 8);
+    wav.write('fmt ', 12);
+    wav.writeUInt32LE(16, 16);
+    wav.writeUInt16LE(1, 20);
+    wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(8000, 24);
+    wav.writeUInt32LE(16000, 28);
+    wav.writeUInt16LE(2, 32);
+    wav.writeUInt16LE(16, 34);
+    wav.write('data', 36);
+    wav.writeUInt32LE(800, 40);
+    const grantFor = (bytes: Buffer, contentType: string, purpose = 'interview_audio') =>
+      request(h.app)
+        .post(`${setup(campaignId)}/uploads`)
+        .set('cookie', admin.cookie)
+        .send({ purpose, contentType, byteSize: bytes.byteLength, checksumSha256: createHash('sha256').update(bytes).digest('hex'), filename: 'interview.wav' });
+
+    // A browser's own name for WAV is stored as the one the page plays.
+    const grant = await grantFor(wav, 'audio/x-wav').expect(200);
+    expect(grant.body.requiredHeaders['Content-Type'] ?? grant.body.requiredHeaders['content-type']).toBe('audio/wav');
+    storage.put(String(grant.body.url).replace(`memory://${storage.bucket}/`, ''), 'audio/wav', wav);
+    await request(h.app).post(`${setup(campaignId)}/uploads/${grant.body.assetId}/verify`).set('cookie', admin.cookie).send({}).expect(201);
+    const [asset] = await h.db.select().from(campaignAssets).where(eq(campaignAssets.id, grant.body.assetId));
+    expect(asset).toMatchObject({ purpose: 'interview_audio', state: 'stored', contentType: 'audio/wav' });
+    expect(asset!.storageKey).toMatch(/\/interview_audio\/[0-9a-f-]+\.wav$/);
+
+    // Bytes that are not the recording they claim are refused; so is audio as a product visual.
+    const notAudio = png(90, 2);
+    const fake = await grantFor(notAudio, 'audio/mpeg').expect(200);
+    storage.put(String(fake.body.url).replace(`memory://${storage.bucket}/`, ''), 'audio/mpeg', notAudio);
+    expect((await request(h.app).post(`${setup(campaignId)}/uploads/${fake.body.assetId}/verify`).set('cookie', admin.cookie).send({}).expect(422)).body.error).toBe('file_rejected');
+    expect((await grantFor(wav, 'audio/wav', 'visual').expect(422)).body.error).toBe('file_type_unsupported');
+    expect((await grantFor(wav, 'application/pdf').expect(422)).body.error).toBe('file_type_unsupported');
+
+    const panel = await request(h.app)
+      .get(`/api/admin/founder-panel/${await prospectOf(campaignId)}`)
+      .set('cookie', admin.cookie)
+      .expect(200);
+    const content = panel.body.setup.page.content;
+    expect(content.visuals).toEqual([]);
+    expect(content.interview.audio).toEqual({ id: grant.body.assetId, src: expect.stringMatching(/\/download$/), contentType: 'audio/wav' });
+    const played = await request(h.app).get(content.interview.audio.src).set('cookie', admin.cookie).expect(200);
+    expect(played.headers['content-type']).toMatch(/^audio\/wav/);
+
+    const added = (await trail(campaignId)).find((r) => r.fieldKey === `asset.${grant.body.assetId}`);
+    expect(added?.newValue).toBe('Interview audio: interview.wav');
+  });
+});

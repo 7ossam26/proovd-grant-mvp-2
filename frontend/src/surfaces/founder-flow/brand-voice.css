@@ -7,7 +7,7 @@
 .ff-vc__chip { padding:16px 30px; gap:32px; border-radius:24px; font-size:40px; font-weight:500; letter-spacing:0; }
 .ff-vc__caret { font-size:28px; }
 .ff-vc__hint { margin-top:108px; padding-bottom:5px; font-size:40px; font-weight:700; border-bottom:1px dotted #a2afa8; }
-.ff-vc__cta { width:1015px; height:102px; margin-top:150px; border-radius:20px; font-size:44px; box-shadow:inset 0 3px 10px rgb(255 255 255 / .65); }
+.ff-vc__cta { width:1015px; height:102px; margin-top:150px; border-radius:20px; font-size:44px; box-shadow:none; }
 .ff-vc__sheet,.ff-vc__sheet--add { width:min(1280px,84vw); padding:22px; border-radius:72px; }
 .ff-vc__card { min-height:min(860px,68vh); padding:clamp(30px,3vw,64px); border-radius:58px; }
 .ff-vc__sheet-title { font-weight:500; font-size:clamp(22px,2vw,40px); }
@@ -17,7 +17,7 @@
 .ff-vc__opt.is-on { font-weight:600; }
 .ff-vc__opt { padding:10px 28px; font-size:clamp(20px,2vw,40px); }
 .ff-vc__opt--sm { font-size:clamp(18px,1.6vw,32px); border-radius:20px; }
-.ff-vc__done,.ff-vc__done--sm { border-radius:999px; box-shadow:inset 0 3px 10px rgb(255 255 255 / .65); }
+.ff-vc__done,.ff-vc__done--sm { border-radius:999px; box-shadow:none; }
 .ff-vc__more { border-radius:22px; font-weight:500; }
 .ff-vc__more-label { font-weight:500; }
 @media(max-width:600px) {
@@ -101,4 +101,28 @@
     font-size: clamp(23px, 6.6vw, 29px);
   }
   .ff-vc__back { min-height: 44px; font-size: 12px; }
+}
+
+/* Help (2026-11-16): the same mint underlined word as on every other setup
+   page, not a square outlined box. */
+.ff-vc__help { min-height:44px; padding:0; border:0; border-radius:0; background:none; font-size:clamp(16px,.98vw,20px); letter-spacing:0; text-decoration:underline; text-underline-offset:4px; }
+.ff-vc__help:hover { background:none; }
+
+/* Brand traits (2026-11-16): a size smaller, and the sentence keeps room for
+   three lines (the empty sentence's own height, and up to eight traits) with
+   its words centred in it, so "Add more" and Next hold their place while
+   traits are added. */
+@media(min-width:601px) {
+ .ff-vc__brand,.ff-vc__word { font-size:58px; }
+ .ff-vc__chip { padding:14px 26px; gap:28px; font-size:34px; }
+ .ff-vc__caret { font-size:24px; }
+ .ff-vc__panel { min-height:284px; align-content:center; }
+ /* The replacement sheet sits in the middle of the window, not near its top. */
+ .ff-vc__scrim:has(> .ff-vc__sheet:not(.ff-vc__sheet--add)) { padding:7vh 0; }
+ .ff-vc__scrim > .ff-vc__sheet:not(.ff-vc__sheet--add) { margin:auto; }
+}
+@media(max-width:600px) {
+ .ff-vc__brand, .ff-vc__word { font-size:clamp(30px, 8.6vw, 40px); }
+ .ff-vc__chip { font-size:clamp(20px, 5.6vw, 25px); }
+ .ff-vc__panel { min-height:168px; align-content:center; }
 }

@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
 const demo = vi.hoisted(() => ({ on: true }));
@@ -71,40 +70,14 @@ function renderStep() {
   render(<RouterProvider router={router} />);
 }
 
-describe('Application Review — local testing approval', () => {
-  it('approves a waiting test application and unlocks Jump In', async () => {
-    const user = userEvent.setup();
-    renderStep();
-
-    expect(await screen.findByRole('heading', { name: 'Application in review' })).toBeInTheDocument();
-    const approve = screen.getByRole('button', { name: 'Approve (local testing)' });
-    await user.click(approve);
-
-    expect(await screen.findByRole('heading', { name: 'Your application is approved' })).toBeInTheDocument();
-    const jumpIn = screen.getByRole('button', { name: 'Jump In' });
-    // A new element: the Approve button carries inline hover colours that would hide Jump In's label.
-    expect(jumpIn).not.toBe(approve);
-    expect(requests.filter((r) => r.url === APPROVE && r.method === 'POST')).toHaveLength(1);
-  });
-
-  it('says why when the shortcut refuses, and stays on the review', async () => {
-    approveAnswer = {
-      status: 403,
-      body: { whatHappened: 'Only Founders created by /draft/reference can be approved this way.' },
-    };
-    const user = userEvent.setup();
-    renderStep();
-
-    await user.click(await screen.findByRole('button', { name: 'Approve (local testing)' }));
-    expect(await screen.findByText(/Only Founders created by \/draft\/reference/)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Application in review' })).toBeInTheDocument();
-  });
-
-  it('has no shortcut outside local builds', async () => {
-    demo.on = false;
+// 2026-11-16: the owner asked for the local-testing Approve button to go. A
+// local test Founder is approved from the Admin panel, or by POSTing to the
+// dev route in APPROVE directly.
+describe('Application Review — no local approval button', () => {
+  it('shows no shortcut, even in a local pitch-demo build', async () => {
     renderStep();
     expect(await screen.findByRole('heading', { name: 'Application in review' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Approve (local testing)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Approve/ })).not.toBeInTheDocument();
   });
 });
 

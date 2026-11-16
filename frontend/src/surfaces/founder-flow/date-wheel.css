@@ -70,11 +70,11 @@
   height:60px; margin-top:14px; border:0; border-radius:18px;
   background:#41ed98; color:#fff;
   font:900 24px/1 'Satoshi',sans-serif;
-  box-shadow:inset 0 3px 8px #ffffff80;
+  box-shadow:none;
   cursor:pointer; transition:background-color .18s ease;
 }
 .date-wheel__set:active { background:#2ddd88; }
-.date-wheel__set:disabled { background:#a2afa8; box-shadow:inset 0 3px 8px #ffffff59; cursor:default; }
+.date-wheel__set:disabled { background:#a2afa8; box-shadow:none; cursor:default; }
 .date-wheel__set:focus-visible { outline:2px solid #013f17; outline-offset:4px; }
 
 /* Wider screens: the same picker as a card in the middle of the screen. */
@@ -91,6 +91,14 @@
   .date-wheel__grabber { display:none; }
   .date-wheel__title { margin-top:32px; }
 }
+/* Grown out of its field (DateWheelSheet's `origin`, GSAP): the card takes
+   no CSS entrance of its own, only a quick fade on the way out while the
+   shape shrinks back into the field underneath it. */
+.date-wheel__ghost { position:fixed; z-index:1201; display:none; box-sizing:border-box; border:1px solid transparent; pointer-events:none; }
+@media (min-width:601px) { .date-wheel { z-index:1202; } }
+.date-wheel[data-morph] { animation:none; }
+.date-wheel[data-morph][data-state='closed'] { animation:date-wheel-fade-out .16s ease both; }
+@keyframes date-wheel-fade-out { to { opacity:0; } }
 @keyframes date-wheel-pop-in { from { opacity:0; transform:translate(-50%, calc(-50% + 18px)) scale(.97); } }
 @keyframes date-wheel-pop-out { to { opacity:0; transform:translate(-50%, calc(-50% + 18px)) scale(.97); } }
 @keyframes date-wheel-in { from { transform:translateY(100%); } }
@@ -101,3 +109,19 @@
   .date-wheel, .date-wheel[data-state='closed'], .date-wheel__shade, .date-wheel__shade[data-state='closed'] { animation-duration:.01ms; }
   .date-wheel[data-settling] { transition:none; }
 }
+
+/* Wide screens: the card opens under the field that opened it (2026-11-17),
+   placed by DateWheelSheet's placeUnder, a little more compact so it fits
+   under the field more often, over a lighter shade. Without motion it fades;
+   with motion it grows out of the field (the morph above). */
+@media (min-width:601px) {
+  .date-wheel[data-anchored] { transform:none; padding:0 24px 22px; border-radius:22px; }
+  .date-wheel[data-anchored]:not([data-morph]) { animation:date-wheel-fade-in .18s ease both; }
+  .date-wheel[data-anchored]:not([data-morph])[data-state='closed'] { animation:date-wheel-fade-out .14s ease both; }
+  .date-wheel[data-anchored] .date-wheel__title { margin-top:22px; font-size:21px; }
+  .date-wheel[data-anchored] .date-wheel__wheels { margin-top:14px; }
+  .date-wheel[data-anchored] .date-wheel__problem { margin-top:6px; }
+  .date-wheel[data-anchored] .date-wheel__set { height:50px; margin-top:8px; border-radius:14px; font-size:21px; }
+  .date-wheel__shade[data-anchored] { background:rgb(1 23 8 / 18%); }
+}
+@keyframes date-wheel-fade-in { from { opacity:0; } }

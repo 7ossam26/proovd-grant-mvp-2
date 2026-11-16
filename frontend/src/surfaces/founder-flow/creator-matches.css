@@ -47,7 +47,7 @@
 .creator-matches__actions { display:grid; grid-template-columns:1fr 1fr; gap:calc(16 * var(--match-unit)); margin-top:calc(72 * var(--match-unit)); }
 .creator-matches__actions button { height:calc(82 * var(--match-unit)); border-radius:calc(15 * var(--match-unit)); font-size:calc(30 * var(--match-unit)); line-height:1.2; }
 .creator-matches__actions .creator-matches__pass { border:1px solid #454545; color:#082114; }
-.creator-matches__actions .creator-matches__accept { background:#38e995; color:#fff; font-weight:900; box-shadow:inset 0 2px 7px 2px #c1ffd8; }
+.creator-matches__actions .creator-matches__accept { background:#38e995; color:#fff; font-weight:900; box-shadow:none; }
 .creator-matches__pass:hover:not(:disabled) { background:#edf9f2; }
 .creator-matches__accept:hover:not(:disabled) { background:#24df83; }
 .creator-matches__actions button:disabled { opacity:.55; }

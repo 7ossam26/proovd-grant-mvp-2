@@ -4923,7 +4923,7 @@ html.no-motion .ff-compet__say { transition: none; }
   letter-spacing: -0.02em;
   cursor: pointer;
   outline: none;
-  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
+  box-shadow: none;
 }
 .ff-compet__next:hover { background: #3BDC8C; }
 .ff-compet__next:focus-visible { outline: 6px solid #013F17; outline-offset: 6px; }
@@ -4983,7 +4983,7 @@ html.no-motion .ff-compet__say { transition: none; }
   color: #FAFAFA;
   cursor: pointer;
   outline: none;
-  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
+  box-shadow: none;
 }
 .ff-compet__done:hover { background: #3BDC8C; }
 .ff-compet__done:focus-visible { outline: 6px solid #013F17; outline-offset: 6px; }
@@ -5179,6 +5179,14 @@ html.no-motion .ff-compet__say { transition: none; }
   font-family: 'Satoshi', sans-serif;
   font-size: 16px;
   line-height: normal;
+  /* The scene unit (2026-11-16, the "Teeb Reach Orbit" reference): the
+     924×540 frame fitted to the window with a 4% margin, and its own rule on
+     phones. `reachIntro` writes the exact pixels on arrival and on resize;
+     these are the same sums for the first frame. */
+  --reach-u: calc(min(100svh, 100vw * 540 / 924) * .96);
+}
+@media (max-width: 700px), (max-aspect-ratio: 11 / 10) {
+  .ff-reach { --reach-u: min(62svh, 120vw); }
 }
 
 /* The perspective space. `1400px` is the authored value and is what renders
@@ -5215,17 +5223,26 @@ html.no-motion .ff-compet__say { transition: none; }
   margin-top: -45px;
   visibility: hidden;
   pointer-events: none;
+  transform-style: preserve-3d;
 }
 /* `img, svg, video { max-width: 100%; height: auto }` is global in this file,
    and `height: auto` would collapse the phone to its own aspect ratio inside a
    box the layout pass has already sized. Both are overridden explicitly, as
    every other image on a fixed composition in this stylesheet is. */
 .ff-reach__phone img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   max-width: none;
   display: block;
   user-select: none;
+}
+/* The phone's back, turned to face the other way; the frame loop fades it in
+   as the phone swings away from the camera. */
+.ff-reach__phone img + img {
+  transform: rotateY(180deg);
+  visibility: hidden;
 }
 
 /* The headline. Centred with the `translate` PROPERTY rather than with
@@ -5249,17 +5266,16 @@ html.no-motion .ff-compet__say { transition: none; }
   z-index: 10;
   translate: -50% -50%;
   margin: 0;
-  width: min(820px, 86vw);
+  /* Sized from the same unit as the rings, as in the reference, and drawn
+     straight over them with nothing behind it. */
+  width: min(calc(var(--reach-u) * .889), 86vw);
   text-align: center;
-  font-size: clamp(18px, 3.4vw, 46px);
+  font-size: calc(var(--reach-u) * .046);
   line-height: 1.3;
   font-weight: 700;
   letter-spacing: -0.015em;
   color: #013F17;
   text-wrap: pretty;
-  /* Text wrapping grows this layer naturally; the circular orbits stay intact. */
-  background: #FAFAFA;
-  box-shadow: 0 0 0 8px #FAFAFA;
 }
 
 /* The number. `min-width: 5.4ch` and tabular figures are what stop the words
@@ -5273,6 +5289,19 @@ html.no-motion .ff-compet__say { transition: none; }
   font-variant-numeric: tabular-nums;
   color: #41ED98;
 }
+
+/* Five digits or fewer: `5.4ch` is wider than the figure, and right-aligned it
+   left a gap between "of" and the number. The box is sized by a hidden copy of
+   the final figure instead, and the running count is centred over it, so the
+   words still hold still while it counts and nothing is left over once it
+   lands. The count is the grid item GSAP scales for the last pop. */
+.ff-reach__num--short {
+  display: inline-grid;
+  min-width: 0;
+  justify-items: center;
+}
+.ff-reach__num--short > * { grid-area: 1 / 1; }
+.ff-reach__num-size { visibility: hidden; }
 
 /* The CTA. `opacity: 0` is the rest state: the button only renders once the
    orbit has collapsed, and `reachCtaIn` is what brings it in. With motion off
@@ -5297,7 +5326,7 @@ html.no-motion .ff-compet__say { transition: none; }
   color: #E9FFE1;
   cursor: pointer;
   opacity: 0;
-  box-shadow: 0px 4px 16px rgba(255, 255, 255, 0.75) inset;
+  box-shadow: none;
 }
 .ff-reach__cta:hover {
   background: #FAFAFA;
@@ -5314,7 +5343,6 @@ html.no-motion .ff-compet__say { transition: none; }
 html.no-motion .ff-reach__cta { opacity: 1; }
 
 @media (max-width: 1024px) {
-  .ff-reach__head { font-size: clamp(26px, 4.5vw, 40px); }
   .ff-reach__cta {
     top: calc(50% + var(--reach-head-half-height, 64px) + 24px);
     min-height: 44px;
@@ -5571,7 +5599,7 @@ html.no-motion .ff-reach__cta { opacity: 1; }
   line-height: normal;
   letter-spacing: -0.02em;
   cursor: pointer;
-  box-shadow: 0 5px 20px rgba(255, 255, 255, 0.66) inset;
+  box-shadow: none;
   outline: none;
 }
 .ff-pc__cta:hover { background: #3BDC8C; }
@@ -5977,7 +6005,7 @@ html.no-motion .ff-reach__cta { opacity: 1; }
   letter-spacing: -0.02em;
   cursor: pointer;
   outline: none;
-  box-shadow: 0px 3px 12px rgba(255, 255, 255, 0.42) inset;
+  box-shadow: none;
 }
 .ff-soc__cta:hover { background: #3BDC8C; }
 .ff-soc__cta:focus-visible { outline: 3px solid #013F17; outline-offset: 4px; }
@@ -8268,7 +8296,7 @@ html.no-motion .ff-story__say { transition: none; }
   letter-spacing: -0.02em;
   cursor: pointer;
   outline: none;
-  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
+  box-shadow: none;
 }
 .ff-story__next:hover { background: #3BDC8C; }
 .ff-story__next:focus-visible { outline: 6px solid #013F17; outline-offset: 6px; }
@@ -8324,7 +8352,7 @@ html.no-motion .ff-story__say { transition: none; }
   color: #FAFAFA;
   cursor: pointer;
   outline: none;
-  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
+  box-shadow: none;
 }
 .ff-story__done:hover { background: #3BDC8C; }
 .ff-story__done:focus-visible { outline: 6px solid #013F17; outline-offset: 6px; }
@@ -8709,7 +8737,7 @@ html.no-motion .ff-story__say { transition: none; }
   letter-spacing: -0.02em;
   cursor: pointer;
   /* The owner ruling's inset highlight, at the reference's own values. */
-  box-shadow: 0px 3px 12px rgba(255, 255, 255, 0.42) inset;
+  box-shadow: none;
   outline: none;
 }
 .ff-ll__cta:hover { background: #3BDC8C; }
@@ -9049,7 +9077,7 @@ html.no-motion .ff-story__say { transition: none; }
   line-height: normal;
   letter-spacing: -.02em;
   cursor: pointer;
-  box-shadow: 0 3px 12px rgba(255, 255, 255, .42) inset;
+  box-shadow: none;
 }
 .ff-brandlogo__cta:hover { background: #3BDC8C; }
 .ff-brandlogo__help:focus-visible,
@@ -9620,7 +9648,7 @@ html.no-motion .ff-story__say { transition: none; }
   letter-spacing: -0.02em;
   cursor: pointer;
   outline: none;
-  box-shadow: 0px 3px 12px rgba(255, 255, 255, 0.42) inset;
+  box-shadow: none;
   transition: background 0.2s ease;
 }
 .ff-vis__cta:hover { background: #3BDC8C; }
@@ -10198,7 +10226,7 @@ html.no-motion .ff-story__say { transition: none; }
   letter-spacing: -0.02em;
   cursor: pointer;
   outline: none;
-  box-shadow: 0px 3px 12px rgba(255, 255, 255, 0.42) inset;
+  box-shadow: none;
   transition: background 0.2s ease;
 }
 .ff-col__cta:hover { background: #3BDC8C; }
@@ -10555,7 +10583,7 @@ html.no-motion .ff-story__say { transition: none; }
   line-height: normal;
   letter-spacing: -0.02em;
   cursor: pointer;
-  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
+  box-shadow: none;
   outline: none;
 }
 .ff-vc__cta:hover { background: #3BDC8C; }
@@ -10781,7 +10809,7 @@ html.no-motion .ff-story__say { transition: none; }
      be a difference rather than a fix. */
   padding: 1px 6px;
   font-size: clamp(16px, 1.6vw, 23px);
-  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
+  box-shadow: none;
 }
 
 .ff-vc__more-label {
@@ -11243,7 +11271,7 @@ html.no-motion .ff-story__say { transition: none; }
   letter-spacing: -0.02em;
   cursor: pointer;
   outline: none;
-  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
+  box-shadow: none;
 }
 .ff-int__cta:hover { background: #3BDC8C; }
 .ff-int__cta:focus-visible { outline: 6px solid #013F17; outline-offset: 6px; }
@@ -11582,7 +11610,7 @@ html.no-motion .ff-story__say { transition: none; }
   line-height: normal;
   letter-spacing: -0.02em;
   cursor: pointer;
-  box-shadow: 0px 3px 12px rgba(255, 255, 255, 0.42) inset;
+  box-shadow: none;
   outline: none;
 }
 .ff-hl__cta:hover { background: #3BDC8C; }
@@ -12059,7 +12087,7 @@ html.no-motion .ff-story__say { transition: none; }
   line-height: normal;
   letter-spacing: -0.02em;
   cursor: pointer;
-  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
+  box-shadow: none;
 }
 .ff-payx__cta:hover { background: #3BDC8C; }
 
@@ -12369,7 +12397,7 @@ html.no-motion .ff-story__say { transition: none; }
   font: 900 58px/1 'Satoshi', sans-serif;
   letter-spacing: -.02em;
   cursor: pointer;
-  box-shadow: 0 3px 12px rgba(255, 255, 255, .42) inset;
+  box-shadow: none;
 }
 .ff-paypick__cta:hover,
 .ff-paypick__explainer-cta:hover { background: #3BDC8C; }
@@ -12400,7 +12428,7 @@ html.no-motion .ff-story__say { transition: none; }
 }
 .ff-paypick__modal-tag { color: #7FD9A4; font-size: clamp(11px, 1vw, 14px); font-weight: 900; letter-spacing: .16em; text-transform: uppercase; }
 .ff-paypick__modal p { margin: clamp(26px, 2.8vw, 38px) 0 0; color: #013F17; font-size: clamp(18px, 1.8vw, 26px); font-weight: 700; line-height: 1.4; letter-spacing: -.02em; text-wrap: pretty; }
-.ff-paypick__modal button { width: 100%; height: clamp(52px, 5vw, 68px); margin-top: clamp(40px, 4.4vw, 60px); border: 0; border-radius: 2px; background: #41ED98; color: #FAFAFA; font: 900 clamp(16px, 1.5vw, 22px)/1 'Satoshi', sans-serif; letter-spacing: -.02em; cursor: pointer; box-shadow: 0 3px 12px rgba(255, 255, 255, .42) inset; }
+.ff-paypick__modal button { width: 100%; height: clamp(52px, 5vw, 68px); margin-top: clamp(40px, 4.4vw, 60px); border: 0; border-radius: 2px; background: #41ED98; color: #FAFAFA; font: 900 clamp(16px, 1.5vw, 22px)/1 'Satoshi', sans-serif; letter-spacing: -.02em; cursor: pointer; box-shadow: none; }
 
 .ff-paypick__explainer-column {
   position: absolute;
@@ -12864,7 +12892,7 @@ html.no-motion .ff-story__say { transition: none; }
 .ff-faq__cta {
   border: none;
   background: #41ED98;
-  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
+  box-shadow: none;
 }
 .ff-faq__cta:hover { background: #3BDC8C; }
 .ff-faq__add:focus-visible,
@@ -13330,7 +13358,7 @@ html.no-motion .ff-story__say { transition: none; }
   border: 0;
   border-radius: 2px;
   background: #41ED98;
-  box-shadow: 0 3px 12px rgba(255, 255, 255, .42) inset;
+  box-shadow: none;
   color: #FAFAFA;
   font: 900 48px/1 'Satoshi', sans-serif;
   letter-spacing: -.02em;
@@ -13749,7 +13777,7 @@ html.no-motion .ff-story__say { transition: none; }
   border: 0;
   border-radius: 2px;
   background: #41ED98;
-  box-shadow: 0 3px 12px rgba(255,255,255,.42) inset;
+  box-shadow: none;
   color: #FAFAFA;
   font-family: 'Satoshi', sans-serif;
   font-size: 70px;
@@ -14293,7 +14321,7 @@ html.no-motion .ff-story__say { transition: none; }
   text-align: center;
   cursor: pointer;
   outline: none;
-  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
+  box-shadow: none;
 }
 .ff-fee__cta:hover { background: #3BDC8C; }
 .ff-fee__cta:focus-visible { outline: 6px solid #013F17; outline-offset: 6px; }
@@ -14568,7 +14596,7 @@ html.no-motion .ff-story__say { transition: none; }
   text-decoration: none;
   cursor: pointer;
   outline: none;
-  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
+  box-shadow: none;
 }
 .ff-fee__sheet-cta:hover { background: #3BDC8C; color: #FAFAFA; }
 .ff-fee__sheet-cta:focus-visible { outline: 3px solid #013F17; outline-offset: 4px; }

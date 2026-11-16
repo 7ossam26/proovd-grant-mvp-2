@@ -82,6 +82,7 @@ import {
   saveSetupField,
   wireValue,
 } from './pageCopy.js';
+import { PageExtras } from './pageExtras.js';
 
 export { centsFromDollars } from './contentEdits.js';
 
@@ -646,6 +647,7 @@ export function CampaignSetupStage({ detail, panel, onSaved }: StageProps) {
 
         <div className="record-groups">
           {campaignId && content ? <CampaignPagePreview campaignId={campaignId} content={content} /> : null}
+          {campaignId ? <PageExtras campaignId={campaignId} content={content ?? null} live={live} onSaved={onSaved} /> : null}
 
           <RecordGroup title="Before approving" rows={readinessRows} />
 

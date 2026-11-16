@@ -1,8 +1,50 @@
-/** Local microphone visualization only: no audio is stored or sent anywhere. */
+/**
+ * Local microphone visualization only: no audio is stored or sent anywhere.
+ *
+ * One AudioContext serves the page, made ahead of time (2026-11-17).
+ * Creating the first AudioContext in a page holds the main thread while the
+ * browser starts its audio engine: 290–295ms in Chrome on Windows, measured
+ * (a second one takes 20–30ms, and a context with no output device costs the
+ * same). The meter used to make its own the moment the recording view
+ * mounted, in the middle of that view's entrance, so the hand-off froze for a
+ * third of a second and then jumped. Now the page warms one while nothing is
+ * moving (`warmVoiceMeter`), the press resumes it inside its own gesture
+ * (`wakeVoiceMeter`, which is also what lets it run), every recording on the
+ * page reuses it, and the page closes it as it goes (`closeVoiceMeter`).
+ */
+let shared: AudioContext | null = null;
+
+/** The page's meter context, made now if it does not exist yet. */
+export function warmVoiceMeter(): AudioContext | null {
+  if (shared && shared.state !== 'closed') return shared;
+  if (typeof AudioContext === 'undefined') return null;
+  try {
+    shared = new AudioContext();
+  } catch {
+    shared = null;
+  }
+  return shared;
+}
+
+/** In the press: running from here on (cheap once warm). */
+export function wakeVoiceMeter(): void {
+  void warmVoiceMeter()?.resume().catch(() => undefined);
+}
+
+/** The page is going: its audio engine goes with it. */
+export function closeVoiceMeter(): void {
+  const context = shared;
+  shared = null;
+  if (context && context.state !== 'closed') void context.close().catch(() => undefined);
+}
+
 export function startVoiceMeter(
   bars: HTMLElement[],
   isPaused: () => boolean,
   existingStream?: MediaStream,
+  /** The bars stay flat this long after the call, while the recording view's
+   *  entrance plays; the microphone is still asked for at once. */
+  options: { delayMs?: number } = {},
 ): () => void {
   let disposed = false;
   let frame = 0;
@@ -10,15 +52,17 @@ export function startVoiceMeter(
   let context: AudioContext | undefined;
   let source: MediaStreamAudioSourceNode | undefined;
   let analyser: AnalyserNode | undefined;
+  const begun = performance.now();
   const levels = bars.map(() => .06);
   const flatten = () => bars.forEach(bar => { bar.style.transform = 'scaleY(0.06)'; });
   flatten();
 
+  // The shared context stays open for the next recording; only this meter's
+  // own nodes and stream go.
   const release = () => {
     source?.disconnect();
     analyser?.disconnect();
     if (stream && !existingStream) stream.getTracks().forEach(track => track.stop());
-    if (context && context.state !== 'closed') void context.close().catch(() => {});
     source = undefined;
     analyser = undefined;
     stream = undefined;
@@ -30,14 +74,18 @@ export function startVoiceMeter(
     try {
       stream = existingStream ?? await navigator.mediaDevices.getUserMedia({ audio: true });
       if (disposed) { release(); return; }
-      context = new AudioContext();
+      const wait = (options.delayMs ?? 0) - (performance.now() - begun);
+      if (wait > 0) await new Promise(resolve => window.setTimeout(resolve, wait));
+      if (disposed) { release(); return; }
+      context = warmVoiceMeter() ?? undefined;
+      if (!context) { release(); return; }
       source = context.createMediaStreamSource(stream);
       analyser = context.createAnalyser();
       analyser.fftSize = 1024;
       analyser.smoothingTimeConstant = .65;
       source.connect(analyser);
       // Do not connect to the destination: microphone audio must never play back.
-      await context.resume();
+      if (context.state !== 'running') await context.resume();
       if (disposed) { release(); return; }
       const samples = new Float32Array(analyser.fftSize);
       const frequencies = new Uint8Array(analyser.frequencyBinCount);

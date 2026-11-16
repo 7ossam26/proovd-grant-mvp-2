@@ -96,11 +96,19 @@ function PasswordFields() {
             <div className="ff-draft-pw__field">
               <div className="ff-draft-pw__label-row">
                 <label htmlFor="draft-new-password">New Password</label>
-                <button type="button" className="ff-draft-pw__show" aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? 'Hide password' : 'Show password'}</button>
               </div>
-              {/* The keyboard's key says "next" and goes to the second field. */}
-              <input id="draft-new-password" type={visible ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false} enterKeyHint="next" aria-describedby={strong ? undefined : 'draft-password-requirements'} value={password} onChange={event => setPassword(event.target.value)}
-                onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); confirmField.current?.focus(); } }} />
+              {/* The eye inside the field shows or hides both fields, as the
+                  text toggle above it used to. */}
+              <div className="ff-draft-pw__input">
+                {/* The keyboard's key says "next" and goes to the second field. */}
+                <input id="draft-new-password" type={visible ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false} enterKeyHint="next" aria-describedby={strong ? undefined : 'draft-password-requirements'} value={password} onChange={event => setPassword(event.target.value)}
+                  onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); confirmField.current?.focus(); } }} />
+                <button type="button" className="ff-draft-pw__show" aria-pressed={visible} aria-label={visible ? 'Hide password' : 'Show password'} onClick={() => setVisible(!visible)}>
+                  {visible
+                    ? <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.4 5.2A9.8 9.8 0 0 1 12 4.9c5.2 0 8.8 4.6 9.8 7.1a11.7 11.7 0 0 1-2.9 4M6.3 6.6C4.3 8 2.9 10 2.2 12c1 2.5 4.6 7.1 9.8 7.1 1.8 0 3.4-.5 4.8-1.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    : <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.2 12C3.2 9.5 6.8 4.9 12 4.9s8.8 4.6 9.8 7.1c-1 2.5-4.6 7.1-9.8 7.1S3.2 14.5 2.2 12Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.8" /></svg>}
+                </button>
+              </div>
             </div>
             <div className="ff-draft-pw__field">
               <div className="ff-draft-pw__label-row"><label htmlFor="draft-confirm-password">One more time</label></div>

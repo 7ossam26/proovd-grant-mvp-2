@@ -219,7 +219,8 @@ export async function loadWorkspaceRows(
 
 function toSnapshot(rows: WorkspaceRows): WorkspaceSnapshot {
   return {
-    assets: rows.assets.map((a) => ({
+    // The founder interview's recording is Admin's upload for the page (2026-11-16), not Founder evidence.
+    assets: rows.assets.flatMap((a) => (a.purpose === 'interview_audio' ? [] : [{ ...a, purpose: a.purpose }])).map((a) => ({
       id: a.id,
       purpose: a.purpose,
       state: a.state,

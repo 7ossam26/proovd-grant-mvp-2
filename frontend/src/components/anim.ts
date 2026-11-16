@@ -12,7 +12,7 @@
  * re-hardcoded; colours are read from CSS custom properties, never literals.
  */
 
-import { REACH_CAMERA_TILT, REACH_RINGS, reachSceneUnit, reachClearanceUnit } from './reach-layout.js';
+import { REACH_CAMERA_TILT, REACH_PERSPECTIVE, REACH_PHONES, REACH_RINGS, reachIsNarrow, reachRingRadius, reachSpin, reachUnit } from './reach-layout.js';
 
 // The vendored runtime is plain JS on window; gsap is likewise a global.
 type GSAP = {
@@ -56,6 +56,11 @@ type GSAP = {
     // how many words the headline split into.
     duration: () => number;
     kill: () => unknown;
+    // Real, declared when the fee summary's entrance needed it (2026-11-16):
+    // its teardown jumps the timeline to its end so nothing is left mid-way.
+    progress: (value: number) => unknown;
+    // Real; playFresh starts a paused timeline from zero on a fresh frame (2026-11-17).
+    restart: () => unknown;
   };
   killTweensOf: (t: unknown) => unknown;
   /*
@@ -2846,10 +2851,13 @@ export function recIntro(root: HTMLElement | null): () => void {
   if (!g || !root || !motionLive()) return () => {};
 
   const row = root.querySelector<HTMLElement>('[data-rec-row]');
+  let cancelCols = () => {};
   if (row) {
     const cols = Array.from(row.children);
     g.killTweensOf(cols);
-    g.fromTo(
+    const colsIn = g.timeline({ paused: true });
+    cancelCols = playFresh(colsIn);
+    colsIn.fromTo(
       cols,
       { y: 14, opacity: 0 },
       {
@@ -2860,12 +2868,14 @@ export function recIntro(root: HTMLElement | null): () => void {
         stagger: refDur(0.05),
         clearProps: 'transform,opacity',
       },
+      0,
     );
   }
 
   const bars = Array.from(root.querySelectorAll<HTMLElement>('[data-wave]'));
   if (!bars.length) {
     return () => {
+      cancelCols();
       if (row) g.killTweensOf(Array.from(row.children));
     };
   }
@@ -2921,9 +2931,302 @@ export function recIntro(root: HTMLElement | null): () => void {
   });
 
   return () => {
+    cancelCols();
     window.cancelAnimationFrame(frame);
     g.killTweensOf(bars);
     if (row) g.killTweensOf(Array.from(row.children));
+  };
+}
+
+/**
+ * Dictation → text (2026-11-16). The way back from a recording used to be a
+ * cut: Done unmounted the waveform, the controls and the live transcript in
+ * one frame, and the words jumped from the transcript's inset to the box's.
+ *
+ * Now the recording view leaves while it is still mounted, in one breath:
+ *
+ *   1. Pause / Done / Retry drop 10px and fade, from the middle outwards.
+ *   2. The waveform folds flat to its own centre line and goes, with the
+ *      LISTENING clock.
+ *   3. The words glide from the transcript's inset to exactly where the box
+ *      writes them, while the box's own text fades in underneath — so what is
+ *      left on screen is the box, already holding the answer.
+ *
+ * `onDone` runs when it has landed (~0.45s); the caller stops the recorder
+ * there. The box's inline colour is left on purpose: the recording flag still
+ * hides its text until the idle render, and `sayReturn` clears it.
+ */
+export function recOutro(root: HTMLElement | null, onDone: () => void): void {
+  const g = gsap();
+  if (!g || !root || !motionLive()) {
+    onDone();
+    return;
+  }
+  const row = root.querySelector<HTMLElement>('[data-rec-row]');
+  const cols = row ? Array.from(row.children) : [];
+  const wave = root.querySelector<HTMLElement>('.ff-position__wave');
+  const level = root.querySelector<HTMLElement>('.ff-position__meter');
+  const words = root.querySelector<HTMLElement>('.ff-position__transcript');
+  const field = root.querySelector<HTMLTextAreaElement>('.ff-position__field');
+  if (row) row.style.pointerEvents = 'none';
+
+  const tl = g.timeline({ paused: true, onComplete: onDone });
+  if (cols.length) {
+    tl.to(cols, { y: 10, opacity: 0, duration: refDur(0.22), ease: 'power2.in', stagger: { each: refDur(0.04), from: 'center' } }, 0);
+  }
+  if (wave) tl.to(wave, { scaleY: 0.04, opacity: 0, transformOrigin: '50% 50%', duration: refDur(0.3), ease: 'power2.in' }, 0);
+  if (level) tl.to(level, { opacity: 0, duration: refDur(0.18), ease: 'power1.in' }, 0);
+
+  if (words && field) {
+    // Where the box will write the first word, relative to where the
+    // transcript wrote it. Only meaningful while neither box is scrolled.
+    const fits = words.scrollHeight <= words.clientHeight + 1 && field.scrollHeight <= field.clientHeight + 1;
+    const ws = getComputedStyle(words);
+    const fs = getComputedStyle(field);
+    const wr = words.getBoundingClientRect();
+    const fr = field.getBoundingClientRect();
+    const dx = fr.left + parseFloat(fs.paddingLeft) - (wr.left + parseFloat(ws.paddingLeft));
+    const dy = fr.top + parseFloat(fs.paddingTop) - (wr.top + parseFloat(ws.paddingTop));
+    // The stage is scaled; `x`/`y` are in its own coordinates.
+    const scale = words.offsetWidth ? wr.width / words.offsetWidth : 1;
+    tl.fromTo(field, { color: 'rgba(1, 63, 23, 0)' }, { color: 'rgba(1, 63, 23, 1)', duration: refDur(0.34), ease: 'power1.out' }, refDur(0.08));
+    tl.to(words, {
+      ...(fits ? { x: dx / scale, y: dy / scale } : {}),
+      opacity: 0,
+      duration: refDur(0.34),
+      ease: ease('out'), // power3.out
+    }, refDur(0.08));
+  }
+  playFresh(tl);
+}
+
+/**
+ * Starts a timeline that was built paused, from zero, on the next frame
+ * (2026-11-17). GSAP dates a new tween from its LAST tick, so whatever held
+ * the main thread just before it (React mounting the recording view, the
+ * microphone opening) was spent out of the animation's first painted frame,
+ * and a 0.38s ease that starts a third of the way along reads as a jump.
+ * Returns a cancel, for a teardown that can run before that frame (React's
+ * dev double-mount does exactly that).
+ */
+function playFresh(tl: { restart: () => unknown }): () => void {
+  const id = requestAnimationFrame(() => {
+    tl.restart();
+  });
+  return () => cancelAnimationFrame(id);
+}
+
+interface BoxShape {
+  height: number;
+  borderColor: string;
+  borderRadius: string;
+}
+
+/**
+ * The competitors box in two shapes, typing and recording, for one GSAP tween
+ * between them: where it is now (or, if nothing holds it mid-way, what
+ * `fromShape` makes it) and what `toShape` makes it. Shapes are `data-rec`
+ * values, null for typing.
+ *
+ * Height, border colour and corners all move on the tween, on the same clock
+ * and curve as Next, and the box's CSS transition is off until the tween
+ * clears it. The height used to run on that CSS transition beside Next's
+ * GSAP one (two clocks a frame apart, so the centred column lurched; fixed
+ * 2026-11-16), and the border's colour and corners still did until
+ * 2026-11-17.
+ */
+function boxShapes(panel: HTMLElement, fromShape: string | null, toShape: string | null): [BoxShape, BoxShape] {
+  gsap()?.killTweensOf(panel);
+  panel.style.transition = 'none';
+  const was = panel.getAttribute('data-rec');
+  const shape = (value: string | null) => {
+    if (value === null) panel.removeAttribute('data-rec');
+    else panel.setAttribute('data-rec', value);
+  };
+  const read = (): BoxShape => {
+    const cs = getComputedStyle(panel);
+    return { height: panel.offsetHeight, borderColor: cs.borderTopColor, borderRadius: cs.borderTopLeftRadius };
+  };
+  // A run cut short leaves the box mid-way, on inline values: start there.
+  if (!panel.style.height) shape(fromShape);
+  const from = read();
+  panel.style.removeProperty('height');
+  panel.style.removeProperty('border-color');
+  panel.style.removeProperty('border-radius');
+  shape(toShape);
+  const to = read();
+  shape(was);
+  return [from, to];
+}
+
+const BOX_CLEAR = 'height,borderColor,borderRadius,transition';
+
+/**
+ * The say-row coming back after a recording: the microphone rises into its
+ * place with a small settle, Next grows back, the box shrinks to its typing
+ * shape and the required star returns, all on one timeline. Clears what
+ * `recOutro` left on the box. Nothing here runs on the page's first arrival.
+ */
+export function sayReturn(root: HTMLElement | null): void {
+  const g = gsap();
+  const field = root?.querySelector<HTMLElement>('.ff-position__field') ?? null;
+  if (field) field.style.removeProperty('color');
+  if (!g || !root || !motionLive()) return;
+  const btn = root.querySelector<HTMLElement>('[data-say-btn]');
+  const next = root.querySelector<HTMLElement>('.ff-position__row');
+  const panel = root.querySelector<HTMLElement>('.ff-position__panel');
+  const star = root.querySelector<HTMLElement>('.ff-position__required');
+  const tl = g.timeline({ paused: true });
+  if (btn) {
+    tl.fromTo(btn, { y: 10, scale: 0.9, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: refDur(0.4), ease: 'back.out(1.5)', clearProps: 'transform,opacity' }, 0);
+  }
+  if (star) tl.fromTo(star, { opacity: 0 }, { opacity: 1, duration: refDur(0.3), ease: 'power1.out', clearProps: 'opacity' }, refDur(0.08));
+  if (panel) {
+    const [from, to] = boxShapes(panel, 'on', null);
+    tl.fromTo(panel, { ...from }, { ...to, duration: refDur(0.38), ease: 'power3.out', clearProps: BOX_CLEAR }, 0);
+  }
+  if (next) {
+    // Next grows back into its own room while the box shrinks.
+    const height = next.offsetHeight;
+    const marginTop = parseFloat(getComputedStyle(next).marginTop) || 0;
+    next.style.overflow = 'hidden';
+    tl.fromTo(
+      next,
+      { height: 0, marginTop: 0, opacity: 0, y: 10 },
+      { height, marginTop, opacity: 1, y: 0, duration: refDur(0.38), ease: 'power3.out', clearProps: 'height,marginTop,opacity,transform,overflow' },
+      0,
+    );
+  }
+  playFresh(tl);
+}
+
+/**
+ * Text → dictation on the competitors page, the way in (2026-11-16, smoothed
+ * 2026-11-17). From the press, while the microphone is being opened, on one
+ * GSAP timeline: the box grows and turns mint (`data-rec="arming"`; height,
+ * border colour and corners, see `boxShapes`), Next folds away on the same
+ * curve so the column glides rather than lurches, and the microphone and the
+ * required star fade. `onStart` runs when that has landed (~0.38s);
+ * `recEnter` takes it from there.
+ */
+export function recHandoff(root: HTMLElement | null, onStart: () => void): void {
+  const g = gsap();
+  if (!g || !root || !motionLive()) {
+    onStart();
+    return;
+  }
+  const btn = root.querySelector<HTMLElement>('[data-say-btn]');
+  const next = root.querySelector<HTMLElement>('.ff-position__row');
+  const panel = root.querySelector<HTMLElement>('.ff-position__panel');
+  const star = root.querySelector<HTMLElement>('.ff-position__required');
+  const tl = g.timeline({ paused: true, onComplete: onStart });
+  if (btn) tl.to(btn, { opacity: 0, scale: 0.9, duration: refDur(0.22), ease: 'power2.in' }, 0);
+  // From an explicit 1: React's commit hides the star by CSS before the first
+  // frame, so a plain `to` would start from 0 and the star would just vanish.
+  if (star) tl.fromTo(star, { opacity: 1 }, { opacity: 0, duration: refDur(0.2), ease: 'power1.out', clearProps: 'opacity' }, 0);
+  if (panel) {
+    const [from, to] = boxShapes(panel, null, 'arming');
+    tl.fromTo(panel, { ...from }, { ...to, duration: refDur(0.38), ease: 'power3.out', clearProps: BOX_CLEAR }, 0);
+  }
+  if (next) {
+    next.style.overflow = 'hidden';
+    tl.fromTo(
+      next,
+      { height: next.offsetHeight, marginTop: parseFloat(getComputedStyle(next).marginTop) || 0, opacity: 1 },
+      { height: 0, marginTop: 0, opacity: 0, duration: refDur(0.38), ease: 'power3.out' },
+      0,
+    );
+  }
+  tl.to({}, { duration: refDur(0.38) }, 0);
+  playFresh(tl);
+}
+
+/**
+ * The recording view's arrival, once it has mounted (beside `recIntro`, which
+ * raises the controls): the waveform draws out from its middle, the LISTENING
+ * clock fades up, and anything already typed glides from where the box wrote
+ * it to where the live transcript writes it while the box's own text fades.
+ * The voice meter starts after this has landed (voice-meter.ts), so nothing
+ * else runs on the main thread while it plays. Returns a teardown that
+ * leaves everything at rest.
+ */
+export function recEnter(root: HTMLElement | null): () => void {
+  const g = gsap();
+  if (!g || !root || !motionLive()) return () => {};
+  const wave = root.querySelector<HTMLElement>('.ff-position__wave');
+  const level = root.querySelector<HTMLElement>('.ff-position__meter');
+  const words = root.querySelector<HTMLElement>('.ff-position__transcript');
+  const field = root.querySelector<HTMLTextAreaElement>('.ff-position__field');
+  const tl = g.timeline({ paused: true });
+  if (wave) tl.fromTo(wave, { scaleX: 0, opacity: 0 }, { scaleX: 1, opacity: 1, transformOrigin: '50% 50%', duration: refDur(0.42), ease: ease('out'), clearProps: 'transform,opacity' }, 0);
+  if (level) tl.fromTo(level, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: refDur(0.3), ease: ease('out'), clearProps: 'transform,opacity' }, refDur(0.14));
+  if (words && field && (words.textContent ?? '').trim()) {
+    const fits = words.scrollHeight <= words.clientHeight + 1 && field.scrollHeight <= field.clientHeight + 1;
+    const ws = getComputedStyle(words);
+    const fs = getComputedStyle(field);
+    const wr = words.getBoundingClientRect();
+    const fr = field.getBoundingClientRect();
+    const scale = words.offsetWidth ? wr.width / words.offsetWidth : 1;
+    const dx = (fr.left + parseFloat(fs.paddingLeft) - (wr.left + parseFloat(ws.paddingLeft))) / scale;
+    const dy = (fr.top + parseFloat(fs.paddingTop) - (wr.top + parseFloat(ws.paddingTop))) / scale;
+    tl.fromTo(words, { x: fits ? dx : 0, y: fits ? dy : 0, opacity: 0 }, { x: 0, y: 0, opacity: 1, duration: refDur(0.4), ease: ease('out'), clearProps: 'transform,opacity' }, 0);
+    tl.fromTo(field, { color: 'rgba(1, 63, 23, 1)' }, { color: 'rgba(1, 63, 23, 0)', duration: refDur(0.24), ease: 'power1.in', clearProps: 'color' }, 0);
+  }
+  const cancel = playFresh(tl);
+  return () => {
+    cancel();
+    tl.progress(1);
+    tl.kill();
+  };
+}
+
+/**
+ * "Last look." — the fee summary's entrance (2026-11-16). It had none.
+ *
+ * About a second, in reading order: the title rises; the "answers are in"
+ * card follows and its tick draws; the bonus rows arrive one after another;
+ * the Summary panel slides in from the right while its progress bar fills to
+ * the count already done; Checkout comes up last. Nothing loops.
+ * Returns a teardown that leaves every element at rest.
+ */
+export function feeSummaryIn(root: HTMLElement | null): () => void {
+  const g = gsap();
+  if (!g || !root || !motionLive()) return () => {};
+  const q = <T extends Element = HTMLElement>(sel: string) => Array.from(root.querySelectorAll<T>(sel));
+  const title = q('h1');
+  const answers = q('.ff-fee-summary__answers');
+  const tick = q<SVGPathElement>('.ff-fee-summary__answers svg path');
+  const intro = q('.ff-fee-summary__intro');
+  const rows = q('.ff-fee-summary__row');
+  const panel = q('.ff-fee-summary__panel');
+  const panelBits = q('.ff-fee-summary__panel > h2, .ff-fee-summary__panel > dl, .ff-fee-summary__total, .ff-fee-summary__remaining, .ff-fee-summary__policies');
+  const bar = q<HTMLProgressElement>('.ff-fee-summary__panel progress');
+  const checkout = q('.ff-fee-summary__checkout');
+  const all = [...title, ...answers, ...intro, ...rows, ...panel, ...panelBits, ...bar, ...checkout, ...tick];
+
+  const tl = g.timeline({ defaults: { ease: ease('out') } }); // power3.out
+  tl.fromTo(title, { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: refDur(0.5), clearProps: 'transform,opacity' }, 0);
+  tl.fromTo(answers, { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: refDur(0.45), clearProps: 'transform,opacity' }, refDur(0.08));
+  for (const path of tick) {
+    const length = path.getTotalLength?.() ?? 60;
+    tl.fromTo(path, { strokeDasharray: length, strokeDashoffset: length }, { strokeDashoffset: 0, duration: refDur(0.45), ease: 'power2.out', clearProps: 'strokeDasharray,strokeDashoffset' }, refDur(0.3));
+  }
+  tl.fromTo(intro, { opacity: 0 }, { opacity: 1, duration: refDur(0.3), clearProps: 'opacity' }, refDur(0.2));
+  // The bonuses one after another (2026-11-16): each is most of the way in
+  // before the next starts, rather than the five arriving as one block.
+  tl.fromTo(rows, { x: -18, opacity: 0 }, { x: 0, opacity: 1, duration: refDur(0.32), stagger: refDur(0.13), ease: 'power2.out', clearProps: 'transform,opacity' }, refDur(0.3));
+  tl.fromTo(panel, { x: 34, opacity: 0 }, { x: 0, opacity: 1, duration: refDur(0.55), clearProps: 'transform,opacity' }, refDur(0.12));
+  tl.fromTo(panelBits, { y: 10, opacity: 0 }, { y: 0, opacity: 1, duration: refDur(0.35), stagger: refDur(0.05), clearProps: 'transform,opacity' }, refDur(0.3));
+  for (const progress of bar) {
+    const value = progress.value;
+    tl.fromTo(progress, { attr: { value: 0 } }, { attr: { value }, duration: refDur(0.7), ease: 'power2.out' }, refDur(0.42));
+  }
+  tl.fromTo(checkout, { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: refDur(0.4), clearProps: 'transform,opacity' }, refDur(0.62));
+
+  return () => {
+    tl.progress(1);
+    tl.kill();
+    g.killTweensOf(all);
   };
 }
 
@@ -2995,11 +3298,17 @@ interface ReachCard {
   /** 0 → 1 → 0. Both the scale and the visibility read it. */
   pop: number;
   popped: boolean;
-  /** Radius multiplier. The collapse pushes it to 1.24 as the card leaves. */
+  /** Radius multiplier (1; kept for the resize hand-over). */
   rMul: number;
+  /** The exit: 1 at rest, then grows so the phone flies out past the screen's
+   *  edges. It spreads the phone sideways and up/down only, never toward the
+   *  camera, so none balloons as it leaves. */
+  spread: number;
   /** Last written opacity, and last written visibility. `-1` is "never". */
   op: number;
   vis: number;
+  /** Last written front-face share (0 shows the back, 1 the face). */
+  face: number;
   /** The count progress at which this card pops. */
   thr: number;
 }
@@ -3045,6 +3354,10 @@ export function reachIntro(
     if (num) num.textContent = v.toLocaleString('en-US');
   };
 
+  // Each phone's two faces: the drawing, and the back of the phone it turns
+  // to as it swings round (the reference's front/back cross-fade).
+  const faces = els.map((el) => [el.children[0] as HTMLElement | undefined, el.children[1] as HTMLElement | undefined] as const);
+
   /* ── `reachFrame` ───────────────────────────────────────────────────────
      One card, one write. The reference's own economies are kept because they
      are what make forty perspective-transformed elements affordable: the
@@ -3083,11 +3396,12 @@ export function reachIntro(
       const x = x0 * ring.cy + z1 * ring.sy;
       const z = z1 * ring.cy - x0 * ring.sy;
       const r = Math.sqrt(x * x + y * y + z * z) || 1;
+      const k = p.spread || 1;
       el.style.transform =
         'translate3d(' +
-        x.toFixed(1) +
+        (x * k).toFixed(1) +
         'px,' +
-        y.toFixed(1) +
+        (y * k).toFixed(1) +
         'px,' +
         z.toFixed(1) +
         'px) rotateY(' +
@@ -3100,12 +3414,30 @@ export function reachIntro(
         (ring.base * p.pop).toFixed(3) +
         ')';
       const zw = y * sa + z * ca;
-      const far = zw < 0 ? -zw / ring.R : 0;
+      const depth = Math.max(-1, Math.min(1, zw / ring.R));
+      const far = depth < 0 ? -depth : 0;
       const depthOpacity = p.ri ? 1 - 0.34 * (0.6 + 0.4 * far) : 1;
       const op = Math.round(depthOpacity * 20) / 20;
       if (p.op !== op) {
         p.op = op;
         el.style.opacity = String(op);
+      }
+      // Facing the camera shows the drawing; facing away, the phone's back.
+      const facing = (-y / r) * sa + (-z / r) * ca;
+      let m = (facing + 0.22) / 0.44;
+      m = m < 0 ? 0 : m > 1 ? 1 : m;
+      const fo = Math.round(m * m * (3 - 2 * m) * 20) / 20;
+      if (p.face !== fo) {
+        p.face = fo;
+        const [front, back] = faces[i]!;
+        if (front) {
+          front.style.opacity = String(fo);
+          front.style.visibility = fo > 0 ? 'visible' : 'hidden';
+        }
+        if (back) {
+          back.style.opacity = String(1 - fo);
+          back.style.visibility = fo < 1 ? 'visible' : 'hidden';
+        }
       }
     }
   };
@@ -3119,22 +3451,20 @@ export function reachIntro(
   const layout = () => {
     const vw = stage.clientWidth || 900;
     const vh = stage.clientHeight || 600;
-    const narrow = vw <= 700 || vw / vh < 1.1;
-    const textWidth = head?.offsetWidth ?? 0;
-    const textHeight = head?.offsetHeight ?? 0;
-    const baseUnit = reachSceneUnit(vw, vh, textWidth, textHeight);
-    // Clearance follows the rendered headline at every width, including
-    // landscape tablets wider than the typography breakpoint.
-    const unit = reachClearanceUnit(baseUnit, textWidth, textHeight);
+    const narrow = reachIsNarrow(vw, vh);
+    // The reference's sizing: one unit from the window, which the headline
+    // reads too (`--reach-u`), so rings and words keep their proportions.
+    const unit = reachUnit(vw, vh);
+    root.style.setProperty('--reach-u', unit.toFixed(2) + 'px');
     // Increase angular travel on smaller screens, without rushing the count
     // or altering the circular paths, phone sizes or ring proportions.
-    const orbitSpeed = vw <= 600 ? 6 : vw <= 1024 ? 2.5 : vw < 1280 ? 1.5 : 1;
+    const orbitSpeed = reachSpin(vw);
     const cardW = unit * 0.074;
     const cardH = (cardW * 8.97) / 7.4;
-    stage.style.perspective = (1.75 * unit).toFixed(0) + 'px';
+    stage.style.perspective = (REACH_PERSPECTIVE * unit).toFixed(0) + 'px';
 
     const rings: ReachRing[] = REACH_RINGS.map((d, r) => {
-      const R = unit * (0.36 + 0.2 * r + (r ? 0.07 : 0)) * 1.35 * (d.r / 100);
+      const R = unit * reachRingRadius(r);
       const tilt = (d.t * Math.PI) / 180;
       const yaw = (d.y * Math.PI) / 180;
       const base = d.s / 100;
@@ -3154,8 +3484,9 @@ export function reachIntro(
     // Distribute the cards across the rings in proportion to circumference,
     // then push the remainder into whichever ring has the most room. The two
     // guarded loops are the reference's own, counts and all.
-    // Use all 40 slots on phones to tighten gaps without changing the orbits.
-    const total = Math.min(narrow && vw > 700 ? 26 : 40, els.length);
+    // Half the reference's density (`REACH_PHONES`), each ring capped at
+    // what its circumference holds without two phones touching.
+    const total = Math.min(narrow ? REACH_PHONES.narrow : REACH_PHONES.wide, els.length);
     const sum = rings.reduce((a, r) => a + r.R, 0);
     const counts = rings.map((r) =>
       Math.min(r.cap, Math.max(4, Math.round((total * r.R) / sum))),
@@ -3209,8 +3540,10 @@ export function reachIntro(
           pop: old ? old.pop : 0,
           popped: old ? old.popped : false,
           rMul: old ? old.rMul || 1 : 1,
+          spread: old ? old.spread || 1 : 1,
           op: -1,
           vis: -1,
+          face: -1,
           thr: 0,
         }) as ReachCard);
         i++;
@@ -3257,18 +3590,12 @@ export function reachIntro(
   layout();
   const onResize = () => layout();
   window.addEventListener('resize', onResize);
-  // Font loading, number formatting and wrapping can change the protected area.
-  const headlineObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
-    layout();
-  });
-  if (head) headlineObserver?.observe(head);
 
   const g = gsap();
   if (!g || !motionLive()) {
     finish();
     return () => {
       window.removeEventListener('resize', onResize);
-      headlineObserver?.disconnect();
     };
   }
 
@@ -3312,6 +3639,7 @@ export function reachIntro(
     p.pop = 0;
     p.popped = false;
     p.rMul = 1;
+    p.spread = 1;
   }
   const counter = { v: 0 };
   setNum(0);
@@ -3344,19 +3672,14 @@ export function reachIntro(
     onComplete: () => setNum(target),
   });
 
-  // The collapse. `rMul` widens the ring as the cards shrink, so they leave
-  // outward rather than falling into the middle of the headline.
-  tl.to(
-    cards,
-    {
-      pop: 0,
-      rMul: 1.24,
-      duration: refDur(0.26),
-      ease: 'power2.in',
-      stagger: { each: Math.min(0.008, 0.35 / cards.length), from: 'end' },
-    },
-    '+=0.35',
-  );
+  // The exit (2026-11-16). The phones used to shrink away almost where they
+  // stood, so they vanished mid-screen rather than leaving it. Now every phone
+  // flies outward, picking up speed, until it is past the screen's edge, and
+  // only shrinks at the very end of that path, so nothing is left behind.
+  const exitStagger = { each: Math.min(0.006, 0.25 / cards.length), from: 'end' as const };
+  // The full rings hold for a beat (0.8s, was 0.35s) before they leave.
+  tl.to(cards, { spread: 4.4, duration: refDur(0.6), ease: 'power2.in', stagger: exitStagger }, '+=' + refDur(0.8));
+  tl.to(cards, { pop: 0, duration: refDur(0.2), ease: 'power1.in', stagger: exitStagger }, '<' + refDur(0.47));
 
   // The exit, so the page does not sit still once the phones have gone: the
   // figure gives one last pop as the ring leaves, then the headline lifts away
@@ -3365,14 +3688,16 @@ export function reachIntro(
     tl.to(
       num,
       {
-        scale: 1.14,
+        // 8%: the figure's box is its own width now, so a bigger pop reached
+        // the words either side of it.
+        scale: 1.08,
         transformOrigin: '50% 60%',
         duration: refDur(0.16),
         ease: 'power2.out',
         yoyo: true,
         repeat: 1,
       },
-      '<',
+      '<-' + refDur(0.47),
     );
   }
   if (head) {
@@ -3385,7 +3710,6 @@ export function reachIntro(
     g.ticker.remove(tick);
     tl.kill();
     window.removeEventListener('resize', onResize);
-    headlineObserver?.disconnect();
     for (const p of cards) g.killTweensOf(p);
   };
 }
@@ -4257,4 +4581,147 @@ export function authPageIn(section: HTMLElement | null): () => void {
       authHoldHelp(g, shell, help);
     }
   };
+}
+
+/**
+ * The birthdate card growing out of its own field (2026-11-16). A plain shape,
+ * the field's colour, border and corners, grows from the field to where the
+ * card sits and takes on the card's colour and corners; the card's contents
+ * fade in over it once it is most of the way there. The card itself never
+ * scales, so the wheels and words are never squashed on the way. Returns
+ * false when it did not run (no motion, nothing measured), so the caller can
+ * keep its plain entrance.
+ */
+/** The morph running on each shape: a new one replaces it outright, and only
+ *  the current one may hide the shape when it ends (React's dev double-attach
+ *  starts a morph twice, and the first used to hide the second's shape). */
+const fieldMorphs = new WeakMap<HTMLElement, { kill: () => unknown }>();
+function claimGhost(g: GSAP, ghost: HTMLElement): { tl: ReturnType<GSAP['timeline']>; hide: () => void } {
+  fieldMorphs.get(ghost)?.kill();
+  const tl = g.timeline({ onComplete: () => { if (fieldMorphs.get(ghost) === tl) { fieldMorphs.delete(ghost); g.set(ghost, { display: 'none' }); } } });
+  fieldMorphs.set(ghost, tl);
+  return { tl, hide: () => g.set(ghost, { display: 'none' }) };
+}
+
+export function morphFromField(field: HTMLElement | null, card: HTMLElement | null, ghost: HTMLElement | null): boolean {
+  const g = gsap();
+  if (!g || !field || !card || !ghost || !motionLive()) return false;
+  const from = field.getBoundingClientRect();
+  const to = card.getBoundingClientRect();
+  if (!from.width || !to.width) return false;
+  const fs = getComputedStyle(field);
+  const cs = getComputedStyle(card);
+  const { tl } = claimGhost(g, ghost);
+  g.killTweensOf(card);
+  g.set(ghost, {
+    display: 'block', opacity: 1,
+    left: from.left, top: from.top, width: from.width, height: from.height,
+    borderRadius: fs.borderTopLeftRadius, backgroundColor: fs.backgroundColor, borderColor: fs.borderTopColor,
+  });
+  g.set(card, { opacity: 0 });
+  tl.to(ghost, {
+    left: to.left, top: to.top, width: to.width, height: to.height,
+    borderRadius: cs.borderTopLeftRadius, backgroundColor: cs.backgroundColor, borderColor: cs.backgroundColor,
+    duration: refDur(0.5), ease: 'expo.out',
+  }, 0);
+  tl.to(card, { opacity: 1, duration: refDur(0.22), ease: 'power1.out', clearProps: 'opacity' }, refDur(0.18));
+  return true;
+}
+
+/** The way back: the card fades (CSS) while the shape shrinks into the field. */
+export function morphToField(field: HTMLElement | null, card: HTMLElement | null, ghost: HTMLElement | null): void {
+  const g = gsap();
+  if (!g || !field || !card || !ghost || !motionLive()) return;
+  const from = card.getBoundingClientRect();
+  const to = field.getBoundingClientRect();
+  if (!from.width || !to.width) return;
+  const fs = getComputedStyle(field);
+  const cs = getComputedStyle(card);
+  const { tl } = claimGhost(g, ghost);
+  g.set(ghost, {
+    display: 'block', opacity: 1,
+    left: from.left, top: from.top, width: from.width, height: from.height,
+    borderRadius: cs.borderTopLeftRadius, backgroundColor: cs.backgroundColor, borderColor: cs.backgroundColor,
+  });
+  tl.to(ghost, {
+    left: to.left, top: to.top, width: to.width, height: to.height,
+    borderRadius: fs.borderTopLeftRadius, backgroundColor: fs.backgroundColor, borderColor: fs.borderTopColor,
+    duration: refDur(0.4), ease: 'power3.inOut',
+  }, refDur(0.04));
+  // The field is settling out of its open colours underneath; hand over softly.
+  tl.to(ghost, { opacity: 0, duration: refDur(0.1), ease: 'power1.in' }, '>-' + refDur(0.06));
+}
+
+/**
+ * Plan cards growing out of the add-a-plan button (2026-11-16): on the plans
+ * page's arrival every card, one after another, and later each new card as it
+ * is added. A plain shape in the button's mint border and corners grows from
+ * the button to the card's place, taking the card's colour and corners, and
+ * the card fades in over it; the card itself never scales, so its fields are
+ * never squashed. Shapes are drawn in `stage` (under the cards), measured
+ * against it, so a page sliding as a whole does not throw them off.
+ *
+ * `from` is the button's box relative to `stage` (read before anything moved).
+ */
+export function plansFromAdd(
+  stage: HTMLElement | null,
+  from: { left: number; top: number; width: number; height: number; radius: string } | null,
+  cards: HTMLElement[],
+  delay = 0,
+  /** The button itself, popped in first on the page's arrival. */
+  pop: HTMLElement | null = null,
+): () => void {
+  const g = gsap();
+  if (!g || !stage || !from || !cards.length || !motionLive()) return () => {};
+  const base = stage.getBoundingClientRect();
+  const first = stage.firstElementChild;
+  const ghosts: HTMLElement[] = [];
+  const tl = g.timeline({
+    delay: refDur(delay),
+    onComplete: () => ghosts.forEach((ghost) => ghost.remove()),
+  });
+  let lead = 0;
+  if (pop) {
+    tl.fromTo(pop, { scale: 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: refDur(0.34), ease: 'back.out(1.6)', clearProps: 'transform,opacity' }, 0);
+    lead = refDur(0.16);
+  }
+  cards.forEach((card, i) => {
+    const box = card.getBoundingClientRect();
+    const cs = getComputedStyle(card);
+    const ghost = document.createElement('div');
+    ghost.setAttribute('aria-hidden', 'true');
+    Object.assign(ghost.style, {
+      position: 'absolute', pointerEvents: 'none', boxSizing: 'border-box',
+      border: '1px solid #41ed98', background: 'rgb(249 249 249 / 0)',
+    });
+    stage.insertBefore(ghost, first);
+    ghosts.push(ghost);
+    const at = lead + refDur(i * 0.14);
+    g.set(card, { opacity: 0 });
+    tl.fromTo(ghost,
+      { left: from.left, top: from.top, width: from.width, height: from.height, borderRadius: from.radius, opacity: 1 },
+      {
+        left: box.left - base.left, top: box.top - base.top, width: box.width, height: box.height,
+        borderRadius: cs.borderTopLeftRadius, backgroundColor: cs.backgroundColor, borderColor: 'rgb(114 119 114 / 55%)',
+        duration: refDur(0.62), ease: 'expo.out',
+      }, at);
+    tl.to(card, { opacity: 1, duration: refDur(0.3), ease: 'power1.out', clearProps: 'opacity' }, at + refDur(0.26));
+    tl.to(ghost, { opacity: 0, duration: refDur(0.24), ease: 'power1.in' }, at + refDur(0.4));
+  });
+  return () => {
+    tl.progress(1);
+    tl.kill();
+    ghosts.forEach((ghost) => ghost.remove());
+    g.killTweensOf(pop ? [...cards, pop] : cards);
+    cards.forEach((card) => card.style.removeProperty('opacity'));
+  };
+}
+
+/** `plansFromAdd`'s `from`: the button's box relative to `stage`, at rest. */
+export function boxIn(stage: HTMLElement | null, el: HTMLElement | null): { left: number; top: number; width: number; height: number; radius: string } | null {
+  if (!stage || !el) return null;
+  const s = stage.getBoundingClientRect();
+  const b = el.getBoundingClientRect();
+  if (!b.width) return null;
+  return { left: b.left - s.left, top: b.top - s.top, width: b.width, height: b.height, radius: getComputedStyle(el).borderTopLeftRadius };
 }

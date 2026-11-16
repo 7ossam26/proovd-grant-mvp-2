@@ -13,7 +13,7 @@ import {
   founderFlowPath,
 } from '@proovd/shared';
 import { SurfaceLoading } from '../../features/public/states.js';
-import { recIntro, sayHandoff, stageRelayIn } from '../../components/anim.js';
+import { recEnter, recHandoff, recIntro, recOutro, sayReturn, stageRelayIn } from '../../components/anim.js';
 import { describeSaveState } from '../../lib/autosave.js';
 import { useAutosave } from '../../lib/useAutosave.js';
 import { invalidateSession, readSession } from '../../lib/session.js';
@@ -30,7 +30,13 @@ import {
 import { FlowPage, HelpDrawer, flowDirection, useFlowNav } from './FlowPage.js';
 import './positioning.css';
 import { speechSupported, startSpeech, type SpeechSession } from './speech.js';
-import { startVoiceMeter } from './voice-meter.js';
+import { closeVoiceMeter, startVoiceMeter, wakeVoiceMeter, warmVoiceMeter } from './voice-meter.js';
+
+/** The recording view's entrance (recEnter's waveform, 0.42s) plays before the
+ *  voice meter connects, so nothing else runs on the main thread under it. */
+const METER_AFTER_ENTRANCE_MS = 480;
+/** How long after arrival the page warms the meter's audio engine. */
+const METER_WARM_AFTER_MS = 2500;
 
 const STEP = VETTING_STEPS.find((step) => step.id === 'competition')!;
 
@@ -244,8 +250,20 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
   // its element.
   useLayoutEffect(() => {
     if (session === 0) return;
-    return recIntro(root.current);
+    const controls = recIntro(root.current);
+    const view = recEnter(root.current);
+    return () => {
+      controls();
+      view();
+    };
   }, [session]);
+
+  /** Done is pressed: the recording view is leaving (`recOutro`). */
+  const leaving = useRef(false);
+  /** The say-row's next mount follows a recording and gets `sayReturn`. */
+  const returning = useRef(false);
+  /** Done gave the screen back before the live engine reported its end. */
+  const handedBack = useRef(false);
 
   // `tickSecs`: one second at a time, and a pause holds the number where it is.
   useEffect(() => {
@@ -284,11 +302,40 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
    *  transcription is unconfigured, which is this one. */
   const canDictate = speechReady || portReady;
   const recording = phase === 'live' || phase === 'paused';
+  // The first frame without the recording view: the microphone and Next come
+  // back (once — the port engine mounts the row again when its words land).
+  useLayoutEffect(() => {
+    if (recording || !returning.current) return;
+    returning.current = false;
+    sayReturn(root.current);
+  }, [recording, attempt]);
   useEffect(() => {
     if (!recording || !root.current) return;
     const bars = Array.from(root.current.querySelectorAll<HTMLElement>('[data-voice-wave]'));
-    return startVoiceMeter(bars, () => phaseNow.current !== 'live', recorder.current?.media.stream);
+    return startVoiceMeter(bars, () => phaseNow.current !== 'live', recorder.current?.media.stream, { delayMs: METER_AFTER_ENTRANCE_MS });
   }, [recording, session]);
+  // The meter's audio engine is started while the page is still (2026-11-17):
+  // the first one in a page holds the main thread for ~290ms (voice-meter.ts),
+  // and it used to start in the middle of the hand-off, which then froze and
+  // jumped. Once the arrival has played and the browser is idle, unless the
+  // box is being typed in (a held keystroke would show it); sooner if the
+  // microphone is pointed at, focused or pressed (its own handlers below).
+  useEffect(() => {
+    if (!canDictate) return;
+    let idle = 0;
+    const warmIfStill = () => {
+      if (document.activeElement !== field.current) warmVoiceMeter();
+    };
+    const timer = window.setTimeout(() => {
+      if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(warmIfStill, { timeout: 2000 });
+      else warmIfStill();
+    }, METER_WARM_AFTER_MS);
+    return () => {
+      window.clearTimeout(timer);
+      if (idle) window.cancelIdleCallback?.(idle);
+    };
+  }, [canDictate]);
+  useEffect(() => closeVoiceMeter, []);
   useLayoutEffect(() => {
     const el = transcript.current;
     if (el) el.scrollTop = el.scrollHeight;
@@ -332,6 +379,12 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
 
   /** `sayHandoff` — the animation runs and the microphone is asked for at the
    *  same time, and the recording starts only when both have landed. */
+  /** Pointing at, focusing or pressing the microphone warms the meter's audio
+   *  engine, if the page has not already (see the effect above). */
+  function warmMeter() {
+    if (canDictate) warmVoiceMeter();
+  }
+
   /** The click. Guards on the phase, then hands off to `beginHandoff`. */
   function say() {
     if (phase !== 'idle' || !canDictate) return;
@@ -348,6 +401,10 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
    * is the only place a person can start a second recorder by accident.
    */
   function beginHandoff() {
+    // Inside the press: the meter's audio engine runs from here (warm already,
+    // so this costs nothing; if it was not, the cost lands before the
+    // animation starts, never inside it).
+    wakeVoiceMeter();
     setAlert(null);
     setPhase('arming');
     base.current = latest.current;
@@ -366,7 +423,7 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
       // The controls then appear when BOTH have landed, which on any use after
       // the first is the instant the animation ends.
       const armed = startLiveRun();
-      if (armed) sayHandoff(root.current, armed);
+      if (armed) recHandoff(root.current, armed);
       return;
     }
     startPortRun();
@@ -378,6 +435,10 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
    *  time any of this runs, so it comes back as a NEW element — `key={attempt}`
    *  — rather than being cleaned up in place. Nothing survives to disagree. */
   function toIdle() {
+    // Refused before it started (the box was already growing and Next
+    // folding away), or ended or refused while recording: the box, the
+    // microphone and Next come back the same way, on one timeline.
+    if (phaseNow.current === 'arming' || phaseNow.current === 'live' || phaseNow.current === 'paused') returning.current = true;
     setInterim('');
     setAttempt((n) => n + 1);
     setPhase('idle');
@@ -398,6 +459,7 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
    * is always `base + heard` and a dropped callback cannot lose a word.
    */
   function startLiveRun(replayHandoff = true): (() => void) | null {
+    handedBack.current = false;
     setInterim('');
     /**
      * Two signals have to land before the recording state appears, and neither
@@ -452,12 +514,18 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
       onRefused: (reason) => {
         if (!mine()) return;
         speech.current = null;
-        toIdle();
+        // Already back on the typing screen after Done: say why, change nothing else.
+        if (handedBack.current) handedBack.current = false;
+        else toIdle();
         setAlert(REFUSAL[reason] ?? REFUSAL.unavailable!);
       },
       onEnded: () => {
         if (!mine()) return;
         speech.current = null;
+        if (handedBack.current) {
+          handedBack.current = false;
+          return;
+        }
         toIdle();
       },
     });
@@ -554,7 +622,7 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
     };
 
     if (replayHandoff) {
-      sayHandoff(root.current, start);
+      recHandoff(root.current, start);
 
       // …and asked for immediately after, so the prompt and the 0.38s handoff run
       // at the same time rather than one after the other. On a second visit the
@@ -602,8 +670,31 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
   }
 
   /** `cDone`. On the live engine the words are already in the box, so this only
-   *  stops listening. On the port it starts the one round trip. */
+   *  stops listening. On the port it starts the one round trip.
+   *
+   *  The recording view leaves first (`recOutro`, ~0.45s) while it is still on
+   *  screen, and the recorder stops when it has: stopping first unmounted the
+   *  whole view in one frame. */
   function done() {
+    if (leaving.current) return;
+    leaving.current = true;
+    recOutro(root.current, () => {
+      leaving.current = false;
+      returning.current = true;
+      // The live engine finishes on its own clock (up to 250ms, speech.ts),
+      // and the screen used to sit on an empty mint box until it did. It goes
+      // back now (2026-11-17); the session stays open for the last words,
+      // which land in the box like any others.
+      const live = engine.current === 'speech' && speech.current !== null;
+      stopRecording();
+      if (live && speech.current) {
+        handedBack.current = true;
+        toIdle();
+      }
+    });
+  }
+
+  function stopRecording() {
     if (engine.current === 'speech') {
       speech.current?.stop();
       return;
@@ -750,7 +841,7 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
   }
 
   return (
-    <div className="ff-position" ref={root} data-recording={recording || undefined}>
+    <div className="ff-position" ref={root} data-recording={recording || phase === 'arming' || undefined}>
       <button type="button" className="ff-position__back" disabled={busy || phase !== 'idle'} onClick={async () => {
         setBusy(true);
         try {
@@ -783,7 +874,10 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
             Lets talk about your competitors...<span className="ff-position__required" aria-hidden="true">*</span>
           </h1>
 
-          <div className="ff-position__panel" data-stage-anim="panel" data-rec={recording ? 'on' : undefined}>
+          {/* `arming`: the box takes its recording shape from the press, while
+              the microphone opens; `on` also hands the words to the live
+              transcript. */}
+          <div className="ff-position__panel" data-stage-anim="panel" data-rec={recording ? 'on' : phase === 'arming' ? 'arming' : undefined}>
             <textarea
               className="ff-position__field"
               data-slim-scroll="1"
@@ -803,7 +897,7 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
             </div>}
 
             {!recording && <div className="ff-position__mic-row" data-say-row="1" key={attempt}>
-              <button type="button" className="ff-position__say" data-say-btn="1" aria-label={canDictate ? 'Say it instead' : 'Voice input unavailable'} title={canDictate ? 'Say it instead' : 'Voice input is unavailable in this browser'} disabled={!canDictate || phase !== 'idle'} onClick={say}>
+              <button type="button" className="ff-position__say" data-say-btn="1" aria-label={canDictate ? 'Say it instead' : 'Voice input unavailable'} title={canDictate ? 'Say it instead' : 'Voice input is unavailable in this browser'} disabled={!canDictate || phase !== 'idle'} onPointerEnter={warmMeter} onPointerDown={warmMeter} onFocus={warmMeter} onClick={say}>
                 <svg viewBox="0 0 24 32" aria-hidden="true" fill="none"><rect x="7" y="1" width="10" height="20" rx="5" fill="currentColor" /><path d="M4 13v3a8 8 0 0 0 16 0v-3M12 24v6m-6 0h12" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
               </button>
             </div>}

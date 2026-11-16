@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CampaignSetupStage, centsFromDollars } from './CampaignSetupStage.js';
 import { type StageProps } from './recordGroup.js';
@@ -557,5 +557,188 @@ describe('Application review writes the page in the Founder’s editor (2026-11-
       expect.objectContaining({ type: 'proovd:campaign:saved', ok: false, message: expect.stringMatching(/can’t be empty/) }),
       window.location.origin,
     );
+  });
+});
+
+// The owner's asks of 2026-11-16: the check marks and idea lines (set in the
+// page editor), the reviews section and the founder interview (set under the
+// page). The recording goes up the way every campaign file does; only its
+// checksum is stubbed, as jsdom has no WebCrypto digest.
+vi.mock('../../../../surfaces/founder/api.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../surfaces/founder/api.js')>()),
+  fileChecksum: async () => 'a'.repeat(64),
+}));
+
+describe('The page settings Admin sets for the campaign (2026-11-16)', () => {
+  const withReviews = (reviews: Record<string, unknown>) => ({ design: { v: 1, brand: null, items: {}, reviews } });
+  const bodyOf = (fetch: ReturnType<typeof vi.fn>, n: number) => JSON.parse(fetch.mock.calls[n]![1].body);
+
+  it('saves the check marks and idea lines the editor sends as the page design, and answers it', async () => {
+    const fetch = vi.fn().mockResolvedValue(response({ ok: true }, 200));
+    vi.stubGlobal('fetch', fetch);
+    render(<PageCopySection {...stage()} />);
+    const frame = screen.getByTitle('Campaign page editor') as HTMLIFrameElement;
+    const replies = vi.spyOn(frame.contentWindow!, 'postMessage');
+    const fromEditor = (data: unknown) =>
+      window.dispatchEvent(new MessageEvent('message', { data, origin: window.location.origin, source: frame.contentWindow }));
+
+    fromEditor({ type: 'proovd:campaign:checks', checks: { box: '#FFD400', tick: null, icon: 'star' } });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    expect(fetch.mock.calls[0]![0]).toBe(`/api/admin/campaigns/${campaignId}/setup/page-design`);
+    expect(fetch.mock.calls[0]![1].method).toBe('PUT');
+    expect(bodyOf(fetch, 0)).toEqual({ checks: { box: '#FFD400', tick: null, icon: 'star' }, internalReason: '' });
+    await waitFor(() =>
+      expect(replies).toHaveBeenCalledWith(expect.objectContaining({ type: 'proovd:campaign:saved', ok: true, what: 'checks' }), window.location.origin),
+    );
+
+    fromEditor({ type: 'proovd:campaign:ideas', ideas: ['I wish Maya Labs could fly', 'I wish Maya Labs could swim'] });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(bodyOf(fetch, 1)).toEqual({ ideas: ['I wish Maya Labs could fly', 'I wish Maya Labs could swim'], internalReason: '' });
+    // Cleared in the editor: the page's own examples again.
+    fromEditor({ type: 'proovd:campaign:ideas', ideas: null });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+    expect(bodyOf(fetch, 2)).toEqual({ ideas: [], internalReason: '' });
+    // A message type that only looks like one is not a design.
+    fromEditor({ type: 'constructor' });
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps the reviews section off until there is a review, then saves the reviews in the order set', async () => {
+    const fetch = vi.fn().mockResolvedValue(response({ ok: true }, 200));
+    vi.stubGlobal('fetch', fetch);
+    const user = userEvent.setup();
+    const props = stage();
+    render(<CampaignSetupStage {...props} />);
+    const section = within(screen.getByRole('heading', { name: 'Reviews', level: 2 }).closest('section') as HTMLElement);
+    const toggle = section.getByRole('switch', { name: 'Show the reviews section on the page' });
+    expect(toggle).not.toBeChecked();
+
+    await user.click(toggle);
+    expect(await section.findByText('Add a review first — the section shows only with at least one.')).toBeInTheDocument();
+    expect(toggle).not.toBeChecked();
+    expect(fetch).not.toHaveBeenCalled();
+
+    await user.click(section.getByRole('button', { name: 'Add review' }));
+    await user.type(section.getByRole('textbox', { name: 'Review 1 quote' }), 'Saved me hours.');
+    await user.type(section.getByRole('textbox', { name: 'Review 1 name' }), 'Sam K.');
+    await user.click(section.getByRole('button', { name: 'Add review' }));
+    await user.type(section.getByRole('textbox', { name: 'Review 2 quote' }), 'Worth it.');
+    await user.type(section.getByRole('textbox', { name: 'Review 2 label' }), 'Backer');
+    await user.click(section.getByRole('button', { name: 'Move review 2 up' }));
+    await user.type(section.getByRole('textbox', { name: 'Heading' }), 'People love Maya Labs.');
+
+    await user.click(toggle);
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    expect(fetch.mock.calls[0]![0]).toBe(`/api/admin/campaigns/${campaignId}/setup/page-design`);
+    expect(bodyOf(fetch, 0)).toEqual({
+      reviews: {
+        on: true,
+        heading: 'People love Maya Labs.',
+        items: [
+          { quote: 'Worth it.', name: '', label: 'Backer' },
+          { quote: 'Saved me hours.', name: 'Sam K.', label: '' },
+        ],
+      },
+      internalReason: '',
+    });
+    expect(toggle).toBeChecked();
+    expect(props.onSaved).toHaveBeenCalled();
+
+    await user.click(section.getByRole('button', { name: 'Remove review 1' }));
+    await user.click(section.getByRole('button', { name: 'Save reviews' }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(bodyOf(fetch, 1).reviews.items).toEqual([{ quote: 'Saved me hours.', name: 'Sam K.', label: '' }]);
+  });
+
+  it('asks a live campaign for a reason, and switches the reviews off at any time', async () => {
+    const fetch = vi.fn().mockResolvedValue(response({ ok: true }, 200));
+    vi.stubGlobal('fetch', fetch);
+    const user = userEvent.setup();
+    render(
+      <CampaignSetupStage
+        {...stage({
+          page: { live: true },
+          content: withReviews({ on: true, heading: null, items: [{ quote: 'Great.', name: 'Ana', label: 'Backer' }] }),
+        })}
+      />,
+    );
+    const section = within(screen.getByRole('heading', { name: 'Reviews', level: 2 }).closest('section') as HTMLElement);
+    const toggle = section.getByRole('switch', { name: 'Show the reviews section on the page' });
+    expect(toggle).toBeChecked();
+    expect(section.getByRole('textbox', { name: 'Review 1 quote' })).toHaveValue('Great.');
+
+    await user.click(toggle);
+    expect(await section.findByText('The campaign is live, so say why the reviews change now.')).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+
+    await user.type(section.getByRole('textbox', { name: 'Reason for this change' }), 'Pausing while we check one.');
+    await user.click(toggle);
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    expect(bodyOf(fetch, 0)).toEqual({
+      reviews: { on: false, heading: null, items: [{ quote: 'Great.', name: 'Ana', label: 'Backer' }] },
+      internalReason: 'Pausing while we check one.',
+    });
+    expect(toggle).not.toBeChecked();
+
+    // The interview is a before-launch change, like the page's other files.
+    const interview = within(screen.getByRole('heading', { name: 'Founder interview', level: 2 }).closest('section') as HTMLElement);
+    expect(interview.getByRole('button', { name: 'Upload recording' })).toBeDisabled();
+  });
+
+  it('uploads the interview recording as a campaign file, and saves the transcript', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(response({ assetId: 'rec1', url: 'https://storage.example/put', requiredHeaders: { 'content-type': 'audio/mpeg' }, expiresAt: '2026-11-17T00:00:00Z' }, 200))
+      .mockResolvedValueOnce(response({}, 200))
+      .mockResolvedValue(response({ ok: true }, 201));
+    vi.stubGlobal('fetch', fetch);
+    const user = userEvent.setup();
+    const props = stage();
+    render(<CampaignSetupStage {...props} />);
+    const section = within(screen.getByRole('heading', { name: 'Founder interview', level: 2 }).closest('section') as HTMLElement);
+    const picker = section.getByLabelText('Interview recording file');
+
+    fireEvent.change(picker, { target: { files: [new File(['%PDF'], 'notes.pdf', { type: 'application/pdf' })] } });
+    expect(await section.findByText('Upload the recording as MP3, M4A, WAV or WebM.')).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+
+    fireEvent.change(picker, { target: { files: [new File([new Uint8Array([0x49, 0x44, 0x33, 4, 0])], 'interview.mp3', { type: 'audio/mpeg' })] } });
+    expect(await section.findByText('Recording uploaded. The page plays it now.')).toBeInTheDocument();
+    expect(fetch.mock.calls[0]![0]).toBe(`/api/admin/campaigns/${campaignId}/setup/uploads`);
+    expect(bodyOf(fetch, 0)).toEqual({
+      purpose: 'interview_audio',
+      contentType: 'audio/mpeg',
+      byteSize: 5,
+      checksumSha256: 'a'.repeat(64),
+      filename: 'interview.mp3',
+    });
+    expect(fetch.mock.calls[1]![0]).toBe('https://storage.example/put');
+    expect(fetch.mock.calls[2]![0]).toBe(`/api/admin/campaigns/${campaignId}/setup/uploads/rec1/verify`);
+    expect(props.onSaved).toHaveBeenCalledTimes(1);
+
+    await user.type(section.getByRole('textbox', { name: 'Transcript' }), '0:00 Hello{Enter}0:18 Why we built it');
+    await user.click(section.getByRole('button', { name: 'Save transcript' }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4));
+    expect(fetch.mock.calls[3]![0]).toBe(`/api/admin/campaigns/${campaignId}/setup/page-design`);
+    expect(bodyOf(fetch, 3)).toEqual({ interview: { transcript: '0:00 Hello\n0:18 Why we built it' }, internalReason: '' });
+  });
+
+  it('shows a saved recording, and removes it as an upload', async () => {
+    const fetch = vi.fn().mockResolvedValue(response({ ok: true }, 200));
+    vi.stubGlobal('fetch', fetch);
+    const user = userEvent.setup();
+    render(
+      <CampaignSetupStage
+        {...stage({ content: { interview: { audio: { id: 'rec1', src: file('rec1'), contentType: 'audio/mpeg' }, transcript: 'Hello.' }, design: { v: 1, brand: null, items: {}, interview: { transcript: 'Hello.' } } } })}
+      />,
+    );
+    const section = within(screen.getByRole('heading', { name: 'Founder interview', level: 2 }).closest('section') as HTMLElement);
+    expect(section.getByLabelText('Founder interview recording')).toHaveAttribute('src', file('rec1'));
+    expect(section.getByRole('textbox', { name: 'Transcript' })).toHaveValue('Hello.');
+    expect(section.getByRole('button', { name: 'Save transcript' })).toBeDisabled();
+    await user.click(section.getByRole('button', { name: 'Remove recording' }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    expect(fetch.mock.calls[0]![0]).toBe(`/api/admin/campaigns/${campaignId}/setup/uploads/rec1`);
+    expect(fetch.mock.calls[0]![1].method).toBe('DELETE');
   });
 });

@@ -39,6 +39,18 @@ export type LinkList = 'visual_link' | 'social';
 
 const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
+/**
+ * `PUT …/setup/page-design`: the page's design — the editor's per-element
+ * changes, its brand, the check marks, the idea box's lines, the reviews or
+ * the interview transcript; any one alone (2026-11-16). An empty reason is a
+ * direct edit before launch; the reviews alone may change once live, with a reason.
+ */
+export const savePageDesign = (
+  campaignId: string,
+  body: { items?: unknown; brand?: unknown; checks?: unknown; ideas?: unknown; reviews?: unknown; interview?: unknown },
+  internalReason = '',
+): Promise<unknown> => call(`${setupPath(campaignId)}/page-design`, json('PUT', { ...body, internalReason }));
+
 export const addFaq = (campaignId: string, faq: { question: string; answer: string }, internalReason: string) =>
   call(`${setupPath(campaignId)}/faqs`, json('POST', { ...faq, internalReason }));
 
@@ -74,7 +86,7 @@ export const removeLink = (campaignId: string, list: LinkList, id: string, inter
 export async function uploadFile(
   campaignId: string,
   file: File,
-  purpose: 'visual' | 'logo',
+  purpose: 'visual' | 'logo' | 'interview_audio',
   internalReason: string,
 ): Promise<void> {
   const grant = await call<PresignedUpload>(

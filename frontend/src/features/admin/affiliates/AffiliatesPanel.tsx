@@ -17,6 +17,10 @@
  *
  * The address stays `/admin/creators`, which is what the backend's links and
  * the Tasks register already point at; the label is Affiliates.
+ *
+ * The list selects and permanently deletes affiliates in bulk the way the
+ * Founders list does: the same checkbox column, toolbar and dialog, each
+ * affiliate deleted through its own recorded `DELETE` one at a time.
  */
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -24,18 +28,26 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { PanelShell } from '../PanelShell.js';
 import { relativeTime } from '../founders/format.js';
 import { Toast, useToast } from '../founders/dialogs/Toast.js';
+import {
+  BulkDeleteFoundersDialog,
+  deleteFoundersInTurn,
+  type BulkDeleteNoun,
+  type BulkDeleteOutcome,
+  type BulkDeleteTarget,
+} from '../founders/dialogs/BulkDeleteFoundersDialog.js';
 import { RecordGroup, type RecordRowProps } from '../founders/stages/recordGroup.js';
 import { photoDataUrl } from '../photo.js';
 import { AddAffiliateDialog } from './AddAffiliateDialog.js';
 import { AffiliateFace, MatchPosts } from './AffiliateParts.js';
-import { InvitationLinkLine, PercentCell, refusal, useInvitationLinks } from './CampaignMatches.js';
+import { FixedShare, InvitationLinkLine, refusal, useInvitationLinks } from './CampaignMatches.js';
 import {
+  AFFILIATE_SHARE_PERCENT,
   MATCH_STATE_LABELS,
   channelLabel,
   decisionLabel,
+  deleteAffiliate,
   fetchAffiliate,
   listAffiliates,
-  percentFrom,
   percentLabel,
   removeCampaignMatch,
   setAffiliatePhoto,
@@ -49,11 +61,32 @@ const count = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : 
 
 /* ── The list ─────────────────────────────────────────────────────────────── */
 
+const AFFILIATE_NOUN: BulkDeleteNoun = { one: 'Affiliate', many: 'Affiliates' };
+const AFFILIATE_DELETE_LEAD =
+  'This permanently deletes each affiliate below, every Founder they are set for (the match, not the Founder), the posts they handed in, their invitation links, and their account and its sessions. Founders and campaigns stay. This cannot be undone.';
+
+const displayName = (row: AffiliateListRow): string => row.name ?? row.handle ?? 'Unnamed affiliate';
+
+/**
+ * A row as the delete dialog lists it. The `email` slot carries what the
+ * route confirms against: the email, else the handle, else the record id.
+ */
+const deleteTarget = (row: AffiliateListRow): BulkDeleteTarget => ({
+  prospectId: row.prospectId,
+  legalName: displayName(row),
+  email: row.email ?? row.handle ?? row.prospectId,
+});
+
 function AffiliatesDirectory({ onOpen }: { onOpen: (prospectId: string) => void }) {
   const [rows, setRows] = useState<AffiliateListRow[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [adding, setAdding] = useState(false);
+  // Selected affiliates, by prospect id. Kept across searches, so the delete
+  // dialog lists every selected name, including any the search is hiding.
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  // The dialog itself refuses to close while its deletes are walking.
+  const [deleting, setDeleting] = useState(false);
   const toast = useToast();
 
   const load = useCallback(() => {
@@ -61,6 +94,9 @@ function AffiliatesDirectory({ onOpen }: { onOpen: (prospectId: string) => void 
       .then((response) => {
         setRows(response.affiliates);
         setProblem(null);
+        // Forget selections for affiliates that no longer exist.
+        const present = new Set(response.affiliates.map((row) => row.prospectId));
+        setSelected((prev) => new Set([...prev].filter((id) => present.has(id))));
       })
       .catch((caught: unknown) => {
         setRows([]);
@@ -82,6 +118,52 @@ function AffiliatesDirectory({ onOpen }: { onOpen: (prospectId: string) => void 
   }, [rows, query]);
 
   const setForSomeone = (rows ?? []).filter((row) => row.founders > 0).length;
+
+  /* ── Selection ─────────────────────────────────────────────────────────── */
+
+  const selectedRows = useMemo(
+    () => (rows ?? []).filter((row) => selected.has(row.prospectId)),
+    [rows, selected],
+  );
+  const visibleSelected = visible.filter((row) => selected.has(row.prospectId)).length;
+  const allVisibleSelected = visible.length > 0 && visibleSelected === visible.length;
+  const hiddenSelected = selectedRows.length - visibleSelected;
+
+  const toggle = (prospectId: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(prospectId)) next.delete(prospectId);
+      else next.add(prospectId);
+      return next;
+    });
+
+  /** Selects every row the search shows, or clears them if all are selected. */
+  const toggleVisible = () =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const row of visible) {
+        if (allVisibleSelected) next.delete(row.prospectId);
+        else next.add(row.prospectId);
+      }
+      return next;
+    });
+
+  const bulkDelete = (reason: string, onProgress: (done: number) => void) =>
+    deleteFoundersInTurn(selectedRows.map(deleteTarget), reason, deleteAffiliate, onProgress);
+
+  function finishBulkDelete(outcome: BulkDeleteOutcome | null) {
+    setDeleting(false);
+    if (!outcome) return;
+    const removed = new Set([...outcome.deleted, ...outcome.missing].map((target) => target.prospectId));
+    setSelected((prev) => new Set([...prev].filter((id) => !removed.has(id))));
+    load();
+    if (removed.size > 0) {
+      const kept = outcome.failed.length + outcome.notAttempted.length;
+      toast.show(
+        `${count(removed.size, 'affiliate', 'affiliates')} deleted permanently` + (kept > 0 ? `; ${kept} not deleted` : ''),
+      );
+    }
+  }
 
   return (
     <>
@@ -109,18 +191,54 @@ function AffiliatesDirectory({ onOpen }: { onOpen: (prospectId: string) => void 
           />
         </div>
 
+        {rows && rows.length > 0 ? (
+          <div className="founder-bulk-bar" role="toolbar" aria-label="Selected affiliates">
+            <label className="founder-select-all">
+              <input
+                type="checkbox"
+                checked={allVisibleSelected}
+                disabled={visible.length === 0}
+                ref={(input) => {
+                  if (input) input.indeterminate = visibleSelected > 0 && !allVisibleSelected;
+                }}
+                onChange={toggleVisible}
+              />
+              <span>
+                {selectedRows.length === 0
+                  ? 'Select all shown'
+                  : `${selectedRows.length} selected` +
+                    (hiddenSelected > 0 ? ` · ${hiddenSelected} hidden by search` : '')}
+              </span>
+            </label>
+            {selectedRows.length > 0 ? (
+              <div className="founder-bulk-actions">
+                <button type="button" onClick={() => setSelected(new Set())}>
+                  Clear
+                </button>
+                <button className="primary hard-delete-button" type="button" onClick={() => setDeleting(true)}>
+                  Delete {selectedRows.length} selected
+                </button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
         {/* A list of rows that each open a record, not a data table: a row is a
             button, which cannot also be a table row. The column labels are for
-            the eye, so each cell that needs one says it for a screen reader. */}
+            the eye, so each cell that needs one says it for a screen reader.
+            The checkbox sits beside each row button, never inside it. */}
         <div className="founder-table">
-          <div className="founder-table-head" aria-hidden="true">
-            <span>Affiliate</span>
-            <span>Channel</span>
-            <span>Audience</span>
-            <span>Now</span>
-            <span>Partnerships</span>
-            <span>Account</span>
-            <span>Added</span>
+          <div className="founder-select-head">
+            <span className="founder-select" aria-hidden="true" />
+            <div className="founder-table-head" aria-hidden="true">
+              <span>Affiliate</span>
+              <span>Channel</span>
+              <span>Audience</span>
+              <span>Now</span>
+              <span>Partnerships</span>
+              <span>Account</span>
+              <span>Added</span>
+            </div>
           </div>
 
           {problem ? (
@@ -143,41 +261,64 @@ function AffiliatesDirectory({ onOpen }: { onOpen: (prospectId: string) => void 
               </span>
             </div>
           ) : (
-            visible.map((row) => (
-              <button
-                key={row.prospectId}
-                className="founder-table-row"
-                type="button"
-                onClick={() => onOpen(row.prospectId)}
-              >
-                <span className="affiliate-cell">
-                  <AffiliateFace photo={row.photo} name={row.name ?? row.handle ?? '?'} />
-                  <span>
-                    <strong>{row.name ?? row.handle ?? 'Unnamed affiliate'}</strong>
-                    <small>{[row.handle, row.email].filter(Boolean).join(' · ') || 'No handle recorded'}</small>
-                  </span>
-                </span>
-                <span>
-                  <strong>{channelLabel(row.platform) ?? 'No channel recorded'}</strong>
-                  <small>{row.niche ?? 'No niche recorded'}</small>
-                </span>
-                <span><span className="sr-only">Audience: </span>{row.audience ?? 'Not recorded'}</span>
-                <span>
-                  <strong>
-                    {row.founders === 0 ? 'Not set for anyone' : `Set for ${count(row.founders, 'Founder', 'Founders')}`}
-                  </strong>
-                </span>
-                <span>
-                  <strong><span className="sr-only">Partnerships: </span>{row.partnerships === 0 ? 'None on yet' : `${row.partnerships} on`}</strong>
-                  <small>{row.posts === 0 ? 'No posts yet' : count(row.posts, 'post handed in', 'posts handed in')}</small>
-                </span>
-                <span>{row.hasAccount ? 'Has an account' : 'No account yet'}</span>
-                <span><span className="sr-only">Added </span>{relativeTime(row.addedAt)}</span>
-              </button>
-            ))
+            visible.map((row, index) => {
+              const isSelected = selected.has(row.prospectId);
+              return (
+                <div
+                  key={row.prospectId}
+                  className={
+                    'founder-select-row' + (index % 2 === 1 ? ' is-even' : '') + (isSelected ? ' is-selected' : '')
+                  }
+                >
+                  <label className="founder-select">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${displayName(row)}`}
+                      checked={isSelected}
+                      onChange={() => toggle(row.prospectId)}
+                    />
+                  </label>
+                  <button className="founder-table-row" type="button" onClick={() => onOpen(row.prospectId)}>
+                    <span className="affiliate-cell">
+                      <AffiliateFace photo={row.photo} name={row.name ?? row.handle ?? '?'} />
+                      <span>
+                        <strong>{displayName(row)}</strong>
+                        <small>{[row.handle, row.email].filter(Boolean).join(' · ') || 'No handle recorded'}</small>
+                      </span>
+                    </span>
+                    <span>
+                      <strong>{channelLabel(row.platform) ?? 'No channel recorded'}</strong>
+                      <small>{row.niche ?? 'No niche recorded'}</small>
+                    </span>
+                    <span><span className="sr-only">Audience: </span>{row.audience ?? 'Not recorded'}</span>
+                    <span>
+                      <strong>
+                        {row.founders === 0 ? 'Not set for anyone' : `Set for ${count(row.founders, 'Founder', 'Founders')}`}
+                      </strong>
+                    </span>
+                    <span>
+                      <strong><span className="sr-only">Partnerships: </span>{row.partnerships === 0 ? 'None on yet' : `${row.partnerships} on`}</strong>
+                      <small>{row.posts === 0 ? 'No posts yet' : count(row.posts, 'post handed in', 'posts handed in')}</small>
+                    </span>
+                    <span>{row.hasAccount ? 'Has an account' : 'No account yet'}</span>
+                    <span><span className="sr-only">Added </span>{relativeTime(row.addedAt)}</span>
+                  </button>
+                </div>
+              );
+            })
           )}
         </div>
       </section>
+
+      {deleting && selectedRows.length > 0 ? (
+        <BulkDeleteFoundersDialog
+          targets={selectedRows.map(deleteTarget)}
+          noun={AFFILIATE_NOUN}
+          lead={AFFILIATE_DELETE_LEAD}
+          onDelete={bulkDelete}
+          onClose={finishBulkDelete}
+        />
+      ) : null}
 
       {adding ? (
         <AddAffiliateDialog
@@ -200,11 +341,9 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
   const [record, setRecord] = useState<AffiliateRecord | null>(null);
   const [missing, setMissing] = useState<string | null>(null);
   const [chosen, setChosen] = useState('');
-  const [percent, setPercent] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const { links, make } = useInvitationLinks();
 
@@ -295,9 +434,10 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !record) return;
-    const value = percentFrom(percent);
-    if (!chosen || value === null) {
-      setProblem('Choose a Founder and enter a percentage between 0.1 and 50.');
+    // Always 35% (2026-11-17): there is no percentage to type.
+    const value = AFFILIATE_SHARE_PERCENT;
+    if (!chosen) {
+      setProblem('Choose a Founder to set them for.');
       return;
     }
     const campaign = record.open.find((row) => row.campaignId === chosen);
@@ -310,7 +450,6 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
       return;
     }
     setChosen('');
-    setPercent('');
   }
 
   return (
@@ -455,22 +594,7 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                     ))}
                   </select>
                 </label>
-                <label>
-                  <span>Their share of each sale</span>
-                  <div className="percentage-input">
-                    <input
-                      type="number"
-                      min="0.1"
-                      max="50"
-                      step="0.1"
-                      placeholder="30"
-                      value={percent}
-                      onChange={(event) => setPercent(event.target.value)}
-                    />
-                    {/* Said by the label; the sign is for the eye. */}
-            <b aria-hidden="true">%</b>
-                  </div>
-                </label>
+                <FixedShare />
                 <button className="primary" type="submit" disabled={busy}>
                   Set for this Founder
                 </button>
@@ -522,20 +646,7 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                         </div>
                         <div>
                           <dt>Share of each sale</dt>
-                          <dd>
-                            <PercentCell
-                              who={first}
-                              percent={row.percent}
-                              editing={editing === row.associationId}
-                              onEditing={(next) => setEditing(next ? row.associationId : null)}
-                              onSave={(value) =>
-                                write(
-                                  () => setCampaignMatch(row.campaignId, record.prospectId, value),
-                                  `${first}’s share with ${founder} is now ${percentLabel(value)}.`,
-                                )
-                              }
-                            />
-                          </dd>
+                          <dd>{percentLabel(row.percent)}</dd>
                         </div>
                         <div>
                           <dt>Where it stands</dt>
@@ -552,9 +663,24 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                       </dl>
                       <MatchPosts posts={row.posts} who={first} state={row.state} />
                       <div className="inline-actions">
-                        <button type="button" onClick={() => setEditing(row.associationId)}>
-                          Edit percentage
-                        </button>
+                        {row.percent === AFFILIATE_SHARE_PERCENT ? null : (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            aria-label={`Make ${first}’s share with ${founder} ${percentLabel(AFFILIATE_SHARE_PERCENT)}`}
+                            onClick={() =>
+                              void (async () => {
+                                const failed = await write(
+                                  () => setCampaignMatch(row.campaignId, record.prospectId, AFFILIATE_SHARE_PERCENT),
+                                  `${first}’s share with ${founder} is now ${percentLabel(AFFILIATE_SHARE_PERCENT)}.`,
+                                );
+                                if (failed) setProblem(failed);
+                              })()
+                            }
+                          >
+                            Make it {percentLabel(AFFILIATE_SHARE_PERCENT)}
+                          </button>
+                        )}
                         {row.founderProspectId ? (
                           <Link
                             className="match-open"

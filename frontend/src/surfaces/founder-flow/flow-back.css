@@ -1,5 +1,5 @@
 .ff[data-back-navigation] button[class*='__back'],.ff-match__back {
- position:fixed !important; inset:auto auto clamp(32px,6svh,76px) max(24px,4.2vw) !important; z-index:30;
+ position:fixed !important; inset:auto auto clamp(20px,4svh,56px) max(24px,4.2vw) !important; z-index:30;
  display:inline-flex !important; align-items:center; gap:8px !important; width:auto !important; height:auto !important; min-width:0 !important; min-height:44px !important;
  margin:0 !important; padding:8px 4px !important; border:0 !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important;
  color:#013f17 !important; font:500 22px/1.4 'Satoshi',sans-serif !important; text-transform:none !important; letter-spacing:normal !important; transform:none !important; cursor:pointer;
@@ -9,7 +9,17 @@
 .ff[data-back-navigation] button[class*='__back']:hover,.ff-match__back:hover { text-decoration:underline; text-underline-offset:4px; }
 .ff[data-back-navigation] button[class*='__back']:disabled { opacity:.5; cursor:default; }
 @media(max-width:600px) {
- .ff[data-back-navigation] button[class*='__back'],.ff-match__back { left:20px !important; bottom:calc(20px + env(safe-area-inset-bottom,0px)) !important; font-size:18px !important; }
+ .ff[data-back-navigation] button[class*='__back'],.ff-match__back { left:20px !important; bottom:calc(12px + env(safe-area-inset-bottom,0px)) !important; font-size:18px !important; }
  .ff[data-back-navigation] .ff-product__stage { padding-bottom:100px; }
  .ff[data-back-navigation] .ff-product__back { position:absolute !important; }
+}
+
+/* The navbar (2026-11-16). Every page draws its own wordmark-and-Help bar at its
+   own offset; this lifts all of them by the same small step. `translate` is a
+   separate property from `transform`, so no page animation is overridden. */
+.ff :is([class*='__top'],[class*='__header']):has(> img[src$='proovd-logo.svg']),
+.ff[data-flow-page='reach'] .ff__top { translate:0 calc(-1 * clamp(6px,1.25svh,14px)); }
+@media(max-width:600px) {
+ .ff :is([class*='__top'],[class*='__header']):has(> img[src$='proovd-logo.svg']),
+ .ff[data-flow-page='reach'] .ff__top { translate:0 -8px; }
 }

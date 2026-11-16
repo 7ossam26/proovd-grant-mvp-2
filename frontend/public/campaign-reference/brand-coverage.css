@@ -116,11 +116,16 @@ html[data-brand-mode=dark] body #campaign-page #rewards .plan-benefit-check{back
 
 
 /* Feature list: checkboxes and the idea button use the brand color itself (not
-   the darker text accent), with a label color chosen to stay readable on it. */
-#campaign-page #feature-suggestions .feature-check{color:var(--brand-on-solid,#fff)}
-#campaign-page #feature-suggestions:not([data-sequence]) .feature-check{background:var(--brand-solid);border-color:var(--brand-solid)}
-#campaign-page #feature-suggestions .fs-box-fill{background:var(--brand-solid)}
-#campaign-page #feature-suggestions .fs-box-ring{border-color:var(--brand-solid)}
+   the darker text accent), with a label color chosen to stay readable on it.
+   The check marks' own colours, when the page design sets them (page-design.js:
+   --check-box, --check-tick), stand in for the brand's. */
+#campaign-page #feature-suggestions .feature-check{color:var(--check-tick,var(--brand-on-solid,#fff))}
+#campaign-page #feature-suggestions:not([data-sequence]) .feature-check{background:var(--check-box,var(--brand-solid));border-color:var(--check-box,var(--brand-solid))}
+#campaign-page #feature-suggestions .fs-box-fill{background:var(--check-box,var(--brand-solid))}
+#campaign-page #feature-suggestions .fs-box-ring{border-color:var(--check-box,var(--brand-solid))}
+/* Each icon at the weight that reads at this size: the outlined star a touch lighter, the dot solid. */
+html[data-check-icon=star] #campaign-page #feature-suggestions .feature-check svg{stroke-width:2.5}
+html[data-check-icon=dot] #campaign-page #feature-suggestions .feature-check svg{stroke-width:4.2}
 #campaign-page #feature-suggestions .feature-suggestion-controls button{background:var(--brand-solid) !important;color:var(--brand-on-solid) !important}
 
 /* Plan buttons: rounder corners (the corner script redraws them from this radius). */
