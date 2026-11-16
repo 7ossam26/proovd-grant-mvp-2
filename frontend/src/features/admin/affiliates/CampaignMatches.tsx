@@ -23,6 +23,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type Keyboard
 import { Link } from 'react-router';
 import { AdminRequestError } from '../api.js';
 import { AddAffiliateDialog } from './AddAffiliateDialog.js';
+import { AffiliateFace, MatchPosts } from './AffiliateParts.js';
 import {
   MATCH_STATE_LABELS,
   channelLabel,
@@ -360,8 +361,8 @@ export function CampaignMatchesSection({ campaignId, founderName: givenName, onC
 
         {view !== null && matches.length === 0 ? (
           <p className="match-empty">
-            No affiliate is set for {founderName} yet. Until one is, {founderName}’s “Choose your
-            affiliates” screens are skipped.
+            No affiliate is set for {founderName} yet. Set at least one before the invitation goes
+            out: {founderName}’s “It’s a match” screen shows who was set.
           </p>
         ) : null}
 
@@ -372,6 +373,7 @@ export function CampaignMatchesSection({ campaignId, founderName: givenName, onC
           return (
             <article className="creator-record" key={match.associationId}>
               <div className="creator-main">
+                <AffiliateFace photo={match.photo} name={name} />
                 <span>{match.handle ?? 'No handle recorded'}</span>
                 <h3>{name}</h3>
                 <p>{context || 'No channel or niche recorded'}</p>
@@ -417,6 +419,7 @@ export function CampaignMatchesSection({ campaignId, founderName: givenName, onC
                   <dd>{MATCH_STATE_LABELS[match.state]}</dd>
                 </div>
               </dl>
+              <MatchPosts posts={match.posts} who={name.split(/\s+/)[0] ?? name} state={match.state} />
               <div className="inline-actions">
                 <button type="button" onClick={() => setEditing(match.associationId)}>
                   Edit percentage

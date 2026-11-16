@@ -10,8 +10,10 @@ import { FounderPayoutsScreen } from '../founder/FounderHomePayouts.js';
 import { HomeKitProvider, type MenuPage } from '../founder/home-kit.js';
 import { AdminRequestError } from '../../features/admin/api.js';
 import { fetchAccountPayouts, startAccountPayouts, type AccountPayouts } from '../creator/api.js';
+import { TourOffer } from '../tour/TourLayer.js';
+import { CREATOR_TOUR, creatorPracticePath } from '../tour/tours.js';
 import { InviteGate, inviteGsap } from './InviteChrome.js';
-import { invitePath, useInvite, type Invite } from './invite.js';
+import { beginCreatorPractice, invitePath, useInvite, type Invite } from './invite.js';
 import { ALL_CAMPAIGNS, asCreatorPage, creatorKit, creatorSeriesFor, homePath, isCreatorPage, type CreatorPage } from './creator-home-data.js';
 import { decisionFor, pitchesFor, runningFor, type Pitch } from './pitches.js';
 import { glintWhileVisible } from '../founder/FounderHomeLeaderboard.js';
@@ -33,6 +35,10 @@ import './creator-home.css';
  * A real account's homepage (2026-11-16) is its own matches: Pitches are the
  * Founders still waiting for its answer, Management the ones it accepted, and
  * Payouts its own Stripe setup through `/api/creator/payouts`.
+ *
+ * It offers a practice run (2026-11-16, `surfaces/tour`): the same homepage on
+ * sample campaigns at `/creator-invitation/practice/home`, with one task to do
+ * and one hint at a time. Skipping or finishing comes back here.
  */
 export function CreatorHomeStep() {
   const { token = '', page, campaign } = useParams();
@@ -114,7 +120,18 @@ function CreatorHome({ invite, asked, campaignId }: { invite: Invite; asked: Cre
   } else {
     content = <CreatorFrame page={page} onPage={go}><Campaigns key={page} invite={invite} pitches={pitches} active={active} kind={page} /></CreatorFrame>;
   }
-  return <HomeKitProvider value={kit}>{content}</HomeKitProvider>;
+  return <HomeKitProvider value={kit}>
+    {content}
+    {/* Offered once on their own homepage, then kept as a small link in the corner; never on the run itself. */}
+    {!invite.practice && <TourOffer
+      plan={CREATOR_TOUR}
+      who={invite.token}
+      onStart={() => {
+        beginCreatorPractice(invite);
+        void navigate(creatorPracticePath());
+      }}
+    />}
+  </HomeKitProvider>;
 }
 
 /* ── An account's payouts ────────────────────────────────────────────────── */

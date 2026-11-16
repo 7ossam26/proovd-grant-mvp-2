@@ -175,6 +175,45 @@ export function prefillAffiliateTypeLabel(id: string | null | undefined): string
   return PREFILL_AFFILIATE_TYPES.find((t) => t.id === id)?.label ?? null;
 }
 
+/**
+ * The creator type an affiliate is (2026-11-16), from what their match records:
+ * the channel tile they work on (`youtube`) or the §5.3 type Proovd recorded
+ * (`social_creator`). "It's a match" names the types of the affiliates Admin
+ * actually set for the campaign, in this vocabulary.
+ */
+const CREATOR_TYPE_OF_CHANNEL: Readonly<Record<string, PrefillAffiliateTypeId>> = {
+  youtube: 'social_media_creator',
+  tiktok: 'social_media_creator',
+  instagram: 'social_media_creator',
+  social_creator: 'social_media_creator',
+  social_media_creator: 'social_media_creator',
+  newsletter: 'newsletter_operator',
+  newsletter_blog_operator: 'newsletter_operator',
+  newsletter_operator: 'newsletter_operator',
+  blog_operator: 'blog_operator',
+  podcast: 'podcast_host',
+  podcast_host: 'podcast_host',
+  community: 'community_owner',
+  community_owner: 'community_owner',
+  course: 'course_instructor',
+  course_instructor: 'course_instructor',
+  student: 'student_affiliate',
+  student_affiliate: 'student_affiliate',
+  network_distributor: 'network_distributor',
+  niche_marketer: 'niche_marketer',
+};
+
+export function creatorTypeOfChannel(channel: string | null | undefined): PrefillAffiliateTypeId | null {
+  return channel ? (CREATOR_TYPE_OF_CHANNEL[channel] ?? null) : null;
+}
+
+/** The creator types of the affiliates set for a campaign, as "It's a match" lists them: `2 Social media creators · Podcast host`. */
+export function summarizeAssignedCreatorTypes(channels: readonly (string | null | undefined)[]): string | null {
+  return summarizePrefillAffiliateTypes(
+    channels.map(creatorTypeOfChannel).filter((id): id is PrefillAffiliateTypeId => id !== null),
+  );
+}
+
 export function summarizePrefillAffiliateTypes(
   ids: readonly string[] | null | undefined,
 ): string | null {

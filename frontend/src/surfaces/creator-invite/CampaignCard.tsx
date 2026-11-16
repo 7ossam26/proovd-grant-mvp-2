@@ -7,7 +7,9 @@ import { affiliateLink, linkCounting } from './creator-home-data.js';
 import { PlatformIcon, inviteGsap } from './InviteChrome.js';
 import type { Invite } from './invite.js';
 import { FounderFace } from './PitchStep.js';
-import { POST_PLATFORMS, earnedFrom, platformOfLink, statusWord, submitPost, type Pitch, type PostPlatform } from './pitches.js';
+import { AdminRequestError } from '../../features/admin/api.js';
+import { POST_PLATFORMS, canHandInPosts, earnedFrom, handInPost, platformOfLink, statusWord, type Pitch, type PostPlatform } from './pitches.js';
+import { tourNote } from '../tour/tour.js';
 import './campaign-card.css';
 
 /*
@@ -84,6 +86,8 @@ export function CampaignCard({ invite, pitch, onManage }: { invite: Invite; pitc
 
   const copy = async () => {
     if (!link) return;
+    // A practice run waits on the press itself, whether or not this browser lets a page copy.
+    if (invite.practice) tourNote('copied', true);
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
@@ -223,9 +227,10 @@ export function CampaignCard({ invite, pitch, onManage }: { invite: Invite; pitc
           initial={startingPlatform(invite.profile.platform)}
           opened
           onCancel={() => setPhase('idle')}
-          onHandIn={post => {
-            submitPost(invite, pitch, post);
-            setPosts(count => count + 1);
+          onHandIn={async post => {
+            await handInPost(invite, pitch, post);
+            // Counted again rather than added to: the same link twice is one post.
+            setPosts(campaignPosts(invite, pitch).length);
             setHandedIn(post.platform);
             setPhase('thanks');
           }}
@@ -234,8 +239,8 @@ export function CampaignCard({ invite, pitch, onManage }: { invite: Invite; pitc
         ? <p className="ci-ccard__thanks" role="status"><CheckIcon />Your {PLATFORM_WORD[handedIn] ? `${PLATFORM_WORD[handedIn]} ` : ''}post is in. We’ll track how it does.</p>
         : <div className="ci-ccard__actions" ref={actions}>
             <button type="button" className="ci-ccard__manage" ref={manageButton} onClick={onManage}>Manage campaign<span className="sr-only">, {pitch.product}</span></button>
-            {/* An account hands posts in once its link is counting, which isn't switched on here yet. */}
-            {!invite.account && <button type="button" className="ci-ccard__post" ref={postButton} onClick={openPostForm}><PlusIcon /><span>Submit a post</span><span className="sr-only"> for {pitch.product}</span></button>}
+            {/* An account hands posts in once both sides have accepted (2026-11-16). */}
+            {canHandInPosts(invite, pitch) && <button type="button" className="ci-ccard__post" ref={postButton} onClick={openPostForm}><PlusIcon /><span>Submit a post</span><span className="sr-only"> for {pitch.product}</span></button>}
           </div>}
   </article>;
 }
@@ -263,11 +268,13 @@ export function PostForm({ pitch, initial, opened = false, onCancel, onHandIn }:
   initial: PostPlatform;
   opened?: boolean;
   onCancel?: () => void;
-  onHandIn: (post: { url: string; platform: PostPlatform; at: string }) => void;
+  /** May be async: while it runs the form waits, and if it rejects the form says why and keeps the link. */
+  onHandIn: (post: { url: string; platform: PostPlatform; at: string }) => void | Promise<void>;
 }) {
   const [platform, setPlatform] = useState(initial);
   const [link, setLink] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const leaving = useRef(false);
@@ -294,18 +301,29 @@ export function PostForm({ pitch, initial, opened = false, onCancel, onHandIn }:
     const found = platformOfLink(value.trim());
     if (found) setPlatform(found);
   };
-  const handIn = (event: FormEvent) => {
+  const handIn = async (event: FormEvent) => {
     event.preventDefault();
+    if (sending) return;
     const address = link.trim();
     if (!platformOfLink(address)) {
       setProblem('Paste the whole link to your post, starting with https://');
       input.current?.focus();
       return;
     }
-    onHandIn({ url: address, platform, at: new Date().toISOString() });
+    setSending(true);
+    try {
+      await onHandIn({ url: address, platform, at: new Date().toISOString() });
+    } catch (caught: unknown) {
+      const detail = caught instanceof AdminRequestError ? caught.detail : null;
+      setProblem([detail?.whatHappened, detail?.next].filter(Boolean).join(' ') || 'Your post was not handed in. Try again.');
+      input.current?.focus();
+    } finally {
+      setSending(false);
+    }
   };
 
-  return <form className="ci-ccard__compose" ref={form} onSubmit={handIn} onKeyDown={event => { if (event.key === 'Escape') close(); }} noValidate aria-label={`Submit a post for ${pitch.product}`}>
+  // `data-ready` once the link is one that can be handed in: a practice run's hint then points at Submit.
+  return <form className="ci-ccard__compose" data-ready={platformOfLink(link.trim()) ? '' : undefined} aria-busy={sending || undefined} ref={form} onSubmit={event => void handIn(event)} onKeyDown={event => { if (event.key === 'Escape') close(); }} noValidate aria-label={`Submit a post for ${pitch.product}`}>
     <div className="ci-ccard__bar">
       <fieldset className="ci-ccard__platforms">
         <legend className="sr-only">Where it went up</legend>
@@ -328,7 +346,7 @@ export function PostForm({ pitch, initial, opened = false, onCancel, onHandIn }:
         aria-invalid={problem ? true : undefined}
         aria-describedby={problem ? `${id}-problem` : undefined}
       />
-      <button type="submit" className="ci-ccard__send">Submit<span className="sr-only"> post</span></button>
+      <button type="submit" className="ci-ccard__send" disabled={sending}>Submit<span className="sr-only"> post</span></button>
       {onCancel && <button type="button" className="ci-ccard__cancel" onClick={close} aria-label="Cancel"><CrossIcon /></button>}
     </div>
     {problem && <p className="ci-ccard__problem" id={`${id}-problem`} role="alert">{problem}</p>}

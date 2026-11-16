@@ -9,7 +9,8 @@
  * partnership is on once the Founder accepts too.
  */
 
-import { answerMatch, type AccountPitch } from '../creator/api.js';
+import { answerMatch, handInMatchPost, type AccountPitch, type AccountPost } from '../creator/api.js';
+import { tourNote } from '../tour/tour.js';
 import type { Invite } from './invite.js';
 
 /** Every affiliate makes the same share of each sale through their link. */
@@ -58,6 +59,8 @@ export interface PitchMatch {
   state: 'waiting' | 'matched' | 'passed' | 'ended';
   /** It counts clicks only once Proovd switches it on for the launch. */
   link: { url: string; active: boolean } | null;
+  /** The posts handed in for it, newest first, each with where Proovd's check stands. */
+  posts: AccountPost[];
 }
 
 /** The pale fills the brand tone chips wear, in turn. */
@@ -86,7 +89,7 @@ export function pitchFromAccount(row: AccountPitch): Pitch {
     socials: row.socials,
     meetingUrl: null,
     ...(row.running ? { running: row.running } : {}),
-    match: { decision: row.decision, founderDecision: row.founderDecision, state: row.state, link: row.link },
+    match: { decision: row.decision, founderDecision: row.founderDecision, state: row.state, link: row.link, posts: row.posts ?? [] },
   };
 }
 
@@ -357,10 +360,12 @@ export type Decision = 'accept' | 'pass';
 
 /*
  * An account's answers are saved to it, and the partnership is on once the
- * Founder accepts too. The sample keeps its answers for the visit. Anything
- * else has no account to answer from, so its answers are held for the page.
+ * Founder accepts too. The sample keeps its answers for the visit, and the
+ * homepage's practice run keeps its own apart from them, each under its own
+ * address. Anything else has no account to answer from, so its answers are
+ * held for the page.
  */
-const decisionsKey = 'proovd:creator-invite:reference:decisions';
+const decisionsKey = (invite: Invite) => `proovd:creator-invite:${invite.token}:decisions`;
 const held = new Map<string, Decision>();
 
 export async function recordDecision(invite: Invite, pitch: Pitch, decision: Decision): Promise<void> {
@@ -371,8 +376,8 @@ export async function recordDecision(invite: Invite, pitch: Pitch, decision: Dec
   }
   if (!invite.sample) { held.set(pitch.id, decision); return; }
   try {
-    const saved = JSON.parse(window.sessionStorage.getItem(decisionsKey) ?? '{}') as Record<string, Decision>;
-    window.sessionStorage.setItem(decisionsKey, JSON.stringify({ ...saved, [pitch.id]: decision }));
+    const saved = JSON.parse(window.sessionStorage.getItem(decisionsKey(invite)) ?? '{}') as Record<string, Decision>;
+    window.sessionStorage.setItem(decisionsKey(invite), JSON.stringify({ ...saved, [pitch.id]: decision }));
   } catch { /* kept for this page only */ }
 }
 
@@ -380,7 +385,7 @@ export function decisionFor(invite: Invite, pitch: Pitch): Decision | null {
   if (invite.account) return matchOf(invite, pitch)?.decision ?? null;
   if (!invite.sample) return held.get(pitch.id) ?? null;
   try {
-    return (JSON.parse(window.sessionStorage.getItem(decisionsKey) ?? '{}') as Record<string, Decision>)[pitch.id] ?? null;
+    return (JSON.parse(window.sessionStorage.getItem(decisionsKey(invite)) ?? '{}') as Record<string, Decision>)[pitch.id] ?? null;
   } catch {
     return null;
   }
@@ -395,13 +400,20 @@ export const takeHeldDecisions = (): Record<string, Decision> => {
 /* ── Posts the Creator submits for a campaign ─────────────────────────────── */
 
 export type PostPlatform = 'tiktok' | 'instagram' | 'youtube' | 'other';
+const isPostPlatform = (value: string | null): value is PostPlatform => value === 'tiktok' || value === 'instagram' || value === 'youtube' || value === 'other';
 export const POST_PLATFORMS: readonly { id: PostPlatform; label: string }[] = [
   { id: 'tiktok', label: 'TikTok' },
   { id: 'instagram', label: 'Instagram' },
   { id: 'youtube', label: 'YouTube' },
   { id: 'other', label: 'Somewhere else' },
 ];
-export interface SubmittedPost { url: string; platform: PostPlatform; at: string }
+export interface SubmittedPost {
+  url: string;
+  platform: PostPlatform;
+  at: string;
+  /** An account's post: where Proovd's check of it stands (§17). The sample's have none. */
+  status?: string;
+}
 
 /** Where a post's link points, read off its address; null when it isn't a web address at all. */
 export function platformOfLink(link: string): PostPlatform | null {
@@ -422,28 +434,60 @@ export function platformOfLink(link: string): PostPlatform | null {
 /*
  * Like the decisions, the sample keeps its posts for the visit, and a real
  * Creator's are held in memory until their account exists to record them on.
+ * A practice run's live in its tab's storage alone, so a new run starts with none.
  */
-const postsKey = 'proovd:creator-invite:reference:posts';
+const postsKey = (invite: Invite) => `proovd:creator-invite:${invite.token}:posts`;
 const heldPosts = new Map<string, SubmittedPost[]>();
 
 export function postsFor(invite: Invite, pitch: Pitch): readonly SubmittedPost[] {
+  // An account's are the server's, oldest first like the rest.
+  if (invite.account) {
+    return [...(matchOf(invite, pitch)?.posts ?? [])].reverse().map(post => ({
+      url: post.url,
+      platform: isPostPlatform(post.channel) ? post.channel : platformOfLink(post.url) ?? 'other',
+      at: post.submittedAt,
+      status: post.status,
+    }));
+  }
   if (invite.sample) {
     try {
-      const saved = (JSON.parse(window.sessionStorage.getItem(postsKey) ?? '{}') as Record<string, SubmittedPost[]>)[pitch.id];
+      const saved = (JSON.parse(window.sessionStorage.getItem(postsKey(invite)) ?? '{}') as Record<string, SubmittedPost[]>)[pitch.id];
       if (saved) return saved;
     } catch { /* read from what this page holds */ }
   }
-  return heldPosts.get(pitch.id) ?? [];
+  return invite.practice ? [] : heldPosts.get(pitch.id) ?? [];
 }
 
 export function submitPost(invite: Invite, pitch: Pitch, post: SubmittedPost) {
   const next = [...postsFor(invite, pitch), post];
-  heldPosts.set(pitch.id, next);
+  // What the practice run's last hint waits on.
+  if (invite.practice) tourNote('posted', true);
+  else heldPosts.set(pitch.id, next);
   if (!invite.sample) return;
   try {
-    const saved = JSON.parse(window.sessionStorage.getItem(postsKey) ?? '{}') as Record<string, SubmittedPost[]>;
-    window.sessionStorage.setItem(postsKey, JSON.stringify({ ...saved, [pitch.id]: next }));
+    const saved = JSON.parse(window.sessionStorage.getItem(postsKey(invite)) ?? '{}') as Record<string, SubmittedPost[]>;
+    window.sessionStorage.setItem(postsKey(invite), JSON.stringify({ ...saved, [pitch.id]: next }));
   } catch { /* kept for this page only */ }
+}
+
+/** Whether posts can be handed in for this campaign: always on the sample, and on an account once both sides accepted. */
+export function canHandInPosts(invite: Invite, pitch: Pitch): boolean {
+  return !invite.account || matchOf(invite, pitch)?.state === 'matched';
+}
+
+/**
+ * Hands in a post: an account's to the server, which Proovd sees and checks
+ * (2026-11-16); the sample's kept for the visit. Rejects with the server's
+ * words when it was not handed in.
+ */
+export async function handInPost(invite: Invite, pitch: Pitch, post: SubmittedPost): Promise<void> {
+  if (!invite.account) {
+    submitPost(invite, pitch, post);
+    return;
+  }
+  const { post: saved } = await handInMatchPost(pitch.id, { url: post.url, channel: post.platform });
+  const others = (matchOf(invite, pitch)?.posts ?? []).filter(item => item.id !== saved.id);
+  updateMatch(invite, pitch.id, { posts: [saved, ...others] });
 }
 
 export const takeHeldPosts = (): Record<string, SubmittedPost[]> => {

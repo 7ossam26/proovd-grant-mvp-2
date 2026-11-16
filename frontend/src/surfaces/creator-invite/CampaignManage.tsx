@@ -33,7 +33,8 @@ import { affiliateLink, creatorSeriesFor, linkCounting, linkText } from './creat
 import { CalendarMark, PlatformIcon, inviteGsap } from './InviteChrome.js';
 import type { Invite } from './invite.js';
 import { FounderFace } from './PitchStep.js';
-import { statusWord, submitPost, type Pitch, type PostPlatform } from './pitches.js';
+import { canHandInPosts, handInPost, statusWord, type Pitch, type PostPlatform } from './pitches.js';
+import { tourNote } from '../tour/tour.js';
 import { kitBytes, kitSize, saveFile, zipBlob } from './zip.js';
 import './campaign-card.css';
 import './campaign-manage.css';
@@ -115,13 +116,11 @@ export function CampaignManage({ invite, pitch, running, onBack, onResources, on
         <div className="ci-manage__perf"><PerformanceChart title={`Your performance on ${pitch.product}`} seriesOf={seriesOf} /></div>
       </Section>}
 
-      {real
-        ? <Section title="Your posts" line={counting
-            ? `Handing in posts here isn’t switched on yet. Send each post’s link to Proovd so it’s counted.`
-            : `Handing in posts opens once ${pitch.product} is live and your link is counting.`}>
-            {counting && <a className="ci-manage__send-post" href={supportMailto(`A post for ${pitch.product}`)}>Send a post to Proovd</a>}
-          </Section>
-        : <Section title="Your posts" line={`Hand in each post as it goes up, so it’s counted, and see what ${pitch.founder ?? 'the founder'} thinks of it.`}>
+      {real && !canHandInPosts(invite, pitch)
+        ? <Section title="Your posts" line={`Hand in your posts here once ${pitch.founder ?? 'the founder'} accepts too.`}>{null}</Section>
+        : <Section title="Your posts" line={real
+            ? `Hand in each post as it goes up, so Proovd can see it and check it.`
+            : `Hand in each post as it goes up, so it’s counted, and see what ${pitch.founder ?? 'the founder'} thinks of it.`}>
             <Posts invite={invite} pitch={pitch} />
           </Section>}
 
@@ -257,8 +256,8 @@ function Posts({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
       key={round}
       pitch={pitch}
       initial={startingPlatform(invite.profile.platform)}
-      onHandIn={post => {
-        submitPost(invite, pitch, post);
+      onHandIn={async post => {
+        await handInPost(invite, pitch, post);
         setPosts(campaignPosts(invite, pitch));
         setHandedIn(post.platform);
         setRound(count => count + 1);
@@ -280,6 +279,14 @@ function Posts({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
  * across its foot, then what it is and when it was handed in, and what the
  * founder said about it. One just handed in waits for its still and figures.
  */
+/** Where Proovd's check of an account's post stands (§17), in the Creator's words. */
+const POST_CHECK: Record<string, string> = {
+  submitted: 'Proovd will check it soon',
+  passed: 'Checked by Proovd',
+  correction_needed: 'Proovd asked for a change',
+  rejected: 'Not accepted by Proovd',
+};
+
 function Post({ post, pitch }: { post: CampaignPost; pitch: Pitch }) {
   const founder = pitch.founder ?? 'The founder';
   const name = post.platform === 'other' ? 'Your post' : `${PLATFORM_NAME[post.platform]} post`;
@@ -288,7 +295,7 @@ function Post({ post, pitch }: { post: CampaignPost; pitch: Pitch }) {
     <div className={`ci-manage__post-thumb${post.thumb ? '' : ' is-waiting'}`}>
       {post.thumb
         ? <a href={post.url} target="_blank" rel="noreferrer" tabIndex={-1} aria-hidden="true"><img src={post.thumb} alt="" loading="lazy" /><PlayMark /></a>
-        : <span className="ci-manage__post-wait">{mark}<span>Its views and clicks show here soon</span></span>}
+        : <span className="ci-manage__post-wait">{mark}<span>{post.status ? POST_CHECK[post.status] ?? 'Handed in' : 'Its views and clicks show here soon'}</span></span>}
       {post.thumb && <span className="ci-manage__post-badge" aria-hidden="true">{mark}</span>}
       {post.views !== null && post.clicks !== null && <dl className="ci-manage__post-figures">
         <div><dt>Views</dt><dd>{formatTick(post.views)}</dd></div>
@@ -458,6 +465,8 @@ function LinkField({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
     </div>;
   }
   const copy = async () => {
+    // A practice run waits on the press itself, whether or not this browser lets a page copy.
+    if (invite.practice) tourNote('copied', true);
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);

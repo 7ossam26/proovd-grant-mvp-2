@@ -44,7 +44,7 @@
  */
 
 import { useRef, useState } from 'react';
-import { PREFILL_AFFILIATE_TYPES, applicationReviewLabel } from '@proovd/shared';
+import { applicationReviewLabel } from '@proovd/shared';
 import {
   AdminRequestError,
   decideApplicationReview,
@@ -105,12 +105,6 @@ const EDITS: Record<string, EditSpec> = {
   problem: { kind: 'vetting', answer: 'problem' },
   solution: { kind: 'vetting', answer: 'solution' },
   views_count: { kind: 'prefill', patch: (v) => ({ viewsCount: countOrNull(v) }) },
-  affiliate_matches: { kind: 'prefill', patch: (v) => ({ affiliateMatches: countOrNull(v) }) },
-  affiliate_type: {
-    kind: 'prefill',
-    patch: (v) => ({ affiliateType: v || null }),
-    options: PREFILL_AFFILIATE_TYPES,
-  },
 };
 
 /** The chooser a row's edit dialog offers, where the value is chosen not typed. */
@@ -527,11 +521,7 @@ export function ApplicationReviewStage({ detail, panel, onSaved }: StageProps) {
           label={open.row.label}
           /* A chooser's value is its register id, not the label the row shows —
              otherwise the select opens on nothing and a save writes a blank. */
-          initialValue={
-            open.row.key === 'affiliate_type'
-              ? (p.prefills?.affiliateType ?? '')
-              : (open.row.value ?? '')
-          }
+          initialValue={open.row.value ?? ''}
           options={editOptions(open.row.key)}
           reasonRequired={reasonRequired}
           busy={busy}

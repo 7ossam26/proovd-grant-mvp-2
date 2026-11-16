@@ -716,6 +716,8 @@ export type MatchAnswer = 'accept' | 'pass';
 export interface FounderMatch {
   associationId: string;
   handle: string | null;
+  /** Their profile picture (a small data URL), or null. */
+  photo: string | null;
   /** A channel tile id (`youtube`) or the type Proovd recorded (`social_creator`). */
   platform: string | null;
   audience: string | null;

@@ -124,6 +124,12 @@ export const affiliateProspects = pgTable(
     /** §8: "Admin-written bio." Prefills signup; §11 lets them correct it. */
     adminBio: text('admin_bio'),
     /**
+     * Their profile picture (2026-11-16, migration 0085), set by Admin: a small
+     * PNG, JPEG or WebP data URL, resized in the browser, as the Founder's own
+     * picture is held. What the affiliate looks like wherever Proovd draws them.
+     */
+    photo: text('photo'),
+    /**
      * §8: "Internal quality tier, used only as assessment data—not as a
      * commission floor."
      *

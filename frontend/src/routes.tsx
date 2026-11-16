@@ -21,7 +21,7 @@ import { RequireRole, RedirectIfAuthenticated } from './lib/routeGuards.js';
 import { roleHome } from './lib/session.js';
 import { CampaignBuild } from './surfaces/founder/CampaignBuild.js';
 import { CampaignPreview } from './surfaces/founder/CampaignPreview.js';
-import { FounderHome } from './surfaces/founder/FounderHome.js';
+import { FounderHome, FounderHomePractice } from './surfaces/founder/FounderHome.js';
 import { BackersPage } from './surfaces/founder/BackersPage.js';
 import { SettingsPage } from './surfaces/founder/SettingsPage.js';
 import { FounderCampaigns } from './surfaces/founder/FounderCampaigns.js';
@@ -943,6 +943,15 @@ const rootChildren: RouteObject[] = [
     */
     path: 'campaigns/:campaignId/home',
     element: <FounderHome />,
+  },
+  {
+    /*
+      The Founder's practice run (2026-11-16): the homepage on its sample
+      campaign, with one task and one hint at a time. Skipping or finishing
+      goes to `/home`, the Founder's own.
+    */
+    path: 'campaigns/:campaignId/home/practice',
+    element: <FounderHomePractice />,
   },
   {
     /*

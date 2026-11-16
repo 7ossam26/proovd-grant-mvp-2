@@ -253,7 +253,7 @@ export function FounderHomeFilter<T extends string>({ kind, pillClass = `home-pi
 
   return <DropdownMenu.Root modal={false} open={open} onOpenChange={onOpenChange}>
     <DropdownMenu.Trigger asChild>
-      <button ref={pill} type="button" className={pillClass} onPointerDown={() => { openedByPointer.current = true; }} onKeyDown={() => { openedByPointer.current = false; }}><Chevron /><span>{current.pill ?? current.label}</span></button>
+      <button ref={pill} type="button" className={pillClass} data-filter={kind} onPointerDown={() => { openedByPointer.current = true; }} onKeyDown={() => { openedByPointer.current = false; }}><Chevron /><span>{current.pill ?? current.label}</span></button>
     </DropdownMenu.Trigger>
     {/* Radix places this node; the visible panel is the inner div so the tweens never fight it.
         Force-mounted so the panel exists by the time the morph measures it. */}
@@ -265,6 +265,7 @@ export function FounderHomeFilter<T extends string>({ kind, pillClass = `home-pi
           {rows.map(row => <DropdownMenu.RadioItem
             key={row.value}
             value={row.value}
+            data-value={row.value}
             className="home-filter__row"
             style={{ '--baseline': row.baseline } as CSSProperties}
             // The menu opens under the cursor, so releasing the opening press must not pick the row beneath it.

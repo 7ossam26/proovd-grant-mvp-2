@@ -596,6 +596,13 @@
       "when": 1794182400005,
       "tag": "0084_affiliate_match_decisions",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1794182400006,
+      "tag": "0085_affiliate_photo",
+      "breakpoints": true
     }
   ]
 }

@@ -19,10 +19,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { Dialog } from 'radix-ui';
-import { AFFILIATE_SUBTYPE_DEFINITIONS, CREATOR_CHANNEL_TILES, founderDashboardPath } from '@proovd/shared';
+import { AFFILIATE_SUBTYPE_DEFINITIONS, CREATOR_CHANNEL_TILES } from '@proovd/shared';
 import { decideMatch, fetchMatches, requestMeeting, type FounderMatch } from '../founder/api.js';
 import { FlowPage, useFlowNav } from './FlowPage.js';
 import { PITCH_DEMO } from './referenceWalkthrough.js';
+import { founderPracticePath } from '../tour/tours.js';
 import { REFERENCE_CREATOR_MATCHES, readCreatorDecisions, writeCreatorDecisions, type CreatorDecision, type CreatorMatch } from './creator-matches-reference.js';
 import './creator-matches.css';
 
@@ -54,7 +55,8 @@ export function matchCreator(match: FounderMatch, index: number): CreatorMatch {
     id: match.associationId,
     name: match.handle || `Affiliate ${index + 1}`,
     handle: channelOf(match.platform),
-    avatar: '', portrait: '',
+    // Their profile picture, when Proovd has one; the screen draws their initial otherwise.
+    avatar: match.photo ?? '', portrait: match.photo ?? '',
     followers: audienceFigure(match.audience) || '—', reach: '—', engagement: '—',
     bio: match.bio || match.niche || 'This affiliate has not added a bio yet.',
     socials: [],
@@ -93,9 +95,10 @@ function MatchesLoader({ campaignId }: { campaignId: string }) {
     setCreators(list => list?.map((item, index) => (item.id === creator.id ? matchCreator(match, index) : item)) ?? list);
   }, [campaignId]);
 
-  // The matches close the setup flow. The pitch build goes on to the Founder's homepage, as the letter does;
-  // a production build to the dashboard's own first run, which the `password` address hands over to.
-  const finish = () => (PITCH_DEMO ? leave(founderDashboardPath(campaignId), 1) : leaveToPage('password'));
+  // The matches close the setup flow. The pitch build goes on to the homepage's practice run, where the
+  // letter's "Begin Tour" was heading; a production build to the dashboard's own first run, which the
+  // `password` address hands over to.
+  const finish = () => (PITCH_DEMO ? leave(founderPracticePath(campaignId), 1) : leaveToPage('password'));
 
   if (!creators?.length) return <section className="creator-matches creator-matches--status" data-page-stage>
     <h1>{error ? 'Your matches couldn’t load' : creators ? 'Your creator matches are on their way.' : 'Loading your creator matches…'}</h1>

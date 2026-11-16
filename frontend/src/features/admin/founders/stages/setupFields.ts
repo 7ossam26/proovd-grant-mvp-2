@@ -33,8 +33,6 @@
 import {
   CAMPAIGN_RUN_DAYS,
   MEETING_PROVIDER_LABELS,
-  PREFILL_AFFILIATE_TYPES,
-  prefillAffiliateTypeLabel,
   type CampaignPageContent,
 } from '@proovd/shared';
 import type { FounderWorkspaceDetail } from '../api.js';
@@ -273,10 +271,6 @@ export function basisPointsFromPercent(raw: string): number | null {
   return bp;
 }
 
-/** The nine prefill labels, read from the register rather than restated. */
-export const PREFILL_AFFILIATE_TYPE_LABELS: readonly string[] = PREFILL_AFFILIATE_TYPES.map(
-  (t) => t.label,
-);
 
 /* ── The reference's select vocabularies ──────────────────────────────────── */
 
@@ -1038,19 +1032,6 @@ export function buildLaunchGroups(ctx: PanelContext): LaunchGroup[] {
     { key: 'views', label: 'Number of views', control: 'number', value: v('views', panel.prefills?.viewsCount) },
     { key: 'inviteEmail', label: 'Email', control: 'text', value: v('inviteEmail', detail.header.email) },
     { key: 'inviteUsername', label: 'Username', control: 'text', value: v('inviteUsername', panel.prefills?.username) },
-    {
-      key: 'affiliateMatches',
-      label: 'Affiliate matches',
-      control: 'number',
-      value: v('affiliateMatches', panel.prefills?.affiliateMatches),
-    },
-    {
-      key: 'affiliateType',
-      label: 'Affiliate type',
-      control: 'select',
-      value: v('affiliateType', prefillAffiliateTypeLabel(panel.prefills?.affiliateType)),
-      options: PREFILL_AFFILIATE_TYPE_LABELS,
-    },
     { key: 'voiceOne', label: 'Brand voice descriptor 1', control: 'text', value: v('voiceOne', panel.prefills?.brandVoice1) },
     { key: 'voiceTwo', label: 'Brand voice descriptor 2', control: 'text', value: v('voiceTwo', panel.prefills?.brandVoice2) },
     {

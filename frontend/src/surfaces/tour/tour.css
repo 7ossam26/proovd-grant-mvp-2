@@ -1,0 +1,236 @@
+/*
+ * Practice runs (2026-11-16), drawn with the dashboards' own parts, so they read
+ * as part of the page rather than something laid over it:
+ *
+ *  · the hint is the chart's own tooltip (founder-home.css, .home-tip): pale
+ *    blue, dark green words, near-square corners, no shadow. It points the way
+ *    the empty Management page does, with the dashed blue arrow
+ *    (creator-home.css, .ci-home__arrow), and what it points at gets the mint
+ *    ring the pitch cards put round a founder (campaign-card.css, .ci-ccard__mark);
+ *  · the bar, the offer and the corner link are dock tabs: #fafafa with a
+ *    hairline dark-green edge, risen from the foot of the window as the section
+ *    picker is (.home__dock-tab);
+ *  · the cards that open and close a run are the founders' letter, a #fafafa
+ *    card in a mint ring with the mint button under it (campaign-ready.css),
+ *    over the page dimmed as the plan guide dims it (plans-guide.css). They rise
+ *    out of the dock rather than fading in from nowhere.
+ *
+ * No drop shadows anywhere: Proovd rings things in mint instead. Sizes follow
+ * the dashboards' own unit, so the run scales with the page under it. The layer
+ * takes no clicks of its own: the person presses the real control.
+ */
+
+.tour,
+.tour-veil,
+.tour-offer,
+.tour-again {
+  --u:min(calc(100vw / 5000), calc(100dvh / 3097.5));
+  --p:calc(var(--u) * 2.5);
+  --edge:max(1px, calc(1.6 * var(--p)));
+  /* back.out(1.7), the curve Proovd's toasts rise on. */
+  --spring:cubic-bezier(.34, 1.56, .64, 1);
+  font-family:'Satoshi',sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.tour *,
+.tour-veil *,
+.tour-offer * { box-sizing:border-box; }
+
+.tour { position:fixed; inset:0; z-index:1500; pointer-events:none; }
+
+/* What the hint points at: the mint ring the pitch cards put round a founder. */
+.tour__ring { position:absolute; border:max(2px, calc(4 * var(--p))) solid #41ed98; border-radius:calc(18 * var(--p)); animation:tour-fade .2s ease-out both; }
+
+/* The way to it: the dashed blue arrow the empty Management page points at the menu with. */
+.tour__arrow { position:absolute; inset:0; width:100%; height:100%; overflow:visible; animation:tour-fade .35s .12s ease-out both; }
+.tour__arrow path { fill:none; stroke:#0a84ff; stroke-width:max(2px, calc(3.2 * var(--p))); stroke-linecap:round; stroke-linejoin:round; }
+.tour__arrow .tour__line { stroke-dasharray:6 6; stroke-dasharray:calc(9 * var(--p)) calc(9 * var(--p)); }
+
+/* The hint: the chart's tooltip, with a sentence in it. It springs up as the raised chart's tooltip does. */
+.tour-hint {
+  position:absolute;
+  width:min(calc(540 * var(--p)), calc(100vw - 32px));
+  padding:calc(20 * var(--p)) calc(24 * var(--p));
+  border-radius:max(2px, calc(3 * var(--p)));
+  background:#dffafc;
+  /* A hairline in its own ink, as the tooltip rules off its parts, so it holds its edge on a light card too. */
+  box-shadow:inset 0 0 0 max(1px, calc(1.3 * var(--p))) rgb(1 63 23 / 22%);
+  color:#013f17;
+  animation:tour-pop .35s var(--spring) both;
+}
+.tour-hint p { max-width:none; margin:0; color:inherit; font-size:max(15px, calc(26 * var(--p))); font-weight:500; line-height:1.4; letter-spacing:-.005em; }
+/* The way past typing runs on in the sentence, in Proovd's tertiary: bold dark green words. */
+.tour-hint__assist { pointer-events:auto; display:inline; margin:0; padding:0; border:0; background:none; color:#012d10; font:inherit; font-weight:700; text-decoration:underline; text-underline-offset:4px; white-space:nowrap; cursor:pointer; }
+
+/* The bar: a dock tab, risen from the foot of the window for as long as the run lasts. */
+.tour-bar,
+.tour-offer {
+  left:50%;
+  bottom:calc(-18 * var(--p));
+  transform:translateX(-50%);
+  display:flex;
+  align-items:center;
+  gap:calc(30 * var(--p));
+  padding:calc(20 * var(--p)) calc(30 * var(--p)) calc(38 * var(--p));
+  border-radius:calc(7 * var(--p));
+  background:#fafafa;
+  box-shadow:inset 0 0 0 var(--edge) #012d10;
+  color:#012d10;
+  pointer-events:auto;
+}
+.tour-bar { position:absolute; width:min(calc(1240 * var(--p)), calc(100vw - 32px)); animation:tour-rise .4s var(--spring) both; }
+.tour-bar__words { flex:1; min-width:0; }
+/* Proovd's kicker: small, spaced capitals in its green-tinted grey. */
+.tour-bar__words b,
+.tour-card__kicker { display:block; color:#5f6d65; font-size:max(11px, calc(17 * var(--p))); font-weight:700; letter-spacing:.12em; line-height:1.4; text-transform:uppercase; }
+.tour-bar__words p { max-width:none; margin:calc(4 * var(--p)) 0 0; color:#012d10; font-size:max(15px, calc(26 * var(--p))); font-weight:500; line-height:1.3; letter-spacing:-.005em; }
+/* How far along: the pitch's progress colours, mint once done. */
+.tour-bar__steps { display:flex; flex:none; gap:calc(8 * var(--p)); margin:0; padding:0; list-style:none; }
+.tour-bar__steps li { width:max(18px, calc(34 * var(--p))); height:max(4px, calc(7 * var(--p))); border-radius:999px; background:#e2e5e3; }
+.tour-bar__steps li.is-now { background:#012d10; }
+.tour-bar__steps li.is-done { background:#41ed98; }
+/* The ways out: Proovd's tertiary, bold dark green words. */
+.tour-bar__skip,
+.tour-offer__close,
+.tour-card__skip { flex:none; padding:calc(8 * var(--p)) 0; border:0; background:none; color:#012d10; font:700 max(14px, calc(22 * var(--p)))/1.2 'Satoshi',sans-serif; text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+.tour-bar__skip:hover,
+.tour-offer__close:hover { color:#000; }
+
+/* While the bar is up, the Creator's homepage scrolls a little further, so its last row clears the bar. */
+html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
+
+/* On somebody's own dashboard: the run offered once, in the same tab as the bar. */
+.tour-offer { position:fixed; z-index:1400; width:min(calc(1120 * var(--p)), calc(100vw - 32px)); animation:tour-rise .4s .5s var(--spring) both; }
+.tour-offer .tour-bar__words b { color:#012d10; font-size:max(14px, calc(23 * var(--p))); letter-spacing:-.005em; text-transform:none; }
+.tour-offer .tour-bar__words p { margin-top:calc(2 * var(--p)); color:rgb(1 45 16 / 72%); font-size:max(14px, calc(23 * var(--p))); }
+/* Start: the dashboards' mint button (creator-home.css, .ci-card__go). */
+.tour-offer__start { display:inline-grid; place-items:center; flex:none; height:max(38px, calc(60 * var(--p))); padding:0 max(18px, calc(28 * var(--p))); border:0; border-radius:max(10px, calc(14 * var(--p))); background:#41ed98; box-shadow:inset 0 3px 12px rgb(255 255 255 / 42%); color:#fafafa; font:700 max(15px, calc(22 * var(--p)))/1 'Satoshi',sans-serif; cursor:pointer; transition:background-color .2s ease; }
+.tour-offer__start:hover { background:#2fdc87; }
+
+/* After that, a dock tab of its own in the corner, as the section picker is. */
+.tour-again {
+  position:fixed;
+  z-index:1400;
+  left:calc(48 * var(--p));
+  bottom:calc(-16 * var(--p));
+  height:calc(80 * var(--p));
+  padding:0 calc(14 * var(--p)) calc(32 * var(--p));
+  border:max(1px, calc(1 * var(--p))) solid #012d10;
+  border-radius:calc(7 * var(--p));
+  background:#fafafa;
+  color:#012d10;
+  font:500 max(12px, calc(21 * var(--p)))/calc(26 * var(--p)) 'Satoshi',sans-serif;
+  white-space:nowrap;
+  cursor:pointer;
+  transition:color .2s ease, background-color .2s ease;
+}
+.tour-again:hover { background:#eaffe2; color:#013f17; }
+
+/* The cards that open and close a run: the founders' letter, over the page dimmed as the plan guide dims it. */
+.tour-veil {
+  position:fixed;
+  inset:0;
+  z-index:2000;
+  display:grid;
+  place-items:center;
+  padding:calc(150 * var(--p)) 24px 24px;
+  overflow:auto;
+  background:rgb(0 0 0 / 58%);
+  -webkit-backdrop-filter:blur(5px);
+  backdrop-filter:blur(5px);
+  animation:tour-fade .25s ease-out both;
+}
+/* It rises out of the dock, where the bar and the offer live, rather than fading in from nowhere. */
+.tour-card { display:grid; justify-items:center; gap:calc(30 * var(--p)); width:min(calc(1020 * var(--p)), 100%); transform-origin:50% 100%; animation:tour-grow .4s var(--spring) both; }
+.tour-card__paper {
+  position:relative;
+  width:100%;
+  padding:calc(118 * var(--p)) calc(76 * var(--p)) calc(70 * var(--p));
+  border-radius:calc(30 * var(--p));
+  background:#fafafa;
+  box-shadow:0 0 0 max(2px, calc(4.5 * var(--p))) #41ed98;
+  color:#012d10;
+  text-align:center;
+}
+/* The invite flow's sticker, stuck on over the card's top edge. */
+.tour-card__art { position:absolute; left:50%; top:0; width:calc(230 * var(--p)); height:calc(230 * var(--p)); margin-left:calc(-115 * var(--p)); translate:0 -62%; rotate:-6deg; object-fit:contain; }
+.tour-card__kicker { max-width:none; margin:0 0 calc(16 * var(--p)); }
+/* Headings as the invite flow sets them: large, weight 500, close. */
+.tour-card h2 { max-width:none; margin:0; color:#0f1d14; font-size:max(26px, calc(58 * var(--p))); font-weight:500; line-height:1.15; letter-spacing:-.02em; }
+.tour-card .tour-card__body { max-width:34ch; margin:calc(22 * var(--p)) auto 0; color:#012d10; font-size:max(15px, calc(28 * var(--p))); font-weight:500; line-height:1.5; }
+/* The letter's mint button, under the card and as wide. */
+.tour-card__go {
+  display:grid;
+  place-items:center;
+  width:100%;
+  height:max(52px, calc(104 * var(--p)));
+  border:0;
+  border-radius:calc(30 * var(--p));
+  background:#41ed98;
+  box-shadow:inset 0 calc(6 * var(--p)) calc(24 * var(--p)) rgb(255 255 255 / 75%);
+  color:#fafafa;
+  font:700 max(18px, calc(40 * var(--p)))/1 'Satoshi',sans-serif;
+  cursor:pointer;
+  transition:transform .18s ease, background-color .18s ease;
+}
+.tour-card__go:hover { background:#36e58e; transform:translateY(-2px); }
+/* On the dimmed page, the way out reads in the page's own light colour. */
+.tour-card__skip { margin-top:calc(-12 * var(--p)); color:#fafafa; }
+.tour-card__skip:hover { color:#41ed98; }
+
+.tour-card__go:focus-visible,
+.tour-card__skip:focus-visible { outline:2px solid #fafafa; outline-offset:4px; }
+.tour-bar__skip:focus-visible,
+.tour-offer__start:focus-visible,
+.tour-offer__close:focus-visible,
+.tour-again:focus-visible,
+.tour-hint__assist:focus-visible { outline:2px solid #013f17; outline-offset:4px; }
+
+/* Each piece arrives once and then holds still. */
+@keyframes tour-fade { from { opacity:0; } }
+@keyframes tour-pop { from { opacity:0; scale:.85; } }
+@keyframes tour-rise { from { opacity:0; translate:0 30px; } }
+@keyframes tour-grow { from { opacity:0; translate:0 60px; scale:.92; } }
+
+/* Phones: the dashboards drop their unit for plain pixels here (creator-home.css, .ci-home), and so does the run. */
+@media (max-width:900px) {
+  .tour,
+  .tour-veil,
+  .tour-offer,
+  .tour-again { --p:.5px; }
+  .tour-card { width:100%; }
+  .tour-bar,
+  .tour-offer { --edge:1.3px; left:12px; right:60px; bottom:-14px; width:auto; transform:none; flex-wrap:wrap; gap:8px 14px; padding:12px 14px 26px; border-radius:6px; }
+  .tour-bar__words b,
+  .tour-card__kicker { font-size:11px; }
+  .tour-bar__words p { font-size:15px; }
+  .tour-offer .tour-bar__words { flex-basis:100%; }
+  .tour-offer .tour-bar__words b,
+  .tour-offer .tour-bar__words p { font-size:15px; }
+  .tour-bar__steps { order:3; flex-basis:100%; }
+  .tour-bar__steps li { width:22px; height:4px; }
+  .tour-bar__skip,
+  .tour-offer__close { font-size:15px; }
+  .tour-offer__start { height:40px; padding:0 18px; border-radius:12px; font-size:15px; }
+  .tour-hint { width:min(320px, calc(100vw - 32px)); padding:12px 14px; border-radius:3px; }
+  .tour-hint p { font-size:16px; }
+  .tour__ring { border-width:2.5px; border-radius:14px; }
+  .tour__arrow path { stroke-width:2.5px; }
+  .tour__arrow .tour__line { stroke-dasharray:7 7; }
+  .tour-again { left:12px; bottom:-22px; height:60px; padding:0 14px 22px; border-radius:6px; font-size:14px; line-height:20px; }
+  .tour-veil { padding:96px 16px 24px; }
+  .tour-card { gap:16px; }
+  .tour-card__paper { padding:64px 22px 26px; border-radius:22px; box-shadow:0 0 0 3px #41ed98; }
+  .tour-card__art { width:118px; height:118px; margin-left:-59px; }
+  .tour-card__kicker { margin-bottom:10px; }
+  .tour-card h2 { font-size:26px; }
+  .tour-card .tour-card__body { margin-top:12px; font-size:15px; }
+  .tour-card__go { height:56px; border-radius:16px; font-size:20px; }
+  .tour-card__skip { margin-top:0; font-size:15px; }
+  html.tour-on .ci-home__body::after { height:132px; }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .tour__ring, .tour__arrow, .tour-hint, .tour-bar, .tour-veil, .tour-card, .tour-offer { animation:none; }
+  .tour-card__go:hover { transform:none; }
+}

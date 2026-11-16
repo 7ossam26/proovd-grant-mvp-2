@@ -7,6 +7,7 @@ import { useSession } from '../../lib/session.js';
 import { fetchMatches, fetchWorkspace } from '../founder/api.js';
 import { FlowPage, useFlowNav } from './FlowPage.js';
 import { PITCH_DEMO } from './referenceWalkthrough.js';
+import { founderPracticePath } from '../tour/tours.js';
 import './campaign-ready.css';
 
 const EMAILS = ['seif@proovd.co', 'ahmed@proovd.co', 'hoss@proovd.co'];
@@ -16,7 +17,10 @@ const SIGNATURE_FONT_URL = `https://fonts.googleapis.com/css2?family=Betania+Pat
 /**
  * Where the approval email lands: the founders' note. Begin Tour then goes to
  * the affiliates Proovd set for this campaign — the parade and "Choose your
- * affiliates" — or, with none set yet, straight to the homepage (2026-11-16).
+ * affiliates" — and on to the homepage's practice run; with no affiliate set
+ * yet, straight to the practice run (2026-11-16). The practice run is on the
+ * designed homepage, which is the pitch build's: a production Founder goes to
+ * their dashboard.
  */
 export function CampaignReadyStep() {
   const { campaignId = '' } = useParams();
@@ -50,7 +54,7 @@ export function CampaignReadyStep() {
 
 function CampaignReadyLoader({ firstName, company, hasMatches }: { firstName: string; company: string | null; hasMatches: boolean }) {
   const { leave, leaveToPage, param } = useFlowNav();
-  return <CampaignReadyScreen firstName={firstName} company={company} onBegin={() => (hasMatches ? leaveToPage('live') : leave(founderDashboardPath(param)))} />;
+  return <CampaignReadyScreen firstName={firstName} company={company} onBegin={() => (hasMatches ? leaveToPage('live') : leave(PITCH_DEMO ? founderPracticePath(param) : founderDashboardPath(param)))} />;
 }
 
 export function CampaignReadyScreen({ firstName, company, onBegin }: {

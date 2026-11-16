@@ -11,7 +11,11 @@
  *    the homepage — read from `GET /api/creator/matches`. The password step
  *    makes the account and signs in, and the flow carries on here;
  *  · in pitch-demo builds, at `/creator-invitation/reference`, a sample
- *    Creator, Maya, kept for the visit in this browser.
+ *    Creator, Maya, kept for the visit in this browser;
+ *  · the homepage's practice run (2026-11-16), at
+ *    `/creator-invitation/practice/home`: the sample's pitches and campaigns
+ *    with the Creator's own name on them, kept apart from everything else, so
+ *    the homepage can be tried out without touching anything real.
  *
  * The screens never ask which; they call `save`, `sendCode` and `verifyCode`,
  * and the pitch helpers answer for each kind.
@@ -32,6 +36,8 @@ import {
 import { PITCH_DEMO } from '../founder-flow/referenceWalkthrough.js';
 import { SAMPLE_PITCHES, pitchFromAccount, type Pitch } from './pitches.js';
 import { canSkipEmailForLocalTesting } from '../founder-flow/localEmailTesting.js';
+import { beginPractice, clearKept, ensurePractice, practiceState } from '../tour/tour.js';
+import { CREATOR_PRACTICE_TOKEN, CREATOR_TOUR } from '../tour/tours.js';
 
 export const SAMPLE_TOKEN = 'reference';
 export const isSampleToken = (token: string) => PITCH_DEMO && token === SAMPLE_TOKEN;
@@ -39,6 +45,10 @@ export const isSampleToken = (token: string) => PITCH_DEMO && token === SAMPLE_T
 /** The signed-in account's own address in the flow. An invitation token is never this short. */
 export const ACCOUNT_TOKEN = 'me';
 export const isAccountToken = (token: string) => token === ACCOUNT_TOKEN;
+
+/** The homepage's practice run. Unlike the sample visit, it is there in every build. */
+export const PRACTICE_TOKEN = CREATOR_PRACTICE_TOKEN;
+export const isPracticeToken = (token: string) => token === PRACTICE_TOKEN;
 
 /** The flow's pages, in order. Each hangs below the invitation link, so the token travels in the path only. */
 export const INVITE_PAGES = [
@@ -75,6 +85,13 @@ export interface InviteProfile {
 export interface Invite {
   token: string;
   sample: boolean;
+  /**
+   * Set on the homepage's practice run (2026-11-16): sample data under the
+   * practice address. `home` is the homepage the run was started from, where
+   * skipping or finishing goes; `who` is whose homepage that is, to remember
+   * that they have seen the run.
+   */
+  practice?: { home: string; who: string };
   profile: InviteProfile;
   /** Founder pitches waiting for an answer: the sample's three, or the account's unanswered ones. */
   pitches: number;
@@ -180,7 +197,8 @@ function profileOf(state: CreatorInvitationState): InviteProfile {
     audience: audienceFigure(field('audienceSize')),
     bio: field('bio') ?? field('nicheDescription') ?? '',
     email: field('email') ?? '',
-    photo: null,
+    // The picture Admin set for them (2026-11-16), shown on "how we have you on file".
+    photo: state.landing.photo ?? null,
   };
 }
 
@@ -241,7 +259,7 @@ export function accountInvite(view: AccountMatches): Invite {
       audience: audienceFigure(view.profile.audience),
       bio: view.profile.bio,
       email: view.profile.email,
-      photo: null,
+      photo: view.profile.photo ?? null,
     },
     pitches: waiting,
     campaign: { productName: first?.product ?? null, founderName: first?.founder ?? null },
@@ -251,6 +269,69 @@ export function accountInvite(view: AccountMatches): Invite {
     sendCode: async () => { throw new Error(ACCOUNT_IS_MADE); },
     verifyCode: async () => { throw new Error(ACCOUNT_IS_MADE); },
   };
+}
+
+/* ── The homepage's practice run (2026-11-16) ────────────────────────────── */
+
+/*
+ * Who is practising, and the homepage they came from. The homepage that offers
+ * the run says so; a practice address opened cold works it out from whoever is
+ * signed in. Held for one signed-in identity, like the account's own matches,
+ * and never written anywhere: a practice run keeps only what was pressed on it.
+ */
+interface PracticeVisit { profile: InviteProfile; home: string; who: string; session: number }
+let practiceVisit: PracticeVisit | null = null;
+
+const visitFrom = (from: Invite): PracticeVisit => ({
+  profile: { ...from.profile },
+  home: invitePath('home', from.token),
+  who: from.token,
+  session: sessionGeneration(),
+});
+
+function knownPractice(): PracticeVisit | null {
+  if (practiceVisit && practiceVisit.session === sessionGeneration()) return practiceVisit;
+  const account = keptAccount();
+  practiceVisit = account ? visitFrom(account) : null;
+  return practiceVisit;
+}
+
+/** The sample's pitches and campaigns, under the practice address, as this Creator's own. */
+function practiceInvite(visit: PracticeVisit): Invite {
+  return {
+    token: PRACTICE_TOKEN,
+    sample: true,
+    practice: { home: visit.home, who: visit.who },
+    profile: visit.profile,
+    pitches: SAMPLE_PITCHES.length,
+    campaign: { productName: null, founderName: null },
+    account: null,
+    testCode: false,
+    // Nothing on a practice run is saved anywhere but this tab.
+    save: async () => visit.profile,
+    sendCode: async () => undefined,
+    verifyCode: async () => undefined,
+  };
+}
+
+/** What a practice run keeps in its tab: the sample's answers, posts and plan, and the homepage's own pages. */
+const PRACTICE_KEPT = [`proovd:creator-invite:${PRACTICE_TOKEN}:`, `proovd:founder-home:creator-${PRACTICE_TOKEN}:`];
+
+/**
+ * Starts the homepage's practice run from its first screen, with nothing left
+ * over from an earlier one. `from` is the homepage offering it: the run wears
+ * that Creator's name and handle, and skipping or finishing goes back there.
+ */
+export function beginCreatorPractice(from?: Invite): void {
+  if (from) practiceVisit = visitFrom(from);
+  PRACTICE_KEPT.forEach(clearKept);
+  beginPractice(CREATOR_TOUR);
+}
+
+/** On a screen of the practice run: carries on the run under way, or starts one where the address was opened cold. */
+export function ensureCreatorPractice(): void {
+  if (practiceState().plan === CREATOR_TOUR.id) ensurePractice(CREATOR_TOUR);
+  else beginCreatorPractice();
 }
 
 /*
@@ -263,7 +344,9 @@ export function accountInvite(view: AccountMatches): Invite {
  * account in the same tab never sees the first one's pitches, even for a frame.
  */
 let kept: { invite: Invite; session: number } | null = null;
-const keptAccount = (): Invite | null => (kept && kept.session === sessionGeneration() ? kept.invite : null);
+function keptAccount(): Invite | null {
+  return kept && kept.session === sessionGeneration() ? kept.invite : null;
+}
 const keepAccount = (invite: Invite): Invite => {
   kept = { invite, session: sessionGeneration() };
   return invite;
@@ -305,8 +388,14 @@ export interface InviteGateState {
 /** The invite behind a link, or behind the signed-in account, and where the screen stands with it. */
 export function useInvite(token: string): InviteGateState {
   const { pathname } = useLocation();
-  const [invite, setInvite] = useState<Invite | null>(() =>
-    isSampleToken(token) ? sampleInvite() : isAccountToken(token) ? keptAccount() : null);
+  const [invite, setInvite] = useState<Invite | null>(() => {
+    if (isSampleToken(token)) return sampleInvite();
+    if (isPracticeToken(token)) {
+      const visit = knownPractice();
+      return visit ? practiceInvite(visit) : null;
+    }
+    return isAccountToken(token) ? keptAccount() : null;
+  });
   const [unavailable, setUnavailable] = useState(false);
   const [redirect, setRedirect] = useState<string | null>(null);
   const [problem, setProblem] = useState<InviteProblem | null>(null);
@@ -317,6 +406,36 @@ export function useInvite(token: string): InviteGateState {
     setUnavailable(false);
     setRedirect(null);
     setProblem(null);
+
+    if (isPracticeToken(token)) {
+      const visit = knownPractice();
+      if (visit) {
+        setInvite(current => (current?.practice ? current : practiceInvite(visit)));
+        return;
+      }
+      // Opened cold: whoever is signed in practises under their own name.
+      setInvite(null);
+      fetchAccountMatches()
+        .then(view => {
+          if (cancelled) return;
+          practiceVisit = visitFrom(keepAccount(accountInvite(view)));
+          setInvite(practiceInvite(practiceVisit));
+        })
+        .catch((caught: unknown) => {
+          if (cancelled) return;
+          if (PITCH_DEMO) {
+            // A pitch build walks the homepage with no account at all, as the sample Creator.
+            practiceVisit = visitFrom(sampleInvite());
+            setInvite(practiceInvite(practiceVisit));
+          } else if (statusOf(caught) === 401) {
+            invalidateSession();
+            setRedirect(signInPath(pathname));
+          } else {
+            setProblem(problemOf(caught));
+          }
+        });
+      return () => { cancelled = true; };
+    }
 
     if (isAccountToken(token)) {
       setInvite(keptAccount());

@@ -6,9 +6,10 @@
  *  · the list — everyone on Proovd's list, how many Founders each is set for,
  *    and whether they have made their account; "Add affiliate" puts a new
  *    person on it.
- *  · one affiliate — what is on file for them, every Founder they are set for
- *    with their share and what each side said, a way to set them for another
- *    Founder, and their invitation link.
+ *  · one affiliate — their profile picture, what is on file for them, every
+ *    Founder they are set for with their share, what each side said and the
+ *    posts they handed in, a way to set them for another Founder, and their
+ *    invitation link.
  *
  * Everything here reads and writes the same records the Founder's Application
  * review does (`CampaignMatches`), so setting an affiliate from either side is
@@ -24,7 +25,9 @@ import { PanelShell } from '../PanelShell.js';
 import { relativeTime } from '../founders/format.js';
 import { Toast, useToast } from '../founders/dialogs/Toast.js';
 import { RecordGroup, type RecordRowProps } from '../founders/stages/recordGroup.js';
+import { photoDataUrl } from '../photo.js';
 import { AddAffiliateDialog } from './AddAffiliateDialog.js';
+import { AffiliateFace, MatchPosts } from './AffiliateParts.js';
 import { InvitationLinkLine, PercentCell, refusal, useInvitationLinks } from './CampaignMatches.js';
 import {
   MATCH_STATE_LABELS,
@@ -35,6 +38,7 @@ import {
   percentFrom,
   percentLabel,
   removeCampaignMatch,
+  setAffiliatePhoto,
   setCampaignMatch,
   type AffiliateListRow,
   type AffiliateRecord,
@@ -146,9 +150,12 @@ function AffiliatesDirectory({ onOpen }: { onOpen: (prospectId: string) => void 
                 type="button"
                 onClick={() => onOpen(row.prospectId)}
               >
-                <span>
-                  <strong>{row.name ?? row.handle ?? 'Unnamed affiliate'}</strong>
-                  <small>{[row.handle, row.email].filter(Boolean).join(' · ') || 'No handle recorded'}</small>
+                <span className="affiliate-cell">
+                  <AffiliateFace photo={row.photo} name={row.name ?? row.handle ?? '?'} />
+                  <span>
+                    <strong>{row.name ?? row.handle ?? 'Unnamed affiliate'}</strong>
+                    <small>{[row.handle, row.email].filter(Boolean).join(' · ') || 'No handle recorded'}</small>
+                  </span>
                 </span>
                 <span>
                   <strong>{channelLabel(row.platform) ?? 'No channel recorded'}</strong>
@@ -160,7 +167,10 @@ function AffiliatesDirectory({ onOpen }: { onOpen: (prospectId: string) => void 
                     {row.founders === 0 ? 'Not set for anyone' : `Set for ${count(row.founders, 'Founder', 'Founders')}`}
                   </strong>
                 </span>
-                <span><span className="sr-only">Partnerships: </span>{row.partnerships === 0 ? 'None on yet' : `${row.partnerships} on`}</span>
+                <span>
+                  <strong><span className="sr-only">Partnerships: </span>{row.partnerships === 0 ? 'None on yet' : `${row.partnerships} on`}</strong>
+                  <small>{row.posts === 0 ? 'No posts yet' : count(row.posts, 'post handed in', 'posts handed in')}</small>
+                </span>
                 <span>{row.hasAccount ? 'Has an account' : 'No account yet'}</span>
                 <span><span className="sr-only">Added </span>{relativeTime(row.addedAt)}</span>
               </button>
@@ -310,7 +320,10 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
           <button className="back-button" type="button" onClick={onBack}>
             Back to Affiliates
           </button>
-          <strong>{name}</strong>
+          <span className="affiliate-identity">
+            <AffiliateFace photo={record.photo} name={name} />
+            <strong>{name}</strong>
+          </span>
           <p>
             {[record.handle, channelLabel(record.platform), record.audience].filter(Boolean).join(' · ') ||
               'Nothing else is on file yet'}
@@ -355,6 +368,66 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
             </div>
 
             <div className="record-groups">
+              <section className="affiliate-photo" aria-labelledby="affiliate-photo-title">
+                <AffiliateFace
+                  photo={record.photo}
+                  name={name}
+                  size="large"
+                  {...(record.photo ? { label: `${first}’s profile picture` } : {})}
+                />
+                <div>
+                  <h2 id="affiliate-photo-title">Profile picture</h2>
+                  <p>
+                    {record.photo
+                      ? `Founders see it beside ${first}’s handle, and ${first} sees it on their own screens.`
+                      : `None yet. Founders see ${first}’s initial until there is one.`}
+                  </p>
+                  <div className="inline-actions">
+                    <label className="file-button" aria-disabled={busy || undefined}>
+                      <span>{record.photo ? 'Change picture' : 'Upload a picture'}</span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        disabled={busy}
+                        onChange={(event) =>
+                          void (async () => {
+                            const file = event.target.files?.[0];
+                            // The same file chosen again is a new choice.
+                            event.target.value = '';
+                            if (!file) return;
+                            setProblem(null);
+                            setSaid(null);
+                            let photo: string;
+                            try {
+                              photo = await photoDataUrl(file);
+                            } catch (caught: unknown) {
+                              setProblem(caught instanceof Error ? caught.message : 'That picture could not be read. Try another.');
+                              return;
+                            }
+                            const failed = await write(() => setAffiliatePhoto(record.prospectId, photo), `${first}’s picture is saved.`);
+                            if (failed) setProblem(failed);
+                          })()
+                        }
+                      />
+                    </label>
+                    {record.photo ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void (async () => {
+                            const failed = await write(() => setAffiliatePhoto(record.prospectId, null), `${first}’s picture is off.`);
+                            if (failed) setProblem(failed);
+                          })()
+                        }
+                      >
+                        Take the picture off
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              </section>
+
               {link ? <InvitationLinkLine {...link} /> : null}
 
               <form className="matching-add-form" onSubmit={(event) => void add(event)} noValidate>
@@ -477,6 +550,7 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                           <dd>{row.campaignName}</dd>
                         </div>
                       </dl>
+                      <MatchPosts posts={row.posts} who={first} state={row.state} />
                       <div className="inline-actions">
                         <button type="button" onClick={() => setEditing(row.associationId)}>
                           Edit percentage

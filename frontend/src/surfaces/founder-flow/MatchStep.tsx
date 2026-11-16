@@ -1,9 +1,25 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { founderFlowPath, prefillAffiliateTypeLabel, summarizePrefillAffiliateTypes } from '@proovd/shared';
+import { founderFlowPath, summarizeAssignedCreatorTypes } from '@proovd/shared';
 import { FlowPage, HelpDrawer, startFlowTransition } from './FlowPage.js';
-import { fetchFounderDetails, type FounderDetails } from '../founder/api.js';
+import { fetchMatches } from '../founder/api.js';
+import { PITCH_DEMO } from './referenceWalkthrough.js';
+import { REFERENCE_CREATOR_MATCHES } from './creator-matches-reference.js';
 import './match-sequence.css';
+
+/**
+ * What "It's a match" says (2026-11-16): how many affiliates Proovd set for
+ * this campaign, and what kinds of creator they are. Read from the affiliates
+ * Admin assigned before the invite went out (`GET …/matches`), never from a
+ * number typed into the invitation. Null while it is still being read.
+ */
+export function matchSummary(channels: readonly (string | null)[] | null): { count: number; lines: string[] } | null {
+  if (!channels) return null;
+  return { count: channels.length, lines: summarizeAssignedCreatorTypes(channels)?.split(' · ') ?? [] };
+}
+
+/** The pitch demo's sample campaign: its six sample creators, all on social media. */
+const SAMPLE_CHANNELS = REFERENCE_CREATOR_MATCHES.map(() => 'social_creator');
 
 const STICKER='/assets/match-sticker.png';
 const CUPID='/assets/match-cupid.png';
@@ -19,8 +35,15 @@ export function MatchStep() {
   const navigate=useNavigate();
   const root=useRef<HTMLElement>(null);
   const leaving=useRef(false);
-  const [details,setDetails]=useState<FounderDetails|null>(null);
-  useEffect(()=>{let cancelled=false; void fetchFounderDetails(campaignId).then(result=>{if(!cancelled)setDetails(result.details);}).catch(()=>{}); return()=>{cancelled=true;};},[campaignId]);
+  const sample=PITCH_DEMO && campaignId==='reference';
+  const [channels,setChannels]=useState<(string|null)[]|null>(sample?SAMPLE_CHANNELS:null);
+  useEffect(()=>{
+    if(sample)return;
+    let cancelled=false;
+    // A partnership the affiliate ended is over, as the parade and the matches screen count it.
+    void fetchMatches(campaignId).then(({matches})=>{if(!cancelled)setChannels(matches.filter(match=>match.state!=='ended').map(match=>match.platform));}).catch(()=>{if(!cancelled)setChannels([]);});
+    return()=>{cancelled=true;};
+  },[campaignId,sample]);
   const advance=useCallback(()=>{
     if(leaving.current)return; leaving.current=true;
     startFlowTransition(1); void navigate(founderFlowPath('creator-payment',campaignId));
@@ -58,8 +81,9 @@ export function MatchStep() {
     });
     return()=>{cancelled=true;dispose();};
   },[advance]);
-  const count=details?.affiliateMatches;
-  const lines=(summarizePrefillAffiliateTypes(details?.affiliateTypes) ?? prefillAffiliateTypeLabel(details?.affiliateType) ?? 'Finding the right creator types').split(' · ');
+  const summary=matchSummary(channels);
+  const count=summary && summary.count>0 ? summary.count : null;
+  const lines=summary?.lines.length ? summary.lines : ['Finding the right creator types'];
   return <FlowPage pageId="match" param={campaignId}><main className="match-sequence" ref={root} data-phase="intro">
     <header className="match-sequence__header"><img src="/assets/proovd-logo.svg" alt="Proovd"/><HelpDrawer pageId="match" param={campaignId} trigger={<button className="match-sequence__help">HELP</button>}/></header>
     <div className="match-sequence__intro" data-match-intro><img src={STICKER} alt="It's a match!"/></div>

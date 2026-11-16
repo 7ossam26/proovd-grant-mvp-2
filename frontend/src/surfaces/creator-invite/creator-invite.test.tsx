@@ -31,7 +31,7 @@ const field = (value: string | null) => ({ value, supplier: value ? 'proovd' as 
 
 function invitation(fields: Record<string, string | null> = {}): CreatorInvitationState {
   return {
-    landing: { recipientName: 'Wren Castillo', publicHandle: '@solderandsawdust', founderName: 'Ada', productName: 'Benchkit', whyRecruited: null, reviewedPresence: null, senderName: 'Proovd Team', reference: 'PVD-1' },
+    landing: { recipientName: 'Wren Castillo', publicHandle: '@solderandsawdust', photo: null, founderName: 'Ada', productName: 'Benchkit', whyRecruited: null, reviewedPresence: null, senderName: 'Proovd Team', reference: 'PVD-1' },
     profile: {
       associationId: 'a-1',
       campaignId: 'c-1',
@@ -77,10 +77,10 @@ const pitch = (over: Partial<AccountPitch> = {}): AccountPitch => ({
   id: 'assoc-1', campaignId: 'c-1', product: 'Benchkit', founder: 'Ada', founderPhoto: null,
   tagline: 'A bench that never wobbles.', problem: 'Workbenches wobble on uneven floors.', solution: 'Benchkit levels itself with four bolts.',
   story: null, competition: null, commission: 30, shots: [], logo: null, colors: [], tones: [], socials: {},
-  decision: null, founderDecision: null, state: 'waiting', link: null, running: null, ...over,
+  decision: null, founderDecision: null, state: 'waiting', link: null, running: null, posts: [], ...over,
 });
 const signedIn = (...pitches: AccountPitch[]): AccountMatches => ({
-  profile: { firstName: 'Wren', handle: '@solderandsawdust', platform: 'youtube', audience: '48000', bio: 'Weekly bench-build videos.', email: 'wren@example.com' },
+  profile: { firstName: 'Wren', handle: '@solderandsawdust', platform: 'youtube', audience: '48000', bio: 'Weekly bench-build videos.', email: 'wren@example.com', photo: null },
   pitches,
 });
 const stateAfter = (row: AccountPitch, decision: 'accept' | 'pass'): AccountPitch['state'] =>
@@ -110,6 +110,16 @@ beforeEach(() => {
       if (hold) await hold;
       if (accountRefusal) return respond(accountRefusal.status, accountRefusal.body);
       return account ? respond(200, account) : respond(401, { error: 'unauthenticated' });
+    }
+    // A post handed in: recorded on the account's pitch, as the server keeps it.
+    const handed = /^\/api\/creator\/matches\/([^/]+)\/posts$/.exec(url);
+    if (handed && account && method === 'POST') {
+      if (refusal) return respond(refusal.status, refusal.body);
+      const [, id] = handed;
+      const existing = account.pitches.find(row => row.id === id)?.posts.find(item => item.url === body?.['url']);
+      const saved = existing ?? { id: `s-${requests.length}`, url: String(body?.['url']), channel: (body?.['channel'] as string | null) ?? null, submittedAt: '2026-11-16T12:00:00.000Z', status: 'submitted' };
+      account = { ...account, pitches: account.pitches.map(row => (row.id !== id || existing ? row : { ...row, posts: [saved, ...row.posts] })) };
+      return respond(existing ? 200 : 201, { post: saved });
     }
     const answered = /^\/api\/creator\/matches\/([^/]+)\/(decision|end)$/.exec(url);
     if (answered && account) {
@@ -169,9 +179,19 @@ describe('the creator invitation flow', () => {
     renderAt(`/creator-invitation/${TOKEN}/you`);
     await screen.findByRole('heading', { name: 'This is how we have you on file' });
     expect(screen.getByText('@solderandsawdust')).toBeTruthy();
+    // No picture on file: their initial stands in.
+    expect(document.querySelector('.ci-photo__initial')?.textContent).toBe('W');
     expect(screen.getByText('Youtuber')).toBeTruthy();
     expect(screen.getByText('48K Subscribers')).toBeTruthy();
     expect(screen.getByText('Weekly bench-build videos.')).toBeTruthy();
+  });
+
+  it('shows the picture Proovd has for them on the "on file" screen', async () => {
+    const photo = 'data:image/webp;base64,UklGRhIAAABXRUJQVlA4IAYAAAAwAQCdASoBAAEAAkA0JaQAA3AA/vuUAAA=';
+    state = { ...invitation(), landing: { ...invitation().landing, photo } };
+    renderAt(`/creator-invitation/${TOKEN}/you`);
+    await screen.findByRole('heading', { name: 'This is how we have you on file' });
+    expect(document.querySelector('.ci-photo img')?.getAttribute('src')).toBe(photo);
   });
 
   it('saves only what was changed when they edit, and shows it back', async () => {
@@ -478,14 +498,69 @@ describe('a campaign’s own page', () => {
     // No leaderboard and no performance chart: nothing ranks a real campaign's creators or records their days yet.
     expect(screen.getAllByRole('heading', { level: 2 }).filter(heading => !rail.contains(heading)).map(heading => heading.textContent))
       .toEqual(['Your posts', 'Content calendar', 'Total raised', 'Campaign assets']);
-    expect(screen.getByText('Handing in posts opens once Benchkit is live and your link is counting.')).toBeTruthy();
-    expect(screen.queryByRole('textbox', { name: 'Link to your post' })).toBeNull();
+    // Both accepted: posts are handed in here, for Proovd to see and check.
+    expect(screen.getByText('Hand in each post as it goes up, so Proovd can see it and check it.')).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Link to your post' })).toBeTruthy();
     expect(screen.getByText('Benchkit hasn’t started raising yet. Its money shows up here once it does.')).toBeTruthy();
     // The link is Proovd's own for this partnership; a call is asked of Proovd, not booked here.
     expect(within(rail).getByRole('button', { name: 'Copy your link, https://proovd.test/c/abc123' }).textContent).toBe('proovd.test/c/abc123');
     expect(within(rail).getByText('Not counting clicks yet: Proovd switches it on when Benchkit goes live.')).toBeTruthy();
     expect(within(rail).getByRole('link', { name: 'Ask Proovd for a call' }).getAttribute('href')).toMatch(/^mailto:/);
     expect(within(rail).queryByRole('button', { name: 'Schedule Meeting' })).toBeNull();
+  });
+
+  it('hands a post in to the server from the campaign’s page, and shows where Proovd’s check of it stands', async () => {
+    const user = userEvent.setup();
+    account = signedIn(matched());
+    renderAt('/creator-invitation/me/home/management/assoc-1');
+    expect(await screen.findByText('Nothing handed in yet. Paste the link to your first post above once it’s up.')).toBeTruthy();
+    await user.type(screen.getByRole('textbox', { name: 'Link to your post' }), 'https://www.tiktok.com/@solderandsawdust/video/7');
+    await user.click(screen.getByRole('button', { name: 'Submit post' }));
+    expect(await screen.findByText(/Your TikTok post is in/)).toBeTruthy();
+    expect(requests.filter(request => request.method === 'POST' && request.url.endsWith('/posts')).map(request => [request.url, request.body])).toEqual([
+      ['/api/creator/matches/assoc-1/posts', { url: 'https://www.tiktok.com/@solderandsawdust/video/7', channel: 'tiktok' }],
+    ]);
+    const posts = screen.getByRole('list', { name: 'Posts you’ve handed in' });
+    expect(posts.children).toHaveLength(1);
+    expect(posts.children[0]!.textContent).toContain('TikTok post');
+    expect(posts.children[0]!.textContent).toContain('Proovd will check it soon');
+  });
+
+  it('says why a post was not handed in, and keeps the link to try again', async () => {
+    const user = userEvent.setup();
+    account = signedIn(matched());
+    renderAt('/creator-invitation/me/home/management/assoc-1');
+    await user.type(await screen.findByRole('textbox', { name: 'Link to your post' }), 'https://www.tiktok.com/@solderandsawdust/video/8');
+    refusal = { status: 422, body: { error: 'not_matched', title: 'Your post was not handed in', whatHappened: 'Posts are handed in once you and the founder have both accepted.', next: 'Nothing was handed in.' } };
+    await user.click(screen.getByRole('button', { name: 'Submit post' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Posts are handed in once you and the founder have both accepted. Nothing was handed in.');
+    expect((screen.getByRole('textbox', { name: 'Link to your post' }) as HTMLInputElement).value).toBe('https://www.tiktok.com/@solderandsawdust/video/8');
+  });
+
+  it('hands posts in from the Management card once both sides accept, and not before', async () => {
+    const user = userEvent.setup();
+    account = signedIn(pitch({ decision: 'accept', founderDecision: null, state: 'waiting' }));
+    const first = renderAt('/creator-invitation/me/home/management');
+    expect(await screen.findByRole('heading', { level: 2, name: 'Benchkit' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Submit a post/ })).toBeNull();
+    first.dispose();
+    cleanup();
+
+    account = signedIn(matched());
+    renderAt('/creator-invitation/me/home/management');
+    await user.click(await screen.findByRole('button', { name: 'Submit a post for Benchkit' }));
+    await user.type(await screen.findByRole('textbox', { name: 'Link to your post' }), 'https://www.instagram.com/reel/xyz/');
+    await user.click(screen.getByRole('button', { name: 'Submit post' }));
+    expect(await screen.findByText(/Your Instagram post is in/)).toBeTruthy();
+    expect(document.querySelector('.ci-ccard__live')?.textContent).toBe('Starting soon · 1 post');
+  });
+
+  it('shows the picture Proovd has for them on their homepage', async () => {
+    const photo = 'data:image/webp;base64,UklGRhIAAABXRUJQVlA4IAYAAAAwAQCdASoBAAEAAkA0JaQAA3AA/vuUAAA=';
+    account = { ...signedIn(matched()), profile: { ...signedIn().profile, photo } };
+    renderAt('/creator-invitation/me/home/management');
+    expect(await screen.findByRole('heading', { level: 2, name: 'Benchkit' })).toBeTruthy();
+    expect(Array.from(document.querySelectorAll('.home__pins img'), image => image.getAttribute('src'))).toContain(photo);
   });
 
   it('ends a partnership on the server, and Management says so', async () => {
@@ -597,7 +672,7 @@ describe('an account and its invitation link', () => {
       token: 'me', sample: false, pitches: 0, campaign: { productName: null, founderName: null }, testCode: false, account: { pitches: [] },
       profile: { firstName: 'Wren', handle: '@solderandsawdust', platform: 'youtube', photo: null },
     } as unknown as Invite;
-    const running = { ...SAMPLE_RUNNING[0]!, match: { decision: 'accept', founderDecision: 'accept', state: 'matched', link: null } } satisfies Pitch;
+    const running = { ...SAMPLE_RUNNING[0]!, match: { decision: 'accept', founderDecision: 'accept', state: 'matched', link: null, posts: [] } } satisfies Pitch;
     const kit = creatorKit(real, [running]).payouts;
     expect(kit.withdrawals).toEqual([]);
     expect(kit.alreadySetUp).toBe(false);

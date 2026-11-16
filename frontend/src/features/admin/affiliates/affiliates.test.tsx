@@ -9,14 +9,23 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { AffiliatesPanel } from './AffiliatesPanel.js';
 import { CampaignMatchesSection } from './CampaignMatches.js';
-import { channelLabel, percentFrom, type AdminMatch, type AffiliateListRow, type AffiliateRecord, type CampaignMatches, type PoolAffiliate } from './api.js';
+import { channelLabel, percentFrom, type AdminMatch, type AffiliateListRow, type AffiliateRecord, type CampaignMatches, type MatchPost, type PoolAffiliate } from './api.js';
+
+// jsdom has no canvas to shrink a picture on: the resize stands in, and says what it was given.
+const PHOTO = 'data:image/webp;base64,UklGRhIAAABXRUJQVlA4IAYAAAAwAQCdASoBAAEAAkA0JaQAA3AA/vuUAAA=';
+vi.mock('../photo.js', () => ({ photoDataUrl: vi.fn(async (file: File) => (file.name.endsWith('.png') ? PHOTO : Promise.reject(new Error('That photo is too large even when shrunk. Try a smaller one.')))) }));
+
+const post = (over: Partial<MatchPost> = {}): MatchPost => ({
+  id: 's-1', url: 'https://www.tiktok.com/@mayaspeaks/video/1', channel: 'tiktok', submittedAt: '2026-11-16T09:00:00.000Z', status: 'submitted', ...over,
+});
 
 const CAMPAIGN = 'c0000000-0000-4000-8000-000000000001';
 
 const match = (over: Partial<AdminMatch> = {}): AdminMatch => ({
   associationId: 'a-1', prospectId: 'p-1', name: 'Maya Lin', handle: '@mayaspeaks', platform: 'youtube',
   audience: '250K subscribers', niche: 'Finance for students', percent: 30,
-  founderDecision: null, affiliateDecision: null, state: 'waiting', hasAccount: false, addedAt: '2026-11-16T10:00:00.000Z', ...over,
+  founderDecision: null, affiliateDecision: null, state: 'waiting', hasAccount: false, addedAt: '2026-11-16T10:00:00.000Z',
+  photo: null, posts: [], ...over,
 });
 const inPool = (over: Partial<PoolAffiliate> = {}): PoolAffiliate => ({
   prospectId: 'p-2', name: 'Omar Said', handle: '@omarbuilds', platform: 'tiktok', audience: '90K followers', hasAccount: false, ...over,
@@ -73,6 +82,10 @@ beforeEach(() => {
     }
     if (url === '/api/admin/affiliate-directory') return respond(200, { affiliates: list });
     if (url === '/api/admin/creators' && method === 'POST') return respond(201, { prospectId: 'p-9' });
+    if (/^\/api\/admin\/creators\/[^/]+\/photo$/.test(url) && method === 'PUT' && body) {
+      if (record) record = { ...record, photo: (body['photo'] as string | null) ?? null };
+      return respond(200, { photo: body['photo'] ?? null });
+    }
     if (/^\/api\/admin\/creators\/[^/]+\/matches$/.test(url)) return record ? respond(200, record) : respond(404, { error: 'not_found', title: 'Affiliate not found', whatHappened: 'There is no affiliate at that address.' });
     return respond(404, { error: 'not_found', title: 'No stub' });
   });
@@ -116,6 +129,24 @@ describe('the affiliates set for a Founder', () => {
     });
     // Somebody with an account signs in; they are not sent another invitation.
     expect(within(list).queryByRole('button', { name: /invitation link/ })).toBeNull();
+  });
+
+  it('shows each affiliate’s face and the posts they handed in for this Founder', async () => {
+    view = {
+      matches: [
+        match({ photo: PHOTO, state: 'matched', founderDecision: 'accept', affiliateDecision: 'accept', posts: [post()] }),
+        match({ associationId: 'a-2', prospectId: 'p-3', name: 'Omar Said', handle: '@omarbuilds', posts: [] }),
+      ],
+      pool: [],
+    };
+    renderBlock();
+    const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
+    expect(within(posts).getByRole('link', { name: 'TikTok post (opens in a new tab)' }).getAttribute('href')).toBe('https://www.tiktok.com/@mayaspeaks/video/1');
+    expect(within(posts).getByText('Not checked yet')).toBeTruthy();
+    expect(screen.getByText('Omar hands in posts here once both sides have accepted.')).toBeTruthy();
+    const faces = document.querySelectorAll('.creator-record .affiliate-face');
+    expect(faces[0]?.querySelector('img')?.getAttribute('src')).toBe(PHOTO);
+    expect(faces[1]?.textContent).toBe('O');
   });
 
   it('sets an affiliate at a percentage in one step, with no reason asked', async () => {
@@ -214,7 +245,7 @@ describe('the affiliates set for a Founder', () => {
 describe('the Affiliates tab', () => {
   const row = (over: Partial<AffiliateListRow> = {}): AffiliateListRow => ({
     prospectId: 'p-1', name: 'Maya Lin', handle: '@mayaspeaks', email: 'maya@example.com', platform: 'youtube', audience: '250K subscribers',
-    niche: 'Finance for students', hasAccount: false, founders: 1, partnerships: 0, addedAt: '2026-11-16T10:00:00.000Z', ...over,
+    niche: 'Finance for students', hasAccount: false, founders: 1, partnerships: 0, posts: 0, addedAt: '2026-11-16T10:00:00.000Z', photo: null, ...over,
   });
   const renderPanel = (path = '/admin/creators') => {
     const router = createMemoryRouter(
@@ -272,8 +303,8 @@ describe('the Affiliates tab', () => {
     const user = userEvent.setup();
     record = {
       prospectId: 'p-1', name: 'Maya Lin', handle: '@mayaspeaks', email: 'maya@example.com', platform: 'youtube', audience: '250K subscribers',
-      niche: 'Finance for students', bio: null, hasAccount: false,
-      campaigns: [{ associationId: 'a-1', campaignId: 'c-1', campaignName: 'Datalink', founderName: 'Mohab Ali', founderProspectId: 'f-1', percent: 30, founderDecision: 'accept', affiliateDecision: null, state: 'waiting', addedAt: '2026-11-16T10:00:00.000Z' }],
+      niche: 'Finance for students', bio: null, hasAccount: false, photo: null,
+      campaigns: [{ associationId: 'a-1', campaignId: 'c-1', campaignName: 'Datalink', founderName: 'Mohab Ali', founderProspectId: 'f-1', percent: 30, founderDecision: 'accept', affiliateDecision: null, state: 'waiting', addedAt: '2026-11-16T10:00:00.000Z', posts: [] }],
       open: [{ campaignId: CAMPAIGN, campaignName: 'Benchkit', founderName: 'Ada Reyes' }],
     };
     renderPanel('/admin/creators/p-1');
@@ -292,6 +323,80 @@ describe('the Affiliates tab', () => {
     await user.click(screen.getByRole('button', { name: 'Set for this Founder' }));
     await waitFor(() => expect(writes()).toEqual([['POST', `/api/admin/campaigns/${CAMPAIGN}/matches`, { prospectId: 'p-1', percent: 20 }]]));
     expect((await screen.findByRole('status')).textContent).toBe('Maya is set for Ada at 20%.');
+  });
+
+  it('puts a profile picture on the record, and takes it off again', async () => {
+    const user = userEvent.setup();
+    record = {
+      prospectId: 'p-1', name: 'Maya Lin', handle: '@mayaspeaks', email: 'maya@example.com', platform: 'youtube', audience: '250K subscribers',
+      niche: 'Finance for students', bio: null, hasAccount: true, photo: null, campaigns: [], open: [],
+    };
+    renderPanel('/admin/creators/p-1');
+    const section = await screen.findByRole('region', { name: 'Profile picture' });
+    expect(section.textContent).toContain('None yet. Founders see Maya’s initial until there is one.');
+    // Until there is one, the initial stands in for the picture and says nothing of its own.
+    expect(within(section).queryByRole('img')).toBeNull();
+
+    // A file that cannot be shrunk far enough is said, and nothing is sent.
+    await user.upload(within(section).getByLabelText('Upload a picture'), new File(['x'], 'huge.webp', { type: 'image/webp' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('That photo is too large even when shrunk. Try a smaller one.');
+    expect(writes()).toEqual([]);
+
+    await user.upload(within(section).getByLabelText('Upload a picture'), new File(['x'], 'maya.png', { type: 'image/png' }));
+    await waitFor(() => expect(writes()).toEqual([['PUT', '/api/admin/creators/p-1/photo', { photo: PHOTO }]]));
+    expect((await screen.findByRole('status')).textContent).toBe('Maya’s picture is saved.');
+    expect(within(section).getByRole('img', { name: 'Maya’s profile picture' }).querySelector('img')?.getAttribute('src')).toBe(PHOTO);
+    expect(section.textContent).toContain('Founders see it beside Maya’s handle, and Maya sees it on their own screens.');
+
+    await user.click(within(section).getByRole('button', { name: 'Take the picture off' }));
+    await waitFor(() => expect(writes()).toEqual([
+      ['PUT', '/api/admin/creators/p-1/photo', { photo: PHOTO }],
+      ['PUT', '/api/admin/creators/p-1/photo', { photo: null }],
+    ]));
+    expect((await screen.findByRole('status')).textContent).toBe('Maya’s picture is off.');
+    expect(within(section).getByLabelText('Upload a picture')).toBeTruthy();
+  });
+
+  it('shows the posts an affiliate handed in, beside each Founder, and counts them on the list', async () => {
+    record = {
+      prospectId: 'p-1', name: 'Maya Lin', handle: '@mayaspeaks', email: 'maya@example.com', platform: 'youtube', audience: '250K subscribers',
+      niche: 'Finance for students', bio: null, hasAccount: true, photo: PHOTO,
+      campaigns: [
+        {
+          associationId: 'a-1', campaignId: 'c-1', campaignName: 'Datalink', founderName: 'Mohab Ali', founderProspectId: 'f-1', percent: 30,
+          founderDecision: 'accept', affiliateDecision: 'accept', state: 'matched', addedAt: '2026-11-16T10:00:00.000Z',
+          posts: [
+            post({ id: 's-2', url: 'https://www.instagram.com/reel/abc/', channel: null, status: 'passed' }),
+            post(),
+          ],
+        },
+        {
+          associationId: 'a-2', campaignId: 'c-2', campaignName: 'Benchkit', founderName: 'Ada Reyes', founderProspectId: 'f-2', percent: 20,
+          founderDecision: null, affiliateDecision: 'accept', state: 'waiting', addedAt: '2026-11-16T10:00:00.000Z', posts: [],
+        },
+      ],
+      open: [],
+    };
+    renderPanel('/admin/creators/p-1');
+    const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
+    expect(within(posts).getAllByRole('listitem').map(item => item.textContent?.replace(/\s+/g, ' ').replace(/Handed in .*? ago|Handed in .*?(?=Checked|Not checked)/, 'Handed in when'))).toEqual([
+      'Instagram post (opens in a new tab)Handed in whenChecked',
+      'TikTok post (opens in a new tab)Handed in whenNot checked yet',
+    ]);
+    expect(within(posts).getByRole('link', { name: 'TikTok post (opens in a new tab)' }).getAttribute('href')).toBe('https://www.tiktok.com/@mayaspeaks/video/1');
+    // Where nobody has accepted both ways yet, it says when posts can come in.
+    expect(screen.getByText('Maya hands in posts here once both sides have accepted.')).toBeTruthy();
+    cleanup();
+
+    list = [row({ posts: 2, partnerships: 1, photo: PHOTO }), row({ prospectId: 'p-2', name: 'Omar Said', handle: '@omarbuilds', posts: 0 })];
+    renderPanel();
+    const maya = await screen.findByRole('button', { name: /^Maya Lin/ });
+    expect(maya.textContent).toContain('2 posts handed in');
+    expect(maya.querySelector('.affiliate-face img')?.getAttribute('src')).toBe(PHOTO);
+    const omar = screen.getByRole('button', { name: /^Omar Said/ });
+    expect(omar.textContent).toContain('No posts yet');
+    // No picture: the initial stands in.
+    expect(omar.querySelector('.affiliate-face')?.textContent).toBe('O');
   });
 
   it('says so when there is no affiliate at the address', async () => {

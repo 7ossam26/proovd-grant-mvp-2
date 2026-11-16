@@ -9,11 +9,14 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import zlib from 'node:zlib';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { campaigns, campaignAffiliateAssociations } from '../db/schema/domain.js';
 import { trackingLinks } from '../db/schema/decisions.js';
+import { creatorPostSubmissions } from '../db/schema/launch.js';
+import { auditEvents } from '../db/schema/integrity.js';
 import { policyConsents } from '../db/schema/vetting.js';
 import { user } from '../db/schema/auth.js';
 import { seedAdminReauthWindow } from '../settings/service.js';
@@ -90,8 +93,44 @@ const matchesOf = (campaignId: string) => `/api/admin/campaigns/${campaignId}/ma
 const setMatch = (campaignId: string, prospectId: string, percent: unknown) =>
   request(h.app).post(matchesOf(campaignId)).set('cookie', admin.cookie).send({ prospectId, percent });
 
+/** A real square PNG, so the server's own checks pass on it (as in admin-content-edits.test.ts). */
+function png(shade = 102, size = 4): Buffer {
+  const row = Buffer.alloc(1 + size * 3);
+  for (let x = 0; x < size; x++) row.set([14, 124, shade], 1 + x * 3);
+  const raw = Buffer.concat(Array.from({ length: size }, () => row));
+  const table = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (buf: Buffer) => {
+    let c = 0xffffffff;
+    for (const b of buf) c = table[(c ^ b) & 0xff]! ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type), data]);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc(td));
+    return Buffer.concat([len, td, sum]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(size, 0);
+  ihdr.writeUInt32BE(size, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', zlib.deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
 /** Through the designed onboarding: the invitation link, then the password step. Returns the affiliate's session. */
-async function onboard(prospectId: string, email: string): Promise<{ cookie: string; userId: string; token: string }> {
+async function onboard(prospectId: string, email: string): Promise<{ cookie: string; userId: string; token: string; landing: Record<string, unknown> }> {
   const link = await request(h.app)
     .post(`/api/admin/creators/${prospectId}/invitation-link`)
     .set('cookie', admin.cookie)
@@ -99,13 +138,13 @@ async function onboard(prospectId: string, email: string): Promise<{ cookie: str
     .expect(201);
   expect(link.body.url).toMatch(/^http:\/\/localhost:3000\/creator-invitation\/[A-Za-z0-9_-]+$/);
   const token = String(link.body.url).split('/').pop()!;
-  await request(h.app).get(`/api/affiliate-invitation/${token}`).expect(200);
+  const invitation = await request(h.app).get(`/api/affiliate-invitation/${token}`).expect(200);
   const account = await request(h.app)
     .post(`/api/affiliate-invitation/${token}/account`)
     .send({ password: TEST_PASSWORD })
     .expect(201);
   expect(account.body.email).toBe(email);
-  return { cookie: await signInPlain(h, email), userId: account.body.userId as string, token };
+  return { cookie: await signInPlain(h, email), userId: account.body.userId as string, token, landing: invitation.body.landing as Record<string, unknown> };
 }
 
 describe('Admin sets affiliates for a Founder before payment, and both sides answer', () => {
@@ -191,6 +230,7 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
       {
         associationId,
         handle: '@mayaspeaks',
+        photo: null,
         // The channel Admin chose when adding them, not only the broad type it belongs to.
         platform: 'youtube',
         audience: '250K subscribers',
@@ -402,6 +442,114 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
     await request(h.app).get(`/api/admin/creators/${maya.prospectId}/matches`).set('cookie', session.cookie).expect(403);
     await request(h.app).get(`/api/admin/creators/${randomUUID()}/matches`).set('cookie', admin.cookie).expect(404);
     await request(h.app).get('/api/admin/creators/not-an-id/matches').set('cookie', admin.cookie).expect(404);
+  });
+
+  it('takes a profile picture from Admin, and shows it wherever the affiliate is drawn', async () => {
+    const { campaignId, founderCookie } = await founderCampaign();
+    const maya = await addAffiliate('maya-photo');
+    const set = await setMatch(campaignId, maya.prospectId, 35).expect(201);
+    const associationId = set.body.matches[0].associationId as string;
+    const photoOf = (prospectId: string) => `/api/admin/creators/${prospectId}/photo`;
+    const put = (photo: unknown) => request(h.app).put(photoOf(maya.prospectId)).set('cookie', admin.cookie).send({ photo });
+
+    // Only a small picture whose bytes are what it says.
+    expect((await put('https://example.com/me.png').expect(400)).body.error).toBe('invalid_value');
+    expect((await put(`data:image/png;base64,${Buffer.from('not a picture at all').toString('base64')}`).expect(400)).body.error).toBe('invalid_value');
+    expect((await put(`data:image/jpeg;base64,${png().toString('base64')}`).expect(400)).body.error).toBe('invalid_value');
+    expect((await put(`data:image/png;base64,${'A'.repeat(210_000)}`).expect(400)).body.error).toBe('invalid_value');
+    expect((await put(42).expect(400)).body.error).toBe('invalid_value');
+
+    const photo = `data:image/png;base64,${png(80).toString('base64')}`;
+    expect((await put(photo).expect(200)).body).toEqual({ photo });
+    // The trail says a picture was set, never what it is.
+    const [trail] = await h.db
+      .select()
+      .from(auditEvents)
+      .where(and(eq(auditEvents.targetId, maya.prospectId), eq(auditEvents.action, 'affiliate.photo_set')));
+    expect(trail?.newValue).toEqual({ photo: 'uploaded photo' });
+    expect(JSON.stringify(trail)).not.toContain(photo.slice(30, 60));
+
+    // Admin: the list, the record and the Founder's affiliates.
+    const directory = await request(h.app).get('/api/admin/affiliate-directory').set('cookie', admin.cookie).expect(200);
+    expect((directory.body.affiliates as Array<{ prospectId: string; photo: string | null }>).find((row) => row.prospectId === maya.prospectId)?.photo).toBe(photo);
+    expect((await request(h.app).get(`/api/admin/creators/${maya.prospectId}/matches`).set('cookie', admin.cookie).expect(200)).body.photo).toBe(photo);
+    expect((await request(h.app).get(matchesOf(campaignId)).set('cookie', admin.cookie).expect(200)).body.matches[0].photo).toBe(photo);
+    // The Founder sees it beside the handle, with still no name or email.
+    const theirs = await request(h.app).get(`/api/founder/campaigns/${campaignId}/matches`).set('cookie', founderCookie).expect(200);
+    expect(theirs.body.matches[0]).toMatchObject({ associationId, handle: '@maya-photo', photo });
+    expect(JSON.stringify(theirs.body)).not.toContain(maya.email);
+    // The affiliate: on the invitation's "on file" screen, and on their account.
+    const affiliate = await onboard(maya.prospectId, maya.email);
+    expect(affiliate.landing['photo']).toBe(photo);
+    expect((await request(h.app).get('/api/creator/matches').set('cookie', affiliate.cookie).expect(200)).body.profile.photo).toBe(photo);
+
+    // Taken off again, it is gone everywhere.
+    expect((await put(null).expect(200)).body).toEqual({ photo: null });
+    expect((await request(h.app).get(`/api/founder/campaigns/${campaignId}/matches`).set('cookie', founderCookie).expect(200)).body.matches[0].photo).toBeNull();
+
+    // Admin only, with a fresh session, and only someone who is on the list.
+    await request(h.app).put(photoOf(maya.prospectId)).send({ photo }).expect(401);
+    await request(h.app).put(photoOf(maya.prospectId)).set('cookie', founderCookie).send({ photo }).expect(403);
+    await request(h.app).put(photoOf(maya.prospectId)).set('cookie', affiliate.cookie).send({ photo }).expect(403);
+    await request(h.app).put(photoOf(randomUUID())).set('cookie', admin.cookie).send({ photo }).expect(404);
+  });
+
+  it('lets a matched affiliate hand in their posts, and shows Admin every one', async () => {
+    const { campaignId, founderCookie } = await founderCampaign();
+    const maya = await addAffiliate('maya-posts');
+    const set = await setMatch(campaignId, maya.prospectId, 35).expect(201);
+    const associationId = set.body.matches[0].associationId as string;
+    const affiliate = await onboard(maya.prospectId, maya.email);
+    const handIn = (url: unknown, channel?: unknown, cookie = affiliate.cookie) =>
+      request(h.app).post(`/api/creator/matches/${associationId}/posts`).set('cookie', cookie).send({ url, channel });
+
+    // Not before both sides have accepted.
+    await request(h.app).post(`/api/creator/matches/${associationId}/decision`).set('cookie', affiliate.cookie).send({ decision: 'accept' }).expect(200);
+    expect((await handIn('https://www.tiktok.com/@maya/video/1', 'tiktok').expect(422)).body.error).toBe('not_matched');
+    await request(h.app)
+      .post(`/api/founder/campaigns/${campaignId}/matches/${associationId}/decision`)
+      .set('cookie', founderCookie)
+      .send({ decision: 'accept' })
+      .expect(200);
+
+    // A whole web address, or nothing is handed in.
+    expect((await handIn('tiktok.com/@maya').expect(400)).body.error).toBe('invalid_value');
+    expect((await handIn('javascript:alert(1)').expect(400)).body.error).toBe('invalid_value');
+
+    const first = await handIn('https://www.tiktok.com/@maya/video/1', 'tiktok').expect(201);
+    expect(first.body.post).toMatchObject({ url: 'https://www.tiktok.com/@maya/video/1', channel: 'tiktok', status: 'submitted' });
+    // The same link again is the same post, not a second one.
+    expect((await handIn('https://www.tiktok.com/@maya/video/1', 'tiktok').expect(200)).body.post.id).toBe(first.body.post.id);
+    // A channel the form does not offer is not recorded as one.
+    const second = await handIn('https://www.instagram.com/reel/abc/', 'myspace').expect(201);
+    expect(second.body.post.channel).toBeNull();
+    // Their link has not gone live, and the posts are in anyway: a matched affiliate is seen as they post.
+    const [link] = await h.db.select().from(trackingLinks).where(eq(trackingLinks.associationId, associationId));
+    expect(link?.active).toBe(false);
+    expect(await h.db.select().from(creatorPostSubmissions).where(eq(creatorPostSubmissions.associationId, associationId))).toHaveLength(2);
+
+    // Admin sees them on the affiliate's record, beside the Founder, newest first, and counts them on the list.
+    const record = await request(h.app).get(`/api/admin/creators/${maya.prospectId}/matches`).set('cookie', admin.cookie).expect(200);
+    expect((record.body.campaigns[0].posts as Array<{ url: string }>).map((post) => post.url)).toEqual([
+      'https://www.instagram.com/reel/abc/',
+      'https://www.tiktok.com/@maya/video/1',
+    ]);
+    expect(record.body.campaigns[0].posts[1]).toMatchObject({ channel: 'tiktok', status: 'submitted' });
+    expect((await request(h.app).get(matchesOf(campaignId)).set('cookie', admin.cookie).expect(200)).body.matches[0].posts).toHaveLength(2);
+    const directory = await request(h.app).get('/api/admin/affiliate-directory').set('cookie', admin.cookie).expect(200);
+    expect((directory.body.affiliates as Array<{ prospectId: string; posts: number }>).find((row) => row.prospectId === maya.prospectId)?.posts).toBe(2);
+    // And so does the affiliate, on their own campaign.
+    const mine = await request(h.app).get('/api/creator/matches').set('cookie', affiliate.cookie).expect(200);
+    expect(mine.body.pitches[0].posts).toHaveLength(2);
+
+    // Nobody else hands in a post for it, and nobody signed out does.
+    const other = await addAffiliate('not-maya');
+    const otherSet = await setMatch(campaignId, other.prospectId, 20).expect(201);
+    expect(otherSet.body.matches).toHaveLength(2);
+    const stranger = await onboard(other.prospectId, other.email);
+    expect((await handIn('https://www.tiktok.com/@x/video/9', 'tiktok', stranger.cookie).expect(404)).body.error).toBe('not_found');
+    await request(h.app).post(`/api/creator/matches/${associationId}/posts`).send({ url: 'https://www.tiktok.com/@x/video/9' }).expect(401);
+    await request(h.app).post(`/api/creator/matches/${associationId}/posts`).set('cookie', founderCookie).send({ url: 'https://www.tiktok.com/@x/video/9' }).expect(403);
   });
 
   it('refuses an affiliate it cannot add, and a link it cannot make', async () => {

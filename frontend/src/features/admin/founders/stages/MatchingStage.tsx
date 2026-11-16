@@ -21,7 +21,7 @@
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { prefillAffiliateTypeLabel, summarizePrefillAffiliateTypes } from '@proovd/shared';
+import { summarizeAssignedCreatorTypes } from '@proovd/shared';
 import { CampaignMatchesSection } from '../../affiliates/CampaignMatches.js';
 import type { CampaignMatches } from '../../affiliates/api.js';
 import { StageFrame, StateStrip, firstName, type StageProps } from './recordGroup.js';
@@ -75,10 +75,6 @@ export function MatchingStage({ detail, panel, onSaved, onOpenStage }: StageProp
   const model = supplement.matching?.paymentModel ?? null;
   const campaignId = detail.campaigns.current?.campaignId ?? null;
   const founder = firstName(detail.header.preferredName) || 'The Founder';
-  const creatorTypeSummary =
-    summarizePrefillAffiliateTypes(supplement.prefills?.affiliateTypes) ??
-    prefillAffiliateTypeLabel(supplement.prefills?.affiliateType);
-
   const [view, setView] = useState<CampaignMatches | null>(null);
   const [sheet, setSheet] = useState<{ title: string; body: string } | null>(null);
   const [said, setSaid] = useState<string | null>(null);
@@ -87,6 +83,8 @@ export function MatchingStage({ detail, panel, onSaved, onOpenStage }: StageProp
   const on = matches.filter((match) => match.state === 'matched').length;
   const founderAnswered = matches.filter((match) => match.founderDecision !== null).length;
   const affiliateAnswered = matches.filter((match) => match.affiliateDecision !== null).length;
+  // What "It's a match" tells the Founder: the affiliates set, and their creator types.
+  const creatorTypeSummary = summarizeAssignedCreatorTypes(matches.map((match) => match.platform));
   const status =
     view === null
       ? 'Reading the list'
@@ -122,13 +120,9 @@ export function MatchingStage({ detail, panel, onSaved, onOpenStage }: StageProp
         <div className="record-groups">
           <section className="split-summary">
             <div>
-              <span>Possible matches</span>
-              <strong>{supplement.prefills?.affiliateMatches ?? 'Not prefilled'}</strong>
-              <small>
-                {creatorTypeSummary
-                  ? `${creatorTypeSummary} · Admin prefill, not calculated`
-                  : 'Admin prefill, not calculated'}
-              </small>
+              <span>Affiliates set</span>
+              <strong>{view === null ? 'Reading' : matches.length}</strong>
+              <small>{creatorTypeSummary ?? 'Their creator types show once one is set'}</small>
             </div>
             <div>
               <span>Payment model</span>

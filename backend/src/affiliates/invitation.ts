@@ -153,6 +153,8 @@ export interface AffiliateInvitationRecord {
   recipientEmail: string | null;
   recipientName: string | null;
   publicHandle: string | null;
+  /** The profile picture Admin set for them (2026-11-16), or null. */
+  photo: string | null;
   channelReference: string | null;
   whyRecruited: string | null;
   reviewedPresence: string | null;
@@ -241,6 +243,7 @@ export async function readInvitation(
     recipientEmail: row.prospect.email,
     recipientName: row.prospect.publicHandle || row.prospect.legalName,
     publicHandle: row.prospect.publicHandle,
+    photo: row.prospect.photo,
     channelReference: row.prospect.channelReference,
     whyRecruited: row.association.whyRecruited,
     reviewedPresence: row.association.reviewedPresence,
@@ -608,6 +611,8 @@ export async function revokeAffiliateInvitation(
 export interface AffiliateInvitationLanding {
   recipientName: string;
   publicHandle: string | null;
+  /** The profile picture Admin set for them, for the "how we have you on file" screen; null when there is none. */
+  photo: string | null;
   founderName: string | null;
   productName: string | null;
   whyRecruited: string | null;
@@ -627,6 +632,7 @@ export async function readInvitationLanding(
   return {
     recipientName: record.recipientName ?? '',
     publicHandle: record.publicHandle,
+    photo: record.photo,
     founderName: record.founderName,
     productName: record.productName,
     whyRecruited: record.whyRecruited,

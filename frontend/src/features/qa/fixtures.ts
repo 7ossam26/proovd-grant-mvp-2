@@ -1141,6 +1141,7 @@ const creatorMatches: AccountMatches = {
     audience: '48000',
     bio: 'Weekly bench-build videos.',
     email: 'wren@example.com',
+    photo: null,
   },
   pitches: [
     {
@@ -1165,6 +1166,7 @@ const creatorMatches: AccountMatches = {
       state: 'waiting',
       link: null,
       running: null,
+      posts: [],
     },
   ],
 };
@@ -1182,7 +1184,9 @@ const adminAffiliates: AffiliateListRow[] = [
     hasAccount: false,
     founders: 1,
     partnerships: 0,
+    posts: 0,
     addedAt: '2026-08-03T10:00:00.000Z',
+    photo: null,
   },
 ];
 
@@ -1190,6 +1194,7 @@ const creatorInvitation: CreatorInvitationState = {
   landing: {
     recipientName: 'Wren Castillo',
     publicHandle: '@solderandsawdust',
+    photo: null,
     founderName: QA.founderDisplayName,
     productName: QA.title,
     whyRecruited: 'Your bench-build videos are the closest audience this product has.',

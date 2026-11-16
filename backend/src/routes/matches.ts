@@ -30,6 +30,9 @@ import type { ObjectStorage } from '../storage/object-storage.js';
 import { campaigns } from '../db/schema/domain.js';
 import { founderClaimProfiles } from '../db/schema/vetting.js';
 import type { PanelActor } from '../founders/panel/service.js';
+import type { Notifier } from '../notifications/send.js';
+import type { LaunchNotificationContext } from '../launch/notifications.js';
+import { notifyPostVerificationDue } from '../notifications/internal-queue.js';
 import {
   affiliateAsset,
   createAffiliate,
@@ -43,7 +46,9 @@ import {
   recordAffiliateDecision,
   recordFounderDecision,
   removeCampaignMatch,
+  setAffiliatePhoto,
   setCampaignMatch,
+  submitMatchPost,
   type MatchRefusal,
 } from '../affiliates/matches.js';
 
@@ -54,6 +59,10 @@ export interface MatchesRouterDeps {
   storage: ObjectStorage;
   /** Where invitation and tracking links point. */
   appBaseUrl: string;
+  /** §27.6: a post handed in tells Admin, as the launched Creator's do. Absent → it is still in the Admin panel. */
+  notifier?: Notifier | undefined;
+  context?: LaunchNotificationContext | undefined;
+  internalRecipient?: string | undefined;
 }
 
 function whoOf(req: Request): PanelActor {
@@ -76,13 +85,15 @@ const param = (req: Request, name: string): string => String(req.params[name] ??
 const bodyOf = (req: Request): Record<string, unknown> =>
   req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? (req.body as Record<string, unknown>) : {};
 
-export function createMatchesRouter({ db, auth, tokens, storage, appBaseUrl }: MatchesRouterDeps): Router {
+export function createMatchesRouter({ db, auth, tokens, storage, appBaseUrl, notifier, context, internalRecipient }: MatchesRouterDeps): Router {
   const router = Router();
   const admin = requireAdmin(auth);
   const fresh = requireFreshSession(auth, () => readAdminReauthWindowSeconds(db));
   const founder = requireRole(auth, 'founder');
   const affiliate = requireRole(auth, 'affiliate');
   const json: RequestHandler = express.json({ limit: '32kb' });
+  /** A profile picture: a data URL under 200 KB, and the JSON around it. */
+  const photoJson: RequestHandler = express.json({ limit: '320kb' });
 
   /* ══ Admin ═══════════════════════════════════════════════════════════════ */
 
@@ -166,6 +177,16 @@ export function createMatchesRouter({ db, auth, tokens, storage, appBaseUrl }: M
   });
 
   /** A live invitation link to pass on by hand. Issuing one replaces any earlier link. */
+  /** The affiliate's profile picture: a small data URL, or null to take it off. */
+  router.put('/api/admin/creators/:prospectId/photo', admin, fresh, photoJson, async (req, res) => {
+    const result = await setAffiliatePhoto(db, whoOf(req), { prospectId: param(req, 'prospectId'), photo: bodyOf(req)['photo'] });
+    if (!result.ok) {
+      sendRefusal(res, result, 'The picture was not saved');
+      return;
+    }
+    res.json({ photo: result.photo });
+  });
+
   router.post('/api/admin/creators/:prospectId/invitation-link', admin, fresh, json, async (req, res) => {
     const result = await issueInvitationLink(db, tokens, whoOf(req), { prospectId: param(req, 'prospectId'), appBaseUrl });
     if (!result.ok) {
@@ -256,6 +277,36 @@ export function createMatchesRouter({ db, auth, tokens, storage, appBaseUrl }: M
       return;
     }
     res.json({ state: result.state });
+  });
+
+  /** A post the affiliate made for a partnership: recorded for Admin to see and check (§17). */
+  router.post('/api/creator/matches/:associationId/posts', affiliate, json, async (req, res) => {
+    const body = bodyOf(req);
+    const result = await submitMatchPost(db, {
+      userId: req.authUser?.id ?? '',
+      associationId: param(req, 'associationId'),
+      url: body['url'],
+      channel: body['channel'],
+    });
+    if (!result.ok) {
+      sendRefusal(res, result, 'Your post was not handed in');
+      return;
+    }
+    if (!result.alreadyHandedIn) {
+      // §27.6: tells Admin the post is there to see; deduped on the submission.
+      await notifyPostVerificationDue(
+        { db, ...(notifier ? { notifier } : {}), ...(context ? { context } : {}), ...(internalRecipient ? { internalRecipient } : {}) },
+        {
+          submissionId: result.post.id,
+          associationId: param(req, 'associationId'),
+          campaignId: result.campaignId,
+          postUrl: result.post.url,
+          channel: result.post.channel,
+          resubmission: false,
+        },
+      );
+    }
+    res.status(result.alreadyHandedIn ? 200 : 201).json({ post: result.post });
   });
 
   router.post('/api/creator/matches/:associationId/end', affiliate, json, async (req, res) => {

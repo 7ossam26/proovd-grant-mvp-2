@@ -1,0 +1,60 @@
+/**
+ * Where "Begin Tour" leads in the pitch build (2026-11-16): the setup flow's
+ * last screens hand over to the homepage's practice run, where one task is
+ * done on sample data before the Founder's own dashboard.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { CampaignReadyStep } from './CampaignReadyStep.js';
+import { CreatorMatchesStep } from './CreatorMatchesStep.js';
+
+vi.mock('./referenceWalkthrough.js', async original => ({ ...(await original<Record<string, unknown>>()), PITCH_DEMO: true }));
+
+const respond = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, headers: new Headers(), json: async () => body }) as Response;
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', async (input: string) => {
+    const url = String(input);
+    if (url === '/api/account/me') return respond(200, { account: { role: 'founder', email: 'ada@example.com', name: 'Ada Lovelace' } });
+    if (url === '/api/founder/campaigns/c-1/workspace') return respond(200, { workspace: { businessName: 'Benchkit' } });
+    // No affiliate is set for this campaign yet.
+    if (url === '/api/founder/campaigns/c-1/matches') return respond(200, { matches: [] });
+    return respond(404, { error: 'not_found' });
+  });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.sessionStorage.clear();
+});
+
+const PRACTICE = 'The practice run';
+function renderAt(path: string) {
+  const router = createMemoryRouter([
+    { path: 'campaigns/:campaignId/setup/campaign-ready', element: <CampaignReadyStep /> },
+    { path: 'campaigns/:campaignId/setup/creator-matches', element: <CreatorMatchesStep /> },
+    { path: 'campaigns/:campaignId/home/practice', element: <h1>{PRACTICE}</h1> },
+    { path: '*', element: <h1>Somewhere else</h1> },
+  ], { initialEntries: [path] });
+  render(<RouterProvider router={router} />);
+  return router;
+}
+
+describe('Begin Tour in the pitch build', () => {
+  it('goes from the letter straight to the practice run when no affiliate is set yet', async () => {
+    const user = userEvent.setup();
+    const router = renderAt('/campaigns/c-1/setup/campaign-ready');
+    await user.click(await screen.findByRole('button', { name: 'Begin Tour' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/campaigns/c-1/home/practice'));
+    expect(await screen.findByRole('heading', { name: PRACTICE })).toBeTruthy();
+  });
+
+  it('goes on to the practice run once the affiliates are chosen', async () => {
+    const user = userEvent.setup();
+    const router = renderAt('/campaigns/reference/setup/creator-matches');
+    await user.click(await screen.findByRole('button', { name: 'Finalize' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/campaigns/reference/home/practice'));
+    expect(await screen.findByRole('heading', { name: PRACTICE })).toBeTruthy();
+  });
+});

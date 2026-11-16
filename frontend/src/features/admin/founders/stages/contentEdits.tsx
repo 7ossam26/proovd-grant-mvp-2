@@ -11,6 +11,7 @@
 
 import { useState } from 'react';
 import { call } from '../../api.js';
+import { photoDataUrl } from '../../photo.js';
 import { fileChecksum, putToStorage, type PresignedUpload } from '../../../../surfaces/founder/api.js';
 import { Overlay } from './recordGroup.js';
 
@@ -218,25 +219,6 @@ export function ColorsEditDialog({
 /** `preset:01` to `preset:12`, the avatars Proovd ships. */
 const PRESETS = Array.from({ length: 12 }, (_, i) => `preset:${String(i + 1).padStart(2, '0')}`);
 const presetSrc = (preset: string) => `/assets/avatars/avatar-${preset.slice(7)}.webp`;
-/** The server's own ceiling for a photo stored on the profile. */
-const PHOTO_MAX = 200_000;
-
-/** A photo as the profile stores it: square, small, WebP, under the server's 200 KB. */
-async function photoDataUrl(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  for (const [size, quality] of [[320, 0.86], [256, 0.78], [192, 0.7]] as const) {
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const side = Math.min(bitmap.width, bitmap.height);
-    canvas
-      .getContext('2d')!
-      .drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
-    const url = canvas.toDataURL('image/webp', quality);
-    if (url.startsWith('data:image/webp') && url.length <= PHOTO_MAX) return url;
-  }
-  throw new Error('That photo is too large even when shrunk. Try a smaller one.');
-}
 
 export function AvatarEditDialog({
   askReason,

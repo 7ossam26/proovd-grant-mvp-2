@@ -686,6 +686,10 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
       tokens,
       storage: config.objectStorage ?? unconfiguredStorage,
       appBaseUrl: config.invitationContext.appBaseUrl,
+      // A matched affiliate's post tells Admin it is there, as the launched Creator's does (§27.6).
+      notifier,
+      context: launchContext,
+      ...(config.internalRecipient ? { internalRecipient: config.internalRecipient } : {}),
     }),
   );
   // Phase 09a (§12, §33.3.1–4). The signed-in Founder's campaign workspace: the

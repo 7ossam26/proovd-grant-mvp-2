@@ -15,7 +15,7 @@ beforeEach(() => { sessionStorage.clear(); vi.clearAllMocks(); });
 afterEach(cleanup);
 
 const match = (over: Partial<FounderMatch> = {}): FounderMatch => ({
-  associationId: 'assoc-1', handle: '@mayaspeaks', platform: 'youtube', audience: '250K subscribers',
+  associationId: 'assoc-1', handle: '@mayaspeaks', photo: null, platform: 'youtube', audience: '250K subscribers',
   niche: 'Finance for students', bio: 'Short videos about money for students.', percent: 30,
   decision: null, affiliateDecision: null, state: 'waiting', ...over,
 });
@@ -33,6 +33,9 @@ describe('creator matches', () => {
     // A type Proovd recorded, with no handle or bio on file yet.
     expect(matchCreator(match({ handle: null, platform: 'podcast_host', bio: null, niche: null, audience: null }), 2))
       .toMatchObject({ name: 'Affiliate 3', handle: 'Podcast host', followers: '—', audienceWord: 'Listeners', bio: 'This affiliate has not added a bio yet.' });
+    // The picture Admin set for them is their face on the card and in the row.
+    const photo = 'data:image/webp;base64,UklGRhIAAABXRUJQVlA4IAYAAAAwAQCdASoBAAEAAkA0JaQAA3AA/vuUAAA=';
+    expect(matchCreator(match({ photo }), 0)).toMatchObject({ avatar: photo, portrait: photo });
   });
 
   it('shows the share and the affiliate’s answer, and saves an accept only after the terms are confirmed', async () => {

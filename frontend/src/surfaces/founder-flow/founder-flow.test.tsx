@@ -1688,9 +1688,6 @@ function stubStage3(initial: Record<string, unknown> = {}) {
       username: 'rowanbuilds',
       phone: '+1 555 0100',
       dateOfBirth: '1990-01-01',
-      affiliateMatches: 4,
-      affiliateType: 'community_owner',
-      affiliateTypes: Array.from({ length: 4 }, () => 'community_owner'),
     };
     if (init?.method === 'PATCH') {
       const patch = JSON.parse(String(init.body)) as Record<string, unknown>;
@@ -1698,6 +1695,20 @@ function stubStage3(initial: Record<string, unknown> = {}) {
     }
     return { status: 200, body: { details } };
   });
+  // The affiliates Admin set before the invite (2026-11-16): four community owners. "It's a match" counts these.
+  handlers.push((url) =>
+    /\/matches$/.test(url)
+      ? {
+          status: 200,
+          body: {
+            matches: Array.from({ length: 4 }, (_, index) => ({
+              associationId: `assoc-${index + 1}`, handle: `@community${index + 1}`, photo: null, platform: 'community',
+              audience: null, niche: null, bio: null, percent: 30, decision: null, affiliateDecision: null, state: 'waiting',
+            })),
+          },
+        }
+      : undefined,
+  );
   // Session E: the two stage-4 pages read these. The handler here used to
   // match `/api/payouts`, which is not an address this product has — the real
   // bases are `/api/founder/payouts` and `/api/creator/payouts` — so it never
@@ -2845,7 +2856,7 @@ describe('what Session E moved', () => {
     );
   });
 
-  it('uses the saved onboarding match count and type', async () => {
+  it('counts the affiliates set for the campaign, with their type', async () => {
     stubStage3();
     renderAt(at('match'));
 
@@ -2863,22 +2874,23 @@ describe('what Session E moved', () => {
     expect(requests.some((request) => request.url.endsWith('/fixed-payment-openness'))).toBe(false);
   });
 
-  it('stacks different affiliate types without a middle-dot separator', async () => {
+  it('counts the affiliates set for the campaign and stacks their types without a middle-dot separator', async () => {
     stubStage3();
+    // The affiliates Admin assigned before the invite: their channels decide their types, and an ended one is not counted.
+    const assigned = (associationId: string, platform: string, state = 'waiting') => ({
+      associationId, handle: `@${associationId}`, photo: null, platform, audience: null, niche: null, bio: null,
+      percent: 30, decision: null, affiliateDecision: null, state,
+    });
     handlers.unshift((url) =>
-      /\/details$/.test(url)
+      /\/matches$/.test(url)
         ? {
             status: 200,
             body: {
-              details: {
-                name: 'Rowan',
-                username: 'rowanbuilds',
-                phone: '+1 555 0100',
-                dateOfBirth: '1990-01-01',
-                affiliateMatches: 2,
-                affiliateType: 'blog_operator',
-                affiliateTypes: ['blog_operator', 'student_affiliate'],
-              },
+              matches: [
+                assigned('a-1', 'newsletter'),
+                assigned('a-2', 'student_affiliate'),
+                assigned('a-3', 'tiktok', 'ended'),
+              ],
             },
           }
         : undefined,
@@ -2886,10 +2898,10 @@ describe('what Session E moved', () => {
     renderAt(at('match'));
 
     expect(await screen.findByRole('heading', { name: '2 Affiliates' })).toBeInTheDocument();
-    const types = document.querySelector('.ff-match__types');
+    const types = document.querySelector('.match-sequence__types');
     expect(types).not.toBeNull();
     expect(Array.from(types!.children).map((item) => item.textContent)).toEqual([
-      'Blog operator',
+      'Newsletter operator',
       'Student affiliate',
     ]);
     expect(types).not.toHaveTextContent('·');

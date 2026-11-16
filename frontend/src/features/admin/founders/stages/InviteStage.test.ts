@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inviteFieldsReady, type InviteFieldSnapshot } from './InviteStage.js';
+import { inviteCanSend, inviteFieldsReady, type InviteFieldSnapshot } from './InviteStage.js';
 import { readPanel } from './recordGroup.js';
 
 const COMPLETE: InviteFieldSnapshot = {
@@ -10,22 +10,27 @@ const COMPLETE: InviteFieldSnapshot = {
   views: '10000',
   email: 'mohsen@example.com',
   username: 'mohsen4',
-  matches: '5',
-  affiliateTypes: Array.from({ length: 5 }, () => 'social_media_creator'),
   voice1: 'fun',
   voice2: 'lucky',
 };
 
 describe('Invite-stage Send button readiness', () => {
-  it('enables after all eleven visible fields are valid', () => {
+  it('enables after all nine visible fields are valid, with no match count or creator type asked', () => {
     expect(inviteFieldsReady(COMPLETE)).toBe(true);
   });
 
-  it('stays disabled for a blank field, invalid email, or invalid count', () => {
+  it('stays disabled for a blank field, invalid email, or invalid view count', () => {
     expect(inviteFieldsReady({ ...COMPLETE, voice2: '' })).toBe(false);
     expect(inviteFieldsReady({ ...COMPLETE, email: 'not-an-email' })).toBe(false);
-    expect(inviteFieldsReady({ ...COMPLETE, matches: '2.5' })).toBe(false);
-    expect(inviteFieldsReady({ ...COMPLETE, affiliateTypes: ['podcast_host'] })).toBe(false);
+    expect(inviteFieldsReady({ ...COMPLETE, views: '2.5' })).toBe(false);
+  });
+
+  it('waits on at least one assigned affiliate as well', () => {
+    expect(inviteCanSend(COMPLETE, 1)).toBe(true);
+    expect(inviteCanSend(COMPLETE, 0)).toBe(false);
+    // Still reading the list: not yet.
+    expect(inviteCanSend(COMPLETE, null)).toBe(false);
+    expect(inviteCanSend({ ...COMPLETE, email: '' }, 3)).toBe(false);
   });
 });
 

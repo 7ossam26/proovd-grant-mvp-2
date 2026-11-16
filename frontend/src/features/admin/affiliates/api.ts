@@ -17,6 +17,17 @@ const enc = encodeURIComponent;
 export type MatchDecision = 'accept' | 'pass';
 export type MatchState = 'waiting' | 'matched' | 'passed' | 'ended';
 
+/** A post an affiliate handed in for one Founder, and where Proovd's check of it stands (§17). */
+export interface MatchPost {
+  id: string;
+  url: string;
+  /** `tiktok`, `instagram`, `youtube` or `other`, as the affiliate said; null when they did not. */
+  channel: string | null;
+  submittedAt: string;
+  /** `submitted`, `passed`, `correction_needed` or `rejected`. */
+  status: string;
+}
+
 /** One affiliate set for a Founder's campaign. */
 export interface AdminMatch {
   associationId: string;
@@ -33,6 +44,10 @@ export interface AdminMatch {
   state: MatchState;
   hasAccount: boolean;
   addedAt: string;
+  /** Their profile picture, a small data URL, or null. */
+  photo: string | null;
+  /** What they handed in for this Founder, newest first. */
+  posts: MatchPost[];
 }
 
 /** An affiliate on Proovd's list who is not set for this Founder yet. */
@@ -88,7 +103,10 @@ export interface AffiliateListRow {
   founders: number;
   /** How many of those both sides have accepted. */
   partnerships: number;
+  /** How many posts they handed in, for every Founder together. */
+  posts: number;
   addedAt: string;
+  photo: string | null;
 }
 
 export const listAffiliates = (): Promise<{ affiliates: AffiliateListRow[] }> =>
@@ -105,6 +123,7 @@ export interface AffiliateCampaign {
   affiliateDecision: MatchDecision | null;
   state: MatchState;
   addedAt: string;
+  posts: MatchPost[];
 }
 
 /** One affiliate: who they are, every Founder they are set for, and who they could be. */
@@ -118,12 +137,17 @@ export interface AffiliateRecord {
   niche: string | null;
   bio: string | null;
   hasAccount: boolean;
+  photo: string | null;
   campaigns: AffiliateCampaign[];
   open: { campaignId: string; campaignName: string; founderName: string | null }[];
 }
 
 export const fetchAffiliate = (prospectId: string): Promise<AffiliateRecord> =>
   call(`/api/admin/creators/${enc(prospectId)}/matches`);
+
+/** Sets their profile picture (a data URL from `photoDataUrl`), or takes it off with null. */
+export const setAffiliatePhoto = (prospectId: string, photo: string | null): Promise<{ photo: string | null }> =>
+  call(`/api/admin/creators/${enc(prospectId)}/photo`, { method: 'PUT', body: JSON.stringify({ photo }) });
 
 export interface NewAffiliate {
   legalName: string;

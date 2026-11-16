@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type UIEvent } from 'react';
-import { useParams, useSearchParams } from 'react-router';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { founderDashboardPath } from '@proovd/shared';
 import { motionLive } from '../../components/anim.js';
 import { SurfaceLoading } from '../../features/public/states.js';
 import { PITCH_DEMO } from '../founder-flow/referenceWalkthrough.js';
@@ -50,6 +51,9 @@ import {
   type Range,
   type TabRow,
 } from './founder-home-data.js';
+import { TourLayer, TourOffer } from '../tour/TourLayer.js';
+import { beginPractice, clearKept, tourNote } from '../tour/tour.js';
+import { FOUNDER_TOUR, founderPracticePath } from '../tour/tours.js';
 import './founder-home.css';
 
 /**
@@ -65,6 +69,7 @@ export function FounderHome() {
 }
 
 function FounderHomeLoader({ campaignId }: { campaignId: string }) {
+  const navigate = useNavigate();
   const sample = campaignId === 'reference';
   const [company, setCompany] = useState<string | null>(sample ? 'Data link' : null);
   const [loaded, setLoaded] = useState(sample);
@@ -80,7 +85,47 @@ function FounderHomeLoader({ campaignId }: { campaignId: string }) {
   }, [campaignId, sample]);
 
   if (!loaded) return <SurfaceLoading subject="your homepage" reference="Your campaign" />;
-  return <FounderHomePages campaignId={campaignId} shopName={company ? `${company}’s Shop` : 'Your Shop'} />;
+  return <>
+    <FounderHomePages campaignId={campaignId} shopName={company ? `${company}’s Shop` : 'Your Shop'} />
+    {/* The practice run: offered once, then kept as a small link in the corner. */}
+    <TourOffer plan={FOUNDER_TOUR} who={campaignId} onStart={() => void navigate(founderPracticePath(campaignId))} />
+  </>;
+}
+
+/** The sample campaign a practice run happens on: the homepage's own sample data, apart from anything real. */
+const PRACTICE_CAMPAIGN = 'reference';
+
+/**
+ * `/campaigns/:id/home/practice` — the Founder's practice run (2026-11-16).
+ *
+ * The homepage itself, on its sample campaign, with one task to do and one
+ * hint at a time (`surfaces/tour`). Nothing pressed here touches the Founder's
+ * own campaign: the pages are given the sample campaign, so what they keep
+ * (the page showing, the chart tabs, ticked tasks) is the sample's. Skipping or
+ * finishing goes to the Founder's own homepage.
+ *
+ * The run starts fresh each time the address opens. The homepage keeps what is
+ * selected in memory, so a half-done run carried over a reload would be asking
+ * for things the screen no longer shows.
+ */
+export function FounderHomePractice() {
+  const { campaignId = '' } = useParams();
+  const navigate = useNavigate();
+  const [begun, setBegun] = useState(false);
+  useEffect(() => {
+    if (!PITCH_DEMO) return;
+    // Before the homepage mounts and starts saying what is on its screen.
+    clearKept(`proovd:founder-home:${PRACTICE_CAMPAIGN}:`);
+    beginPractice(FOUNDER_TOUR);
+    setBegun(true);
+  }, []);
+  // The designed homepage is the pitch build's; anywhere else the Founder has the working dashboard.
+  if (!PITCH_DEMO) return <Navigate to={founderDashboardPath(campaignId)} replace />;
+  if (!begun) return null;
+  return <>
+    <FounderHomePages campaignId={PRACTICE_CAMPAIGN} shopName="Data link’s Shop" />
+    <TourLayer plan={FOUNDER_TOUR} who={campaignId} onLeave={() => void navigate(founderDashboardPath(campaignId), { replace: true })} />
+  </>;
 }
 
 /* The page picked from the side menu, kept for the session so a reload stays on it. */
@@ -360,6 +405,10 @@ export function FounderHomeScreen({ campaignId, shopName, onPage }: {
   const clearSelected = () => setSelections(current => ({ ...current, [postsView]: new Set() }));
   const series = useMemo(() => seriesFor(metric, range), [metric, range]);
   const parts = useMemo(() => VIEW_PARTS[postsView](metric, range, selected), [postsView, metric, range, selected]);
+  // What a practice run waits on: the chart's metric, how the list is split, and whether a creator is picked.
+  useEffect(() => tourNote('metric', metric), [metric]);
+  useEffect(() => tourNote('view', postsView), [postsView]);
+  useEffect(() => tourNote('picked', postsView === 'creators' && selected.size > 0), [postsView, selected]);
   const split = parts.length > 0 ? ' is-split' : '';
   const closedCharts = useMemo(() => ALL_TABS.filter(chart => !tabs.some(tab => tab.id === chart.id)), [tabs]);
   // A chart with a tab of its own shows on it. One without stays on the tab it was on if

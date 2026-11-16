@@ -1,11 +1,13 @@
-import { useCallback, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { motionLive, pageExit } from '../../components/anim.js';
 import { StateScreen } from '../../components/index.js';
 import { SurfaceLoading, supportMailto } from '../../features/public/states.js';
 import { LinkUnavailable } from '../LinkUnavailable.js';
 import { keyboardLift } from '../founder-flow/keyboardLift.js';
-import { ACCOUNT_TOKEN, invitePath, type Invite, type InviteGateState } from './invite.js';
+import { TourLayer } from '../tour/TourLayer.js';
+import { CREATOR_TOUR, creatorPracticePath } from '../tour/tours.js';
+import { ACCOUNT_TOKEN, ensureCreatorPractice, invitePath, type Invite, type InviteGateState } from './invite.js';
 import './creator-invite.css';
 
 type Gsap = {
@@ -65,7 +67,9 @@ export function InviteHeader({ back }: { back?: { label: string; onBack: () => v
  * doesn't open, and somewhere else to be. The screens before the account
  * (`stage="before-account"`) send a signed-in account on to its homepage; the
  * ones after it send an invitation that has no account yet to the password
- * step, which makes it (2026-11-16).
+ * step, which makes it (2026-11-16). A practice run is the homepage's alone:
+ * it has no screens from before the account, and every screen it does have
+ * wears the run.
  */
 export function InviteGate({ invite, unavailable, redirect, problem, stage, subject, children }: InviteGateState & {
   stage: 'before-account' | 'after-account';
@@ -76,9 +80,33 @@ export function InviteGate({ invite, unavailable, redirect, problem, stage, subj
   if (problem) return <StateScreen title={problem.title} description={problem.description} action={{ href: '/support', label: 'Get help' }} helpHref="/support" />;
   if (unavailable) return <LinkUnavailable />;
   if (!invite) return <SurfaceLoading subject={subject} reference="Your invitation link" />;
+  if (invite.practice) {
+    if (stage === 'before-account') return <Navigate to={creatorPracticePath()} replace />;
+    return <PracticeRun practice={invite.practice}>{() => children(invite)}</PracticeRun>;
+  }
   if (stage === 'before-account' && invite.account) return <Navigate to={`/creator-invitation/${ACCOUNT_TOKEN}/home`} replace />;
   if (stage === 'after-account' && !invite.sample && !invite.account) return <Navigate to={invitePath('password', invite.token)} replace />;
   return <>{children(invite)}</>;
+}
+
+/**
+ * A screen of the homepage's practice run (2026-11-16): the screen itself, on
+ * sample data, with the run's bar and its one hint over it (`surfaces/tour`).
+ * Skipping or finishing goes to the homepage the run was started from.
+ */
+function PracticeRun({ practice, children }: { practice: NonNullable<Invite['practice']>; children: () => ReactNode }) {
+  const navigate = useNavigate();
+  const [ready, setReady] = useState(false);
+  // Before the screen mounts and reads what a run has kept: one opened cold starts clean.
+  useLayoutEffect(() => {
+    ensureCreatorPractice();
+    setReady(true);
+  }, []);
+  if (!ready) return null;
+  return <>
+    {children()}
+    <TourLayer plan={CREATOR_TOUR} who={practice.who} onLeave={() => void navigate(practice.home, { replace: true })} />
+  </>;
 }
 
 /** A creator's photo, or their initial on a tile when there is none on file. */

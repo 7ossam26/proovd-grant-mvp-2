@@ -111,23 +111,24 @@ export const byTime = (posts: readonly PlannedPost[]) => [...posts].sort((a, b) 
  * The sample's plan is kept for the visit, as its pitch answers and posts are;
  * a real Creator's is held in memory until their account exists to keep it.
  */
-const calendarKey = 'proovd:creator-invite:reference:calendar';
+const calendarKey = (invite: Invite) => `proovd:creator-invite:${invite.token}:calendar`;
 let heldCalendar: PlannedPost[] = [];
 
 export function plannedPosts(invite: Invite): PlannedPost[] {
   if (!invite.sample) return [...heldCalendar];
   try {
-    return JSON.parse(window.sessionStorage.getItem(calendarKey) ?? '[]') as PlannedPost[];
+    return JSON.parse(window.sessionStorage.getItem(calendarKey(invite)) ?? '[]') as PlannedPost[];
   } catch {
-    return [...heldCalendar];
+    return invite.practice ? [] : [...heldCalendar];
   }
 }
 
 export function savePlannedPosts(invite: Invite, posts: readonly PlannedPost[]) {
-  heldCalendar = [...posts];
+  // A practice run's plan is kept in its tab's storage alone, apart from the sample visit's.
+  if (!invite.practice) heldCalendar = [...posts];
   if (!invite.sample) return;
   try {
-    window.sessionStorage.setItem(calendarKey, JSON.stringify(posts));
+    window.sessionStorage.setItem(calendarKey(invite), JSON.stringify(posts));
   } catch { /* kept for this page only */ }
 }
 

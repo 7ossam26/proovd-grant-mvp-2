@@ -43,8 +43,6 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, 
 import {
   MEETING_PROVIDER_LABELS,
   formatCents,
-  prefillAffiliateTypeLabel,
-  summarizePrefillAffiliateTypes,
   type MeetingProvider,
 } from '@proovd/shared';
 import { AdminRequestError, type FounderWorkspaceDetail } from '../api.js';
@@ -1218,12 +1216,7 @@ export function campaignAnswerRows(detail: FounderWorkspaceDetail, p: FounderPan
   ];
 
   const views = p.prefills?.viewsCount;
-  const matches = p.prefills?.affiliateMatches;
-  const typeLabel =
-    summarizePrefillAffiliateTypes(p.prefills?.affiliateTypes) ??
-    prefillAffiliateTypeLabel(p.prefills?.affiliateType);
   const noViews = views === null || views === undefined;
-  const noMatches = matches === null || matches === undefined;
 
   return [
     ...prose.map((spec) => {
@@ -1247,24 +1240,7 @@ export function campaignAnswerRows(detail: FounderWorkspaceDetail, p: FounderPan
       status: noViews ? 'Not prefilled' : 'Prefilled · Not calculated',
       tone: noViews ? 'waiting' : 'plain',
     },
-    {
-      key: 'affiliate_matches',
-      label: 'Possible affiliate matches',
-      value: noMatches ? null : String(matches),
-      absence: 'No estimate prefilled',
-      source: 'Admin prefill',
-      status: noMatches ? 'Not prefilled' : 'Estimate · Not a guarantee',
-      tone: noMatches ? 'waiting' : 'plain',
-    },
-    {
-      key: 'affiliate_type',
-      label: 'Affiliate types',
-      value: typeLabel,
-      absence: 'No type prefilled',
-      source: 'Admin prefill',
-      status: typeLabel ? 'Canonical taxonomy' : 'Not prefilled',
-      tone: typeLabel ? 'plain' : 'waiting',
-    },
+    // The affiliates themselves are set on the stage, not prefilled here (2026-11-16).
   ];
 }
 

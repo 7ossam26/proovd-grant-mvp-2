@@ -67,6 +67,8 @@ const base = (token: string) => `/api/affiliate-invitation/${encodeURIComponent(
 export interface CreatorLanding {
   recipientName: string;
   publicHandle: string | null;
+  /** The profile picture Proovd has for them (a small data URL), or null. */
+  photo: string | null;
   founderName: string | null;
   productName: string | null;
   whyRecruited: string | null;
@@ -895,10 +897,22 @@ export interface AccountPitch {
   link: { url: string; active: boolean } | null;
   /** Set while the campaign is live. */
   running: { day: number; days: number; raised: number; clicks: number; sales: number; orders: number; rank: null } | null;
+  /** The posts this account handed in for it, newest first. */
+  posts: AccountPost[];
+}
+
+/** A post an account handed in, and where Proovd's check of it stands (§17). */
+export interface AccountPost {
+  id: string;
+  url: string;
+  channel: string | null;
+  submittedAt: string;
+  /** `submitted`, `passed`, `correction_needed` or `rejected`. */
+  status: string;
 }
 
 export interface AccountMatches {
-  profile: { firstName: string; handle: string; platform: string | null; audience: string; bio: string; email: string };
+  profile: { firstName: string; handle: string; platform: string | null; audience: string; bio: string; email: string; photo: string | null };
   pitches: AccountPitch[];
 }
 
@@ -908,6 +922,13 @@ export const answerMatch = (associationId: string, decision: MatchAnswer): Promi
   sessionCall(`/api/creator/matches/${encodeURIComponent(associationId)}/decision`, {
     method: 'POST',
     body: JSON.stringify({ decision }),
+  });
+
+/** Hands in a post made for a partnership both sides accepted (2026-11-16). The same link again is the same post. */
+export const handInMatchPost = (associationId: string, post: { url: string; channel: string }): Promise<{ post: AccountPost }> =>
+  sessionCall(`/api/creator/matches/${encodeURIComponent(associationId)}/posts`, {
+    method: 'POST',
+    body: JSON.stringify(post),
   });
 
 /** An account's own Stripe setup (§13), as `GET /api/creator/payouts` reports it. */

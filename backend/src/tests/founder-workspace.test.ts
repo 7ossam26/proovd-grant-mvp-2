@@ -142,8 +142,13 @@ async function compose(draftId: string): Promise<void> {
     .expect(200);
 }
 
-/** Sends the first invitation through the PERSON-scoped route, and returns the link. */
+/**
+ * Sends the first invitation through the PERSON-scoped route, and returns the
+ * link. An affiliate is assigned first, as one must be before an invitation
+ * goes out (2026-11-16).
+ */
 async function sendInvitation(founder: Founder): Promise<string> {
+  await assignAffiliate(founder.campaignId);
   const before = h.sentEmails.messages.length;
   await request(h.app)
     .post(`/api/admin/founders/${founder.prospectId}/invitation/send`)
@@ -156,6 +161,24 @@ async function sendInvitation(founder: Founder): Promise<string> {
   const match = /http:\/\/localhost:3000\/draft\/([A-Za-z0-9_-]+)/.exec(message!.text);
   expect(match, 'the email carried no draft link').toBeTruthy();
   return match![1]!;
+}
+
+/** Assigns an affiliate to the Founder's campaign: an invitation goes out only once one is (2026-11-16). */
+async function assignAffiliate(campaignId: string): Promise<string> {
+  const handle = `maya-${randomUUID().slice(0, 8)}`;
+  const created = await request(h.app)
+    .post('/api/admin/creators')
+    .set('cookie', admin.cookie)
+    .send({ legalName: 'Maya Speaks', publicHandle: handle, email: `${handle}@example.com`, platform: 'youtube' })
+    .expect(201);
+  const set = await request(h.app)
+    .post(`/api/admin/campaigns/${campaignId}/matches`)
+    .set('cookie', admin.cookie)
+    .send({ prospectId: created.body.prospectId, percent: 30 })
+    .expect(201);
+  return (set.body.matches as Array<{ prospectId: string; associationId: string }>).find(
+    (match) => match.prospectId === created.body.prospectId,
+  )!.associationId;
 }
 
 async function invited(label: string): Promise<Founder & { raw: string }> {
@@ -1482,9 +1505,29 @@ describe('the history has no store of its own', () => {
    ══════════════════════════════════════════════════════════════════════════ */
 
 describe('§7 send and resend are two acts with two refusals', () => {
+  it('waits on an assigned affiliate before an invitation or its link goes out', async () => {
+    const founder = await createFounder('no-affiliate');
+    await compose(founder.draftId);
+    const beforeEmails = h.sentEmails.messages.length;
+    const send = () => request(h.app).post(`/api/admin/founders/${founder.prospectId}/invitation/send`).set('cookie', admin.cookie).send({});
+    const link = () => request(h.app).post(`/api/admin/founders/${founder.prospectId}/invitation/link`).set('cookie', admin.cookie).send({});
+
+    const refusedSend = await send().expect(422);
+    expect(refusedSend.body).toMatchObject({ error: 'refused', title: 'That invitation was not sent' });
+    expect(refusedSend.body.whatHappened).toContain('No affiliate is assigned to this Founder yet.');
+    expect((await link().expect(422)).body.title).toBe('That link was not created');
+    expect(h.sentEmails.messages).toHaveLength(beforeEmails);
+
+    // One assigned, it goes.
+    await assignAffiliate(founder.campaignId);
+    await send().expect(201);
+    expect(h.sentEmails.messages).toHaveLength(beforeEmails + 1);
+  });
+
   it('creates and replaces a copyable manual link without claiming an email was sent', async () => {
     const founder = await createFounder('manual-link');
     await compose(founder.draftId);
+    await assignAffiliate(founder.campaignId);
     const beforeEmails = h.sentEmails.messages.length;
 
     const first = await request(h.app)
@@ -2096,7 +2139,8 @@ describe('the operations view is honest state, composed (§16a, §26.8)', () => 
     expect(ops!.refunds.totalRefunds).toBe(0);
     expect(ops!.cancellation).toBeNull();
     expect(ops!.enforcement.campaignActions).toEqual([]);
-    expect(ops!.roster).toEqual([]);
+    // The one affiliate Admin assigned before the invite went out, and nobody else.
+    expect(ops!.roster).toHaveLength(1);
     expect(ops!.workAgain).toEqual([]);
 
     // The build has no row yet, so every content field is an absent VALUE the

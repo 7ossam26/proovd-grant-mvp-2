@@ -337,16 +337,16 @@ export function sizeLabel(bytes: number): string {
  * and the Founder sees it ended. Like the decisions, the sample keeps one it
  * ended for the visit.
  */
-const endedKey = 'proovd:creator-invite:reference:ended';
+const endedKey = (invite: Invite) => `proovd:creator-invite:${invite.token}:ended`;
 const heldEnded = new Set<string>();
 
 export function hasEnded(invite: Invite, pitch: Pitch): boolean {
   if (invite.account) return matchOf(invite, pitch)?.state === 'ended';
   if (!invite.sample) return heldEnded.has(pitch.id);
   try {
-    return (JSON.parse(window.sessionStorage.getItem(endedKey) ?? '[]') as string[]).includes(pitch.id);
+    return (JSON.parse(window.sessionStorage.getItem(endedKey(invite)) ?? '[]') as string[]).includes(pitch.id);
   } catch {
-    return heldEnded.has(pitch.id);
+    return !invite.practice && heldEnded.has(pitch.id);
   }
 }
 
@@ -356,11 +356,12 @@ export async function endPartnership(invite: Invite, pitch: Pitch): Promise<void
     updateMatch(invite, pitch.id, { state: 'ended' });
     return;
   }
-  heldEnded.add(pitch.id);
+  // A practice run's is kept in its tab's storage alone, apart from the sample visit's.
+  if (!invite.practice) heldEnded.add(pitch.id);
   if (!invite.sample) return;
   try {
-    const saved = JSON.parse(window.sessionStorage.getItem(endedKey) ?? '[]') as string[];
-    window.sessionStorage.setItem(endedKey, JSON.stringify([...new Set([...saved, pitch.id])]));
+    const saved = JSON.parse(window.sessionStorage.getItem(endedKey(invite)) ?? '[]') as string[];
+    window.sessionStorage.setItem(endedKey(invite), JSON.stringify([...new Set([...saved, pitch.id])]));
   } catch { /* kept for this page only */ }
 }
 

@@ -119,6 +119,7 @@ import {
 } from '../founders/mutations.js';
 import type { OnboardingContext } from '../payments/onboarding.js';
 import { hardDeleteFounder, postgresErrorCode } from '../founders/hard-delete.js';
+import { hasAssignedAffiliate } from '../affiliates/matches.js';
 
 export const ADMIN_FOUNDERS_PATH = '/api/admin/founders';
 export const ADMIN_CAMPAIGNS_PATH = '/api/admin/campaigns';
@@ -193,6 +194,10 @@ function notFound(res: Response, title: string, whatHappened: string): void {
 }
 
 /** A refusal the record decided. 422, with the reason the service named. */
+/** Why an invitation or its link waits on the affiliates (2026-11-16). */
+const NO_AFFILIATE =
+  'No affiliate is assigned to this Founder yet. Assign at least one first: their “It’s a match” screen shows who was assigned.';
+
 function refused(res: Response, title: string, message: string): void {
   res.status(422).json({
     error: 'refused',
@@ -1031,6 +1036,11 @@ export function createAdminFoundersRouter({
       );
       return;
     }
+    // Affiliates are assigned before the invitation goes out (2026-11-16).
+    if (!(await hasAssignedAffiliate(db, draft.campaignId))) {
+      refused(res, 'That invitation was not sent', NO_AFFILIATE);
+      return;
+    }
 
     // §7 requires the message to name a Proovd sender and a reply route. The
     // Admin pressing Send is that person, so it is recorded from their own
@@ -1107,6 +1117,11 @@ export function createAdminFoundersRouter({
           'That link was not created',
           'This Founder has already accepted the invitation and owns an account.',
         );
+        return;
+      }
+      // A link is an invitation passed on by hand: it waits on the affiliates too.
+      if (!(await hasAssignedAffiliate(db, draft.campaignId))) {
+        refused(res, 'That link was not created', NO_AFFILIATE);
         return;
       }
       const sender = await ensureInvitationSender(req, draft.id);

@@ -231,6 +231,12 @@ Admin writes the page in the same editor the Founder uses (`campaign-reference/e
 - Code: `backend/src/affiliates/matches.ts`, routes in `backend/src/routes/matches.ts`.
 
 **Admin.**
+- **Before the invite (2026-11-16).** Affiliates are assigned to a Founder before the invitation goes out. The **Invite** stage has the same block, under its fields.
+  - The invite no longer asks for "Number of affiliate matches" or a creator type for each. Those were typed guesses, and they are gone from the Invite stage, its send check, Application review's rows, Campaign setup's "Invite and discovery" list, and Matching's summary.
+  - The Founder's "It's a match" screen now counts the affiliates actually set, leaving out an ended partnership, and names their creator types from each one's channel (`summarizeAssignedCreatorTypes` in `@proovd/shared`). With none set yet it says matches are pending.
+  - Matching's summary card shows the same count and types.
+  - The server still stores the old prefill columns and accepts them; nothing in Admin writes them any more.
+  - **An invitation needs an affiliate.** The server refuses to send an invitation, send it again, or create its link until at least one affiliate is set for the Founder's campaign. An ended partnership doesn't count (`hasAssignedAffiliate`, checked in `routes/admin-founders.ts`). On the Invite stage, Send and Create link stay disabled until then, and the status line says "Assign at least one affiliate before sending". The one-step create-and-invite route is not checked, because Admin doesn't use it and nobody can be assigned before the Founder exists.
 - **Application review** has a block, "Affiliates for {Founder}", above the Approve button: pick an affiliate, type their share (0.1–50%), set. No dialog and no reason box.
   - Each affiliate set shows their channel, audience, share, both answers and where it stands.
   - The share is edited in its own cell. Once either side has accepted it, the server refuses a change and says to remove and set again.
@@ -239,11 +245,22 @@ Admin writes the page in the same editor the Founder uses (`campaign-reference/e
 - **Matching** shows the same block (`affiliates/CampaignMatches.tsx`). It used to draw its own form from a part of the payload the server never sent, so it was always empty.
 - **Affiliates tab.** The panel's top bar now has Founders | Affiliates (`PanelShell.tsx`). Affiliates is `/admin/creators`:
   - the list: everyone on Proovd's list, how many Founders each is set for, partnerships on, and whether they have an account; "Add affiliate";
-  - one affiliate: what is on file, every Founder they are set for, "Set for a Founder", and their invitation link.
-- Routes: `GET|POST /api/admin/campaigns/:id/matches`, `DELETE …/matches/:associationId`, `GET /api/admin/affiliate-directory`, `GET /api/admin/creators/:id/matches`, `POST /api/admin/creators`, `POST /api/admin/creators/:id/invitation-link`. Every write needs a fresh Admin session.
+  - one affiliate: their profile picture, what is on file, every Founder they are set for with the posts they handed in, "Set for a Founder", and their invitation link.
+- Routes: `GET|POST /api/admin/campaigns/:id/matches`, `DELETE …/matches/:associationId`, `GET /api/admin/affiliate-directory`, `GET /api/admin/creators/:id/matches`, `POST /api/admin/creators`, `POST /api/admin/creators/:id/invitation-link`, `PUT /api/admin/creators/:id/photo`. Every write needs a fresh Admin session.
+
+**The profile picture (2026-11-16).** Admin uploads it on the affiliate's record ("Upload a picture"). The browser crops it square and shrinks it to a WebP under 200 KB (`features/admin/photo.ts`, the same resize the Founder's picture uses), and it is stored on `affiliate_prospects.photo` (migration 0085) as a data URL, so no bucket is needed.
+- The server takes only PNG, JPEG or WebP whose bytes match what they claim (`isAffiliatePhoto`). The trail records "uploaded photo", never the image.
+- "Take the picture off" removes it.
+- It shows wherever the affiliate is drawn: the Affiliates list and record, the Founder's affiliates block, the Founder's parade and "Choose your affiliates" (beside the handle, never with a name or contact detail), the invitation's "how we have you on file" screen, and the affiliate's own homepage.
+
+**Posts (2026-11-16).** Once both sides have accepted, the affiliate hands in each post from their Management card or the campaign's own page (`POST /api/creator/matches/:associationId/posts`).
+- Posts go in `creator_post_submissions`, the record the launched Creator's posts already use. Admin checks them with the existing §17 verification, and Admin is notified as for a first post (§27.6).
+- Unlike the launched Creator's route, it does not wait for the link to count clicks: a matched affiliate's link waits on the launch rules (below), and their posts should be seen as they go up. The same link handed in twice is one post.
+- Admin sees every post, with its channel, when it came in and whether it has been checked: on the affiliate's record beside each Founder, and in the Founder's affiliates block. The Affiliates list counts them.
+- The affiliate sees each post on the campaign's page, with where Proovd's check stands.
 - The channel Admin picks (YouTube…) is kept as §5.3's `platform` evidence, so the affiliate's own screens open on it.
 
-**The Founder.** The letter's "Begin Tour" goes to the parade, then "Choose your affiliates", then the homepage.
+**The Founder.** The letter's "Begin Tour" goes to the parade, then "Choose your affiliates", then the homepage's practice run (below).
 - The parade counts the campaign's real matches ("your 3 affiliates!"), with one picture each.
 - Each profile shows only what the affiliate shows publicly: handle, channel, audience, bio, their share, and whether they have answered. Never a legal name or contact detail (§11).
 - Accept confirms the share first. An answer can be changed.
@@ -265,7 +282,7 @@ Admin writes the page in the same editor the Founder uses (`campaign-reference/e
 - **The link stays off at launch.** Launch switches on links only for affiliates who passed the existing readiness checks (§16: payout setup, agreement). A match never reaches that state, so a matched affiliate's link is made but does not count clicks. This needs a decision: what a matched affiliate must have done before their link goes live.
 - **No terms are accepted.** The designed onboarding shows no Terms, Acceptable Use Policy, age or US-residence confirmation, so an account made there has accepted none. The older signup still asks for all of them.
 - **Email codes** for affiliate invitations are still off outside local development (the code screen takes `000000` on localhost only).
-- **Posts.** A real account cannot hand in a post yet: the existing route needs an active link and an active relationship. The page says so.
+- **Posts before launch.** A matched affiliate can hand posts in before their link counts clicks (Posts, above). A post that went up before launch carries a link that is not counting yet.
 - **For a real account the page leaves out** the leaderboard, the performance and money charts, and the meeting booker. Nothing ranks a real campaign's affiliates or records their days yet, and a call is asked of Proovd by email.
 - **The content calendar** is kept for the visit only.
 - **The Founder's homepage** (Management, leaderboard, posts) still shows sample affiliates. It has no link back to "Choose your affiliates", so an affiliate set after the Founder finished is reached only by address (`/campaigns/:id/setup/creator-matches`).
@@ -277,6 +294,57 @@ Admin writes the page in the same editor the Founder uses (`campaign-reference/e
 - The affiliate's "on file" screen showed what Admin entered. The password step made the account and signed in; the application showed the Founder's answers and uploads and "Earn 25% Per Sale". Accepting put Matchline in Management as "Waiting for Maya".
 - The Founder's letter led to the parade ("You're about to meet your affiliate!") and the match, with "Their share 25%". Accepting read "1 / 1 Creators Accepted".
 - The affiliate then signed in the ordinary way, landed on their homepage, and had their link, marked as not counting clicks yet. Admin showed both answers and "Partnership on".
+
+### The dashboards' practice run (**Done**, 2026-11-16)
+
+**What it is.** The onboarding tour. It is optional, and it has a person do one useful thing on their dashboard with one hint on screen at a time. It is not a walk past every part of the interface. Only the two dashboards have it: forms and the invite flows are not toured.
+- It runs on sample data. Nothing pressed in it reaches a real campaign or account.
+- Skip is in the bar at every point. Skipping or finishing goes to the person's own dashboard.
+- A hint moves on when the person does the thing on the page itself, not on a Next button. A step that is already true is never asked for, and the steps can be done in another order.
+- The hint never takes a click: the person presses the real control under it.
+- Code: `frontend/src/surfaces/tour/`. `tour.ts` is the run (its steps, and what the dashboard has said is true), `tours.ts` the two tasks, `TourLayer.tsx` the cards, bar, hint and offer, `tour.css` their look.
+
+**How it looks.** Every piece reuses a part the product already has, and none has a drop shadow:
+- **The hint** is the chart's own tooltip (`.home-tip`): pale blue, dark green words, near-square corners.
+- **The pointer** is the dashed blue arrow from the empty Management page, and the thing to press gets the mint ring the pitch cards put round a founder.
+- **The bar, the offer and the "Practice run" corner link** are dock tabs, like the section picker ("Views and Clicks"): #fafafa with a hairline dark green edge, rising from the foot of the window.
+- **The opening and closing cards** are the founders' letter: a card in a mint ring with the mint button under it. They sit over the page dimmed as the plan guide dims it, and rise from the dock instead of fading in.
+- **Sizes** use the dashboards' own unit, so the run scales with the page under it.
+
+**The Founder.** Task: "Find which creator is selling the most". Three hints: switch the chart to Sales, choose Creators, pick a creator.
+- `/campaigns/:id/home/practice` is the designed homepage on its sample campaign (`reference`), so everything the pages keep is the sample's, never the Founder's own.
+- The letter's "Begin Tour" ends in it: after "Choose your affiliates", or straight from the letter when no affiliate is set.
+- The Founder's own homepage offers it once ("New here?"), then keeps a "Practice run" dock tab in the corner.
+- **Pitch build only.** The designed homepage is not in a production build. There the practice address and the letter both go to the working dashboard.
+
+**The affiliate.** Task: "Share your link and hand in your first post". Two hints: copy a campaign's link, hand in a post (a sample link is offered, so nothing has to be typed).
+- `/creator-invitation/practice/home` is the homepage on the sample's campaigns, with the affiliate's own name and handle on them. It opens on Management.
+- Accepting a pitch is not part of it. An affiliate has already done that in the invite flow on the way in, and the invite flow is not toured.
+- What is pressed is kept in the tab under the practice address (`proovd:creator-invite:practice:…`), apart from the account and from the demo's sample visit. A new run starts with nothing left over.
+- Their own homepage offers it once, then keeps the corner link.
+- Opened cold, the address practises as whoever is signed in. Signed out, it goes to sign in and back. The pitch build walks it as the sample Creator instead, with no account.
+- It is in every build, since the affiliate's homepage is.
+
+**How the dashboards take part.**
+- They say what happened as it happens: `tourNote('metric', 'sales')`, `tourNote('copied', true)`. That does nothing while no run is under way, and the affiliate's real homepage never calls it.
+- A step points at the dashboard's own markup by selector: `data-filter` and `data-value` on the chart's menus, the campaign card's own classes, `data-ready` on the post form once its link can be handed in.
+- A run is kept in `sessionStorage['proovd:practice']`, so a reload of the tab carries on. Opening their own dashboard ends a run left open.
+- "Seen" is kept in `localStorage`: per campaign for a Founder, per device for an affiliate.
+- On a phone the hint sits by the thing itself, above or below it, and the bar stops short of Help.
+- A target further down the page is scrolled into view, and once more, straight there, if a smooth scroll stops short. Anything behind the bar counts as off screen.
+- A screen reader hears each hint from the bar. The opening and closing cards keep the keyboard inside them.
+
+**Not done (Gap).**
+- **The Founder's own homepage still shows sample analytics.** For a Founder the practice run and their "real" page show the same kind of numbers. Only the affiliate's real homepage is real data today.
+- **The affiliate's run teaches handing in a post.** A real account can do that once both sides have accepted (Posts, under Affiliates above). Before that, its campaign page says posts come in once the Founder accepts too.
+- **A production Founder has no practice run.** The working dashboard has no task defined for it.
+- **The wording lives in code** (`tours.ts`). Admin cannot change a task or a hint.
+
+**Checked live (local, 2026-11-16).** As the test Founder "Matchline" and its test affiliate:
+- Both runs from the offer to the closing card, on desktop and at 375pt.
+- Skip from the bar, a reload mid-run, and the address opened cold.
+- Each run returned to the real dashboard it started from, with the real campaign showing and the corner link in place of the offer.
+- The affiliate's posts were kept under the practice address only. Nothing was sent to the account.
 
 ### Still needed elsewhere (Gap)
 

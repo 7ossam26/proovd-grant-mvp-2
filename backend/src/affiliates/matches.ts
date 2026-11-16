@@ -27,8 +27,15 @@
  * ── The Founder boundary (§11) ─────────────────────────────────────────────
  * A Founder never gets an affiliate's legal name, email or phone from here —
  * only what the affiliate shows publicly: handle, channel, audience, niche,
- * bio. An affiliate gets the Founder's first name and what the Founder wrote
- * for their application, the same things the pitch screens draw.
+ * bio, and the profile picture Admin set for them. An affiliate gets the
+ * Founder's first name and what the Founder wrote for their application, the
+ * same things the pitch screens draw.
+ *
+ * ── Posts (2026-11-16) ─────────────────────────────────────────────────────
+ * Once both sides accepted, the affiliate hands in each post they make for the
+ * campaign. It goes in the record the launched Creator's posts already use
+ * (`creator_post_submissions`, §17), so Admin sees every post beside the match
+ * and checks it the same way.
  */
 
 import { randomBytes } from 'node:crypto';
@@ -46,6 +53,8 @@ import { campaignAssets, campaignWorkspace } from '../db/schema/workspace.js';
 import { secureTokens } from '../db/schema/tokens.js';
 import { campaignDrafts, founderProspects } from '../db/schema/invitations.js';
 import { auditEvents } from '../db/schema/integrity.js';
+import { creatorPostSubmissions } from '../db/schema/launch.js';
+import { inspectMedia } from '../storage/media.js';
 import type { TokenService } from '../auth/token-service.js';
 import { readCampaignPageContent } from '../campaign/page-content.js';
 import { recordAdminOffer, withdrawAdminOffer, type PanelActor } from '../founders/panel/service.js';
@@ -144,6 +153,8 @@ interface AffiliateFacts {
   bio: string | null;
   email: string | null;
   hasAccount: boolean;
+  /** The profile picture Admin set (a small data URL), or null. */
+  photo: string | null;
 }
 
 /**
@@ -187,7 +198,45 @@ async function affiliateFacts(db: Executor, prospectIds: readonly string[]): Pro
       bio: text(profile?.bio) ?? text(prospect.adminBio),
       email: text(profile?.email) ?? text(prospect.email),
       hasAccount: prospect.claimedUserId !== null,
+      photo: text(prospect.photo),
     });
+  }
+  return out;
+}
+
+/* ── The posts an affiliate handed in ─────────────────────────────────────── */
+
+/** A post handed in for one match, and where Proovd's check of it stands (§17). */
+export interface MatchPost {
+  id: string;
+  url: string;
+  /** Where it went up, as the affiliate said: `tiktok`, `instagram`, `youtube` or `other`; null when not said. */
+  channel: string | null;
+  submittedAt: string;
+  /** §17: `submitted` until Admin checks it, then `passed`, `correction_needed` or `rejected`. */
+  status: string;
+}
+
+/** Every post handed in for these matches, newest first. */
+async function postsOf(db: Executor, associationIds: readonly string[]): Promise<Map<string, MatchPost[]>> {
+  const out = new Map<string, MatchPost[]>();
+  if (associationIds.length === 0) return out;
+  const rows = await db
+    .select({
+      id: creatorPostSubmissions.id,
+      associationId: creatorPostSubmissions.associationId,
+      url: creatorPostSubmissions.postUrl,
+      channel: creatorPostSubmissions.channel,
+      submittedAt: creatorPostSubmissions.submittedAt,
+      status: sql<string>`${creatorPostSubmissions.status}::text`,
+    })
+    .from(creatorPostSubmissions)
+    .where(inArray(creatorPostSubmissions.associationId, [...new Set(associationIds)]))
+    .orderBy(desc(creatorPostSubmissions.submittedAt), desc(creatorPostSubmissions.id));
+  for (const row of rows) {
+    const list = out.get(row.associationId) ?? [];
+    list.push({ id: row.id, url: row.url, channel: row.channel, submittedAt: row.submittedAt.toISOString(), status: row.status });
+    out.set(row.associationId, list);
   }
   return out;
 }
@@ -210,6 +259,9 @@ export interface AdminMatch {
   /** Whether the affiliate has created their account yet. */
   hasAccount: boolean;
   addedAt: string;
+  photo: string | null;
+  /** The posts they handed in for this Founder, newest first. */
+  posts: MatchPost[];
 }
 
 export interface PoolAffiliate {
@@ -238,7 +290,10 @@ export async function listCampaignMatches(db: Database, campaignId: string): Pro
     .from(affiliateProspects)
     .orderBy(desc(affiliateProspects.createdAt))
     .limit(500);
-  const facts = await affiliateFacts(db, [...rows.map((row) => row.prospectId), ...everyone.map((row) => row.id)]);
+  const [facts, posts] = await Promise.all([
+    affiliateFacts(db, [...rows.map((row) => row.prospectId), ...everyone.map((row) => row.id)]),
+    postsOf(db, rows.map((row) => row.associationId)),
+  ]);
   const matched = new Set(rows.map((row) => row.prospectId));
 
   return {
@@ -258,6 +313,8 @@ export async function listCampaignMatches(db: Database, campaignId: string): Pro
         state: stateOf(row),
         hasAccount: who?.hasAccount ?? false,
         addedAt: row.addedAt.toISOString(),
+        photo: who?.photo ?? null,
+        posts: posts.get(row.associationId) ?? [],
       };
     }),
     pool: everyone
@@ -407,6 +464,18 @@ export async function removeCampaignMatch(
   return { ok: true };
 }
 
+/**
+ * Whether any affiliate is set for this campaign now, not counting a
+ * partnership that ended (2026-11-16). A Founder's invitation goes out only once
+ * one is: their "It's a match" screen shows who was set, and it has nobody to
+ * show before then.
+ */
+export async function hasAssignedAffiliate(db: Database, campaignId: string | null): Promise<boolean> {
+  if (!campaignId || !isId(campaignId)) return false;
+  const rows = await matchRows(db, eq(campaignAffiliateAssociations.campaignId, campaignId));
+  return rows.some((row) => stateOf(row) !== 'ended');
+}
+
 /* ── Admin: everyone on the list ──────────────────────────────────────────── */
 
 export interface AffiliateListRow {
@@ -422,7 +491,10 @@ export interface AffiliateListRow {
   founders: number;
   /** How many of those both sides have accepted. */
   partnerships: number;
+  /** How many posts they have handed in, for every Founder together. */
+  posts: number;
   addedAt: string;
+  photo: string | null;
 }
 
 /** Every affiliate on Proovd's list, newest first, with where their matches stand. */
@@ -438,11 +510,13 @@ export async function listAffiliateDirectory(db: Database): Promise<AffiliateLis
     affiliateFacts(db, ids),
     matchRows(db, inArray(campaignAffiliateAssociations.prospectId, ids)),
   ]);
-  const set = new Map<string, { founders: number; partnerships: number }>();
+  const posts = await postsOf(db, rows.map((row) => row.associationId));
+  const set = new Map<string, { founders: number; partnerships: number; posts: number }>();
   for (const row of rows) {
-    const tally = set.get(row.prospectId) ?? { founders: 0, partnerships: 0 };
+    const tally = set.get(row.prospectId) ?? { founders: 0, partnerships: 0, posts: 0 };
     tally.founders += 1;
     if (stateOf(row) === 'matched') tally.partnerships += 1;
+    tally.posts += posts.get(row.associationId)?.length ?? 0;
     set.set(row.prospectId, tally);
   }
   return everyone.map((row) => {
@@ -459,7 +533,9 @@ export async function listAffiliateDirectory(db: Database): Promise<AffiliateLis
       hasAccount: who?.hasAccount ?? false,
       founders: tally?.founders ?? 0,
       partnerships: tally?.partnerships ?? 0,
+      posts: tally?.posts ?? 0,
       addedAt: row.createdAt.toISOString(),
+      photo: who?.photo ?? null,
     };
   });
 }
@@ -478,6 +554,8 @@ export interface AffiliateCampaign {
   affiliateDecision: MatchDecision | null;
   state: MatchState;
   addedAt: string;
+  /** The posts they handed in for this Founder, newest first. */
+  posts: MatchPost[];
 }
 
 export interface AffiliateRecord {
@@ -490,6 +568,7 @@ export interface AffiliateRecord {
   niche: string | null;
   bio: string | null;
   hasAccount: boolean;
+  photo: string | null;
   /** Every Founder this affiliate is set for, oldest first. */
   campaigns: AffiliateCampaign[];
   /** Campaigns they are not set for yet, newest first: who they can still be set for. */
@@ -525,6 +604,7 @@ export async function readAffiliateRecord(db: Database, prospectId: string): Pro
       .orderBy(desc(campaignDrafts.createdAt)),
   ]);
   const campaignOf = new Map(campaignRows.map((row) => [row.campaignId, row]));
+  const posts = await postsOf(db, rows.map((row) => row.associationId));
   const nameOf = (row: (typeof campaignRows)[number] | undefined) =>
     text(row?.title ?? null) ?? text(row?.product ?? null) ?? 'Untitled campaign';
   const set = new Set(rows.map((row) => row.campaignId));
@@ -539,6 +619,7 @@ export async function readAffiliateRecord(db: Database, prospectId: string): Pro
     niche: who.niche,
     bio: who.bio,
     hasAccount: who.hasAccount,
+    photo: who.photo,
     campaigns: rows.map((row) => {
       const campaign = campaignOf.get(row.campaignId);
       return {
@@ -552,12 +633,71 @@ export async function readAffiliateRecord(db: Database, prospectId: string): Pro
         affiliateDecision: row.affiliateDecision,
         state: stateOf(row),
         addedAt: row.addedAt.toISOString(),
+        posts: posts.get(row.associationId) ?? [],
       };
     }),
     open: campaignRows
       .filter((row) => row.archivedAt === null && !set.has(row.campaignId))
       .map((row) => ({ campaignId: row.campaignId, campaignName: nameOf(row), founderName: row.founderName })),
   };
+}
+
+/* ── Admin: an affiliate's profile picture ────────────────────────────────── */
+
+/** A photo is resized in the browser before it is sent; anything bigger than this was not. The Founder's own picture's ceiling. */
+const PHOTO_MAX = 200_000;
+const PHOTO = /^data:(image\/(?:webp|jpeg|png));base64,([a-z0-9+/]+=*)$/i;
+
+/** A picture the record can hold: a small PNG, JPEG or WebP whose bytes are what it says it is. */
+export function isAffiliatePhoto(value: string): boolean {
+  if (value.length > PHOTO_MAX) return false;
+  const match = PHOTO.exec(value);
+  if (!match) return false;
+  const facts = inspectMedia(Buffer.from(match[2]!, 'base64'));
+  return facts.detectedType === match[1]!.toLowerCase() && (facts.width ?? 0) > 1 && (facts.height ?? 0) > 1;
+}
+
+const BAD_PHOTO = () => refuse('invalid_value', 'Use a PNG, JPEG or WebP picture under 200 KB.', 'Nothing was changed. Choose another picture.');
+
+/**
+ * Sets the affiliate's profile picture, or takes it off (`photo: null`). The
+ * trail records that a picture was set or removed, never the image itself.
+ */
+export async function setAffiliatePhoto(
+  db: Database,
+  who: PanelActor,
+  input: { prospectId: string; photo: unknown },
+): Promise<{ ok: true; photo: string | null } | MatchRefusal> {
+  if (!isId(input.prospectId)) return refuse('not_found', 'There is no affiliate at that address.');
+  const photo = input.photo === null || input.photo === '' ? null : typeof input.photo === 'string' ? input.photo.trim() : undefined;
+  if (photo === undefined || (photo !== null && !isAffiliatePhoto(photo))) return BAD_PHOTO();
+
+  const [prospect] = await db
+    .select({ id: affiliateProspects.id, photo: affiliateProspects.photo })
+    .from(affiliateProspects)
+    .where(eq(affiliateProspects.id, input.prospectId))
+    .limit(1);
+  if (!prospect) return refuse('not_found', 'There is no affiliate at that address.');
+  if ((prospect.photo ?? null) === photo) return { ok: true, photo };
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(affiliateProspects)
+      .set({ photo, updatedAt: new Date() })
+      .where(eq(affiliateProspects.id, input.prospectId));
+    await tx.insert(auditEvents).values({
+      actor: who.actor,
+      mfaContext: who.mfaContext,
+      reauthContext: who.reauthContext,
+      targetType: 'affiliate_prospect',
+      targetId: input.prospectId,
+      action: photo ? 'affiliate.photo_set' : 'affiliate.photo_removed',
+      internalReason: photo ? 'Admin set the affiliate’s profile picture.' : 'Admin took the affiliate’s profile picture off.',
+      priorValue: prospect.photo ? { photo: 'uploaded photo' } : null,
+      newValue: photo ? { photo: 'uploaded photo' } : null,
+    });
+  });
+  return { ok: true, photo };
 }
 
 /* ── Admin: a new affiliate, and their invitation link ────────────────────── */
@@ -799,6 +939,8 @@ const BAD_DECISION = () => refuse('invalid_value', 'The answer is accept or pass
 export interface FounderMatch {
   associationId: string;
   handle: string | null;
+  /** Their profile picture, as public as their handle. */
+  photo: string | null;
   platform: string | null;
   audience: string | null;
   niche: string | null;
@@ -815,6 +957,7 @@ function founderMatch(row: MatchRow, who: AffiliateFacts | undefined): FounderMa
   return {
     associationId: row.associationId,
     handle: who?.handle ?? null,
+    photo: who?.photo ?? null,
     platform: who?.platform ?? null,
     audience: who?.audience ?? null,
     niche: who?.niche ?? null,
@@ -864,6 +1007,8 @@ export interface AffiliateProfile {
   audience: string;
   bio: string;
   email: string;
+  /** The profile picture Admin set for them, or null. */
+  photo: string | null;
 }
 
 export interface AffiliatePitch {
@@ -893,6 +1038,8 @@ export interface AffiliatePitch {
   link: { url: string; active: boolean } | null;
   /** Present once the campaign is live and the partnership is on. */
   running: { day: number; days: number; raised: number; clicks: number; sales: number; orders: number; rank: null } | null;
+  /** The posts they handed in for it, newest first. */
+  posts: MatchPost[];
 }
 
 /** The §8 prospect a signed-in affiliate is. Null for an account that is not one. */
@@ -949,6 +1096,7 @@ export async function readAffiliateMatches(
     audience: facts?.audience ?? '',
     bio: facts?.bio ?? '',
     email: facts?.email ?? '',
+    photo: facts?.photo ?? null,
   };
 
   const rows = await matchRows(db, eq(campaignAffiliateAssociations.prospectId, prospectId));
@@ -1014,6 +1162,7 @@ export async function readAffiliateMatches(
   const linkOf = new Map(linkRows.map((row) => [row.associationId, row]));
   const clicksOf = new Map(clickRows.map((row) => [row.associationId, Number(row.clicks)]));
   const ordersOf = new Map(orderRows.map((row) => [row.associationId, row]));
+  const posts = await postsOf(db, associationIds);
 
   const pitches: AffiliatePitch[] = [];
   for (const row of rows) {
@@ -1068,6 +1217,7 @@ export async function readAffiliateMatches(
               rank: null,
             }
           : null,
+      posts: posts.get(row.associationId) ?? [],
     });
   }
   return { profile, pitches };
@@ -1115,6 +1265,80 @@ export async function endAffiliateMatch(
     .set({ endedAt: now, updatedAt: now })
     .where(eq(affiliateMatchDecisions.associationId, match.associationId));
   return { ok: true };
+}
+
+/* ── The affiliate hands in a post ────────────────────────────────────────── */
+
+const POST_CHANNELS = new Set(['tiktok', 'instagram', 'youtube', 'other']);
+const isWebAddress = (value: string): boolean => {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:';
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * A post the affiliate made for one of their partnerships, handed in so Proovd
+ * sees it and can check it (§17). It goes in the record the launched Creator's
+ * posts already use, so Admin checks it the same way. Unlike that route it does
+ * not wait for the link to count clicks: a matched affiliate's link waits on the
+ * launch rules, and their posts should be seen as they go up. Handing in the
+ * same link again changes nothing.
+ */
+export async function submitMatchPost(
+  db: Database,
+  input: { userId: string; associationId: string; url: unknown; channel: unknown },
+): Promise<{ ok: true; post: MatchPost; campaignId: string; alreadyHandedIn: boolean } | MatchRefusal> {
+  const match = await ownMatch(db, input.userId, input.associationId);
+  if (!match) return NOT_YOURS();
+  if (stateOf(match) !== 'matched') {
+    return refuse('not_matched', 'Posts are handed in once you and the founder have both accepted.', 'Nothing was handed in.');
+  }
+  const url = text(input.url);
+  if (!url || url.length > 2000 || !isWebAddress(url)) {
+    return refuse('invalid_value', 'Paste the whole link to your post, starting with https://', 'Nothing was handed in.');
+  }
+  const channel = typeof input.channel === 'string' && POST_CHANNELS.has(input.channel) ? input.channel : null;
+  const actor = `user:${input.userId}`;
+
+  const [inserted] = await db
+    .insert(creatorPostSubmissions)
+    .values({
+      associationId: match.associationId,
+      campaignId: match.campaignId,
+      postUrl: url,
+      channel,
+      submittedAt: new Date(),
+      submittedBy: actor,
+    })
+    .onConflictDoNothing({ target: [creatorPostSubmissions.associationId, creatorPostSubmissions.postUrl] })
+    .returning();
+  if (inserted) {
+    await db.insert(auditEvents).values({
+      actor,
+      targetType: 'campaign_affiliate_association',
+      targetId: match.associationId,
+      action: 'creator_post.submitted',
+      internalReason: 'Post handed in by a matched affiliate, for Proovd to see and check (§17).',
+      priorValue: null,
+      newValue: { submissionId: inserted.id, postUrl: url },
+    });
+  }
+  const [row] = inserted
+    ? [inserted]
+    : await db
+        .select()
+        .from(creatorPostSubmissions)
+        .where(and(eq(creatorPostSubmissions.associationId, match.associationId), eq(creatorPostSubmissions.postUrl, url)))
+        .limit(1);
+  return {
+    ok: true,
+    campaignId: match.campaignId,
+    alreadyHandedIn: !inserted,
+    post: { id: row!.id, url: row!.postUrl, channel: row!.channel, submittedAt: row!.submittedAt.toISOString(), status: row!.status },
+  };
 }
 
 /** A campaign visual or logo an affiliate may load: one of their own matches' campaigns, stored and not removed. */

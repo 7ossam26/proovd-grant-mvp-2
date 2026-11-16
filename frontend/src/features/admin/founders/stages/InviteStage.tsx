@@ -1,16 +1,24 @@
 /**
  * Stage 1 — Invite. Spec §7, §9, §25.6, §28.1.
  *
- * Eleven fields, in two bands, exactly as the reference draws them: the five
- * that ARE the Founder-facing invitation, and the six saved for onboarding that
- * the Founder never sees on it. Then the four-tile state grid, then the action
- * bar. There is no Save control on this screen and none is added — the
+ * Nine fields, in two bands: the five that ARE the Founder-facing invitation,
+ * and the four saved for onboarding that the Founder never sees on it. Then
+ * the affiliates set for this Founder, then the four-tile state grid, then the
+ * action bar. There is no Save control on this screen and none is added — the
  * reference has two buttons and the fields write themselves on blur.
  *
- * ── The send gate is the reference's eleven visible fields ──────────────────
- * Readiness follows the values on this page: all eleven must be present, email
- * must be valid, and both counts must be non-negative integers. Send flushes
- * the complete visible snapshot before delivery, so clicking directly from a
+ * ── The affiliates are set here, not counted here (2026-11-16) ──────────────
+ * The reference also asked for a number of affiliate matches and a creator
+ * type for each. Those were typed guesses. Affiliates are assigned to the
+ * Founder before the invite goes out (the block below, or the Affiliates tab),
+ * and "It's a match" counts the ones actually set and names their types.
+ *
+ * ── The send gate: the nine visible fields, and an affiliate ────────────────
+ * Readiness follows the values on this page: all nine must be present, email
+ * must be valid, and the view count must be a non-negative integer. At least
+ * one affiliate must be assigned too (2026-11-16): the server refuses the send
+ * and the link without one, and the buttons wait for it here. Send flushes the
+ * complete visible snapshot before delivery, so clicking directly from a
  * focused field cannot race that field's blur autosave.
  *
  * The delivery email still has three legacy compose slots that the reference
@@ -25,7 +33,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { PREFILL_AFFILIATE_TYPES } from '@proovd/shared';
+import { CampaignMatchesSection } from '../../affiliates/CampaignMatches.js';
 import {
   AdminRequestError,
   composeInvitation,
@@ -60,8 +68,6 @@ export interface InviteFieldSnapshot {
   views: string;
   email: string;
   username: string;
-  matches: string;
-  affiliateTypes: string[];
   voice1: string;
   voice2: string;
 }
@@ -73,7 +79,6 @@ export function inviteFieldsReady(fields: InviteFieldSnapshot): boolean {
     return raw.trim() !== '' && Number.isInteger(value) && value >= 0;
   };
 
-  const matchCount = Number(fields.matches.trim());
   const textFields = [
     fields.name,
     fields.business,
@@ -82,7 +87,6 @@ export function inviteFieldsReady(fields: InviteFieldSnapshot): boolean {
     fields.views,
     fields.email,
     fields.username,
-    fields.matches,
     fields.voice1,
     fields.voice2,
   ];
@@ -90,22 +94,13 @@ export function inviteFieldsReady(fields: InviteFieldSnapshot): boolean {
   return (
     textFields.every((value) => value.trim().length > 0) &&
     /^\S+@\S+\.\S+$/.test(fields.email.trim()) &&
-    wholeCount(fields.views) &&
-    wholeCount(fields.matches) &&
-    fields.affiliateTypes.length === matchCount &&
-    fields.affiliateTypes.every((value) => value.trim().length > 0)
+    wholeCount(fields.views)
   );
 }
 
-function creatorTypesForCount(
-  count: number,
-  saved: readonly string[] | null | undefined,
-  legacy: string | null | undefined,
-): string[] {
-  const next = (saved ?? []).slice(0, count);
-  const fallback = next[0] || legacy || '';
-  while (next.length < count) next.push(fallback);
-  return next;
+/** Whether the invitation may go out: every field valid, and at least one affiliate assigned (null while still being read). */
+export function inviteCanSend(fields: InviteFieldSnapshot, assignedAffiliates: number | null): boolean {
+  return inviteFieldsReady(fields) && (assignedAffiliates ?? 0) > 0;
 }
 
 export function InviteStage({ detail, panel, onSaved }: StageProps) {
@@ -133,24 +128,12 @@ export function InviteStage({ detail, panel, onSaved }: StageProps) {
   /* Saved for onboarding */
   const [email, setEmail] = useState(invitationValue('recipientEmail', header.email));
   const [username, setUsername] = useState(p.prefills?.username ?? '');
-  const [matches, setMatches] = useState(
-    p.prefills?.affiliateMatches === null || p.prefills?.affiliateMatches === undefined
-      ? ''
-      : String(p.prefills.affiliateMatches),
-  );
-  const [affiliateTypes, setAffiliateTypes] = useState(() =>
-    creatorTypesForCount(
-      p.prefills?.affiliateMatches ?? 0,
-      p.prefills?.affiliateTypes,
-      p.prefills?.affiliateType,
-    ),
-  );
   const [voice1, setVoice1] = useState(p.prefills?.brandVoice1 ?? '');
   const [voice2, setVoice2] = useState(p.prefills?.brandVoice2 ?? '');
 
   /**
-   * The panel supplement arrives after the workspace payload, so five of these
-   * eleven fields are empty on the first render and hold a real value on the
+   * The panel supplement arrives after the workspace payload, so some of these
+   * nine fields are empty on the first render and hold a real value on the
    * next. `useState` only reads its initial value once — without this the
  * screen would render the Admin's own prefills as blank and then let somebody
    * blur an empty field over a saved one. The snapshot is the SERVER's values,
@@ -164,9 +147,6 @@ export function InviteStage({ detail, panel, onSaved }: StageProps) {
     p.prefills?.viewsCount ?? null,
     invitationValue('recipientEmail', header.email),
     p.prefills?.username ?? '',
-    p.prefills?.affiliateMatches ?? null,
-    p.prefills?.affiliateType ?? '',
-    p.prefills?.affiliateTypes ?? null,
     p.prefills?.brandVoice1 ?? '',
     p.prefills?.brandVoice2 ?? '',
   ]);
@@ -180,9 +160,6 @@ export function InviteStage({ detail, panel, onSaved }: StageProps) {
       nextViews,
       nextEmail,
       nextUsername,
-      nextMatches,
-      nextType,
-      nextTypes,
       nextVoice1,
       nextVoice2,
     ] = JSON.parse(serverValues) as unknown[];
@@ -193,18 +170,12 @@ export function InviteStage({ detail, panel, onSaved }: StageProps) {
     setViews(nextViews === null ? '' : String(nextViews));
     setEmail(String(nextEmail ?? ''));
     setUsername(String(nextUsername ?? ''));
-    setMatches(nextMatches === null ? '' : String(nextMatches));
-    setAffiliateTypes(
-      creatorTypesForCount(
-        nextMatches === null ? 0 : Number(nextMatches),
-        Array.isArray(nextTypes) ? nextTypes.map(String) : null,
-        String(nextType ?? ''),
-      ),
-    );
     setVoice1(String(nextVoice1 ?? ''));
     setVoice2(String(nextVoice2 ?? ''));
   }, [serverValues]);
 
+  /** The affiliates set for this Founder, not counting an ended partnership; null until read. */
+  const [assigned, setAssigned] = useState<number | null>(null);
   const [busy, setBusy] = useState<Busy>('idle');
   const [error, setError] = useState<AdminRequestError | null>(null);
   const [preview, setPreview] = useState<InvitationPreview | null>(null);
@@ -276,7 +247,7 @@ export function InviteStage({ detail, panel, onSaved }: StageProps) {
     return Number.isInteger(value) && value >= 0 ? value : null;
   };
 
-  const readyToSend = inviteFieldsReady({
+  const fieldSnapshot: InviteFieldSnapshot = {
     name,
     business,
     problem,
@@ -284,11 +255,11 @@ export function InviteStage({ detail, panel, onSaved }: StageProps) {
     views,
     email,
     username,
-    matches,
-    affiliateTypes,
     voice1,
     voice2,
-  });
+  };
+  const fieldsReady = inviteFieldsReady(fieldSnapshot);
+  const readyToSend = inviteCanSend(fieldSnapshot, assigned);
 
   const sends = overview.invitation.sends ?? [];
   const sendCount = overview.invitation.facts?.sendCount ?? sends.length;
@@ -309,9 +280,6 @@ export function InviteStage({ detail, panel, onSaved }: StageProps) {
       saveFounderPrefills(draftId, {
         viewsCount: countOrNull(views),
         username: username.trim() || null,
-        affiliateMatches: countOrNull(matches),
-        affiliateType: affiliateTypes[0] || null,
-        affiliateTypes,
         brandVoice1: voice1.trim() || null,
         brandVoice2: voice2.trim() || null,
       }),
@@ -369,9 +337,11 @@ export function InviteStage({ detail, panel, onSaved }: StageProps) {
     if (busy === 'sending') return 'Sending…';
     if (busy === 'saving') return 'Saving…';
     if (busy === 'saved') return `Saved ${absoluteTime(new Date().toISOString())}`;
+    if (!fieldsReady) return 'Complete valid email and views values';
+    if (assigned === null) return 'Reading the affiliates set for this Founder';
     return readyToSend
-      ? 'Every required field is valid'
-      : 'Complete valid email, views and affiliate-count values';
+      ? 'Every required field is valid, and an affiliate is assigned'
+      : 'Assign at least one affiliate before sending';
   })();
 
   const version =
@@ -482,7 +452,7 @@ export function InviteStage({ detail, panel, onSaved }: StageProps) {
                 <h2>Saved for onboarding</h2>
                 <p>Required before sending. The Founder does not see these on the invitation.</p>
               </div>
-              <span>{5 + affiliateTypes.length} fields</span>
+              <span>4 fields</span>
             </div>
             <div className="prefill-grid">
               <label>
@@ -509,53 +479,6 @@ export function InviteStage({ detail, panel, onSaved }: StageProps) {
                 />
               </label>
               <label>
-                <span>Number of affiliate matches</span>
-                <input
-                  type="number"
-                  min={0}
-                  step={1}
-                  value={matches}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setMatches(next);
-                    const count = countOrNull(next);
-                    setAffiliateTypes(
-                      creatorTypesForCount(count ?? 0, affiliateTypes, affiliateTypes[0]),
-                    );
-                  }}
-                  onBlur={() => savePrefill({ affiliateMatches: countOrNull(matches) })}
-                />
-              </label>
-              {affiliateTypes.map((affiliateType, index) => (
-                <label key={index}>
-                  <span>Creator type {index + 1}</span>
-                  <select
-                    value={affiliateType}
-                    onChange={(e) => {
-                      const selected = e.target.value;
-                      const next = affiliateTypes.map((value, itemIndex) =>
-                        itemIndex === index || (index === 0 && value === '') ? selected : value,
-                      );
-                      setAffiliateTypes(next);
-                      if (next.every(Boolean)) {
-                        savePrefill({
-                          affiliateMatches: countOrNull(matches),
-                          affiliateType: next[0] || null,
-                          affiliateTypes: next,
-                        });
-                      }
-                    }}
-                  >
-                    <option value="">Select one</option>
-                    {PREFILL_AFFILIATE_TYPES.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-              <label>
                 <span>Brand voice descriptor 1</span>
                 <input
                   value={voice1}
@@ -574,6 +497,17 @@ export function InviteStage({ detail, panel, onSaved }: StageProps) {
             </div>
           </section>
         </fieldset>
+
+        {/* The affiliates this Founder will meet, set before the invite goes out:
+            "It's a match" counts them and names their types. */}
+        <div className="record-groups">
+          <CampaignMatchesSection
+            campaignId={detail.campaigns.current?.campaignId ?? null}
+            founderName={header.preferredName.trim().split(/\s+/)[0] || 'the Founder'}
+            onChanged={onSaved}
+            onLoaded={(view) => setAssigned(view.matches.filter((match) => match.state !== 'ended').length)}
+          />
+        </div>
 
         <section className="compact-state-grid">
           <div>
