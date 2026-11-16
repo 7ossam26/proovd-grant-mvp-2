@@ -29,6 +29,7 @@ import {
   campaignBenefitCards,
 } from '../db/schema/build.js';
 import { computeCampaignDescriptor } from '../payments/descriptors.js';
+import { CAMPAIGN_RUN_DAYS } from './logic.js';
 
 type Executor = Pick<Database, 'select'>;
 
@@ -136,11 +137,20 @@ export async function buildCampaignPreview(
     .limit(1);
 
   const [descriptorRow] = await db
-    .select({ id: campaigns.id })
+    .select({ id: campaigns.id, liveAt: campaigns.campaignLiveAt, closeAt: campaigns.campaignCloseAt })
     .from(campaigns)
     .where(eq(campaigns.id, campaign.campaignId))
     .limit(1);
   if (!descriptorRow) return null;
+
+  // The dates follow the launch (2026-11-16). A campaign opens at its scheduled
+  // launch — before one is scheduled, at the open written for the page — and
+  // closes CAMPAIGN_RUN_DAYS later. Once live, `campaign_close_at` is the close,
+  // an Admin extension included. The build's close is not read: the launch
+  // sets the close, so a close written into the build decides nothing.
+  const opensAt = descriptorRow.liveAt ?? build?.opensAt ?? null;
+  const closeAt =
+    descriptorRow.closeAt ?? (opensAt ? new Date(opensAt.getTime() + CAMPAIGN_RUN_DAYS * 86_400_000) : null);
 
   const rewardRows = await db
     .select()
@@ -200,8 +210,8 @@ export async function buildCampaignPreview(
       country: build?.founderCountry ?? '',
       profile: build?.founderProfileUrl ?? '',
     },
-    opensAt: build?.opensAt?.toISOString() ?? null,
-    closesAt: build?.closesAt?.toISOString() ?? null,
+    opensAt: opensAt?.toISOString() ?? null,
+    closesAt: closeAt?.toISOString() ?? null,
     rewards: rewardRows.map((r) => ({
       id: r.id,
       sku: r.sku,

@@ -1,0 +1,190 @@
+/**
+ * The Admin client for affiliates and matches (2026-11-16).
+ *
+ * One typed call per Admin route in `backend/src/routes/matches.ts`. The fetch
+ * helper is the panel's own, so a refusal arrives in the server's words.
+ *
+ * A match is an affiliate set for one Founder's campaign at a percentage. The
+ * Founder and the affiliate each accept or pass in their own flow; Admin sets,
+ * changes and removes matches and never answers for either side.
+ */
+
+import { AFFILIATE_SUBTYPE_DEFINITIONS, CREATOR_CHANNEL_TILES } from '@proovd/shared';
+import { call } from '../api.js';
+
+const enc = encodeURIComponent;
+
+export type MatchDecision = 'accept' | 'pass';
+export type MatchState = 'waiting' | 'matched' | 'passed' | 'ended';
+
+/** One affiliate set for a Founder's campaign. */
+export interface AdminMatch {
+  associationId: string;
+  prospectId: string;
+  name: string | null;
+  handle: string | null;
+  platform: string | null;
+  audience: string | null;
+  niche: string | null;
+  /** Their share of each sale through their link: `35`, `12.5`. */
+  percent: number;
+  founderDecision: MatchDecision | null;
+  affiliateDecision: MatchDecision | null;
+  state: MatchState;
+  hasAccount: boolean;
+  addedAt: string;
+}
+
+/** An affiliate on Proovd's list who is not set for this Founder yet. */
+export interface PoolAffiliate {
+  prospectId: string;
+  name: string | null;
+  handle: string | null;
+  platform: string | null;
+  audience: string | null;
+  hasAccount: boolean;
+}
+
+export interface CampaignMatches {
+  matches: AdminMatch[];
+  pool: PoolAffiliate[];
+}
+
+export const fetchCampaignMatches = (campaignId: string): Promise<CampaignMatches> =>
+  call(`/api/admin/campaigns/${enc(campaignId)}/matches`);
+
+/** Sets an affiliate for this Founder, or changes the percentage of one already set. */
+export const setCampaignMatch = (
+  campaignId: string,
+  prospectId: string,
+  percent: number,
+): Promise<CampaignMatches> =>
+  call(`/api/admin/campaigns/${enc(campaignId)}/matches`, {
+    method: 'POST',
+    body: JSON.stringify({ prospectId, percent }),
+  });
+
+export const removeCampaignMatch = (
+  campaignId: string,
+  associationId: string,
+): Promise<CampaignMatches> =>
+  call(`/api/admin/campaigns/${enc(campaignId)}/matches/${enc(associationId)}`, {
+    method: 'DELETE',
+  });
+
+/* ── The Affiliates tab ───────────────────────────────────────────────────── */
+
+/** One row of the Affiliates list. */
+export interface AffiliateListRow {
+  prospectId: string;
+  name: string | null;
+  handle: string | null;
+  email: string | null;
+  platform: string | null;
+  audience: string | null;
+  niche: string | null;
+  hasAccount: boolean;
+  /** How many Founders they are set for now. */
+  founders: number;
+  /** How many of those both sides have accepted. */
+  partnerships: number;
+  addedAt: string;
+}
+
+export const listAffiliates = (): Promise<{ affiliates: AffiliateListRow[] }> =>
+  call('/api/admin/affiliate-directory');
+
+export interface AffiliateCampaign {
+  associationId: string;
+  campaignId: string;
+  campaignName: string;
+  founderName: string | null;
+  founderProspectId: string | null;
+  percent: number;
+  founderDecision: MatchDecision | null;
+  affiliateDecision: MatchDecision | null;
+  state: MatchState;
+  addedAt: string;
+}
+
+/** One affiliate: who they are, every Founder they are set for, and who they could be. */
+export interface AffiliateRecord {
+  prospectId: string;
+  name: string | null;
+  handle: string | null;
+  email: string | null;
+  platform: string | null;
+  audience: string | null;
+  niche: string | null;
+  bio: string | null;
+  hasAccount: boolean;
+  campaigns: AffiliateCampaign[];
+  open: { campaignId: string; campaignName: string; founderName: string | null }[];
+}
+
+export const fetchAffiliate = (prospectId: string): Promise<AffiliateRecord> =>
+  call(`/api/admin/creators/${enc(prospectId)}/matches`);
+
+export interface NewAffiliate {
+  legalName: string;
+  publicHandle: string;
+  email: string;
+  platform?: string;
+  channelReference?: string;
+  audienceSize?: string;
+  audienceNiche?: string;
+  bio?: string;
+}
+
+export const createAffiliate = (input: NewAffiliate): Promise<{ prospectId: string }> =>
+  call('/api/admin/creators', { method: 'POST', body: JSON.stringify(input) });
+
+export interface InvitationLink {
+  url: string;
+  expiresAt: string | null;
+  associationId: string;
+}
+
+/** A fresh invitation link to pass on by hand. It replaces any earlier link. */
+export const issueInvitationLink = (prospectId: string): Promise<InvitationLink> =>
+  call(`/api/admin/creators/${enc(prospectId)}/invitation-link`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });
+
+/* ── Words ────────────────────────────────────────────────────────────────── */
+
+/**
+ * The channel an affiliate works on, in words. The stored value is either the
+ * tile they confirmed (`youtube`) or the type Proovd recorded for them
+ * (`social_creator`), so both registers are read.
+ */
+export function channelLabel(platform: string | null): string | null {
+  if (!platform) return null;
+  return (
+    CREATOR_CHANNEL_TILES.find((tile) => tile.id === platform)?.label ??
+    AFFILIATE_SUBTYPE_DEFINITIONS.find((subtype) => subtype.id === platform)?.label ??
+    platform
+  );
+}
+
+export const decisionLabel = (decision: MatchDecision | null): string =>
+  decision === 'accept' ? 'Accepted' : decision === 'pass' ? 'Passed' : 'Not answered yet';
+
+export const MATCH_STATE_LABELS: Record<MatchState, string> = {
+  waiting: 'Waiting for answers',
+  matched: 'Partnership on',
+  passed: 'Passed',
+  ended: 'Ended by the affiliate',
+};
+
+/** `35` → `35%`, `12.5` → `12.5%`. */
+export const percentLabel = (percent: number): string => `${Number(percent.toFixed(1))}%`;
+
+/** A typed percentage, or null where it is not between 0.1 and 50. */
+export function percentFrom(raw: string): number | null {
+  const value = Number(raw.replace('%', '').trim());
+  if (!raw.trim() || !Number.isFinite(value)) return null;
+  const rounded = Math.round(value * 10) / 10;
+  return rounded >= 0.1 && rounded <= 50 ? rounded : null;
+}

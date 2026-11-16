@@ -3,11 +3,11 @@ import { PLACES, glintData, shimmer, shine } from '../founder/FounderHomeLeaderb
 import { dollars } from '../founder/founder-payouts-data.js';
 import { revealCards } from './card-reveal.js';
 import { campaignPosts } from './campaign-manage-data.js';
-import { affiliateLink } from './creator-home-data.js';
+import { affiliateLink, linkCounting } from './creator-home-data.js';
 import { PlatformIcon, inviteGsap } from './InviteChrome.js';
 import type { Invite } from './invite.js';
 import { FounderFace } from './PitchStep.js';
-import { POST_PLATFORMS, earnedFrom, platformOfLink, submitPost, type Pitch, type PostPlatform } from './pitches.js';
+import { POST_PLATFORMS, earnedFrom, platformOfLink, statusWord, submitPost, type Pitch, type PostPlatform } from './pitches.js';
 import './campaign-card.css';
 
 /*
@@ -51,7 +51,10 @@ export function CampaignCard({ invite, pitch, onManage }: { invite: Invite; pitc
   const place = rank === null ? null : Math.min(rank, 3) - 1;
   const podium = place === null ? null : PLACES[place] ?? null;
   const lettering = place === null ? undefined : MEDAL_INK[place];
+  // An account's link is Proovd's, made once both sides accepted; there is none before that.
   const link = affiliateLink(invite, pitch);
+  const counting = linkCounting(invite, pitch);
+  const founder = pitch.founder ?? 'the founder';
   const [posts, setPosts] = useState(() => campaignPosts(invite, pitch).length);
   const [copied, setCopied] = useState(false);
   const [phase, setPhase] = useState<Phase>('idle');
@@ -80,6 +83,7 @@ export function CampaignCard({ invite, pitch, onManage }: { invite: Invite; pitc
   }, [phase]);
 
   const copy = async () => {
+    if (!link) return;
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
@@ -170,7 +174,7 @@ export function CampaignCard({ invite, pitch, onManage }: { invite: Invite; pitc
           <div className="ci-ccard__title">
             <h2 className="ci-ccard__name">{pitch.product}</h2>
             <p className="ci-ccard__live">
-              {run ? 'Live' : 'Starting soon'}
+              {statusWord(invite, pitch)}
               {posts > 0 && <span className="ci-ccard__posts"> · {posts} {posts === 1 ? 'post' : 'posts'}</span>}
             </p>
           </div>
@@ -202,13 +206,16 @@ export function CampaignCard({ invite, pitch, onManage }: { invite: Invite; pitc
       </dl>
     </div>
 
-    <div className="ci-ccard__link">
-      <span className="ci-ccard__link-label">Your affiliate link</span>
-      <span className="ci-ccard__link-url" ref={url}>{link.replace(/^https?:\/\//, '')}</span>
-      <button type="button" className={`ci-ccard__copy${copied ? ' is-copied' : ''}`} onClick={() => void copy()} aria-label={copied ? `Copied your ${pitch.product} link` : `Copy your ${pitch.product} link`}>
-        {copied ? <CheckIcon /> : <CopyIcon />}<span aria-hidden="true">{copied ? 'Copied' : 'Copy'}</span>
-      </button>
-    </div>
+    {link
+      ? <div className="ci-ccard__link">
+          <span className="ci-ccard__link-label">Your affiliate link</span>
+          <span className="ci-ccard__link-url" ref={url}>{link.replace(/^https?:\/\//, '')}</span>
+          <button type="button" className={`ci-ccard__copy${copied ? ' is-copied' : ''}`} onClick={() => void copy()} aria-label={copied ? `Copied your ${pitch.product} link` : `Copy your ${pitch.product} link`}>
+            {copied ? <CheckIcon /> : <CopyIcon />}<span aria-hidden="true">{copied ? 'Copied' : 'Copy'}</span>
+          </button>
+        </div>
+      : <p className="ci-ccard__pending">Your affiliate link arrives once {founder} accepts too.</p>}
+    {link && !counting && <p className="ci-ccard__pending ci-ccard__pending--note">Not counting clicks yet: Proovd switches it on when {pitch.product} goes live.</p>}
 
     {phase === 'composing'
       ? <PostForm
@@ -227,7 +234,8 @@ export function CampaignCard({ invite, pitch, onManage }: { invite: Invite; pitc
         ? <p className="ci-ccard__thanks" role="status"><CheckIcon />Your {PLATFORM_WORD[handedIn] ? `${PLATFORM_WORD[handedIn]} ` : ''}post is in. We’ll track how it does.</p>
         : <div className="ci-ccard__actions" ref={actions}>
             <button type="button" className="ci-ccard__manage" ref={manageButton} onClick={onManage}>Manage campaign<span className="sr-only">, {pitch.product}</span></button>
-            <button type="button" className="ci-ccard__post" ref={postButton} onClick={openPostForm}><PlusIcon /><span>Submit a post</span><span className="sr-only"> for {pitch.product}</span></button>
+            {/* An account hands posts in once its link is counting, which isn't switched on here yet. */}
+            {!invite.account && <button type="button" className="ci-ccard__post" ref={postButton} onClick={openPostForm}><PlusIcon /><span>Submit a post</span><span className="sr-only"> for {pitch.product}</span></button>}
           </div>}
   </article>;
 }

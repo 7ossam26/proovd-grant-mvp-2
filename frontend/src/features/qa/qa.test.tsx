@@ -32,7 +32,6 @@ import {
   type FlowAudience,
 } from '@proovd/shared';
 import { appRoutes } from '../../routes.js';
-import { TRUST_STRIP_PARAGRAPHS } from '../public/trust-strip.js';
 import { installQaServer, setQaSessionRoleForPath, unmatchedRequests } from './server.js';
 import { invalidateSession } from '../../lib/session.js';
 import { QA, QA_ROUTES } from './fixtures.js';
@@ -60,6 +59,15 @@ async function renderFlowRoute(path: string): Promise<RenderResult> {
   // prevent, reintroduced one layer up.
   invalidateSession();
   setQaSessionRoleForPath(path);
+  // The Admin panel draws only once its reference stylesheet has loaded, and
+  // jsdom never loads one. Mark it present, as the panel's own tests do, so the
+  // sweep measures the panel rather than the blank it shows while waiting.
+  if (!document.querySelector('link[href="/admin-founders.css"]')) {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = '/admin-founders.css';
+    document.head.appendChild(link);
+  }
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
   const result = render(<RouterProvider router={router} />);
   // Every surface here loads asynchronously, and each one names its own loading
@@ -121,27 +129,6 @@ function ctaLabels(container: HTMLElement): string[] {
   ]
     .map((element) => (element.textContent ?? '').replace(/\s+/g, ' ').trim())
     .filter((label) => label.length > 0);
-}
-
-/**
- * The rendered text, minus the one block §3.1 does not govern.
- *
- * Appendix A.1 is exact-text mandatory and the Spec writes it with "content
- * creators / affiliates / marketers" — it is a disclosure about what Proovd is,
- * in the words the payments industry uses, and §1.8 makes the Spec win where it
- * and a naming rule disagree. The strip is excluded here rather than the term
- * being dropped from the register, because the register is right everywhere
- * else: `affiliate` reaching a Backer through any other sentence is still the
- * §3.1 failure.
- *
- * The exclusion is checked, not assumed — the test below asserts the excluded
- * node is the pinned Appendix and nothing else, so copy cannot be smuggled into
- * a block the scanner has been told to skip.
- */
-function readableTextExcludingPinnedAppendix(container: HTMLElement): string {
-  const clone = container.cloneNode(true) as HTMLElement;
-  for (const strip of clone.querySelectorAll('.trust-strip')) strip.remove();
-  return visibleText(clone);
 }
 
 /**
@@ -309,33 +296,12 @@ describe('§33.11.4 — every CTA names the actual action', () => {
 describe('§33.11.3 — the naming contract holds on what a person reads', () => {
   it.each(FLOW_ROUTES)('$flow · $path', async ({ path, audience }) => {
     const { container } = await renderFlowRoute(path);
-    const text = readableTextExcludingPinnedAppendix(container);
+    const text = visibleText(container);
     const violations = namingViolations(text, AUDIENCE_FOR_SCANNER[audience]);
     expect(
       violations.map((violation) => `${violation.term} (${violation.specRef}) → ${violation.replacement}`),
       `§3 violations on ${path}`,
     ).toEqual([]);
-  });
-
-  it('excludes exactly one block, and it is Appendix A.1 as shipped', async () => {
-    const { container } = await renderFlowRoute('/');
-    const strips = [...container.querySelectorAll('.trust-strip')];
-    expect(strips).toHaveLength(1);
-
-    // Every paragraph in the excluded block comes from the pinned constant, so
-    // the exclusion cannot come to cover copy somebody added beside it.
-    const paragraphs = [...strips[0]!.querySelectorAll('p')].map((p) =>
-      (p.textContent ?? '').replace(/\s+/g, ' ').trim(),
-    );
-    expect(paragraphs.length).toBeGreaterThan(0);
-    for (const paragraph of paragraphs) {
-      expect(TRUST_STRIP_PARAGRAPHS.map((text) => text.replace(/\s+/g, ' ').trim())).toContain(
-        paragraph,
-      );
-    }
-
-    // And the term the exclusion exists for is genuinely the Appendix's word.
-    expect(TRUST_STRIP_PARAGRAPHS.join(' ')).toContain('content creators / affiliates / marketers');
   });
 });
 

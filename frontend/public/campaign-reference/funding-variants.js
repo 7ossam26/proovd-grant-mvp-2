@@ -2,16 +2,21 @@
 (() => {
   'use strict';
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  // A Founder's campaign arrives with its own wording (`lead`, `rest`, `daysText`):
+  // a real count or "Be the first", and no deadline until there is a close date.
   const data = input => {
     const count=Number(input.count),goal=Number(input.goal),days=Number(input.days);
-    return {count,goal,days,percent:Math.max(0,Math.min(100,Number(input.percent))),avatars:Array.isArray(input.avatars)?input.avatars:[]};
+    const own=typeof input.lead==='string';
+    return {count,goal,days,percent:Math.max(0,Math.min(100,Number(input.percent))),avatars:Array.isArray(input.avatars)?input.avatars:[],
+      own,lead:own?input.lead:'',rest:own?String(input.rest??''):'',daysText:own?String(input.daysText??''):'',valueText:own?String(input.valueText??''):''};
   };
-  const count = d => `<p class="fv-count"><strong>${esc(d.count)}</strong><span>of ${esc(d.goal)} preordered</span></p>`;
-  const days = d => `<p class="fv-days"><strong>${esc(d.days)}</strong> days left</p>`;
+  const count = d => d.own?`<p class="fv-count"><strong>${esc(d.lead)}</strong><span>${esc(d.rest)}</span></p>`:`<p class="fv-count"><strong>${esc(d.count)}</strong><span>of ${esc(d.goal)} preordered</span></p>`;
+  const days = d => d.own?(d.daysText?`<p class="fv-days">${esc(d.daysText)}</p>`:''):`<p class="fv-days"><strong>${esc(d.days)}</strong> days left</p>`;
   const percent = d => `<p class="fv-percent">${esc(d.percent)}<span>%</span></p>`;
   const people = d => d.avatars.length?`<span class="fv-people" aria-hidden="true">${d.avatars.slice(0,2).map(src=>`<img src="${esc(src)}" alt="" width="30" height="30">`).join('')}</span>`:'';
-  const bar = (d,extra='') => `<div class="fv-track ${extra}" role="progressbar" aria-label="Campaign preorder progress" aria-valuenow="${esc(d.percent)}" aria-valuemin="0" aria-valuemax="100" aria-valuetext="${esc(d.count)} of ${esc(d.goal)} preorders"><span class="fv-fill" data-funding-fill style="width:${d.percent}%"></span>${extra.includes('fv-segmented')?'<span class="fv-segment-mask" aria-hidden="true"></span>':''}</div>`;
-  const root = (n,d,content) => `<article class="funding-variant fv-${String(n).padStart(2,'0')}" aria-label="${esc(d.count)} of ${esc(d.goal)} preordered; ${esc(d.days)} days left"><div class="fv-content">${content}</div></article>`;
+  const valueText = d => d.own?d.valueText:`${d.count} of ${d.goal} preorders`;
+  const bar = (d,extra='') => `<div class="fv-track ${extra}" role="progressbar" aria-label="Campaign preorder progress" aria-valuenow="${esc(d.percent)}" aria-valuemin="0" aria-valuemax="100" aria-valuetext="${esc(valueText(d))}"><span class="fv-fill" data-funding-fill style="width:${d.percent}%"></span>${extra.includes('fv-segmented')?'<span class="fv-segment-mask" aria-hidden="true"></span>':''}</div>`;
+  const root = (n,d,content) => `<article class="funding-variant fv-${String(n).padStart(2,'0')}" aria-label="${esc(d.own?[d.lead+d.rest,d.daysText].filter(Boolean).join('; '):`${d.count} of ${d.goal} preordered; ${d.days} days left`)}"><div class="fv-content">${content}</div></article>`;
   const definitions = [
     ['Wide baseline','A familiar count-and-deadline row above a wider, thicker progress bar.',d=>`<div class="fv-row">${count(d)}${days(d)}</div>${bar(d)}`],
     ['Count takes the lead','An oversized preorder total leads the reading order; the deadline follows the bar.',d=>`${count(d)}${bar(d)}<div class="fv-row fv-bottom">${people(d)}${days(d)}</div>`],

@@ -30,7 +30,7 @@
  * file decides layout, which stage screen renders, and which sheet is open.
  */
 
-import { useCallback, useEffect, useMemo, useState, type ComponentType } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import {
   FOUNDER_WORKFLOW_LABELS,
   isFounderWorkflowStage,
@@ -240,6 +240,25 @@ export function Workspace({ prospectId, onBack }: Props) {
   useOverlayShortcuts({ onSearch: openSearch, onEscape: closeOverlay });
 
   const corpus = useMemo(() => buildSearchCorpus(directory, detail), [directory, detail]);
+
+  /*
+   * When the record moves on — an approval made on this screen, say — show the
+   * stage it is at now (2026-11-16). A stage picked from the menu used to stay
+   * on screen after "Approve campaign" moved the campaign to Ready to launch,
+   * so nothing seemed to happen. Moving backward, or reloading at the same
+   * stage, leaves the pick alone.
+   */
+  const currentStage = useMemo((): FounderWorkflowStageId | null => {
+    const fromPanel = readPanel(panel)?.workflow?.stage;
+    if (fromPanel && isFounderWorkflowStage(fromPanel)) return fromPanel;
+    return stageForStatus(detail?.campaigns.current?.rawStatus);
+  }, [panel, detail]);
+  const lastStage = useRef<FounderWorkflowStageId | null>(null);
+  useEffect(() => {
+    const before = lastStage.current;
+    lastStage.current = currentStage;
+    if (before && currentStage && workflowStageIndex(currentStage) > workflowStageIndex(before)) setPicked(null);
+  }, [currentStage]);
 
   if (error) {
     return (

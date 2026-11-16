@@ -31,8 +31,8 @@ const looksLikeAddress = (value: string) => /.+@.+\..+/.test(value.trim());
 
 export function EmailStep() {
   const { token = '' } = useParams();
-  const { invite, unavailable } = useInvite(token);
-  return <InviteGate invite={invite} unavailable={unavailable} subject="your email address">
+  const gate = useInvite(token);
+  return <InviteGate {...gate} stage="before-account" subject="your email address">
     {ready => <VerifyScreen invite={ready} />}
   </InviteGate>;
 }

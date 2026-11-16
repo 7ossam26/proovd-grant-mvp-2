@@ -19,12 +19,6 @@ import {
   SERVICE_SLA_BLOCK,
   STRIPE_CONNECTED_ACCOUNT_AGREEMENT,
 } from './site.js';
-import {
-  A1_ARCHITECTURE_SENTENCE,
-  A1_CONDITIONAL_SENTENCE,
-  APPENDIX_A1_TEXT,
-  TRUST_STRIP_TEXT,
-} from './trust-strip.js';
 import { SAMPLE_BANNER } from './campaign/consent.js';
 import { SAMPLE_IDEA_CAMPAIGN, SAMPLE_PRODUCT_CAMPAIGN } from './campaign/campaign.test-fixtures.js';
 
@@ -40,13 +34,14 @@ describe('§18 public route inventory', () => {
     expect(normalize(container.textContent).length).toBeGreaterThan(400);
   });
 
-  it('ships only the twelve real static public pages', () => {
-    expect(PUBLIC_ROUTE_PATHS).toHaveLength(12);
+  it('ships only the eleven real static public pages', () => {
+    expect(PUBLIC_ROUTE_PATHS).toHaveLength(11);
+    expect(PUBLIC_ROUTE_PATHS).not.toContain('/');
     expect(PUBLIC_ROUTE_PATHS.some((path) => path.includes('sample'))).toBe(false);
   });
 
   it('does not advertise or link to example campaigns', () => {
-    for (const path of ['/', '/about']) {
+    for (const path of ['/about']) {
       const { container, unmount } = renderRoute(path);
       expect(anchors(container).some((link) => link.href.includes('sample-pre-'))).toBe(false);
       expect(normalize(container.textContent)).not.toMatch(/sample campaign/i);
@@ -67,43 +62,9 @@ describe('§18 public route inventory', () => {
   });
 });
 
-/* ══════════════════════════════════════════════ §18 homepage + Appendix A.1 */
+/* ═════════════════════════════════════════════════════════ §2.1 Stripe claims */
 
-describe('homepage trust content (§18, Appendix A.1)', () => {
-  it('carries every §18 homepage item', () => {
-    const { container } = renderRoute('/');
-    const text = normalize(container.textContent);
-
-    expect(text).toMatch(/crowdfunding software for vetted founders/i);
-    expect(text).toContain('Idea Campaign');
-    expect(text).toContain('Product Campaign');
-    expect(text).toMatch(/reviewed by a person/i); // manual Founder/campaign/Creator review
-    expect(text).toMatch(/Every Creator/i);
-    expect(text).toMatch(/digital only/i);
-    expect(text).toMatch(/card is saved|save a card|saves a card/i);
-    expect(text).toMatch(/merchant of record/i);
-    expect(text).toContain('Stripe Connect');
-    // Role-based calls to action for both recruited roles.
-    expect(text).toContain('Ask for a Founder invitation');
-    expect(text).toContain('Ask about promoting a campaign');
-  });
-
-  it('renders Appendix A.1 with only the architecture sentence replaced', () => {
-    const { container } = renderRoute('/');
-    const text = normalize(container.textContent);
-
-    // Everything except the one replaced sentence is verbatim.
-    for (const paragraph of APPENDIX_A1_TEXT.split('\n\n')) {
-      if (paragraph.includes(A1_ARCHITECTURE_SENTENCE)) continue;
-      expect(text).toContain(normalize(paragraph));
-    }
-    // The replacement actually took — a typo in the search string would leave
-    // the approval claim in place, which is what this guards.
-    expect(TRUST_STRIP_TEXT).not.toContain(A1_ARCHITECTURE_SENTENCE);
-    expect(TRUST_STRIP_TEXT).toContain(A1_CONDITIONAL_SENTENCE);
-    expect(text).toContain(normalize(A1_CONDITIONAL_SENTENCE));
-  });
-
+describe('Stripe approval is never claimed (§2.1)', () => {
   it('never claims Stripe production approval anywhere on the site (§2.1)', () => {
     for (const path of PUBLIC_ROUTE_PATHS) {
       const { container, unmount } = renderRoute(path);
@@ -114,23 +75,13 @@ describe('homepage trust content (§18, Appendix A.1)', () => {
       unmount();
     }
   });
-
-  it('links the A.1 closing lines to the routes this origin owns', () => {
-    const { container } = renderRoute('/');
-    const found = anchors(container);
-    expect(found).toContainEqual({
-      href: '/how-payments-work',
-      text: 'proovd.co/how-payments-work',
-    });
-    expect(found).toContainEqual({ href: '/safety', text: 'proovd.co/safety' });
-  });
 });
 
 /* ══════════════════════════════════════════════════════ §31.4 / §27.8 footer */
 
 describe('footer (§31.4, §27.8)', () => {
   it('renders the §27.8 contact block as exact text', () => {
-    const { container } = renderRoute('/');
+    const { container } = renderRoute('/about');
     const footer = container.querySelector('footer.site-footer') as HTMLElement;
     const contact = footer.querySelector('.site-footer__contact') as HTMLElement;
     const lines = [
@@ -157,7 +108,7 @@ describe('footer (§31.4, §27.8)', () => {
   });
 
   it('sends the Stripe Connected Account Agreement to Stripe, safely', () => {
-    const { container } = renderRoute('/');
+    const { container } = renderRoute('/about');
     const link = within(
       container.querySelector('footer.site-footer') as HTMLElement,
     ).getByRole('link', { name: /Stripe Connected Account Agreement/i });
@@ -166,7 +117,7 @@ describe('footer (§31.4, §27.8)', () => {
   });
 
   it('names the legal entity and the merchant-of-record split', () => {
-    const { container } = renderRoute('/');
+    const { container } = renderRoute('/about');
     const footer = normalize(
       (container.querySelector('footer.site-footer') as HTMLElement).textContent,
     );
@@ -175,7 +126,7 @@ describe('footer (§31.4, §27.8)', () => {
   });
 
   it('links to every public route from the header or the footer', () => {
-    const { container } = renderRoute('/');
+    const { container } = renderRoute('/about');
     const hrefs = new Set(anchors(container).map((a) => a.href));
     for (const path of PUBLIC_ROUTE_PATHS) {
       expect(hrefs.has(path), `no link to ${path}`).toBe(true);
@@ -220,18 +171,13 @@ describe('§33.11.3 — vocabulary is consistent and nothing internal leaks', ()
     }
   });
 
-  it('uses the customer-facing role name outside the Appendix A.1 block', () => {
-    const { container } = renderRoute('/');
-    expect(normalize(container.textContent)).toContain('Creator');
-
+  it('uses the customer-facing role name', () => {
     // §3.1 makes `Creator` the customer-facing name. The internal one survives
-    // in exactly two Spec-mandated places: Appendix A.1's exact copy ("content
-    // creators / affiliates / marketers") and the §18 `/affiliate-aup` route.
-    // Everywhere else on the homepage it must be absent.
-    const strip = container.querySelector('.trust-strip') as HTMLElement;
-    expect(normalize(strip.textContent)).toContain('affiliates');
-    strip.remove();
-    expect(normalize(container.textContent)).not.toMatch(/\baffiliates?\b/i);
+    // only in the §18 `/affiliate-aup` route's address, never in reading text.
+    const { container } = renderRoute('/about');
+    const text = normalize(container.textContent);
+    expect(text).toContain('Creator');
+    expect(text).not.toMatch(/\baffiliates?\b/i);
   });
 });
 

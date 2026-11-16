@@ -39,7 +39,7 @@
  * browser worked out is a second answer waiting to disagree with the ledger.
  */
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import {
   MEETING_PROVIDER_LABELS,
   formatCents,
@@ -113,6 +113,138 @@ export interface RecordRowProps {
   status?: string | null;
   tone?: RecordTone;
   actions?: RowAction[];
+  /**
+   * Edit the value where it stands (2026-11-16). The row adds its own `Edit`,
+   * which opens the same field — so the caller passes no `Edit` of its own.
+   */
+  editor?: InlineEditor;
+}
+
+/* ── Editing in place (2026-11-16) ────────────────────────────────────────── */
+
+/**
+ * A value Admin edits where it stands: click it, or Edit, type, and Enter — or
+ * click away — saves; Escape puts it back. No dialog and no reason box: before
+ * launch Admin writes the page directly, and History records it as a direct
+ * edit. A refusal is said in place, and what was typed is kept.
+ */
+export interface InlineEditor {
+  /** What the field opens with. */
+  initial: string;
+  /** Prose gets a writing surface: Enter adds a line, Ctrl/⌘+Enter saves. */
+  multiline?: boolean;
+  /** A date and time, picked in the Admin's own time zone and saved as ISO 8601. */
+  kind?: 'text' | 'instant';
+  /** Resolves to null once saved, or to what went wrong. */
+  onSave: (value: string) => Promise<string | null>;
+}
+
+/** `2026-12-01T09:30` in this browser's time zone, for a `datetime-local` input. */
+function localDateTime(iso: string): string {
+  const at = new Date(iso);
+  if (!iso || Number.isNaN(at.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}`;
+}
+
+function InlineValue({
+  label,
+  display,
+  written,
+  editor,
+  editing,
+  onEditing,
+}: {
+  label: string;
+  display: string;
+  written: boolean;
+  editor: InlineEditor;
+  editing: boolean;
+  onEditing: (editing: boolean) => void;
+}) {
+  const instant = editor.kind === 'instant';
+  const opening = instant ? localDateTime(editor.initial) : editor.initial;
+  const [draft, setDraft] = useState(opening);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const cancelled = useRef(false);
+  const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!editing) return;
+    // Each opening starts from what is saved now.
+    cancelled.current = false;
+    setDraft(opening);
+    setProblem(null);
+    field.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing]);
+
+  async function commit() {
+    if (saving || cancelled.current) return;
+    if (draft === opening) {
+      onEditing(false);
+      return;
+    }
+    setSaving(true);
+    const result = await editor.onSave(instant ? (draft ? new Date(draft).toISOString() : '') : draft);
+    setSaving(false);
+    if (result) {
+      setProblem(result);
+      return;
+    }
+    onEditing(false);
+  }
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        className={`inline-value${written ? '' : ' inline-value--empty'}`}
+        aria-label={`Edit ${label}: ${display}`}
+        onClick={() => onEditing(true)}
+      >
+        {display}
+      </button>
+    );
+  }
+
+  const shared = {
+    ref: field,
+    className: 'inline-input',
+    'aria-label': label,
+    value: draft,
+    readOnly: saving,
+    onChange: (e: { target: { value: string } }) => setDraft(e.target.value),
+    onBlur: () => void commit(),
+    onKeyDown: (e: ReactKeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        cancelled.current = true;
+        onEditing(false);
+      } else if (e.key === 'Enter' && (!editor.multiline || e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        void commit();
+      }
+    },
+  };
+  return (
+    <span className="inline-edit">
+      {editor.multiline ? (
+        <textarea rows={Math.min(10, Math.max(3, draft.split('\n').length + 1))} {...shared} />
+      ) : (
+        <input type={instant ? 'datetime-local' : 'text'} {...shared} />
+      )}
+      <small className={problem ? 'inline-edit__problem' : 'inline-edit__hint'} role={problem ? 'alert' : undefined}>
+        {saving
+          ? 'Saving…'
+          : problem ??
+            (editor.multiline
+              ? 'Ctrl+Enter or click away to save · Esc to cancel'
+              : 'Enter or click away to save · Esc to cancel')}
+      </small>
+    </span>
+  );
 }
 
 function RecordRow({
@@ -123,8 +255,11 @@ function RecordRow({
   source,
   status,
   tone = 'plain',
-  actions = [],
+  actions: given = [],
+  editor,
 }: RecordRowProps) {
+  const [editing, setEditing] = useState(false);
+  const actions = editor ? [action('Edit', () => setEditing(true)), ...given] : given;
   const ordered = [...actions].sort((a, b) => actionRank(a.label) - actionRank(b.label));
   const reasons = Array.from(
     new Set(ordered.filter((a) => a.unavailable).map((a) => `${a.label} — ${a.unavailable}`)),
@@ -134,7 +269,18 @@ function RecordRow({
     <div className={`record-row ${tone}`}>
       <strong>{label}</strong>
       <div>
-        <span>{value ?? absence ?? 'Not recorded'}</span>
+        {editor ? (
+          <InlineValue
+            label={label}
+            display={value ?? absence ?? 'Not recorded'}
+            written={value !== null}
+            editor={editor}
+            editing={editing}
+            onEditing={setEditing}
+          />
+        ) : (
+          <span>{value ?? absence ?? 'Not recorded'}</span>
+        )}
         {note ? <small>{note}</small> : null}
       </div>
       <span className="row-source">{source ?? 'System'}</span>
@@ -164,9 +310,11 @@ function RecordRow({
 export interface RecordGroupProps {
   title: string;
   rows: RecordRowProps[];
+  /** Group-level controls under the rows — Add plan, Add FAQ. */
+  footer?: ReactNode;
 }
 
-export function RecordGroup({ title, rows }: RecordGroupProps) {
+export function RecordGroup({ title, rows, footer }: RecordGroupProps) {
   return (
     <section className="record-group">
       <header>
@@ -184,6 +332,7 @@ export function RecordGroup({ title, rows }: RecordGroupProps) {
       {rows.map((row) => (
         <RecordRow key={row.label} {...row} />
       ))}
+      {footer ? <div className="record-group__footer">{footer}</div> : null}
     </section>
   );
 }
@@ -600,7 +749,7 @@ export function asRequestError(e: unknown): AdminRequestError | null {
  * reference's own close control, plus the two things a modal owes a keyboard:
  * Escape closes it, and focus starts inside it.
  */
-function Overlay({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+export function Overlay({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
 
   useEffect(() => {

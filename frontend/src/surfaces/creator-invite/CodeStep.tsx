@@ -18,8 +18,8 @@ const LAST_DIGIT_BEAT = 260;
 
 export function CodeStep() {
   const { token = '' } = useParams();
-  const { invite, unavailable } = useInvite(token);
-  return <InviteGate invite={invite} unavailable={unavailable} subject="your confirmation step">
+  const gate = useInvite(token);
+  return <InviteGate {...gate} stage="before-account" subject="your confirmation step">
     {ready => <CodeScreen invite={ready} />}
   </InviteGate>;
 }

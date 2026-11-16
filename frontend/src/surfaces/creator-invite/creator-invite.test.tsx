@@ -3,18 +3,22 @@
  * on file, the email, code and password copies of the founder invite's, and
  * the match, and the founder pitches. The real route table in a memory router, with `fetch` stubbed at
  * the network boundary.
+ *
+ * Since 2026-11-16 the password step makes the account, and every screen after
+ * it runs on the signed-in account's own matches at `/creator-invitation/me`.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { appRoutes } from '../../routes.js';
-import type { CreatorInvitationState } from '../creator/api.js';
+import { invalidateSession } from '../../lib/session.js';
+import type { AccountMatches, AccountPayouts, AccountPitch, CreatorInvitationState } from '../creator/api.js';
 import { YOU, assetFiles, campaignBoard, campaignRaised, hooksFor, hooksText, scriptsFor, standingLine } from './campaign-manage-data.js';
 import { ALL_CAMPAIGNS, creatorKit, creatorSeriesFor, pickedCampaigns } from './creator-home-data.js';
-import { audienceFigure, takeHeldPassword, type Invite } from './invite.js';
+import { audienceFigure, forgetAccount, type Invite } from './invite.js';
 import { pitchSpan } from './PitchCard.js';
-import { SAMPLE_PITCHES, SAMPLE_RUNNING, aboutFor, platformOfLink, progressAt, stagesOf, takeHeldDecisions, takeHeldPosts } from './pitches.js';
+import { SAMPLE_PITCHES, SAMPLE_RUNNING, aboutFor, platformOfLink, progressAt, stagesOf, takeHeldDecisions, takeHeldPosts, type Pitch } from './pitches.js';
 import { CREATOR_GUIDES, guideRows, guidesCsv } from './creator-guides.js';
 import { campaignWindow, suggestedPlan, weeksCovering, withPlan } from './content-calendar.js';
 import { crc32, saveFile, zipBytes } from './zip.js';
@@ -52,18 +56,86 @@ function invitation(fields: Record<string, string | null> = {}): CreatorInvitati
 }
 
 let state = invitation();
+/** Whether the invitation has been used to make an account: a used link no longer opens. */
+let claimed = false;
+/** The signed-in account's matches, or null while nobody is signed in. */
+let account: AccountMatches | null = null;
+/** Who the next sign-in is: the account the password step just made. */
+let made: AccountMatches | null = null;
+/** What the account, an answer, an ending or the homepage read is refused with, when a test wants one refused. */
+let refuseAccount: { status: number; body: unknown } | null = null;
+let refusal: { status: number; body: unknown } | null = null;
+let accountRefusal: { status: number; body: unknown } | null = null;
+let payouts: AccountPayouts = { state: 'not_started', missingRequirements: [], canResume: false, onboardingAvailable: false };
+/** Holds the homepage's read open until released, to see what is on screen while it is still out. */
+let hold: Promise<void> | null = null;
 let requests: Array<{ url: string; method: string; body: unknown }> = [];
 const respond = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response;
 
+/** One Founder pitch Proovd set this account for, as the server composes it. */
+const pitch = (over: Partial<AccountPitch> = {}): AccountPitch => ({
+  id: 'assoc-1', campaignId: 'c-1', product: 'Benchkit', founder: 'Ada', founderPhoto: null,
+  tagline: 'A bench that never wobbles.', problem: 'Workbenches wobble on uneven floors.', solution: 'Benchkit levels itself with four bolts.',
+  story: null, competition: null, commission: 30, shots: [], logo: null, colors: [], tones: [], socials: {},
+  decision: null, founderDecision: null, state: 'waiting', link: null, running: null, ...over,
+});
+const signedIn = (...pitches: AccountPitch[]): AccountMatches => ({
+  profile: { firstName: 'Wren', handle: '@solderandsawdust', platform: 'youtube', audience: '48000', bio: 'Weekly bench-build videos.', email: 'wren@example.com' },
+  pitches,
+});
+const stateAfter = (row: AccountPitch, decision: 'accept' | 'pass'): AccountPitch['state'] =>
+  decision === 'pass' || row.founderDecision === 'pass' ? 'passed' : row.founderDecision === 'accept' ? 'matched' : 'waiting';
+
 beforeEach(() => {
   state = invitation();
+  claimed = false;
+  account = null;
+  made = null;
+  refuseAccount = null;
+  refusal = null;
+  accountRefusal = null;
+  hold = null;
+  payouts = { state: 'not_started', missingRequirements: [], canResume: false, onboardingAvailable: false };
   requests = [];
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
     const body = init?.body ? JSON.parse(String(init.body)) as Record<string, string | null> : null;
     requests.push({ url, method, body });
-    if (!url.startsWith(`/api/affiliate-invitation/${TOKEN}`)) return respond(404, { error: 'not_found' });
+
+    // Who is signed in, and what their account holds.
+    if (url === '/api/account/me') return account ? respond(200, { account: { role: 'affiliate', email: account.profile.email, name: 'Wren Castillo' } }) : respond(401, {});
+    if (url === '/api/auth/sign-in/email') { account = made ?? account; return respond(200, {}); }
+    if (url === '/api/creator/matches') {
+      if (hold) await hold;
+      if (accountRefusal) return respond(accountRefusal.status, accountRefusal.body);
+      return account ? respond(200, account) : respond(401, { error: 'unauthenticated' });
+    }
+    const answered = /^\/api\/creator\/matches\/([^/]+)\/(decision|end)$/.exec(url);
+    if (answered && account) {
+      if (refusal) return respond(refusal.status, refusal.body);
+      const [, id, act] = answered;
+      const decision = body?.['decision'] === 'pass' ? 'pass' as const : 'accept' as const;
+      account = {
+        ...account,
+        pitches: account.pitches.map(row => (row.id !== id ? row : act === 'end' ? { ...row, state: 'ended' as const } : { ...row, decision, state: stateAfter(row, decision) })),
+      };
+      const row = account.pitches.find(item => item.id === id)!;
+      return respond(200, act === 'end' ? { ended: true } : { state: row.state });
+    }
+    if (url === '/api/creator/payouts') return respond(200, { payouts });
+    if (url === '/api/creator/payouts/link') {
+      return respond(503, { error: 'unavailable', title: 'Payout setup could not be opened', whatHappened: 'Payout setup is not switched on in this environment.', next: 'Contact Proovd and a person will help.' });
+    }
+
+    // The invitation link: one association, no session.
+    if (!url.startsWith(`/api/affiliate-invitation/${TOKEN}`) || claimed) return respond(404, { error: 'not_found' });
+    if (url === `/api/affiliate-invitation/${TOKEN}/account`) {
+      if (refuseAccount) return respond(refuseAccount.status, refuseAccount.body);
+      claimed = true;
+      made = signedIn(pitch());
+      return respond(201, { userId: 'u-1', email: 'wren@example.com' });
+    }
     if (method === 'PATCH' && body) {
       const named: Record<string, string> = { publicHandle: 'publicHandle', channelType: 'channelType', audienceSize: 'audienceSize', bio: 'bio', email: 'email' };
       const next = { ...Object.fromEntries(Object.entries(state.profile.fields).map(([key, value]) => [key, value.value])) };
@@ -74,7 +146,7 @@ beforeEach(() => {
     return respond(200, state);
   });
 });
-afterEach(() => { vi.unstubAllGlobals(); takeHeldPassword(); takeHeldDecisions(); takeHeldPosts(); });
+afterEach(() => { vi.unstubAllGlobals(); forgetAccount(); takeHeldDecisions(); takeHeldPosts(); });
 
 const renderAt = (path: string) => {
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
@@ -136,9 +208,9 @@ describe('the creator invitation flow', () => {
     expect(requests.find(request => request.method === 'PATCH')?.body).toEqual({ email: 'wren@bench.example' });
   });
 
-  it('holds the password for the walk, then shows the founder pitches waiting', async () => {
+  it('makes the account at the password step, signs in, and shows the founder pitches waiting', async () => {
     const user = userEvent.setup();
-    renderAt(`/creator-invitation/${TOKEN}/password`);
+    const router = renderAt(`/creator-invitation/${TOKEN}/password`);
     const password = await screen.findByLabelText('New Password');
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
     await user.type(password, 'Bench-builds-2026');
@@ -146,9 +218,27 @@ describe('the creator invitation flow', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByRole('heading', { name: '1 Founder pitch waiting...' })).toBeTruthy();
     expect(screen.getByText('This pitch aligns with your style of content and audience')).toBeTruthy();
-    expect(takeHeldPassword()).toBe('Bench-builds-2026');
-    // Nothing about the password went over the network.
-    expect(requests.every(request => !JSON.stringify(request.body ?? '').includes('Bench-builds-2026'))).toBe(true);
+    // The flow carries on as the account, not on the invitation link it has now used up.
+    expect(router.state.location.pathname).toBe('/creator-invitation/me/match');
+    // The password went to the account and to the sign-in after it, and nowhere else.
+    const carrying = requests.filter(request => JSON.stringify(request.body ?? '').includes('Bench-builds-2026'));
+    expect(carrying.map(request => [request.method, request.url, request.body])).toEqual([
+      ['POST', `/api/affiliate-invitation/${TOKEN}/account`, { password: 'Bench-builds-2026' }],
+      ['POST', '/api/auth/sign-in/email', { email: 'wren@example.com', password: 'Bench-builds-2026' }],
+    ]);
+  });
+
+  it('says why when the account was not made, and keeps them on the password step', async () => {
+    const user = userEvent.setup();
+    refuseAccount = { status: 400, body: { error: 'email_in_use', title: 'Your account was not created', whatHappened: 'That email already has a Proovd account.', next: 'Go back and use a different email.' } };
+    const router = renderAt(`/creator-invitation/${TOKEN}/password`);
+    await user.type(await screen.findByLabelText('New Password'), 'Bench-builds-2026');
+    await user.type(screen.getByLabelText('One more time'), 'Bench-builds-2026');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('That email already has a Proovd account. Go back and use a different email.');
+    expect(router.state.location.pathname).toBe(`/creator-invitation/${TOKEN}/password`);
+    // No account, so nothing to sign in to.
+    expect(requests.some(request => request.url === '/api/auth/sign-in/email')).toBe(false);
   });
 
   it('gives a link that does not open the one unavailable page', async () => {
@@ -158,54 +248,79 @@ describe('the creator invitation flow', () => {
 });
 
 describe('the founder pitches', () => {
-  it('walks a real invitation’s one pitch from the founder’s name to the application', async () => {
+  it('walks an account’s pitch from the founder’s name to the application, with what the founder wrote', async () => {
     const user = userEvent.setup();
-    renderAt(`/creator-invitation/${TOKEN}/pitch/1`);
+    account = signedIn(pitch());
+    renderAt('/creator-invitation/me/pitch/1');
     expect(await screen.findByRole('heading', { name: 'Benchkit by Ada' })).toBeTruthy();
     expect(screen.getByText('1/1 Pitches')).toBeTruthy();
-    // Before an account exists the invitation carries no problem or solution, so those beats are left out;
-    // every affiliate's cut is the same 35%, so that one is always there.
+    await user.click(screen.getByRole('button', { name: 'Show the next part of Benchkit’s pitch' }));
+    expect(await screen.findByRole('heading', { name: 'The Problem' })).toBeTruthy();
+    expect(screen.getByText('Workbenches wobble on uneven floors.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Show the next part of Benchkit’s pitch' }));
+    expect(await screen.findByRole('heading', { name: 'What Benchkit does' })).toBeTruthy();
+    // The cut is the share Proovd set for this affiliate on this campaign, not one figure for everyone.
     await user.click(screen.getByRole('button', { name: 'Show the next part of Benchkit’s pitch' }));
     expect(await screen.findByRole('heading', { name: 'Your piece of the cake...' })).toBeTruthy();
-    expect(screen.getByText('35%')).toBeTruthy();
+    expect(screen.getByText('30%')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Show the next part of Benchkit’s pitch' }));
     expect(await screen.findByRole('heading', { name: 'Quick heads up' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Open the founder’s application' }));
     expect(await screen.findByRole('heading', { name: 'Meet your potential partner...' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Earn 35% Per Sale' })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'The problem' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Earn 30% Per Sale' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'The problem' })).toBeTruthy();
+    // No meeting is booked from here for a real founder.
     expect(screen.queryByRole('button', { name: 'Schedule Meeting' })).toBeNull();
   });
 
-  it('takes an accepted pitch to Management, where a post can be handed in, all held for the walk', async () => {
+  it('saves an accepted pitch to the account and takes it to Management, where it waits on the founder', async () => {
     const user = userEvent.setup();
-    const router = renderAt(`/creator-invitation/${TOKEN}/pitch/1/application`);
+    account = signedIn(pitch());
+    const router = renderAt('/creator-invitation/me/pitch/1/application');
     await user.click(await screen.findByRole('button', { name: 'Accept Benchkit’s pitch' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/creator-invitation/${TOKEN}/home/management`));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/creator-invitation/me/home/management'));
+    expect(requests.filter(request => request.method === 'POST').map(request => [request.url, request.body]))
+      .toEqual([['/api/creator/matches/assoc-1/decision', { decision: 'accept' }]]);
+    expect(await screen.findByRole('heading', { level: 2, name: 'Benchkit' })).toBeTruthy();
+    // Accepted, but Ada hasn't answered: no link yet, nothing made up in its place, and nothing to hand in.
+    expect(screen.getByText('Waiting for Ada')).toBeTruthy();
+    expect(screen.getByText('Your affiliate link arrives once Ada accepts too.')).toBeTruthy();
+    expect(screen.getAllByRole('definition').map(figure => figure.textContent)).toEqual(['0', '0', '$0']);
+    expect(screen.queryByRole('button', { name: /^Copy your/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Submit a post/ })).toBeNull();
+  });
+
+  it('shows the link once the founder accepts too, and says it isn’t counting until launch', async () => {
+    account = signedIn(pitch({ decision: 'accept', founderDecision: 'accept', state: 'matched', link: { url: 'https://proovd.test/c/abc123', active: false } }));
+    renderAt('/creator-invitation/me/home/management');
     expect(await screen.findByRole('heading', { level: 2, name: 'Benchkit' })).toBeTruthy();
     expect(screen.getByText('Starting soon')).toBeTruthy();
-    // Too early to be on its creator leaderboard: the place is a dash, and said so for screen readers.
-    expect(screen.getByText('–st on the creator leaderboard')).toBeTruthy();
-    expect(screen.getByText('Not on Benchkit’s creator leaderboard yet')).toBeTruthy();
-    expect(screen.getByText('proovd.co/benchkit/solderandsawdust')).toBeTruthy();
-    expect(screen.getAllByRole('definition').map(figure => figure.textContent)).toEqual(['0', '0', '$0']);
+    expect(screen.getByText('proovd.test/c/abc123')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy your Benchkit link' })).toBeTruthy();
+    expect(screen.getByText('Not counting clicks yet: Proovd switches it on when Benchkit goes live.')).toBeTruthy();
+  });
 
-    // A post: a link that isn't one is turned back; a TikTok link picks TikTok and goes in.
-    await user.click(screen.getByRole('button', { name: 'Submit a post for Benchkit' }));
-    const link = screen.getByRole('textbox', { name: 'Link to your post' });
-    await user.type(link, 'my video');
-    await user.click(screen.getByRole('button', { name: 'Submit post' }));
-    expect(screen.getByRole('alert').textContent).toContain('Paste the whole link to your post');
-    await user.clear(link);
-    await user.type(link, 'https://www.tiktok.com/@solderandsawdust/video/1');
-    expect((screen.getByRole('radio', { name: 'TikTok' }) as HTMLInputElement).checked).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Submit post' }));
-    expect(screen.getByRole('status').textContent).toContain('Your TikTok post is in.');
-    expect(screen.getByText(/1 post/)).toBeTruthy();
+  it('shows a live campaign’s own clicks, sales and earnings, as the server counted them', async () => {
+    account = signedIn(pitch({
+      decision: 'accept', founderDecision: 'accept', state: 'matched', link: { url: 'https://proovd.test/c/abc123', active: true },
+      running: { day: 3, days: 14, raised: 40, clicks: 120, sales: 250, orders: 5, rank: null },
+    }));
+    renderAt('/creator-invitation/me/home/management');
+    expect(await screen.findByText('Live')).toBeTruthy();
+    // 30% of $250 in sales.
+    expect(screen.getAllByRole('definition').map(figure => figure.textContent)).toEqual(['120', '5', '$75']);
+    expect(screen.queryByText(/Not counting clicks yet/)).toBeNull();
+  });
 
-    expect(requests.every(request => request.method === 'GET')).toBe(true);
-    expect(takeHeldDecisions()).toEqual({ invitation: 'accept' });
-    expect(takeHeldPosts().invitation?.map(post => [post.platform, post.url])).toEqual([['tiktok', 'https://www.tiktok.com/@solderandsawdust/video/1']]);
+  it('keeps them on the application and says why when an answer is refused', async () => {
+    const user = userEvent.setup();
+    account = signedIn(pitch());
+    refusal = { status: 422, body: { error: 'ended', title: 'Your answer was not saved', whatHappened: 'This partnership has ended.', next: 'Nothing has changed.' } };
+    const router = renderAt('/creator-invitation/me/pitch/1/application');
+    await user.click(await screen.findByRole('button', { name: 'Pass on Benchkit’s pitch' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('This partnership has ended. Nothing has changed.');
+    expect(router.state.location.pathname).toBe('/creator-invitation/me/pitch/1/application');
+    expect(screen.getByRole('button', { name: 'Accept Benchkit’s pitch' })).toBeTruthy();
   });
 
   it('reads where a post went up off its link', () => {
@@ -220,13 +335,14 @@ describe('the founder pitches', () => {
 
   it('goes back to the pitches from the back button where the wordmark was, by click or by key', async () => {
     const user = userEvent.setup();
-    const router = renderAt(`/creator-invitation/${TOKEN}/pitch/1`);
+    account = signedIn(pitch());
+    const router = renderAt('/creator-invitation/me/pitch/1');
     const back = await screen.findByRole('button', { name: 'Back to your pitches' });
     expect(screen.queryByRole('img', { name: 'Proovd' })).toBeNull();
     // Enter on the back button goes back; it doesn't move the pitch on.
     back.focus();
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/creator-invitation/${TOKEN}/home/pitches`));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/creator-invitation/me/home/pitches'));
   });
 
   it('gives a full pitch every beat, with the bar at the design’s stops', () => {
@@ -239,15 +355,17 @@ describe('the founder pitches', () => {
 });
 
 describe('the creator’s homepage', () => {
+  beforeEach(() => { account = signedIn(pitch()); });
+
   it('opens on the pitches waiting, each one opening its click-through', async () => {
     const user = userEvent.setup();
-    const router = renderAt(`/creator-invitation/${TOKEN}/home`);
+    const router = renderAt(`/creator-invitation/me/home`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Pitches' })).toBeTruthy();
     expect(screen.queryByRole('tab')).toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: 'Benchkit' })).toBeTruthy();
     expect(screen.getByText('Ada')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'View Benchkit’s pitch' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/creator-invitation/${TOKEN}/pitch/1`));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/creator-invitation/me/pitch/1`));
   });
 
   it('has stand-in pitches with everything, with only product visuals, and with only the problem, solution and colours', () => {
@@ -270,14 +388,14 @@ describe('the creator’s homepage', () => {
   });
 
   it('says on Management that nothing is running yet, and to look at the pitches', async () => {
-    renderAt(`/creator-invitation/${TOKEN}/home/management`);
+    renderAt(`/creator-invitation/me/home/management`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Management' })).toBeTruthy();
     expect(screen.getByText(/There are no active campaigns right now/)).toBeTruthy();
   });
 
   it('lists the creator’s five sections in the menu', async () => {
     const user = userEvent.setup();
-    renderAt(`/creator-invitation/${TOKEN}/home`);
+    renderAt(`/creator-invitation/me/home`);
     await user.click(await screen.findByRole('button', { name: 'Open menu' }));
     const menu = await screen.findByRole('dialog', { name: 'Menu' });
     expect(within(menu).getAllByRole('button').map(item => item.textContent).filter(Boolean)).toEqual(['Pitches1, 1 waiting', 'Management', 'Money made', 'Resources', 'Payouts']);
@@ -286,13 +404,13 @@ describe('the creator’s homepage', () => {
   });
 
   it('says plainly that nothing is made, and that resources come with an accepted pitch', async () => {
-    renderAt(`/creator-invitation/${TOKEN}/home/money`);
+    renderAt(`/creator-invitation/me/home/money`);
     expect(await screen.findByText(/Nothing made yet/)).toBeTruthy();
   });
 
   it('opens Resources on how to sell Proovd, with guides for every campaign, before any pitch is accepted', async () => {
     const user = userEvent.setup();
-    renderAt(`/creator-invitation/${TOKEN}/home/resources`);
+    renderAt(`/creator-invitation/me/home/resources`);
     expect(await screen.findByRole('heading', { level: 2, name: 'How to sell Proovd campaigns to your viewers' })).toBeTruthy();
     // The four beats, each with what to say; then the questions viewers ask, answered as the creator.
     expect(within(screen.getByRole('list', { name: 'Four beats, about thirty seconds' })).getAllByRole('heading', { level: 3 }).map(heading => heading.textContent))
@@ -348,18 +466,145 @@ describe('Money made, by campaign', () => {
 });
 
 describe('a campaign’s own page', () => {
-  it('says it’s too early for the leaderboard and the money on a campaign that hasn’t started', async () => {
-    const user = userEvent.setup();
-    const router = renderAt(`/creator-invitation/${TOKEN}/pitch/1/application`);
-    await user.click(await screen.findByRole('button', { name: 'Accept Benchkit’s pitch' }));
-    await user.click(await screen.findByRole('button', { name: /^Manage campaign ?, Benchkit$/ }));
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/creator-invitation/${TOKEN}/home/management/invitation`));
+  const matched = () => pitch({ decision: 'accept', founderDecision: 'accept', state: 'matched', link: { url: 'https://proovd.test/c/abc123', active: false } });
+
+  it('shows a real account only what the server knows, with nothing ranked, charted or booked', async () => {
+    account = signedIn(matched());
+    renderAt('/creator-invitation/me/home/management/assoc-1');
     expect(await screen.findByRole('heading', { level: 1, name: 'Benchkit' })).toBeTruthy();
     // Ada has no picture yet, so hers is her initial (hidden from screen readers) beside her name.
     expect(document.querySelector('.ci-manage__meta')?.textContent).toMatch(/^Starting soon, .?Ada’s campaign$/);
-    expect(screen.getByText('Too early to rank anyone yet. The leaderboard fills in as Benchkit’s first sales come in.')).toBeTruthy();
+    const rail = screen.getByRole('complementary', { name: 'Your link and partnership' });
+    // No leaderboard and no performance chart: nothing ranks a real campaign's creators or records their days yet.
+    expect(screen.getAllByRole('heading', { level: 2 }).filter(heading => !rail.contains(heading)).map(heading => heading.textContent))
+      .toEqual(['Your posts', 'Content calendar', 'Total raised', 'Campaign assets']);
+    expect(screen.getByText('Handing in posts opens once Benchkit is live and your link is counting.')).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'Link to your post' })).toBeNull();
     expect(screen.getByText('Benchkit hasn’t started raising yet. Its money shows up here once it does.')).toBeTruthy();
-    expect(screen.getByText(/Nothing handed in yet/)).toBeTruthy();
+    // The link is Proovd's own for this partnership; a call is asked of Proovd, not booked here.
+    expect(within(rail).getByRole('button', { name: 'Copy your link, https://proovd.test/c/abc123' }).textContent).toBe('proovd.test/c/abc123');
+    expect(within(rail).getByText('Not counting clicks yet: Proovd switches it on when Benchkit goes live.')).toBeTruthy();
+    expect(within(rail).getByRole('link', { name: 'Ask Proovd for a call' }).getAttribute('href')).toMatch(/^mailto:/);
+    expect(within(rail).queryByRole('button', { name: 'Schedule Meeting' })).toBeNull();
+  });
+
+  it('ends a partnership on the server, and Management says so', async () => {
+    const user = userEvent.setup();
+    account = signedIn(matched());
+    const router = renderAt('/creator-invitation/me/home/management/assoc-1');
+    await user.click(await screen.findByRole('button', { name: 'End partnership' }));
+    await user.click(screen.getByRole('button', { name: 'End partnership' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/creator-invitation/me/home/management'));
+    expect(requests.filter(request => request.method === 'POST').map(request => request.url)).toEqual(['/api/creator/matches/assoc-1/end']);
+    expect(await screen.findByText('Your partnership with Benchkit has ended.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 2, name: 'Benchkit' })).toBeNull();
+  });
+
+  it('keeps the partnership, and says so, when ending it is refused', async () => {
+    const user = userEvent.setup();
+    account = signedIn(matched());
+    refusal = { status: 422, body: { error: 'not_found', title: 'The partnership was not ended', whatHappened: 'That pitch is not one of yours.' } };
+    const router = renderAt('/creator-invitation/me/home/management/assoc-1');
+    await user.click(await screen.findByRole('button', { name: 'End partnership' }));
+    await user.click(screen.getByRole('button', { name: 'End partnership' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('The partnership wasn’t ended. Nothing changed; try again.');
+    expect(router.state.location.pathname).toBe('/creator-invitation/me/home/management/assoc-1');
+  });
+});
+
+describe('an account and its invitation link', () => {
+  it('sends an invitation with no account yet to the password step from the screens that come after it', async () => {
+    const router = renderAt(`/creator-invitation/${TOKEN}/home`);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/creator-invitation/${TOKEN}/password`));
+    expect(await screen.findByLabelText('New Password')).toBeTruthy();
+  });
+
+  it('carries a used invitation on as the account that is signed in', async () => {
+    account = signedIn(pitch());
+    const router = renderAt('/creator-invitation/a-used-invitation/home/pitches');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/creator-invitation/me/home/pitches'));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Benchkit' })).toBeTruthy();
+  });
+
+  it('sends an account that opens a screen from before it to its homepage', async () => {
+    account = signedIn(pitch());
+    const router = renderAt('/creator-invitation/me/you');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/creator-invitation/me/home'));
+  });
+
+  it('sends a signed-out visitor to sign in, and back to where they were going', async () => {
+    const router = renderAt('/creator-invitation/me/home/management');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/signin'));
+    expect(router.state.location.search).toBe('?next=%2Fcreator-invitation%2Fme%2Fhome%2Fmanagement');
+  });
+
+  it('says a refusal in the server’s words rather than looping through sign-in', async () => {
+    account = signedIn(pitch());
+    accountRefusal = { status: 403, body: { error: 'access_suspended', title: 'Your access is paused', whatHappened: 'Proovd is reviewing this account.', next: 'Contact support and a person will check.' } };
+    const router = renderAt('/creator-invitation/me/home');
+    expect(await screen.findByRole('heading', { name: 'Your access is paused' })).toBeTruthy();
+    expect(screen.getByText('Proovd is reviewing this account. Contact support and a person will check.')).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/creator-invitation/me/home');
+  });
+
+  it('keeps an account’s pitches between its own screens, and never shows them to another account', async () => {
+    account = signedIn(pitch());
+    renderAt('/creator-invitation/me/home/pitches');
+    expect(await screen.findByRole('heading', { level: 2, name: 'Benchkit' })).toBeTruthy();
+    cleanup();
+
+    // The same account opens another screen: what was kept shows at once, while it is read again.
+    let release!: () => void;
+    hold = new Promise<void>(resolve => { release = resolve; });
+    renderAt('/creator-invitation/me/home/pitches');
+    expect(await screen.findByRole('heading', { level: 2, name: 'Benchkit' })).toBeTruthy();
+    release();
+    await waitFor(() => expect(requests.filter(request => request.url === '/api/creator/matches')).toHaveLength(2));
+    cleanup();
+
+    // Somebody else signs in on this browser; every sign-in and sign-out says so.
+    invalidateSession();
+    account = signedIn(pitch({ id: 'assoc-9', product: 'Lampkit', founder: 'Noor' }));
+    hold = new Promise<void>(resolve => { release = resolve; });
+    renderAt('/creator-invitation/me/home/pitches');
+    await waitFor(() => expect(requests.filter(request => request.url === '/api/creator/matches')).toHaveLength(3));
+    // Until their own pitches arrive, nothing of the first account's is on screen.
+    expect(screen.queryByText('Benchkit')).toBeNull();
+    release();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Lampkit' })).toBeTruthy();
+    expect(screen.queryByText('Benchkit')).toBeNull();
+  });
+
+  it('skips the match screen when every pitch is answered', async () => {
+    account = signedIn(pitch({ decision: 'accept' }));
+    const router = renderAt('/creator-invitation/me/match');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/creator-invitation/me/home'));
+  });
+
+  it('opens Payouts on the account’s own Stripe setup, and never says it is set up when it isn’t', async () => {
+    const user = userEvent.setup();
+    account = signedIn(pitch());
+    renderAt('/creator-invitation/me/home/payouts');
+    expect(await screen.findByText(/Your cut is paid through Stripe/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Set up payouts with Stripe' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Payout setup is not switched on in this environment. Contact Proovd and a person will help.');
+    expect(requests.some(request => request.method === 'POST' && request.url === '/api/creator/payouts/link')).toBe(true);
+    expect(screen.queryByText(/all set/i)).toBeNull();
+  });
+
+  it('shows no balance, payout or setup nobody made on a real account', () => {
+    const real = {
+      token: 'me', sample: false, pitches: 0, campaign: { productName: null, founderName: null }, testCode: false, account: { pitches: [] },
+      profile: { firstName: 'Wren', handle: '@solderandsawdust', platform: 'youtube', photo: null },
+    } as unknown as Invite;
+    const running = { ...SAMPLE_RUNNING[0]!, match: { decision: 'accept', founderDecision: 'accept', state: 'matched', link: null } } satisfies Pitch;
+    const kit = creatorKit(real, [running]).payouts;
+    expect(kit.withdrawals).toEqual([]);
+    expect(kit.alreadySetUp).toBe(false);
+    expect(kit.balance.available).toBe(0);
+    // The same campaign on the sample has the sample's stand-in payouts.
+    const sample = { ...real, sample: true, account: null } as unknown as Invite;
+    expect(creatorKit(sample, [running]).payouts.withdrawals.length).toBeGreaterThan(0);
   });
 });
 

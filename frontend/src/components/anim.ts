@@ -4104,3 +4104,157 @@ export function dobPanelPlace(
   // half-lifted over the control that opened it.
   window.setTimeout(() => g.set(panel, { y: lift }), 340);
 }
+
+/* ── The account door's entrance — `/signin`, `/reset-password` ──────────────
+   One sequence for the whole page, in the order a person reads it, so the eye
+   is led down the page rather than asked to find its place in it:
+
+     logo        settles into the corner first — where a reader's eye lands
+     head        the title unveils, centre stage
+     intro       its one line follows underneath
+     field × n   the fields rise into place, top to bottom
+     cta         the action arrives, a touch springier: it is where reading ends
+     link, note  the reset link and the small print drift up quietly
+     help        HELP arrives last, top right, so it never pulls the eye away
+                 from the title while the page is still assembling
+
+   Two components own the pieces. The shell (AuthLayout: logo, HELP) mounts at
+   once; the form mounts only after the session check. So the shell starts the
+   logo and records when it did, and the form plays the rest timed from that
+   moment: a quick session check reads as one continuous entrance, a slow one
+   still runs in order. If no form ever arrives (a signed-in visitor is sent
+   on), HELP is revealed on its own after a moment.
+
+   Every start state is written inside the layout effect (`lazy: false`), so no
+   piece is ever painted at rest and then snatched away. With motion off —
+   reduced motion, or the runtime unavailable — nothing is touched at all. */
+
+const AUTH_CLEAR = 'transform,opacity,visibility,clipPath,transformOrigin';
+const authShellStart = new WeakMap<HTMLElement, number>();
+const authHelpFallback = new WeakMap<HTMLElement, number>();
+
+function authPiece(root: ParentNode, role: string): HTMLElement | null {
+  return root.querySelector<HTMLElement>(`[data-auth-anim="${role}"]`);
+}
+
+function authReveal(g: GSAP, el: HTMLElement, role: string, at: number, onComplete?: () => void): void {
+  const done = {
+    clearProps: AUTH_CLEAR, overwrite: true, lazy: false, force3D: true, delay: at,
+    ...(onComplete ? { onComplete } : {}),
+  };
+  // Each piece lands at the opacity its stylesheet gives it at rest — a
+  // disabled Sign in button is faded — so nothing jumps when the tween hands
+  // back to CSS. A piece held hidden (HELP, waiting) reads 0: it lands at 1.
+  const resting = Number(getComputedStyle(el).opacity);
+  const shown = resting > 0 ? resting : 1;
+  if (role === 'logo' || role === 'help') {
+    g.fromTo(el, { y: -12, autoAlpha: 0 }, { y: 0, autoAlpha: shown, duration: refDur(0.6), ease: 'power3.out', ...done });
+  } else if (role === 'head') {
+    g.fromTo(el,
+      { y: 18, autoAlpha: 0, clipPath: 'inset(-12% -6% 100% -6%)' },
+      { y: 0, autoAlpha: shown, clipPath: 'inset(-12% -6% -30% -6%)', duration: refDur(0.6), ease: 'power3.out', ...done });
+  } else if (role === 'field') {
+    g.fromTo(el, { y: 22, autoAlpha: 0 }, { y: 0, autoAlpha: shown, duration: refDur(0.55), ease: 'power3.out', ...done });
+  } else if (role === 'cta') {
+    g.fromTo(el,
+      { y: 16, scale: 0.96, autoAlpha: 0, transformOrigin: '50% 100%' },
+      { y: 0, scale: 1, autoAlpha: shown, duration: refDur(0.5), ease: 'back.out(1.6)', ...done });
+  } else {
+    // intro, link, note
+    g.fromTo(el, { y: 12, autoAlpha: 0 }, { y: 0, autoAlpha: shown, duration: refDur(0.45), ease: 'power3.out', ...done });
+  }
+}
+
+/** Keeps HELP hidden until the form places it, or reveals it alone after a moment. */
+function authHoldHelp(g: GSAP, shell: HTMLElement, help: HTMLElement): void {
+  g.set(help, { y: -12, autoAlpha: 0 });
+  window.clearTimeout(authHelpFallback.get(shell));
+  authHelpFallback.set(shell, window.setTimeout(() => {
+    authHelpFallback.delete(shell);
+    authReveal(g, help, 'help', 0);
+  }, 1500));
+}
+
+/** The shell's half: the logo now, HELP held back for the form to place. */
+export function authShellIn(shell: HTMLElement | null): () => void {
+  const g = gsap();
+  if (!g || !shell || !motionLive()) return () => {};
+  const logo = authPiece(shell, 'logo');
+  const help = authPiece(shell, 'help');
+  const marks = [logo, help].filter((el): el is HTMLElement => !!el);
+  g.killTweensOf(marks);
+  authShellStart.set(shell, performance.now());
+  if (logo) authReveal(g, logo, 'logo', refDur(0.05));
+  if (help) authHoldHelp(g, shell, help);
+  return () => {
+    window.clearTimeout(authHelpFallback.get(shell));
+    authHelpFallback.delete(shell);
+    authShellStart.delete(shell);
+    g.killTweensOf(marks);
+    g.set(marks, { clearProps: AUTH_CLEAR });
+  };
+}
+
+/** The page's half: everything in the form, then HELP last. */
+export function authPageIn(section: HTMLElement | null): () => void {
+  const g = gsap();
+  if (!g || !section || !motionLive()) return () => {};
+  const shell = section.closest<HTMLElement>('[data-auth-shell]');
+
+  // Where the sequence stands. The form's first piece follows the logo's
+  // first beat; if the shell started a while ago (a slow session check, or
+  // moving here from the other account page) the form simply starts now.
+  const started = shell ? authShellStart.get(shell) : undefined;
+  const elapsed = started === undefined ? Infinity : (performance.now() - started) / 1000;
+  const lead = Math.max(0, refDur(0.14) - elapsed);
+
+  const order: Array<[HTMLElement, string]> = [];
+  const head = authPiece(section, 'head');
+  const intro = authPiece(section, 'intro');
+  if (head) order.push([head, 'head']);
+  if (intro) order.push([intro, 'intro']);
+  section.querySelectorAll<HTMLElement>('[data-auth-anim="field"]').forEach((el) => order.push([el, 'field']));
+  const cta = authPiece(section, 'cta');
+  if (cta) order.push([cta, 'cta']);
+  section.querySelectorAll<HTMLElement>('[data-auth-anim="link"]').forEach((el) => order.push([el, 'link']));
+  const note = authPiece(section, 'note');
+  if (note) order.push([note, 'note']);
+
+  // HELP joins the end of the sequence only if it is still waiting for it.
+  const help = shell ? authPiece(shell, 'help') : null;
+  const claimed = !!help && !!shell && authHelpFallback.has(shell);
+  let helpLanded = false;
+  if (claimed && shell && help) {
+    window.clearTimeout(authHelpFallback.get(shell));
+    authHelpFallback.delete(shell);
+    order.push([help, 'help']);
+  }
+
+  // The beat between one piece starting and the next: close enough that the
+  // page assembles as one movement, far enough apart that the eye can follow.
+  const BEAT: Record<string, number> = { head: 0, intro: 0.1, field: 0.08, cta: 0.1, link: 0.12, note: 0.06, help: 0.1 };
+  let at = lead;
+  const touched: HTMLElement[] = [];
+  order.forEach(([el, role], i) => {
+    if (i > 0) at += refDur(BEAT[role] ?? 0.08);
+    g.killTweensOf(el);
+    if (role === 'help') {
+      authReveal(g, el, role, at, () => { helpLanded = true; });
+      return;
+    }
+    touched.push(el);
+    authReveal(g, el, role, at);
+  });
+
+  return () => {
+    g.killTweensOf(touched);
+    g.set(touched, { clearProps: AUTH_CLEAR });
+    // Torn down before HELP arrived (React's development double-mount, or
+    // leaving the page mid-entrance): hand it back to the shell still waiting,
+    // so the next page to mount places it rather than it popping in at rest.
+    if (claimed && shell && help && !helpLanded) {
+      g.killTweensOf(help);
+      authHoldHelp(g, shell, help);
+    }
+  };
+}

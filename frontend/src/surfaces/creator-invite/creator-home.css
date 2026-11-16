@@ -125,3 +125,11 @@
   .ci-home .ci-home__ended { margin-top:0; padding:10px 16px; font-size:14px; }
   .ci-card__go { height:46px; padding:0 18px; border-radius:12px; font-size:16px; }
 }
+
+/* An account's payouts (2026-11-16): what went wrong opening Stripe. */
+.ci-home .ci-home__problem { margin-top:calc(28 * var(--p)); color:#b3243f; font-size:calc(26 * var(--p)); line-height:1.45; }
+.ci-card__go:disabled { opacity:.55; cursor:default; }
+a.ci-card__go { text-decoration:none; }
+@media (max-width: 600px) {
+  .ci-home .ci-home__problem { margin-top:14px; font-size:15px; }
+}

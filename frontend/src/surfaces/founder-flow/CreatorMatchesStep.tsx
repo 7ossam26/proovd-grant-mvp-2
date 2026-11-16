@@ -1,30 +1,67 @@
-import { useEffect, useRef, useState } from 'react';
+/**
+ * Choose your affiliates — the Founder's matches, one profile at a time.
+ *
+ * ── Where the profiles come from (2026-11-16) ──────────────────────────────
+ * Proovd sets a Founder's affiliates while approving them for payment, each
+ * with the share of every sale they would earn. This screen shows those
+ * matches (`GET /api/founder/campaigns/:id/matches`) and saves the Founder's
+ * Accept or Pass on each (`…/matches/:id/decision`). The affiliate answers the
+ * same match from their side, and the partnership is on when both accepted.
+ * An answer can be changed here until the affiliate ends the partnership.
+ *
+ * A Founder sees what the affiliate shows publicly — handle, channel, audience
+ * and bio — and never a legal name or contact detail (§11).
+ *
+ * The sample six are the pitch demo's, at the `reference` campaign only. A real
+ * campaign never shows them, and nothing chosen on the sample is sent anywhere.
+ */
+
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { Dialog } from 'radix-ui';
-import { formatUsd } from '@proovd/shared';
-import { fetchRoster, requestMeeting, respondToProposal, type RosterCreator } from '../founder/api.js';
+import { AFFILIATE_SUBTYPE_DEFINITIONS, CREATOR_CHANNEL_TILES, founderDashboardPath } from '@proovd/shared';
+import { decideMatch, fetchMatches, requestMeeting, type FounderMatch } from '../founder/api.js';
 import { FlowPage, useFlowNav } from './FlowPage.js';
 import { PITCH_DEMO } from './referenceWalkthrough.js';
 import { REFERENCE_CREATOR_MATCHES, readCreatorDecisions, writeCreatorDecisions, type CreatorDecision, type CreatorMatch } from './creator-matches-reference.js';
 import './creator-matches.css';
 
-export function rosterMatch(creator: RosterCreator, index: number, basePercent: number | undefined): CreatorMatch {
-  const proposal = creator.openProposal;
-  const fixed = proposal?.fixedPaymentRequestCents;
-  // The roster's base excludes fixed-payment adjustments. A fixed-only offer
-  // cannot be accepted here without showing its effective compensation rate.
-  const percent = proposal?.bidTotalPercent ?? (fixed == null ? basePercent : undefined);
+/** What an audience is called on each channel; everything else has followers. */
+const AUDIENCE_WORDS: Record<string, string> = {
+  youtube: 'Subscribers',
+  podcast: 'Listeners', podcast_host: 'Listeners',
+  newsletter: 'Readers', newsletter_blog_operator: 'Readers',
+  community: 'Members', community_owner: 'Members',
+  course: 'Students', course_instructor: 'Students',
+};
+
+/** The stored value is the tile the affiliate confirmed, or the type Proovd recorded for them. */
+const channelOf = (platform: string | null): string =>
+  CREATOR_CHANNEL_TILES.find(tile => tile.id === platform)?.label
+  ?? AFFILIATE_SUBTYPE_DEFINITIONS.find(subtype => subtype.id === platform)?.label
+  ?? '';
+
+/** `184K followers` → `184K`: the stored size carries its own word, which the channel supplies here. */
+function audienceFigure(stored: string | null): string {
+  const value = (stored ?? '').trim();
+  const figure = value.match(/^[\d.,]+\s*[kKmMbB]?\+?/)?.[0]?.replace(/\s+/g, '');
+  return figure ? figure.toUpperCase() : value;
+}
+
+/** One of this campaign's matches, as the profile screen draws it. */
+export function matchCreator(match: FounderMatch, index: number): CreatorMatch {
   return {
-    id: creator.associationId, name: creator.handle || `Creator ${index + 1}`, handle: '',
+    id: match.associationId,
+    name: match.handle || `Affiliate ${index + 1}`,
+    handle: channelOf(match.platform),
     avatar: '', portrait: '',
-    followers: creator.audienceMetric || '—', reach: '—', engagement: '—',
-    bio: creator.bio || creator.niche || 'This creator’s profile details have not been added yet.', socials: [],
-    ...(creator.statusLabel === 'Declined' ? { decision: 'passed' as const } : creator.lockedTerms ? { decision: 'accepted' as const } : {}),
-    ...(proposal?.awaitingYou ? {
-      proposalId: proposal.versionId,
-      terms: [percent == null ? '' : `${percent}% creator compensation`, fixed == null ? '' : `${formatUsd(BigInt(fixed))} fixed payment`].filter(Boolean).join(' · '),
-      reviewInDashboard: percent == null,
-    } : {}),
+    followers: audienceFigure(match.audience) || '—', reach: '—', engagement: '—',
+    bio: match.bio || match.niche || 'This affiliate has not added a bio yet.',
+    socials: [],
+    ...(match.decision ? { decision: match.decision === 'accept' ? 'accepted' as const : 'passed' as const } : {}),
+    share: match.percent,
+    theirAnswer: match.affiliateDecision,
+    audienceWord: AUDIENCE_WORDS[match.platform ?? ''] ?? 'Followers',
   };
 }
 
@@ -34,36 +71,58 @@ export function CreatorMatchesStep() {
 }
 
 function MatchesLoader({ campaignId }: { campaignId: string }) {
-  const { leaveToPage } = useFlowNav();
-  const [creators, setCreators] = useState<CreatorMatch[] | null>(PITCH_DEMO ? REFERENCE_CREATOR_MATCHES : null);
+  const { leave, leaveToPage } = useFlowNav();
+  const sample = PITCH_DEMO && campaignId === 'reference';
+  const [creators, setCreators] = useState<CreatorMatch[] | null>(sample ? REFERENCE_CREATOR_MATCHES : null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (PITCH_DEMO) return;
+    if (sample) return;
     let active = true;
     setError('');
-    fetchRoster(campaignId).then(({ roster }) => {
-      if (active) setCreators(roster.creators.map((creator, index) => rosterMatch(creator, index, roster.terms?.basePercent)));
-    }).catch(() => { if (active) setError('We couldn’t load your creator matches. Please try again.'); });
+    // A partnership the affiliate ended is over, so it is not offered again here.
+    fetchMatches(campaignId).then(({ matches }) => {
+      if (active) setCreators(matches.filter(match => match.state !== 'ended').map(matchCreator));
+    }).catch(() => { if (active) setError('We couldn’t load your matches. Please try again.'); });
     return () => { active = false; };
-  }, [campaignId, attempt]);
+  }, [campaignId, attempt, sample]);
+
+  const save = useCallback(async (creator: CreatorMatch, next: CreatorDecision) => {
+    const { match } = await decideMatch(campaignId, creator.id, next === 'accepted' ? 'accept' : 'pass');
+    // The answer comes back with the affiliate's own, in case they answered meanwhile.
+    setCreators(list => list?.map((item, index) => (item.id === creator.id ? matchCreator(match, index) : item)) ?? list);
+  }, [campaignId]);
+
+  // The matches close the setup flow. The pitch build goes on to the Founder's homepage, as the letter does;
+  // a production build to the dashboard's own first run, which the `password` address hands over to.
+  const finish = () => (PITCH_DEMO ? leave(founderDashboardPath(campaignId), 1) : leaveToPage('password'));
 
   if (!creators?.length) return <section className="creator-matches creator-matches--status" data-page-stage>
     <h1>{error ? 'Your matches couldn’t load' : creators ? 'Your creator matches are on their way.' : 'Loading your creator matches…'}</h1>
     {error && <p role="alert">{error}</p>}
-    {error ? <button onClick={() => setAttempt(value => value + 1)}>Try again</button> : creators && <button onClick={() => leaveToPage('password')}>Continue to dashboard</button>}
+    {error ? <button onClick={() => setAttempt(value => value + 1)}>Try again</button> : creators && <button onClick={finish}>Continue to dashboard</button>}
     <button onClick={() => leaveToPage('live', -1)}>Back</button>
   </section>;
 
-  return <CreatorMatchesScreen campaignId={campaignId} creators={creators} demo={PITCH_DEMO} onFinalize={() => leaveToPage('password')} onBack={() => leaveToPage('live', -1)} />;
+  return <CreatorMatchesScreen campaignId={campaignId} creators={creators} demo={sample} {...(sample ? {} : { onDecide: save })} onFinalize={finish} onBack={() => leaveToPage('live', -1)} />;
 }
 
 function Arrow({ direction }: { direction: 'left' | 'right' }) {
   return <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d={direction === 'left' ? 'M24 14H4m9-9-9 9 9 9' : 'M4 14h20m-9-9 9 9-9 9'} /></svg>;
 }
 
-export function CreatorMatchesScreen({ campaignId, creators, demo, onFinalize, onBack }: {
-  campaignId: string; creators: CreatorMatch[]; demo: boolean; onFinalize: () => void; onBack?: () => void;
+/** What the affiliate has said so far, in a line under the Founder's own buttons. */
+function theirAnswerLine(creator: CreatorMatch): string {
+  if (creator.theirAnswer === 'accept') return `${creator.name} has accepted your pitch.`;
+  if (creator.theirAnswer === 'pass') return `${creator.name} passed on this campaign.`;
+  return `${creator.name} has not answered your pitch yet.`;
+}
+
+export function CreatorMatchesScreen({ campaignId, creators, demo, onDecide, onFinalize, onBack }: {
+  campaignId: string; creators: CreatorMatch[]; demo: boolean;
+  /** Saves a real answer. Without it — and outside the demo — the profiles are read-only. */
+  onDecide?: (creator: CreatorMatch, next: CreatorDecision) => Promise<void>;
+  onFinalize: () => void; onBack?: () => void;
 }) {
   const [index, setIndex] = useState(0);
   const [decisions, setDecisions] = useState<Record<string, CreatorDecision>>(() => ({
@@ -79,7 +138,10 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onFinalize, o
   const creator = creators[index]!;
   const decision = decisions[creator.id];
   const accepted = creators.filter(item => decisions[item.id] === 'accepted').length;
-  const canDecide = demo || !!creator.proposalId && !decision;
+  const canDecide = demo || !!onDecide;
+  const metrics: [string, string][] = creator.share == null
+    ? [['Followers', creator.followers], ['Reach', creator.reach], ['Engagement', creator.engagement]]
+    : [[creator.audienceWord ?? 'Followers', creator.followers], ['Their share', `${creator.share}%`]];
 
   function select(next: number) {
     if (saving.current) return;
@@ -88,14 +150,14 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onFinalize, o
   }
   async function decide(next: CreatorDecision) {
     if (!canDecide || saving.current) return;
-    if (!demo && next === 'accepted' && creator.reviewInDashboard) return;
+    if (decisions[creator.id] === next) { setDialog(null); return; }
     saving.current = true; setBusy(true); setError('');
     try {
-      if (!demo) await respondToProposal(creator.proposalId!, { action: next === 'accepted' ? 'accept' : 'decline' });
+      if (!demo) await onDecide!(creator, next);
       const updated = { ...decisions, [creator.id]: next };
       if (demo) writeCreatorDecisions(campaignId, updated);
       setDecisions(updated); setDialog(null);
-      setNotice(`${creator.name} ${next === 'accepted' ? 'accepted' : 'passed'}.`);
+      setNotice(next === 'accepted' ? `You accepted ${creator.name}.` : `You passed on ${creator.name}.`);
       if (index < creators.length - 1) setIndex(index + 1);
     } catch { setError('We couldn’t save your choice. Please try again.'); }
     finally { saving.current = false; setBusy(false); }
@@ -124,9 +186,7 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onFinalize, o
 
       <div className="creator-matches__profile">
       <dl className="creator-matches__metrics">
-        <div><dt>Followers</dt><dd>{creator.followers}</dd></div>
-        <div><dt>Reach</dt><dd>{creator.reach}</dd></div>
-        <div><dt>Engagement</dt><dd>{creator.engagement}</dd></div>
+        {metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
       <div className="creator-matches__portrait" data-placeholder={!creator.portrait || undefined}>
         {creator.portrait || creator.avatar ? <img key={creator.id} src={creator.portrait || creator.avatar} alt={creator.name} draggable="false" /> : <span className="creator-matches__portrait-initials" aria-label={`No photo available for ${creator.name}`}>{creator.name.replace(/^@/, '').slice(0, 2).toUpperCase()}</span>}
@@ -145,11 +205,11 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onFinalize, o
         <p className="creator-matches__bio">{creator.bio}</p>
         <div className="creator-matches__actions">
           <button type="button" className="creator-matches__pass" disabled={busy || !canDecide} aria-pressed={decision === 'passed'} onClick={() => void decide('passed')}>{decision === 'passed' ? 'Passed' : 'Pass'}</button>
-          <button type="button" className="creator-matches__accept" disabled={busy || !canDecide} aria-pressed={decision === 'accepted'} onClick={() => demo ? void decide('accepted') : setDialog('accept')}>{decision === 'accepted' ? 'Accepted' : 'Accept'}</button>
+          <button type="button" className="creator-matches__accept" disabled={busy || !canDecide} aria-pressed={decision === 'accepted'} onClick={() => demo ? void decide('accepted') : decision === 'accepted' ? undefined : setDialog('accept')}>{decision === 'accepted' ? 'Accepted' : 'Accept'}</button>
         </div>
+        {creator.share != null && <p className="creator-matches__notice">{theirAnswerLine(creator)}</p>}
         {error && !dialog && <p className="creator-matches__notice" role="alert">{error}</p>}
         {notice && <p className="creator-matches__notice" role="status">{notice}</p>}
-        {!demo && !canDecide && !decision && <p className="creator-matches__notice">Waiting for this creator’s proposal.</p>}
       </article>
       </div>
       <footer className="creator-matches__footer">
@@ -161,12 +221,14 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onFinalize, o
     <Dialog.Root open={dialog !== null} onOpenChange={open => { if (!open && !busy) { setDialog(null); setError(''); } }}>
       <Dialog.Portal><Dialog.Overlay className="creator-matches-dialog__overlay" /><Dialog.Content className="creator-matches-dialog">
         <Dialog.Title>{dialog === 'accept' ? `Accept ${creator.name}` : 'Schedule a call'}</Dialog.Title>
-        <Dialog.Description>{dialog === 'accept' ? creator.reviewInDashboard ? 'The full compensation details for this offer are unavailable here. Contact Proovd before accepting. You can continue to your dashboard.' : `Review this creator’s proposed terms before accepting: ${creator.terms || 'Standard campaign compensation terms.'}` : demo ? 'This reference profile has no booking link. Call requests become available when a creator is connected to your campaign.' : `Send a call request for ${creator.name}. Proovd will follow up to arrange a time.`}</Dialog.Description>
-        {dialog === 'call' && !demo && <label>Message<textarea value={message} onChange={event => setMessage(event.target.value)} disabled={busy} maxLength={2000} placeholder="What would you like to discuss?" /></label>}
+        <Dialog.Description>{dialog === 'accept'
+          ? `${creator.name} earns ${creator.share ?? 0}% of each sale made through their link. ${creator.theirAnswer === 'accept' ? 'They have already accepted your pitch, so accepting starts the partnership.' : 'The partnership starts once they accept your pitch too.'}`
+          : demo ? 'This reference profile has no booking link. Call requests become available when a creator is connected to your campaign.' : `Send a call request for ${creator.name}. Proovd will follow up to arrange a time.`}</Dialog.Description>
+        {dialog === 'call' && !demo && <label>Message<textarea value={message} onChange={event => setMessage(event.target.value)} disabled={busy} maxLength={1000} placeholder="What would you like to discuss?" /></label>}
         {error && <p role="alert">{error}</p>}
         <div className="creator-matches-dialog__actions">
           <Dialog.Close disabled={busy}>Close</Dialog.Close>
-          {dialog === 'accept' && (creator.reviewInDashboard ? <button onClick={onFinalize}>Continue to dashboard</button> : <button disabled={busy} onClick={() => void decide('accepted')}>{busy ? 'Saving…' : 'Accept these terms'}</button>)}
+          {dialog === 'accept' && <button disabled={busy} onClick={() => void decide('accepted')}>{busy ? 'Saving…' : 'Accept these terms'}</button>}
           {dialog === 'call' && !demo && <button disabled={busy || !message.trim()} onClick={() => void sendMeeting()}>{busy ? 'Sending…' : 'Request a call'}</button>}
         </div>
       </Dialog.Content></Dialog.Portal>

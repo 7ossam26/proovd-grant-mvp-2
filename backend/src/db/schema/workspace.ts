@@ -674,3 +674,30 @@ export type FounderInterviewBooking = typeof founderInterviewBookings.$inferSele
 export type CampaignOptionalItem = typeof campaignOptionalItems.$inferSelect;
 export type HighEffortClassification = typeof highEffortClassifications.$inferSelect;
 export type ListingFeeCalculation = typeof listingFeeCalculations.$inferSelect;
+
+/* ── campaign_visual_cards (0082) ──────────────────────────────────────────── */
+
+/**
+ * The heading and line on one product visual's card, written by Admin
+ * (2026-11-15). Keyed by the upload: the campaign page shows one card per
+ * approved visual, and this is the text on it. Kept apart from
+ * `campaign_assets`, which records what was uploaded and checked, not copy.
+ */
+export const campaignVisualCards = pgTable(
+  'campaign_visual_cards',
+  {
+    assetId: uuid('asset_id')
+      .primaryKey()
+      .references(() => campaignAssets.id),
+    campaignId: uuid('campaign_id')
+      .notNull()
+      .references(() => campaigns.id),
+    title: text('title'),
+    body: text('body'),
+    updatedBy: text('updated_by').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    campaignIdx: index('campaign_visual_cards_campaign_idx').on(t.campaignId),
+  }),
+);

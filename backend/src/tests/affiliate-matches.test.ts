@@ -1,0 +1,419 @@
+/**
+ * Matches (2026-11-16): Admin sets affiliates for a Founder before the Founder
+ * has paid, the affiliate comes in through the designed onboarding and gets a
+ * real account, and each side answers the other.
+ *
+ * One walk end to end, then the edges: who may see what (§11's Founder
+ * boundary, and one affiliate never reaching another's match), what a removed
+ * match leaves behind, and an affiliate set for a second Founder.
+ */
+
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { campaigns, campaignAffiliateAssociations } from '../db/schema/domain.js';
+import { trackingLinks } from '../db/schema/decisions.js';
+import { policyConsents } from '../db/schema/vetting.js';
+import { user } from '../db/schema/auth.js';
+import { seedAdminReauthWindow } from '../settings/service.js';
+import { startHarness, type Harness } from './app-harness.js';
+import { cookiesOf, createAdmin, signInPlain, TEST_PASSWORD, type AdminSession } from './admin-session.js';
+
+let h: Harness;
+let admin: AdminSession;
+
+beforeAll(async () => {
+  h = await startHarness({}, 'affiliate-matches');
+  admin = await createAdmin(h, 'affiliate-matches');
+  await seedAdminReauthWindow(h.db, 3600);
+});
+
+afterAll(async () => {
+  await h.stop();
+});
+
+/** A Founder who has submitted their application and not paid: the campaign is at Application review. */
+async function founderCampaign(): Promise<{ campaignId: string; founderCookie: string }> {
+  const before = h.sentEmails.messages.length;
+  const created = await request(h.app)
+    .post('/api/admin/founders/create-and-invite')
+    .set('cookie', admin.cookie)
+    .send({
+      requestKey: randomUUID(),
+      legalName: 'Dana Okafor',
+      email: `matches-founder-${randomUUID()}@example.com`,
+      businessName: 'Clipline',
+      location: 'WA',
+      invitationSource: 'introduced by a mutual contact',
+      internalOwner: 'Ada Admin',
+      whatWeUnderstood: 'Clipline turns long streams into short clips.',
+      whyInvited: 'Streamers already share its clips.',
+      expectedSetupTime: 'About two hours.',
+      campaignType: 'pre_build',
+    })
+    .expect(201);
+  const raw = /http:\/\/localhost:3000\/draft\/([A-Za-z0-9_-]+)/.exec(h.sentEmails.messages[before]!.text)![1]!;
+  await request(h.app).get(`/api/draft/${raw}`).expect(200);
+  await request(h.app)
+    .patch(`/api/draft/${raw}/vetting`)
+    .send({
+      selectedType: 'pre_build',
+      problem: 'Streamers spend hours scrubbing old VODs.',
+      solution: 'Clipline finds the best moments and cuts clips.',
+      competition: 'Editing by hand.',
+    })
+    .expect(200);
+  const submitted = await request(h.app).post(`/api/draft/${raw}/vetting/submit`).send({}).expect(201);
+  return { campaignId: created.body.campaignId as string, founderCookie: cookiesOf(submitted) };
+}
+
+async function addAffiliate(handle: string): Promise<{ prospectId: string; email: string }> {
+  const email = `${handle}-${randomUUID()}@example.com`;
+  const res = await request(h.app)
+    .post('/api/admin/creators')
+    .set('cookie', admin.cookie)
+    .send({
+      legalName: 'Maya Speaks',
+      publicHandle: handle,
+      email,
+      platform: 'youtube',
+      audienceSize: '250K subscribers',
+      audienceNiche: 'Student finance',
+      bio: 'Finance for students, in short videos.',
+    })
+    .expect(201);
+  return { prospectId: res.body.prospectId as string, email };
+}
+
+const matchesOf = (campaignId: string) => `/api/admin/campaigns/${campaignId}/matches`;
+const setMatch = (campaignId: string, prospectId: string, percent: unknown) =>
+  request(h.app).post(matchesOf(campaignId)).set('cookie', admin.cookie).send({ prospectId, percent });
+
+/** Through the designed onboarding: the invitation link, then the password step. Returns the affiliate's session. */
+async function onboard(prospectId: string, email: string): Promise<{ cookie: string; userId: string; token: string }> {
+  const link = await request(h.app)
+    .post(`/api/admin/creators/${prospectId}/invitation-link`)
+    .set('cookie', admin.cookie)
+    .send({})
+    .expect(201);
+  expect(link.body.url).toMatch(/^http:\/\/localhost:3000\/creator-invitation\/[A-Za-z0-9_-]+$/);
+  const token = String(link.body.url).split('/').pop()!;
+  await request(h.app).get(`/api/affiliate-invitation/${token}`).expect(200);
+  const account = await request(h.app)
+    .post(`/api/affiliate-invitation/${token}/account`)
+    .send({ password: TEST_PASSWORD })
+    .expect(201);
+  expect(account.body.email).toBe(email);
+  return { cookie: await signInPlain(h, email), userId: account.body.userId as string, token };
+}
+
+describe('Admin sets affiliates for a Founder before payment, and both sides answer', () => {
+  it('walks the whole loop: set, invite, account, pitch, both accept, link', async () => {
+    const { campaignId, founderCookie } = await founderCampaign();
+    const [campaign] = await h.db.select({ status: campaigns.status }).from(campaigns).where(eq(campaigns.id, campaignId));
+    // Not paid, not approved: the stage Admin approves the Founder for payment at.
+    expect(['vetting_submitted', 'account_claimed']).toContain(campaign!.status);
+
+    const { prospectId, email } = await addAffiliate('mayaspeaks');
+
+    // An invitation is tied to a campaign, so there is no link before one is set.
+    const early = await request(h.app)
+      .post(`/api/admin/creators/${prospectId}/invitation-link`)
+      .set('cookie', admin.cookie)
+      .send({})
+      .expect(422);
+    expect(early.body.error).toBe('no_campaign');
+
+    expect((await setMatch(campaignId, prospectId, 80).expect(400)).body.error).toBe('out_of_range');
+    const set = await setMatch(campaignId, prospectId, 35).expect(201);
+    expect(set.body.matches).toEqual([
+      expect.objectContaining({
+        prospectId,
+        name: 'Maya Speaks',
+        handle: '@mayaspeaks',
+        audience: '250K subscribers',
+        percent: 35,
+        founderDecision: null,
+        affiliateDecision: null,
+        state: 'waiting',
+        hasAccount: false,
+      }),
+    ]);
+    expect((set.body.pool as Array<{ prospectId: string }>).some((row) => row.prospectId === prospectId)).toBe(false);
+    const associationId = set.body.matches[0].associationId as string;
+
+    // The percentage can still change while nobody has accepted it.
+    expect((await setMatch(campaignId, prospectId, 30).expect(201)).body.matches[0].percent).toBe(30);
+    await setMatch(campaignId, prospectId, 35).expect(201);
+
+    /* ── The affiliate: invitation link → account ──────────────────────────── */
+    const affiliate = await onboard(prospectId, email);
+    const [account] = await h.db.select({ role: user.role }).from(user).where(eq(user.id, affiliate.userId));
+    expect(account?.role).toBe('affiliate');
+    // The designed onboarding shows no agreement, so none is recorded as accepted.
+    expect(await h.db.select().from(policyConsents).where(eq(policyConsents.subjectId, affiliate.userId))).toEqual([]);
+    // One account per invitation: the link is used up.
+    const again = await request(h.app).post(`/api/affiliate-invitation/${affiliate.token}/account`).send({ password: TEST_PASSWORD });
+    expect(again.status).toBeGreaterThanOrEqual(400);
+    // And they no longer need one.
+    const used = await request(h.app)
+      .post(`/api/admin/creators/${prospectId}/invitation-link`)
+      .set('cookie', admin.cookie)
+      .send({})
+      .expect(422);
+    expect(used.body.error).toBe('already_claimed');
+
+    /* ── What the affiliate sees: the Founder's pitch ──────────────────────── */
+    const mine = await request(h.app).get('/api/creator/matches').set('cookie', affiliate.cookie).expect(200);
+    expect(mine.body.profile).toMatchObject({ firstName: 'Maya', handle: '@mayaspeaks', email, audience: '250K subscribers' });
+    expect(mine.body.pitches).toEqual([
+      expect.objectContaining({
+        id: associationId,
+        campaignId,
+        product: 'Clipline',
+        founder: 'Dana',
+        problem: 'Streamers spend hours scrubbing old VODs.',
+        solution: 'Clipline finds the best moments and cuts clips.',
+        competition: 'Editing by hand.',
+        commission: 35,
+        decision: null,
+        founderDecision: null,
+        state: 'waiting',
+        link: null,
+        running: null,
+      }),
+    ]);
+
+    /* ── What the Founder sees: their matches, inside §11's boundary ───────── */
+    const theirs = await request(h.app).get(`/api/founder/campaigns/${campaignId}/matches`).set('cookie', founderCookie).expect(200);
+    expect(theirs.body.matches).toEqual([
+      {
+        associationId,
+        handle: '@mayaspeaks',
+        // The channel Admin chose when adding them, not only the broad type it belongs to.
+        platform: 'youtube',
+        audience: '250K subscribers',
+        niche: 'Student finance',
+        bio: 'Finance for students, in short videos.',
+        percent: 35,
+        decision: null,
+        affiliateDecision: null,
+        state: 'waiting',
+      },
+    ]);
+    const shown = JSON.stringify(theirs.body);
+    expect(shown).not.toContain(email);
+    expect(shown).not.toContain('Maya Speaks');
+
+    /* ── Both accept: the partnership is on, and the link exists ───────────── */
+    const founderSaid = await request(h.app)
+      .post(`/api/founder/campaigns/${campaignId}/matches/${associationId}/decision`)
+      .set('cookie', founderCookie)
+      .send({ decision: 'accept' })
+      .expect(200);
+    expect(founderSaid.body.match).toMatchObject({ decision: 'accept', state: 'waiting' });
+    // One acceptance is not a partnership.
+    expect(await h.db.select().from(trackingLinks).where(eq(trackingLinks.associationId, associationId))).toEqual([]);
+
+    expect(
+      (await request(h.app).post(`/api/creator/matches/${associationId}/decision`).set('cookie', affiliate.cookie).send({ decision: 'maybe' }).expect(400)).body.error,
+    ).toBe('invalid_value');
+    const affiliateSaid = await request(h.app)
+      .post(`/api/creator/matches/${associationId}/decision`)
+      .set('cookie', affiliate.cookie)
+      .send({ decision: 'accept' })
+      .expect(200);
+    expect(affiliateSaid.body.state).toBe('matched');
+
+    const links = await h.db.select().from(trackingLinks).where(eq(trackingLinks.associationId, associationId));
+    expect(links).toHaveLength(1);
+    // Minted inactive: the launch rules decide when it starts counting.
+    expect(links[0]!.active).toBe(false);
+
+    const after = await request(h.app).get('/api/creator/matches').set('cookie', affiliate.cookie).expect(200);
+    expect(after.body.pitches[0]).toMatchObject({
+      decision: 'accept',
+      founderDecision: 'accept',
+      state: 'matched',
+      link: { url: `http://localhost:3000/c/${links[0]!.code}`, active: false },
+    });
+
+    const adminView = await request(h.app).get(matchesOf(campaignId)).set('cookie', admin.cookie).expect(200);
+    expect(adminView.body.matches[0]).toMatchObject({ state: 'matched', hasAccount: true, founderDecision: 'accept', affiliateDecision: 'accept' });
+
+    // What they accepted is the number they saw.
+    expect((await setMatch(campaignId, prospectId, 20).expect(422)).body.error).toBe('already_accepted');
+
+    // The association itself was never moved by any of this: §14's machine is untouched.
+    const [association] = await h.db
+      .select({ status: campaignAffiliateAssociations.status })
+      .from(campaignAffiliateAssociations)
+      .where(eq(campaignAffiliateAssociations.id, associationId));
+    expect(association?.status).toBe('signed_up_waiting_for_founder');
+  });
+
+  it('keeps each side to its own: another Founder, another affiliate, nobody signed out', async () => {
+    const one = await founderCampaign();
+    const two = await founderCampaign();
+    const maya = await addAffiliate('maya-one');
+    const omar = await addAffiliate('omar-two');
+    const first = (await setMatch(one.campaignId, maya.prospectId, 35).expect(201)).body.matches[0].associationId as string;
+    await setMatch(two.campaignId, omar.prospectId, 25).expect(201);
+    const mayaSession = await onboard(maya.prospectId, maya.email);
+    const omarSession = await onboard(omar.prospectId, omar.email);
+
+    // A Founder reads and answers only their own campaign's matches.
+    await request(h.app).get(`/api/founder/campaigns/${one.campaignId}/matches`).set('cookie', two.founderCookie).expect(404);
+    await request(h.app)
+      .post(`/api/founder/campaigns/${two.campaignId}/matches/${first}/decision`)
+      .set('cookie', two.founderCookie)
+      .send({ decision: 'pass' })
+      .expect(404);
+
+    // An affiliate answers only their own pitch, and sees only their own.
+    await request(h.app).post(`/api/creator/matches/${first}/decision`).set('cookie', omarSession.cookie).send({ decision: 'pass' }).expect(404);
+    await request(h.app).post(`/api/creator/matches/${first}/end`).set('cookie', omarSession.cookie).send({}).expect(404);
+    const omarSees = await request(h.app).get('/api/creator/matches').set('cookie', omarSession.cookie).expect(200);
+    expect((omarSees.body.pitches as Array<{ id: string }>).map((pitch) => pitch.id)).not.toContain(first);
+    await request(h.app).get(`/api/creator/matches/${first}/assets/${randomUUID()}`).set('cookie', omarSession.cookie).expect(404);
+
+    // Neither role reaches the other's routes, and nothing answers a signed-out request.
+    await request(h.app).get('/api/creator/matches').expect(401);
+    await request(h.app).get('/api/creator/matches').set('cookie', one.founderCookie).expect(403);
+    await request(h.app).get(matchesOf(one.campaignId)).set('cookie', mayaSession.cookie).expect(403);
+    await request(h.app).post(matchesOf(one.campaignId)).set('cookie', one.founderCookie).send({ prospectId: maya.prospectId, percent: 50 }).expect(403);
+  });
+
+  it('shows an affiliate every Founder they are set for, and takes a removed one away', async () => {
+    const one = await founderCampaign();
+    const two = await founderCampaign();
+    const maya = await addAffiliate('maya-many');
+    const first = (await setMatch(one.campaignId, maya.prospectId, 35).expect(201)).body.matches[0].associationId as string;
+    const session = await onboard(maya.prospectId, maya.email);
+
+    // Set for a second Founder after the account exists: it is simply there.
+    const second = (await setMatch(two.campaignId, maya.prospectId, 20).expect(201)).body.matches[0].associationId as string;
+    const both = await request(h.app).get('/api/creator/matches').set('cookie', session.cookie).expect(200);
+    expect((both.body.pitches as Array<{ id: string; commission: number }>).map((pitch) => [pitch.id, pitch.commission])).toEqual([
+      [first, 35],
+      [second, 20],
+    ]);
+
+    // A pass is an answer, and it shows on the Founder's side.
+    await request(h.app).post(`/api/creator/matches/${first}/decision`).set('cookie', session.cookie).send({ decision: 'pass' }).expect(200);
+    const founderSees = await request(h.app).get(`/api/founder/campaigns/${one.campaignId}/matches`).set('cookie', one.founderCookie).expect(200);
+    expect(founderSees.body.matches[0]).toMatchObject({ affiliateDecision: 'pass', state: 'passed' });
+
+    // Ending needs a partnership to end.
+    expect((await request(h.app).post(`/api/creator/matches/${second}/end`).set('cookie', session.cookie).send({}).expect(422)).body.error).toBe('not_accepted');
+    await request(h.app).post(`/api/creator/matches/${second}/decision`).set('cookie', session.cookie).send({ decision: 'accept' }).expect(200);
+    await request(h.app).post(`/api/creator/matches/${second}/end`).set('cookie', session.cookie).send({}).expect(200);
+    const ended = await request(h.app).get('/api/creator/matches').set('cookie', session.cookie).expect(200);
+    expect((ended.body.pitches as Array<{ id: string; state: string }>).find((pitch) => pitch.id === second)?.state).toBe('ended');
+
+    // Admin removes the first: it leaves both sides, and can be set again afresh.
+    const removed = await request(h.app).delete(`${matchesOf(one.campaignId)}/${first}`).set('cookie', admin.cookie).send({}).expect(200);
+    expect(removed.body.matches).toEqual([]);
+    expect((removed.body.pool as Array<{ prospectId: string }>).some((row) => row.prospectId === maya.prospectId)).toBe(true);
+    const afterRemoval = await request(h.app).get('/api/creator/matches').set('cookie', session.cookie).expect(200);
+    expect((afterRemoval.body.pitches as Array<{ id: string }>).map((pitch) => pitch.id)).toEqual([second]);
+    expect((await request(h.app).get(`/api/founder/campaigns/${one.campaignId}/matches`).set('cookie', one.founderCookie).expect(200)).body.matches).toEqual([]);
+
+    const again = await setMatch(one.campaignId, maya.prospectId, 40).expect(201);
+    expect(again.body.matches[0]).toMatchObject({ associationId: first, percent: 40, affiliateDecision: null, state: 'waiting' });
+  });
+
+  it('lists everyone for the Affiliates tab, and shows one affiliate across every Founder', async () => {
+    const one = await founderCampaign();
+    const two = await founderCampaign();
+    const maya = await addAffiliate('maya-tab');
+    const idle = await addAffiliate('idle-tab');
+    const first = (await setMatch(one.campaignId, maya.prospectId, 35).expect(201)).body.matches[0].associationId as string;
+
+    type Row = { prospectId: string; founders: number; partnerships: number; hasAccount: boolean };
+    const listed = async () =>
+      (await request(h.app).get('/api/admin/affiliate-directory').set('cookie', admin.cookie).expect(200)).body.affiliates as Row[];
+    const before = await listed();
+    expect(before.find((row) => row.prospectId === maya.prospectId)).toMatchObject({
+      name: 'Maya Speaks',
+      handle: '@maya-tab',
+      email: maya.email,
+      platform: 'youtube',
+      audience: '250K subscribers',
+      niche: 'Student finance',
+      founders: 1,
+      partnerships: 0,
+      hasAccount: false,
+    });
+    // On the list, and set for nobody: counted as nothing rather than left out.
+    expect(before.find((row) => row.prospectId === idle.prospectId)).toMatchObject({ founders: 0, partnerships: 0 });
+    // Newest first.
+    expect(before.findIndex((row) => row.prospectId === idle.prospectId)).toBeLessThan(
+      before.findIndex((row) => row.prospectId === maya.prospectId),
+    );
+
+    const record = await request(h.app).get(`/api/admin/creators/${maya.prospectId}/matches`).set('cookie', admin.cookie).expect(200);
+    expect(record.body).toMatchObject({
+      prospectId: maya.prospectId,
+      name: 'Maya Speaks',
+      handle: '@maya-tab',
+      email: maya.email,
+      bio: 'Finance for students, in short videos.',
+      hasAccount: false,
+    });
+    expect(record.body.campaigns).toEqual([
+      expect.objectContaining({
+        associationId: first,
+        campaignId: one.campaignId,
+        founderName: 'Dana Okafor',
+        percent: 35,
+        founderDecision: null,
+        affiliateDecision: null,
+        state: 'waiting',
+      }),
+    ]);
+    // The campaign is named, and its Founder's own record is a click away.
+    expect(String(record.body.campaigns[0].campaignName).length).toBeGreaterThan(0);
+    expect(record.body.campaigns[0].founderProspectId).toMatch(/^[0-9a-f-]{36}$/);
+    // Who they could still be set for: the other campaign, never the one they already have.
+    const open = (record.body.open as Array<{ campaignId: string }>).map((row) => row.campaignId);
+    expect(open).toContain(two.campaignId);
+    expect(open).not.toContain(one.campaignId);
+
+    // Both accept: the list counts the partnership and the account.
+    const session = await onboard(maya.prospectId, maya.email);
+    // The channel Admin chose is the one their own screens open on, with what else is on file.
+    const mine = await request(h.app).get('/api/creator/matches').set('cookie', session.cookie).expect(200);
+    expect(mine.body.profile).toMatchObject({ firstName: 'Maya', handle: '@maya-tab', platform: 'youtube', audience: '250K subscribers' });
+    await request(h.app)
+      .post(`/api/founder/campaigns/${one.campaignId}/matches/${first}/decision`)
+      .set('cookie', one.founderCookie)
+      .send({ decision: 'accept' })
+      .expect(200);
+    await request(h.app).post(`/api/creator/matches/${first}/decision`).set('cookie', session.cookie).send({ decision: 'accept' }).expect(200);
+    expect((await listed()).find((row) => row.prospectId === maya.prospectId)).toMatchObject({ founders: 1, partnerships: 1, hasAccount: true });
+    const after = await request(h.app).get(`/api/admin/creators/${maya.prospectId}/matches`).set('cookie', admin.cookie).expect(200);
+    expect(after.body.campaigns[0]).toMatchObject({ state: 'matched', founderDecision: 'accept', affiliateDecision: 'accept' });
+
+    // Admin only, and an address with nobody at it says so.
+    await request(h.app).get('/api/admin/affiliate-directory').expect(401);
+    await request(h.app).get('/api/admin/affiliate-directory').set('cookie', one.founderCookie).expect(403);
+    await request(h.app).get(`/api/admin/creators/${maya.prospectId}/matches`).set('cookie', session.cookie).expect(403);
+    await request(h.app).get(`/api/admin/creators/${randomUUID()}/matches`).set('cookie', admin.cookie).expect(404);
+    await request(h.app).get('/api/admin/creators/not-an-id/matches').set('cookie', admin.cookie).expect(404);
+  });
+
+  it('refuses an affiliate it cannot add, and a link it cannot make', async () => {
+    const maya = await addAffiliate('maya-dupe');
+    const dupe = await request(h.app)
+      .post('/api/admin/creators')
+      .set('cookie', admin.cookie)
+      .send({ legalName: 'Maya Again', publicHandle: 'again', email: maya.email.toUpperCase() })
+      .expect(422);
+    expect(dupe.body.error).toBe('duplicate');
+    expect((await request(h.app).post('/api/admin/creators').set('cookie', admin.cookie).send({ legalName: 'No Email', publicHandle: 'x' }).expect(400)).body.error).toBe('invalid_value');
+    await request(h.app).post(`/api/admin/creators/${randomUUID()}/invitation-link`).set('cookie', admin.cookie).send({}).expect(404);
+    await request(h.app).get(matchesOf(randomUUID())).set('cookie', admin.cookie).expect(404);
+  });
+});

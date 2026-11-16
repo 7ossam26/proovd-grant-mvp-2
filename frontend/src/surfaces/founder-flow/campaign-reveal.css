@@ -81,3 +81,10 @@
   .campaign-review__primary { min-height:76px; border-radius:18px; font-size:clamp(22px,2vw,26px); }
   .campaign-review__primary svg { right:24px; width:26px; height:26px; }
 }
+
+/* Admin accepted the campaign (2026-11-16): a note over the page, and the way on. */
+.campaign-reveal__accepted { position:absolute; left:50%; bottom:24px; z-index:4; display:flex; align-items:center; gap:16px; max-width:calc(100% - 32px); padding:12px 12px 12px 20px; border:1px solid #a4b8ab; border-radius:16px; background:#fafafa; box-shadow:0 12px 32px rgb(1 63 23 / .14); color:#013f17; font:16px/1.4 'Satoshi',sans-serif; transform:translateX(-50%); }
+.campaign-reveal__accepted p { margin:0; }
+.campaign-reveal__accepted button { flex:none; padding:11px 20px; border:0; border-radius:12px; background:#38e995; color:#013f17; cursor:pointer; font:700 15px 'Satoshi',sans-serif; }
+.campaign-reveal__accepted button:hover { background:#29df88; }
+@media (max-width:560px) { .campaign-reveal__accepted { bottom:16px; flex-wrap:wrap; justify-content:center; text-align:center; } }

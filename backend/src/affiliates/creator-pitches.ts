@@ -51,6 +51,7 @@ import {
 import { midCampaignAdditions } from '../db/schema/live-editing.js';
 import { stripeConnectedAccounts } from '../db/schema/payments.js';
 import { buildCampaignPreview } from '../campaign/preview.js';
+import { CAMPAIGN_RUN_DAYS } from '../campaign/logic.js';
 import { readCompensationSettings, resolveCell, readFormalOpportunity } from './decisions.js';
 import type { FormalOpportunity, Refused } from './decisions.js';
 import { READINESS_LABELS } from './partnership.js';
@@ -523,6 +524,9 @@ export async function readPitchContent(
   const isIdea = campaignType === 'pre_build';
   const campaignTypeLabel = isIdea ? 'Idea Campaign' : 'Product Campaign';
 
+  // Every campaign runs CAMPAIGN_RUN_DAYS (2026-11-16), so the length is known
+  // before a launch is scheduled; once both dates exist they say it, which is
+  // longer only when Admin extended a live campaign.
   const durationDays =
     preview?.opensAt && preview.closesAt
       ? Math.max(
@@ -531,7 +535,7 @@ export async function readPitchContent(
             (Date.parse(preview.closesAt) - Date.parse(preview.opensAt)) / (24 * 60 * 60 * 1000),
           ),
         )
-      : null;
+      : CAMPAIGN_RUN_DAYS;
 
   return {
     ok: true,

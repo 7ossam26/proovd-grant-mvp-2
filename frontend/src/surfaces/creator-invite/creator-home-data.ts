@@ -2,17 +2,18 @@
  * The Creator's homepage: its menu, and what Money made and Payouts say for a
  * Creator, in the founder homepage's own pages (`founder/home-kit.tsx`).
  *
- * Its numbers are sample ones, like the founder homepage's: a Creator walking
- * the sample sees what an accepted campaign earns once it's under way. A real
- * invitation has nothing accepted on an account yet, so its pages show nothing
- * made rather than a figure nobody earned.
+ * The sample's numbers are sample ones, like the founder homepage's: a Creator
+ * walking the sample sees what an accepted campaign earns once it's under way.
+ * A real account's come from its own matches (2026-11-16): the clicks and
+ * sales through its link on a live campaign, and nothing else — no balance,
+ * payout or chart that nobody earned.
  */
 
 import { FOUNDER_KIT, type HomeKit, type MenuPage } from '../founder/home-kit.js';
 import { axisStep, seriesFor, type HomeSeries, type Metric, type MoneyProgress, type MoneyTask, type ProgressState, type Range } from '../founder/founder-home-data.js';
 import { payoutBalance, type Withdrawal } from '../founder/founder-payouts-data.js';
 import type { Invite } from './invite.js';
-import { earnedFrom, type Pitch } from './pitches.js';
+import { earnedFrom, matchOf, type Pitch } from './pitches.js';
 
 export type CreatorPage = 'pitches' | 'management' | 'money' | 'resources' | 'payouts';
 export const CREATOR_PAGES: readonly CreatorPage[] = ['pitches', 'management', 'money', 'resources', 'payouts'];
@@ -114,11 +115,26 @@ function channelLink(handle: string, platform: string | null): { href: string; t
   return href ? { href, text: `@${name}`, label: `Open your channel, @${name}` } : null;
 }
 
-/** The Creator's own link for a campaign: what they share, and what their clicks and sales are counted through. */
-export function affiliateLink(invite: Invite, pitch: Pitch): string {
+/**
+ * The Creator's own link for a campaign: what they share, and what their clicks
+ * and sales are counted through. An account's is the one Proovd made when both
+ * sides accepted, so until then there is none.
+ */
+export function affiliateLink(invite: Invite, pitch: Pitch): string | null {
+  if (invite.account) return matchOf(invite, pitch)?.link?.url ?? null;
   const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   const who = slug(invite.profile.handle.replace(/^@/, '')) || slug(invite.profile.firstName) || 'you';
   return `https://proovd.co/${slug(pitch.product) || pitch.id}/${who}`;
+}
+
+/** The link as the scripts and kits write it: the link, or where it will come from. */
+export function linkText(invite: Invite, pitch: Pitch): string {
+  return affiliateLink(invite, pitch) ?? `your ${pitch.product} link (it arrives once ${pitch.founder ?? 'the founder'} accepts)`;
+}
+
+/** Whether a link is counting clicks yet. The sample's always are; an account's once Proovd switches it on. */
+export function linkCounting(invite: Invite, pitch: Pitch): boolean {
+  return invite.account ? matchOf(invite, pitch)?.link?.active === true : true;
 }
 
 /**
@@ -146,7 +162,8 @@ export function creatorKit(invite: Invite, active: readonly Pitch[], campaign: s
   const sales = roundCents(picked.reduce((sum, pitch) => sum + (pitch.running?.sales ?? 0), 0));
   const cut = roundCents(picked.reduce((sum, pitch) => sum + earnedFrom(pitch), 0));
   const allCut = roundCents(running.reduce((sum, pitch) => sum + earnedFrom(pitch), 0));
-  const withdrawals = earning ? SAMPLE_WITHDRAWALS : [];
+  // Only the sample has a balance and past payouts to show; a real account's come from Stripe, not from here.
+  const withdrawals = earning && invite.sample ? SAMPLE_WITHDRAWALS : [];
   const founder = lead?.founder ?? 'Founder';
   const resources = homePath(invite.token, 'resources');
   const standing = standingOf(picked);
@@ -198,10 +215,10 @@ export function creatorKit(invite: Invite, active: readonly Pitch[], campaign: s
         { title: 'Payout', detail: 'Stripe pays your bank. Your first-ever payout can take 7⁠—⁠14 days.' },
       ],
       stepNow: earning ? 1 : -1,
-      balance: payoutBalance(allCut, earning ? SAMPLE_AVAILABLE : 0, withdrawals),
+      balance: payoutBalance(allCut, earning && invite.sample ? SAMPLE_AVAILABLE : 0, withdrawals),
       withdrawals,
       projectedCaption: 'Your cut, once the products ship.',
-      alreadySetUp: earning,
+      alreadySetUp: earning && invite.sample,
     },
   };
 }

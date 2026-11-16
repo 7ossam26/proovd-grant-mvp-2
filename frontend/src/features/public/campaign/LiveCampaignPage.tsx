@@ -25,8 +25,8 @@ import type { CampaignView } from './types.js';
 /** Assembles the `CampaignView` from the public payload, or null if incomplete. */
 function toCampaignView(res: LiveCampaignResponse): CampaignView | null {
   const p = res.campaign;
-  // A live campaign always has dates and at least one reward (launch requires a
-  // close date, and review requires rewards). If any is missing, there is no
+  // A live campaign always has dates and at least one reward (the launch stamps
+  // the close, 14 days after it goes live, and review requires rewards). If any is missing, there is no
   // coherent page to render.
   if (!p.opensAt || !p.closesAt || p.rewards.length === 0) return null;
   const featuredRewardSku = p.featuredRewardSku ?? p.rewards[0]!.sku;

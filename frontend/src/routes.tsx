@@ -5,7 +5,6 @@ import { MotionProvider } from './motion/MotionProvider.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { LinkUnavailable } from './surfaces/LinkUnavailable.js';
 import { PublicLayout } from './features/public/PublicLayout.js';
-import { Home } from './features/public/Home.js';
 import { About } from './features/public/About.js';
 import { HowPaymentsWork } from './features/public/HowPaymentsWork.js';
 import { Safety } from './features/public/Safety.js';
@@ -17,6 +16,7 @@ import { AdminLayout } from './features/admin/AdminLayout.js';
 import { AdminSignIn } from './features/admin/AdminSignIn.js';
 import { SectionPlaceholder, AdminAddressRetired } from './features/admin/SectionPlaceholder.js';
 import { FoundersPanel } from './features/admin/founders/FoundersPanel.js';
+import { AffiliatesPanel } from './features/admin/affiliates/AffiliatesPanel.js';
 import { RequireRole, RedirectIfAuthenticated } from './lib/routeGuards.js';
 import { roleHome } from './lib/session.js';
 import { CampaignBuild } from './surfaces/founder/CampaignBuild.js';
@@ -26,6 +26,7 @@ import { BackersPage } from './surfaces/founder/BackersPage.js';
 import { SettingsPage } from './surfaces/founder/SettingsPage.js';
 import { FounderCampaigns } from './surfaces/founder/FounderCampaigns.js';
 import { SignIn, ResetPassword } from './surfaces/auth/SignIn.js';
+import { AuthLayout } from './surfaces/auth/AuthLayout.js';
 import {
   CreatorNotificationSettings,
 } from './surfaces/notifications/NotificationSettings.js';
@@ -227,13 +228,17 @@ const policyRoutes: RouteObject[] = POLICY_DOCUMENTS.map((document) => ({
 }));
 
 const rootChildren: RouteObject[] = [
+  // The root address has no page of its own: `app.proovd.co` opens on the
+  // sign-in form. Somebody already signed in passes straight through it to
+  // their own home (`RedirectIfAuthenticated` on `/signin`), so the wordmark
+  // links that point at `/` still land everyone somewhere sensible.
+  { index: true, element: <Navigate to="/signin" replace /> },
   {
     // Pathless layout: header, main, footer, and the staffed-hours chat gate
     // wrap every browsable public route. The exception catch-all below owns a
     // smaller recovery shell.
     element: <PublicLayout />,
     children: [
-      { index: true, element: <Home /> },
       { path: 'about', element: <About /> },
       { path: 'how-payments-work', element: <HowPaymentsWork /> },
       { path: 'safety', element: <Safety /> },
@@ -257,12 +262,17 @@ const rootChildren: RouteObject[] = [
         path: 'campaign/:campaignId',
         element: <LiveCampaignPage />,
       },
-      // §5.1, §5.2, §5.3, §5.5. The one sign-in address, and the reset that
-      // §5.5 grants all three account roles. Inside the public shell — unlike
-      // the token surfaces, these are browsable addresses reached from the
-      // header, so the site's header, footer, and staffed-hours chat belong
-      // around them. They are deliberately NOT in §18's fourteen-route
-      // inventory; see `ACCOUNT_ROUTES` in `features/public/site.ts`.
+    ],
+  },
+  {
+    // §5.1, §5.2, §5.3, §5.5. The one sign-in address, and the reset that
+    // §5.5 grants all three account roles. Their own shell rather than the
+    // public site's: `app.proovd.co/` opens on this form, so it carries only
+    // the Proovd logo and Help — no site navigation, no footer. They are
+    // deliberately NOT in §18's route inventory; see `ACCOUNT_ROUTES` in
+    // `features/public/site.ts`.
+    element: <AuthLayout />,
+    children: [
       // Already-signed-in visitors never see this form: `RedirectIfAuthenticated`
       // sends them to their own home (or to `?next=` when it is a same-site
       // path). Asking somebody to re-enter a password they have already proved
@@ -271,7 +281,7 @@ const rootChildren: RouteObject[] = [
       {
         path: 'signin',
         element: (
-          <RedirectIfAuthenticated>
+          <RedirectIfAuthenticated quietWhileChecking>
             <SignIn />
           </RedirectIfAuthenticated>
         ),
@@ -299,6 +309,7 @@ const rootChildren: RouteObject[] = [
     path: 'admin/signin',
     element: (
       <RedirectIfAuthenticated
+        quietWhileChecking
         // An authenticated non-Admin goes to their OWN home, never to `next` —
         // `next` points into `/admin`, and bouncing them there just produces a
         // refusal one navigation later.
@@ -339,6 +350,22 @@ const rootChildren: RouteObject[] = [
     element: (
       <RequireRole allow={['admin']} signInPath="/admin/signin">
         <FoundersPanel />
+      </RequireRole>
+    ),
+  },
+  {
+    /*
+      The Affiliates panel (2026-11-16) — the second tab, in the Founders
+      panel's own frame and stylesheet, and outside `AdminLayout` for the same
+      reason. The list is `/admin/creators` and one affiliate is
+      `/admin/creators/<id>`; the address keeps the word the backend's links
+      and the Tasks register already use. A deeper address under it still
+      resolves through the `creators/*` child below, which sends it here.
+    */
+    path: 'admin/creators/:prospectId?',
+    element: (
+      <RequireRole allow={['admin']} signInPath="/admin/signin">
+        <AffiliatesPanel />
       </RequireRole>
     ),
   },
@@ -392,10 +419,10 @@ const rootChildren: RouteObject[] = [
         The server is untouched. Every `/api/admin/*` router is still mounted
         and still tested, so a rebuilt section has its data on day one.
       */
-      {
-        path: 'creators/*',
-        element: <SectionPlaceholder name="Affiliates" did="hold every Affiliate's record — their verification, campaigns, earnings and standing" />,
-      },
+      /* Affiliates is built (2026-11-16) and routed above this group. Only an
+         address deeper than `/admin/creators/<id>` reaches here, and it goes
+         to the list rather than to a placeholder for a section that exists. */
+      { path: 'creators/*', element: <Navigate to="/admin/creators" replace /> },
       {
         path: 'backers/*',
         element: <SectionPlaceholder name="Backers" did="list every pre-order beside the person who placed it" />,

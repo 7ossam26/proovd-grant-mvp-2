@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Clipzy campaign page</title>
 <script src="./proovd-scope.js"></script>
+<script src="./founder-content.js"></script>
 <script src="./vendor/react.js"></script>
 <script src="./vendor/react-dom.js"></script>
 <script>(function(d){try{if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&"IntersectionObserver" in window&&window.CSS&&CSS.supports("translate","0 1px")){d.classList.add("cz-armed");window.__czFailsafe=setTimeout(function(){d.classList.remove("cz-armed")},4000)}}catch(e){}})(document.documentElement);</script>
@@ -181,13 +182,13 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 <div id="campaign-page" style="min-height:960px; background:var(--brand-surface,#ffffff); color:var(--brand-body,#121212); font-family:'DM Sans', Arial, sans-serif; font-size:16px; line-height:1.55; -webkit-font-smoothing:antialiased">
 
 <header data-cz-scene="load" style="box-sizing:border-box; max-width:1020px; width:calc(100% - clamp(40px, 8.75vw, 112px)); margin:32px auto 0; padding:17px 0; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px 28px">
-<a id="campaign-logo" data-cz="fade" href="#" aria-label="Clipzy campaign home" style="font-size:36px; font-weight:700; line-height:1; letter-spacing:-.07em; color:var(--brand-ink,#121212); text-decoration:none; transform:translateX(var(--logo-offset, 0px)); --d:40">clipzy.</a>
+<a id="campaign-logo" data-cz="fade" href="#" aria-label="{{ brandHomeLabel }}" style="font-size:36px; font-weight:700; line-height:1; letter-spacing:-.07em; color:var(--brand-ink,#121212); text-decoration:none; transform:translateX(var(--logo-offset, 0px)); --d:40"><sc-if value="{{ logoImage }}"><img class="cz-logo" src="{{ logoSrc }}" alt="{{ logoAlt }}" style="display:block; width:auto; max-width:200px; height:38px; object-fit:contain"></sc-if><sc-if value="{{ logoText }}">{{ logoWord }}</sc-if></a>
 <nav aria-label="Main navigation" style="display:flex; flex-wrap:wrap; gap:8px 28px; font-size:17px"><a href="#product" data-cz="fade" style="color:var(--brand-body,#666666); text-decoration:none; --d:120">The app</a><a href="#rewards" data-cz="fade" style="color:var(--brand-body,#666666); text-decoration:none; --d:160">Plans</a><a href="#updates" data-cz="fade" style="color:var(--brand-body,#666666); text-decoration:none; --d:200">Updates</a><a href="#questions" data-cz="fade" style="color:var(--brand-body,#666666); text-decoration:none; --d:240">Questions</a></nav>
 </header>
 
 <section id="hero" data-cz-scene="load" aria-labelledby="campaign-heading">
 
-<div id="hero-carousel" data-cz="settle" role="region" aria-roledescription="carousel" aria-label="Where Clipzy has come up" tabindex="0" style="flex: 0 1 440px; min-width: min(280px, 100%); display: flex; gap: 14px; --d:100; --cz-dur:1500ms; --cz-fo:1100ms">
+<div id="hero-carousel" data-cz="settle" role="region" aria-roledescription="carousel" aria-label="{{ heroCarouselLabel }}" tabindex="0" style="flex: 0 1 440px; min-width: min(280px, 100%); display: flex; gap: 14px; --d:100; --cz-dur:1500ms; --cz-fo:1100ms">
 
 <div style="flex: 1; min-width: 0">
 <div style="box-sizing: border-box; height: clamp(480px, 38vw, 540px); display: flex; flex-direction: column">
@@ -314,8 +315,8 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 
 <div id="hero-action" style="min-width:0">
 <div id="hero-copy" style="min-width:0">
-<h1 id="campaign-heading" style="margin:12px 0 0; font-size:49px; font-weight:500; line-height:1.04; letter-spacing:-.055em"><span class="motion-line"><span data-cz="line" style="--d:200">Make captioned social media</span></span> <span class="motion-line"><span data-cz="line" style="--d:290">videos, right from your phone.</span></span></h1>
-<p data-cz="soft" style="--d:520; max-width:480px; margin:20px 0 0; font-size:19px; line-height:1.55; color:var(--brand-body,#555555)">You’ve already spent hours making the content. Give the best moments a life beyond the stream, without spending the rest of your night editing.</p>
+<h1 id="campaign-heading" data-field="build.hero_headline" data-empty="{{ headlineEmpty }}" style="margin:12px 0 0; font-size:49px; font-weight:500; line-height:1.04; letter-spacing:-.055em"><span class="motion-line"><span data-cz="line" style="--d:200">{{ headA }}</span></span> <span class="motion-line"><span data-cz="line" style="--d:290">{{ headB }}</span></span></h1>
+<p data-cz="soft" data-field="build.hero_subheadline" data-empty="{{ descriptionEmpty }}" style="--d:520; max-width:480px; margin:20px 0 0; font-size:19px; line-height:1.55; color:var(--brand-body,#555555)">{{ heroDescription }}</p>
 </div>
 <div id="hero-offer" style="margin-top:-9px; padding:26px; border:0.666667px none var(--brand-border,#121212); border-radius:20px; overflow:hidden">
 <div id="hero-preorder-control" data-cz="soft" style="box-sizing:border-box; margin-top:16px; --d:820">
@@ -324,12 +325,13 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 </div>
 
 <div id="hero-funding" data-cz="soft" style="--d:640" role="region" aria-label="Campaign funding progress">
-<div class="funding-original">
+<div class="funding-original" data-bound="true">
 <div class="funding-original-row">
-<span class="funding-original-count"><span class="funding-avatars" aria-hidden="true"><img src="./assets/30b2c5d764be821984e6074eeb1dae03.jpg" alt="" width="30" height="30"><img src="./assets/be932026e0821c835fb1acad88992f21.jpg" alt="" width="30" height="30"></span><span><strong data-cz-count="760">412</strong> of 500 preordered</span></span>
-<span class="funding-original-deadline">8 days left</span>
+<sc-if value="{{ fundingSample }}"><span class="funding-original-count"><span class="funding-avatars" aria-hidden="true"><img src="./assets/30b2c5d764be821984e6074eeb1dae03.jpg" alt="" width="30" height="30"><img src="./assets/be932026e0821c835fb1acad88992f21.jpg" alt="" width="30" height="30"></span><span><strong data-cz-count="760">412</strong> of 500 preordered</span></span>
+<span class="funding-original-deadline">8 days left</span></sc-if><sc-if value="{{ fundingFounder }}"><span class="funding-original-count"><span><strong>{{ fundingLead }}</strong>{{ fundingRest }}</span></span>
+<sc-if value="{{ fundingDaysShown }}"><span class="funding-original-deadline">{{ fundingDays }}</span></sc-if></sc-if>
 </div>
-<div class="funding-original-track" role="progressbar" aria-label="Campaign preorder progress" aria-valuenow="82.4" aria-valuemin="0" aria-valuemax="100" aria-valuetext="412 of 500 preorders"><span data-funding-fill data-cz="fill" style="width:82.4%; --d:760"></span></div>
+<div class="funding-original-track" role="progressbar" aria-label="Campaign preorder progress" aria-valuenow="{{ fundingPercent }}" aria-valuemin="0" aria-valuemax="100" aria-valuetext="{{ fundingValueText }}"><span data-funding-fill data-cz="fill" style="width:{{ fundingPercent }}%; --d:760"></span></div>
 </div>
 </div>
 </div>
@@ -346,9 +348,17 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 </div>
 </section>
 
-<section id="product" class="product-bento-gallery" aria-label="Clipzy product screenshots" style="background:var(--brand-surface,#ffffff)">
+<sc-if value="{{ productShown }}">
+<section id="product" class="product-bento-gallery" aria-label="{{ productLabel }}" style="background:var(--brand-surface,#ffffff)">
 <div class="product-bento-inner">
-<div class="product-bento-grid">
+<div class="product-bento-grid" data-count="{{ productCount }}">
+<sc-for list="{{ productTiles }}" as="tile" hint-placeholder-count="0">
+<figure class="{{ tile.className }}" data-cz-scene data-cz="tile-pop">
+<div class="product-bento-media"><sc-if value="{{ tile.isImage }}"><img src="{{ tile.src }}" alt="{{ tile.alt }}" width="{{ tile.width }}" height="{{ tile.height }}" loading="lazy"></sc-if><sc-if value="{{ tile.isVideo }}"><video src="{{ tile.src }}" aria-label="{{ tile.alt }}" controls playsinline preload="metadata"></video></sc-if></div>
+<sc-if value="{{ tile.hasText }}"><figcaption><sc-if value="{{ tile.hasTitle }}"><h3 data-field="{{ tile.titleKey }}" data-empty="{{ tile.titleEmpty }}">{{ tile.title }}</h3></sc-if><sc-if value="{{ tile.hasBody }}"><p data-field="{{ tile.bodyKey }}" data-empty="{{ tile.bodyEmpty }}">{{ tile.body }}</p></sc-if></figcaption></sc-if>
+</figure>
+</sc-for>
+<sc-if value="{{ productSample }}">
 <figure class="product-bento-tile product-bento-lead" data-cz-scene data-cz="tile-pop">
 <div class="product-bento-media"><img src="./assets/ff759ca47be1836d60c37eca28861022.jpg" alt="Clipzy clip details with download, edit and export, and share actions" width="917" height="2048"></div>
 <figcaption><h3>Pick a clip you like.</h3><p>Find a moment worth sharing.</p></figcaption>
@@ -361,9 +371,11 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 <div class="product-bento-media"><img src="./assets/d095529c5349efa05213e6bf04913c41.jpg" alt="Clipzy caption editor with text, timing, and style controls" width="917" height="2048"></div>
 <figcaption><h3>Add captions. Share it.</h3><p>Edit the words, then save the video to your phone.</p></figcaption>
 </figure>
+</sc-if>
 </div>
 </div>
 </section>
+</sc-if>
 
 <section id="feature-suggestions" aria-labelledby="build-together-heading">
 <div class="feature-suggestions-inner">
@@ -403,16 +415,18 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 <section id="story" data-cz-scene style="background:var(--brand-surface,#ffffff); text-align:center">
 <div style="box-sizing:border-box; max-width:1168px; width:calc(100% - clamp(40px, 8.75vw, 112px)); margin:0 auto; padding:104px 0">
 <h2 data-cz="head" style="margin:0 auto; font-size:clamp(36.4px, 4.186vw, 54.6px); font-weight:500; line-height:1.05; letter-spacing:-.055em">Good moments<br>deserve another view.</h2>
+<sc-if value="{{ storyImageShown }}">
 <figure style="width:91%; max-width:382.2px; margin:56px auto 0">
-<div class="story-aperture"><img src="./assets/be932026e0821c835fb1acad88992f21.jpg" alt="Creator campaign image" width="935" height="1384" style="display:block; width:100%; height:auto; aspect-ratio:935 / 1384; object-fit:cover; border-radius:16px"></div>
+<div class="story-aperture"><img src="{{ storyImage }}" alt="{{ storyImageAlt }}" width="935" height="1384" style="display:block; width:100%; height:auto; aspect-ratio:935 / 1384; object-fit:cover; border-radius:16px"></div>
 </figure>
-<p data-cz-scene data-cz="soft" style="max-width:540px; margin:40px auto 0; font-size:17px; line-height:1.75; color:var(--brand-body,#666666)">Your stream keeps moving. Clipzy helps you revisit the moments, pick your favorites, and make them ready for a vertical feed.</p>
+</sc-if>
+<p data-cz-scene data-cz="soft" style="max-width:540px; margin:40px auto 0; font-size:17px; line-height:1.75; color:var(--brand-body,#666666); white-space:pre-line" data-field="build.public_story" data-empty="{{ storyEmpty }}">{{ storyText }}</p>
 </div>
 </section>
 
 <section id="love" aria-labelledby="love-heading" style="overflow:hidden; background:var(--brand-surface,#ffffff); color:var(--brand-body,#121212); font-family:'DM Sans', Arial, sans-serif; font-size:16px; line-height:1.55; -webkit-font-smoothing:antialiased">
 <div data-cz-scene style="box-sizing:border-box; max-width:1168px; width:calc(100% - clamp(40px, 8.75vw, 112px)); margin:0 auto; padding:104px 0 0; text-align:center">
-<h2 id="love-heading" data-cz="head" style="max-width:760px; margin:0 auto; font-size:clamp(38px, 4.4vw, 56px); font-weight:500; line-height:1.06; letter-spacing:-.055em">Here’s what people like you are saying about Clipzy.</h2>
+<h2 id="love-heading" data-cz="head" style="max-width:760px; margin:0 auto; font-size:clamp(38px, 4.4vw, 56px); font-weight:500; line-height:1.06; letter-spacing:-.055em">{{ loveHeading }}</h2>
 </div>
 
 <div class="love-rows" data-cz-scene style="display:grid; gap:16px; margin-top:64px; padding-bottom:104px">
@@ -435,13 +449,29 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 </div>
 </section>
 
+<sc-if value="{{ plansShown }}">
 <section id="rewards" class="compact-plans" aria-labelledby="plans-heading" style="background:var(--brand-surface,#ffffff);">
 <div class="plans-inner">
 <div class="plans-heading" data-cz-scene>
 <h2 id="plans-heading" data-cz="head">Preorder now. Pay less.</h2>
 <p data-cz="soft" style="--d:140">These prices are just for preorders. They go up after the campaign.</p>
 </div>
-<div class="plans-grid">
+<div class="plans-grid" data-count="{{ planCount }}">
+<sc-for list="{{ plans }}" as="plan" hint-placeholder-count="0">
+<article class="plan-card" data-cz-scene data-cz="rise" data-cz-order="{{ plan.order }}" aria-labelledby="{{ plan.headingId }}">
+<h3 id="{{ plan.headingId }}" data-field="{{ plan.titleKey }}">{{ plan.title }}</h3>
+<p class="plan-price" data-bound="true"><span class="plan-full-price">{{ plan.price }}</span><span class="plan-price-label">Preorder price</span></p>
+<div class="plan-benefits">
+<ul data-field="{{ plan.featuresKey }}" data-field-list="true">
+<sc-for list="{{ plan.features }}" as="feature" hint-placeholder-count="0"><li><svg class="plan-benefit-check" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12 5 5L20 6.5"/></svg><span>{{ feature.text }}</span></li></sc-for>
+</ul>
+</div>
+<sc-if value="{{ plan.hasDescription }}"><p class="plan-description" data-field="{{ plan.descriptionKey }}">{{ plan.description }}</p></sc-if>
+<span class="corner-focus-wrap plan-preorder-wrap"><button class="{{ plan.buttonClass }}" type="button">$3 Preorder</button></span>
+<sc-if value="{{ plan.hasLater }}"><p class="plan-payment-note plan-later-price" data-bound="true"><span>{{ plan.later }}</span> after the campaign</p></sc-if>
+</article>
+</sc-for>
+<sc-if value="{{ plansSample }}">
 <article class="plan-card" data-cz-scene data-cz="rise" data-cz-order="1" aria-labelledby="plan-founding" data-plan-entitlements="[&quot;Review your Twitch clips&quot;, &quot;Keep, archive &amp; undo&quot;, &quot;Organize clips in collections&quot;, &quot;Download clips to your phone&quot;, &quot;Vertical framing &amp; trimming&quot;, &quot;Editable captions&quot;]">
 <h3 id="plan-founding">Founding backer</h3>
 <p class="plan-price"><span class="plan-full-price">$79</span><span class="plan-price-label">Preorder price</span></p>
@@ -489,28 +519,30 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 <span class="corner-focus-wrap plan-preorder-wrap"><button class="plan-preorder" type="button">$3 Preorder</button></span>
 <p class="plan-payment-note plan-later-price"><span>$229</span> after the campaign</p>
 </article>
+</sc-if>
 </div>
-<div class="plans-progress" data-cz-scene data-cz="soft" role="region" aria-label="Plan reservation progress">
-<p class="plans-progress-line"><span class="funding-avatars" aria-hidden="true"><img src="./assets/30b2c5d764be821984e6074eeb1dae03.jpg" alt="" width="30" height="30"><img src="./assets/be932026e0821c835fb1acad88992f21.jpg" alt="" width="30" height="30"></span><span><strong data-cz-count="200">412</strong> of 500 reserved</span><span class="plans-progress-days">8 days left</span></p>
-<div class="plans-progress-track" role="progressbar" aria-label="Plan reservation progress" aria-valuenow="82.4" aria-valuemin="0" aria-valuemax="100" aria-valuetext="412 of 500 reserved"><span data-cz="fill" style="width:82.4%; --d:200"></span></div>
+<div class="plans-progress" data-bound="true" data-cz-scene data-cz="soft" role="region" aria-label="Plan reservation progress">
+<p class="plans-progress-line"><sc-if value="{{ fundingSample }}"><span class="funding-avatars" aria-hidden="true"><img src="./assets/30b2c5d764be821984e6074eeb1dae03.jpg" alt="" width="30" height="30"><img src="./assets/be932026e0821c835fb1acad88992f21.jpg" alt="" width="30" height="30"></span><span><strong data-cz-count="200">412</strong> of 500 reserved</span><span class="plans-progress-days">8 days left</span></sc-if><sc-if value="{{ fundingFounder }}"><span><strong>{{ fundingLead }}</strong>{{ plansRest }}</span><sc-if value="{{ fundingDaysShown }}"><span class="plans-progress-days">{{ fundingDays }}</span></sc-if></sc-if></p>
+<div class="plans-progress-track" role="progressbar" aria-label="Plan reservation progress" aria-valuenow="{{ fundingPercent }}" aria-valuemin="0" aria-valuemax="100" aria-valuetext="{{ plansValueText }}"><span data-cz="fill" style="width:{{ fundingPercent }}%; --d:200"></span></div>
 </div>
 </div>
 </section>
+</sc-if>
 
 <section id="maker" class="founder-interview" aria-labelledby="founder-heading">
 <div class="founder-interview-column">
 <div class="founder-interview-heading" data-cz-scene>
-<h2 id="founder-heading" data-cz="head">3 mins with FrOzair</h2>
-<p class="founder-interview-intro" data-cz="soft" style="--d:140">The story behind Clipzy, in 3 mins.</p>
+<h2 id="founder-heading" data-cz="head">{{ interviewHeading }}</h2>
+<p class="founder-interview-intro" data-cz="soft" style="--d:140">{{ interviewIntro }}</p>
 </div>
 <div class="founder-interview-body" data-cz-scene>
-<img class="founder-portrait" data-cz="settle" style="--d:120" src="./assets/2bb088f4b33bdec910ad83fe7233be41.jpg" width="400" height="400" alt="FrOzair, creator of Clipzy">
+<img class="founder-portrait" data-cz="settle" style="--d:120" src="{{ founderPhoto }}" width="400" height="400" alt="{{ founderPhotoAlt }}">
 <div class="founder-player" data-playing="false" aria-label="Founder interview player">
 <div class="founder-content">
 <div class="founder-audio-top">
 <header class="founder-player-header">
-<p class="founder-name" data-cz="fade" style="--d:200">FrOzair</p>
-<p class="founder-topic" data-cz="fade" style="--d:260">Why I’m building Clipzy</p>
+<p class="founder-name" data-cz="fade" data-field="build.founder_display_name" style="--d:200">{{ founderName }}</p>
+<p class="founder-topic" data-cz="fade" data-bound="true" style="--d:260">{{ founderTopic }}</p>
 </header>
 <div class="founder-playback">
 <button class="founder-play" data-cz="pop" style="--d:320" type="button" disabled="" aria-label="Founder interview audio unavailable" aria-describedby="founder-audio-status">
@@ -537,13 +569,13 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 <div class="updates-mailbox" data-cz-scene>
 <div class="mailbox-toolbar" data-cz="fade" style="--d:120">
 <div class="mailbox-inbox-label"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 4.5h15l2 9V20h-19v-6.5l2-9Z"/><path d="M2.5 13.5H8l2 3h4l2-3h5.5"/></svg><strong>Inbox</strong><span>3 updates</span></div>
-<div class="mailbox-owner"><img src="./assets/2bb088f4b33bdec910ad83fe7233be41.jpg" alt="" width="40" height="40"><strong>Fr0zair</strong></div>
+<div class="mailbox-owner"><img src="{{ founderPhoto }}" alt="" width="40" height="40"><strong>{{ mailName }}</strong></div>
 </div>
 <div class="mailbox-body">
 <div class="mailbox-thread-list" data-cz-stagger="140,65" role="tablist" aria-label="Campaign updates" aria-orientation="vertical">
 <sc-for list="{{ updates }}" as="u" hint-placeholder-count="3">
 <button class="mailbox-thread" data-cz="thread" type="button" role="tab" aria-selected="{{ u.selected }}" onClick="{{ u.select }}">
-<span class="mailbox-thread-meta"><span>Fr0zair</span><span>{{ u.short }}</span></span>
+<span class="mailbox-thread-meta"><span>{{ mailName }}</span><span>{{ u.short }}</span></span>
 <strong class="mailbox-thread-subject">{{ u.title }}</strong>
 <span class="mailbox-thread-preview">{{ u.lead }}</span>
 </button>
@@ -553,8 +585,8 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 <article class="mailbox-reading-pane" role="tabpanel">
 <h3 class="mailbox-subject">{{ current.title }}</h3>
 <div class="mailbox-sender">
-<img src="./assets/2bb088f4b33bdec910ad83fe7233be41.jpg" alt="" width="44" height="44">
-<dl><div><dt>From</dt><dd>Fr0zair</dd></div><div><dt>Date</dt><dd>{{ current.long }}</dd></div></dl>
+<img src="{{ founderPhoto }}" alt="" width="44" height="44">
+<dl><div><dt>From</dt><dd>{{ mailName }}</dd></div><div><dt>Date</dt><dd>{{ current.long }}</dd></div></dl>
 </div>
 <div class="mailbox-message">
 <p class="mailbox-message-lead">{{ current.lead }}</p>
@@ -564,9 +596,10 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 <aside class="mailbox-community" data-cz="soft" style="--d:460" aria-labelledby="community-heading">
 <div class="mailbox-community-copy">
 <h3 id="community-heading">Get the next update first.</h3>
-<p>Fr0zair posts every change in the Discord before it lands here.</p>
+<p>{{ communityLine }}</p>
 </div>
-<span class="corner-focus-wrap mailbox-button-wrap"><button class="mailbox-discord-button" type="button" disabled="" aria-label="Join the Discord; invite not configured"><svg viewBox="0 0 24 24" width="28" height="28" fill="#ffffff" aria-hidden="true" style="flex:none"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"></path></svg><span>Join the Discord</span></button></span>
+<sc-if value="{{ communityLinked }}"><span class="corner-focus-wrap mailbox-button-wrap"><a class="mailbox-discord-button" data-bound="true" href="{{ communityHref }}" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><span>{{ communityLabel }}</span></a></span></sc-if>
+<sc-if value="{{ communityMissing }}"><span class="corner-focus-wrap mailbox-button-wrap"><button class="mailbox-discord-button" type="button" disabled="" aria-label="Join the Discord; invite not configured"><svg viewBox="0 0 24 24" width="28" height="28" fill="#ffffff" aria-hidden="true" style="flex:none"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"></path></svg><span>Join the Discord</span></button></span></sc-if>
 </aside>
 </div>
 </div>
@@ -599,17 +632,24 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 </div>
 </section>
 
+<sc-if value="{{ faqsShown }}">
 <section id="questions" style="box-sizing:border-box; max-width:1320px; width:calc(100% - clamp(40px, 8.75vw, 112px)); margin:0 auto; padding:88px 0; display:flex; flex-wrap:wrap; justify-content:space-between; gap:32px 130px">
 <h2 data-cz-scene data-cz="head" style="flex:1 1 340px; max-width:461px; margin:0; font-size:clamp(40px, 4.3vw, 55px); font-weight:500; line-height:1.09; letter-spacing:-.055em">A few things<br>worth knowing.</h2>
 <div data-cz-scene style="flex:1 1 420px; max-width:577px; min-width:0">
+<sc-for list="{{ faqs }}" as="faq" hint-placeholder-count="0">
+<details open="{{ faq.open }}"><summary data-field="{{ faq.questionKey }}" style="display:flex; align-items:center; justify-content:space-between; gap:28px; padding:27px 0; font-size:20.5px; font-weight:500; line-height:1.4; cursor:pointer">{{ faq.question }}<span class="faq-toggle" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 12h14"/><path class="faq-plus-stem" d="M12 5v14"/></svg></span></summary><p style="margin:0; padding:0 25px 24px 0; font-size:16px; line-height:1.8; color:var(--brand-body,#666666); white-space:pre-line" data-field="{{ faq.answerKey }}">{{ faq.answer }}</p></details>
+</sc-for>
+<sc-if value="{{ faqsSample }}">
 <details open=""><summary style="display:flex; align-items:center; justify-content:space-between; gap:28px; padding:27px 0; font-size:20.5px; font-weight:500; line-height:1.4; cursor:pointer">Is Clipzy already available?<span class="faq-toggle" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 12h14"/><path class="faq-plus-stem" d="M12 5v14"/></svg></span></summary><p style="margin:0; padding:0 25px 24px 0; font-size:16px; line-height:1.8; color:var(--brand-body,#666666)">Yes. The current app is available for iPhone and Android. <a href="https://clipzy.xyz/" style="color:var(--brand-body,#666666); text-decoration:underline; text-underline-offset:3px">Visit Clipzy for downloads and current pricing.</a> This page explores a separate crowdfunding reservation concept; it is not an active Clipzy offer.</p></details>
 <details ><summary style="display:flex; align-items:center; justify-content:space-between; gap:28px; padding:27px 0; font-size:20.5px; font-weight:500; line-height:1.4; cursor:pointer">Whose clips can I use?<span class="faq-toggle" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 12h14"/><path class="faq-plus-stem" d="M12 5v14"/></svg></span></summary><p style="margin:0; padding:0 25px 24px 0; font-size:16px; line-height:1.8; color:var(--brand-body,#666666)">Sign in through Twitch to review clips owned by your own channel. Clipzy does not provide access to other creators’ clip libraries.</p></details>
 <details ><summary style="display:flex; align-items:center; justify-content:space-between; gap:28px; padding:27px 0; font-size:20.5px; font-weight:500; line-height:1.4; cursor:pointer">What do these campaign plans include?<span class="faq-toggle" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 12h14"/><path class="faq-plus-stem" d="M12 5v14"/></svg></span></summary><p style="margin:0; padding:0 25px 24px 0; font-size:16px; line-height:1.8; color:var(--brand-body,#666666)">The $79 Founding backer, $89 Creator, and $169 Backer plus plans are illustrative offers for this template, not Clipzy’s current App Store or Google Play plans. Founding backer covers the core clip workflow; Creator adds editing controls and early product input; Backer plus adds beta previews, creator feedback, and founding backer participation. Access duration and final benefits need to be confirmed before preorders open.</p></details>
 <details ><summary style="display:flex; align-items:center; justify-content:space-between; gap:28px; padding:27px 0; font-size:20.5px; font-weight:500; line-height:1.4; cursor:pointer">How does the $3 reservation work?<span class="faq-toggle" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 12h14"/><path class="faq-plus-stem" d="M12 5v14"/></svg></span></summary><p style="margin:0; padding:0 25px 24px 0; font-size:16px; line-height:1.8; color:var(--brand-body,#666666)">Reserve a plan now. The $3 fee is charged only if the campaign reaches its goal; if it doesn’t, you aren’t charged. The fee counts toward your plan total. In the $89 example, $86 remains, payable only once the promised product is real and usable and you confirm the payment.</p><p style="margin:0; padding:0 25px 24px 0; font-size:16px; line-height:1.8; color:var(--brand-body,#666666)">The $3 reservation fee is non-refundable once charged. Campaign-cancellation terms must be defined before live reservations open. This preview creates no payment or reservation.</p></details>
 <details ><summary style="display:flex; align-items:center; justify-content:space-between; gap:28px; padding:27px 0; font-size:20.5px; font-weight:500; line-height:1.4; cursor:pointer">Where do my clips and edits live?<span class="faq-toggle" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 12h14"/><path class="faq-plus-stem" d="M12 5v14"/></svg></span></summary><p style="margin:0; padding:0 25px 24px 0; font-size:16px; line-height:1.8; color:var(--brand-body,#666666)">Clipzy stores your reviews, collections, edits, and downloads on your device, separately for each Twitch account. It does not host your clips on a separate Clipzy media server.</p></details>
 <details ><summary style="display:flex; align-items:center; justify-content:space-between; gap:28px; padding:27px 0; font-size:20.5px; font-weight:500; line-height:1.4; cursor:pointer">What if the campaign changes or is delayed?<span class="faq-toggle" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 12h14"/><path class="faq-plus-stem" d="M12 5v14"/></svg></span></summary><p style="margin:0; padding:0 25px 24px 0; font-size:16px; line-height:1.8; color:var(--brand-body,#666666)">The creator should share changes and the options available to backers. A reservation does not guarantee completion. The proposed campaign release date and campaign-cancellation terms are not yet set. The $3 reservation fee is charged only if the goal is reached and is non-refundable once charged.</p></details>
+</sc-if>
 </div>
 </section>
+</sc-if>
 
 <section id="closing" data-cz-scene style="padding:78px 0; background:var(--brand-section,#111111); color:var(--brand-ink,#ffffff); text-align:center">
 <div style="box-sizing:border-box; width:calc(100% - clamp(40px, 8.75vw, 112px)); max-width:1320px; margin:0 auto">
@@ -620,8 +660,9 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 </section>
 
 <footer style="box-sizing:border-box; max-width:1320px; width:calc(100% - clamp(40px, 8.75vw, 112px)); margin:0 auto; padding:34px 0 35px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px 25px">
-<a href="#" style="font-size:29px; font-weight:700; line-height:1; letter-spacing:-.07em; color:var(--brand-ink,#121212); text-decoration:none">clipzy</a>
-<span style="max-width:480px; font-size:12px; line-height:1.7; color:var(--brand-body,#666666)">Clipzy campaign concept. Plans, reservation counts, scarcity, and updates are illustrative. Product details: <a href="https://clipzy.xyz/" style="color:var(--brand-body,#666666); text-decoration:underline; text-underline-offset:3px">clipzy.xyz</a>.</span>
+<a href="#" style="font-size:29px; font-weight:700; line-height:1; letter-spacing:-.07em; color:var(--brand-ink,#121212); text-decoration:none">{{ footerWord }}</a>
+<sc-if value="{{ footerSample }}"><span style="max-width:480px; font-size:12px; line-height:1.7; color:var(--brand-body,#666666)">Clipzy campaign concept. Plans, reservation counts, scarcity, and updates are illustrative. Product details: <a href="https://clipzy.xyz/" style="color:var(--brand-body,#666666); text-decoration:underline; text-underline-offset:3px">clipzy.xyz</a>.</span></sc-if>
+<sc-if value="{{ footerFounder }}"><span style="max-width:480px; font-size:12px; line-height:1.7; color:var(--brand-body,#666666)">{{ footerNote }}</span></sc-if>
 <span style="font-size:12px; line-height:1.55; color:var(--brand-body,#666666)">Payments are not live.</span>
 </footer>
 </div>
@@ -630,9 +671,13 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { slide: 0, hProgress: 0, hPlaying: true, update: 0, idea: '', typeIdx: 0, typeLen: 0, typeHold: 0, typeDeleting: false };
+    this.state = { slide: 0, hProgress: 0, hPlaying: true, update: 0, idea: '', typeIdx: 0, typeLen: 0, typeHold: 0, typeDeleting: false, page: window.ProovdPageContent ? window.ProovdPageContent.get() : null };
   }
   componentDidMount() {
+    // The Founder's own content (founder-content.js). It can arrive after the
+    // first paint, so the page re-renders with it and the scenes it adds (one
+    // card per product visual, one per plan or FAQ) join the entrance motion.
+    this.unsubscribePage = window.ProovdPageContent ? window.ProovdPageContent.subscribe(page => this.setState({ page })) : null;
     this.scheduleLogoAlignment = () => {
       cancelAnimationFrame(this.logoFrame);
       this.logoFrame = requestAnimationFrame(() => this.alignHeroLogo());
@@ -704,6 +749,12 @@ class Component extends DCLogic {
     }
   }
   componentDidUpdate(prevProps, prevState) {
+    if (prevState && prevState.page !== this.state.page) {
+      requestAnimationFrame(() => {
+        if (this.motion && this.motion.adopt) this.motion.adopt();
+        this.scheduleLogoAlignment && this.scheduleLogoAlignment();
+      });
+    }
     if (this.motion) this.motion.sync(this.state);
     if (this.state.slide !== this.heroFillSlide) this.restartHeroFill();
     else this.ensureHeroFill();
@@ -736,6 +787,7 @@ class Component extends DCLogic {
     return fill;
   }
   componentWillUnmount() {
+    if (this.unsubscribePage) this.unsubscribePage();
     if (this.mediaAlignment) this.mediaAlignment.destroy();
     if (this.mediaMotion) this.mediaMotion.destroy();
     const content = document.getElementById('hero-media-content');
@@ -861,7 +913,7 @@ class Component extends DCLogic {
       { name: 'Chris B.', text: 'Having the finished clip in my camera roll makes the last step feel easy. Edit it, save it, share it.' }
     ];
     const loveWrap = (list) => list.concat(list);
-    return {
+    return Object.assign(this.pageVals(), {
       rowA: loveWrap(loveA),
       rowB: loveWrap(loveB),
       ideaEmpty: this.state.idea.length === 0,
@@ -903,6 +955,153 @@ class Component extends DCLogic {
       hTogglePlay: () => { this.heroLastTick = performance.now(); this.setState({ hPlaying: !this.state.hPlaying }); },
       hPrev: () => this.navigateHero(-1),
       hNext: () => this.navigateHero(1)
+    });
+  }
+  /*
+   * The Founder's own content, slot by slot (founder-content.js holds it). With
+   * no content — the supplied reference at ?campaign=reference — every slot is
+   * the original Clipzy copy, so the reference renders exactly as before. With
+   * content, each slot shows what the Founder supplied; a section the Founder
+   * has nothing for (no product visuals, plans or FAQs yet) is left out rather
+   * than filled with Clipzy's.
+   */
+  pageVals() {
+    const page = this.state.page && typeof this.state.page === 'object' ? this.state.page : null;
+    const has = (v) => typeof v === 'string' && v.trim().length > 0;
+    const list = (v) => Array.isArray(v) ? v : [];
+    const safeImage = (src) => typeof src === 'string' && (/^\/(?!\/)/.test(src) || /^\.\//.test(src) || /^data:image\/(png|jpe?g|webp);base64,/i.test(src)) ? src : '';
+    const safeLink = (href) => { try { const u = new URL(href); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; } };
+    const money = (cents) => { const n = Number(cents) / 100; if (!Number.isFinite(n)) return ''; return '$' + (Number.isInteger(n) ? n.toLocaleString('en-US') : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })); };
+    // Two balanced lines for the hero's line-by-line entrance.
+    const twoLines = (text) => {
+      const words = text.trim().split(/\s+/);
+      if (words.length < 2) return [text.trim(), ''];
+      let best = 1, bestGap = Infinity;
+      for (let k = 1; k < words.length; k++) {
+        const gap = Math.abs(words.slice(0, k).join(' ').length - words.slice(k).join(' ').length);
+        if (gap < bestGap) { bestGap = gap; best = k; }
+      }
+      return [words.slice(0, best).join(' '), words.slice(best).join(' ')];
+    };
+
+    const brand = page && has(page.name) ? page.name.trim() : 'Clipzy';
+    const logoSrc = page && page.logo ? safeImage(page.logo.src) : '';
+    // The page copy is Proovd's to write: with a campaign behind the page, an
+    // unwritten headline, description or story says so, never borrowing the
+    // Founder's own answers or the sample's words (2026-11-15).
+    const [headA, headB] = page ? twoLines(has(page.headline) ? page.headline : 'Headline not written yet') : ['Make captioned social media', 'videos, right from your phone.'];
+    const founderName = page && page.founder && has(page.founder.name) ? page.founder.name.trim() : (page ? 'the founder' : 'FrOzair');
+    const founderFirst = page && page.founder && has(page.founder.name) ? page.founder.name.trim().split(/\s+/)[0] : founderName;
+    const founderPhoto = (page && page.founder && safeImage(page.founder.avatar)) || './assets/2bb088f4b33bdec910ad83fe7233be41.jpg';
+
+    /* Product visuals: one card for each one the Founder approved. */
+    const visuals = page ? list(page.visuals).filter((v) => v && safeImage(v.src)) : [];
+    const productTiles = visuals.map((v) => {
+      const video = v.kind === 'video';
+      const tall = !video && v.width && v.height ? v.height / v.width >= 1.6 : false;
+      return {
+        className: 'product-bento-tile product-bento-founder ' + (video ? 'product-bento-video' : tall ? 'product-bento-phone' : 'product-bento-photo'),
+        isImage: !video, isVideo: video,
+        src: v.src, alt: has(v.alt) ? v.alt : brand + ' product visual',
+        // Every card carries a heading and a description, as the original page's
+        // do (2026-11-16) — the copy Proovd writes for this product shot, or a
+        // "not written yet" placeholder, as the headline has, until it does.
+        // The field each line is, for Admin's page editor (2026-11-16).
+        titleKey: 'visual.' + v.id + '.title', bodyKey: 'visual.' + v.id + '.body',
+        titleEmpty: has(v.title) ? 'false' : 'true', bodyEmpty: has(v.body) ? 'false' : 'true',
+        hasTitle: true, title: has(v.title) ? v.title.trim() : 'Heading not written yet',
+        hasBody: true, body: has(v.body) ? v.body.trim() : 'Description not written yet.',
+        hasText: true,
+        width: v.width || 1200, height: v.height || 900
+      };
+    });
+    const storyVisual = visuals.find((v) => v.kind !== 'video');
+
+    /* Plans: the Founder's reward packages, the second one highlighted as the rewards step shows it. */
+    const founderPlans = page ? list(page.plans).filter((p) => p && has(p.title)) : [];
+    const highlight = founderPlans.length > 1 ? 1 : 0;
+    const plans = founderPlans.map((p, i) => ({
+      headingId: 'plan-founder-' + i,
+      titleKey: 'reward.' + p.id + '.title', featuresKey: 'reward.' + p.id + '.contents', descriptionKey: 'reward.' + p.id + '.fulfillment_commitment',
+      order: i === highlight ? '0' : '1',
+      title: p.title.trim(),
+      price: money(p.priceCents),
+      features: list(p.features).filter(has).map((text) => ({ text })),
+      hasDescription: has(p.description), description: has(p.description) ? p.description.trim() : '',
+      buttonClass: i === highlight ? 'plan-preorder campaign-primary' : 'plan-preorder',
+      hasLater: !!p.afterLaunchPriceCents && money(p.afterLaunchPriceCents) !== '', later: p.afterLaunchPriceCents ? money(p.afterLaunchPriceCents) : ''
+    }));
+
+    const faqs = page ? list(page.faqs).filter((f) => f && has(f.question) && has(f.answer)).map((f, i) => ({ question: f.question.trim(), answer: f.answer.trim(), open: i === 0, questionKey: 'faq.' + f.id + '.question', answerKey: 'faq.' + f.id + '.answer' })) : [];
+
+    /* Funding: the Founder's order threshold and the real backer count. Zero says
+       "Be the first" (§30: no number nobody produced); the deadline needs a date. */
+    const fmt = (n) => n.toLocaleString('en-US');
+    const goal = page && Number(page.orderThreshold) > 0 ? Math.trunc(page.orderThreshold) : 0;
+    const backers = page && Number(page.backers) > 0 ? Math.trunc(page.backers) : 0;
+    const fundingPercent = page ? (goal ? Math.min(100, Math.round(backers / goal * 1000) / 10) : 0) : 82.4;
+    const now = Date.now();
+    const opensAt = page && page.opensAt ? Date.parse(page.opensAt) : NaN;
+    const closesAt = page && page.closesAt ? Date.parse(page.closesAt) : NaN;
+    const daysLeft = Number.isFinite(closesAt) && closesAt > now ? Math.ceil((closesAt - now) / 864e5) : 0;
+    const fundingDays = Number.isFinite(opensAt) && opensAt > now
+      ? 'Opens ' + new Date(opensAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+      : daysLeft ? (daysLeft === 1 ? '1 day left' : daysLeft + ' days left') : '';
+    const ofGoal = goal ? ' of ' + fmt(goal) : '';
+
+    const communityHref = page && has(page.communityUrl) ? safeLink(page.communityUrl.trim()) : '';
+    const communityHost = communityHref ? new URL(communityHref).hostname.replace(/^www\./, '') : '';
+    const communityLabel = /discord\.(gg|com)$/.test(communityHost) ? 'Join the Discord' : /reddit\.com$/.test(communityHost) ? 'Join the subreddit' : 'Join the community';
+
+    return {
+      brandHomeLabel: brand + ' campaign home',
+      logoImage: !!logoSrc, logoText: !logoSrc, logoSrc, logoAlt: page && page.logo && has(page.logo.alt) ? page.logo.alt : brand + ' logo',
+      logoWord: page ? brand : 'clipzy.',
+      heroCarouselLabel: 'Where ' + brand + ' has come up',
+      headA, headB,
+      // Which copy still shows its placeholder: the editor clears it as you start typing.
+      headlineEmpty: page && !has(page.headline) ? 'true' : 'false',
+      descriptionEmpty: page && !has(page.description) ? 'true' : 'false',
+      storyEmpty: page && !has(page.story) ? 'true' : 'false',
+      heroDescription: page ? (has(page.description) ? page.description.trim() : 'Description not written yet.') : 'You’ve already spent hours making the content. Give the best moments a life beyond the stream, without spending the rest of your night editing.',
+      fundingSample: !page, fundingFounder: !!page,
+      fundingLead: backers ? fmt(backers) : 'Be the first',
+      fundingRest: backers ? ofGoal + ' preordered' : ofGoal + ' to preorder',
+      plansRest: backers ? ofGoal + ' reserved' : ofGoal + ' to reserve',
+      fundingDaysShown: !!fundingDays, fundingDays,
+      fundingPercent: String(fundingPercent),
+      fundingValueText: page ? fmt(backers) + ofGoal + ' preorders' : '412 of 500 preorders',
+      plansValueText: page ? fmt(backers) + ofGoal + ' reserved' : '412 of 500 reserved',
+      productShown: !page || productTiles.length > 0,
+      productSample: !page,
+      productTiles,
+      productCount: String(page ? productTiles.length : 3),
+      productLabel: brand + (page ? ' product visuals' : ' product screenshots'),
+      storyText: page ? (has(page.story) ? page.story.trim() : 'Story not written yet.') : 'Your stream keeps moving. Clipzy helps you revisit the moments, pick your favorites, and make them ready for a vertical feed.',
+      storyImageShown: !page || !!storyVisual,
+      storyImage: page ? (storyVisual ? storyVisual.src : '') : './assets/be932026e0821c835fb1acad88992f21.jpg',
+      storyImageAlt: page ? (storyVisual && has(storyVisual.alt) ? storyVisual.alt : brand) : 'Creator campaign image',
+      loveHeading: 'Here’s what people like you are saying about ' + brand + '.',
+      plansShown: !page || plans.length > 0,
+      plansSample: !page,
+      plans,
+      planCount: String(page ? plans.length : 3),
+      interviewHeading: '3 mins with ' + founderFirst,
+      interviewIntro: 'The story behind ' + brand + ', in 3 mins.',
+      founderName, founderPhoto,
+      mailName: page ? founderName : 'Fr0zair',
+      founderPhotoAlt: founderName + ', creator of ' + brand,
+      founderTopic: 'Why I’m building ' + brand,
+      communityLinked: !!communityHref, communityMissing: !communityHref,
+      communityHref, communityLabel,
+      communityLine: page ? (communityHref ? founderFirst + ' shares every change with the community before it lands here.' : founderFirst + ' will share every change here as the campaign moves.') : 'Fr0zair posts every change in the Discord before it lands here.',
+      faqsShown: !page || faqs.length > 0,
+      faqsSample: !page,
+      faqs,
+      footerWord: page ? brand : 'clipzy',
+      footerSample: !page,
+      footerFounder: !!page,
+      footerNote: brand + ' campaign preview. Reviews and updates shown here are illustrative until the campaign opens.'
     };
   }
 }

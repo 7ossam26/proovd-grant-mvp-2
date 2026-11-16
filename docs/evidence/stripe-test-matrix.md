@@ -25,28 +25,28 @@ the CLI forwarding webhooks, and it is an open item until it happens.
 
 | Scenario | Result | Campaign | Reservation | PaymentIntent | Endpoint | Disposition |
 |---|---|---|---|---|---|---|
-| Successful setup and later charge | pass | `926acd5f-6c3c-40a4-9629-bb52f148316e` | `b2ff2389-c8bc-46cb-abe9-ccb487a75d96` | `pi_capture0000000020` | connect | marked_invalid_artifact |
-| Generic decline | pass | `b5735c8b-08f7-4c02-9761-defccf4f10ce` | `0c8cc176-5d14-4574-9f59-84c6575bc4d5` | `pi_capture0000000024` | connect | marked_invalid_artifact |
-| Insufficient funds | pass | `374a03e6-0de1-4503-ab0d-980ddb40c35c` | `9c261c1a-8ad0-460f-b013-0d894bc42b69` | `pi_capture0000000028` | connect | marked_invalid_artifact |
-| Off-session authentication / 3DS required | pass | `5bd25904-c28e-4377-8d36-2ed4558e873a` | `fedc47f1-c5dd-434a-a3a5-cfa807c8df2f` | `pi_capture0000000032` | connect | marked_invalid_artifact |
-| Expired card | pass | `77621d3b-e0f4-4b82-be3e-59ab67a2dd9b` | `c18a8dfd-280d-4606-bf90-e7045caf67a4` | `pi_capture0000000036` | connect | marked_invalid_artifact |
-| Processing / API error | pass | `672483ea-6a5e-496f-a717-47e27d738030` | `44219264-602e-4872-8146-f4c4ecadd8a8` | `pi_capture0000000040` | connect | marked_invalid_artifact |
-| Incorrect CVC | pass | `a164185c-8d93-468a-b0d6-e3b58d2b884d` | — | — | connect | marked_invalid_artifact |
-| Setup failure | pass | `5b54fa38-9b08-40ea-bacc-22f4ece68960` | — | — | connect | marked_invalid_artifact |
-| Full refund | pass | `926acd5f-6c3c-40a4-9629-bb52f148316e` | `b2ff2389-c8bc-46cb-abe9-ccb487a75d96` | `pi_capture0000000020` | connect | marked_invalid_artifact |
-| Partial refund | pass | `b0b54611-d653-46d9-8767-62460e16eda9` | `b4fda214-4a20-4f95-a3aa-d37b6a7d277e` | `pi_capture0000000051` | connect | marked_invalid_artifact |
-| Dispute | pass | `7dc5b266-5347-4018-ae54-e44a3e93860f` | `84930640-8131-455f-9d0b-0ddb6d8fd0fe` | `pi_capture0000000056` | connect | marked_invalid_artifact |
+| Successful setup and later charge | pass | `02fac051-0a99-427a-8c26-bf10ef5df47e` | `41bfca34-4f9e-4017-99ed-e5949385d1b5` | `pi_capture0000000020` | connect | marked_invalid_artifact |
+| Generic decline | pass | `d02fb48f-cf5e-470d-a481-77243b65872c` | `458a1c6e-c1f0-4877-9c05-c4c4c8e5b50b` | `pi_capture0000000024` | connect | marked_invalid_artifact |
+| Insufficient funds | pass | `0be325c4-802a-44b4-a01e-ecc72a694c83` | `e3a88bb0-2ffd-4de5-af53-d736c6cf266c` | `pi_capture0000000028` | connect | marked_invalid_artifact |
+| Off-session authentication / 3DS required | pass | `e8f22c32-b8be-4c60-a4ae-a21a9a3ed923` | `86f8adf8-0f16-493f-b20b-e4b24fba67f8` | `pi_capture0000000032` | connect | marked_invalid_artifact |
+| Expired card | pass | `dbca5595-fa49-438c-9fa1-8cf9e042ba9d` | `7fb06dac-04d8-41b7-b56b-d4a5ed0e718e` | `pi_capture0000000036` | connect | marked_invalid_artifact |
+| Processing / API error | pass | `93de0baf-5737-417a-be6e-27c4f464b8e1` | `2a8c7b3e-630d-4bf2-ae60-8363b414ab36` | `pi_capture0000000040` | connect | marked_invalid_artifact |
+| Incorrect CVC | pass | `e293e492-54e8-47e1-a440-7f1b0c766ba4` | — | — | connect | marked_invalid_artifact |
+| Setup failure | pass | `b205e247-809f-4bdc-bdfb-5476893d02b6` | — | — | connect | marked_invalid_artifact |
+| Full refund | pass | `02fac051-0a99-427a-8c26-bf10ef5df47e` | `41bfca34-4f9e-4017-99ed-e5949385d1b5` | `pi_capture0000000020` | connect | marked_invalid_artifact |
+| Partial refund | pass | `a3597e3a-792d-47a7-bbdc-f11510028b3c` | `c25fb46c-9b33-4b78-9627-73a319a95ba8` | `pi_capture0000000051` | connect | marked_invalid_artifact |
+| Dispute | pass | `43d2155b-8d66-4d8a-9768-941c71532091` | `fbc38441-3014-40f8-89af-2585b1606a1b` | `pi_capture0000000056` | connect | marked_invalid_artifact |
 
 ## Connected accounts
 
-- Successful setup and later charge: acct_p0c1e6459a-d, acct_platformtestaccount
-- Generic decline: acct_p0416d4834-f, acct_platformtestaccount
-- Insufficient funds: acct_p02a241333-4, acct_platformtestaccount
-- Off-session authentication / 3DS required: acct_p00996528d-6, acct_platformtestaccount
-- Expired card: acct_p02d52637a-7, acct_platformtestaccount
-- Processing / API error: acct_p0771cf678-6, acct_platformtestaccount
-- Incorrect CVC: acct_p036e13028-b, acct_platformtestaccount
-- Setup failure: acct_p0407657be-f, acct_platformtestaccount
-- Full refund: acct_p0c1e6459a-d, acct_platformtestaccount
-- Partial refund: acct_p0db245892-b, acct_platformtestaccount
-- Dispute: acct_p0aa8f19d0-d, acct_platformtestaccount
+- Successful setup and later charge: acct_p04dcf293c-4, acct_platformtestaccount
+- Generic decline: acct_p0010fd250-0, acct_platformtestaccount
+- Insufficient funds: acct_p04af31145-a, acct_platformtestaccount
+- Off-session authentication / 3DS required: acct_p03324df37-f, acct_platformtestaccount
+- Expired card: acct_p0daab9bd7-7, acct_platformtestaccount
+- Processing / API error: acct_p03962d2b3-d, acct_platformtestaccount
+- Incorrect CVC: acct_p09fabb738-3, acct_platformtestaccount
+- Setup failure: acct_p0d6b8b4fe-b, acct_platformtestaccount
+- Full refund: acct_p04dcf293c-4, acct_platformtestaccount
+- Partial refund: acct_p0e291ebf9-c, acct_platformtestaccount
+- Dispute: acct_p06827beea-c, acct_platformtestaccount

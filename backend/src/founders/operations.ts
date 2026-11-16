@@ -32,6 +32,7 @@ import type { CommunicationsView, OperationsView, OpsFact } from './types.js';
 import type { FounderContext } from './workspace.js';
 import { campaignStatusLabel } from './logic.js';
 import { formatDay, formatInstant } from './format.js';
+import { CAMPAIGN_RUN_DAYS } from '../campaign/logic.js';
 import { campaigns, campaignAffiliateAssociations, reservations } from '../db/schema/domain.js';
 import {
   campaignBuild,
@@ -574,11 +575,15 @@ export async function composeOperations(
   const contentFields: OpsFact[] = [
     { label: 'Title', value: build?.title ?? null },
     {
+      // The launch sets the close, CAMPAIGN_RUN_DAYS after it (2026-11-16); the
+      // build's close is no longer written.
       label: 'Dates',
-      value:
-        build?.opensAt || build?.closesAt
-          ? `${formatDay(build?.opensAt) ?? 'Not set'} → ${formatDay(build?.closesAt) ?? 'Not set'}`
-          : null,
+      value: (() => {
+        const opens = liveAt ?? build?.opensAt ?? null;
+        if (!opens) return null;
+        const closes = closeAt ?? new Date(opens.getTime() + CAMPAIGN_RUN_DAYS * 86_400_000);
+        return `${formatDay(opens)} → ${formatDay(closes)}`;
+      })(),
     },
     ...(isIdea
       ? [

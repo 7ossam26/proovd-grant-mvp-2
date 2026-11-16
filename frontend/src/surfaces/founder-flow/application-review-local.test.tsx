@@ -107,3 +107,56 @@ describe('Application Review — local testing approval', () => {
     expect(screen.queryByRole('button', { name: 'Approve (local testing)' })).not.toBeInTheDocument();
   });
 });
+
+// 2026-11-16: an approval made in the Admin panel used to change this screen to
+// "approved" with a Jump In button and leave the Founder there.
+describe('an approval made in the Admin panel moves the Founder on', () => {
+  it('notices the approval, says so, then opens the listing fee by itself', async () => {
+    demo.on = false;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const router = createMemoryRouter(
+        [
+          { path: '/campaigns/:campaignId/setup/application-review', element: <ApplicationReviewStep /> },
+          { path: '/campaigns/:campaignId/setup/fee', element: <p>Listing fee</p> },
+        ],
+        { initialEntries: [`/campaigns/${CAMPAIGN}/setup/application-review`] },
+      );
+      render(<RouterProvider router={router} />);
+      expect(await screen.findByRole('heading', { name: 'Application in review' })).toBeInTheDocument();
+
+      approved = true; // Admin presses Approve in the panel.
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(await screen.findByRole('heading', { name: 'Your application is approved' })).toBeInTheDocument();
+      expect(screen.getByText('Taking you to the next step…')).toBeInTheDocument();
+
+      await vi.advanceTimersByTimeAsync(2500);
+      expect(await screen.findByText('Listing fee')).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(`/campaigns/${CAMPAIGN}/setup/fee`);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('checks at once when the tab comes back into view', async () => {
+    demo.on = false;
+    renderStep();
+    expect(await screen.findByRole('heading', { name: 'Application in review' })).toBeInTheDocument();
+    const reads = () => requests.filter((r) => r.url.endsWith('/application-review')).length;
+    const before = reads();
+
+    approved = true;
+    window.dispatchEvent(new Event('focus'));
+    expect(await screen.findByRole('heading', { name: 'Your application is approved' })).toBeInTheDocument();
+    expect(reads()).toBe(before + 1);
+  });
+
+  it('keeps Jump In for a Founder who lands here already approved, so Back is not bounced', async () => {
+    demo.on = false;
+    approved = true;
+    renderStep();
+    expect(await screen.findByRole('heading', { name: 'Your application is approved' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Jump In' })).toBeInTheDocument();
+    expect(screen.queryByText('Taking you to the next step…')).toBeNull();
+  });
+});

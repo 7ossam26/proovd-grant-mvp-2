@@ -28,8 +28,8 @@ function Words({ text }: { text: string }) {
 
 export function IntroStep() {
   const { token = '' } = useParams();
-  const { invite, unavailable } = useInvite(token);
-  return <InviteGate invite={invite} unavailable={unavailable} subject="your invitation">
+  const gate = useInvite(token);
+  return <InviteGate {...gate} stage="before-account" subject="your invitation">
     {ready => <IntroScreen token={token} invite={ready} />}
   </InviteGate>;
 }

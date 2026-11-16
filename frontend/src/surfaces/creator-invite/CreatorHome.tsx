@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { supportMailto } from '../../features/public/states.js';
 import { PerformanceChart } from '../founder/FounderHome.js';
@@ -8,6 +8,8 @@ import { HomeHead } from '../founder/FounderHomeHead.js';
 import { FounderMoneyScreen } from '../founder/FounderHomeMoney.js';
 import { FounderPayoutsScreen } from '../founder/FounderHomePayouts.js';
 import { HomeKitProvider, type MenuPage } from '../founder/home-kit.js';
+import { AdminRequestError } from '../../features/admin/api.js';
+import { fetchAccountPayouts, startAccountPayouts, type AccountPayouts } from '../creator/api.js';
 import { InviteGate, inviteGsap } from './InviteChrome.js';
 import { invitePath, useInvite, type Invite } from './invite.js';
 import { ALL_CAMPAIGNS, asCreatorPage, creatorKit, creatorSeriesFor, homePath, isCreatorPage, type CreatorPage } from './creator-home-data.js';
@@ -27,11 +29,15 @@ import './creator-home.css';
  * each with a page of its own), Money made and Payouts (the founder's own
  * pages, in the Creator's words and numbers), and Resources (how to sell
  * Proovd, and guides for every campaign).
+ *
+ * A real account's homepage (2026-11-16) is its own matches: Pitches are the
+ * Founders still waiting for its answer, Management the ones it accepted, and
+ * Payouts its own Stripe setup through `/api/creator/payouts`.
  */
 export function CreatorHomeStep() {
   const { token = '', page, campaign } = useParams();
-  const { invite, unavailable } = useInvite(token);
-  return <InviteGate invite={invite} unavailable={unavailable} subject="your homepage">
+  const gate = useInvite(token);
+  return <InviteGate {...gate} stage="after-account" subject="your homepage">
     {ready => <CreatorHome invite={ready} asked={isCreatorPage(page) ? page : null} campaignId={page === 'management' ? campaign ?? null : null} />}
   </InviteGate>;
 }
@@ -65,6 +71,8 @@ function CreatorHome({ invite, asked, campaignId }: { invite: Invite; asked: Cre
       rows: [{ value: ALL_CAMPAIGNS, label: 'All campaigns' }, ...running.map(pitch => ({ value: pitch.id, label: pitch.product }))],
       onPick: setCampaign,
     } : undefined;
+    // The chart's days are drawn from the sample's own; a real account has its totals, not a day-by-day record.
+    if (!invite.sample) return { ...base, menu, money: { ...base.money, campaigns } };
     const lead = <PerformanceChart title="Your performance" seriesOf={seriesOf} picker={<CampaignPicker tone="dark" className="home-stat__pick" />} />;
     return { ...base, menu, money: { ...base.money, campaigns, lead } };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -83,7 +91,11 @@ function CreatorHome({ invite, asked, campaignId }: { invite: Invite; asked: Cre
           to={homePath(invite.token, 'pitches')}
         /></CreatorFrame>;
   } else if (page === 'payouts') {
-    content = <FounderPayoutsScreen campaignId={homeId} shopName={kit.head?.title ?? ''} onPage={next => go(next)} onBack={() => go('management')} />;
+    const payouts = <FounderPayoutsScreen campaignId={homeId} shopName={kit.head?.title ?? ''} onPage={next => go(next)} onBack={() => go('management')} />;
+    // An account's payouts are its own Stripe's: the page opens once Stripe says they're set up.
+    content = invite.account
+      ? <AccountPayoutsGate onPage={go} setUp={<HomeKitProvider value={{ ...kit, payouts: { ...kit.payouts, alreadySetUp: true } }}>{payouts}</HomeKitProvider>} />
+      : payouts;
   } else if (page === 'resources') {
     content = <CreatorFrame page="resources" onPage={go}><CreatorResources invite={invite} /></CreatorFrame>;
   } else if (managed) {
@@ -94,8 +106,8 @@ function CreatorHome({ invite, asked, campaignId }: { invite: Invite; asked: Cre
       running={running}
       onBack={() => go('management')}
       onResources={() => go('resources')}
-      onEnd={() => {
-        endPartnership(invite, managed);
+      onEnd={async () => {
+        await endPartnership(invite, managed);
         void navigate(homePath(invite.token, 'management'), { state: { ended: managed.product } });
       }}
     /></CreatorFrame>;
@@ -103,6 +115,66 @@ function CreatorHome({ invite, asked, campaignId }: { invite: Invite; asked: Cre
     content = <CreatorFrame page={page} onPage={go}><Campaigns key={page} invite={invite} pitches={pitches} active={active} kind={page} /></CreatorFrame>;
   }
   return <HomeKitProvider value={kit}>{content}</HomeKitProvider>;
+}
+
+/* ── An account's payouts ────────────────────────────────────────────────── */
+
+/** What Stripe needs, in a line, for each state it can be in. */
+function payoutLine(payouts: AccountPayouts): string {
+  if (payouts.state === 'more_information_required') {
+    return payouts.missingRequirements.length
+      ? `Stripe needs a little more before it can pay you: ${payouts.missingRequirements.join(', ').replace(/[._]/g, ' ')}.`
+      : 'Stripe needs a little more before it can pay you.';
+  }
+  if (payouts.state === 'under_review') return 'Stripe is checking what you sent. There’s nothing to do for now.';
+  if (payouts.state === 'restricted') return 'Stripe has restricted payouts on this account. Contact Proovd and a person will help.';
+  return 'Your cut is paid through Stripe, straight to your bank. Set it up once and every payout lands there.';
+}
+
+/**
+ * Payouts for a real account: its own Stripe setup, from `/api/creator/payouts`.
+ * Set up, it opens the Payouts page; otherwise it says what Stripe needs and
+ * sends them to Stripe for it — never the pitch build's stand-in "all set".
+ */
+function AccountPayoutsGate({ onPage, setUp }: { onPage: (page: MenuPage) => void; setUp: ReactNode }) {
+  const [payouts, setPayouts] = useState<AccountPayouts | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fetchAccountPayouts()
+      .then(({ payouts: read }) => { if (live) setPayouts(read); })
+      .catch(() => { if (live) setProblem('Your payout setup couldn’t be read. Reload to try again.'); });
+    return () => { live = false; };
+  }, []);
+  if (payouts?.state === 'complete') return <>{setUp}</>;
+
+  const open = async () => {
+    if (opening) return;
+    setOpening(true);
+    setProblem(null);
+    try {
+      const { url } = await startAccountPayouts();
+      window.location.assign(url);
+    } catch (caught: unknown) {
+      setProblem(caught instanceof AdminRequestError
+        ? [caught.detail.whatHappened ?? caught.detail.title, caught.detail.next].filter(Boolean).join(' ')
+        : 'Stripe couldn’t be opened. Try again.');
+      setOpening(false);
+    }
+  };
+  const canStart = payouts && payouts.state !== 'under_review' && payouts.state !== 'restricted';
+  return <CreatorFrame page="payouts" onPage={onPage}>
+    <div className="ci-home__empty ci-home__empty--page">
+      <h1 className="sr-only">Payouts</h1>
+      <p>{payouts ? payoutLine(payouts) : problem ? '' : 'Reading your payout setup…'}</p>
+      {canStart && <button type="button" className="ci-card__go" disabled={opening} onClick={() => void open()}>
+        {opening ? 'Opening Stripe…' : payouts.state === 'not_started' ? 'Set up payouts with Stripe' : 'Finish with Stripe'}
+      </button>}
+      {payouts?.state === 'restricted' && <a className="ci-card__go" href={supportMailto('My payouts are restricted')}>Contact Proovd</a>}
+      {problem && <p className="ci-home__problem" role="alert">{problem}</p>}
+    </div>
+  </CreatorFrame>;
 }
 
 /** The homepage's frame, as the founder's draws it: the menu icon top left and HELP top right. */

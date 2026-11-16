@@ -6,9 +6,10 @@
  */
 
 import { LEADERBOARD, MONEY_RAISED, ordinal, type LeaderboardCreator, type RaisedSeries, type Range } from '../founder/founder-home-data.js';
-import { affiliateLink, resourcesFor } from './creator-home-data.js';
+import { endMatch } from '../creator/api.js';
+import { linkText, resourcesFor } from './creator-home-data.js';
 import type { Invite } from './invite.js';
-import { aboutFor, postsFor, type Pitch, type PostPlatform, type SubmittedPost } from './pitches.js';
+import { aboutFor, matchOf, postsFor, updateMatch, type Pitch, type PostPlatform, type SubmittedPost } from './pitches.js';
 
 /* ── The creator leaderboard ──────────────────────────────────────────────── */
 
@@ -273,7 +274,7 @@ export const slugOf = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g
 
 /** Everything the founder handed over, and the three scripts: the campaign assets zip. */
 export function assetFiles(invite: Invite, pitch: Pitch): KitFile[] {
-  const link = affiliateLink(invite, pitch);
+  const link = linkText(invite, pitch);
   return [
     ...(pitch.interview ? [{ name: `founder-interview/interview${extensionOf(pitch.interview)}`, url: pitch.interview }] : []),
     ...pitch.shots.map((shot, index) => ({ name: `product-shots/shot-${index + 1}${extensionOf(shot)}`, url: shot })),
@@ -295,7 +296,7 @@ export function assetContents(pitch: Pitch): string[] {
 
 /** Captions for each platform, with the link and the #ad a paid post needs, and the visuals to post them with. */
 export function socialKitFiles(invite: Invite, pitch: Pitch): KitFile[] {
-  const link = affiliateLink(invite, pitch);
+  const link = linkText(invite, pitch);
   const hooks = resourcesFor(pitch)?.hooks ?? [];
   const about = aboutFor(pitch) ?? `${pitch.product} is on preorder now.`;
   const tag = `#${slugOf(pitch.product).replace(/-/g, '')}`;
@@ -332,14 +333,15 @@ export function sizeLabel(bytes: number): string {
 /* ── Ending a partnership ─────────────────────────────────────────────────── */
 
 /*
- * Like the decisions, the sample keeps a partnership the Creator has ended
- * for the visit, and a real Creator's is held in memory until their account
- * exists to record it on.
+ * An account's partnership ends on the server (2026-11-16): its link stops
+ * and the Founder sees it ended. Like the decisions, the sample keeps one it
+ * ended for the visit.
  */
 const endedKey = 'proovd:creator-invite:reference:ended';
 const heldEnded = new Set<string>();
 
 export function hasEnded(invite: Invite, pitch: Pitch): boolean {
+  if (invite.account) return matchOf(invite, pitch)?.state === 'ended';
   if (!invite.sample) return heldEnded.has(pitch.id);
   try {
     return (JSON.parse(window.sessionStorage.getItem(endedKey) ?? '[]') as string[]).includes(pitch.id);
@@ -348,7 +350,12 @@ export function hasEnded(invite: Invite, pitch: Pitch): boolean {
   }
 }
 
-export function endPartnership(invite: Invite, pitch: Pitch) {
+export async function endPartnership(invite: Invite, pitch: Pitch): Promise<void> {
+  if (invite.account) {
+    await endMatch(pitch.id);
+    updateMatch(invite, pitch.id, { state: 'ended' });
+    return;
+  }
   heldEnded.add(pitch.id);
   if (!invite.sample) return;
   try {

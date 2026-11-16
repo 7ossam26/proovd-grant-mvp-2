@@ -1,0 +1,61 @@
+.ff-threshold { background:#fff; }
+.ff-threshold__stage { width:2048px; height:1265px; }
+.ff-threshold__column { top:376px; left:650px; width:748px; transform:none; }
+.ff-threshold__note { font-size:40px; line-height:56px; letter-spacing:0; }
+.ff-threshold__sub { margin-top:14px; font-size:20px; line-height:28px; }
+.ff-threshold__panel,.ff-threshold__panel[data-empty='true'] { width:748px; height:182px; margin-top:67px; border:0; border-radius:26px; background:#f1f3f2; }
+.ff-threshold__panel:focus-within { outline:none; }
+.ff-threshold__input { padding:28px 58px; font-size:88px; font-weight:700; }
+.ff-threshold__placeholder { padding:16px 26px; }
+.ff-threshold__example { font-size:24px; font-weight:700; }
+.ff-threshold__example-value { position:absolute; left:58px; top:50px; margin:0; font-size:88px; font-weight:700; }
+.ff-threshold__limit { position:absolute; right:32px; bottom:16px; font-size:24px; font-weight:700; }
+.ff-threshold__body { width:738px; margin:44px 0 0; font-size:26px; font-weight:300; line-height:1.4; letter-spacing:0; }
+.ff-threshold__continue { width:748px; height:90px; margin-top:48px; border-radius:20px; font-size:34px; }
+.ff-threshold__hint { margin-top:24px; font-size:24px; }
+.ff-threshold__back { display:inline-flex; }
+.ff-threshold__top { top:7.5vh; left:4.2vw; right:7.7vw; }
+.ff-threshold__logo { width:142px; }
+.ff-threshold__help { border:0; padding:0; min-height:0; background:none; text-decoration:underline; color:#41ed98; font:900 20px/1.4 'Satoshi',sans-serif; }
+.ff-threshold__guide { position:absolute; left:1753px; top:837px; width:221px; padding:0; border:0; background:none; cursor:pointer; }
+.ff-threshold__guide img { display:block; width:221px; height:319px; object-fit:fill; }
+.ff-threshold__guide span { display:block; margin-top:20px; color:#a2afa8; font:400 18px/1.5 'Satoshi',sans-serif; }
+@media(max-width:600px) {
+ .ff-threshold { overflow:auto; }
+ /* Top to bottom: title, amount, note, button, then the guide. It used to be
+    column-reverse, which packs content from the BOTTOM of the screen, so on a
+    phone the title started halfway down and the rest ran off the end. */
+ /* Centred like the other steps. The guide book is a small fixed cover in the
+    bottom-right corner on phones (support-bookshelf.css), so the bottom
+    padding keeps the group clear of it: 20px inset + 88px book + 16px, and
+    the top padding matches so the group sits at the true centre. While the
+    amount is typed, keyboardLift.ts seats the column on the keyboard. */
+ .ff-threshold__stage { position:relative; inset:auto; width:100%; height:auto; min-height:100svh; transform:none!important; box-sizing:border-box; padding:calc(124px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(124px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); display:flex; flex-direction:column; justify-content:center; }
+ .ff-threshold__column { position:relative; inset:auto; width:100%; }
+ .ff-threshold__note { font-size:28px; }
+ .ff-threshold__panel,.ff-threshold__panel[data-empty='true'] { width:100%; height:150px; margin-top:36px; }
+ .ff-threshold__input,.ff-threshold__example-value { font-size:56px; }
+ .ff-threshold__body { width:100%; font-size:20px; margin-top:28px; }
+ .ff-threshold__limit { font-size:18px; }
+ .ff-threshold__continue { width:100%; height:clamp(58px, 16.5vw, 72px); font-size:clamp(23px, 6.6vw, 29px); border-radius:clamp(14px, 4vw, 18px); }
+ .ff-threshold__guide { position:relative; inset:auto; left:auto; top:auto; width:104px; align-self:flex-end; margin-top:28px; }
+ .ff-threshold__guide img { width:104px; height:auto; }
+ .ff-threshold__top { top:max(env(safe-area-inset-top), 12px); left:0; right:0; }
+ .ff-threshold__logo { width:auto; height:26px; }
+ .ff-threshold__guide span { font-size:14px; }
+}
+
+@media(min-width:601px) {
+ .ff-threshold__column { left:575px; top:330px; width:898px; }
+ .ff-threshold__note { font-size:48px; line-height:67px; }
+ .ff-threshold__sub { font-size:24px; line-height:34px; }
+ .ff-threshold__panel,.ff-threshold__panel[data-empty='true'] { width:898px; height:218px; margin-top:70px; }
+ .ff-threshold__input { font-size:106px; }
+ .ff-threshold__example-value { font-size:106px; top:60px; }
+ .ff-threshold__example,.ff-threshold__limit { font-size:28px; }
+ .ff-threshold__body { width:886px; font-size:31px; margin-top:48px; }
+ .ff-threshold__continue { width:898px; height:100px; font-size:38px; }
+}
+.ff-threshold__input:focus { outline:none; box-shadow:none; }
+.ff-threshold__input:focus-visible { outline:2px solid #a2afa8; outline-offset:4px; border-radius:26px; }
+.ff[data-flow-page='threshold'] > .support-shelf { z-index:35; }

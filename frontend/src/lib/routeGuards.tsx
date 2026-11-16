@@ -165,16 +165,25 @@ interface RedirectIfAuthenticatedProps {
    * page that will only refuse them. Defaults to the role's own home.
    */
   destinationFor?: (role: AccountRole, next: string | null) => string;
+  /**
+   * Show nothing — rather than the "Checking your session" panel — during the
+   * moment the session is read. For `/signin`, whose page has its own
+   * entrance: a status panel that flashes up and is replaced a few hundred
+   * milliseconds later only interrupts it.
+   */
+  quietWhileChecking?: boolean;
 }
 
 export function RedirectIfAuthenticated({
   children,
   destinationFor,
+  quietWhileChecking = false,
 }: RedirectIfAuthenticatedProps) {
   const { session } = useSession();
   const location = useLocation();
 
   if (session.status === 'loading') {
+    if (quietWhileChecking) return null;
     return (
       <Section>
         <Measure>

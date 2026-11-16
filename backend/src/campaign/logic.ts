@@ -10,13 +10,21 @@
  * `affiliates/roster-labels.ts` document.
  */
 
+/**
+ * How long a campaign runs (2026-11-16): it closes exactly this many days after
+ * `campaign_live_at`. The launch stamps `campaign_close_at` from it; only Admin
+ * extending a live campaign moves the close, and only later.
+ * Restated in `@proovd/shared` (`CAMPAIGN_RUN_DAYS`); a test keeps them equal.
+ */
+export const CAMPAIGN_RUN_DAYS = 14;
+
 export const REQUIRED_SHARED_BUILD_FIELDS = [
   'title',
   'founderDisplayName',
   'founderCountry',
   'founderProfileUrl',
   'opensAt',
-  'closesAt',
+  // Not 'closesAt': the close is set at launch (CAMPAIGN_RUN_DAYS), not built.
   'brandPerception',
   'brandVoice',
   'heroPreference',

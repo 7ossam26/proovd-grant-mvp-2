@@ -70,7 +70,7 @@ export const PRINCIPAL_FLOWS = [
     label: 'Reading the public site and its policies',
     specRef: '§18, §31.4',
     audience: 'public',
-    routes: ['/', '/about', '/how-payments-work', '/safety'],
+    routes: ['/about', '/how-payments-work', '/safety'],
     keyboardPathRequired: false,
   },
   {
@@ -301,22 +301,25 @@ export const PRINCIPAL_FLOWS = [
     specRef: '§11, §5.3, §28.4',
     audience: 'creator',
     // Rebuilt from scratch on 2026-11-10 (`frontend/src/surfaces/creator-invite`,
-    // whose `INVITE_PAGES` lists these). Reached with an invitation token and NO
-    // account, which is the whole of §11.
+    // whose `INVITE_PAGES` lists these). The first five are reached with an
+    // invitation token and NO account, which is the whole of §11. The password
+    // step makes the account (2026-11-16), and every screen after it is that
+    // account's own, at `/creator-invitation/me`: swept there, because under a
+    // token those addresses now only send the invitee to the password step.
     routes: [
       '/creator-invitation/:token',
       '/creator-invitation/:token/you',
       '/creator-invitation/:token/email',
       '/creator-invitation/:token/code',
       '/creator-invitation/:token/password',
-      '/creator-invitation/:token/match',
-      '/creator-invitation/:token/pitch/1',
-      '/creator-invitation/:token/pitch/1/application',
-      '/creator-invitation/:token/home/pitches',
-      '/creator-invitation/:token/home/management',
-      '/creator-invitation/:token/home/money',
-      '/creator-invitation/:token/home/resources',
-      '/creator-invitation/:token/home/payouts',
+      '/creator-invitation/me/match',
+      '/creator-invitation/me/pitch/1',
+      '/creator-invitation/me/pitch/1/application',
+      '/creator-invitation/me/home/pitches',
+      '/creator-invitation/me/home/management',
+      '/creator-invitation/me/home/money',
+      '/creator-invitation/me/home/resources',
+      '/creator-invitation/me/home/payouts',
     ],
     keyboardPathRequired: true,
   },

@@ -8,12 +8,9 @@
  * screen and let `AdminLayout`'s `.topbar` rules fight the reference's.
  *
  * So this panel is routed OUTSIDE `AdminLayout`, and its dedicated reference
- * stylesheet is loaded with it, including its seven `:root` token blocks.
- * That isolation lets the panel preserve the reference while extending its
- * own topbar with the authenticated session exit.
- *
- * The stylesheet is attached on mount and removed on unmount, so its tokens
- * govern this panel and stop governing the moment you leave it.
+ * stylesheet is loaded with it, including its seven `:root` token blocks. The
+ * frame itself — stylesheet, top bar, section tabs, sign-out — is `PanelShell`,
+ * shared with the Affiliates panel since 2026-11-16.
  *
  * ── Nothing here is mock data ───────────────────────────────────────────────
  * Every founder, every field and every state comes from `/api/admin/founders/*`
@@ -22,133 +19,29 @@
  * is actually in the database.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { invalidateSession } from '../../../lib/session.js';
-import { signOut } from '../api.js';
+import { PanelShell } from '../PanelShell.js';
 import { Directory } from './Directory.js';
 import { Workspace } from './Workspace.js';
-
-/**
- * The panel's isolated reference stylesheet.
- *
- * There is no scale sheet beside it any more. The panel briefly carried
- * `html { font-size: 87.5% }` to stop the bands clipping, which treated a
- * symptom: `--rail-x` was used by the topbar, record bar, glance and workspace
- * but never defined, so `padding-inline: var(--rail-x)` was invalid at computed
- * value time and fell back to `0`. The reference's own v2 defines it as
- * `var(--gutter-x)` — `clamp(1rem, 3.2vw, 4rem)` — which is responsive by
- * construction, so the panel renders at its authored size and gutters that
- * grow and shrink with the viewport.
- */
-const PANEL_STYLESHEETS = ['/admin-founders.css'] as const;
-
-function useReferenceStylesheet(): boolean {
-  const [ready, setReady] = useState(
-    () =>
-      typeof document !== 'undefined' &&
-      PANEL_STYLESHEETS.every((href) => !!document.querySelector(`link[href="${href}"]`)),
-  );
-
-  useEffect(() => {
-    const attached: HTMLLinkElement[] = [];
-    let settled = 0;
-
-    // Readiness is the REFERENCE sheet's — the scale sheet is one rule, and
-    // holding the panel blank on it would trade a correct size for a slower
-    // first paint.
-    const done = () => {
-      settled += 1;
-      if (settled >= 1) setReady(true);
-    };
-
-    for (const href of PANEL_STYLESHEETS) {
-      if (document.querySelector(`link[href="${href}"]`)) {
-        done();
-        continue;
-      }
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = href;
-      // Painting the panel's markup before its 7,775 lines of rules have
-      // arrived shows an unstyled skeleton for a frame; waiting is honest.
-      link.addEventListener('load', done);
-      // A stylesheet that will not load must not hide the panel forever —
-      // render it unstyled rather than a blank screen with no explanation.
-      link.addEventListener('error', done);
-      document.head.appendChild(link);
-      attached.push(link);
-    }
-
-    return () => {
-      for (const link of attached) link.remove();
-    };
-  }, []);
-
-  return ready;
-}
 
 export function FoundersPanel() {
   const { prospectId } = useParams();
   const navigate = useNavigate();
-  const stylesReady = useReferenceStylesheet();
-  const [signingOut, setSigningOut] = useState(false);
 
   const openFounder = useCallback(
     (id: string) => navigate(`/admin/founders/${encodeURIComponent(id)}`),
     [navigate],
   );
   const backToDirectory = useCallback(() => navigate('/admin/founders'), [navigate]);
-  const onSignOut = useCallback(async () => {
-    if (signingOut) return;
-    setSigningOut(true);
-
-    try {
-      await signOut();
-    } finally {
-      // The route guard shares a cached account read. Clear it before leaving
-      // so the sign-in door asks the server again instead of briefly restoring
-      // the Admin page from an identity whose cookie has just been removed.
-      invalidateSession();
-      navigate('/admin/signin', { replace: true });
-    }
-  }, [navigate, signingOut]);
-
-  if (!stylesReady) {
-    // Deliberately bare: this is the sub-second gap before the reference's own
-    // rules arrive, and any styling here would be styling the reference does
-    // not have.
-    return <div aria-busy="true" />;
-  }
 
   return (
-    <main className="admin-shell">
-      <header className="topbar">
-        <a className="wordmark u" href="#main">
-          PROOVD
-        </a>
-        <span className="admin-label">ADMIN</span>
-        <div className="topbar-actions">
-          <button className="search-trigger" type="button">
-            <span>Search anything</span>
-            <kbd>⌘ K</kbd>
-          </button>
-          <button
-            className="sign-out-button"
-            type="button"
-            disabled={signingOut}
-            onClick={() => void onSignOut()}
-          >
-            {signingOut ? 'Signing out…' : 'Sign out'}
-          </button>
-        </div>
-      </header>
-
+    <PanelShell search>
       {prospectId ? (
         <Workspace prospectId={prospectId} onBack={backToDirectory} />
       ) : (
         <Directory onOpenFounder={openFounder} />
       )}
-    </main>
+    </PanelShell>
   );
 }

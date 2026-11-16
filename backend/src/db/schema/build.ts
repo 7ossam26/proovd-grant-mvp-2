@@ -56,6 +56,11 @@ export const campaignBuild = pgTable(
     orderThreshold: integer('order_threshold'),
     internalTargetCents: bigint('internal_target_cents', { mode: 'bigint' }),
     /**
+     * The page's design as Admin sets it in the page editor (migration 0083):
+     * `{ v: 1, brand, items }` — see `founders/panel/page-design.ts`.
+     */
+    pageDesign: jsonb('page_design'),
+    /**
      * The Admin panel's `Draft campaign version` (migration 0059).
      *
      * Deliberately not `max(material_changes.new_version)`, which counts

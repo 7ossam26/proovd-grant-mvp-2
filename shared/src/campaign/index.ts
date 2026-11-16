@@ -25,7 +25,8 @@ export const REQUIRED_SHARED_BUILD_FIELDS = [
   'founderCountry',
   'founderProfileUrl',
   'opensAt',
-  'closesAt',
+  // Not 'closesAt' (2026-11-16): every campaign closes 14 days after launch,
+  // so the close is set at launch, not written into the build.
   'brandPerception',
   'brandVoice',
   'heroPreference',
@@ -246,3 +247,5 @@ export const FEEDBACK_GROUP_LABELS = {
   required: 'Required before resubmission',
   optional: 'Optional improvements',
 } as const;
+
+export * from './page-content.js';

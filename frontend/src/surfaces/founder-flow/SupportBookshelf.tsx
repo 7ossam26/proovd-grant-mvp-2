@@ -9,7 +9,7 @@ const BOOKS = [
   { page:'branding', file:'logos', title:"AI logos that don't suck", color:'#8915fe' },
   { page:'color', file:'colors', title:'What brand colors mean', color:'#fd175b' },
   { page:'story', file:'story', title:'How to tell your story', color:'#05d786' },
-  { page:'threshold', file:'goal', cover:'/assets/order-goal-guide.png', title:'How to set your goal', color:'#143feb' },
+  { page:'threshold', file:'threshold', cover:'/assets/order-threshold-guide.png', title:'How to set your order threshold', color:'#143feb' },
 ] as const;
 
 export function SupportBookshelf({pageId,param}:{pageId:string;param:string}) {

@@ -7974,3 +7974,383 @@ select {
   .directory .founder-select-row { align-items: start; }
   .founder-select { align-self: start; padding-block-start: var(--sp-16); }
 }
+
+/* ── Campaign setup: the campaign page and the Founder's uploads ─────────────
+   The review before approval shows the page itself (`Main.dc.html`, fed the
+   Founder's content) and the uploads behind it. The page is a full website,
+   so it gets a fixed-height window of its own that scrolls inside; the uploads
+   are tiles, one per product visual — the same one-card-each the page shows. */
+.content-preview__frame {
+  border: var(--hair) solid var(--grey);
+  background: var(--pure);
+  height: min(78vh, 760px);
+  overflow: hidden;
+}
+.content-preview__frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.content-media__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-16) var(--sp-24);
+}
+.content-media__item { margin: 0; min-width: 0; }
+.content-media__item--wide { grid-column: 1 / -1; }
+.content-media__item figcaption {
+  margin-bottom: var(--sp-8);
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 700;
+}
+.content-media__visuals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--sp-12);
+}
+.content-media__visuals li { display: grid; gap: var(--sp-4); min-width: 0; }
+.content-media__visuals img,
+.content-media__visuals video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--grey-lightest);
+  border: var(--hair) solid var(--grey-light);
+}
+.content-media__visuals a { font-size: .8125rem; font-weight: 700; color: var(--body); }
+.content-media__logo {
+  display: block;
+  max-width: 100%;
+  max-height: 4.5rem;
+  object-fit: contain;
+}
+.content-media__avatar {
+  display: block;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.content-media__swatches {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-8) var(--sp-16);
+  font-size: .875rem;
+  color: var(--body);
+}
+.content-media__swatches li { display: flex; align-items: center; gap: var(--sp-8); }
+.content-media__swatches span {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: var(--hair) solid var(--grey);
+}
+.content-media__absent,
+.content-media__links { margin: 0; color: var(--muted); font-size: .875rem; }
+.content-media__links { margin-top: var(--sp-8); overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .content-media__grid { grid-template-columns: minmax(0, 1fr); }
+  .content-preview__frame { height: 70vh; }
+}
+
+/* ── Application review: the page editor (2026-11-16) ─────────────────────────
+   The Founder's own editor, editing the campaign: the page with its toolbar and
+   side panel, so it needs more room than the preview. */
+.content-editor__frame {
+  height: clamp(620px, 86vh, 980px);
+}
+.content-editor__status {
+  margin: var(--sp-8) 0 0;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+/* ── Campaign setup: whole-row edits (2026-11-15) ─────────────────────────────
+   Add plan / Add FAQ under their groups, Remove on each upload tile, and the
+   dialogs for colours, the profile picture, links and new rows. The buttons
+   take the panel's own quiet tier. */
+.record-group__footer {
+  display: flex;
+  gap: var(--sp-12);
+  padding-top: var(--sp-16);
+}
+.record-group__footer button,
+.content-media__tile-actions button,
+.swatch-editor button,
+.swatch-editor__add,
+.avatar-picker__own button,
+.links-editor button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--ctl-h-sm);
+  padding: 0 var(--sp-16);
+  border: var(--bw-btn) solid transparent;
+  border-radius: var(--radius);
+  background: var(--grey-light);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.record-group__footer button:hover,
+.content-media__tile-actions button:hover,
+.swatch-editor button:hover,
+.swatch-editor__add:hover,
+.avatar-picker__own button:hover,
+.links-editor button:hover { background: var(--grey); }
+.record-group__footer button:disabled,
+.links-editor button:disabled { opacity: .55; cursor: default; }
+.content-media__tile-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-8);
+}
+.content-media__tile-actions button { min-height: 2rem; padding: 0 var(--sp-12); font-size: .8125rem; }
+
+.swatch-editor,
+.links-editor {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-8);
+}
+.swatch-editor li {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-8);
+}
+.swatch-editor input[type='color'] {
+  width: 3rem;
+  height: var(--ctl-h-sm);
+  padding: 0;
+  border: var(--hair) solid var(--grey);
+  border-radius: var(--radius);
+  background: none;
+  cursor: pointer;
+}
+.swatch-editor__add { justify-self: start; }
+
+.avatar-picker {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--sp-8);
+}
+.avatar-picker button {
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  aspect-ratio: 1;
+}
+.avatar-picker button[aria-pressed='true'] { border-color: var(--ink); }
+.avatar-picker img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.avatar-picker__own {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-12);
+}
+.avatar-picker__own img { width: 3.5rem; height: 3.5rem; border-radius: 50%; object-fit: cover; }
+.avatar-picker__own button[aria-pressed='true'] { background: var(--grey); }
+
+.links-editor li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-12);
+  overflow-wrap: anywhere;
+}
+.links-editor span { min-width: 0; color: var(--body); }
+
+.plan-editor__prices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-12);
+}
+@media (max-width: 600px) {
+  .avatar-picker { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .plan-editor__prices { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── Editing a value where it stands (2026-11-16) ─────────────────────────────
+   A value Admin can edit reads as its own text until it is pointed at: a quiet
+   dotted rule under it says it can be changed, and it takes the selection tint
+   on hover. Open, it is a field with the panel's grey ring, and the line under
+   it says how to save or what went wrong. */
+.inline-value {
+  display: inline;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-bottom: var(--hair) dotted var(--sage);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.inline-value:hover { background-color: var(--brand-5); border-bottom-color: var(--brand); color: var(--brand); }
+.inline-value--empty { color: var(--muted); font-style: italic; }
+.inline-edit { display: grid; gap: var(--sp-4); min-width: 0; width: 100%; }
+.inline-input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ctl-h-sm);
+  padding: .5rem var(--sp-12);
+  border: var(--bw) solid var(--grey);
+  border-radius: var(--radius);
+  background: var(--pure);
+  color: var(--body);
+  font-size: 1.05rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+textarea.inline-input { resize: vertical; }
+.inline-input:hover { border-color: var(--moss); }
+.inline-input:focus { outline: none; border-color: var(--brand); background-color: var(--brand-5); }
+.inline-edit__hint,
+.inline-edit__problem { font-size: 0.84rem; font-weight: 500; line-height: 1.4; color: var(--faint); }
+.inline-edit__problem { color: var(--ink); font-weight: 700; }
+
+/* ── The panel's sections (2026-11-16) ────────────────────────────────────────
+   Founders and Affiliates are two tabs of one panel. They sit beside the
+   lockup in the top bar as plain words: the one you are in is ink with a brand
+   rule under it, the other is quiet until pointed at. */
+.topbar:has(.section-tabs) { grid-template-columns: auto auto auto minmax(0, 1fr); }
+.section-tabs {
+  grid-column: 3;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  margin-inline-start: clamp(var(--sp-8), 2vw, 2rem);
+}
+.topbar:has(.section-tabs) .topbar-actions { grid-column: 4; }
+.section-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ctl-h-sm);
+  padding: 0 var(--sp-12);
+  border-bottom: var(--bw) solid transparent;
+  color: var(--muted);
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: -.005em;
+  text-decoration: none;
+}
+.section-tabs a:hover { color: var(--brand); background-color: var(--brand-5); }
+.section-tabs a.is-active { color: var(--ink); border-bottom-color: var(--brand); }
+@media (max-width: 600px) {
+  .topbar:has(.section-tabs) { grid-template-columns: auto minmax(0, 1fr); }
+  .section-tabs { grid-column: 1 / -1; grid-row: 2; margin-inline-start: calc(-1 * var(--sp-12)); }
+  .topbar:has(.section-tabs) .topbar-actions { grid-column: 1 / -1; grid-row: 3; }
+}
+
+/* ── A Founder's affiliates, and an affiliate's Founders (2026-11-16) ─────────
+   The block reuses the Matching stage's form band and record rows. These are
+   the few things it adds: the line that reports a change or a refusal, the
+   empty state, the link that opens the other record, and the invitation link
+   shown so it can be copied by hand. */
+.match-line {
+  margin: 0;
+  padding: var(--sp-12) var(--sp-16);
+  border-radius: var(--radius);
+  background: var(--grey-lightest);
+  color: var(--body);
+  font-size: 0.98rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.match-line--problem { background: var(--grey-light); color: var(--ink); font-weight: 700; }
+.match-empty {
+  max-width: 60ch;
+  padding-block: var(--sp-16);
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+.inline-actions a.match-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ctl-h-sm);
+  padding: 0 var(--sp-16);
+  border: var(--bw-btn) solid transparent;
+  border-radius: var(--radius);
+  background: var(--grey-light);
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.1;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.inline-actions a.match-open:hover { background-color: var(--brand-5); border-color: var(--brand); color: var(--brand); }
+.match-link {
+  display: grid;
+  gap: var(--sp-8);
+  margin: 0;
+  padding: var(--sp-16);
+  border-radius: var(--radius);
+  background: var(--grey-light);
+}
+.creator-record > .match-link { grid-column: 1 / -1; }
+.match-link strong { color: var(--ink); font-size: 0.98rem; }
+.match-link input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ctl-h-sm);
+  padding: .5rem var(--sp-12);
+  border: var(--bw) solid var(--grey);
+  border-radius: var(--radius);
+  background: var(--pure);
+  color: var(--body);
+  font-size: 0.91rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.match-link small { color: var(--muted); font-size: 0.84rem; line-height: 1.45; }
+/* the share is typed in its own cell: keep the field the size of a number */
+.creator-record dd .inline-edit { max-width: 16rem; }
+.creator-record dd .inline-input { font-size: 1.19rem; font-weight: 700; }
+.creator-record dd .inline-edit__hint,
+.creator-record dd .inline-edit__problem { letter-spacing: 0; }
+
+/* Add affiliate: the same sheet as Create Founder, with its own field spans. */
+.add-affiliate-form .form-grid > label:has([name="handle"])   { grid-column: span 5; }
+.add-affiliate-form .form-grid > label:has([name="platform"]) { grid-column: span 7; }
+.add-affiliate-form .form-grid > label:has([name="audience"]) { grid-column: span 5; }
+.add-affiliate-form .form-grid > label:has([name="niche"])    { grid-column: span 7; }
+.add-affiliate-form textarea {
+  width: 100%;
+  min-width: 0;
+  padding: .6rem var(--sp-16);
+  border: var(--bw) solid var(--grey);
+  border-radius: var(--radius);
+  background: var(--pure);
+  color: var(--body);
+  font-size: 1.05rem;
+  font-weight: 500;
+  resize: vertical;
+}
+@media (max-width: 600px) {
+  .add-affiliate-form .form-grid > label { grid-column: span 12 !important; }
+}

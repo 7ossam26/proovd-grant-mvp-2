@@ -89,6 +89,22 @@ import {
   SETUP_FIELD_GROUP_LABELS,
 } from '../founders/panel/setup-fields.js';
 import {
+  addCampaignFaq,
+  addCampaignReward,
+  addCampaignSocial,
+  addCampaignVisualLink,
+  removeCampaignFaq,
+  removeCampaignReward,
+  removeCampaignSocial,
+  removeCampaignUpload,
+  removeCampaignVisualLink,
+  requestCampaignUpload,
+  savePageDesign,
+  verifyCampaignUpload,
+  type ContentEditResult,
+} from '../founders/panel/content-edits.js';
+import { extendCampaignClose } from '../founders/panel/campaign-window.js';
+import {
   APPLICATION_FIELDS,
   APPLICATION_FIELD_GROUPS,
   APPLICATION_FIELD_GROUP_LABELS,
@@ -756,6 +772,187 @@ export function createAdminFounderPanelRouter(deps: AdminFounderPanelDeps): Rout
       });
     },
   );
+
+  /* ══ 12. Whole-row changes (2026-11-15) ════════════════════════════════════ */
+
+  /**
+   * Adding and removing an FAQ, a plan, an upload, a product link or a social
+   * link — what `PATCH …/setup/:fieldKey` cannot do, because each is a row
+   * rather than a value. Every one is FRESH, takes `internalReason`, lands in
+   * History and moves the draft version, and is refused once the campaign is
+   * live (`founders/panel/content-edits.ts`).
+   */
+  const SETUP = `${ADMIN_PANEL_CAMPAIGNS_PATH}/:campaignId/setup`;
+  const param = (req: Request, name: string) => String(req.params[name] ?? '');
+  const sendContent = (res: Response, result: ContentEditResult | PanelRefusal, status: number) => {
+    if (!result.ok) {
+      sendRefusal(res, result);
+      return;
+    }
+    res.status(status).json({ id: result.id, draftVersion: result.draftVersion, editId: result.editId });
+  };
+
+  router.post(`${SETUP}/faqs`, admin, fresh, json, async (req, res) => {
+    const body = bodyOf(req);
+    sendContent(res, await addCampaignFaq(db, whoOf(req), {
+      campaignId: param(req, 'campaignId'),
+      question: body['question'],
+      answer: body['answer'],
+      internalReason: str(body, 'internalReason'),
+    }), 201);
+  });
+
+  router.delete(`${SETUP}/faqs/:faqId`, admin, fresh, json, async (req, res) => {
+    sendContent(res, await removeCampaignFaq(db, whoOf(req), {
+      campaignId: param(req, 'campaignId'),
+      faqId: param(req, 'faqId'),
+      internalReason: str(bodyOf(req), 'internalReason'),
+    }), 200);
+  });
+
+  router.post(`${SETUP}/rewards`, admin, fresh, json, async (req, res) => {
+    const body = bodyOf(req);
+    sendContent(res, await addCampaignReward(db, whoOf(req), {
+      campaignId: param(req, 'campaignId'),
+      title: body['title'],
+      priceCents: body['priceCents'],
+      afterLaunchPriceCents: body['afterLaunchPriceCents'],
+      contents: body['contents'],
+      fulfillmentCommitment: body['fulfillmentCommitment'],
+      delivery: body['delivery'],
+      internalReason: str(body, 'internalReason'),
+    }), 201);
+  });
+
+  router.delete(`${SETUP}/rewards/:packageId`, admin, fresh, json, async (req, res) => {
+    sendContent(res, await removeCampaignReward(db, whoOf(req), {
+      campaignId: param(req, 'campaignId'),
+      packageId: param(req, 'packageId'),
+      internalReason: str(bodyOf(req), 'internalReason'),
+    }), 200);
+  });
+
+  router.post(`${SETUP}/uploads`, admin, fresh, json, async (req, res) => {
+    const body = bodyOf(req);
+    const result = await requestCampaignUpload(db, storage, whoOf(req), {
+      campaignId: param(req, 'campaignId'),
+      purpose: body['purpose'],
+      contentType: body['contentType'],
+      byteSize: body['byteSize'],
+      checksumSha256: body['checksumSha256'],
+      filename: body['filename'],
+    });
+    if (!result.ok) {
+      sendRefusal(res, result);
+      return;
+    }
+    res.json({
+      assetId: result.assetId,
+      url: result.url,
+      requiredHeaders: result.requiredHeaders,
+      expiresAt: result.expiresAt,
+    });
+  });
+
+  router.post(`${SETUP}/uploads/:assetId/verify`, admin, fresh, json, async (req, res) => {
+    sendContent(res, await verifyCampaignUpload(db, storage, whoOf(req), {
+      campaignId: param(req, 'campaignId'),
+      assetId: param(req, 'assetId'),
+      internalReason: str(bodyOf(req), 'internalReason'),
+    }), 201);
+  });
+
+  router.delete(`${SETUP}/uploads/:assetId`, admin, fresh, json, async (req, res) => {
+    sendContent(res, await removeCampaignUpload(db, whoOf(req), {
+      campaignId: param(req, 'campaignId'),
+      assetId: param(req, 'assetId'),
+      internalReason: str(bodyOf(req), 'internalReason'),
+    }), 200);
+  });
+
+  router.post(`${SETUP}/visual-links`, admin, fresh, json, async (req, res) => {
+    const body = bodyOf(req);
+    sendContent(res, await addCampaignVisualLink(db, whoOf(req), {
+      campaignId: param(req, 'campaignId'),
+      url: body['url'],
+      internalReason: str(body, 'internalReason'),
+    }), 201);
+  });
+
+  router.delete(`${SETUP}/visual-links/:linkId`, admin, fresh, json, async (req, res) => {
+    sendContent(res, await removeCampaignVisualLink(db, whoOf(req), {
+      campaignId: param(req, 'campaignId'),
+      linkId: param(req, 'linkId'),
+      internalReason: str(bodyOf(req), 'internalReason'),
+    }), 200);
+  });
+
+  router.post(`${SETUP}/socials`, admin, fresh, json, async (req, res) => {
+    const body = bodyOf(req);
+    sendContent(res, await addCampaignSocial(db, whoOf(req), {
+      campaignId: param(req, 'campaignId'),
+      url: body['url'],
+      internalReason: str(body, 'internalReason'),
+    }), 201);
+  });
+
+  router.delete(`${SETUP}/socials/:socialId`, admin, fresh, json, async (req, res) => {
+    sendContent(res, await removeCampaignSocial(db, whoOf(req), {
+      campaignId: param(req, 'campaignId'),
+      socialId: param(req, 'socialId'),
+      internalReason: str(bodyOf(req), 'internalReason'),
+    }), 200);
+  });
+
+  /* ══ 14. The page editor's design (2026-11-16) ═══════════════════════════════ */
+
+  /**
+   * What Admin sets in the page editor that is design rather than copy — the
+   * brand, and the editor's per-element changes (`founders/panel/page-design.ts`).
+   * Copy goes through `PATCH …/setup/:fieldKey`. `items`, `brand` or both; FRESH,
+   * before launch only, recorded in History as "Page design". Its own parser:
+   * a page's worth of changes can pass the panel's 128 kB.
+   */
+  const designJson: RequestHandler = express.json({ limit: '256kb' });
+  router.put(`${SETUP}/page-design`, admin, fresh, designJson, async (req, res) => {
+    const body = bodyOf(req);
+    const result = await savePageDesign(db, whoOf(req), {
+      campaignId: param(req, 'campaignId'),
+      ...('items' in body ? { items: body['items'] } : {}),
+      ...('brand' in body ? { brand: body['brand'] } : {}),
+      internalReason: str(body, 'internalReason'),
+    });
+    if (!result.ok) {
+      sendRefusal(res, result);
+      return;
+    }
+    res.status(200).json({ design: result.design, draftVersion: result.draftVersion, editId: result.editId });
+  });
+
+  /* ══ 13. Extend a live campaign (2026-11-16) ═══════════════════════════════ */
+
+  /**
+   * Every campaign closes 14 days after it goes live; this gives a LIVE one
+   * longer. FRESH, takes `{closeAt, internalReason}`, moves the close later
+   * only, and records it in History (`founders/panel/campaign-window.ts`).
+   */
+  router.post(`${ADMIN_PANEL_CAMPAIGNS_PATH}/:campaignId/extend-close`, admin, fresh, json, async (req, res) => {
+    const body = bodyOf(req);
+    const result = await extendCampaignClose(db, whoOf(req), {
+      campaignId: param(req, 'campaignId'),
+      closeAt: body['closeAt'],
+      internalReason: str(body, 'internalReason'),
+    });
+    if (!result.ok) {
+      sendRefusal(res, result);
+      return;
+    }
+    res.json({
+      previousCloseAt: result.previousCloseAt,
+      campaignCloseAt: result.campaignCloseAt,
+      editId: result.editId,
+    });
+  });
 
   return router;
 }

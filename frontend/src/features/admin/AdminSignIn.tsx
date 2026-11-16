@@ -30,15 +30,26 @@
  * The refusal logic is imported from the account door rather than restated —
  * two copies of "which failures are a credential decision" is how one of them
  * comes to leak.
+ *
+ * ── It looks like the account door ──────────────────────────────────────────
+ * Drawn in `/signin`'s language (`surfaces/auth/sign-in.css`): the Proovd logo
+ * standing in for the word in the title ("Sign in to [logo] Admin"), the dark
+ * green Satoshi title, the tall soft fields, the brand green action, and the
+ * same reading-order entrance. Only the look is shared — its content is its
+ * own and nothing was added: no HELP, no intro line, no small print, no
+ * show-password eye.
  */
 
-import { useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router';
-import { Button, Card, Field, Input } from '../../components/index.js';
 import { CREDENTIAL_REFUSAL, refusalFor } from '../../surfaces/auth/refusal.js';
+import { AuthField } from '../../surfaces/auth/SignIn.js';
 import { returnTo } from '../../lib/routeGuards.js';
 import { invalidateSession } from '../../lib/session.js';
 import { fetchAccount, signInWithPassword } from '../../surfaces/auth/api.js';
+import { authPageIn, authShellIn } from '../../components/anim.js';
+import { keyboardLift } from '../../surfaces/founder-flow/keyboardLift.js';
+import '../../surfaces/auth/sign-in.css';
 
 export function AdminSignIn() {
   const navigate = useNavigate();
@@ -47,6 +58,23 @@ export function AdminSignIn() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+
+  // The same entrance `/signin` has: the logo settles, then the page reads in
+  // from its title down. Shell first, page second — layout effects run
+  // child-first, so the page is started from the shell's effect.
+  useLayoutEffect(() => {
+    const stopShell = authShellIn(shellRef.current);
+    const stopPage = authPageIn(sectionRef.current);
+    return () => {
+      stopPage();
+      stopShell();
+    };
+  }, []);
+  // Phones: the form sits just above the on-screen keyboard while typing.
+  useLayoutEffect(() => keyboardLift(mainRef.current), []);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -81,57 +109,80 @@ export function AdminSignIn() {
   }
 
   return (
-    <main className="admin-auth" id="admin-main">
-      <section className="admin-signin" aria-labelledby="admin-signin-heading">
-        {/* The wordmark, and deliberately nothing else. No section tabs, no
-            Explore control, no environment chip — those belong to the
-            authenticated shell and are what this page used to leak. */}
-        <span className="wordmark">
-          proovd<span className="adm">Admin</span>
-        </span>
+    <div className="signin-shell" ref={shellRef} data-auth-shell>
+      {/* No bar at all: the Proovd logo is in the title, as on `/signin`.
+          Deliberately nothing else either — no section tabs, no Explore
+          control, no environment chip. Those belong to the authenticated
+          shell and are what this page used to leak. */}
+      <main className="signin-shell__main" id="admin-main" ref={mainRef} tabIndex={-1}>
+        <section
+          className="signin"
+          data-kb-group
+          aria-labelledby="admin-signin-heading"
+          ref={sectionRef}
+        >
+          <h1 id="admin-signin-heading" data-auth-anim="head">
+            Sign in to{' '}
+            {/* The logo and "Admin" stay together if the title wraps. */}
+            <span className="signin__title-mark">
+              <img className="signin__title-logo" src="/assets/proovd-logo.svg" alt="Proovd" />{' '}
+              <span className="signin__title-tag">Admin</span>
+            </span>
+          </h1>
 
-        <h1 id="admin-signin-heading">Sign in to Proovd Admin</h1>
+          <form className="signin__form" onSubmit={submit} noValidate>
+            <AuthField id="admin-email" label="Email address">
+              {(described) => (
+                <input
+                  {...described}
+                  type="email"
+                  name="email"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  inputMode="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              )}
+            </AuthField>
+            <AuthField id="admin-password" label="Password" error={error}>
+              {(described) => (
+                <input
+                  {...described}
+                  type="password"
+                  name="password"
+                  autoComplete="current-password"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              )}
+            </AuthField>
 
-        <Card>
-          <form className="admin-form" onSubmit={submit} noValidate>
-            <Field label="Email address">
-              <Input
-                type="email"
-                name="email"
-                autoComplete="username"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </Field>
-            <Field label="Password">
-              <Input
-                type="password"
-                name="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </Field>
-
-            {error ? (
-              <p className="field-error" role="alert">
-                {error}
-              </p>
-            ) : null}
-
-            <Button type="submit" disabled={busy || !email || !password}>
+            <button
+              className="signin__submit"
+              type="submit"
+              data-auth-anim="cta"
+              disabled={busy || !email || !password}
+            >
               {busy ? 'Signing in…' : 'Sign in'}
-            </Button>
+            </button>
           </form>
-        </Card>
 
-        <p className="admin-form__note">
-          <RouterLink to="/reset-password">Reset your password</RouterLink>
-        </p>
-      </section>
-    </main>
+          <div className="signin__aside">
+            <p data-auth-anim="link">
+              <RouterLink className="signin__link" to="/reset-password">
+                Reset your password
+              </RouterLink>
+            </p>
+          </div>
+        </section>
+      </main>
+    </div>
   );
 }
 

@@ -1,0 +1,1142 @@
+/**
+ * Matches — the affiliates Admin sets for a Founder, and what each side says
+ * (2026-11-16).
+ *
+ * ── What a match is ─────────────────────────────────────────────────────────
+ * Admin sets affiliates for a Founder while approving them for payment
+ * (Application review), each with the percentage they would earn. A match is
+ * that fact, in records that already existed: the campaign↔affiliate
+ * association (`campaign_affiliate_associations`) with a LIVE Admin offer
+ * (`association_admin_offers`). Removing a match withdraws the offer; adding it
+ * back offers again. The Admin panel's Matching stage reads the same offers.
+ *
+ * ── What each side does with it ────────────────────────────────────────────
+ * The Founder sees their matches in their flow ("Choose your affiliates") and
+ * accepts or passes on each. The affiliate sees the Founder's pitch in theirs
+ * and accepts or passes. Both answers live in `affiliate_match_decisions`
+ * (migration 0084). The partnership is on when both accepted; from then the
+ * affiliate has a tracking link (minted inactive, as §14.2's acceptance mints
+ * it — the launch rules decide when it goes live).
+ *
+ * ── What this is not ───────────────────────────────────────────────────────
+ * It is not §14's formal decision (`affiliates/decisions.ts`): the deadline-
+ * bound accept/decline/propose the listing fee opens, with its confirmations
+ * and its compensation agreement. Nothing here writes a `proposal_versions` or
+ * a compensation agreement, and nothing here moves an association's status.
+ *
+ * ── The Founder boundary (§11) ─────────────────────────────────────────────
+ * A Founder never gets an affiliate's legal name, email or phone from here —
+ * only what the affiliate shows publicly: handle, channel, audience, niche,
+ * bio. An affiliate gets the Founder's first name and what the Founder wrote
+ * for their application, the same things the pitch screens draw.
+ */
+
+import { randomBytes } from 'node:crypto';
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import type { Database } from '../db/client.js';
+import { campaigns, campaignAffiliateAssociations, reservations } from '../db/schema/domain.js';
+import { affiliateProspects } from '../db/schema/affiliates.js';
+import { affiliateSignupProfiles } from '../db/schema/affiliate-signup.js';
+import { affiliateMatchDecisions, associationAdminOffers } from '../db/schema/admin-founder-panel.js';
+import { trackingLinks } from '../db/schema/decisions.js';
+import { trackingLinkClicks } from '../db/schema/attribution.js';
+import { campaignVetting } from '../db/schema/vetting.js';
+import { campaignBuild } from '../db/schema/build.js';
+import { campaignAssets, campaignWorkspace } from '../db/schema/workspace.js';
+import { secureTokens } from '../db/schema/tokens.js';
+import { campaignDrafts, founderProspects } from '../db/schema/invitations.js';
+import { auditEvents } from '../db/schema/integrity.js';
+import type { TokenService } from '../auth/token-service.js';
+import { readCampaignPageContent } from '../campaign/page-content.js';
+import { recordAdminOffer, withdrawAdminOffer, type PanelActor } from '../founders/panel/service.js';
+import { assignProspectToCampaign } from './workspace/mutations.js';
+import { transitionAssociation } from './recruitment.js';
+import { AFFILIATE_CLAIM_PATH } from './invitation.js';
+import { channelTileOf } from './signup.js';
+
+type Executor = Pick<Database, 'select' | 'insert' | 'update' | 'delete'>;
+
+export type MatchDecision = 'accept' | 'pass';
+export type MatchRefusal = { ok: false; code: string; message: string; next: string };
+
+const NOTHING_CHANGED = 'Nothing has changed.';
+const refuse = (code: string, message: string, next = NOTHING_CHANGED): MatchRefusal => ({ ok: false, code, message, next });
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isId = (value: string) => UUID.test(value);
+const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);
+const decisionOf = (value: string | null): MatchDecision | null => (value === 'accept' || value === 'pass' ? value : null);
+
+/** The percentage a live offer carries: `3500` → `35`, `1250` → `12.5`. */
+const percentOf = (basisPoints: number): number => basisPoints / 100;
+
+/* ── The rows behind every view ───────────────────────────────────────────── */
+
+interface MatchRow {
+  associationId: string;
+  campaignId: string;
+  prospectId: string;
+  addedAt: Date;
+  offerBasisPoints: number;
+  founderDecision: MatchDecision | null;
+  affiliateDecision: MatchDecision | null;
+  endedAt: Date | null;
+}
+
+/** Associations with a live Admin offer, oldest first — never a removed one. */
+async function matchRows(db: Executor, where: SQL): Promise<MatchRow[]> {
+  const rows = await db
+    .select({
+      associationId: campaignAffiliateAssociations.id,
+      campaignId: campaignAffiliateAssociations.campaignId,
+      prospectId: campaignAffiliateAssociations.prospectId,
+      addedAt: campaignAffiliateAssociations.createdAt,
+      offerBasisPoints: associationAdminOffers.offerBasisPoints,
+      founderDecision: affiliateMatchDecisions.founderDecision,
+      affiliateDecision: affiliateMatchDecisions.affiliateDecision,
+      endedAt: affiliateMatchDecisions.endedAt,
+    })
+    .from(campaignAffiliateAssociations)
+    .innerJoin(
+      associationAdminOffers,
+      and(
+        eq(associationAdminOffers.associationId, campaignAffiliateAssociations.id),
+        isNull(associationAdminOffers.supersededAt),
+        isNull(associationAdminOffers.withdrawnAt),
+      ),
+    )
+    .leftJoin(affiliateMatchDecisions, eq(affiliateMatchDecisions.associationId, campaignAffiliateAssociations.id))
+    .where(
+      and(
+        where,
+        isNotNull(campaignAffiliateAssociations.prospectId),
+        sql`${campaignAffiliateAssociations.status}::text <> 'removed'`,
+      ),
+    )
+    .orderBy(asc(campaignAffiliateAssociations.createdAt), asc(campaignAffiliateAssociations.id));
+  return rows.map((row) => ({
+    ...row,
+    prospectId: row.prospectId!,
+    founderDecision: decisionOf(row.founderDecision),
+    affiliateDecision: decisionOf(row.affiliateDecision),
+  }));
+}
+
+/** Where a match stands, in one word. */
+export type MatchState = 'waiting' | 'matched' | 'passed' | 'ended';
+function stateOf(row: Pick<MatchRow, 'founderDecision' | 'affiliateDecision' | 'endedAt'>): MatchState {
+  if (row.endedAt) return 'ended';
+  if (row.founderDecision === 'pass' || row.affiliateDecision === 'pass') return 'passed';
+  if (row.founderDecision === 'accept' && row.affiliateDecision === 'accept') return 'matched';
+  return 'waiting';
+}
+
+/* ── The affiliate behind a match ─────────────────────────────────────────── */
+
+interface AffiliateFacts {
+  prospectId: string;
+  name: string | null;
+  handle: string | null;
+  /** The channel tile (`youtube`…): the affiliate's own, else the one Proovd's record points at, else the §5.3 type. */
+  platform: string | null;
+  audience: string | null;
+  niche: string | null;
+  bio: string | null;
+  email: string | null;
+  hasAccount: boolean;
+}
+
+/**
+ * What is on file for each affiliate. Their own corrections (the signup
+ * profile) come before what Proovd recorded when recruiting them.
+ */
+async function affiliateFacts(db: Executor, prospectIds: readonly string[]): Promise<Map<string, AffiliateFacts>> {
+  const out = new Map<string, AffiliateFacts>();
+  if (prospectIds.length === 0) return out;
+  const ids = [...new Set(prospectIds)];
+  const [prospects, profiles] = await Promise.all([
+    db.select().from(affiliateProspects).where(inArray(affiliateProspects.id, ids)),
+    db
+      .select({
+        prospectId: affiliateSignupProfiles.prospectId,
+        legalName: affiliateSignupProfiles.legalName,
+        publicHandle: affiliateSignupProfiles.publicHandle,
+        email: affiliateSignupProfiles.email,
+        channelType: affiliateSignupProfiles.channelType,
+        audienceSize: affiliateSignupProfiles.audienceSize,
+        audienceNiche: affiliateSignupProfiles.audienceNiche,
+        bio: affiliateSignupProfiles.bio,
+      })
+      .from(affiliateSignupProfiles)
+      .where(inArray(affiliateSignupProfiles.prospectId, ids)),
+  ]);
+  const profileOf = new Map(profiles.map((profile) => [profile.prospectId, profile]));
+  for (const prospect of prospects) {
+    const profile = profileOf.get(prospect.id);
+    out.set(prospect.id, {
+      prospectId: prospect.id,
+      name: text(profile?.legalName) ?? text(prospect.legalName),
+      handle: text(profile?.publicHandle) ?? text(prospect.publicHandle),
+      platform:
+        text(profile?.channelType) ??
+        channelTileOf(prospect.subtype, prospect.verificationEvidence as Record<string, string> | null) ??
+        prospect.subtype ??
+        null,
+      audience: text(profile?.audienceSize) ?? text(prospect.audienceSize),
+      niche: text(profile?.audienceNiche) ?? text(prospect.audienceNiche),
+      bio: text(profile?.bio) ?? text(prospect.adminBio),
+      email: text(profile?.email) ?? text(prospect.email),
+      hasAccount: prospect.claimedUserId !== null,
+    });
+  }
+  return out;
+}
+
+/* ── Admin: the affiliates set for one Founder ────────────────────────────── */
+
+export interface AdminMatch {
+  associationId: string;
+  prospectId: string;
+  name: string | null;
+  handle: string | null;
+  platform: string | null;
+  audience: string | null;
+  niche: string | null;
+  /** What they would earn on each sale through their link. */
+  percent: number;
+  founderDecision: MatchDecision | null;
+  affiliateDecision: MatchDecision | null;
+  state: MatchState;
+  /** Whether the affiliate has created their account yet. */
+  hasAccount: boolean;
+  addedAt: string;
+}
+
+export interface PoolAffiliate {
+  prospectId: string;
+  name: string | null;
+  handle: string | null;
+  platform: string | null;
+  audience: string | null;
+  hasAccount: boolean;
+}
+
+export interface CampaignMatches {
+  matches: AdminMatch[];
+  /** Every other affiliate on file, newest first: who can still be set. */
+  pool: PoolAffiliate[];
+}
+
+export async function listCampaignMatches(db: Database, campaignId: string): Promise<CampaignMatches | null> {
+  if (!isId(campaignId)) return null;
+  const [campaign] = await db.select({ id: campaigns.id }).from(campaigns).where(eq(campaigns.id, campaignId)).limit(1);
+  if (!campaign) return null;
+
+  const rows = await matchRows(db, eq(campaignAffiliateAssociations.campaignId, campaignId));
+  const everyone = await db
+    .select({ id: affiliateProspects.id })
+    .from(affiliateProspects)
+    .orderBy(desc(affiliateProspects.createdAt))
+    .limit(500);
+  const facts = await affiliateFacts(db, [...rows.map((row) => row.prospectId), ...everyone.map((row) => row.id)]);
+  const matched = new Set(rows.map((row) => row.prospectId));
+
+  return {
+    matches: rows.map((row) => {
+      const who = facts.get(row.prospectId);
+      return {
+        associationId: row.associationId,
+        prospectId: row.prospectId,
+        name: who?.name ?? null,
+        handle: who?.handle ?? null,
+        platform: who?.platform ?? null,
+        audience: who?.audience ?? null,
+        niche: who?.niche ?? null,
+        percent: percentOf(row.offerBasisPoints),
+        founderDecision: row.founderDecision,
+        affiliateDecision: row.affiliateDecision,
+        state: stateOf(row),
+        hasAccount: who?.hasAccount ?? false,
+        addedAt: row.addedAt.toISOString(),
+      };
+    }),
+    pool: everyone
+      .filter((row) => !matched.has(row.id))
+      .map((row) => {
+        const who = facts.get(row.id);
+        return {
+          prospectId: row.id,
+          name: who?.name ?? null,
+          handle: who?.handle ?? null,
+          platform: who?.platform ?? null,
+          audience: who?.audience ?? null,
+          hasAccount: who?.hasAccount ?? false,
+        };
+      }),
+  };
+}
+
+/** A percentage typed by Admin, as the basis points an offer stores. */
+function basisPointsOf(percent: unknown): number | null {
+  const value = typeof percent === 'number' ? percent : typeof percent === 'string' ? Number(percent.replace('%', '').trim()) : NaN;
+  if (!Number.isFinite(value)) return null;
+  const basisPoints = Math.round(value * 100);
+  return basisPoints >= 10 && basisPoints <= 5000 ? basisPoints : null;
+}
+
+const OUT_OF_RANGE = () => refuse('out_of_range', 'Set a percentage between 0.1 and 50.', 'Nothing you entered was lost.');
+
+/**
+ * Sets an affiliate for a Founder's campaign at a percentage — or changes the
+ * percentage of one already set. Works at any stage before the campaign is
+ * archived, so Admin can do it while approving the Founder for payment.
+ *
+ * A percentage cannot change once either side has accepted it: what they
+ * accepted is the number they saw. Remove the match and set it again instead,
+ * which asks both sides afresh.
+ */
+export async function setCampaignMatch(
+  db: Database,
+  who: PanelActor,
+  input: { campaignId: string; prospectId: string; percent: unknown },
+): Promise<{ ok: true; associationId: string } | MatchRefusal> {
+  if (!isId(input.campaignId)) return refuse('not_found', 'There is no campaign at that address.');
+  if (!isId(input.prospectId)) return refuse('not_found', 'There is no affiliate at that address.');
+  const basisPoints = basisPointsOf(input.percent);
+  if (basisPoints === null) return OUT_OF_RANGE();
+
+  const [campaign] = await db
+    .select({ id: campaigns.id, archivedAt: campaigns.archivedAt })
+    .from(campaigns)
+    .where(eq(campaigns.id, input.campaignId))
+    .limit(1);
+  if (!campaign) return refuse('not_found', 'There is no campaign at that address.');
+  if (campaign.archivedAt) return refuse('archived', 'This campaign is archived, so its affiliates are a historical record.');
+
+  const [existing] = await db
+    .select({ id: campaignAffiliateAssociations.id, status: sql<string>`${campaignAffiliateAssociations.status}::text` })
+    .from(campaignAffiliateAssociations)
+    .where(
+      and(
+        eq(campaignAffiliateAssociations.campaignId, input.campaignId),
+        eq(campaignAffiliateAssociations.prospectId, input.prospectId),
+      ),
+    )
+    .limit(1);
+
+  let associationId: string;
+  if (existing) {
+    if (['removed', 'declined', 'expired_no_acceptance', 'completion_disqualified'].includes(existing.status)) {
+      return refuse('closed', 'This affiliate’s relationship with this campaign has ended, so they cannot be set for it again.');
+    }
+    associationId = existing.id;
+  } else {
+    const assigned = await assignProspectToCampaign(
+      { db },
+      {
+        prospectId: input.prospectId,
+        campaignId: input.campaignId,
+        rosterIntent: 'initial_roster',
+        recruitmentSource: 'Set for this Founder by Admin',
+        whyRecruited: null,
+        who,
+      },
+    );
+    if (!assigned.ok) return refuse(assigned.code, assigned.message);
+    associationId = assigned.associationId;
+  }
+
+  const [live] = await db
+    .select({ id: associationAdminOffers.id, offerBasisPoints: associationAdminOffers.offerBasisPoints })
+    .from(associationAdminOffers)
+    .where(
+      and(
+        eq(associationAdminOffers.associationId, associationId),
+        isNull(associationAdminOffers.supersededAt),
+        isNull(associationAdminOffers.withdrawnAt),
+      ),
+    )
+    .limit(1);
+
+  if (live) {
+    if (live.offerBasisPoints === basisPoints) return { ok: true, associationId };
+    const [decided] = await db
+      .select({ founder: affiliateMatchDecisions.founderDecision, affiliate: affiliateMatchDecisions.affiliateDecision })
+      .from(affiliateMatchDecisions)
+      .where(eq(affiliateMatchDecisions.associationId, associationId))
+      .limit(1);
+    if (decided?.founder === 'accept' || decided?.affiliate === 'accept') {
+      return refuse(
+        'already_accepted',
+        'This percentage has already been accepted, so it cannot change underneath the people who accepted it.',
+        'Remove the affiliate from this Founder and set them again to ask both sides afresh.',
+      );
+    }
+  } else {
+    // Set again after being removed: both sides are asked afresh.
+    await db.delete(affiliateMatchDecisions).where(eq(affiliateMatchDecisions.associationId, associationId));
+  }
+
+  const offered = await recordAdminOffer(db, who, {
+    campaignId: input.campaignId,
+    associationId,
+    offerBasisPoints: basisPoints,
+    internalReason: live ? 'Percentage changed by Admin before anyone accepted it.' : 'Set for this Founder by Admin.',
+  });
+  if (!offered.ok) return refuse(offered.code, offered.message, offered.next);
+  return { ok: true, associationId };
+}
+
+/** Takes an affiliate off a Founder's campaign: the offer is withdrawn, and both answers with it. */
+export async function removeCampaignMatch(
+  db: Database,
+  who: PanelActor,
+  input: { campaignId: string; associationId: string },
+): Promise<{ ok: true } | MatchRefusal> {
+  const withdrawn = await withdrawAdminOffer(db, who, {
+    campaignId: input.campaignId,
+    associationId: input.associationId,
+    reason: 'Removed from this Founder’s affiliates by Admin.',
+  });
+  if (!withdrawn.ok) {
+    return withdrawn.code === 'no_live_offer'
+      ? refuse('not_found', 'That affiliate is not set for this Founder.')
+      : refuse(withdrawn.code, withdrawn.message, withdrawn.next);
+  }
+  await db.delete(affiliateMatchDecisions).where(eq(affiliateMatchDecisions.associationId, input.associationId));
+  return { ok: true };
+}
+
+/* ── Admin: everyone on the list ──────────────────────────────────────────── */
+
+export interface AffiliateListRow {
+  prospectId: string;
+  name: string | null;
+  handle: string | null;
+  email: string | null;
+  platform: string | null;
+  audience: string | null;
+  niche: string | null;
+  hasAccount: boolean;
+  /** How many Founders they are set for now. */
+  founders: number;
+  /** How many of those both sides have accepted. */
+  partnerships: number;
+  addedAt: string;
+}
+
+/** Every affiliate on Proovd's list, newest first, with where their matches stand. */
+export async function listAffiliateDirectory(db: Database): Promise<AffiliateListRow[]> {
+  const everyone = await db
+    .select({ id: affiliateProspects.id, createdAt: affiliateProspects.createdAt })
+    .from(affiliateProspects)
+    .orderBy(desc(affiliateProspects.createdAt))
+    .limit(1000);
+  if (everyone.length === 0) return [];
+  const ids = everyone.map((row) => row.id);
+  const [facts, rows] = await Promise.all([
+    affiliateFacts(db, ids),
+    matchRows(db, inArray(campaignAffiliateAssociations.prospectId, ids)),
+  ]);
+  const set = new Map<string, { founders: number; partnerships: number }>();
+  for (const row of rows) {
+    const tally = set.get(row.prospectId) ?? { founders: 0, partnerships: 0 };
+    tally.founders += 1;
+    if (stateOf(row) === 'matched') tally.partnerships += 1;
+    set.set(row.prospectId, tally);
+  }
+  return everyone.map((row) => {
+    const who = facts.get(row.id);
+    const tally = set.get(row.id);
+    return {
+      prospectId: row.id,
+      name: who?.name ?? null,
+      handle: who?.handle ?? null,
+      email: who?.email ?? null,
+      platform: who?.platform ?? null,
+      audience: who?.audience ?? null,
+      niche: who?.niche ?? null,
+      hasAccount: who?.hasAccount ?? false,
+      founders: tally?.founders ?? 0,
+      partnerships: tally?.partnerships ?? 0,
+      addedAt: row.createdAt.toISOString(),
+    };
+  });
+}
+
+/* ── Admin: one affiliate, across every Founder ───────────────────────────── */
+
+export interface AffiliateCampaign {
+  associationId: string;
+  campaignId: string;
+  campaignName: string;
+  founderName: string | null;
+  /** The Founder's own record in the Admin panel, to open from here. */
+  founderProspectId: string | null;
+  percent: number;
+  founderDecision: MatchDecision | null;
+  affiliateDecision: MatchDecision | null;
+  state: MatchState;
+  addedAt: string;
+}
+
+export interface AffiliateRecord {
+  prospectId: string;
+  name: string | null;
+  handle: string | null;
+  email: string | null;
+  platform: string | null;
+  audience: string | null;
+  niche: string | null;
+  bio: string | null;
+  hasAccount: boolean;
+  /** Every Founder this affiliate is set for, oldest first. */
+  campaigns: AffiliateCampaign[];
+  /** Campaigns they are not set for yet, newest first: who they can still be set for. */
+  open: { campaignId: string; campaignName: string; founderName: string | null }[];
+}
+
+/**
+ * One affiliate as the Admin panel's Affiliates tab shows them: who they are,
+ * every Founder they are set for and what each side said, and the campaigns
+ * they could still be set for.
+ */
+export async function readAffiliateRecord(db: Database, prospectId: string): Promise<AffiliateRecord | null> {
+  if (!isId(prospectId)) return null;
+  const who = (await affiliateFacts(db, [prospectId])).get(prospectId);
+  if (!who) return null;
+
+  const [rows, campaignRows] = await Promise.all([
+    matchRows(db, eq(campaignAffiliateAssociations.prospectId, prospectId)),
+    db
+      .select({
+        campaignId: campaigns.id,
+        archivedAt: campaigns.archivedAt,
+        title: campaignBuild.title,
+        product: founderProspects.productName,
+        founderName: founderProspects.legalName,
+        founderProspectId: founderProspects.id,
+      })
+      .from(campaigns)
+      .leftJoin(campaignBuild, eq(campaignBuild.campaignId, campaigns.id))
+      .leftJoin(campaignDrafts, eq(campaignDrafts.campaignId, campaigns.id))
+      .leftJoin(founderProspects, eq(founderProspects.id, campaignDrafts.prospectId))
+      // By the draft's creation, never the campaign row's own timestamp (§33.12.1).
+      .orderBy(desc(campaignDrafts.createdAt)),
+  ]);
+  const campaignOf = new Map(campaignRows.map((row) => [row.campaignId, row]));
+  const nameOf = (row: (typeof campaignRows)[number] | undefined) =>
+    text(row?.title ?? null) ?? text(row?.product ?? null) ?? 'Untitled campaign';
+  const set = new Set(rows.map((row) => row.campaignId));
+
+  return {
+    prospectId,
+    name: who.name,
+    handle: who.handle,
+    email: who.email,
+    platform: who.platform,
+    audience: who.audience,
+    niche: who.niche,
+    bio: who.bio,
+    hasAccount: who.hasAccount,
+    campaigns: rows.map((row) => {
+      const campaign = campaignOf.get(row.campaignId);
+      return {
+        associationId: row.associationId,
+        campaignId: row.campaignId,
+        campaignName: nameOf(campaign),
+        founderName: campaign?.founderName ?? null,
+        founderProspectId: campaign?.founderProspectId ?? null,
+        percent: percentOf(row.offerBasisPoints),
+        founderDecision: row.founderDecision,
+        affiliateDecision: row.affiliateDecision,
+        state: stateOf(row),
+        addedAt: row.addedAt.toISOString(),
+      };
+    }),
+    open: campaignRows
+      .filter((row) => row.archivedAt === null && !set.has(row.campaignId))
+      .map((row) => ({ campaignId: row.campaignId, campaignName: nameOf(row), founderName: row.founderName })),
+  };
+}
+
+/* ── Admin: a new affiliate, and their invitation link ────────────────────── */
+
+/** The channel tiles the affiliate flow uses, and the §5.3 subtype each one is. */
+const SUBTYPE_OF_PLATFORM: Record<string, (typeof affiliateProspects.$inferInsert)['subtype']> = {
+  youtube: 'social_creator',
+  tiktok: 'social_creator',
+  instagram: 'social_creator',
+  podcast: 'podcast_host',
+  newsletter: 'newsletter_blog_operator',
+  community: 'community_owner',
+  course: 'course_instructor',
+  student: 'student_affiliate',
+  niche_marketer: 'niche_marketer',
+};
+
+/** What §5.3's `platform` evidence input says for the three social tiles. */
+const SOCIAL_PLATFORM: Record<string, string> = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram' };
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Adds an affiliate to Proovd's list, with no campaign yet. They are set for a
+ * Founder afterwards (`setCampaignMatch`), which is also when an invitation
+ * link can exist — an invitation is tied to a campaign (§11).
+ */
+export async function createAffiliate(
+  db: Database,
+  who: PanelActor,
+  input: Record<string, unknown>,
+): Promise<{ ok: true; prospectId: string } | MatchRefusal> {
+  const legalName = text(input['legalName']);
+  const rawHandle = text(input['publicHandle']);
+  const email = text(input['email'])?.toLowerCase() ?? null;
+  const platform = text(input['platform']);
+  if (!legalName) return refuse('invalid_value', 'Give the affiliate’s name.', 'Nothing was created.');
+  if (!rawHandle) return refuse('invalid_value', 'Give the handle they are known by.', 'Nothing was created.');
+  if (!email || !EMAIL.test(email)) return refuse('invalid_value', 'Give an email address their invitation can reach.', 'Nothing was created.');
+  if (platform && !(platform in SUBTYPE_OF_PLATFORM)) {
+    return refuse('invalid_value', 'Pick one of the listed channels.', 'Nothing was created.');
+  }
+  const publicHandle = rawHandle.startsWith('@') ? rawHandle : `@${rawHandle}`;
+
+  const [duplicate] = await db
+    .select({ id: affiliateProspects.id })
+    .from(affiliateProspects)
+    .where(sql`lower(${affiliateProspects.email}) = ${email}`)
+    .limit(1);
+  if (duplicate) {
+    return refuse('duplicate', 'An affiliate with that email is already on the list.', 'Open their record instead. Nothing was created.');
+  }
+
+  const prospectId = await db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(affiliateProspects)
+      .values({
+        legalName: legalName.slice(0, 200),
+        publicHandle: publicHandle.slice(0, 120),
+        email,
+        subtype: platform ? SUBTYPE_OF_PLATFORM[platform] : null,
+        // Which social channel, kept where §5.3 keeps it, so the affiliate's own screens open on it.
+        verificationEvidence: platform && SOCIAL_PLATFORM[platform] ? { platform: SOCIAL_PLATFORM[platform] } : null,
+        channelReference: text(input['channelReference'])?.slice(0, 500) ?? null,
+        audienceSize: text(input['audienceSize'])?.slice(0, 120) ?? null,
+        audienceNiche: text(input['audienceNiche'])?.slice(0, 500) ?? null,
+        adminBio: text(input['bio'])?.slice(0, 2000) ?? null,
+        recruitmentSource: 'Added in the Admin panel',
+        recruitingAdmin: who.actor,
+        createdBy: who.actor,
+      })
+      .returning({ id: affiliateProspects.id });
+    await tx.insert(auditEvents).values({
+      actor: who.actor,
+      mfaContext: who.mfaContext,
+      reauthContext: who.reauthContext,
+      targetType: 'affiliate_prospect',
+      targetId: created!.id,
+      action: 'affiliate.added',
+      internalReason: 'Affiliate added to the list from the Admin panel, with no campaign yet.',
+      priorValue: null,
+      newValue: { publicHandle, platform },
+    });
+    return created!.id;
+  });
+  return { ok: true, prospectId };
+}
+
+/**
+ * A live invitation link for Admin to pass on by hand, as a Founder's can be.
+ *
+ * An invitation belongs to one campaign relationship (§11), and a person has
+ * one signup, so the link is for the relationship their signup is on — else the
+ * first campaign they were set for. Issuing rotates any earlier link. No email
+ * is sent and none is implied.
+ */
+export async function issueInvitationLink(
+  db: Database,
+  tokens: TokenService,
+  who: PanelActor,
+  input: { prospectId: string; appBaseUrl: string },
+): Promise<{ ok: true; url: string; expiresAt: string | null; associationId: string } | MatchRefusal> {
+  if (!isId(input.prospectId)) return refuse('not_found', 'There is no affiliate at that address.');
+  const [prospect] = await db
+    .select({ id: affiliateProspects.id, claimedUserId: affiliateProspects.claimedUserId })
+    .from(affiliateProspects)
+    .where(eq(affiliateProspects.id, input.prospectId))
+    .limit(1);
+  if (!prospect) return refuse('not_found', 'There is no affiliate at that address.');
+  if (prospect.claimedUserId) {
+    return refuse('already_claimed', 'This affiliate already has an account, so they sign in instead of using an invitation.');
+  }
+
+  const [profile] = await db
+    .select({ associationId: affiliateSignupProfiles.associationId })
+    .from(affiliateSignupProfiles)
+    .where(eq(affiliateSignupProfiles.prospectId, input.prospectId))
+    .limit(1);
+  const [first] = await db
+    .select({ id: campaignAffiliateAssociations.id })
+    .from(campaignAffiliateAssociations)
+    .where(
+      and(
+        eq(campaignAffiliateAssociations.prospectId, input.prospectId),
+        sql`${campaignAffiliateAssociations.status}::text <> 'removed'`,
+      ),
+    )
+    .orderBy(asc(campaignAffiliateAssociations.createdAt))
+    .limit(1);
+  const associationId = profile?.associationId ?? first?.id ?? null;
+  if (!associationId) {
+    return refuse(
+      'no_campaign',
+      'An invitation is tied to a campaign, and this affiliate is not set for any Founder yet.',
+      'Set them for a Founder on that Founder’s Application review, then make the link.',
+    );
+  }
+
+  const [association] = await db
+    .select({
+      id: campaignAffiliateAssociations.id,
+      status: sql<string>`${campaignAffiliateAssociations.status}::text`,
+      invitationStatus: sql<string>`${campaignAffiliateAssociations.invitationStatus}::text`,
+    })
+    .from(campaignAffiliateAssociations)
+    .where(eq(campaignAffiliateAssociations.id, associationId))
+    .limit(1);
+  if (!association) return refuse('not_found', 'That campaign relationship no longer exists.');
+
+  const [live] = await db
+    .select({ lineageId: secureTokens.lineageId })
+    .from(secureTokens)
+    .where(
+      and(
+        eq(secureTokens.scope, 'affiliate_invitation'),
+        eq(secureTokens.associationId, associationId),
+        isNull(secureTokens.revokedAt),
+        isNull(secureTokens.claimedAt),
+      ),
+    )
+    .limit(1);
+  const actorId = who.actor.replace(/^user:/, '');
+  const issued = live
+    ? await tokens.rotate(live.lineageId, { actorId })
+    : await tokens.issue({ scope: 'affiliate_invitation', associationId }, { actorId });
+  if ('ok' in issued) return refuse('link_failed', 'The earlier link could not be replaced.', 'Try again. Nothing has changed.');
+
+  // What sending the invitation does, without the email: the relationship is
+  // `invited`, which is where the signup's own steps start from.
+  if (association.status === 'prospect') {
+    await transitionAssociation(associationId, 'prospect', 'invited', who.actor, db);
+  }
+  if (association.invitationStatus !== 'sent') {
+    await db
+      .update(campaignAffiliateAssociations)
+      .set({ invitationStatus: 'sent', updatedAt: new Date() })
+      .where(eq(campaignAffiliateAssociations.id, associationId));
+  }
+  await db.insert(auditEvents).values({
+    actor: who.actor,
+    mfaContext: who.mfaContext,
+    reauthContext: who.reauthContext,
+    targetType: 'affiliate_prospect',
+    targetId: input.prospectId,
+    action: 'affiliate.invitation_link_issued',
+    internalReason: 'Invitation link issued for Admin to pass on by hand. No email was sent.',
+    priorValue: null,
+    newValue: { associationId, tokenVersion: issued.record.version, rotated: Boolean(live) },
+  });
+
+  return {
+    ok: true,
+    url: `${input.appBaseUrl}${AFFILIATE_CLAIM_PATH}/${issued.raw}`,
+    expiresAt: issued.record.expiresAt?.toISOString() ?? null,
+    associationId,
+  };
+}
+
+/* ── Decisions, shared by both sides ──────────────────────────────────────── */
+
+/** Both accepted: the affiliate gets their link, minted inactive as §14.2 mints it. */
+async function onAnswer(tx: Executor, associationId: string, campaignId: string): Promise<void> {
+  const [row] = await tx
+    .select({ founder: affiliateMatchDecisions.founderDecision, affiliate: affiliateMatchDecisions.affiliateDecision })
+    .from(affiliateMatchDecisions)
+    .where(eq(affiliateMatchDecisions.associationId, associationId))
+    .limit(1);
+  if (row?.founder !== 'accept' || row.affiliate !== 'accept') return;
+  await tx
+    .insert(trackingLinks)
+    .values({ associationId, campaignId, code: randomBytes(12).toString('base64url') })
+    .onConflictDoNothing();
+}
+
+async function recordDecision(
+  db: Database,
+  side: 'founder' | 'affiliate',
+  match: MatchRow,
+  decision: MatchDecision,
+): Promise<void> {
+  const now = new Date();
+  const set =
+    side === 'founder'
+      ? { founderDecision: decision, founderDecidedAt: now, updatedAt: now }
+      : { affiliateDecision: decision, affiliateDecidedAt: now, updatedAt: now };
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(affiliateMatchDecisions)
+      .values({ associationId: match.associationId, campaignId: match.campaignId, ...set })
+      .onConflictDoUpdate({ target: affiliateMatchDecisions.associationId, set });
+    await onAnswer(tx, match.associationId, match.campaignId);
+  });
+}
+
+const BAD_DECISION = () => refuse('invalid_value', 'The answer is accept or pass.');
+
+/* ── The Founder's side ───────────────────────────────────────────────────── */
+
+export interface FounderMatch {
+  associationId: string;
+  handle: string | null;
+  platform: string | null;
+  audience: string | null;
+  niche: string | null;
+  bio: string | null;
+  /** What this affiliate earns on each sale through their link. */
+  percent: number;
+  decision: MatchDecision | null;
+  /** The affiliate's own answer, once they have given one. */
+  affiliateDecision: MatchDecision | null;
+  state: MatchState;
+}
+
+function founderMatch(row: MatchRow, who: AffiliateFacts | undefined): FounderMatch {
+  return {
+    associationId: row.associationId,
+    handle: who?.handle ?? null,
+    platform: who?.platform ?? null,
+    audience: who?.audience ?? null,
+    niche: who?.niche ?? null,
+    bio: who?.bio ?? null,
+    percent: percentOf(row.offerBasisPoints),
+    decision: row.founderDecision,
+    affiliateDecision: row.affiliateDecision,
+    state: stateOf(row),
+  };
+}
+
+/** The affiliates Admin set for this campaign, as its Founder may see them. The caller checks the campaign is theirs. */
+export async function listFounderMatches(db: Database, campaignId: string): Promise<FounderMatch[]> {
+  if (!isId(campaignId)) return [];
+  const rows = await matchRows(db, eq(campaignAffiliateAssociations.campaignId, campaignId));
+  const facts = await affiliateFacts(db, rows.map((row) => row.prospectId));
+  return rows.map((row) => founderMatch(row, facts.get(row.prospectId)));
+}
+
+export async function recordFounderDecision(
+  db: Database,
+  input: { campaignId: string; associationId: string; decision: unknown },
+): Promise<{ ok: true; match: FounderMatch } | MatchRefusal> {
+  if (input.decision !== 'accept' && input.decision !== 'pass') return BAD_DECISION();
+  if (!isId(input.campaignId) || !isId(input.associationId)) return refuse('not_found', 'That affiliate is not one of your matches.');
+  const [match] = await matchRows(
+    db,
+    and(
+      eq(campaignAffiliateAssociations.campaignId, input.campaignId),
+      eq(campaignAffiliateAssociations.id, input.associationId),
+    )!,
+  );
+  if (!match) return refuse('not_found', 'That affiliate is not one of your matches.');
+  if (match.endedAt) return refuse('ended', 'This partnership has ended.');
+  await recordDecision(db, 'founder', match, input.decision);
+  const [after] = await matchRows(db, eq(campaignAffiliateAssociations.id, input.associationId));
+  const facts = await affiliateFacts(db, [match.prospectId]);
+  return { ok: true, match: founderMatch(after ?? match, facts.get(match.prospectId)) };
+}
+
+/* ── The affiliate's side ─────────────────────────────────────────────────── */
+
+export interface AffiliateProfile {
+  firstName: string;
+  handle: string;
+  platform: string | null;
+  audience: string;
+  bio: string;
+  email: string;
+}
+
+export interface AffiliatePitch {
+  /** The association id: what a decision is recorded against. */
+  id: string;
+  campaignId: string;
+  product: string;
+  founder: string | null;
+  founderPhoto: string | null;
+  tagline: string | null;
+  problem: string | null;
+  solution: string | null;
+  story: string | null;
+  competition: string | null;
+  /** Percent of each sale through the affiliate's link. */
+  commission: number;
+  shots: string[];
+  logo: string | null;
+  colors: string[];
+  /** The brand voice words the Founder chose. */
+  tones: string[];
+  socials: { instagram?: string; tiktok?: string; discord?: string };
+  decision: MatchDecision | null;
+  founderDecision: MatchDecision | null;
+  state: MatchState;
+  /** The affiliate's own link, once both sides accepted; `active` once it counts clicks. */
+  link: { url: string; active: boolean } | null;
+  /** Present once the campaign is live and the partnership is on. */
+  running: { day: number; days: number; raised: number; clicks: number; sales: number; orders: number; rank: null } | null;
+}
+
+/** The §8 prospect a signed-in affiliate is. Null for an account that is not one. */
+async function prospectOf(db: Executor, userId: string): Promise<string | null> {
+  if (!userId) return null;
+  const [row] = await db
+    .select({ id: affiliateProspects.id })
+    .from(affiliateProspects)
+    .where(eq(affiliateProspects.claimedUserId, userId))
+    .limit(1);
+  return row?.id ?? null;
+}
+
+const firstWord = (value: string | null): string | null => value?.trim().split(/\s+/)[0] ?? null;
+
+function socialsOf(urls: readonly string[]): AffiliatePitch['socials'] {
+  const out: AffiliatePitch['socials'] = {};
+  for (const url of urls) {
+    let host: string;
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') continue;
+      host = parsed.hostname.replace(/^www\./, '');
+    } catch {
+      continue;
+    }
+    if (!out.instagram && (host === 'instagram.com' || host.endsWith('.instagram.com'))) out.instagram = url;
+    else if (!out.tiktok && (host === 'tiktok.com' || host.endsWith('.tiktok.com'))) out.tiktok = url;
+    else if (!out.discord && (host === 'discord.gg' || host === 'discord.com' || host.endsWith('.discord.com'))) out.discord = url;
+  }
+  return out;
+}
+
+const DAY = 86_400_000;
+
+/**
+ * Everything the affiliate's flow and homepage draw: who they are, and every
+ * Founder pitch they have been set for — waiting, answered, or running.
+ */
+export async function readAffiliateMatches(
+  db: Database,
+  userId: string,
+  options: { appBaseUrl: string; assetUrl: (associationId: string, assetId: string) => string; now?: Date },
+): Promise<{ profile: AffiliateProfile; pitches: AffiliatePitch[] } | null> {
+  const prospectId = await prospectOf(db, userId);
+  if (!prospectId) return null;
+  const now = options.now ?? new Date();
+
+  const facts = (await affiliateFacts(db, [prospectId])).get(prospectId);
+  const profile: AffiliateProfile = {
+    firstName: firstWord(facts?.name ?? null) ?? (facts?.handle ?? '').replace(/^@/, ''),
+    handle: facts?.handle ?? '',
+    platform: facts?.platform ?? null,
+    audience: facts?.audience ?? '',
+    bio: facts?.bio ?? '',
+    email: facts?.email ?? '',
+  };
+
+  const rows = await matchRows(db, eq(campaignAffiliateAssociations.prospectId, prospectId));
+  if (rows.length === 0) return { profile, pitches: [] };
+
+  const associationIds = rows.map((row) => row.associationId);
+  const campaignIds = [...new Set(rows.map((row) => row.campaignId))];
+  const [campaignRows, vettingRows, buildRows, workspaceRows, linkRows, clickRows, orderRows] = await Promise.all([
+    db
+      .select({
+        id: campaigns.id,
+        status: sql<string>`${campaigns.status}::text`,
+        liveAt: campaigns.campaignLiveAt,
+        closeAt: campaigns.campaignCloseAt,
+      })
+      .from(campaigns)
+      .where(inArray(campaigns.id, campaignIds)),
+    db
+      .select({
+        campaignId: campaignVetting.campaignId,
+        problem: campaignVetting.problemText,
+        solution: campaignVetting.solutionText,
+        competition: campaignVetting.competitionText,
+      })
+      .from(campaignVetting)
+      .where(inArray(campaignVetting.campaignId, campaignIds)),
+    db
+      .select({ campaignId: campaignBuild.campaignId, brandVoice: campaignBuild.brandVoice })
+      .from(campaignBuild)
+      .where(inArray(campaignBuild.campaignId, campaignIds)),
+    db
+      .select({ campaignId: campaignWorkspace.campaignId, story: campaignWorkspace.storyText })
+      .from(campaignWorkspace)
+      .where(inArray(campaignWorkspace.campaignId, campaignIds)),
+    db
+      .select({ associationId: trackingLinks.associationId, code: trackingLinks.code, active: trackingLinks.active })
+      .from(trackingLinks)
+      .where(inArray(trackingLinks.associationId, associationIds)),
+    db
+      .select({ associationId: trackingLinkClicks.associationId, clicks: count() })
+      .from(trackingLinkClicks)
+      .where(and(inArray(trackingLinkClicks.associationId, associationIds), eq(trackingLinkClicks.outcome, 'attributed')))
+      .groupBy(trackingLinkClicks.associationId),
+    db
+      .select({
+        associationId: reservations.attributionAssociationId,
+        orders: count(),
+        cents: sql<string>`coalesce(sum(${reservations.rewardSubtotalCents}), 0)::text`,
+      })
+      .from(reservations)
+      .where(
+        and(
+          inArray(reservations.attributionAssociationId, associationIds),
+          sql`${reservations.status}::text in ('reserved_active', 'pending_capture', 'captured')`,
+        ),
+      )
+      .groupBy(reservations.attributionAssociationId),
+  ]);
+  const campaignOf = new Map(campaignRows.map((row) => [row.id, row]));
+  const vettingOf = new Map(vettingRows.map((row) => [row.campaignId, row]));
+  const buildOf = new Map(buildRows.map((row) => [row.campaignId, row]));
+  const workspaceOf = new Map(workspaceRows.map((row) => [row.campaignId, row]));
+  const linkOf = new Map(linkRows.map((row) => [row.associationId, row]));
+  const clicksOf = new Map(clickRows.map((row) => [row.associationId, Number(row.clicks)]));
+  const ordersOf = new Map(orderRows.map((row) => [row.associationId, row]));
+
+  const pitches: AffiliatePitch[] = [];
+  for (const row of rows) {
+    // The page's own reader, so the pitch and the campaign page never disagree
+    // about the name, the visuals, the colours or who the Founder is.
+    const content = await readCampaignPageContent(db, row.campaignId, (assetId) => options.assetUrl(row.associationId, assetId));
+    if (!content) continue;
+    const campaign = campaignOf.get(row.campaignId);
+    const vetting = vettingOf.get(row.campaignId);
+    const state = stateOf(row);
+    const link = linkOf.get(row.associationId);
+    const orders = ordersOf.get(row.associationId);
+    const live = campaign?.status === 'live' && campaign.liveAt !== null && campaign.closeAt !== null;
+    const days = live ? Math.max(1, Math.round((campaign!.closeAt!.getTime() - campaign!.liveAt!.getTime()) / DAY)) : 0;
+
+    pitches.push({
+      id: row.associationId,
+      campaignId: row.campaignId,
+      product: content.name ?? 'This campaign',
+      founder: firstWord(content.founder.name),
+      founderPhoto: content.founder.avatar,
+      tagline: content.headline,
+      problem: text(vetting?.problem),
+      solution: text(vetting?.solution),
+      story: text(workspaceOf.get(row.campaignId)?.story) ?? content.story,
+      competition: text(vetting?.competition),
+      commission: percentOf(row.offerBasisPoints),
+      shots: content.visuals.filter((visual) => visual.kind === 'image').map((visual) => visual.src),
+      logo: content.logo?.src ?? null,
+      colors: content.colors,
+      // The Voice step stores the chosen words on its first line.
+      tones: (buildOf.get(row.campaignId)?.brandVoice ?? '')
+        .split('\n')[0]!
+        .split(',')
+        .map((word) => word.trim())
+        .filter(Boolean)
+        .slice(0, 6),
+      socials: socialsOf([...content.socials.map((social) => social.url), ...(content.communityUrl ? [content.communityUrl] : [])]),
+      decision: row.affiliateDecision,
+      founderDecision: row.founderDecision,
+      state,
+      link: link ? { url: `${options.appBaseUrl}/c/${link.code}`, active: link.active } : null,
+      running:
+        live && state === 'matched'
+          ? {
+              day: Math.min(days, Math.max(1, Math.floor((now.getTime() - campaign!.liveAt!.getTime()) / DAY) + 1)),
+              days,
+              raised: content.orderThreshold ? Math.min(100, Math.round((content.backers / content.orderThreshold) * 100)) : 0,
+              clicks: clicksOf.get(row.associationId) ?? 0,
+              sales: Number(orders?.cents ?? '0') / 100,
+              orders: Number(orders?.orders ?? 0),
+              rank: null,
+            }
+          : null,
+    });
+  }
+  return { profile, pitches };
+}
+
+/** One of the signed-in affiliate's own matches, or null. */
+async function ownMatch(db: Database, userId: string, associationId: string): Promise<MatchRow | null> {
+  if (!isId(associationId)) return null;
+  const prospectId = await prospectOf(db, userId);
+  if (!prospectId) return null;
+  const [match] = await matchRows(
+    db,
+    and(eq(campaignAffiliateAssociations.id, associationId), eq(campaignAffiliateAssociations.prospectId, prospectId))!,
+  );
+  return match ?? null;
+}
+
+const NOT_YOURS = () => refuse('not_found', 'That pitch is not one of yours.');
+
+export async function recordAffiliateDecision(
+  db: Database,
+  input: { userId: string; associationId: string; decision: unknown },
+): Promise<{ ok: true; state: MatchState } | MatchRefusal> {
+  if (input.decision !== 'accept' && input.decision !== 'pass') return BAD_DECISION();
+  const match = await ownMatch(db, input.userId, input.associationId);
+  if (!match) return NOT_YOURS();
+  if (match.endedAt) return refuse('ended', 'This partnership has ended.');
+  await recordDecision(db, 'affiliate', match, input.decision);
+  const after = await ownMatch(db, input.userId, input.associationId);
+  return { ok: true, state: stateOf(after ?? match) };
+}
+
+/** The affiliate ends a partnership they had accepted. */
+export async function endAffiliateMatch(
+  db: Database,
+  input: { userId: string; associationId: string },
+): Promise<{ ok: true } | MatchRefusal> {
+  const match = await ownMatch(db, input.userId, input.associationId);
+  if (!match) return NOT_YOURS();
+  if (match.affiliateDecision !== 'accept') return refuse('not_accepted', 'There is no partnership here to end.');
+  if (match.endedAt) return { ok: true };
+  const now = new Date();
+  await db
+    .update(affiliateMatchDecisions)
+    .set({ endedAt: now, updatedAt: now })
+    .where(eq(affiliateMatchDecisions.associationId, match.associationId));
+  return { ok: true };
+}
+
+/** A campaign visual or logo an affiliate may load: one of their own matches' campaigns, stored and not removed. */
+export async function affiliateAsset(
+  db: Database,
+  input: { userId: string; associationId: string; assetId: string },
+): Promise<{ storageKey: string; contentType: string } | null> {
+  if (!isId(input.assetId)) return null;
+  const match = await ownMatch(db, input.userId, input.associationId);
+  if (!match) return null;
+  const [asset] = await db
+    .select({ storageKey: campaignAssets.storageKey, contentType: campaignAssets.contentType })
+    .from(campaignAssets)
+    .where(
+      and(
+        eq(campaignAssets.id, input.assetId),
+        eq(campaignAssets.campaignId, match.campaignId),
+        eq(campaignAssets.state, 'stored'),
+        isNull(campaignAssets.removedAt),
+        inArray(campaignAssets.purpose, ['visual', 'logo']),
+      ),
+    )
+    .limit(1);
+  return asset ?? null;
+}

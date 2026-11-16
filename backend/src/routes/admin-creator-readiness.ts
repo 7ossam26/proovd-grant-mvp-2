@@ -41,6 +41,12 @@ export interface AdminCreatorReadinessDeps {
   notifier?: Notifier | undefined;
   notificationContext?: LaunchNotificationContext | undefined;
   internalRecipient?: string | undefined;
+  /**
+   * Local development only (`NODE_ENV=development`): a launch needs no ready
+   * Creator, because a Creator is ready only after Stripe payout onboarding
+   * and a W-9, which a local machine cannot complete. Production keeps §16.
+   */
+  creatorlessLaunch?: boolean;
 }
 
 export function createAdminCreatorReadinessRouter(deps: AdminCreatorReadinessDeps): Router {
@@ -77,7 +83,7 @@ export function createAdminCreatorReadinessRouter(deps: AdminCreatorReadinessDep
       res.status(404).json({ error: 'not_found' });
       return;
     }
-    const view = await buildAdminReadinessView(db, mode(), campaignId);
+    const view = await buildAdminReadinessView(db, mode(), campaignId, { creatorlessLaunch: deps.creatorlessLaunch === true });
     res.json({ readiness: view });
   });
 
@@ -214,7 +220,7 @@ export function createAdminCreatorReadinessRouter(deps: AdminCreatorReadinessDep
       });
       return;
     }
-    const result = await scheduleCampaignLive(db, { audit, mode: mode() }, {
+    const result = await scheduleCampaignLive(db, { audit, mode: mode(), creatorlessLaunch: deps.creatorlessLaunch === true }, {
       campaignId: req.params['campaignId'] as string,
       liveAt,
       actor: actor(req),

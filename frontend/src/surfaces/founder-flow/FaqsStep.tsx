@@ -18,7 +18,7 @@ import './faqs-editor.css';
 interface Card { key: string; id?: string; t: string; b: string }
 type FaqPatch = Record<string, true>;
 const EDITABLE_STATUSES = ['affiliate_response_and_build', 'changes_required'];
-const SUGGESTIONS = ['When will I get access?', 'What if the funding goal isn’t reached?', 'Can I cancel my reservation?', 'Whose clips can I use?'];
+const SUGGESTIONS = ['When will I get access?', 'What if the order threshold isn’t reached?', 'Can I cancel my reservation?', 'Whose clips can I use?'];
 const FAQ_BOOK: SupportBook = { page: 'faqs', file: 'faqs', cover: '/assets/faq-guide.png', title: 'Predicting questions', color: '#ff0c61' };
 /**
  * Phones: the question list scrolls on its own above the keyboard, so the card

@@ -12,9 +12,12 @@ export interface CreatorMatch {
   bio: string;
   socials: { platform: 'instagram' | 'tiktok'; url: string }[];
   decision?: CreatorDecision;
-  proposalId?: string;
-  terms?: string;
-  reviewInDashboard?: boolean;
+  /** A real match: the share of each sale Proovd set for this affiliate, in percent. */
+  share?: number;
+  /** A real match: what the affiliate has said about this campaign so far. */
+  theirAnswer?: 'accept' | 'pass' | null;
+  /** A real match: what their audience is called on their channel — Subscribers, Listeners… */
+  audienceWord?: string;
 }
 
 const asset = (name: string) => `/assets/creator-matches/${name}.png`;

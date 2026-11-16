@@ -136,3 +136,11 @@
 @media (prefers-reduced-motion:reduce) {
   .ci-ccard .ci-ccard__thanks { animation:none; }
 }
+
+/* A real account's link (2026-11-16): the line where it will be, and the note while it isn't counting. */
+.ci-ccard__pending { margin:0; padding:calc(30 * var(--p)) calc(40 * var(--p)); border-radius:calc(30 * var(--p)); background:#fff; color:#4b5a51; font-size:calc(28 * var(--p)); font-weight:500; line-height:1.4; }
+.ci-ccard__pending--note { margin-top:calc(-12 * var(--p)); padding:0 calc(40 * var(--p)); background:none; color:#77817e; font-size:calc(24 * var(--p)); }
+@media (max-width: 600px) {
+  .ci-ccard__pending { padding:12px 16px; border-radius:14px; font-size:14px; }
+  .ci-ccard__pending--note { margin-top:-4px; padding:0 4px; font-size:13px; }
+}

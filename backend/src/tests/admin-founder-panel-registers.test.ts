@@ -56,6 +56,8 @@ import {
   SETUP_FIELD_GROUP_LABELS,
   resolveSetupField,
   coerceSetupValue,
+  contentRowLabel,
+  liveEditRefusal,
   setupFieldByKey,
 } from '../founders/panel/setup-fields.js';
 import { APPLICATION_FIELDS } from '../founders/panel/application-fields.js';
@@ -256,7 +258,6 @@ describe('SETUP_FIELDS', () => {
       'campaign.type',
       'campaign.campaign_live_at',
       'campaign.campaign_close_at',
-      'build.order_threshold',
       'association.base_percent',
       'association.fixed_payment_cents',
     ]) {
@@ -265,6 +266,55 @@ describe('SETUP_FIELDS', () => {
       expect(field!.refusal, key).toBeTruthy();
       expect(field!.table, key).toBeNull();
     }
+  });
+
+  /**
+   * DELIBERATELY UPDATED (2026-11-15): the order threshold and a Product's
+   * internal target were refused here outright. Admin may now set them before
+   * launch; §20's never-direct column still refuses both once live.
+   */
+  it('lets Admin set the threshold and the internal target before launch, and never once live', () => {
+    for (const key of ['build.order_threshold', 'build.internal_target_cents']) {
+      const field = setupFieldByKey(key)!;
+      expect(field.refusal, key).toBeUndefined();
+      expect(field.table, key).toBe('campaign_build');
+      expect(liveEditRefusal(field), key).toMatch(/never-direct/);
+    }
+    const threshold = setupFieldByKey('build.order_threshold')!;
+    expect(coerceSetupValue(threshold, '0')).toEqual({ ok: false, message: 'Order threshold must be at least 1.' });
+    expect(coerceSetupValue(threshold, '1200')).toEqual({ ok: true, stored: 1200, rendered: '1200' });
+    const target = setupFieldByKey('build.internal_target_cents')!;
+    expect(coerceSetupValue(target, '5000001').ok).toBe(false);
+    expect(coerceSetupValue(target, '5000000').ok).toBe(true);
+  });
+
+  it('reads the Founder’s setup outside the build: colours, story and picture', () => {
+    expect(setupFieldByKey('workspace.brand_colors')?.table).toBe('campaign_workspace');
+    expect(setupFieldByKey('workspace.story_text')?.table).toBe('campaign_workspace');
+    const avatar = setupFieldByKey('profile.avatar')!;
+    expect(avatar.table).toBe('founder_claim_profiles');
+    expect(coerceSetupValue(avatar, 'preset:07')).toEqual({ ok: true, stored: 'preset:07', rendered: 'preset:07' });
+    expect(coerceSetupValue(avatar, 'preset:13').ok).toBe(false);
+    // The trail never stores the image itself.
+    expect(coerceSetupValue(avatar, 'data:image/png;base64,AAAA')).toEqual({
+      ok: true,
+      stored: 'data:image/png;base64,AAAA',
+      rendered: 'uploaded photo',
+    });
+    // None of the three has a live path.
+    for (const key of ['workspace.brand_colors', 'workspace.story_text', 'profile.avatar']) {
+      expect(liveEditRefusal(setupFieldByKey(key)!), key).toMatch(/no direct live-editing path/);
+    }
+  });
+
+  it('names whole-row changes in History, and nothing else that looks like one', () => {
+    const id = '11111111-2222-3333-4444-555555555555';
+    expect(contentRowLabel(`faq.${id}`)).toEqual({ label: 'FAQ', group: 'faqs' });
+    expect(contentRowLabel(`reward.${id}`)?.label).toBe('Plan');
+    expect(contentRowLabel(`asset.${id}`)?.label).toBe('Upload');
+    expect(contentRowLabel(`faq.${id}.answer`)).toBeNull();
+    expect(contentRowLabel('faq.not-a-uuid')).toBeNull();
+    expect(contentRowLabel(`build.${id}`)).toBeNull();
   });
 
   /** Every §20 reference in the register points at a real §20 entry. */

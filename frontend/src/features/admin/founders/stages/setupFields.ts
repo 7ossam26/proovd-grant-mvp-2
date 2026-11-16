@@ -30,9 +30,40 @@
  * computes is a second answer waiting to disagree with the ledger.
  */
 
-import { PREFILL_AFFILIATE_TYPES, prefillAffiliateTypeLabel } from '@proovd/shared';
+import {
+  CAMPAIGN_RUN_DAYS,
+  MEETING_PROVIDER_LABELS,
+  PREFILL_AFFILIATE_TYPES,
+  prefillAffiliateTypeLabel,
+  type CampaignPageContent,
+} from '@proovd/shared';
 import type { FounderWorkspaceDetail } from '../api.js';
 import { absoluteTime } from '../format.js';
+
+/** A booking as the Founder chose it: in their own time zone, with its abbreviation. */
+function founderTime(iso: string, zone: string | null | undefined): string | null {
+  if (!zone) return null;
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return null;
+  try {
+    return at.toLocaleString('en-US', {
+      timeZone: zone,
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    });
+  } catch {
+    return null;
+  }
+}
+
+function providerLabel(provider: string | null | undefined): string | null {
+  if (!provider) return null;
+  return (MEETING_PROVIDER_LABELS as Record<string, string>)[provider] ?? provider;
+}
 import { panelItem, usd, type FounderPanel, type RecordTone } from './recordGroup.js';
 
 /* ── The supplement ────────────────────────────────────────────────────────── */
@@ -70,6 +101,8 @@ export interface FounderPanelSupplement extends FounderPanel {
     fields?: Record<string, PanelFieldState> | null;
     faqs?: PanelFaq[] | null;
     rewards?: PanelReward[] | null;
+    /** The campaign page as the Founder supplied it, for review before approval. */
+    page?: PanelPage | null;
   } | null;
 
   launch?: {
@@ -157,8 +190,42 @@ export interface PanelReward {
   priceCents?: PanelCents | null;
   /** The price as the recap's number input holds it, resolved by the route. */
   price?: number | null;
+  afterLaunchPriceCents?: PanelCents | null;
   delivery?: string | null;
   description?: string | null;
+  /** Who the plan is for — the rewards step's short summary. */
+  fulfillmentCommitment?: string | null;
+}
+
+/**
+ * The campaign page, as Campaign setup reviews it (`readFounderPanel` → `setup.page`).
+ *
+ * `content` is exactly what the page renders — the same projection the
+ * Founder's own page uses — so the preview and the readiness list cannot
+ * disagree with what Backers would see. `values` are the stored page-copy
+ * columns under their `SETUP_FIELDS` keys: null where nothing is written yet
+ * and the page is using the Founder's own words instead.
+ */
+export interface PanelPage {
+  values?: Record<string, string | null> | null;
+  /** `idea` has a public order threshold; `product` a private internal target. */
+  model?: 'idea' | 'product' | null;
+  /** Once live, §20 decides: the add, remove and upload controls stand down. */
+  live?: boolean | null;
+  orderThreshold?: number | null;
+  founderStory?: string | null;
+  logoLink?: string | null;
+  /** The upload the page shows as the logo, so Remove targets exactly it. */
+  logoAssetId?: string | null;
+  visualLinks?: Array<{ id: string; url: string }> | null;
+  socials?: Array<{ id: string; url: string }> | null;
+  interview?: {
+    status?: string | null;
+    scheduledAt?: string | null;
+    timezone?: string | null;
+    provider?: string | null;
+  } | null;
+  content?: CampaignPageContent | null;
 }
 
 /** The composed state of one Campaign setup row. */
@@ -239,7 +306,7 @@ export const FINAL_CAMPAIGN_OPTIONS = [
 
 export const SUCCESS_RULE_OPTIONS = ['USD', 'Backers'] as const;
 
-/* ── Campaign setup: 23 rows in 5 groups ──────────────────────────────────── */
+/* ── Campaign setup: the Founder's content, in the order they supplied it ── */
 
 export type SetupAction = 'edit' | 'requestChange' | 'download';
 
@@ -259,11 +326,37 @@ export interface SetupRow {
   actions: SetupAction[];
   /** A single stored value is an input; prose gets a writing surface. */
   multiline: boolean;
+  /** A quieter second line under the value: where a fallback comes from, or why there is no Edit. */
+  note?: string | null;
+  /**
+   * How the edit dialog takes the value, when it is not plain text: an instant
+   * (`build.opens_at`) is picked as a local date and time and sent as ISO 8601;
+   * a price is typed in dollars and sent as the whole cents the register stores.
+   */
+  editKind?: 'instant' | 'dollars' | 'count' | 'colors' | 'avatar';
+  /** A dollars value that may be emptied, to clear an optional price. */
+  clearable?: boolean;
+  /** What the edit dialog starts from, when it differs from the displayed value. */
+  editValue?: string;
+  /** Whole-row controls beside Edit (2026-11-15). Absent once the campaign is live. */
+  more?: SetupMore[];
 }
+
+/**
+ * The controls that change a row rather than a value: a plan or FAQ removed, a
+ * file uploaded or taken off, the product and social links managed. Each goes
+ * through its own Admin route, with a reason, into History.
+ */
+export type SetupMore =
+  | { kind: 'remove'; target: 'faq' | 'reward' | 'upload'; id: string; what: string }
+  | { kind: 'upload'; purpose: 'visual' | 'logo'; label: string }
+  | { kind: 'links'; list: 'visual_link' | 'social' };
 
 export interface SetupGroup {
   title: string;
   rows: SetupRow[];
+  /** A group whose rows Admin can add to: another plan, another FAQ. */
+  add?: 'reward' | 'faq';
 }
 
 function field(ctx: PanelContext, key: string): PanelFieldState {
@@ -298,189 +391,447 @@ function voiceDescriptorStatus(value: string | null | undefined): string {
   return `${words.length} of 6 descriptors`;
 }
 
-export function buildSetupGroups(ctx: PanelContext): SetupGroup[] {
+/**
+ * Campaign setup, rebuilt around the Founder's own flow (2026-11-15).
+ *
+ * The groups follow the order the Founder supplied things in — the page copy
+ * the campaign page shows first, then visuals and brand, story and voice,
+ * socials and community, the order threshold, plans, FAQs, and the publishing
+ * checks — so Admin reads the record the way the Founder built it.
+ *
+ * Every Edit row writes through `PATCH /api/admin/campaigns/:id/setup/:fieldKey`
+ * with the key `SETUP_FIELDS` actually registers (`build.hero_headline`,
+ * `faq.<id>.answer`, `reward.<id>.price_cents`…); the earlier labels-as-keys
+ * (`brandVoice`, `faq.0.answer`) were refused as `unknown_field` on every save.
+ * Request change sends the same key: the server's change-request translator
+ * accepts the register's own spelling for every field a Founder can change.
+ *
+ * Since 2026-11-15 everything the Founder supplied is editable here once they
+ * are done: the threshold (or a Product's internal target), the after-launch
+ * prices, the brand colours, the setup story and the profile picture through
+ * the same PATCH; plans and FAQs added and removed, uploads added, replaced and
+ * removed, and the product and social links managed through their own Admin
+ * routes (`SetupMore`, `SetupGroup.add`). Once the campaign is live those
+ * whole-row controls are absent: §20 decides, and the server refuses them.
+ */
+export function buildContentGroups(ctx: PanelContext): SetupGroup[] {
   const setup = ctx.panel.setup ?? null;
+  const page = setup?.page ?? null;
+  const content = page?.content ?? null;
+  const values = page?.values ?? {};
+  const stored = (key: string) => text(values[key] ?? null);
   const faqs = setup?.faqs ?? [];
   const rewards = setup?.rewards ?? [];
 
-  const prefill = field(ctx, 'brandVoicePrefill');
-  const prefilled =
-    text(prefill.value) ??
-    text(
-      [ctx.panel.prefills?.brandVoice1, ctx.panel.prefills?.brandVoice2]
-        .filter(Boolean)
-        .join(', '),
-    );
-  const voice = field(ctx, 'brandVoice');
-  const context = field(ctx, 'brandVoiceContext');
+  /** A page-copy row: the written value, or what the page is using instead. */
+  const copy = (
+    key: string,
+    label: string,
+    fallback: string | null,
+    fallbackFrom: string,
+    multiline: boolean,
+    required: boolean,
+  ): SetupRow => {
+    const written = stored(key);
+    const using = written ?? text(fallback);
+    return {
+      key,
+      label,
+      value: written,
+      absence: using ? `Using ${fallbackFrom}: ${using}` : 'Not written yet',
+      note: written ? null : using ? 'Shown on the page until Admin writes one.' : null,
+      source: written ? 'Written for the page' : using ? fallbackFrom[0]!.toUpperCase() + fallbackFrom.slice(1) : 'Not supplied',
+      status: written ? 'Written' : using ? 'Using fallback' : required ? 'Missing' : 'Optional',
+      tone: written ? 'done' : using ? 'waiting' : required ? 'action' : 'plain',
+      actions: ['edit'],
+      multiline,
+      ...(written ? {} : using ? { editValue: using } : {}),
+    };
+  };
 
-  const brandVoice: SetupRow[] = [
-    {
-      key: 'brandVoicePrefill',
-      label: 'Original prefills',
-      value: prefilled,
-      absence: NOT_STATED,
-      source: prefill.source ?? 'Admin prefill',
-      status: prefill.status ?? 'Starting values',
-      tone: prefill.tone ?? 'plain',
+  const instant = (key: string, label: string, required: boolean): SetupRow => {
+    const iso = stored(key);
+    return {
+      key,
+      label,
+      value: iso ? absoluteTime(iso) : null,
+      absence: 'Not set',
+      source: iso ? 'Written for the page' : 'Not supplied',
+      status: iso ? 'Set' : required ? 'Missing' : 'Optional',
+      tone: iso ? 'done' : required ? 'action' : 'plain',
       actions: ['edit'],
       multiline: false,
-    },
-    {
-      key: 'brandVoice',
-      label: 'Final voice',
-      value: text(voice.value),
-      absence: NOT_STATED,
-      source: voice.source ?? 'Founder saved',
-      status: voice.status ?? voiceDescriptorStatus(voice.value),
-      tone: voice.tone ?? 'done',
-      actions: ['edit', 'requestChange'],
-      multiline: false,
-    },
-    {
-      key: 'brandVoiceContext',
-      label: 'More context',
-      value: text(context.value),
-      absence: NOT_STATED,
-      source: context.source ?? 'Founder saved',
-      status: context.status ?? 'Applied to campaign copy',
-      tone: context.tone ?? 'done',
-      actions: ['edit', 'requestChange'],
-      multiline: true,
-    },
-  ];
+      editKind: 'instant',
+      editValue: iso ?? '',
+    };
+  };
 
-  const target = field(ctx, 'founderOrderGoal');
-  const rule = field(ctx, 'successRule');
-  const limit = field(ctx, 'campaignLimit');
-
-  const limits: SetupRow[] = [
-    {
-      key: 'founderOrderGoal',
-      label: 'Founder order goal',
-      value: usd(target.value) ?? text(target.value),
-      absence: NOT_STATED,
-      source: target.source ?? 'Founder input',
-      status: target.status ?? 'Minimum input $500',
-      tone: target.tone ?? 'done',
-      actions: ['edit', 'requestChange'],
-      multiline: false,
-    },
-    {
-      key: 'successRule',
-      label: 'Campaign success rule',
-      value: text(rule.value),
-      absence: NOT_STATED,
-      source: rule.source ?? 'Campaign configuration',
-      status: rule.status ?? 'Locked before launch',
-      tone: rule.tone ?? 'done',
-      actions: ['edit'],
-      multiline: false,
-    },
-    {
-      key: 'campaignLimit',
-      label: 'Campaign limit',
-      value: usd(limit.value) ?? text(limit.value),
-      absence: NOT_STATED,
-      source: limit.source ?? 'System rule',
-      status: limit.status ?? 'Separate from goal',
-      tone: limit.tone ?? 'plain',
-      actions: ['edit'],
-      multiline: false,
-    },
-  ];
-
-  const faqRows: SetupRow[] = faqs.flatMap((faq, index) => [
-    {
-      key: `faq.${index}.question`,
-      ...(faq.id ? { requestFieldKey: `faq.${faq.id}.question` } : {}),
-      label: `FAQ ${index + 1} · Question`,
-      value: text(faq.question),
-      absence: 'Blank',
-      source: 'Founder saved',
-      status: blank(faq.question) ? 'Incomplete' : 'Complete',
-      tone: (blank(faq.question) ? 'action' : 'done') as RecordTone,
-      actions: ['edit', ...(faq.id ? ['requestChange'] : []), 'download'] as SetupAction[],
-      multiline: true,
-    },
-    {
-      key: `faq.${index}.answer`,
-      ...(faq.id ? { requestFieldKey: `faq.${faq.id}.answer` } : {}),
-      label: `FAQ ${index + 1} · Answer`,
-      value: text(faq.answer),
-      absence: 'Blank',
-      source: 'Founder saved',
-      status: blank(faq.answer) ? 'Incomplete' : 'Complete',
-      tone: (blank(faq.answer) ? 'action' : 'done') as RecordTone,
-      actions: ['edit', ...(faq.id ? ['requestChange'] : [])] as SetupAction[],
-      multiline: true,
-    },
-  ]);
-
-  const rewardRows: SetupRow[] = rewards.flatMap((reward, index) => {
-    const cell = (
-      suffix: string,
-      label: string,
-      value: string | null,
-      multiline: boolean,
-    ): SetupRow => ({
-      key: `reward.${index}.${suffix}`,
-      ...(reward.id ? { requestFieldKey: `reward.${reward.id}.${suffix}` } : {}),
-      label: `Reward ${index + 1} · ${label}`,
+  /**
+   * Copy Proovd writes (2026-11-15). The page never borrows the Founder's own
+   * answers — their problem, solution and story are what this is written FROM,
+   * so the row shows that answer as a reference and the page shows a
+   * "not written yet" placeholder until Admin writes the real thing.
+   */
+  const founderAnswer = (key: string) =>
+    text(ctx.detail.overview?.vetting?.answers?.find((a) => a.key === key)?.text ?? null);
+  const writtenByProovd = (
+    key: string,
+    label: string,
+    reference: string | null,
+    referenceFrom: string,
+    multiline: boolean,
+  ): SetupRow => {
+    const value = stored(key);
+    return {
+      key,
+      label,
       value,
-      absence: 'Blank',
-      source: 'Founder saved',
-      status: value === null ? 'Incomplete' : 'Complete',
-      tone: (value === null ? 'action' : 'done') as RecordTone,
-      actions: ['edit', ...(reward.id ? ['requestChange'] : [])] as SetupAction[],
+      absence: 'Not written yet · the page shows a placeholder',
+      note: reference ? `${referenceFrom}, for reference (never on the page): ${reference}` : null,
+      source: value ? 'Written for the page' : 'Proovd writes this',
+      status: value ? 'Written' : 'Missing',
+      tone: value ? 'done' : 'action',
+      actions: ['edit'],
+      multiline,
+    };
+  };
+
+  /**
+   * The copy on each product shot (2026-11-16): a heading and a description per
+   * card, as the original page has them. One product shot → one pair to write;
+   * two → a pair for each, in page order; and so on. They sit in Page copy
+   * because they are page copy — Proovd writes them with the rest.
+   */
+  const shotRows: SetupRow[] = (content?.visuals ?? []).flatMap((visual, index) => {
+    const shot = `Product shot ${index + 1}`;
+    const row = (part: 'title' | 'body', label: string, written: string | null, multiline: boolean): SetupRow => ({
+      key: `visual.${visual.id}.${part}`,
+      label: `${shot} · ${label}`,
+      value: written,
+      absence: 'Not written yet · the card shows a placeholder',
+      source: written ? 'Written for the page' : 'Proovd writes this',
+      status: written ? 'Written' : 'Missing',
+      tone: written ? 'done' : 'action',
+      actions: ['edit'],
       multiline,
     });
-    return [
-      cell('title', 'Title', text(reward.title), false),
-      cell('price', 'Price', usd(reward.priceCents), false),
-      cell('delivery', 'Delivery', text(reward.delivery), false),
-      cell('description', 'Description', text(reward.description), true),
-    ];
+    return [row('title', 'heading', text(visual.title), false), row('body', 'description', text(visual.body), true)];
   });
 
-  const account = field(ctx, 'stripeAccount');
-  const status = field(ctx, 'stripeStatus');
-  const refunds = field(ctx, 'refundsUrl');
-  const refundsUrl = text(refunds.value) ?? text(ctx.panel.persistentSetup?.refundsUrl);
+  const pageCopy: SetupRow[] = [
+    copy('build.title', 'Campaign name', content?.name ?? null, 'the name from the invitation', false, true),
+    writtenByProovd('build.hero_headline', 'Headline', founderAnswer('solution'), 'The Founder’s solution', false),
+    writtenByProovd('build.hero_subheadline', 'Description', founderAnswer('problem'), 'The Founder’s problem', true),
+    ...shotRows,
+    writtenByProovd('build.public_story', 'Story on the page', text(page?.founderStory ?? null), 'The Founder’s story', true),
+    copy('build.founder_display_name', 'Founder name on the page', content?.founder.name ?? null, 'the Founder’s account name', false, false),
+    instant('build.opens_at', 'Campaign opens', false),
+    // Not written by hand since 2026-11-16: every campaign closes 14 days after
+    // it goes live, and a live one is extended from the Live stage.
+    {
+      key: 'campaignCloses',
+      label: 'Campaign closes',
+      value: content?.closesAt ? absoluteTime(content.closesAt) : null,
+      absence: `${CAMPAIGN_RUN_DAYS} days after launch`,
+      note: `Always ${CAMPAIGN_RUN_DAYS} days after the campaign goes live. A live campaign can be extended from the Live stage.`,
+      source: 'Set at launch',
+      status: content?.closesAt ? 'Set' : 'Automatic',
+      tone: 'plain',
+      actions: [],
+      multiline: false,
+    },
+  ];
+
+
+  // Once live, §20 decides and the server refuses whole-row changes; the
+  // controls are absent rather than drawn to fail.
+  const open = page?.live !== true;
+  const more = (...items: SetupMore[]): { more?: SetupMore[] } => (open && items.length ? { more: items } : {});
+
+  const visualCount = content?.visuals.length ?? 0;
+  const links = page?.visualLinks ?? [];
+  const brand: SetupRow[] = [
+    {
+      key: 'visuals',
+      label: 'Product visuals',
+      value: visualCount ? `${visualCount} uploaded · ${visualCount} card${visualCount === 1 ? '' : 's'} on the page` : null,
+      absence: 'None uploaded',
+      note: visualCount ? 'Remove one from the Uploads strip above.' : null,
+      source: 'Visuals step',
+      status: visualCount ? 'Uploaded' : 'Missing',
+      tone: visualCount ? 'done' : 'action',
+      actions: [],
+      multiline: false,
+      ...more({ kind: 'upload', purpose: 'visual', label: 'Add visuals' }),
+    },
+    {
+      key: 'visualLinks',
+      label: 'Product links',
+      value: links.length ? links.map((link) => link.url).join(' · ') : null,
+      absence: 'None added',
+      source: 'Visuals step',
+      status: links.length ? `${links.length} link${links.length === 1 ? '' : 's'}` : 'Optional',
+      tone: 'plain',
+      actions: [],
+      multiline: false,
+      ...more({ kind: 'links', list: 'visual_link' }),
+    },
+    {
+      key: 'logo',
+      label: 'Logo',
+      value: content?.logo ? 'Uploaded · the newest upload is on the page' : null,
+      absence: text(page?.logoLink) ? `Link only: ${page!.logoLink}` : 'None uploaded',
+      source: 'Branding step',
+      status: content?.logo ? 'Uploaded' : 'Missing',
+      tone: content?.logo ? 'done' : 'action',
+      actions: [],
+      multiline: false,
+      ...more(
+        { kind: 'upload', purpose: 'logo', label: content?.logo ? 'Replace' : 'Upload' },
+        ...(page?.logoAssetId ? [{ kind: 'remove', target: 'upload', id: page.logoAssetId, what: 'the logo' } as const] : []),
+      ),
+    },
+    {
+      key: 'workspace.brand_colors',
+      label: 'Brand colours',
+      value: content?.colors.length ? content.colors.join(' · ') : null,
+      absence: 'None chosen · the page uses black, at the middle of the Vibe slider',
+      source: 'Color step',
+      status: content?.colors.length ? `${content.colors.length} colour${content.colors.length === 1 ? '' : 's'}` : 'Optional',
+      tone: content?.colors.length ? 'done' : 'plain',
+      actions: ['edit'],
+      multiline: false,
+      editKind: 'colors',
+      editValue: values['workspace.brand_colors'] ?? '',
+    },
+    {
+      key: 'profile.avatar',
+      label: 'Profile picture',
+      value: content?.founder.avatar ? (content.founder.avatar.startsWith('data:') ? 'Their own photo' : 'A Proovd avatar') : null,
+      absence: 'None chosen',
+      source: 'Profile picture step',
+      status: content?.founder.avatar ? 'Chosen' : 'Optional',
+      tone: content?.founder.avatar ? 'done' : 'plain',
+      actions: ['edit'],
+      multiline: false,
+      editKind: 'avatar',
+      editValue: values['profile.avatar'] ?? '',
+    },
+  ];
+
+  const voiceValue = stored('build.brand_voice');
+  const storyAndVoice: SetupRow[] = [
+    {
+      key: 'workspace.story_text',
+      label: 'Setup story',
+      value: text(page?.founderStory ?? null),
+      absence: 'Not written',
+      note: 'The Founder’s own words. The page shows it until a page story is written above.',
+      source: 'Story step',
+      status: text(page?.founderStory ?? null) ? 'Founder saved' : 'Optional',
+      tone: text(page?.founderStory ?? null) ? 'done' : 'plain',
+      actions: ['edit'],
+      multiline: true,
+    },
+    {
+      key: 'build.brand_voice',
+      label: 'Brand voice',
+      value: voiceValue,
+      absence: 'Not stated',
+      source: 'Voice step',
+      status: voiceValue ? voiceDescriptorStatus(voiceValue.split(/\n\s*\n/)[0]) : 'Missing',
+      tone: voiceValue ? 'done' : 'action',
+      actions: ['edit', 'requestChange'],
+      multiline: true,
+    },
+  ];
+
+  const socials = content?.socials ?? [];
+  const interview = page?.interview ?? null;
+  const community = stored('build.community_url');
+  const reach: SetupRow[] = [
+    {
+      key: 'socials',
+      label: 'Social links',
+      value: socials.length ? socials.map((s) => s.url).join(' · ') : null,
+      absence: 'None added',
+      source: 'Socials step',
+      status: socials.length ? `${socials.length} link${socials.length === 1 ? '' : 's'}` : 'Optional',
+      tone: socials.length ? 'done' : 'plain',
+      actions: [],
+      multiline: false,
+      ...more({ kind: 'links', list: 'social' }),
+    },
+    {
+      key: 'interview',
+      label: 'Founder interview',
+      value: interview?.scheduledAt
+        ? [
+            founderTime(interview.scheduledAt, interview.timezone) ?? absoluteTime(interview.scheduledAt),
+            providerLabel(interview.provider),
+          ].filter(Boolean).join(' · ')
+        : null,
+      note:
+        interview?.scheduledAt && founderTime(interview.scheduledAt, interview.timezone)
+          ? `In the Founder’s time zone, ${interview.timezone}. Yours: ${absoluteTime(interview.scheduledAt)}.`
+          : null,
+      absence: 'Not booked',
+      source: 'Interview step',
+      status: interview?.status ? interview.status[0]!.toUpperCase() + interview.status.slice(1) : 'Optional',
+      tone: interview?.scheduledAt ? 'done' : 'plain',
+      actions: [],
+      multiline: false,
+    },
+    {
+      key: 'build.community_url',
+      label: 'Community link',
+      value: community,
+      absence: 'Not added',
+      note: community ? 'The page’s community button opens it.' : null,
+      source: 'Community step',
+      status: community ? 'Added' : 'Optional',
+      tone: community ? 'done' : 'plain',
+      actions: ['edit'],
+      multiline: false,
+    },
+  ];
+
+  const threshold = page?.orderThreshold ?? null;
+  const target = text(values['build.internal_target_cents'] ?? null);
+  const thresholdRows: SetupRow[] = [
+    page?.model === 'product'
+      ? {
+          key: 'build.internal_target_cents',
+          label: 'Internal target',
+          value: target ? usd(target) : null,
+          absence: 'Not set',
+          note: 'Private to the Founder: never on the page, and it charges nobody. Capped at US$50,000.',
+          source: 'Threshold step',
+          status: target ? 'Founder saved' : 'Missing',
+          tone: target ? 'done' : 'action',
+          actions: ['edit'],
+          multiline: false,
+          editKind: 'dollars',
+          editValue: target ? dollarsOf(target) : '',
+        }
+      : {
+          key: 'build.order_threshold',
+          label: 'Order threshold',
+          value: threshold === null ? null : `${threshold.toLocaleString('en-US')} pre-orders`,
+          absence: 'Not set',
+          note: 'The success rule Backers are shown. Changing it after Creators have accepted changes the terms they were recruited against; once the campaign is live it cannot change.',
+          source: 'Threshold step',
+          status: threshold === null ? 'Missing' : 'Founder saved',
+          tone: threshold === null ? 'action' : 'done',
+          actions: ['edit', 'requestChange'],
+          multiline: false,
+          editKind: 'count',
+          editValue: threshold === null ? '' : String(threshold),
+        },
+  ];
+
+  const planRows: SetupRow[] = rewards.flatMap((reward, index) => {
+    const id = reward.id ?? null;
+    const name = `Plan ${index + 1}`;
+    const can = (requestable: boolean): SetupAction[] =>
+      id ? (requestable ? ['edit', 'requestChange'] : ['edit']) : [];
+    const after = usd(reward.afterLaunchPriceCents ?? null);
+    return [
+      {
+        key: `reward.${id}.title`,
+        label: `${name} · Name`,
+        value: text(reward.title),
+        absence: 'Blank',
+        source: 'Rewards step',
+        status: text(reward.title) ? 'Complete' : 'Incomplete',
+        tone: text(reward.title) ? 'done' : 'action',
+        actions: can(true),
+        multiline: false,
+        ...(id ? more({ kind: 'remove', target: 'reward', id, what: `${name} (${text(reward.title) ?? 'untitled'})` }) : {}),
+      },
+      {
+        key: `reward.${id}.price_cents`,
+        label: `${name} · Preorder price`,
+        value: usd(reward.priceCents ?? null),
+        absence: 'Blank',
+        source: 'Rewards step',
+        status: usd(reward.priceCents ?? null) ? 'Complete' : 'Incomplete',
+        tone: usd(reward.priceCents ?? null) ? 'done' : 'action',
+        actions: can(true),
+        multiline: false,
+        editKind: 'dollars',
+        editValue: dollarsOf(reward.priceCents ?? null),
+      },
+      {
+        key: `reward.${id}.after_launch_price_cents`,
+        label: `${name} · After-launch price`,
+        value: after,
+        absence: 'Not set',
+        note: 'What the plan costs once the campaign is over. Never below the pre-order price; leave it empty to clear it.',
+        source: 'Rewards step',
+        status: after ? 'Set' : 'Optional',
+        tone: after ? 'done' : 'plain',
+        actions: can(false),
+        multiline: false,
+        editKind: 'dollars',
+        clearable: true,
+        editValue: dollarsOf(reward.afterLaunchPriceCents ?? null),
+      },
+      {
+        key: `reward.${id}.contents`,
+        label: `${name} · What’s included`,
+        value: text(reward.description),
+        absence: 'Blank',
+        note: 'One perk per line, as the page lists them.',
+        source: 'Rewards step',
+        status: text(reward.description) ? 'Complete' : 'Incomplete',
+        tone: text(reward.description) ? 'done' : 'action',
+        actions: can(true),
+        multiline: true,
+      },
+      {
+        key: `reward.${id}.fulfillment_commitment`,
+        label: `${name} · Who it’s for`,
+        value: text(reward.fulfillmentCommitment) === text(reward.description) ? null : text(reward.fulfillmentCommitment),
+        absence: 'Not written',
+        source: 'Rewards step',
+        status: 'Optional',
+        tone: 'plain',
+        actions: can(false),
+        multiline: true,
+      },
+    ] satisfies SetupRow[];
+  });
+
+  const faqRows: SetupRow[] = faqs.flatMap((faq, index) => {
+    const id = faq.id ?? null;
+    const row = (part: 'question' | 'answer', label: string, value: string | null | undefined): SetupRow => ({
+      key: `faq.${id}.${part}`,
+      label: `FAQ ${index + 1} · ${label}`,
+      value: text(value),
+      absence: 'Blank',
+      source: 'FAQs step',
+      status: text(value) ? 'Complete' : 'Incomplete',
+      tone: text(value) ? 'done' : 'action',
+      actions: id ? (part === 'question' ? ['edit', 'requestChange', 'download'] : ['edit', 'requestChange']) : [],
+      multiline: true,
+      ...(id && part === 'question' ? more({ kind: 'remove', target: 'faq', id, what: `FAQ ${index + 1}` }) : {}),
+    });
+    return [row('question', 'Question', faq.question), row('answer', 'Answer', faq.answer)];
+  });
+
+  const refunds = stored('build.refund_policy_source_url') ?? text(field(ctx, 'refundsUrl').value);
   const draftVersion = setup?.draftVersion ?? ctx.detail.campaigns.current?.buildVersion ?? null;
   const publicVersion = setup?.publishedVersion ?? null;
-
-  const checks: SetupRow[] = [
+  const publishing: SetupRow[] = [
     {
-      key: 'stripeAccount',
-      label: 'Stripe account',
-      value: text(account.value),
-      absence: NOT_STATED,
-      source: account.source ?? 'Stripe',
-      status: account.status ?? 'Saved',
-      tone: account.tone ?? 'plain',
-      actions: ['edit'],
-      multiline: false,
-    },
-    {
-      key: 'stripeStatus',
-      label: 'Stripe status',
-      value: text(status.value),
-      absence: NOT_STATED,
-      source: status.source ?? 'Stripe',
-      status: status.status ?? text(status.value) ?? NOT_STATED,
-      tone: status.tone ?? 'action',
-      actions: ['edit'],
-      multiline: false,
-    },
-    {
-      key: 'refundsUrl',
+      key: 'build.refund_policy_source_url',
       label: 'Product refunds page',
-      value: refundsUrl,
-      absence: NOT_STATED,
-      source: refunds.source ?? 'Founder saved',
-      status: refunds.status ?? (refundsUrl ? 'Required URL present' : 'Missing blocker'),
-      tone: refunds.tone ?? ((refundsUrl ? 'done' : 'action') as RecordTone),
+      value: refunds,
+      absence: 'Not added',
+      source: refunds ? 'Saved' : 'Not supplied',
+      status: refunds ? 'Required URL present' : 'Missing before launch',
+      tone: refunds ? 'done' : 'action',
       actions: ['edit'],
       multiline: false,
     },
@@ -489,31 +840,98 @@ export function buildSetupGroups(ctx: PanelContext): SetupGroup[] {
       label: 'Draft campaign version',
       value: draftVersion === null ? null : String(draftVersion),
       absence: NOT_STATED,
+      note: 'Counts every recorded change. It is not edited by hand.',
       source: 'Versioned page',
       status: 'Draft',
       tone: 'plain',
-      actions: ['edit'],
+      actions: [],
       multiline: false,
     },
     {
       key: 'publicCampaignVersion',
       label: 'Public campaign version',
       value: publicVersion === null ? null : String(publicVersion),
-      absence: NOT_STATED,
+      absence: 'Not approved yet',
+      note: 'Stamped onto the approved snapshot when the campaign is approved.',
       source: 'Versioned page',
-      status: 'Published',
+      status: publicVersion === null ? 'Not published' : 'Published',
       tone: draftVersion !== null && draftVersion === publicVersion ? 'done' : 'waiting',
-      actions: ['edit'],
+      actions: [],
       multiline: false,
     },
   ];
 
   return [
-    { title: 'Brand voice', rows: brandVoice },
-    { title: 'Goal and system limits', rows: limits },
-    { title: 'Founder-authored FAQs', rows: faqRows },
-    { title: 'Founder-authored rewards', rows: rewardRows },
-    { title: 'Payout and publishing checks', rows: checks },
+    { title: 'Page copy', rows: pageCopy },
+    { title: 'Visuals and brand', rows: brand },
+    { title: 'Story and voice', rows: storyAndVoice },
+    { title: 'Socials, interview and community', rows: reach },
+    { title: 'Threshold', rows: thresholdRows },
+    { title: 'Plans', rows: planRows, ...(open ? { add: 'reward' as const } : {}) },
+    { title: 'FAQs', rows: faqRows, ...(open ? { add: 'faq' as const } : {}) },
+    { title: 'Publishing checks', rows: publishing },
+  ];
+}
+
+/**
+ * `4950` → `"49.50"`, `4900` → `"49"`: stored cents as the dollars an edit
+ * starts from. A string shift — no arithmetic on the amount — so nothing rounds.
+ */
+export function dollarsOf(cents: string | number | bigint | null | undefined): string {
+  const digits = String(cents ?? '').trim();
+  if (!/^\d+$/.test(digits)) return '';
+  const padded = digits.padStart(3, '0');
+  const whole = padded.slice(0, -2).replace(/^0+(?=\d)/, '');
+  const fraction = padded.slice(-2);
+  return fraction === '00' ? whole : `${whole}.${fraction}`;
+}
+
+/** One line of the "Before approving" list. */
+export interface ReadinessItem {
+  label: string;
+  ready: boolean;
+  detail: string;
+  /** The founder step the item comes from, for the Source column. */
+  from: string;
+}
+
+/**
+ * What the campaign page still needs before approval, read off the same
+ * content the preview renders. It decides nothing — Approve stays Admin's
+ * judgement — it only says what is missing, in the order the Founder supplies
+ * it.
+ */
+export function campaignReadiness(ctx: PanelContext): ReadinessItem[] {
+  const page = ctx.panel.setup?.page ?? null;
+  const content = page?.content ?? null;
+  const visuals = content?.visuals.length ?? 0;
+  const plans = content?.plans.length ?? 0;
+  const faqs = content?.faqs.length ?? 0;
+  const item = (label: string, ready: boolean, detail: string, from: string): ReadinessItem => ({ label, ready, detail, from });
+  return [
+    item('Product visuals', visuals > 0, visuals ? `${visuals} card${visuals === 1 ? '' : 's'} on the page` : 'No product visual uploaded', 'Visuals step'),
+    item('Logo', !!content?.logo, content?.logo ? 'Uploaded' : 'No logo uploaded', 'Branding step'),
+    item('Campaign name', !!text(content?.name ?? null), text(content?.name ?? null) ?? 'No product name or title', 'Invitation'),
+    item('Headline', !!text(content?.headline ?? null), text(content?.headline ?? null) ?? 'Write one under Page copy', 'Page copy'),
+    item('Description', !!text(content?.description ?? null), text(content?.description ?? null) ? 'Present' : 'Write one under Page copy', 'Page copy'),
+    // Each product shot carries a heading and a description (2026-11-16).
+    ...(visuals
+      ? [(() => {
+          const written = content!.visuals.filter((v) => text(v.title) && text(v.body)).length;
+          return item(
+            'Product shot copy',
+            written === visuals,
+            written === visuals ? `All ${visuals} written` : `${written} of ${visuals} written · write them under Page copy`,
+            'Page copy',
+          );
+        })()]
+      : []),
+    item('Story', !!text(content?.story ?? null), text(content?.story ?? null) ? 'Present' : 'Write one under Page copy', 'Page copy'),
+    page?.model === 'product'
+      ? item('Internal target', !!text(page?.values?.['build.internal_target_cents'] ?? null), usd(page?.values?.['build.internal_target_cents'] ?? null) ?? 'Not set', 'Threshold step')
+      : item('Order threshold', page?.orderThreshold !== null && page?.orderThreshold !== undefined, page?.orderThreshold != null ? `${page.orderThreshold.toLocaleString('en-US')} pre-orders` : 'Not set', 'Threshold step'),
+    item('Plans', plans > 0, plans ? `${plans} plan${plans === 1 ? '' : 's'}` : 'No plan written', 'Rewards step'),
+    item('FAQs', faqs > 0, faqs ? `${faqs} question${faqs === 1 ? '' : 's'}` : 'No FAQ written', 'FAQs step'),
   ];
 }
 

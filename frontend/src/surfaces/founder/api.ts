@@ -23,6 +23,7 @@
  */
 
 import { AdminRequestError, type AdminError } from '../../features/admin/api.js';
+import type { CampaignPageContent } from '@proovd/shared';
 
 export { AdminRequestError as FounderRequestError };
 export type { AdminError as FounderError };
@@ -322,6 +323,20 @@ export interface FounderDetailsPatch {
 export const fetchFounderDetails = (
   campaignId: string,
 ): Promise<{ details: FounderDetails }> => call(`${base(campaignId)}/details`);
+
+/**
+ * Everything the Founder supplied in setup, in the shape the campaign page
+ * renders (`@proovd/shared` `CampaignPageContent`). Uploads come back as this
+ * session's own `…/uploads/:assetId/view` addresses.
+ */
+export const fetchPageContent = (
+  campaignId: string,
+): Promise<{ approved: boolean; accepted?: boolean; content: CampaignPageContent | null }> =>
+  call(`${base(campaignId)}/page-content`);
+
+/** Where the page stands (2026-11-16): seen by the Founder, and the campaign accepted by Admin. */
+export const fetchPageStatus = (campaignId: string): Promise<{ approved: boolean; accepted: boolean }> =>
+  call(`${base(campaignId)}/page-status`);
 
 export const saveFounderDetails = (
   campaignId: string,
@@ -687,6 +702,44 @@ export const requestMeeting = (
   call(`${base(campaignId)}/roster/${encodeURIComponent(associationId)}/meeting`, {
     method: 'POST',
     body: JSON.stringify({ message }),
+  });
+
+/* ── Matches: the affiliates Proovd set for this campaign (2026-11-16) ─────── */
+
+export type MatchAnswer = 'accept' | 'pass';
+
+/**
+ * One affiliate Proovd set for this campaign, as the Founder may see them: what
+ * the affiliate shows publicly, their share of each sale, and both answers.
+ * Never their legal name or contact details (§11).
+ */
+export interface FounderMatch {
+  associationId: string;
+  handle: string | null;
+  /** A channel tile id (`youtube`) or the type Proovd recorded (`social_creator`). */
+  platform: string | null;
+  audience: string | null;
+  niche: string | null;
+  bio: string | null;
+  /** What they earn on each sale through their link: `35`, `12.5`. */
+  percent: number;
+  /** This Founder's own answer, once given. It can be changed. */
+  decision: MatchAnswer | null;
+  affiliateDecision: MatchAnswer | null;
+  state: 'waiting' | 'matched' | 'passed' | 'ended';
+}
+
+export const fetchMatches = (campaignId: string): Promise<{ matches: FounderMatch[] }> =>
+  call(`${base(campaignId)}/matches`);
+
+export const decideMatch = (
+  campaignId: string,
+  associationId: string,
+  decision: MatchAnswer,
+): Promise<{ match: FounderMatch }> =>
+  call(`${base(campaignId)}/matches/${encodeURIComponent(associationId)}/decision`, {
+    method: 'POST',
+    body: JSON.stringify({ decision }),
   });
 
 /* ── Campaign building, preview, and review (§14.4, §15) — Phase 12b ─────────── */

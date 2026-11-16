@@ -38,7 +38,7 @@ describe('§33.11.1 — axe on every public route', () => {
 describe('§33.11.1 — the keyboard path reaches the content', () => {
   it('opens the tab order with a skip link that targets the main landmark', async () => {
     const user = userEvent.setup();
-    const { container } = renderRoute('/');
+    const { container } = renderRoute('/about');
 
     await user.tab();
     const focused = document.activeElement as HTMLElement;
@@ -49,7 +49,7 @@ describe('§33.11.1 — the keyboard path reaches the content', () => {
 
   it('reaches the header navigation and the footer links by keyboard', async () => {
     const user = userEvent.setup();
-    const { container } = renderRoute('/');
+    const { container } = renderRoute('/about');
     const focusable = [
       ...container.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'),
     ];
@@ -70,7 +70,7 @@ describe('§33.11.1 — the keyboard path reaches the content', () => {
 
   it('moves focus into the new page on navigation', async () => {
     const user = userEvent.setup();
-    const { container, findByRole } = renderRoute('/');
+    const { container, findByRole } = renderRoute('/about');
     await user.click(container.querySelector('a[href="/safety"]') as HTMLElement);
     await findByRole('heading', { level: 1, name: /reviewed by a person/i });
     expect((document.activeElement as HTMLElement)?.id).toBe('main');

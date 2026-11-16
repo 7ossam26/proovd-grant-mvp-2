@@ -1,21 +1,44 @@
 /**
  * The Creator invitation flow's data, rebuilt 2026-11-10.
  *
- * Every screen reads one `Invite`: the invitation behind the link
- * (`/api/affiliate-invitation/:token`), or — in pitch-demo builds, at
- * `/creator-invitation/reference` — a sample Creator, Maya, kept for the visit
- * in this browser. The screens never ask which; they call `save`, `sendCode`
- * and `verifyCode` and the invite answers for its own kind.
+ * Every screen reads one `Invite`, which is one of three things:
+ *
+ *  · the invitation behind the link (`/api/affiliate-invitation/:token`), for
+ *    the screens before the account exists — the greeting, the profile on
+ *    file, the email, its code and the password;
+ *  · the signed-in account (2026-11-16), at `/creator-invitation/me/...`, for
+ *    every screen after it — the match, the Founders' pitches, the answers and
+ *    the homepage — read from `GET /api/creator/matches`. The password step
+ *    makes the account and signs in, and the flow carries on here;
+ *  · in pitch-demo builds, at `/creator-invitation/reference`, a sample
+ *    Creator, Maya, kept for the visit in this browser.
+ *
+ * The screens never ask which; they call `save`, `sendCode` and `verifyCode`,
+ * and the pitch helpers answer for each kind.
  */
 
 import { useEffect, useState } from 'react';
-import { fetchInvitation, saveInvitation, type CreatorInvitationState, type CreatorPatch } from '../creator/api.js';
+import { useLocation } from 'react-router';
+import { AdminRequestError } from '../../features/admin/api.js';
+import { invalidateSession, sessionGeneration } from '../../lib/session.js';
+import {
+  fetchAccountMatches,
+  fetchInvitation,
+  saveInvitation,
+  type AccountMatches,
+  type CreatorInvitationState,
+  type CreatorPatch,
+} from '../creator/api.js';
 import { PITCH_DEMO } from '../founder-flow/referenceWalkthrough.js';
-import { SAMPLE_PITCHES } from './pitches.js';
+import { SAMPLE_PITCHES, pitchFromAccount, type Pitch } from './pitches.js';
 import { canSkipEmailForLocalTesting } from '../founder-flow/localEmailTesting.js';
 
 export const SAMPLE_TOKEN = 'reference';
 export const isSampleToken = (token: string) => PITCH_DEMO && token === SAMPLE_TOKEN;
+
+/** The signed-in account's own address in the flow. An invitation token is never this short. */
+export const ACCOUNT_TOKEN = 'me';
+export const isAccountToken = (token: string) => token === ACCOUNT_TOKEN;
 
 /** The flow's pages, in order. Each hangs below the invitation link, so the token travels in the path only. */
 export const INVITE_PAGES = [
@@ -53,10 +76,16 @@ export interface Invite {
   token: string;
   sample: boolean;
   profile: InviteProfile;
-  /** Founder pitches waiting once the account exists: the inviting campaign, or the sample's three. */
+  /** Founder pitches waiting for an answer: the sample's three, or the account's unanswered ones. */
   pitches: number;
   /** What the invitation says about the campaign behind it. */
   campaign: { productName: string | null; founderName: string | null };
+  /**
+   * The signed-in account's matches (2026-11-16): every Founder pitch Proovd
+   * set it for, each with where it stands. Null before the account exists and
+   * for the sample. Answers update it in place, so the next screen reads them.
+   */
+  account: { pitches: Pitch[] } | null;
   /** True where the code screen takes 000000: the sample, and loopback development. */
   testCode: boolean;
   save: (patch: Partial<InviteProfile>) => Promise<InviteProfile>;
@@ -121,6 +150,7 @@ function sampleInvite(): Invite {
     profile: readSample(),
     pitches: SAMPLE_PITCHES.length,
     campaign: { productName: null, founderName: null },
+    account: null,
     testCode: true,
     save: async patch => {
       const next = { ...readSample(), ...patch };
@@ -171,8 +201,10 @@ function realInvite(token: string, state: CreatorInvitationState): Invite {
     token,
     sample: false,
     get profile() { return profile; },
+    // Founders' pitches are read once the account exists; the invitation names the first one.
     pitches: 1,
     campaign: { productName: state.landing.productName, founderName: state.landing.founderName },
+    account: null,
     testCode: local,
     save: async patch => {
       const saved = await saveInvitation(token, patchOf(patch, profile.platform));
@@ -190,28 +222,143 @@ function realInvite(token: string, state: CreatorInvitationState): Invite {
   };
 }
 
-/** The invite behind a link; `unavailable` covers every way a token can fail, as one answer (§5.5). */
-export function useInvite(token: string): { invite: Invite | null; unavailable: boolean } {
-  const [invite, setInvite] = useState<Invite | null>(() => (isSampleToken(token) ? sampleInvite() : null));
-  const [unavailable, setUnavailable] = useState(false);
-  useEffect(() => {
-    if (isSampleToken(token)) { setInvite(sampleInvite()); return; }
-    let cancelled = false;
-    setInvite(null);
-    setUnavailable(false);
-    fetchInvitation(token)
-      .then(state => { if (!cancelled) setInvite(realInvite(token, state)); })
-      .catch(() => { if (!cancelled) setUnavailable(true); });
-    return () => { cancelled = true; };
-  }, [token]);
-  return { invite, unavailable };
+/* ── The signed-in account (2026-11-16) ──────────────────────────────────── */
+
+const ACCOUNT_IS_MADE = 'Your account is made. Change these details from your homepage.';
+
+export function accountInvite(view: AccountMatches): Invite {
+  const pitches = view.pitches.map(pitchFromAccount);
+  const first = pitches[0];
+  const waiting = pitches.filter(pitch => pitch.match?.decision === null && pitch.match.state !== 'ended' && pitch.match.founderDecision !== 'pass').length;
+  const handle = view.profile.handle.trim();
+  return {
+    token: ACCOUNT_TOKEN,
+    sample: false,
+    profile: {
+      firstName: view.profile.firstName,
+      handle: handle && !handle.startsWith('@') ? `@${handle}` : handle,
+      platform: view.profile.platform,
+      audience: audienceFigure(view.profile.audience),
+      bio: view.profile.bio,
+      email: view.profile.email,
+      photo: null,
+    },
+    pitches: waiting,
+    campaign: { productName: first?.product ?? null, founderName: first?.founder ?? null },
+    account: { pitches },
+    testCode: false,
+    save: async () => { throw new Error(ACCOUNT_IS_MADE); },
+    sendCode: async () => { throw new Error(ACCOUNT_IS_MADE); },
+    verifyCode: async () => { throw new Error(ACCOUNT_IS_MADE); },
+  };
 }
 
 /*
- * The password is held in memory for the walk and written nowhere: there is no
- * account until the claim, and a credential in web storage would outlive the
- * tab. A reload loses it, and the claim asks again.
+ * The account's matches, kept between screens so moving from the match to a
+ * pitch to the homepage never flashes a loading page. Every screen still reads
+ * them again as it opens, so an answer the Founder gave meanwhile shows up.
+ *
+ * They are kept for ONE signed-in identity: stamped with the session they were
+ * read under, and dropped the moment anybody signs in or out, so a second
+ * account in the same tab never sees the first one's pitches, even for a frame.
  */
-let heldPassword: string | null = null;
-export const holdPassword = (password: string) => { heldPassword = password; };
-export const takeHeldPassword = (): string | null => { const value = heldPassword; heldPassword = null; return value; };
+let kept: { invite: Invite; session: number } | null = null;
+const keptAccount = (): Invite | null => (kept && kept.session === sessionGeneration() ? kept.invite : null);
+const keepAccount = (invite: Invite): Invite => {
+  kept = { invite, session: sessionGeneration() };
+  return invite;
+};
+export const forgetAccount = () => { kept = null; };
+
+/** The same screen, for the account rather than for the invitation link. */
+const asAccountPath = (pathname: string) => pathname.replace(/^\/creator-invitation\/[^/]+/, `/creator-invitation/${ACCOUNT_TOKEN}`);
+
+const signInPath = (pathname: string) => `/signin?next=${encodeURIComponent(pathname)}`;
+
+const statusOf = (caught: unknown) => (caught instanceof AdminRequestError ? caught.detail.status : 0);
+
+/** Why a signed-in account's screens could not open, in the server's own words where it gave any. */
+export interface InviteProblem { title: string; description: string }
+
+function problemOf(caught: unknown): InviteProblem {
+  const detail = caught instanceof AdminRequestError ? caught.detail : null;
+  return {
+    title: detail?.title ?? 'Your homepage couldn’t open',
+    description: [detail?.whatHappened, detail?.next].filter(Boolean).join(' ') || 'Nothing was changed. Try again, or ask Proovd for help.',
+  };
+}
+
+export interface InviteGateState {
+  invite: Invite | null;
+  /** Every way an invitation link can fail, as one answer (§5.5). */
+  unavailable: boolean;
+  /**
+   * Where this screen should send them instead: an invitation already used by
+   * the account that is signed in goes to the account's own screens, and the
+   * account's screens send a signed-out visitor to sign in.
+   */
+  redirect: string | null;
+  /** A signed-in account whose read was refused: said plainly, never a loop back through sign-in. */
+  problem: InviteProblem | null;
+}
+
+/** The invite behind a link, or behind the signed-in account, and where the screen stands with it. */
+export function useInvite(token: string): InviteGateState {
+  const { pathname } = useLocation();
+  const [invite, setInvite] = useState<Invite | null>(() =>
+    isSampleToken(token) ? sampleInvite() : isAccountToken(token) ? keptAccount() : null);
+  const [unavailable, setUnavailable] = useState(false);
+  const [redirect, setRedirect] = useState<string | null>(null);
+  const [problem, setProblem] = useState<InviteProblem | null>(null);
+
+  useEffect(() => {
+    if (isSampleToken(token)) { setInvite(sampleInvite()); return; }
+    let cancelled = false;
+    setUnavailable(false);
+    setRedirect(null);
+    setProblem(null);
+
+    if (isAccountToken(token)) {
+      setInvite(keptAccount());
+      fetchAccountMatches()
+        .then(view => {
+          if (cancelled) return;
+          setInvite(keepAccount(accountInvite(view)));
+        })
+        .catch((caught: unknown) => {
+          if (cancelled) return;
+          forgetAccount();
+          setInvite(null);
+          if (statusOf(caught) === 401) {
+            // Nobody is signed in. The sign-in page reads that afresh rather than from the cache.
+            invalidateSession();
+            setRedirect(signInPath(pathname));
+          } else {
+            // Signed in, and refused: sending them to sign in would only send them straight back.
+            setProblem(problemOf(caught));
+          }
+        });
+      return () => { cancelled = true; };
+    }
+
+    setInvite(null);
+    fetchInvitation(token)
+      .then(state => { if (!cancelled) setInvite(realInvite(token, state)); })
+      .catch(async () => {
+        // A used invitation, opened by the account it made, carries on there.
+        try {
+          const view = await fetchAccountMatches();
+          if (cancelled) return;
+          keepAccount(accountInvite(view));
+          setRedirect(asAccountPath(pathname));
+        } catch {
+          if (!cancelled) setUnavailable(true);
+        }
+      });
+    return () => { cancelled = true; };
+    // The path only says where to come back to; a new path under the same token is a new screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+
+  return { invite, unavailable, redirect, problem };
+}

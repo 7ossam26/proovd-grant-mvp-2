@@ -237,3 +237,36 @@ export const campaignAdminFieldEdits = pgTable(
 );
 
 export type CampaignAdminFieldEdit = typeof campaignAdminFieldEdits.$inferSelect;
+
+/* ── Match decisions (2026-11-16) ──────────────────────────────────────────── */
+
+/**
+ * What each side said about a match — an affiliate Admin set for a Founder's
+ * campaign (the association with a live `association_admin_offers` row).
+ * Migration 0084; read and written only by `affiliates/matches.ts`.
+ */
+export const affiliateMatchDecisions = pgTable(
+  'affiliate_match_decisions',
+  {
+    associationId: uuid('association_id')
+      .primaryKey()
+      .references(() => campaignAffiliateAssociations.id, { onDelete: 'cascade' }),
+    campaignId: uuid('campaign_id')
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    /** `accept` | `pass`, or null while the Founder has not answered. */
+    founderDecision: text('founder_decision'),
+    founderDecidedAt: timestamp('founder_decided_at', { withTimezone: true }),
+    /** `accept` | `pass`, or null while the affiliate has not answered. */
+    affiliateDecision: text('affiliate_decision'),
+    affiliateDecidedAt: timestamp('affiliate_decided_at', { withTimezone: true }),
+    /** The affiliate ended a partnership they had accepted. */
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    campaignIdx: index('affiliate_match_decisions_campaign_idx').on(t.campaignId),
+  }),
+);
+
+export type AffiliateMatchDecision = typeof affiliateMatchDecisions.$inferSelect;

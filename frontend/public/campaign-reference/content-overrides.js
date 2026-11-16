@@ -14,10 +14,30 @@
  const SKIP = '#hero-media, .cz-edit-ui, script, style, svg, [aria-hidden="true"]';
  const NAMES = { hero: 'Hero', product: 'Product shots', 'feature-suggestions': 'Feature ideas', story: 'Story', love: 'Reviews', rewards: 'Pricing', maker: 'Founder interview', updates: 'Updates', workflow: 'How it works', questions: 'Questions', closing: 'Closing' };
 
- /* ================================================================ storage */
- const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && v.items ? v : { v: 1, items: {} }; } catch { return { v: 1, items: {} }; } };
+ /* ================================================================ storage
+    Admin's page editor (host=admin, 2026-11-16) edits the campaign itself: what it changes saves to the campaign,
+    never to this browser, and copy that is a field of the campaign (data-field) saves to that field. Everywhere
+    else, the design Admin saved (content.design) sits under this browser's own edits. */
+ const ADMIN = new URLSearchParams(location.search).get('host') === 'admin';
+ const read = () => { if (ADMIN) return { v: 1, items: {} }; try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && v.items ? v : { v: 1, items: {} }; } catch { return { v: 1, items: {} }; } };
  let data = read();
- const write = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch { return false; } };
+ let base = {}, designLoaded = false, designTimer = 0;
+ const sendDesign = () => {
+  clearTimeout(designTimer); designTimer = 0;
+  if (!designLoaded) return;                                   // never save over a design that has not arrived yet
+  try { window.parent.postMessage({ type: 'clipzy:edit:design', items: data.items }, location.origin); } catch {}
+ };
+ const write = () => {
+  if (ADMIN) { clearTimeout(designTimer); designTimer = setTimeout(sendDesign, 500); return true; }
+  try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch { return false; }
+ };
+ const designOf = content => { const items = content && content.design && content.design.items; return items && typeof items === 'object' ? items : {}; };
+ const effectiveItems = () => {
+  if (ADMIN || !Object.keys(base).length) return data.items;
+  const out = { ...base };
+  for (const [path, item] of Object.entries(data.items)) out[path] = { ...(base[path] || {}), ...item };
+  return out;
+ };
 
  /* ================================================================ paths */
  const elementChildren = el => [...el.children].filter(c => !c.classList.contains('cz-edit-ui'));
@@ -106,16 +126,27 @@
   if (!live()) return;
   applying = true;
   try {
-   for (const [path, item] of Object.entries(data.items)) {
+   for (const [path, item] of Object.entries(effectiveItems())) {
     const el = resolve(path); if (!el) continue;
     try { applyItem(el, el === editingEl && item.text ? { ...item, text: null } : item); } catch (err) { console.warn('Clipzy edit skipped', path, err); }
    }
   } finally { applying = false; }
  }
  /* lets scripts that rebuild text (like the split headline in How it works) start from the edited words */
- window.ClipzyContent = { textFor(el) { if (!live()) return null; const item = data.items[pathOf(el)]; return item && item.text ? item.text.join('').trim() : null; } };
+ window.ClipzyContent = { textFor(el) { if (!live()) return null; const item = effectiveItems()[pathOf(el)]; return item && item.text ? item.text.join('').trim() : null; } };
  let queued = false;
  const schedule = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; applyAll(); edit.refresh?.(); }); };
+ /* the campaign's saved design: under this browser's edits, or — in Admin's editor — the thing being edited */
+ if (window.ProovdPageContent) {
+  if (!ADMIN) base = designOf(window.ProovdPageContent.get());
+  window.ProovdPageContent.subscribe(content => {
+   if (ADMIN) {
+    if (designLoaded || !content) return;
+    designLoaded = true; data = { v: 1, items: JSON.parse(JSON.stringify(designOf(content))) };
+   } else base = designOf(content);
+   schedule();
+  });
+ }
  new MutationObserver(() => { if (!applying) schedule(); }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
  addEventListener('storage', e => { if (e.key === KEY) { data = read(); schedule(); } });
  document.addEventListener('DOMContentLoaded', schedule);
@@ -145,6 +176,9 @@
  }
  const isText = el => !skipped(el) && !el.closest(LOGO) && hasDirectText(el) && shown(el);
  const isImage = el => el.tagName === 'IMG' && el.matches(IMAGES);
+ /* Admin (2026-11-16): copy that is a field of the campaign, and the campaign's data with no field of its own */
+ const fieldOf = el => (ADMIN && el && el.closest ? el.closest('[data-field]') : null);
+ const boundOf = el => (ADMIN && el && el.closest ? el.closest('[data-bound]') : null);
  const inlineOk = el => !el.closest('button, summary, select, label, [role="button"]');
  const sectionOf = el => el.closest('#campaign-page section[id], #campaign-page > header, #campaign-page > footer');
  const sectionName = s => s ? (NAMES[s.id] || (s.tagName === 'HEADER' ? 'Header' : s.tagName === 'FOOTER' ? 'Footer' : 'Section')) : 'Page';
@@ -170,14 +204,15 @@
  function hit(node) {
   const el = node && node.nodeType === 1 ? node : node?.parentElement;
   if (!el || el === document.documentElement || el === document.body || el === host) return null;
-  const logo = el.closest(LOGO); if (logo) return { kind: 'logo', el: logo };
-  if (isImage(el)) return { kind: 'image', el };
+  const logo = el.closest(LOGO); if (logo) return ADMIN ? null : { kind: 'logo', el: logo };   // Admin: the logo changes by upload
+  if (!ADMIN && isImage(el)) return { kind: 'image', el };
   const media = el.closest('.product-bento-media, .workflow-portrait');
-  if (media) { const img = media.querySelector('img'); if (img && isImage(img)) return { kind: 'image', el: img }; }
+  if (media && !ADMIN) { const img = media.querySelector('img'); if (img && isImage(img)) return { kind: 'image', el: img }; }
   if (skipped(el)) return null;
-  const text = textTarget(el);
+  let text = textTarget(el);
+  if (text && boundOf(text)) text = null;                       // Admin: the campaign's data with no field of its own
   const btn = buttonOf(text || el);
-  if (btn) return { kind: 'button', el: btn, text: text && btn.contains(text) ? text : textIn(btn) };
+  if (btn) return { kind: 'button', el: btn, text: text && btn.contains(text) ? text : (boundOf(btn) ? null : textIn(btn)) };
   if (text) return { kind: 'text', el: text };
   for (let n = el; n && n !== document.body; n = n.parentElement) if (isFillable(n)) return { kind: isSectionEl(n) ? 'section' : 'card', el: n };
   return null;
@@ -240,7 +275,7 @@
   const fillable = t.kind === 'button' || t.kind === 'section' || t.kind === 'card';
   return {
    kind: t.kind, name: nameOf(t), key, section: sectionName(sectionOf(el)),
-   textKey: tKey, text: tEl ? shownText(tEl) : '',
+   textKey: tKey, text: tEl ? (fieldOf(tEl) ? (tEl.dataset.empty === 'true' ? '' : plainOf(tEl)) : shownText(tEl)) : '',
    inline: t.kind === 'text' && !!tEl && inlineOk(tEl),
    color: tEl ? toHex(getComputedStyle(tEl).color) : null,
    hasFill: fillable, fill: fillable ? effectiveBg(el) : null,
@@ -255,16 +290,25 @@
  const anyEdit = d => !!d && Object.values(d.edited).some(Boolean);
 
  /* ---------- history: whole snapshots, typing and color drags coalesce into one step */
- const snapshot = () => JSON.stringify(data.items);
+ const snapshot = () => (ADMIN ? JSON.stringify({ items: data.items, fields: fieldState }) : JSON.stringify(data.items));
  function remember(token) {
   if (token && token === liveToken) return;
   liveToken = token || null;
   history.push(snapshot()); if (history.length > 100) history.shift(); future = [];
  }
  function restore(json) {
-  const before = data.items; data.items = JSON.parse(json);
+  const parsed = JSON.parse(json);
+  const items = ADMIN ? (parsed && parsed.items) || {} : parsed;
+  const before = data.items; data.items = items;
   for (const [path, item] of Object.entries(before)) { const el = resolve(path); if (el) clearItem(el, item); }
-  applyAll(); changed();
+  applyAll();
+  if (ADMIN && parsed && parsed.fields) {                       // a field comes back by being saved again
+   for (const key of new Set([...Object.keys(parsed.fields), ...Object.keys(fieldState)])) {
+    const want = key in parsed.fields ? parsed.fields[key] : fieldStart[key];
+    if (want !== undefined && want !== (key in fieldState ? fieldState[key] : fieldStart[key])) sendField(key, want);
+   }
+  }
+  changed(JSON.stringify(before) !== JSON.stringify(data.items));
  }
  function sections() {
   const counts = {};
@@ -273,8 +317,8 @@
    .filter(s => !s.closest('#hero-media') && shown(s))
    .map(s => ({ key: pathOf(s), name: sectionName(s), edits: counts[pathOf(s)] || 0 }));
  }
- function changed() {
-  const ok = write();
+ function changed(persist = true) {
+  const ok = persist ? write() : true;
   post({ type: 'clipzy:edit:saved', ok, count: Object.keys(data.items).length, canUndo: history.length > 0, canRedo: future.length > 0, sections: sections() });
   if (sel && !sel.el.isConnected) sel = null;
   renderToolbar(); post({ type: 'clipzy:edit:select', item: describe(sel) });
@@ -317,6 +361,17 @@
  }
  function setText(path, value, live) {
   const el = resolve(path); if (!el) return;
+  const field = fieldOf(el);
+  if (field) {
+   let text = String(value).replace(/\r/g, '').split(BR).join('\n').replace(/\u00a0/g, ' ');
+   if (!preLine(el)) text = text.replace(/\s*\n\s*/g, ' ');
+   text = text.trim();
+   if (!(field.dataset.field in fieldStart)) fieldStart[field.dataset.field] = fieldValue(field);
+   const full = field.dataset.fieldList === 'true' ? fieldValue(field, el, text) : text;
+   if (live) previewText(el, text);
+   fieldChange(field, full, live);
+   return;
+  }
   const segs = segsOf(el), old = joinSegs(segs), runs = segs.filter(x => !x.br).map(x => x.t);
   const lead = old.match(/^[^\S\u2028]*/)[0], tail = old.match(/[^\S\u2028]*$/)[0];
   const next = lead + tidy(String(value).replace(/\r/g, '').split('\n').join(BR).replace(/\u00a0/g, runs.join('').includes('\u00a0') ? '\u00a0' : ' ')) + tail;
@@ -353,6 +408,40 @@
   changed();
  }
 
+ /* ---------- Admin: a field of the campaign changes (2026-11-16)
+    The page shows the change at once; the host saves it to the campaign when the change is finished (Enter, or
+    leaving the box), and the saved content that follows replaces what is shown either way. */
+ const preLine = el => /pre/.test(getComputedStyle(el).whiteSpace);
+ const plainOf = el => (preLine(el) ? el.innerText.replace(/\r/g, '').replace(/\u00a0/g, ' ').replace(/[ \t]+\n/g, '\n').trim() : shownText(el).split('\n').join(' '));
+ /** The whole field's value, with the edited part — a plan's perk, or the field itself — as typed. */
+ function fieldValue(field, edited, typed) {
+  if (field.dataset.fieldList === 'true') {
+   const item = edited && edited.closest ? edited.closest('li') : null;
+   return [...field.querySelectorAll('li')].map(li => (li === item && typed != null ? typed : plainOf(li)).replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+  }
+  if (typed != null) return typed;
+  return field.dataset.empty === 'true' ? '' : plainOf(field);
+ }
+ const fieldState = {}, fieldStart = {};
+ let pendingField = null;
+ function sendField(key, value) {
+  fieldState[key] = value;
+  try { window.ProovdPageContent?.patchField?.(key, value); } catch {}
+  post({ type: 'clipzy:edit:field', key, value });
+ }
+ function fieldChange(field, value, live) {
+  const key = field.dataset.field; if (!key) return;
+  if (!(key in fieldStart)) fieldStart[key] = fieldValue(field);
+  if (live) { pendingField = { field, value }; return; }
+  pendingField = null;
+  if (value === (key in fieldState ? fieldState[key] : fieldStart[key])) { renderToolbar(); return; }
+  remember();
+  sendField(key, value);
+  changed(false);
+ }
+ function finishField() { const p = pendingField; pendingField = null; if (p) fieldChange(p.field, p.value, false); }
+ function previewText(el, text) { const nodes = textNodes(el); nodes.forEach((n, i) => { n.data = i === 0 ? text : ''; }); }
+
  /* ---------- typing straight into the page
     (contenteditable="true", not plaintext-only: plain-text mode forces white-space:pre-wrap, which pulls
     headings that are split into lines apart. Formatting, line breaks and rich pastes are blocked instead.) */
@@ -368,23 +457,38 @@
  }
  function startInline(el, x, y) {
   const nodes = textNodes(el);
-  editing = { el, path: pathOf(el), nodes, before: nodes.map(n => n.data), tree: snapTree(el), shown: shownText(el) };
+  const field = fieldOf(el);
+  if (field && !(field.dataset.field in fieldStart)) fieldStart[field.dataset.field] = fieldValue(field);
+  const placeholder = field && el.dataset.empty === 'true' ? plainOf(el) : null;
+  editing = { el, path: pathOf(el), nodes, before: nodes.map(n => n.data), tree: snapTree(el), shown: shownText(el),
+   fieldShown: field ? (placeholder !== null ? placeholder : plainOf(el)) : null };
   editingEl = el;
   el.setAttribute('contenteditable', 'true');
   el.setAttribute('spellcheck', 'true');
   el.focus({ preventScroll: true });
   caretAt(el, x, y);
+  if (placeholder !== null) {                                  // a placeholder is replaced as you type, not added to
+   const all = document.createRange(); all.selectNodeContents(el);
+   const range = getSelection(); range.removeAllRanges(); range.addRange(all);
+  }
  }
  function commitInline(cancel) {
   const ed = editing; if (!ed) return;
   editing = null; editingEl = null;
   let typed = joinSegs(segsOf(ed.el));
   if (!ed.before.join('').includes('\u00a0')) typed = typed.replace(/\u00a0/g, ' ');   // the browser keeps typed spaces visible with no-break spaces
+  const field = fieldOf(ed.el);
+  const fieldTyped = field && !cancel ? plainOf(ed.el) : null;     // read before the page's own text is put back
   ed.el.removeAttribute('contenteditable'); ed.el.removeAttribute('spellcheck');
   restoreTree(ed.tree);                                       // put back the exact original nodes (React keeps pointing at them)
   ed.nodes.forEach((n, i) => { n.data = ed.before[i]; });
   getSelection().removeAllRanges();
   const now = tidy(typed).split(BR).join('\n');
+  if (field) {
+   if (fieldTyped !== null && fieldTyped !== ed.fieldShown) fieldChange(field, field.dataset.fieldList === 'true' ? fieldValue(field, ed.el, fieldTyped) : fieldTyped, false);
+   else renderToolbar();
+   return;
+  }
   if (!cancel && now !== ed.shown) setText(ed.path, now);
   else renderToolbar();
  }
@@ -512,7 +616,7 @@
    if (!e.target.matches('input')) { if (e.key === 'Escape') { e.preventDefault(); popFor ? closePop() : select(null); } return; }
    if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); liveToken = null; e.target.blur(); }
   });
-  tb.addEventListener('focusout', () => { liveToken = null; });
+  tb.addEventListener('focusout', () => { liveToken = null; finishField(); });
   pop.addEventListener('click', e => {
    const sw = e.target.closest('.sw'); if (sw) { applyColor(sw.dataset.v); return; }
    if (e.target.closest('.rst')) applyColor(null);
@@ -864,7 +968,12 @@
  addEventListener('message', e => {
   if (!parentOk(e) || !e.data || typeof e.data.type !== 'string' || !e.data.type.startsWith('clipzy:edit:')) return;
   const m = e.data;
-  if (m.type === 'clipzy:edit:flush') { if (editing) commitInline(); post({ type: 'clipzy:edit:flushed', requestId: m.requestId, ok: write() }); return; }
+  if (m.type === 'clipzy:edit:flush') {
+   if (editing) commitInline();
+   finishField();
+   if (ADMIN) { if (designTimer) sendDesign(); post({ type: 'clipzy:edit:flushed', requestId: m.requestId, ok: true }); return; }
+   post({ type: 'clipzy:edit:flushed', requestId: m.requestId, ok: write() }); return;
+  }
   if (m.type === 'clipzy:edit:enable') enable();
   if (m.type === 'clipzy:edit:disable') { disable(); return; }
   if (m.type === 'clipzy:edit:replayMotion') { if (!enabled) replayMotion(); return; }
@@ -872,7 +981,7 @@
   if (m.type === 'clipzy:edit:undo') undo();
   if (m.type === 'clipzy:edit:redo') redo();
   if (m.type === 'clipzy:edit:set') { if (editing) commitInline(); setProp(m.key, m.prop, m.value, !!m.live); }
-  if (m.type === 'clipzy:edit:endLive') liveToken = null;
+  if (m.type === 'clipzy:edit:endLive') { liveToken = null; finishField(); }
   if (m.type === 'clipzy:edit:resetSelection') resetSelection();
   if (m.type === 'clipzy:edit:resetAll') { if (editing) commitInline(true); remember(); restore('{}'); }
   if (m.type === 'clipzy:edit:deselect') select(null);

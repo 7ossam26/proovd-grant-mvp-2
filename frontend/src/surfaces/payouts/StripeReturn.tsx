@@ -112,8 +112,9 @@ export function StripeReturn({ event }: StripeReturnProps) {
           already opens each campaign at the surface its own state calls for —
           including, for a Founder who has just finished here, the listing fee.
         */}
-        <Button tier="primary" href={role === 'founder' ? '/campaigns' : '/creator/campaigns'}>
-          Back to your campaigns
+        {/* A Creator's payouts are a page of their homepage (2026-11-16). */}
+        <Button tier="primary" href={role === 'founder' ? '/campaigns' : '/creator-invitation/me/home/payouts'}>
+          {role === 'founder' ? 'Back to your campaigns' : 'Back to your payouts'}
         </Button>
       </Measure>
     </Section>

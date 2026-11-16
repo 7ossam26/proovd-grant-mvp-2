@@ -368,6 +368,66 @@ export function createAffiliateInvitationRouter({
   });
 
   /**
+   * The designed onboarding's password step (2026-11-16): the account is made
+   * from what that flow collected — a handle, an email, a password.
+   *
+   * `/creator-invitation/:token` shows no agreement, no date of birth and none
+   * of §11's five confirmations, so this records none of them: the account has
+   * accepted no policy (see `completeAffiliateSignup`, `via: 'invite_flow'`).
+   * Everything else about a claim is the same — one account per invitation,
+   * the token is used up, the same confirmation and the same Admin notice.
+   * The browser signs in with the password it just set (`/api/auth/sign-in/
+   * email`); nothing here returns a session.
+   */
+  router.post(`${base}/account`, guard, json, async (req, res) => {
+    const associationId = req.affiliateInvitationSubject?.associationId;
+    const tokenId = req.secureToken?.id;
+    if (!associationId || !tokenId) {
+      res.status(TOKEN_REJECTION_STATUS).json(TOKEN_REJECTION_BODY);
+      return;
+    }
+    const body = req.body as Record<string, unknown>;
+    const result = await completeAffiliateSignup(db, auth, tokens, {
+      associationId,
+      tokenId,
+      password: typeof body['password'] === 'string' ? (body['password'] as string) : '',
+      acceptedPolicySlugs: [],
+      actor: 'affiliate:invited',
+      via: 'invite_flow',
+    });
+    if (!result.ok) {
+      res.status(result.code === 'already_claimed' ? 409 : 400).json({
+        error: result.code,
+        title: 'Your account was not created',
+        whatHappened: result.message,
+        next: result.next,
+        missing: result.missing ?? [],
+      });
+      return;
+    }
+
+    // Neither message may undo an account that now exists: a failed send is
+    // recorded by the notifier, and the account answer stands.
+    try {
+      await sendSignupConfirmation({ db, notifier, context }, result.associationId);
+      await notifyInvitationClaimed(
+        { db, notifier, context, ...(internalRecipient ? { internalRecipient } : {}) },
+        {
+          role: 'creator',
+          entityType: 'affiliate_association',
+          entityId: result.associationId,
+          displayName: result.associationId,
+        },
+      );
+    } catch {
+      /* the account is created either way */
+    }
+
+    const profile = await readSignupProfile(db, result.associationId);
+    res.status(201).json({ userId: result.userId, email: profile?.fields.email.value ?? null });
+  });
+
+  /**
    * The state behind `Finish payout setup` (§11).
    *
    * A status report and a handoff, never a form. Stripe's hosted onboarding is

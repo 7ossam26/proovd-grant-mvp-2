@@ -34,6 +34,13 @@
  * Reject opens the reference's own decision dialog and records its reason.
  * Approve is a direct action, as the reference builds it; the reason recorded
  * against it is the sentence the reference itself writes to history.
+ *
+ * ── The Founder's affiliates are set here too (2026-11-16) ─────────────────
+ * Approving sends the Founder on to pay, and what they are paying for includes
+ * the affiliates who will promote them. So Admin chooses those affiliates and
+ * each one's share on this screen, above the decision. The block is its own
+ * component (`affiliates/CampaignMatches`) and the Matching stage shows the
+ * same one.
  */
 
 import { useRef, useState } from 'react';
@@ -48,6 +55,8 @@ import {
   type FounderPrefillPatch,
 } from '../api.js';
 import { relativeTime } from '../format.js';
+import { CampaignMatchesSection } from '../../affiliates/CampaignMatches.js';
+import { PageCopySection } from './pageCopy.js';
 import {
   DecisionDialog,
   ManualEditDialog,
@@ -153,6 +162,16 @@ export function ApplicationReviewStage({ detail, panel, onSaved }: StageProps) {
           lastChange="The per-campaign requirement is off"
           next="The Founder continues to the listing-fee step"
         />
+        {/* With no review there is no wait to write the page in, so it can be
+            written here as soon as the Founder has answered (2026-11-16). */}
+        <div className="record-groups">
+          <PageCopySection detail={detail} panel={panel} onSaved={onSaved} />
+          <CampaignMatchesSection
+            campaignId={campaignId}
+            founderName={firstName(header.preferredName)}
+            onChanged={onSaved}
+          />
+        </div>
       </StageFrame>
     );
   }
@@ -470,8 +489,18 @@ export function ApplicationReviewStage({ detail, panel, onSaved }: StageProps) {
         <div className="record-groups" ref={groupsRef}>
           <RecordGroup title="Founder and account" rows={group1} />
           <RecordGroup title="Campaign answers" rows={group2} />
+          {/* 2026-11-16: Proovd writes the page's copy while it approves the
+              Founder for payment, beside the answers it is written from. */}
+          <PageCopySection detail={detail} panel={panel} onSaved={onSaved} />
           <RecordGroup title="Optional items" rows={group3} />
           <RecordGroup title="Review totals" rows={group4} />
+          {/* 2026-11-16: who will promote this Founder, and each one's share —
+              set before the approval that sends the Founder on to pay. */}
+          <CampaignMatchesSection
+            campaignId={campaignId}
+            founderName={firstName(header.preferredName)}
+            onChanged={onSaved}
+          />
 
           <div className="actionbar">
             <div>

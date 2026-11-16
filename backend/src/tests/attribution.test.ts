@@ -43,6 +43,7 @@ import { campaignBuild, campaignRewardPackages } from '../db/schema/build.js';
 import { trackingLinkClicks } from '../db/schema/attribution.js';
 
 import { launchCampaign } from '../launch/launch.js';
+import { CAMPAIGN_RUN_DAYS } from '../campaign/logic.js';
 import { submitPost, verifyPost } from '../launch/post-verification.js';
 import { FIRST_POST_CHECK_KEYS } from '../launch/logic.js';
 import { recordClick, resolveAttribution } from '../attribution/service.js';
@@ -100,7 +101,11 @@ async function seedLiveCampaign(
   options: { liveAt?: Date } = {},
 ): Promise<SeededCampaign> {
   const liveAt = options.liveAt ?? new Date(Date.now() - 1000);
-  const closeAt = new Date(Date.now() + 14 * 86_400_000);
+  // DELIBERATELY UPDATED (2026-11-16): the close was "now + 14 days", written
+  // into the build and copied by the launch. The launch now closes every
+  // campaign CAMPAIGN_RUN_DAYS after it goes live and reads no build close, so
+  // this is the close the launch stamps — the one the cookie must carry.
+  const closeAt = new Date(liveAt.getTime() + CAMPAIGN_RUN_DAYS * 86_400_000);
   const founder = await seedUser(h, 'founder', `attr-founder-${label}`);
 
   const [prospect] = await h.db
@@ -159,7 +164,6 @@ async function seedLiveCampaign(
     requiredWording: 'Say it truthfully.',
     prohibitedClaims: 'No medical claims.',
     opensAt: new Date(Date.now() + 86_400_000),
-    closesAt: closeAt,
     updatedBy: 'user:test',
   });
 

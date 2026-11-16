@@ -60,7 +60,6 @@ export interface PublicRoute {
  * sitemap. Production ships no example campaign routes.
  */
 export const PUBLIC_ROUTES: readonly PublicRoute[] = [
-  { path: '/', label: 'Home', kind: 'site' },
   { path: '/about', label: 'About Proovd', kind: 'site' },
   { path: '/how-payments-work', label: 'How payments work', kind: 'site' },
   { path: '/safety', label: 'Safety', kind: 'site' },
@@ -128,6 +127,9 @@ export const SUPPORT_ROUTE: PublicRoute = {
  * exist still is.
  */
 export const LINKABLE_ROUTE_PATHS: readonly string[] = [
+  // The root has no page of its own, but it resolves: it opens the sign-in
+  // form, so the wordmark's link to it is not a broken link.
+  '/',
   ...PUBLIC_ROUTE_PATHS,
   ...ACCOUNT_ROUTE_PATHS,
   SUPPORT_ROUTE.path,

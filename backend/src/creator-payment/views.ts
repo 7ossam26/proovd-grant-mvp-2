@@ -20,7 +20,7 @@ import type { Database } from '../db/client.js';
 import { campaigns, campaignAffiliateAssociations } from '../db/schema/domain.js';
 import { affiliateProspects } from '../db/schema/affiliates.js';
 import type { StripeModeValue } from '../payments/stripe-client.js';
-import { gatherCreatorReadiness, campaignScheduleBlockers } from './readiness.js';
+import { gatherCreatorReadiness, campaignScheduleBlockers, type ScheduleRules } from './readiness.js';
 import { deriveCreatorReadiness, READINESS_ITEMS, type ReadinessItemKey } from './logic.js';
 import type { CreatorPaymentAllocation } from '../db/schema/creator-payment.js';
 import { FIXED_PAYMENT_LABEL } from './labels.js';
@@ -146,6 +146,7 @@ export async function buildAdminReadinessView(
   db: Database,
   mode: StripeModeValue,
   campaignId: string,
+  rules: ScheduleRules = {},
 ): Promise<AdminReadinessView> {
   const [campaign] = await db
     .select({ status: campaigns.status, liveAt: campaigns.campaignLiveAt })
@@ -193,7 +194,7 @@ export async function buildAdminReadinessView(
     });
   }
 
-  const scheduleBlockers = await campaignScheduleBlockers(db, mode, campaignId);
+  const scheduleBlockers = await campaignScheduleBlockers(db, mode, campaignId, rules);
   const canScheduleLive =
     scheduleBlockers.length === 0 &&
     !campaign?.liveAt &&

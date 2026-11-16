@@ -387,3 +387,13 @@
   .ci-manage__more-words { gap:2px 8px; }
   .ci-manage .ci-manage__more-go > svg { width:18px; height:18px; }
 }
+
+/* A real account's page (2026-11-16): the link's note, asking Proovd for a call, and sending a post. */
+.ci-manage .ci-manage__link-note { margin-top:calc(10 * var(--p)); padding-left:calc(12 * var(--p)); color:#4b5a51; font-size:calc(20 * var(--p)); line-height:1.4; }
+a.ci-manage__schedule { display:grid; place-items:center; text-decoration:none; }
+.ci-manage__send-post { display:inline-grid; place-items:center; height:calc(64 * var(--p)); margin-top:calc(24 * var(--p)); padding:0 calc(28 * var(--p)); border-radius:calc(16 * var(--p)); background:#41ed98; color:#fafafa; font:700 calc(22 * var(--p)) / 1 'Satoshi', sans-serif; text-decoration:none; }
+.ci-manage__terminate:disabled { opacity:.55; cursor:default; }
+@media (max-width: 600px) {
+  .ci-manage .ci-manage__link-note { padding-left:6px; font-size:13px; }
+  .ci-manage__send-post { height:44px; margin-top:12px; padding:0 18px; border-radius:12px; font-size:15px; }
+}

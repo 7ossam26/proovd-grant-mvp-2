@@ -62,6 +62,8 @@ import type { LiveCampaignResponse } from '../public/campaign/api.js';
 import type { Quote, PreorderSuccess } from '../public/checkout/api.js';
 import type { DigestPreferenceView } from '../../surfaces/notifications/DigestPreference.js';
 import type { HistoryEntry } from '../../surfaces/notifications/NotificationHistory.js';
+import type { AccountMatches } from '../../surfaces/creator/api.js';
+import type { AffiliateListRow } from '../admin/affiliates/api.js';
 import { qaSessionRole, type StubRoute } from './server.js';
 
 /* ── The one campaign every surface is rendering ───────────────────────────── */
@@ -1126,6 +1128,64 @@ const founderSettings: FounderSettingsView = {
 
 /* ── §11/§14/§18/§21 the Creator's surfaces ────────────────────────────────── */
 
+/**
+ * The signed-in Creator's own matches (2026-11-16): one Founder pitch waiting
+ * for their answer, which is what the match, the pitch, the application and the
+ * homepage's pages read once the account exists.
+ */
+const creatorMatches: AccountMatches = {
+  profile: {
+    firstName: 'Wren',
+    handle: '@solderandsawdust',
+    platform: 'youtube',
+    audience: '48000',
+    bio: 'Weekly bench-build videos.',
+    email: 'wren@example.com',
+  },
+  pitches: [
+    {
+      id: QA.associationId,
+      campaignId: QA.campaignId,
+      product: QA.title,
+      founder: QA.founderDisplayName,
+      founderPhoto: null,
+      tagline: 'A clamp lamp that holds its position.',
+      problem: 'Benches are badly lit.',
+      solution: 'A clamp lamp that holds its position.',
+      story: null,
+      competition: 'Two incumbents at US$300.',
+      commission: 30,
+      shots: [],
+      logo: null,
+      colors: [],
+      tones: [],
+      socials: {},
+      decision: null,
+      founderDecision: null,
+      state: 'waiting',
+      link: null,
+      running: null,
+    },
+  ],
+};
+
+/** The Admin panel's Affiliates list: one person, set for one Founder, with no account yet. */
+const adminAffiliates: AffiliateListRow[] = [
+  {
+    prospectId: 'b0000000-0000-4000-8000-000000000001',
+    name: 'Wren Castillo',
+    handle: '@solderandsawdust',
+    email: 'wren@example.com',
+    platform: 'youtube',
+    audience: '48K subscribers',
+    niche: 'Bench builds',
+    hasAccount: false,
+    founders: 1,
+    partnerships: 0,
+    addedAt: '2026-08-03T10:00:00.000Z',
+  },
+];
+
 const creatorInvitation: CreatorInvitationState = {
   landing: {
     recipientName: 'Wren Castillo',
@@ -2010,6 +2070,7 @@ export const QA_ROUTES: StubRoute[] = [
   /* Creator (§11, §14, §18, §21) */
   { match: /\/api\/affiliate-invitation\/[^/]+\/payout$/, body: { status: 'not_started', connectedAccountId: null, requirements: null, updatedAt: null, onboardingAvailable: false } },
   { match: /\/api\/affiliate-invitation\/[^/?]+(\?.*)?$/, body: creatorInvitation },
+  { match: /\/api\/creator\/matches$/, body: creatorMatches },
   { match: /\/api\/creator\/home$/, body: { home: creatorHome } },
   { match: /\/api\/creator\/campaigns\/[^/]+\/opportunity$/, body: { opportunity, content: pitchContent } },
   { match: /\/api\/creator\/pitches(\?.*)?$/, body: { pitches: creatorPitchList, sort: 'deadline' } },
@@ -2034,6 +2095,10 @@ export const QA_ROUTES: StubRoute[] = [
   { match: /\/api\/link\/[^/]+\/digest-preference$/, body: { preference: digestPreference } },
 
   { match: /\/api\/admin\/me$/, body: adminIdentity },
+  /* The panel's two sections (Founders, and Affiliates since 2026-11-16), each
+     reading its own list as it opens. */
+  { match: /\/api\/admin\/founders$/, body: { founders: [] } },
+  { match: /\/api\/admin\/affiliate-directory$/, body: { affiliates: adminAffiliates } },
   /* The Tasks panel (2026-08-16) mounts inside AdminFrame, so EVERY Admin flow
      performs this read the moment the shell renders. One list, nothing in it —
      the launcher shows no badge and the sweep's flows are undisturbed. */

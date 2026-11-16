@@ -205,6 +205,10 @@ function toState(row: AffiliateSignupProfile, channelSubtype: string | null): Si
  * The prefill snapshot is written once, here, and never again — that is what
  * lets the surface still say "Proovd wrote this" after the Creator has replaced
  * it, which is §11's "source label for prefilled public information."
+ *
+ * The channel tile is prefilled too (2026-11-16), where Proovd's own record
+ * points at exactly one — see `channelTileOf`. The Creator can still pick
+ * another, and their pick never changes the §5.3 type Proovd recorded.
  */
 export async function ensureSignupProfile(
   db: Database,
@@ -225,6 +229,7 @@ export async function ensureSignupProfile(
 
   const p = row.prospect;
   const supplied = (value: string | null) => (value === null ? null : ('proovd' as const));
+  const tile = channelTileOf(p.subtype, p.verificationEvidence as Record<string, string> | null);
 
   await db
     .insert(affiliateSignupProfiles)
@@ -246,6 +251,9 @@ export async function ensureSignupProfile(
       channelReference: p.channelReference,
       channelReferencePrefilled: p.channelReference,
       channelReferenceSupplier: supplied(p.channelReference),
+      channelType: tile,
+      channelTypePrefilled: tile,
+      channelTypeSupplier: supplied(tile),
       audienceNiche: p.audienceNiche,
       audienceNichePrefilled: p.audienceNiche,
       audienceNicheSupplier: supplied(p.audienceNiche),
@@ -260,6 +268,32 @@ export async function ensureSignupProfile(
     .onConflictDoNothing({ target: affiliateSignupProfiles.associationId });
 
   return readSignupProfile(db, associationId);
+}
+
+/**
+ * The channel tile Proovd's record points at, or null where it points at none
+ * or at more than one.
+ *
+ * The flow draws nine tiles for §5.3's seven types: six types are one tile
+ * each, and a social creator is YouTube, TikTok or Instagram, told apart by
+ * the `platform` evidence input §5.3 already names for them. Restated from
+ * `shared/src/creator-flow/channels.ts`, which the backend cannot import.
+ */
+const TILE_OF_SUBTYPE: Record<string, string> = {
+  podcast_host: 'podcast',
+  newsletter_blog_operator: 'newsletter',
+  community_owner: 'community',
+  course_instructor: 'course',
+  student_affiliate: 'student',
+  niche_marketer: 'niche_marketer',
+};
+const SOCIAL_TILES = ['youtube', 'tiktok', 'instagram'] as const;
+
+export function channelTileOf(subtype: string | null, evidence: Record<string, string> | null): string | null {
+  if (!subtype) return null;
+  if (subtype !== 'social_creator') return TILE_OF_SUBTYPE[subtype] ?? null;
+  const platform = String(evidence?.['platform'] ?? '').trim().toLowerCase();
+  return SOCIAL_TILES.find((tile) => platform === tile) ?? null;
 }
 
 export async function readSignupProfile(
@@ -435,6 +469,17 @@ export interface CompleteSignupInput {
   /** Each acceptance arrives from its own unchecked control (§28.4). */
   acceptedPolicySlugs: readonly string[];
   actor: string;
+  /**
+   * Which signup is claiming (2026-11-16). `invite_flow` is the designed
+   * onboarding at `/creator-invitation/:token`, which asks for a handle, an
+   * email and a password and nothing else: it has no date of birth, no five
+   * confirmations and no agreement screen. An account made that way has
+   * accepted NO policy — no consent row is written, because nothing was shown.
+   * §29.8 reacceptance (an Admin requirement for the affiliate audience, which
+   * `policyReacceptanceGate` then enforces) is how acceptance is asked for later.
+   * The compact signup (the default) keeps every §11 gate.
+   */
+  via?: 'compact_signup' | 'invite_flow';
 }
 
 export type SignupRefusal =
@@ -444,6 +489,7 @@ export type SignupRefusal =
   | 'consent_missing'
   | 'policies_unpublished'
   | 'credentials_missing'
+  | 'email_in_use'
   | 'already_claimed';
 
 export type CompleteSignupResult =
@@ -476,13 +522,14 @@ export async function completeAffiliateSignup(
 
   /* ── The gates §11 puts before account creation ────────────────────────── */
 
+  const inviteFlow = input.via === 'invite_flow';
   const missing: string[] = [];
-  if (!profile.fields.legalName.value) missing.push('legalName');
+  if (!inviteFlow && !profile.fields.legalName.value) missing.push('legalName');
   if (!profile.fields.publicHandle.value) missing.push('publicHandle');
   if (!profile.fields.email.value) missing.push('email');
-  if (!profile.fields.dateOfBirth.value) missing.push('dateOfBirth');
-  if (!profile.fields.country.value) missing.push('country');
-  if (!profile.fields.stateRegion.value) missing.push('stateRegion');
+  if (!inviteFlow && !profile.fields.dateOfBirth.value) missing.push('dateOfBirth');
+  if (!inviteFlow && !profile.fields.country.value) missing.push('country');
+  if (!inviteFlow && !profile.fields.stateRegion.value) missing.push('stateRegion');
   if (missing.length > 0) {
     return {
       ok: false,
@@ -504,7 +551,7 @@ export async function completeAffiliateSignup(
     !c.sanctionsEligible ? 'sanctionsEligible' : null,
   ].filter((v): v is string => v !== null);
 
-  if (unconfirmed.length > 0) {
+  if (!inviteFlow && unconfirmed.length > 0) {
     return {
       ok: false,
       code: 'confirmations_missing',
@@ -530,7 +577,7 @@ export async function completeAffiliateSignup(
     (slug) => byS.get(slug)?.status !== 'published',
   );
 
-  if (unpublished.length > 0) {
+  if (!inviteFlow && unpublished.length > 0) {
     // Not a soft failure and not something to route around. §31.4 forbids
     // shipping a placeholder or a summary as the document; §1 rule 6 forbids
     // writing the real text. The honest answer is that the account cannot be
@@ -547,7 +594,7 @@ export async function completeAffiliateSignup(
 
   const accepted = new Set(input.acceptedPolicySlugs);
   const notAccepted = AFFILIATE_CLAIM_POLICY_SLUGS.filter((slug) => !accepted.has(slug));
-  if (notAccepted.length > 0) {
+  if (!inviteFlow && notAccepted.length > 0) {
     return {
       ok: false,
       code: 'consent_missing',
@@ -577,6 +624,18 @@ export async function completeAffiliateSignup(
   }
 
   const email = profile.fields.email.value!.toLowerCase();
+
+  // One account per email. Said before anything is created, in words the
+  // person can act on, rather than as the unique index's error afterwards.
+  const [taken] = await db.select({ id: userTable.id }).from(userTable).where(eq(userTable.email, email)).limit(1);
+  if (taken) {
+    return {
+      ok: false,
+      code: 'email_in_use',
+      message: 'That email already has a Proovd account.',
+      next: 'Go back and use a different email, or sign in with the account it already has. Nothing was created.',
+    };
+  }
 
   const [prospectRow] = await db
     .select({ prospectId: affiliateSignupProfiles.prospectId })
@@ -677,7 +736,7 @@ export async function completeAffiliateSignup(
       );
       if (!arrived) throw new SignupConflict();
 
-      for (const slug of AFFILIATE_CLAIM_POLICY_SLUGS) {
+      for (const slug of inviteFlow ? [] : AFFILIATE_CLAIM_POLICY_SLUGS) {
         const version = byS.get(slug)!;
         await tx.insert(policyConsents).values({
           subjectType: 'user',
@@ -694,18 +753,20 @@ export async function completeAffiliateSignup(
         targetType: 'affiliate_association',
         targetId: input.associationId,
         action: AFFILIATE_SIGNUP_COMPLETE,
-        internalReason:
-          'Creator account created from the campaign-specific invitation; invitation token invalidated; association → signed_up_waiting_for_founder (§11)',
+        internalReason: inviteFlow
+          ? 'Creator account created from the designed invitation flow, which shows no agreement: NO policy was accepted and no consent recorded; invitation token invalidated; association → signed_up_waiting_for_founder'
+          : 'Creator account created from the campaign-specific invitation; invitation token invalidated; association → signed_up_waiting_for_founder (§11)',
         customerExplanation: 'Your Proovd account is set up.',
         priorValue: { claimed: false },
         newValue: {
           affiliateUserId: userId,
           associationId: input.associationId,
           campaignId: profile.campaignId,
-          acceptedPolicies: AFFILIATE_CLAIM_POLICY_SLUGS.map((slug) => {
+          acceptedPolicies: (inviteFlow ? [] : AFFILIATE_CLAIM_POLICY_SLUGS).map((slug) => {
             const v = byS.get(slug)!;
             return `${v.slug}@${v.version}`;
           }),
+          via: input.via ?? 'compact_signup',
           corrections: correctedFields(profile),
         },
       });

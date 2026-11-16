@@ -28,6 +28,7 @@ import { createAffiliateInvitationRouter } from './routes/affiliate-invitation.j
 import { createDraftRouter } from './routes/draft.js';
 import { createVettingRouter } from './routes/vetting.js';
 import { createCreatorRouter } from './routes/creator.js';
+import { createMatchesRouter } from './routes/matches.js';
 import { createFounderRouter } from './routes/founder.js';
 import { createAdminWorkspaceRouter } from './routes/admin-workspace.js';
 import { unconfiguredStorage, type ObjectStorage } from './storage/object-storage.js';
@@ -674,6 +675,19 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
       storageConfigured: (config.objectStorage ?? unconfiguredStorage).configured,
     }),
   );
+  // Matches (2026-11-16): the affiliates Admin sets for a Founder, and what the
+  // Founder and the affiliate each say. Mounted after the `/api/creator` gates
+  // above, so the affiliate's routes sit behind the same standing and policy
+  // checks as the rest of that prefix.
+  app.use(
+    createMatchesRouter({
+      db,
+      auth,
+      tokens,
+      storage: config.objectStorage ?? unconfiguredStorage,
+      appBaseUrl: config.invitationContext.appBaseUrl,
+    }),
+  );
   // Phase 09a (§12, §33.3.1–4). The signed-in Founder's campaign workspace: the
   // five optional items, the evidence that completes them, the interview
   // booking, and the itemised listing fee. First session-bearing Founder
@@ -749,7 +763,22 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
   // Creator-failure replacement window. No Stripe dependency for the launch or
   // the verification; the §29.6 miss-path refund runs in the scheduled sweep,
   // which has the gateway. Mounted with the other session routes.
-  app.use(createAdminLaunchRouter({ db, auth, audit, notifier, context: launchContext }));
+  app.use(
+    createAdminLaunchRouter({
+      db,
+      auth,
+      audit,
+      notifier,
+      context: launchContext,
+      // "Launch now" schedules an unscheduled campaign for this moment, under
+      // the same rules as Schedule launch (2026-11-16) — locally, no ready
+      // Creator is needed (see the readiness router below).
+      scheduleRules: {
+        mode: config.stripeGateway?.mode ?? 'test',
+        creatorlessLaunch: config.nodeEnv === 'development',
+      },
+    }),
+  );
   // Phase 17a (§20, §33.6.6–8). The Founder's chronological campaign home:
   // Glance, one ranked Act, and Explore. `GET .../home` advances nothing;
   // `POST .../home/seen` is the acknowledgement that moves last-seen, which is
@@ -964,6 +993,9 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
         notifier,
         notificationContext: launchContext,
         ...(config.internalRecipient ? { internalRecipient: config.internalRecipient } : {}),
+        // A local machine cannot make a Creator ready (Stripe onboarding, W-9),
+        // so local development may launch without one. Production keeps §16.
+        creatorlessLaunch: config.nodeEnv === 'development',
       }),
     );
     // Phase 15 (§19, §33.5). The public Backer pre-order: a card save that

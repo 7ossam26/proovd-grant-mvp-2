@@ -126,6 +126,10 @@
 .ci-app__decided.is-pass { background:#fdeef1; }
 .ci-app__decided p { font-size:max(16px, 1.5vw); font-weight:500; }
 .ci-app__decided button { margin-top:.6vw; padding:6px 0; border:0; background:none; color:#013f17; font:500 max(14px, 1.1vw) 'Satoshi',sans-serif; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+/* An account's answer (2026-11-16): where the Founder stands, and an answer that was not saved. */
+.ci-app__decided p.ci-app__founder-line { margin-top:.5vw; font-size:max(14px, 1.15vw); font-weight:400; color:#0f3d24; }
+.ci-app__problem { margin-top:1.2vw; font-size:max(14px, 1.1vw); line-height:1.4; color:#b3243f; }
+.ci-app__accept:disabled, .ci-app__pass:disabled { opacity:.55; cursor:default; }
 
 @media (max-width:900px) {
   .ci-pitch__frame { width:100vw; aspect-ratio:auto; height:100svh; container-type:normal; }

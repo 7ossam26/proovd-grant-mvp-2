@@ -53,14 +53,19 @@
  * exists to prevent. It is a real gap, recorded rather than papered over.
  */
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type AnimationEvent,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router';
 import {
   Button,
-  Card,
-  Field,
-  Input,
-  Link,
   Measure,
   Section,
   StatePanel,
@@ -77,8 +82,90 @@ import {
 import { CREDENTIAL_REFUSAL, refusalFor } from './refusal.js';
 import { returnTo } from '../../lib/routeGuards.js';
 import { invalidateSession } from '../../lib/session.js';
+import { authPageIn } from '../../components/anim.js';
 
 export { CREDENTIAL_REFUSAL };
+
+/**
+ * One account page's content. Its entrance plays once, when it mounts: the
+ * pieces marked `data-auth-anim` read in from the title down, and HELP lands
+ * last (`authPageIn`). The marks are the order; this is the one place it runs.
+ */
+function AuthSection({ labelledBy, children }: { labelledBy: string; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => authPageIn(ref.current), []);
+  return (
+    <section className="signin" data-kb-group aria-labelledby={labelledBy} ref={ref}>
+      {children}
+    </section>
+  );
+}
+
+/* ── The form furniture, in the Founder flow's language ─────────────────────
+   The same field the Founder sets their password in (`DraftPasswordStep`): a
+   quiet label row, a tall soft-edged box, and one full-width mint action. */
+
+interface DescribedInput {
+  id: string;
+  'aria-describedby'?: string;
+  'aria-invalid'?: true;
+}
+
+interface AuthFieldProps {
+  id: string;
+  label: string;
+  hint?: string;
+  error?: string | null;
+  /** Inside the box, at its right edge — the show-password eye. */
+  trailing?: ReactNode;
+  children: (input: DescribedInput) => ReactNode;
+}
+
+export function AuthField({ id, label, hint, error, trailing, children }: AuthFieldProps) {
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ');
+  return (
+    <div className="signin__field" data-auth-anim="field">
+      <div className="signin__label-row">
+        <label htmlFor={id}>{label}</label>
+      </div>
+      <div className={`signin__control${trailing ? ' signin__control--trailing' : ''}`}>
+        {children({
+          id,
+          ...(describedBy ? { 'aria-describedby': describedBy } : {}),
+          ...(error ? { 'aria-invalid': true as const } : {}),
+        })}
+        {trailing}
+      </div>
+      {hint ? <p className="signin__hint" id={hintId}>{hint}</p> : null}
+      {error ? <p className="signin__error" id={errorId} role="alert">{error}</p> : null}
+    </div>
+  );
+}
+
+/**
+ * The eye at the right of a password box. Its name says what pressing it does
+ * ("Show password" / "Hide password"), and `aria-pressed` says which state it
+ * is in, since the icon alone tells a screen reader nothing.
+ */
+function ShowPassword({ visible, onToggle }: { visible: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      className="signin__show"
+      aria-label={visible ? 'Hide password' : 'Show password'}
+      aria-pressed={visible}
+      onClick={onToggle}
+    >
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+        <circle cx="12" cy="12" r="3" />
+        {visible ? <path d="M3 3l18 18" /> : null}
+      </svg>
+    </button>
+  );
+}
 
 type Step =
   | { kind: 'credentials' }
@@ -93,8 +180,21 @@ export function SignIn() {
   const [step, setStep] = useState<Step>({ kind: 'credentials' });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [visible, setVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const passwordField = useRef<HTMLInputElement>(null);
+  /**
+   * Chrome filled the fields from a saved login. It keeps those values from
+   * the page until the person interacts, so `email` and `password` above stay
+   * empty and the button would sit disabled beside a visibly filled form.
+   * `sign-in.css` starts a 1ms `signin-autofill` animation on an autofilled
+   * field; hearing it is how the page knows the form is in fact ready.
+   */
+  const [autofilled, setAutofilled] = useState(false);
+  const noticeAutofill = (event: AnimationEvent<HTMLInputElement>) => {
+    if (event.animationName === 'signin-autofill') setAutofilled(true);
+  };
 
   /**
    * The server says where this person belongs. Deliberately after the session
@@ -129,15 +229,27 @@ export function SignIn() {
     }
   }, [navigate, location.search]);
 
-  async function submitCredentials(event: FormEvent) {
+  async function submitCredentials(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     // No duplicate submit while one is in flight. The button is disabled too;
     // this is the half that survives a keyboard repeat.
     if (busy) return;
+    // An autofilled value never reached state (see `autofilled`); by the time
+    // somebody presses Sign in, Chrome has handed it to the fields, so read
+    // what is actually in them.
+    const form = event.currentTarget;
+    const inField = (name: string) =>
+      (form.elements.namedItem(name) as HTMLInputElement | null)?.value ?? '';
+    const sentEmail = (email || inField('email')).trim();
+    const sentPassword = password || inField('password');
+    if (!sentEmail || !sentPassword) {
+      setError('Enter your email address and password.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      await signInWithPassword(email.trim(), password);
+      await signInWithPassword(sentEmail, sentPassword);
       // Drop the credential as soon as it has been sent rather than holding it
       // in component state through the next round trip.
       setPassword('');
@@ -192,67 +304,92 @@ export function SignIn() {
   }
 
   return (
-    <Section>
-      <div className="auth">
-        {
-          <>
-            <div className="auth__head">
-              <h1>Sign in to Proovd</h1>
-              <p className="auth__lede">
-                For founders running a campaign and creators promoting one. Use the
-                email address and password you set when you created your account.
-              </p>
-            </div>
+    <AuthSection labelledBy="signin-heading">
+      <h1 id="signin-heading" data-auth-anim="head">
+        Sign in to{' '}
+        <img className="signin__title-logo" src="/assets/proovd-logo.svg" alt="Proovd" />
+      </h1>
+      <p className="signin__intro" data-auth-anim="intro">
+        Use the email and password you set up during your invitation.
+      </p>
 
-            <Card>
-              <form className="auth__form" onSubmit={submitCredentials} noValidate>
-                <Field label="Email address">
-                  <Input
-                    type="email"
-                    name="email"
-                    autoComplete="username"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </Field>
-                <Field label="Password" {...(error ? { error } : {})}>
-                  <Input
-                    type="password"
-                    name="password"
-                    autoComplete="current-password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </Field>
+      <form className="signin__form" onSubmit={submitCredentials} noValidate>
+        <AuthField id="signin-email" label="Email address">
+          {(described) => (
+            <input
+              {...described}
+              type="email"
+              name="email"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              inputMode="email"
+              enterKeyHint="next"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              onAnimationStart={noticeAutofill}
+              // The keyboard's key says "next", so it goes to the password.
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                passwordField.current?.focus();
+              }}
+            />
+          )}
+        </AuthField>
+        <AuthField
+          id="signin-password"
+          label="Password"
+          error={error}
+          trailing={<ShowPassword visible={visible} onToggle={() => setVisible(!visible)} />}
+        >
+          {(described) => (
+            <input
+              {...described}
+              ref={passwordField}
+              type={visible ? 'text' : 'password'}
+              name="password"
+              autoComplete="current-password"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="go"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onAnimationStart={noticeAutofill}
+            />
+          )}
+        </AuthField>
 
-                <Button type="submit" disabled={busy || !email || !password}>
-                  {busy ? 'Signing in…' : 'Sign in'}
-                </Button>
-              </form>
-            </Card>
+        <button
+          className="signin__submit"
+          type="submit"
+          data-auth-anim="cta"
+          disabled={busy || (!autofilled && (!email || !password))}
+        >
+          {busy ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
 
-            <div className="auth__aside">
-              <p>
-                <RouterLink to="/reset-password">Reset your password</RouterLink>
-              </p>
-              {/* §5: there is no public signup for any role, so this says where
-                  an account comes from instead of offering one. */}
-              <p className="auth__note">
-                Proovd accounts are issued by invitation — founders are invited to
-                run a campaign, creators are invited to promote a specific one. If
-                you were invited and cannot find your link,{' '}
-                <Link href={supportMailto('I cannot find my Proovd invitation link')}>
-                  email support
-                </Link>{' '}
-                and a person will reply within one business day.
-              </p>
-            </div>
-          </>
-        }
+      <div className="signin__aside">
+        <p data-auth-anim="link">
+          <RouterLink className="signin__link" to="/reset-password">
+            Reset your password
+          </RouterLink>
+        </p>
+        {/* §5: there is no public signup for any role, so this says where
+            an account comes from instead of offering one. */}
+        <p className="signin__note" data-auth-anim="note">
+          Proovd is invite-only for founders and creators. Can’t find your
+          invite?{' '}
+          <a className="signin__link" href={supportMailto('I cannot find my Proovd invitation link')}>
+            Email support
+          </a>{' '}
+          and we’ll reply within one business day.
+        </p>
       </div>
-    </Section>
+    </AuthSection>
   );
 }
 
@@ -285,6 +422,7 @@ export function ResetPassword() {
   const [asked, setAsked] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
+  const [visible, setVisible] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<ResetError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -380,128 +518,145 @@ export function ResetPassword() {
     );
   }
 
-  return (
-    <Section>
-      <div className="auth">
-        {token === null ? (
-          <>
-            <div className="auth__head">
-              <h1>Reset your password</h1>
-              <p className="auth__lede">
-                Enter the email address on your Proovd account and we will send a
-                link to set a new password.
-              </p>
-            </div>
+  if (token === null) {
+    return (
+      <AuthSection labelledBy="reset-heading">
+        <h1 id="reset-heading" data-auth-anim="head">Reset your password</h1>
+        <p className="signin__intro" data-auth-anim="intro">
+          Enter the email address on your Proovd account and we will send a link
+          to set a new password.
+        </p>
 
-            {asked ? (
-              <StatePanel
-                state="Check your email"
-                whatHappened={RESET_ACKNOWLEDGEMENT}
-                next="Open the link in that email to choose a new password."
-                owner="You"
-                nextUpdate="Within a few minutes"
-                action={
-                  <Button tier="secondary" onClick={() => navigate('/signin')}>
-                    Back to sign in
-                  </Button>
-                }
-                reference="Password reset"
-                getHelp={{ href: supportMailto('I did not receive my password reset email') }}
-              />
-            ) : (
-              <Card>
-                {error?.kind === 'link' ? (
-                  <p className="field-error" role="alert">{error.message}</p>
-                ) : null}
-                <form className="auth__form" onSubmit={ask} noValidate>
-                  <Field label="Email address">
-                    <Input
-                      type="email"
-                      name="email"
-                      autoComplete="username"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                    />
-                  </Field>
-                  <Button type="submit" disabled={busy || !email}>
-                    {busy ? 'Sending the link…' : 'Send me a reset link'}
-                  </Button>
-                </form>
-              </Card>
-            )}
-
-            <div className="auth__aside">
-              <p>
-                <RouterLink to="/signin">Back to sign in</RouterLink>
-              </p>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="auth__head">
-              <h1>Choose a new password</h1>
-              <p className="auth__lede">
-                This link is for one password change. Once you set it, the link
-                stops working.
-              </p>
-            </div>
-
-            <Card>
-              {error?.kind === 'link' || error?.kind === 'request' ? (
-                <p className="field-error" role="alert">{error.message}</p>
-              ) : null}
-              <form className="auth__form" onSubmit={set} noValidate>
-                <Field
-                  label="New password"
-                  hint="Use between 8 and 128 characters."
-                  {...(error?.kind === 'password' ? { error: error.message } : {})}
-                >
-                  <Input
-                    type="password"
-                    name="new-password"
-                    autoComplete="new-password"
-                    required
-                    minLength={RESET_PASSWORD_MIN_LENGTH}
-                    maxLength={RESET_PASSWORD_MAX_LENGTH}
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      setError(null);
-                    }}
-                  />
-                </Field>
-                <Field label="New password again" {...(error?.kind === 'confirmation' ? { error: error.message } : {})}>
-                  <Input
-                    type="password"
-                    name="confirm-password"
-                    autoComplete="new-password"
-                    required
-                    maxLength={RESET_PASSWORD_MAX_LENGTH}
-                    value={confirmation}
-                    onChange={(e) => {
-                      setConfirmation(e.target.value);
-                      setError(null);
-                    }}
-                  />
-                </Field>
-                <Button type="submit" disabled={busy || !password || !confirmation}>
-                  {busy ? 'Saving your password…' : 'Save my new password'}
+        {asked ? (
+          <div className="signin__panel">
+            <StatePanel
+              state="Check your email"
+              whatHappened={RESET_ACKNOWLEDGEMENT}
+              next="Open the link in that email to choose a new password."
+              owner="You"
+              nextUpdate="Within a few minutes"
+              action={
+                <Button tier="secondary" onClick={() => navigate('/signin')}>
+                  Back to sign in
                 </Button>
-              </form>
-            </Card>
-
-            <div className="auth__aside">
-              <p>
-                <RouterLink to="/reset-password">Request a new reset link</RouterLink>
-              </p>
-              <p>
-                <RouterLink to="/signin">Back to sign in</RouterLink>
-              </p>
-            </div>
-          </>
+              }
+              reference="Password reset"
+              getHelp={{ href: supportMailto('I did not receive my password reset email') }}
+            />
+          </div>
+        ) : (
+          <form className="signin__form" onSubmit={ask} noValidate>
+            {error?.kind === 'link' ? (
+              <p className="signin__error signin__error--lead" role="alert">{error.message}</p>
+            ) : null}
+            <AuthField id="reset-email" label="Email address">
+              {(described) => (
+                <input
+                  {...described}
+                  type="email"
+                  name="email"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  inputMode="email"
+                  enterKeyHint="send"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              )}
+            </AuthField>
+            <button className="signin__submit" type="submit" data-auth-anim="cta" disabled={busy || !email}>
+              {busy ? 'Sending the link…' : 'Send me a reset link'}
+            </button>
+          </form>
         )}
+
+        <div className="signin__aside">
+          <p data-auth-anim="link">
+            <RouterLink className="signin__link" to="/signin">Back to sign in</RouterLink>
+          </p>
+        </div>
+      </AuthSection>
+    );
+  }
+
+  return (
+    <AuthSection labelledBy="choose-heading">
+      <h1 id="choose-heading" data-auth-anim="head">Choose a new password</h1>
+      <p className="signin__intro" data-auth-anim="intro">
+        This link is for one password change. Once you set it, the link stops
+        working.
+      </p>
+
+      <form className="signin__form" onSubmit={set} noValidate>
+        {error?.kind === 'link' || error?.kind === 'request' ? (
+          <p className="signin__error signin__error--lead" role="alert">{error.message}</p>
+        ) : null}
+        <AuthField
+          id="reset-new-password"
+          label="New password"
+          hint="Use between 8 and 128 characters."
+          error={error?.kind === 'password' ? error.message : null}
+          trailing={<ShowPassword visible={visible} onToggle={() => setVisible(!visible)} />}
+        >
+          {(described) => (
+            <input
+              {...described}
+              type={visible ? 'text' : 'password'}
+              name="new-password"
+              autoComplete="new-password"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="next"
+              required
+              minLength={RESET_PASSWORD_MIN_LENGTH}
+              maxLength={RESET_PASSWORD_MAX_LENGTH}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError(null);
+              }}
+            />
+          )}
+        </AuthField>
+        <AuthField
+          id="reset-confirm-password"
+          label="New password again"
+          error={error?.kind === 'confirmation' ? error.message : null}
+        >
+          {(described) => (
+            <input
+              {...described}
+              type={visible ? 'text' : 'password'}
+              name="confirm-password"
+              autoComplete="new-password"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="done"
+              required
+              maxLength={RESET_PASSWORD_MAX_LENGTH}
+              value={confirmation}
+              onChange={(e) => {
+                setConfirmation(e.target.value);
+                setError(null);
+              }}
+            />
+          )}
+        </AuthField>
+        <button className="signin__submit" type="submit" data-auth-anim="cta" disabled={busy || !password || !confirmation}>
+          {busy ? 'Saving your password…' : 'Save my new password'}
+        </button>
+      </form>
+
+      <div className="signin__aside">
+        <p data-auth-anim="link">
+          <RouterLink className="signin__link" to="/reset-password">Request a new reset link</RouterLink>
+        </p>
+        <p data-auth-anim="link">
+          <RouterLink className="signin__link" to="/signin">Back to sign in</RouterLink>
+        </p>
       </div>
-    </Section>
+    </AuthSection>
   );
 }

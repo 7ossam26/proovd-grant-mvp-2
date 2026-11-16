@@ -1,0 +1,321 @@
+/* The account door — `/signin` and `/reset-password` (AuthLayout).
+   The Founder flow's language rather than the public site's: logo and HELP
+   on top (the `state-screen__header` furniture), and the form drawn like the
+   Founder's own password step (`draft-password.css`) — dark green Satoshi,
+   tall soft-edged fields, one full-width mint action. */
+
+.signin-shell {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: #fafafa;
+  color: #013f17;
+  font-family: 'Satoshi', sans-serif;
+}
+/* Closer to the top edge than the exception screens sit: here the logo bar is
+   furniture above a form, not the frame around a single message. It floats
+   over the page rather than taking a row, so the form centres on the whole
+   screen instead of on what is left under the bar. */
+.signin-shell__header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  padding-top: clamp(28px, 3.2vw, 52px);
+}
+
+/* `/signin` and `/reset-password` carry HELP alone (the logo is in the
+   title), so it keeps its place at the right rather than sliding left. */
+.signin-shell__header--help-only { justify-content: flex-end; }
+
+/* HELP as the Founder flow's reach page draws it: no box, an underlined
+   word. Overrides the bordered `state-screen__help` for this shell only. */
+.signin-shell__header .state-screen__help {
+  width: auto;
+  min-height: 44px;
+  padding: 10px 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #41ed98;
+  font-size: clamp(13px, 1.05vw, 15px);
+  letter-spacing: .06em;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: .25em;
+}
+.signin-shell__header .state-screen__help:hover {
+  background: transparent;
+  color: #41ed98;
+  text-decoration-thickness: 2.5px;
+}
+.signin-shell__header .state-screen__help:focus-visible {
+  background: transparent;
+  color: #41ed98;
+  outline: 3px solid #41ed98;
+  outline-offset: 4px;
+}
+
+/* Centred on the screen: equal room above and below, and the top always
+   clears the bar HELP sits in (52px down at most, 44px tall). */
+.signin-shell__main {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: clamp(96px, 11vh, 120px) var(--gutter);
+}
+.signin-shell__main:focus { outline: none; }
+
+/* Wide enough that the intro and the small print read as a line or two
+   rather than a stack; phones still take the full width. */
+.signin { width: min(100%, 720px); }
+.signin h1 {
+  margin: 0;
+  color: #013f17;
+  font-size: clamp(32px, 3.1vw, 46px);
+  line-height: 1.15;
+  letter-spacing: -.018em;
+  font-weight: 900;
+}
+/* "Sign in to [logo]": the Proovd logo stands in for the word. The SVG's
+   letters fill its middle (y 36–153 of 190), so at 1.22em tall they come out
+   at the title's cap height, and dropping it 0.235em puts their foot on the
+   title's baseline. */
+.signin__title-logo {
+  display: inline-block;
+  height: 1.22em;
+  width: auto;
+  max-width: none;
+  vertical-align: -0.235em;
+}
+/* The Admin door's "[logo] Admin" — one unit that never breaks apart. */
+.signin__title-mark { white-space: nowrap; }
+/* "Admin" after the logo: a tag on the name, not part of it — a size down,
+   sitting on the same baseline. */
+.signin__title-tag { font-size: .36em; font-weight: 500; letter-spacing: .02em; }
+.signin__intro {
+  max-width: none;
+  margin: 12px 0 0;
+  color: #013f17;
+  font-size: 17px;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: -.018em;
+}
+
+.signin__form { margin-top: 36px; }
+.signin__field + .signin__field { margin-top: 26px; }
+.signin__label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 28px;
+  padding-left: 4px;
+  font-size: 17px;
+  line-height: 1.4;
+  font-weight: 500;
+}
+.signin__label-row label { color: #013f17; font-weight: 500; }
+/* The box and anything that sits inside its right edge (the eye). */
+.signin__control { position: relative; margin-top: 8px; }
+/* Room on the right so a long password never runs under the eye. */
+.signin__field .signin__control--trailing input { padding-right: 64px; }
+
+/* The show-password eye, inside the box at its right edge. A 48px target
+   around a 24px icon; grey at rest, dark green on hover and while shown. */
+.signin__show {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-top: -24px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: #a2afa8;
+  cursor: pointer;
+  transition: color .15s ease;
+}
+.signin__show:hover,
+.signin__show[aria-pressed='true'] { color: #013f17; }
+.signin__show:focus-visible { outline: 2px solid #013f17; outline-offset: 0; }
+.signin__show svg { display: block; width: 24px; height: 24px; }
+
+.signin__field input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 70px;
+  padding: 0 18px;
+  border: 1px solid #a2afa8;
+  border-radius: 14px;
+  background: #fafafa;
+  color: #013f17;
+  font: 500 21px / 1.4 'Satoshi', sans-serif;
+  box-shadow: none;
+  transition: border-color .15s ease;
+}
+/* Satoshi's bullet is a small dot; Verdana's reads as a proper password
+   mask. Only while hidden — "Show password" switches back to Satoshi text. */
+.signin__field input[type='password'] {
+  font-family: Verdana, 'Satoshi', sans-serif;
+  font-size: 26px;
+  letter-spacing: .14em;
+}
+.signin__field input:hover { border-color: #013f17; }
+/* A saved email and password are the common case on a sign-in page, and
+   Chrome paints autofilled fields its own pale blue with black text. Keep
+   them the form's off-white and dark green, so a remembered login looks like
+   the rest of the page. (The inset shadow covers the background, which the
+   browser will not let a page set directly; the long transition stops the
+   blue fading back in.) */
+.signin__field input:-webkit-autofill,
+.signin__field input:-webkit-autofill:hover,
+.signin__field input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #013f17;
+  -webkit-box-shadow: 0 0 0 1000px #fafafa inset;
+  box-shadow: 0 0 0 1000px #fafafa inset;
+  caret-color: #013f17;
+  transition: background-color 600000s 0s, color 600000s 0s;
+}
+.signin__field input:autofill {
+  box-shadow: 0 0 0 1000px #fafafa inset;
+  caret-color: #013f17;
+}
+/* A saved password gets the same big Verdana dots as a typed one. Chrome
+   draws an autofilled value with its own small font until the page is
+   touched; these win wherever the browser lets an author style it. */
+.signin__field input[type='password']:-webkit-autofill,
+.signin__field input[type='password']:autofill {
+  font-family: Verdana, 'Satoshi', sans-serif !important;
+  font-size: 26px !important;
+  letter-spacing: .14em !important;
+}
+/* The signal SignIn.tsx listens for: an autofilled field starts this 1ms
+   animation, which tells the page the form is filled even while Chrome is
+   still keeping the values to itself. It changes nothing on screen. */
+@keyframes signin-autofill { from { opacity: 1; } to { opacity: 1; } }
+.signin__field input:-webkit-autofill { animation: signin-autofill 1ms; }
+.signin__field input:focus { outline: 2px solid #013f17; outline-offset: 2px; }
+.signin__field input[aria-invalid='true'] { border-color: #013f17; border-width: 2px; }
+
+.signin__hint {
+  max-width: none;
+  margin: 8px 0 0 4px;
+  color: #6f8277;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.signin__error {
+  max-width: none;
+  margin: 10px 0 0 4px;
+  color: #013f17;
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 700;
+}
+.signin__error--lead { margin: 0 0 20px; }
+
+.signin__submit {
+  display: block;
+  width: 100%;
+  min-height: 66px;
+  margin-top: 36px;
+  border: 0;
+  border-radius: 12px;
+  /* The brand green — the logo's own — in every state. */
+  background: var(--brand);
+  color: #fafafa;
+  box-shadow: inset 0 4px 16px rgb(255 255 255 / 75%);
+  font: 900 24px / 1.2 'Satoshi', sans-serif;
+  cursor: pointer;
+  /* Not opacity: the page entrance tweens it, and a CSS transition on the
+     same property would smear that tween and leave the button half-faded. */
+  transition: background-color .2s ease;
+}
+.signin__submit:hover:not(:disabled) { background: #2fdc86; }
+/* Until both fields are filled: the same green, faded, rather than grey. */
+.signin__submit:disabled { cursor: default; opacity: .5; }
+.signin__submit:focus-visible { outline: 2px solid #013f17; outline-offset: 4px; }
+
+.signin__aside { margin-top: 30px; display: grid; gap: 16px; }
+.signin__aside p { max-width: none; margin: 0; }
+.signin__link {
+  color: #013f17;
+  font-size: 18px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: #34eb98;
+  text-decoration-thickness: 2px;
+  text-underline-offset: .22em;
+}
+.signin__link::after { display: none; }
+.signin__link:hover { text-decoration-color: #013f17; }
+/* "Reset your password" (and "Back to sign in" on the reset page): a quiet
+   dark grey with a grey underline, so the green on the page is the action. */
+.signin__aside > p:not(.signin__note) > .signin__link {
+  color: #3d4440;
+  text-decoration-color: #a2afa8;
+}
+.signin__aside > p:not(.signin__note) > .signin__link:hover { text-decoration-color: #3d4440; }
+/* The small print: set apart from the reset link above it, and a size down. */
+.signin__note {
+  color: #6f8277;
+  font-size: 14px;
+  line-height: 1.55;
+}
+/* Its "email support" link reads as part of the sentence: same weight and
+   colour as the words around it, marked only by a grey underline. */
+.signin__note .signin__link {
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+  text-decoration-color: #a2afa8;
+  text-decoration-thickness: 1px;
+}
+.signin__note .signin__link:hover { text-decoration-color: currentColor; }
+.signin__aside .signin__note { margin-top: 16px; }
+.signin__panel { margin-top: 32px; }
+
+/* Wide screens: the title block is centred over the form, as on the
+   Founder's password step at desktop size. */
+@media (min-width: 1025px) {
+  .signin h1,
+  .signin__intro { text-align: center; }
+}
+
+@media (max-width: 600px) {
+  .signin-shell__main { padding-block: 84px 40px; }
+  .signin h1 { font-size: clamp(28px, 7.6vw, 34px); }
+  .signin__intro { font-size: 15px; }
+  .signin__field input { height: 60px; font-size: 18px; }
+  .signin__field input[type='password'] { font-size: 22px; }
+  .signin__field input[type='password']:-webkit-autofill,
+  .signin__field input[type='password']:autofill { font-size: 22px !important; }
+  .signin__form { margin-top: 28px; }
+  .signin__submit { margin-top: 28px; }
+  /* While a field is in use the on-screen keyboard takes the bottom of the
+     screen. The intro and the small print step aside so the title, both
+     fields and the action all sit just above it (keyboardLift.ts lifts the
+     group into place), the way the Founder's password step does. */
+  .signin-shell__main[data-input-active='true'] .signin__intro,
+  .signin-shell__main[data-input-active='true'] .signin__aside { display: none; }
+  .signin-shell__main[data-input-active='true'] .signin__form { margin-top: 20px; }
+  .signin-shell__main[data-input-active='true'] .signin__field + .signin__field { margin-top: 16px; }
+  .signin-shell__main[data-input-active='true'] .signin__submit { margin-top: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signin__field input,
+  .signin__submit { transition: none; }
+}

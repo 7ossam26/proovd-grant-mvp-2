@@ -119,13 +119,18 @@ export const fetchAccount = (): Promise<Account> =>
  * Where each role belongs. §5.1 seeds Admins into the operations panel, §5.2
  * gives a Founder their campaigns, §5.3 gives a Creator theirs.
  *
+ * A Creator's is their homepage (2026-11-16): the pitches Proovd set them for,
+ * the campaigns they accepted, and their payouts, at the same address the
+ * invitation flow ends on. The older `/creator/campaigns` pages still open
+ * directly; they are no longer where signing in lands.
+ *
  * Exhaustive by type: adding a fourth account actor would fail to compile here
  * rather than silently landing them on a Founder surface.
  */
 export const roleHome: Record<AccountRole, string> = {
   admin: '/admin',
   founder: '/campaigns',
-  affiliate: '/creator/campaigns',
+  affiliate: '/creator-invitation/me/home',
 };
 
 /* ── The password reset (§5.5) ────────────────────────────────────────────── */

@@ -265,7 +265,7 @@ function VoiceScreen({
       <button
         type="button"
         className="ff-vc__back"
-        aria-label="Back to your order goal"
+        aria-label={build.state?.model === 'product' ? 'Back to your internal target' : 'Back to your order threshold'}
         onClick={() => leave(founderFlowPath('threshold', campaignId), -1)}
       >
         <svg

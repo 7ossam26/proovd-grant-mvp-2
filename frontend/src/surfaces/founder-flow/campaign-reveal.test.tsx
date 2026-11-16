@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { CampaignRevealScreen } from './CampaignRevealStep.js';
+import { CampaignPageLoading, CampaignRevealScreen } from './CampaignRevealStep.js';
 import { campaignAnswerFragments, fragmentAnswers, referenceAnswerFragments } from './campaign-reveal-content.js';
 import type { BuildFields, BuildState, WorkspaceState } from '../founder/api.js';
 
@@ -112,5 +112,49 @@ describe('campaign preview handoff', () => {
     message(frame, 'continue'); message(frame, 'back');
     expect(onContinue).toHaveBeenCalledOnce();
     expect(onBack).toHaveBeenCalledOnce();
+  });
+});
+
+// DELIBERATELY UPDATED (2026-11-16): the Founder saw "We're writing your
+// campaign page" until Admin approved it. Proovd now writes the page while it
+// approves the Founder for payment, so there is no writing screen at all.
+describe('opening the page (2026-11-16)', () => {
+  it('never says the page is being written, and goes back on request', () => {
+    const onBack = vi.fn();
+    render(<CampaignPageLoading failed={false} onRetry={vi.fn()} onBack={onBack} />);
+    expect(screen.getByRole('heading', { name: 'Opening your campaign page…' })).toBeInTheDocument();
+    expect(screen.queryByText(/writing your campaign page/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
+    expect(screen.queryByTitle('Campaign design preview and editor')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers to try again when loading failed', () => {
+    const onRetry = vi.fn();
+    render(<CampaignPageLoading failed onRetry={onRetry} onBack={vi.fn()} />);
+    expect(screen.getByRole('heading', { name: 'We couldn’t load your page.' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});
+
+// 2026-11-16: Admin accepting the campaign moves the Founder on from here.
+describe('when Admin accepts the campaign', () => {
+  it('says so and offers Continue when it was already accepted', () => {
+    const onContinue = vi.fn();
+    render(<CampaignRevealScreen campaignId="campaign-a" accepted="already" onContinue={onContinue} onBack={vi.fn()} />);
+    const frame = screen.getByTitle<HTMLIFrameElement>('Campaign design preview and editor');
+    message(frame, 'ready');
+    expect(screen.getByText('Your campaign is approved.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it('says it is taking the Founder on when the acceptance arrives while they watch', () => {
+    render(<CampaignRevealScreen campaignId="campaign-a" accepted="arrived" onContinue={vi.fn()} onBack={vi.fn()} />);
+    message(screen.getByTitle<HTMLIFrameElement>('Campaign design preview and editor'), 'ready');
+    expect(screen.getByRole('status')).toHaveTextContent('Your campaign is approved. Taking you to the next step…');
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
   });
 });

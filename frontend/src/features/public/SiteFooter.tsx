@@ -41,8 +41,7 @@ function EmailLine() {
 
 export function SiteFooter() {
   const otherRoutes = PUBLIC_ROUTES.filter(
-    (route) =>
-      route.path !== '/' && !REQUIRED_FOOTER_LINKS.some((link) => link.href === route.path),
+    (route) => !REQUIRED_FOOTER_LINKS.some((link) => link.href === route.path),
   );
 
   return (

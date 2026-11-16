@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { AdminRequestError } from '../../features/admin/api.js';
 import { Navigate, useParams } from 'react-router';
 import { stageRelayIn } from '../../components/anim.js';
 import { supportMailto } from '../../features/public/states.js';
 import { CalendarMark, InviteGate, inviteGsap, useLeave } from './InviteChrome.js';
 import { invitePath, useInvite, type Invite } from './invite.js';
-import { decisionFor, pitchesFor, recordDecision, type Decision, type Pitch } from './pitches.js';
+import { decisionFor, matchOf, pitchesFor, recordDecision, type Decision, type Pitch } from './pitches.js';
 import { homePath } from './creator-home-data.js';
 import { BrandKit, EffortBar, FounderFace } from './PitchStep.js';
 import './pitch.css';
@@ -14,12 +15,13 @@ import './pitch.css';
  * earns, the effort, a way to talk first and the decision pinned on the right.
  * Accept or Pass goes to the Creator's homepage: an accepted campaign to
  * Active, a pass back to the pitches still waiting. Opened again later, the
- * panel shows the answer given, which can be changed.
+ * panel shows the answer given, which can be changed. An account's answer is
+ * saved to it before the page moves on, and a refusal is said here.
  */
 export function PitchApplication() {
   const { token = '', n = '1' } = useParams();
-  const { invite, unavailable } = useInvite(token);
-  return <InviteGate invite={invite} unavailable={unavailable} subject="the founder’s application">
+  const gate = useInvite(token);
+  return <InviteGate {...gate} stage="after-account" subject="the founder’s application">
     {ready => <Application key={n} invite={ready} index={Math.max(0, Number(n) - 1)} />}
   </InviteGate>;
 }
@@ -31,6 +33,8 @@ function Application({ invite, index }: { invite: Invite; index: number }) {
   const pitch = pitches[index];
   const [decision, setDecision] = useState<Decision | null>(() => (pitch ? decisionFor(invite, pitch) : null));
   const [meetingNote, setMeetingNote] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
   useLayoutEffect(() => stageRelayIn(root.current, 1, ['story', 'panel']), []);
 
@@ -53,13 +57,29 @@ function Application({ invite, index }: { invite: Invite; index: number }) {
     return () => io.disconnect();
   }, []);
 
-  if (!pitch) return <Navigate to={invitePath('pitch', invite.token, 1)} replace />;
+  if (!pitch) return <Navigate to={pitches.length ? invitePath('pitch', invite.token, 1) : homePath(invite.token)} replace />;
 
-  const decide = (next: Decision) => {
-    recordDecision(invite, pitch, next);
+  const decide = async (next: Decision) => {
+    if (saving) return;
+    setSaving(true);
+    setProblem(null);
+    try {
+      await recordDecision(invite, pitch, next);
+    } catch (caught: unknown) {
+      setProblem(caught instanceof AdminRequestError
+        ? [caught.detail.whatHappened ?? caught.detail.title, caught.detail.next].filter(Boolean).join(' ')
+        : 'Your answer wasn’t saved. Try again.');
+      setSaving(false);
+      return;
+    }
     setDecision(next);
     leave(root.current, homePath(invite.token, next === 'accept' ? 'management' : 'pitches'));
   };
+  // An account's partnership starts once the Founder accepts too; say where that stands.
+  const match = invite.account ? matchOf(invite, pitch) : null;
+  const founderLine = match && decision === 'accept'
+    ? match.founderDecision === 'accept' ? `${pitch.founder ?? 'The founder'} accepted too: the partnership is on.` : `It starts once ${pitch.founder ?? 'the founder'} accepts too.`
+    : null;
   const showMeeting = !!pitch.meetingUrl || invite.sample;
   const hasSocials = !!(pitch.socials.instagram || pitch.socials.tiktok || pitch.socials.discord);
 
@@ -136,11 +156,13 @@ function Application({ invite, index }: { invite: Invite; index: number }) {
         {decision
           ? <div className={`ci-app__decided is-${decision}`} role="status">
               <p>{decision === 'accept' ? `You accepted ${pitch.product}’s pitch.` : `You passed on ${pitch.product}’s pitch.`}</p>
+              {founderLine && <p className="ci-app__founder-line">{founderLine}</p>}
               <button type="button" onClick={() => setDecision(null)}>Change my answer</button>
             </div>
           : <>
-              <button type="button" className="ci-app__accept" onClick={() => decide('accept')}>Accept<span className="sr-only"> {pitch.product}’s pitch</span></button>
-              <button type="button" className="ci-app__pass" onClick={() => decide('pass')}>Pass<span className="sr-only"> on {pitch.product}’s pitch</span></button>
+              <button type="button" className="ci-app__accept" disabled={saving} onClick={() => void decide('accept')}>Accept<span className="sr-only"> {pitch.product}’s pitch</span></button>
+              <button type="button" className="ci-app__pass" disabled={saving} onClick={() => void decide('pass')}>Pass<span className="sr-only"> on {pitch.product}’s pitch</span></button>
+              {problem && <p className="ci-app__problem" role="alert">{problem}</p>}
             </>}
       </aside>
     </div>

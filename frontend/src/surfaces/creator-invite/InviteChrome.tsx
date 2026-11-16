@@ -1,10 +1,11 @@
 import { useCallback, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 import { motionLive, pageExit } from '../../components/anim.js';
+import { StateScreen } from '../../components/index.js';
 import { SurfaceLoading, supportMailto } from '../../features/public/states.js';
 import { LinkUnavailable } from '../LinkUnavailable.js';
 import { keyboardLift } from '../founder-flow/keyboardLift.js';
-import type { Invite } from './invite.js';
+import { ACCOUNT_TOKEN, invitePath, type Invite, type InviteGateState } from './invite.js';
 import './creator-invite.css';
 
 type Gsap = {
@@ -59,15 +60,24 @@ export function InviteHeader({ back }: { back?: { label: string; onBack: () => v
   </header>;
 }
 
-/** The two states every screen has before its own: still reading, and a link that doesn't open. */
-export function InviteGate({ invite, unavailable, subject, children }: {
-  invite: Invite | null;
-  unavailable: boolean;
+/**
+ * The states every screen has before its own: still reading, a link that
+ * doesn't open, and somewhere else to be. The screens before the account
+ * (`stage="before-account"`) send a signed-in account on to its homepage; the
+ * ones after it send an invitation that has no account yet to the password
+ * step, which makes it (2026-11-16).
+ */
+export function InviteGate({ invite, unavailable, redirect, problem, stage, subject, children }: InviteGateState & {
+  stage: 'before-account' | 'after-account';
   subject: string;
   children: (invite: Invite) => ReactNode;
 }) {
+  if (redirect) return <Navigate to={redirect} replace />;
+  if (problem) return <StateScreen title={problem.title} description={problem.description} action={{ href: '/support', label: 'Get help' }} helpHref="/support" />;
   if (unavailable) return <LinkUnavailable />;
   if (!invite) return <SurfaceLoading subject={subject} reference="Your invitation link" />;
+  if (stage === 'before-account' && invite.account) return <Navigate to={`/creator-invitation/${ACCOUNT_TOKEN}/home`} replace />;
+  if (stage === 'after-account' && !invite.sample && !invite.account) return <Navigate to={invitePath('password', invite.token)} replace />;
   return <>{children(invite)}</>;
 }
 

@@ -75,6 +75,14 @@ export function invalidateSession(): void {
   generation += 1;
 }
 
+/**
+ * Which identity the page is on: it changes with every sign-in and sign-out.
+ * Anything a surface keeps in memory about the signed-in account is stamped
+ * with it, and dropped once it no longer matches, so a second account in the
+ * same tab is never shown what was kept for the first.
+ */
+export const sessionGeneration = (): number => generation;
+
 async function load(): Promise<Resolved> {
   try {
     const account = await fetchAccount();

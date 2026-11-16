@@ -103,16 +103,45 @@ afterEach(() => {
 /* ══════════════════════════════════════════════════ there is a way in at all */
 
 describe('the root address offers a way into the product (§1.1, §5)', () => {
-  it('links to the sign-in page from the home page', () => {
-    const { container } = renderAt('/');
-    const hrefs = [...container.querySelectorAll('a')].map((a) =>
-      a.getAttribute('href'),
-    );
-    expect(hrefs).toContain('/signin');
+  it('opens the root address straight onto the sign-in form', async () => {
+    // There is no home page: `app.proovd.co` is the account door itself.
+    stub({});
+    const { router } = renderAt('/');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /sign in to proovd/i }),
+    ).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/signin');
+    expect(screen.queryByText(/prove people want it/i)).toBeNull();
   });
 
-  it('offers sign-in from the header of every public page, not just the home page', () => {
-    for (const path of ['/', '/about', '/safety', '/how-payments-work']) {
+  it('wears only Help — no site navigation, no footer', async () => {
+    stub({});
+    const { container } = renderAt('/signin');
+    await screen.findByRole('heading', { level: 1, name: /sign in to proovd/i });
+    expect(container.querySelector('.site-header')).toBeNull();
+    expect(container.querySelector('footer.site-footer')).toBeNull();
+    const bar = container.querySelector('header') as HTMLElement;
+    expect(within(bar).queryByRole('img')).toBeNull();
+    expect(within(bar).getByRole('link', { name: /^help$/i })).toHaveAttribute('href', '/support');
+    // The title says "Sign in to" and then shows the logo in place of the
+    // word, whose alt text keeps the heading's name "Sign in to Proovd".
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(within(title).getByRole('img', { name: 'Proovd' })).toBeTruthy();
+  });
+
+  it('sends a signed-in Founder from the root address to their own home', async () => {
+    stub({
+      '/api/account/me': {
+        status: 200,
+        body: { account: { role: 'founder', email: 'someone@example.com', name: 'Someone' } },
+      },
+    });
+    const { router } = renderAt('/');
+    await waitFor(() => expect(router.state.location.pathname).toBe(roleHome.founder));
+  });
+
+  it('offers sign-in from the header of every public page', () => {
+    for (const path of ['/about', '/safety', '/how-payments-work']) {
       const { container, unmount } = renderAt(path);
       const header = container.querySelector('.site-header');
       expect(header, path).not.toBeNull();
@@ -253,7 +282,7 @@ describe('§5.5 — the refusal is identical whatever the cause', () => {
 describe('§5.1–§5.3 — the role decides where you land, and is never rendered', () => {
   it.each([
     ['founder' as const, '/campaigns'],
-    ['affiliate' as const, '/creator/campaigns'],
+    ['affiliate' as const, '/creator-invitation/me/home'],
     ['admin' as const, '/admin'],
   ])('sends a %s to %s', async (role, destination) => {
     expect(roleHome[role]).toBe(destination);
@@ -268,7 +297,10 @@ describe('§5.1–§5.3 — the role decides where you land, and is never render
       // assertion (see the Admin session-ended case, which is terminal by
       // design so the two surfaces cannot bounce each other).
       '/api/founder/campaigns': { status: 200, body: { campaigns: [] } },
-      '/api/creator/campaigns': { status: 200, body: { campaigns: [] } },
+      '/api/creator/matches': {
+        status: 200,
+        body: { profile: { firstName: 'Wren', handle: '@wren', platform: 'youtube', audience: '48K subscribers', bio: '', email: 'someone@example.com' }, pitches: [] },
+      },
       '/api/admin/me': {
         status: 200,
         body: {
@@ -298,7 +330,8 @@ describe('§5.1–§5.3 — the role decides where you land, and is never render
     stub({
       '/api/auth/sign-in/email': { status: 200, body: {} },
       '/api/account/me': signsInAs('affiliate'),
-      '/api/creator/campaigns': { status: 401, body: {} },
+      // Signed in, and refused: the homepage says so in the server's words.
+      '/api/creator/matches': { status: 403, body: { error: 'forbidden', title: 'This page is not available', whatHappened: 'Your account cannot open it right now.' } },
     });
 
     const user = userEvent.setup();

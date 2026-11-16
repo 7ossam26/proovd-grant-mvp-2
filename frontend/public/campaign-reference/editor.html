@@ -167,6 +167,8 @@ input[type=color]::-webkit-color-swatch{border:0;border-radius:4px}
 
 @media (max-width:1180px){.title span,.status{display:none}}
 @media (max-width:860px){.ghost .t{display:none}}
+/* Admin's page editor (host=admin, 2026-11-16): none of the Founder's own controls */
+html.in-admin #pv-application,html.in-admin #application-status,html.in-admin .pv-approval,html.in-admin #pv-manage{display:none!important}
 </style>
 <link rel="stylesheet" href="./proovd-editor.css">
 </head>
@@ -434,6 +436,29 @@ addEventListener('blur', () => { if (applicationPop.matches(':popover-open')) ap
 /* Hosted on the founder's homepage (host=home): room on the left for its menu button, a Pricing, FAQs & more button the homepage
    answers with its own page, and a chip saying the edits aren't approved yet, which the homepage switches on. */
 const inHome = new URLSearchParams(location.search).get('host') === 'home';
+/* Admin's page editor (host=admin, 2026-11-16): changes save to the campaign through the Admin page holding this
+   editor — copy to its own fields, the rest as the page's design — never to this browser. */
+const inAdmin = new URLSearchParams(location.search).get('host') === 'admin';
+if (inAdmin) {
+ document.documentElement.classList.add('in-admin');
+ const label = document.querySelector('#pv-panel span'); if (label) label.textContent = 'Edit the page';
+ const shots = [...document.querySelectorAll('.tips li')].find(li => li.querySelector('use[href="#i-image"]'));
+ if (shots) shots.querySelector('b').textContent = 'Product shots and logo change by upload';
+}
+let adminPending = 0, brandTimer = 0;
+function savingNote() {
+ adminPending++;
+ const s = $('#status'); clearTimeout(noteTimer); noteTimer = 0; s.classList.remove('bad'); s.textContent = 'Saving…';
+}
+function adminSaved(m) {
+ adminPending = Math.max(0, adminPending - 1);
+ if (m.ok) {
+  savedText = 'Saved to the campaign';
+  if (!adminPending && !noteTimer) { const s = $('#status'); s.textContent = savedText; s.classList.remove('bad'); }
+  $('#pv-status').classList.add('saved'); $('#pv-status-text').textContent = 'Saved';
+ } else note(m.message || 'That could not be saved. Nothing has changed.', true);
+ if (m.what === 'brand') brandStatus.textContent = m.ok ? 'Saved to the campaign.' : (m.message || 'The brand could not be saved.');
+}
 const manageButton = $('#pv-manage');
 if (inHome) { document.documentElement.classList.add('in-home'); manageButton.hidden = false; }
 manageButton.addEventListener('click', () => parentPost({ type: 'proovd:campaign:manage' }));
@@ -505,6 +530,9 @@ addEventListener('message', e => {
  const m = e.data;
  if (m.type === 'clipzy:edit:flushed') { const complete = saveWaiters.get(m.requestId); if (complete) { saveWaiters.delete(m.requestId); complete(m.ok === true); } }
  if (m.type === 'clipzy:edit:hello') { connected = true; if (mode === 'edit' && !editingOn) enable(); }
+ if (m.type === 'proovd:page:hello') sendPageContent();
+ if (inAdmin && m.type === 'clipzy:edit:field' && typeof m.key === 'string') { savingNote(); parentPost({ type: 'proovd:campaign:field', key: m.key, value: m.value }); }
+ if (inAdmin && m.type === 'clipzy:edit:design') { savingNote(); parentPost({ type: 'proovd:campaign:design', items: m.items }); }
  if (m.type === 'clipzy:edit:pageReady') { hideLoading(); pageLoaded = true; savedState({ ok: true, readiness: true, count: m.count || 0 }); parentPost({ type: 'proovd:campaign:ready', count: m.count || 0 }); }
  if (m.type === 'clipzy:edit:ready') {
   if (mode !== 'edit') { editingOn = false; post({ type: 'clipzy:edit:disable' }); return; }
@@ -539,7 +567,7 @@ function savedState(m) {
  if (failed) showSaveError('Your changes could not be saved on this device. Browser storage may be full or unavailable.');
  else if (!m.readiness) $('#proovd-save-error').hidden = true;
  s.classList.toggle('bad', !!failed);
- savedText = failed ? 'Could not save on this device.' : m.count ? 'Saved on this device' : 'No changes yet';
+ savedText = failed ? 'Could not save on this device.' : inAdmin ? (adminPending ? 'Saving…' : 'Changes save to the campaign') : m.count ? 'Saved on this device' : 'No changes yet';
  if (!noteTimer) s.textContent = savedText;
  const saved = !failed && !!m.count;
  $('#pv-status').classList.toggle('bad', !!failed);
@@ -794,6 +822,17 @@ function updateBrand({ rebuild = false } = {}) {
  updateModes(); updateVibe(); swatches(); setUi(settings.mode); sendBrand();
  const ok = brand.saveSettings(settings.color, settings.mode, settings.vibe, settings.colors);
  brandStatus.textContent = ok ? 'Saved in this browser. Preview updated.' : 'Preview updated. Browser storage is unavailable.';
+ if (inAdmin) {
+  brandStatus.textContent = 'Saving to the campaign…';
+  clearTimeout(brandTimer);
+  brandTimer = setTimeout(() => {
+   savingNote();
+   parentPost({ type: 'proovd:campaign:brand', brand: {
+    color: settings.color, mode: settings.mode, vibe: Math.round(Number(settings.vibe) || 0),
+    colors: (settings.colors || []).filter(c => c && normHex(c.color)).map(c => ({ color: normHex(c.color), role: c.role || 'auto' })),
+   } });
+  }, 500);
+ }
 }
 function editHex(field, commit) {
  const row = field.closest('.palette-color'), index = +row.dataset.index, v = normHex(field.value);
@@ -828,6 +867,36 @@ $('#brand-reset').addEventListener('click', () => { settings = brand.normalizeSe
 renderColors(); updateModes(); updateVibe(); swatches(); setUi(settings.mode);
 brandStatus.textContent = 'Using your saved brand settings.';
 
+/* ------------------------------------------------------------ the Founder's own content (founder-content.js)
+   The host page fetches what the Founder supplied in setup and posts it here; it is passed on to the page every time
+   the page asks (a reload, the first load). The colours given in setup stand in for this panel's until a colour is
+   chosen here — the first change in this panel saves to this browser, and from then on that choice wins. */
+let pageContent;
+const sendPageContent = () => { if (pageContent !== undefined) post({ type: 'proovd:page:content', content: pageContent }); };
+// A campaign with no colour chosen is black at the middle of the Vibe slider,
+// the same default the page applies (founder-content.js).
+const SETUP_DEFAULT_COLOR = '#000000', SETUP_MID_VIBE = 50;
+let adminBrandAdopted = false;
+function adoptSetupColors(content) {
+ if (!content) return;
+ const chosen = Array.isArray(content.colors) ? content.colors.map(normHex).filter(Boolean).slice(0, 4) : [];
+ const colors = chosen.length ? chosen : [SETUP_DEFAULT_COLOR];
+ // Admin's editor starts from the campaign's own brand, once; a Founder's own choice in this browser wins for them.
+ if (inAdmin) { if (adminBrandAdopted) return; adminBrandAdopted = true; }
+ else try { if (localStorage.getItem(brand.settingsKey) || localStorage.getItem(brand.key)) return; } catch {}
+ const designed = content.design && content.design.brand;
+ if (designed && normHex(designed.color)) {
+  settings = brand.normalizeSettings({ ...settings, color: designed.color, mode: designed.mode, vibe: designed.vibe,
+   ...(Array.isArray(designed.colors) && designed.colors.length ? { colors: designed.colors } : {}) });
+  renderColors(); updateModes(); updateVibe(); swatches(); setUi(settings.mode); sendBrand();
+  brandStatus.textContent = inAdmin ? 'The campaign’s brand, as last saved.' : 'Using the brand Proovd set for your page.';
+  return;
+ }
+ settings = brand.normalizeSettings({ ...settings, color: colors[0], vibe: SETUP_MID_VIBE, colors: colors.map((color, i) => ({ color, role: i === 0 ? 'primary' : 'auto' })) });
+ renderColors(); updateModes(); updateVibe(); swatches(); setUi(settings.mode); sendBrand();
+ brandStatus.textContent = chosen.length ? 'Using the colors from your campaign setup.' : 'No colour was chosen, so your page starts in black.';
+}
+
 document.getElementById('proovd-save-retry').addEventListener('click', async event => {
  const button = event.currentTarget; button.disabled = true;
  try { await flushPage(); } finally { button.disabled = false; }
@@ -841,8 +910,17 @@ addEventListener('message', event => {
  if (event.source !== parent || event.origin !== location.origin || !event.data) return;
  if (event.data.type === 'proovd:campaign:ping' && pageLoaded) parentPost({ type: 'proovd:campaign:ready', count: lastCount });
  if (event.data.type === 'proovd:campaign:approval') showApproval(event.data.pending === true);
+ // Admin accepted the campaign (2026-11-16): the status says so rather than "in review".
+ if (event.data.type === 'proovd:campaign:accepted') {
+  const status = $('#application-status');
+  status.querySelector('b').textContent = 'Your campaign is approved';
+  status.querySelector('p').textContent = 'Proovd has approved your campaign. Your next step is ready.';
+ }
+ if (inAdmin && event.data.type === 'proovd:campaign:saved') adminSaved(event.data);
  if (event.data.type === 'proovd:campaign:mode') { if (event.data.mode === 'edit') openPanel(); else if (event.data.mode === 'preview') closeEditor(); }
+ if (event.data.type === 'proovd:page:content') { pageContent = event.data.content ?? null; sendPageContent(); adoptSetupColors(pageContent); }
 });
+parentPost({ type: 'proovd:page:hello' });
 window.__editor = { post, get current() { return current; }, get ready() { return ready; }, get mode() { return mode; }, get connected() { return connected; } };
 })();
 </script>

@@ -20,8 +20,8 @@ import {
  */
 export function ProfileStep() {
   const { token = '' } = useParams();
-  const { invite, unavailable } = useInvite(token);
-  return <InviteGate invite={invite} unavailable={unavailable} subject="how we have you on file">
+  const gate = useInvite(token);
+  return <InviteGate {...gate} stage="before-account" subject="how we have you on file">
     {ready => <ProfileScreen invite={ready} />}
   </InviteGate>;
 }

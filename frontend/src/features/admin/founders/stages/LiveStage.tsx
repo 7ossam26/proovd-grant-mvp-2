@@ -19,6 +19,9 @@
  *                  `campaign_close_at` has passed. `kill` was NOT used: it is
  *                  terminal and skips the success-rule check this dialog
  *                  promises to run.
+ * Extend         → POST /api/admin/campaigns/:id/extend-close (2026-11-16).
+ *                  Every campaign closes 14 days after it goes live; this moves
+ *                  the close later only, with the reason in History.
  * Approve / Deny → POST /api/admin/live/change-requests/:requestId
  * Approve post   → POST /api/admin/post-submissions/:id/verify, outcome
  *                  `passed`, carrying the recorded checklist; the server names
@@ -200,6 +203,17 @@ const recordEnforcement = (
     body: JSON.stringify(body),
   });
 
+/**
+ * Gives a live campaign longer (2026-11-16). Every campaign closes 14 days after
+ * it goes live; this moves the close later — never earlier — with the reason
+ * recorded in History.
+ */
+const extendClose = (campaignId: string, closeAt: string, internalReason: string): Promise<unknown> =>
+  call(`/api/admin/campaigns/${encodeURIComponent(campaignId)}/extend-close`, {
+    method: 'POST',
+    body: JSON.stringify({ closeAt, internalReason }),
+  });
+
 /** Re-runs the close batch. Refuses until the recorded close time has passed. */
 const runClose = (campaignId: string): Promise<unknown> =>
   call(`/api/admin/close/${encodeURIComponent(campaignId)}/resume`, {
@@ -283,6 +297,7 @@ type Sheet =
   | { kind: 'view'; label: string; lines: string[] }
   | { kind: 'stop'; action: 'suspend' | 'resume' }
   | { kind: 'end_early' }
+  | { kind: 'extend' }
   | { kind: 'request'; row: LiveRequestRow; decision: 'applied' | 'declined' }
   | { kind: 'post_changes'; row: CreatorPostRow };
 
@@ -501,6 +516,13 @@ export function LiveStage({ detail, panel, onSaved }: StageProps) {
               ) : closing ? null : (
                 <button type="button" onClick={() => setSheet({ kind: 'stop', action: 'suspend' })}>
                   Pause
+                </button>
+              )}
+              {/* Only a running campaign is extended: the server refuses a paused
+                  (suspended) one, so Admin resumes it first. */}
+              {closing || paused ? null : (
+                <button type="button" onClick={() => setSheet({ kind: 'extend' })}>
+                  Extend
                 </button>
               )}
               {closing || limitReached ? null : (
@@ -900,6 +922,52 @@ export function LiveStage({ detail, panel, onSaved }: StageProps) {
           onDecide={() => void submit(() => runClose(campaignId))}
           onClose={close}
         />
+      ) : null}
+
+      {/* Every campaign closes 14 days after it goes live; extending moves the
+          close later only, and the server refuses anything else. */}
+      {sheet?.kind === 'extend' ? (
+        <Overlay label="Extend campaign" onClose={close}>
+          <form
+            className="decision-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              const local = String(form.get('closeAt') ?? '');
+              const reason = String(form.get('reason') ?? '');
+              if (!local) {
+                setRefusal('Pick the new close date and time.');
+                return;
+              }
+              void submit(() => extendClose(campaignId, new Date(local).toISOString(), reason));
+            }}
+          >
+            <p className="dialog-kicker">Campaign close</p>
+            <h2>Extend campaign</h2>
+            <p className="dialog-lead">
+              Every campaign closes 14 days after it goes live. This one currently closes {closes.day} ·{' '}
+              {closes.time}. Pick a later close in your own time zone; it is stored in UTC and
+              recorded in History with the reason below.
+            </p>
+            <label>
+              <span>New close</span>
+              <input className="manual-edit-input" type="datetime-local" name="closeAt" />
+            </label>
+            <label>
+              <span>Required reason</span>
+              <textarea name="reason" placeholder="This reason is saved to History" />
+            </label>
+            {refusal ? <p className="form-note">{refusal}</p> : null}
+            <div className="dialog-actions">
+              <button type="button" onClick={close}>
+                Cancel
+              </button>
+              <button className="primary" type="submit" disabled={busy}>
+                Extend campaign
+              </button>
+            </div>
+          </form>
+        </Overlay>
       ) : null}
 
       {sheet?.kind === 'request' ? (

@@ -2583,7 +2583,7 @@ describe('retired payout and review screens', () => {
     });
     render(<RouterProvider router={router} />);
 
-    expect(await screen.findByRole('heading', { name: /You.re about to choose from your 6 affiliates!/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /You.re about to choose from your 2 affiliates!/ })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(at('live'));
     expect(router.state.historyAction).toBe('REPLACE');
     expect(document.body.textContent).not.toMatch(/how you get paid|all set to get paid|campaign in review|where your campaign stands/i);
@@ -3116,6 +3116,20 @@ function stubStage5(
       founderEmail: 'rowan@example.com',
     } },
   } : undefined);
+  // The affiliates Proovd set for this campaign (2026-11-16): what the parade counts and the matches show.
+  handlers.push((url) =>
+    /\/matches$/.test(url)
+      ? {
+          status: 200,
+          body: {
+            matches: [
+              { associationId: 'creator-1', handle: '@creator-one', platform: 'youtube', audience: '96K subscribers', niche: 'Bench builds', bio: 'Creator profile.', percent: 30, decision: null, affiliateDecision: null, state: 'waiting' },
+              { associationId: 'creator-2', handle: '@creator-two', platform: 'tiktok', audience: '40K followers', niche: null, bio: null, percent: 25, decision: null, affiliateDecision: 'accept', state: 'waiting' },
+            ],
+          },
+        }
+      : undefined,
+  );
   handlers.push((url) =>
     /\/roster$/.test(url)
       ? {
@@ -3363,45 +3377,41 @@ describe('the build steps (23–26)', () => {
     ).toBe(false);
   });
 
-  it('uses the original USD order-goal screen', async () => {
+  // DELIBERATELY UPDATED (2026-11-15): this step asked an Idea Founder for the
+  // threshold in dollars, with the reference's `(USD)`, `$1,000`, `Min. $500`
+  // and `Maximum $50K`. §14.4's threshold is a COUNT of pre-orders (§4.1) with
+  // no minimum and no cap, and the server stores a count — `flow.ts` already
+  // listed the dollar screen as absent. The step now asks what
+  // `/campaigns/:campaignId/build` asks.
+  it('asks an Idea Founder for a number of pre-orders, with no floor and no cap', async () => {
     stubStage5({ model: 'idea' });
     renderAt(at('threshold'));
-    await screen.findByRole('heading', { name: /set your order goal/i });
+    await screen.findByRole('heading', { name: 'Set your order threshold' });
 
-    expect(screen.getByText('(USD)')).toBeInTheDocument();
-    expect(screen.getByText('$1,000')).toBeInTheDocument();
-    expect(screen.getByText(/Min\.\s*\$500/i)).toBeInTheDocument();
-    const input = screen.getByLabelText(/order goal in us dollars/i);
-    expect(input).toBeInTheDocument();
+    expect(screen.getByText('(number of pre-orders)')).toBeInTheDocument();
+    expect(screen.getByText(/a number of pre-orders, not an amount of money/)).toBeInTheDocument();
+    expect(screen.queryByText('(USD)')).toBeNull();
+    expect(screen.queryByText(/Min\./)).toBeNull();
+    const input = screen.getByLabelText('Order threshold, in pre-orders');
 
     await userEvent.type(input, '12');
     expect(input).toHaveValue('12');
     await userEvent.type(input, '{ArrowLeft}3');
     expect(input).toHaveValue('132');
     await userEvent.tab();
-    expect(input).toHaveValue('$132');
+    expect(input).toHaveValue('132');
+
     await userEvent.clear(input);
-    await userEvent.type(input, '499');
+    await userEvent.type(input, '0');
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Minimum $500');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter at least 1 pre-order');
     expect(input).toHaveAttribute('aria-invalid', 'true');
 
+    // Past the old $50K cap: a count has none.
     await userEvent.clear(input);
-    await userEvent.type(input, '50001');
-    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Maximum $50K');
-  });
-
-  it('shows and saves the same order-goal screen for a Product Founder', async () => {
-    stubStage5({ model: 'product', build: { ...BUILD_FIELDS, internalTargetCents: '75000' } });
-    renderAt(at('threshold'));
-    await screen.findByRole('heading', { name: /set your order goal/i });
-
-    const input = screen.getByLabelText(/order goal in us dollars/i);
-    expect(input).toHaveValue('$750');
-
-    await userEvent.clear(input);
-    await userEvent.type(input, '1250');
+    await userEvent.type(input, '75000');
+    await userEvent.tab();
+    expect(input).toHaveValue('75,000');
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() =>
       expect(
@@ -3409,7 +3419,38 @@ describe('the build steps (23–26)', () => {
           (request) =>
             request.method === 'PATCH' &&
             /\/build$/.test(request.url) &&
-            request.body?.['internalTargetCents'] === '125000',
+            request.body?.['orderThreshold'] === 75000,
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it('asks a Product Founder for the private internal target in dollars, capped at $50K', async () => {
+    stubStage5({ model: 'product', build: { ...BUILD_FIELDS, internalTargetCents: '75000' } });
+    renderAt(at('threshold'));
+    await screen.findByRole('heading', { name: 'Set your internal target' });
+
+    expect(screen.getByText('(USD)')).toBeInTheDocument();
+    const input = screen.getByLabelText('Internal target in US dollars');
+    expect(input).toHaveValue('$750');
+
+    await userEvent.clear(input);
+    expect(screen.getByText(/Max\.\s*\$50K/)).toBeInTheDocument();
+    await userEvent.type(input, '50001');
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Maximum $50K');
+
+    // No $500 floor: the server takes anything from US$0.01.
+    await userEvent.clear(input);
+    await userEvent.type(input, '499');
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() =>
+      expect(
+        requests.some(
+          (request) =>
+            request.method === 'PATCH' &&
+            /\/build$/.test(request.url) &&
+            request.body?.['internalTargetCents'] === '49900',
         ),
       ).toBe(true),
     );
@@ -3514,7 +3555,7 @@ describe('the build steps (23–26)', () => {
     renderAt(at('community'));
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: communityUrl ? 'Continue' : 'Skip' }));
-    expect(await screen.findByRole('heading', { name: /You.re about to choose from your 6 affiliates!/ })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: /You.re about to choose from your 2 affiliates!/ })).toBeVisible();
     await user.click(screen.getByRole('button', { name: /back to your backer community/i }));
     expect(await screen.findByRole('heading', { name: 'Backers need a community' })).toBeVisible();
     expect(requests.every(request => request.method === 'GET')).toBe(true);
@@ -3548,16 +3589,16 @@ describe('the build steps (23–26)', () => {
     expect(screen.getByLabelText('FAQ 1 Title')).toHaveValue('When will I get access?');
     expect(screen.getByLabelText('FAQ 1 Body')).toHaveFocus();
     fireEvent.change(screen.getByLabelText('FAQ 1 Body'), { target: { value: 'When the campaign ships.' } });
-    await userEvent.click(screen.getByRole('button', { name: 'What if the funding goal isn’t reached?' }));
+    await userEvent.click(screen.getByRole('button', { name: 'What if the order threshold isn’t reached?' }));
     fireEvent.change(screen.getByLabelText('FAQ 2 Body'), { target: { value: 'Your reservation is refunded.' } });
     await waitFor(() => expect(state()['faqs']).toHaveLength(2), { timeout: 2500 });
     expect(state()['faqs']).toEqual(expect.arrayContaining([
       expect.objectContaining({ question: 'When will I get access?', answer: 'When the campaign ships.' }),
-      expect.objectContaining({ question: 'What if the funding goal isn’t reached?', answer: 'Your reservation is refunded.' }),
+      expect.objectContaining({ question: 'What if the order threshold isn’t reached?', answer: 'Your reservation is refunded.' }),
     ]));
     await userEvent.click(screen.getByRole('button', { name: 'Delete FAQ 1' }));
     await waitFor(() => expect(screen.queryByLabelText('FAQ 2 Title')).not.toBeInTheDocument());
-    expect(screen.getByLabelText('FAQ 1 Title')).toHaveValue('What if the funding goal isn’t reached?');
+    expect(screen.getByLabelText('FAQ 1 Title')).toHaveValue('What if the order threshold isn’t reached?');
     expect(requests.some(request => request.method === 'DELETE' && request.url.endsWith('/build/faqs/faq-1'))).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: 'Add a question' }));
     expect(screen.getByLabelText('FAQ 2 Title')).toHaveValue('');
@@ -3632,21 +3673,22 @@ describe('the build steps (23–26)', () => {
 });
 
 describe('the founder dashboard handoff', () => {
-  it('shows the supplied affiliate parade, then creator matches, then the connected dashboard', async () => {
+  it('shows the affiliate parade for the affiliates Proovd set, then those matches, then the connected dashboard', async () => {
     stubStage5();
-    handlers.unshift((url) => url.endsWith('/roster') ? { status: 200, body: { roster: { creators: [{
-      associationId: 'creator-1', handle: '@creator-one', audienceMetric: '96K', bio: 'Creator profile.',
-      lockedTerms: { totalPercent: 10, fixedPaymentCents: null }, openProposal: null,
-    }] } } } : undefined);
     renderAt(`/campaigns/${CAMPAIGN}/setup/live`);
 
-    expect(await screen.findByRole('heading', { name: /You.re about to choose from your 6 affiliates!/ })).toBeInTheDocument();
+    // The parade counts this campaign's own matches, and one picture passes for each.
+    expect(await screen.findByRole('heading', { name: /You.re about to choose from your 2 affiliates!/ })).toBeInTheDocument();
     const images = document.querySelectorAll<HTMLImageElement>('.affiliates-parade__img img');
     expect(Array.from(images, image => image.getAttribute('src'))).toEqual(
-      Array.from({ length: 6 }, (_, index) => `/assets/affiliates-parade/affiliate-${index + 1}.webp`),
+      Array.from({ length: 2 }, (_, index) => `/assets/affiliates-parade/affiliate-${index + 1}.webp`),
     );
     await userEvent.click(screen.getByRole('button', { name: 'Take me to matches' }));
     expect(await screen.findByRole('heading', { name: '@creator-one' })).toBeVisible();
+    // What the affiliate earns, and what they have said so far; nothing is read from the old roster.
+    expect(screen.getByText('Their share').parentElement).toHaveTextContent('30%');
+    expect(screen.getByText('@creator-one has not answered your pitch yet.')).toBeVisible();
+    expect(requests.some(request => /\/roster$/.test(request.url))).toBe(false);
     await userEvent.click(screen.getByRole('button', { name: 'Finalize' }));
     const frame = await screen.findByTitle<HTMLIFrameElement>('Founder dashboard');
     expect(new URL(frame.src).pathname).toBe('/founder-dashboard-final.html');

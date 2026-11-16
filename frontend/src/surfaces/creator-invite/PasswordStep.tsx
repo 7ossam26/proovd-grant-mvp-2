@@ -1,15 +1,33 @@
 /**
  * The Creator's password: a copy of the founder invite's password screen
- * (`founder-flow/DraftPasswordStep.tsx`), drawn by the same stylesheet. There is
- * no Creator account until the claim, so the password is held in memory for the
- * walk (`holdPassword`) and written nowhere.
+ * (`founder-flow/DraftPasswordStep.tsx`), drawn by the same stylesheet.
+ *
+ * Setting it makes the account (2026-11-16): the password goes to
+ * `POST /api/affiliate-invitation/:token/account` with the handle and email the
+ * earlier screens saved, the invitation is used up, and the browser signs in
+ * with it. The flow then carries on as the account, at
+ * `/creator-invitation/me/match`, where the Founders' pitches are read from it.
+ * The sample makes no account and sends the password nowhere.
  */
 import { useLayoutEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { stageRelayIn } from '../../components/anim.js';
+import { AdminRequestError } from '../../features/admin/api.js';
+import { invalidateSession } from '../../lib/session.js';
+import { signInWithPassword } from '../auth/api.js';
+import { createInviteAccount } from '../creator/api.js';
 import { InviteGate, KeyboardHost, useLeave } from './InviteChrome.js';
 import { usePhoneLayout } from '../founder-flow/usePhoneLayout.js';
-import { holdPassword, invitePath, useInvite, type Invite } from './invite.js';
+import { ACCOUNT_TOKEN, forgetAccount, invitePath, useInvite, type Invite } from './invite.js';
+
+/** What the server said, in its own words, or what is and is not known. */
+function problemOf(caught: unknown): string {
+  if (caught instanceof AdminRequestError) {
+    const { title, whatHappened, next } = caught.detail;
+    return [whatHappened ?? title, next].filter(Boolean).join(' ');
+  }
+  return 'Your account was not made. Nothing was saved; try again.';
+}
 import '../founder-flow/draft-password.css';
 
 const requirements = [
@@ -21,8 +39,8 @@ const requirements = [
 
 export function PasswordStep() {
   const { token = '' } = useParams();
-  const { invite, unavailable } = useInvite(token);
-  return <InviteGate invite={invite} unavailable={unavailable} subject="your password step">
+  const gate = useInvite(token);
+  return <InviteGate {...gate} stage="before-account" subject="your password step">
     {ready => <PasswordFields invite={ready} />}
   </InviteGate>;
 }
@@ -35,6 +53,9 @@ function PasswordFields({ invite }: { invite: Invite }) {
   const [visible, setVisible] = useState(false);
   const [confirmTouched, setConfirmTouched] = useState(false);
   const [continuing, setContinuing] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  // Made, but the sign-in after it didn't go through: the account exists, so the way on is to sign in.
+  const [madeAs, setMadeAs] = useState<string | null>(null);
   const strong = requirements.every(requirement => requirement.met(password));
   const ready = strong && confirmation === password && !continuing;
   const mismatch = confirmTouched && confirmation.length > 0 && confirmation !== password;
@@ -46,6 +67,31 @@ function PasswordFields({ invite }: { invite: Invite }) {
   const [typing, setTyping] = useState(false);
   const requirementsUp = phone && typing;
   useLayoutEffect(() => stageRelayIn(root.current, 1, ['art', 'content']), []);
+
+  async function makeAccount(chosen: string) {
+    let email: string;
+    try {
+      const made = await createInviteAccount(invite.token, chosen);
+      email = made.email ?? invite.profile.email;
+    } catch (caught: unknown) {
+      setProblem(problemOf(caught));
+      setContinuing(false);
+      return;
+    }
+    try {
+      await signInWithPassword(email, chosen);
+    } catch {
+      setMadeAs(email);
+      setContinuing(false);
+      return;
+    }
+    // The guards read who is signed in from a cache; this account is new to it.
+    invalidateSession();
+    forgetAccount();
+    setPassword('');
+    setConfirmation('');
+    leave(root.current, invitePath('match', ACCOUNT_TOKEN));
+  }
   const requirementList = (className = '') => <ul className={`ff-draft-pw__requirements ${className}`.trim()} id="ci-password-requirements" aria-label="Password requirements">
     {requirements.map(requirement => <li key={requirement.label} data-met={requirement.met(password)}>
       <span className="ff-draft-pw__tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m6 12 4 5 8-10" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
@@ -68,9 +114,10 @@ function PasswordFields({ invite }: { invite: Invite }) {
             onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setTyping(false); }}
             onSubmit={event => {
             event.preventDefault();
-            if (!ready) return;
+            if (!ready || madeAs) return;
             setContinuing(true);
-            if (!invite.sample) holdPassword(password);
+            setProblem(null);
+            if (!invite.sample) { void makeAccount(password); return; }
             setPassword('');
             setConfirmation('');
             leave(root.current, invitePath('match', invite.token));
@@ -96,8 +143,12 @@ function PasswordFields({ invite }: { invite: Invite }) {
                 {mismatch && <p className="ff-draft-pw__error" id="ci-password-mismatch" role="alert">Those passwords do not match.</p>}
               </div>
             </div>
+            {problem && <p className="ff-draft-pw__error" role="alert">{problem}</p>}
+            {madeAs && <p className="ff-draft-pw__error" role="alert">
+              Your account is made, but signing you in didn’t go through. <Link to={`/signin?next=${encodeURIComponent(invitePath('match', ACCOUNT_TOKEN))}`}>Sign in</Link> with {madeAs} and the password you just set.
+            </p>}
             <div className="ff-draft-pw__completion">
-              {strong ? <button className="ff-draft-pw__continue" type="submit" disabled={!ready}>{continuing ? 'Continuing…' : 'Continue'}</button> : requirementsUp ? null : requirementList()}
+              {strong ? <button className="ff-draft-pw__continue" type="submit" disabled={!ready || !!madeAs}>{continuing ? (invite.sample ? 'Continuing…' : 'Making your account…') : 'Continue'}</button> : requirementsUp ? null : requirementList()}
             </div>
           </form>
         </section>

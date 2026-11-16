@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { FounderHomeMenu, type HomePage } from './FounderHomeMenu.js';
 import { liveGsap } from './FounderHomeScreens.js';
 import { ShopEditPage, type ShopSection } from './FounderHomeShopEdits.js';
+import { useCampaignPageBridge, useFounderPageContent } from '../campaign-page/pageContent.js';
 import './founder-shop.css';
 
 /*
@@ -33,6 +34,10 @@ export function FounderShopScreen({ campaignId, onPage }: {
   onPage: (page: HomePage) => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  // The page Proovd wrote from the Founder's setup, from approval for payment on.
+  const page = useFounderPageContent(campaignId);
+  const sendContent = useCampaignPageBridge(frame, page.content);
+  const notYet = page.approved === false;
   const menuButton = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -90,16 +95,24 @@ export function FounderShopScreen({ campaignId, onPage }: {
 
   return <div className="home home--shop" data-view={view}>
     <div className="home-shop__campaign" inert={view !== 'campaign'}>
-      <iframe
+      {/* 2026-11-16: no "being written" wait. Proovd writes the page while it
+          approves the Founder for payment, so it is written by the time the
+          dashboard is reached; a Founder not approved yet has no page to show. */}
+      {notYet ? <div className="home-shop__loading" role="status">
+        <img src="/assets/proovd-logo.svg" alt="Proovd" />
+        <h1>Your campaign page opens once you’re approved.</h1>
+        <p>It opens here as soon as Proovd approves your application for payment.</p>
+      </div> : null}
+      {!notYet && <iframe
         key={attempt}
         ref={frame}
         className="home-shop__frame"
         title="Your campaign page and editor"
         allow="fullscreen"
         src={`/campaign-reference/editor.html?campaign=${encodeURIComponent(campaignId)}&host=home`}
-        onLoad={() => frame.current?.contentWindow?.postMessage({ type: 'proovd:campaign:ping' }, window.location.origin)}
-      />
-      {!ready && <div className="home-shop__loading" role="status">
+        onLoad={() => { frame.current?.contentWindow?.postMessage({ type: 'proovd:campaign:ping' }, window.location.origin); sendContent(); }}
+      />}
+      {!notYet && !ready && <div className="home-shop__loading" role="status">
         <img src="/assets/proovd-logo.svg" alt="Proovd" />
         <h1>{failed ? 'Your shop couldn’t open.' : 'Opening your shop…'}</h1>
         <p>{failed ? 'Try loading it again. Your saved edits stay on this device.' : 'Your campaign page is on its way.'}</p>

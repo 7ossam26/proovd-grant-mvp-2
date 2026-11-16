@@ -22,15 +22,18 @@
  * absence, not merely the intent.
  *
  * ── The close anchor is stamped here (§21) ──────────────────────────────────
- * `campaign_close_at` is a dedicated column, set at launch from the approved
- * build's close time — never inferred from created_at/updated_at. Phase 14b's
- * attribution cookie expires at exactly this instant.
+ * `campaign_close_at` is a dedicated column, set at launch to exactly
+ * `CAMPAIGN_RUN_DAYS` (14) days after `campaign_live_at` (2026-11-16; it used to
+ * be the build's own close date) — never inferred from created_at/updated_at.
+ * Only Admin extending a live campaign moves it, and only later
+ * (`founders/panel/campaign-window.ts`). Phase 14b's attribution cookie expires
+ * at this instant.
  */
 
 import { and, eq, lte } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
 import { campaigns, campaignStatusHistory, campaignAffiliateAssociations } from '../db/schema/domain.js';
-import { campaignBuild } from '../db/schema/build.js';
+import { CAMPAIGN_RUN_DAYS } from '../campaign/logic.js';
 import { trackingLinks } from '../db/schema/decisions.js';
 import { campaignLaunches, type CampaignLaunch } from '../db/schema/launch.js';
 import { idempotencyKeys } from '../db/schema/integrity.js';
@@ -94,15 +97,10 @@ export async function launchCampaign(
         return { status: 'not_due', campaignLiveAt: campaign.campaignLiveAt };
       }
 
-      const [build] = await tx
-        .select({ closesAt: campaignBuild.closesAt })
-        .from(campaignBuild)
-        .where(eq(campaignBuild.campaignId, input.campaignId))
-        .limit(1);
-      if (!build?.closesAt) {
-        return { status: 'not_launchable', reason: 'the approved build has no close date to anchor the close clock (§21)' };
-      }
-      const campaignCloseAt = build.closesAt;
+      // Every campaign closes CAMPAIGN_RUN_DAYS after it goes live (2026-11-16),
+      // measured from the anchor rather than from the moment this sweep ran. Only
+      // Admin extending a live campaign moves it afterwards, and only later.
+      const campaignCloseAt = new Date(campaign.campaignLiveAt.getTime() + CAMPAIGN_RUN_DAYS * 86_400_000);
 
       // The exactly-once pivot, claimed first so every effect shares its fate.
       // A concurrent or replayed launch collides here and the transaction aborts.

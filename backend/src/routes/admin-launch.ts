@@ -29,6 +29,8 @@ import {
 import { recordCreatorFailure, resolveCreatorReplacement, findCreatorFailure } from '../launch/creator-failure.js';
 import { notifyCampaignLive, notifyPostVerification, type LaunchNotificationContext } from '../launch/notifications.js';
 import { POST_OUTCOMES, type PostOutcome } from '../launch/logic.js';
+import { scheduleCampaignLive, type ScheduleRules } from '../creator-payment/readiness.js';
+import type { StripeModeValue } from '../payments/stripe-client.js';
 
 export interface AdminLaunchDeps {
   db: Database;
@@ -36,10 +38,16 @@ export interface AdminLaunchDeps {
   audit: AuditWriter;
   notifier: Notifier;
   context: LaunchNotificationContext;
+  /**
+   * The rules a schedule is held to (2026-11-16), so "Launch now" can schedule
+   * an unscheduled campaign for this moment. Absent, it launches only what is
+   * already scheduled, as before.
+   */
+  scheduleRules?: { mode: StripeModeValue } & ScheduleRules;
 }
 
 export function createAdminLaunchRouter(deps: AdminLaunchDeps): Router {
-  const { db, auth, audit, notifier, context } = deps;
+  const { db, auth, audit, notifier, context, scheduleRules } = deps;
   const router = Router();
   const admin = requireAdmin(auth);
   const fresh = requireFreshSession(auth, () => readAdminReauthWindowSeconds(db));
@@ -101,6 +109,41 @@ export function createAdminLaunchRouter(deps: AdminLaunchDeps): Router {
 
   router.post('/api/admin/campaigns/:campaignId/launch', admin, fresh, json, async (req, res) => {
     const campaignId = req.params['campaignId'] as string;
+
+    // "Launch now" on an approved campaign with no launch time yet (2026-11-16)
+    // schedules it for this moment — held to every check a schedule is (§16: the
+    // approved version, and every launch-required Creator ready, outside local
+    // development) — then launches. It used to refuse here, and only a separate
+    // schedule could move the campaign on.
+    if (scheduleRules) {
+      const [row] = await db
+        .select({ status: campaigns.status, liveAt: campaigns.campaignLiveAt })
+        .from(campaigns)
+        .where(eq(campaigns.id, campaignId))
+        .limit(1);
+      if (row && row.liveAt === null && (row.status === 'approved' || row.status === 'creator_prep')) {
+        const now = new Date();
+        const scheduled = await scheduleCampaignLive(
+          db,
+          { audit, ...scheduleRules },
+          { campaignId, liveAt: now, actor: actor(req), now, immediately: true },
+        );
+        if (!scheduled.ok) {
+          const blockers = scheduled.blockers ?? [];
+          res.status(scheduled.code === 'not_found' ? 404 : 422).json({
+            error: scheduled.code,
+            title: 'The campaign was not launched',
+            whatHappened: blockers.length
+              ? `It cannot launch yet: ${blockers.join(' ')}`
+              : scheduled.message,
+            next: 'Nothing was changed.',
+            ...(blockers.length ? { blockers } : {}),
+          });
+          return;
+        }
+      }
+    }
+
     const result = await launchCampaign(db, { audit }, { campaignId, actor: actor(req) });
 
     if (result.status === 'launched') {

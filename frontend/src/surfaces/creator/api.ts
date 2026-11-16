@@ -851,3 +851,81 @@ export const discloseConflict = (
     method: 'POST',
     body: JSON.stringify(body),
   });
+
+/* ── Matches: the designed onboarding and homepage (2026-11-16) ───────────── */
+
+/**
+ * Makes the account from the designed onboarding's password step. Token-scoped
+ * like every invitation call: no cookie goes with it, and it returns no
+ * session — the browser signs in with the password it just set.
+ */
+export const createInviteAccount = (
+  token: string,
+  password: string,
+): Promise<{ userId: string; email: string | null }> =>
+  call(`${base(token)}/account`, { method: 'POST', body: JSON.stringify({ password }) });
+
+export type MatchAnswer = 'accept' | 'pass';
+
+/** One Founder pitch this account is set for, as `GET /api/creator/matches` composes it. */
+export interface AccountPitch {
+  /** The campaign relationship: what an answer is recorded against. */
+  id: string;
+  campaignId: string;
+  product: string;
+  founder: string | null;
+  founderPhoto: string | null;
+  tagline: string | null;
+  problem: string | null;
+  solution: string | null;
+  story: string | null;
+  competition: string | null;
+  /** Percent of each sale through this account's link. */
+  commission: number;
+  shots: string[];
+  logo: string | null;
+  colors: string[];
+  tones: string[];
+  socials: { instagram?: string; tiktok?: string; discord?: string };
+  /** This account's own answer, and the Founder's. */
+  decision: MatchAnswer | null;
+  founderDecision: MatchAnswer | null;
+  state: 'waiting' | 'matched' | 'passed' | 'ended';
+  /** Theirs once both accepted. It counts clicks only while the campaign is live. */
+  link: { url: string; active: boolean } | null;
+  /** Set while the campaign is live. */
+  running: { day: number; days: number; raised: number; clicks: number; sales: number; orders: number; rank: null } | null;
+}
+
+export interface AccountMatches {
+  profile: { firstName: string; handle: string; platform: string | null; audience: string; bio: string; email: string };
+  pitches: AccountPitch[];
+}
+
+export const fetchAccountMatches = (): Promise<AccountMatches> => sessionCall('/api/creator/matches');
+
+export const answerMatch = (associationId: string, decision: MatchAnswer): Promise<{ state: AccountPitch['state'] }> =>
+  sessionCall(`/api/creator/matches/${encodeURIComponent(associationId)}/decision`, {
+    method: 'POST',
+    body: JSON.stringify({ decision }),
+  });
+
+/** An account's own Stripe setup (§13), as `GET /api/creator/payouts` reports it. */
+export interface AccountPayouts {
+  state: 'not_started' | 'more_information_required' | 'under_review' | 'restricted' | 'complete';
+  missingRequirements: string[];
+  canResume: boolean;
+  onboardingAvailable: boolean;
+}
+
+export const fetchAccountPayouts = (): Promise<{ payouts: AccountPayouts }> => sessionCall('/api/creator/payouts');
+
+/** A hosted Stripe link to set payouts up, or to finish what Stripe still needs. */
+export const startAccountPayouts = (): Promise<{ url: string; expiresAt: string }> =>
+  sessionCall('/api/creator/payouts/link', { method: 'POST', body: JSON.stringify({}) });
+
+export const endMatch = (associationId: string): Promise<{ ended: true }> =>
+  sessionCall(`/api/creator/matches/${encodeURIComponent(associationId)}/end`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  });

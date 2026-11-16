@@ -1,0 +1,644 @@
+/**
+ * Campaign setup, edited in full by Admin once the Founder is done (2026-11-15).
+ *
+ * Drives the real routes against a real database: the register fields that
+ * joined (threshold, colours, setup story, profile picture, after-launch
+ * price) and the whole-row routes (FAQs, plans, uploads, product links). Every
+ * change must land in History with its reason, move the draft version, and be
+ * refused once the campaign is live.
+ */
+
+import { createHash, randomUUID } from 'node:crypto';
+import zlib from 'node:zlib';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { and, eq, sql } from 'drizzle-orm';
+
+import { campaigns } from '../db/schema/domain.js';
+import { campaignBuild, campaignFaqs, campaignRewardPackages } from '../db/schema/build.js';
+import { campaignAdminFieldEdits } from '../db/schema/admin-founder-panel.js';
+import { campaignAssets, campaignWorkspace } from '../db/schema/workspace.js';
+import { founderClaimProfiles } from '../db/schema/vetting.js';
+import { seedAdminReauthWindow } from '../settings/service.js';
+import { createMemoryStorage } from '../storage/object-storage.js';
+import { startHarness, type Harness } from './app-harness.js';
+import { cookiesOf, createAdmin, type AdminSession } from './admin-session.js';
+import { createAuditWriter } from '../auth/audit.js';
+import { scheduleCampaignLive } from '../creator-payment/readiness.js';
+import { launchCampaign } from '../launch/launch.js';
+
+let h: Harness;
+let admin: AdminSession;
+const storage = createMemoryStorage('admin-content-edits');
+
+beforeAll(async () => {
+  h = await startHarness({ objectStorage: storage }, 'admin-content-edits');
+  admin = await createAdmin(h, 'admin-content-edits');
+  await seedAdminReauthWindow(h.db, 3600);
+}, 180_000);
+
+afterAll(async () => {
+  await h?.stop();
+});
+
+/** An invited, claimed Founder: a campaign with a claim profile, before launch. */
+async function claimedCampaign(): Promise<string> {
+  return (await claimed()).campaignId;
+}
+
+/** The same, with the Founder's own session. */
+async function claimed(): Promise<{ campaignId: string; founderCookie: string }> {
+  const before = h.sentEmails.messages.length;
+  const created = await request(h.app)
+    .post('/api/admin/founders/create-and-invite')
+    .set('cookie', admin.cookie)
+    .send({
+      requestKey: randomUUID(),
+      legalName: 'Maya Okafor',
+      email: `content-edits-${randomUUID()}@example.com`,
+      businessName: 'Clipline',
+      location: 'WA',
+      invitationSource: 'introduced by a mutual contact',
+      internalOwner: 'Ada Admin',
+      whatWeUnderstood: 'Clipline turns long streams into short clips.',
+      whyInvited: 'Streamers already share its clips.',
+      expectedSetupTime: 'About two hours.',
+      campaignType: 'pre_build',
+    })
+    .expect(201);
+  const raw = /http:\/\/localhost:3000\/draft\/([A-Za-z0-9_-]+)/.exec(h.sentEmails.messages[before]!.text)![1]!;
+  await request(h.app).get(`/api/draft/${raw}`).expect(200);
+  await request(h.app)
+    .patch(`/api/draft/${raw}/vetting`)
+    .send({
+      selectedType: 'pre_build',
+      problem: 'Streamers spend hours scrubbing old VODs.',
+      solution: 'Clipline finds the best moments and cuts clips.',
+      competition: 'Editing by hand.',
+    })
+    .expect(200);
+  const submitted = await request(h.app).post(`/api/draft/${raw}/vetting/submit`).send({}).expect(201);
+  return { campaignId: created.body.campaignId as string, founderCookie: cookiesOf(submitted) };
+}
+
+const why = (reason = 'Agreed with the Founder on the call.') => ({ internalReason: reason });
+const setup = (campaignId: string) => `/api/admin/campaigns/${campaignId}/setup`;
+
+async function trail(campaignId: string) {
+  return h.db
+    .select()
+    .from(campaignAdminFieldEdits)
+    .where(eq(campaignAdminFieldEdits.campaignId, campaignId));
+}
+
+/** A campaign with no build row yet is on the column's default, draft 1. */
+async function draftVersion(campaignId: string): Promise<number> {
+  const [row] = await h.db.select({ v: campaignBuild.draftVersion }).from(campaignBuild).where(eq(campaignBuild.campaignId, campaignId));
+  return row?.v ?? 1;
+}
+
+/**
+ * A real square PNG, so the server's own checks pass on it. `shade` makes each
+ * one a different file; a product visual needs `size` of at least 320
+ * (`MIN_VISUAL_EDGE_PX`), a logo does not.
+ */
+function png(shade = 102, size = 2): Buffer {
+  const row = Buffer.alloc(1 + size * 3);
+  for (let x = 0; x < size; x++) row.set([14, 124, shade], 1 + x * 3);
+  const raw = Buffer.concat(Array.from({ length: size }, () => row));
+  const table = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (buf: Buffer) => {
+    let c = 0xffffffff;
+    for (const b of buf) c = table[(c ^ b) & 0xff]! ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type), data]);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc(td));
+    return Buffer.concat([len, td, sum]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(size, 0);
+  ihdr.writeUInt32BE(size, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', zlib.deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+describe('Admin edits the whole campaign before launch', () => {
+  it('adds and removes FAQs and plans, each with its reason in History', async () => {
+    const campaignId = await claimedCampaign();
+    const start = await draftVersion(campaignId);
+
+    // DELIBERATELY UPDATED (2026-11-16): a reason was required. Admin now edits
+    // directly before launch; with none typed, History says it was a direct edit.
+    const direct = await request(h.app)
+      .post(`${setup(campaignId)}/faqs`)
+      .set('cookie', admin.cookie)
+      .send({ question: 'Is there an app?', answer: 'Not yet.' })
+      .expect(201);
+    const [directEdit] = await h.db
+      .select()
+      .from(campaignAdminFieldEdits)
+      .where(eq(campaignAdminFieldEdits.fieldKey, `faq.${direct.body.id}`));
+    expect(directEdit?.internalReason).toBe('Edited directly by Admin before launch.');
+
+    const faq = await request(h.app)
+      .post(`${setup(campaignId)}/faqs`)
+      .set('cookie', admin.cookie)
+      .send({ question: 'Does it work offline?', answer: 'Clips render on your device.', ...why() })
+      .expect(201);
+    const [stored] = await h.db.select().from(campaignFaqs).where(eq(campaignFaqs.id, faq.body.id));
+    expect(stored).toMatchObject({ question: 'Does it work offline?', answer: 'Clips render on your device.' });
+
+    const first = await request(h.app)
+      .post(`${setup(campaignId)}/rewards`)
+      .set('cookie', admin.cookie)
+      .send({ title: 'Early bird', priceCents: '4900', afterLaunchPriceCents: '6900', contents: 'Lifetime access', ...why() })
+      .expect(201);
+    const second = await request(h.app)
+      .post(`${setup(campaignId)}/rewards`)
+      .set('cookie', admin.cookie)
+      .send({ title: 'Early bird', priceCents: '5900', contents: 'Lifetime access, twice', ...why() })
+      .expect(201);
+    const plans = await h.db.select().from(campaignRewardPackages).where(eq(campaignRewardPackages.campaignId, campaignId));
+    expect(plans.map((p) => p.sku).sort()).toEqual(['early-bird', 'early-bird-2']);
+    // With no "who it's for", the plan says what it includes, as the rewards step does.
+    expect(plans.find((p) => p.id === second.body.id)?.fulfillmentCommitment).toBe('Lifetime access, twice');
+
+    const tooLow = await request(h.app)
+      .patch(`${setup(campaignId)}/reward.${first.body.id}.after_launch_price_cents`)
+      .set('cookie', admin.cookie)
+      .send({ value: '100', ...why() })
+      .expect(400);
+    expect(tooLow.body.whatHappened).toMatch(/at least the pre-order price/);
+    const emptied = await request(h.app)
+      .patch(`${setup(campaignId)}/reward.${first.body.id}.title`)
+      .set('cookie', admin.cookie)
+      .send({ value: '', ...why() })
+      .expect(400);
+    expect(emptied.body.whatHappened).toMatch(/can’t be empty/);
+
+    await request(h.app)
+      .delete(`${setup(campaignId)}/rewards/${second.body.id}`)
+      .set('cookie', admin.cookie)
+      .send(why('A duplicate.'))
+      .expect(200);
+    await request(h.app)
+      .delete(`${setup(campaignId)}/faqs/${faq.body.id}`)
+      .set('cookie', admin.cookie)
+      .send(why('Covered by the page copy.'))
+      .expect(200);
+    expect(await h.db.select().from(campaignFaqs).where(eq(campaignFaqs.id, faq.body.id))).toEqual([]);
+
+    const rows = await trail(campaignId);
+    expect(rows.map((r) => [r.fieldKey, r.priorValue === null ? 'added' : 'removed', r.internalReason])).toEqual(
+      expect.arrayContaining([
+        [`faq.${faq.body.id}`, 'added', 'Agreed with the Founder on the call.'],
+        [`faq.${faq.body.id}`, 'removed', 'Covered by the page copy.'],
+        [`reward.${second.body.id}`, 'removed', 'A duplicate.'],
+      ]),
+    );
+    // Six moves: the direct FAQ, the FAQ and two plans added, one of each removed.
+    expect(await draftVersion(campaignId)).toBe(start + 6);
+
+    const panel = await request(h.app).get(`/api/admin/founder-panel/${(await prospectOf(campaignId))}`).set('cookie', admin.cookie).expect(200);
+    const labels = (panel.body.recentFieldEdits as Array<{ fieldKey: string; fieldLabel: string | null }>)
+      .filter((e) => e.fieldKey === `faq.${faq.body.id}`)
+      .map((e) => e.fieldLabel);
+    expect(labels).toEqual(['FAQ', 'FAQ']);
+  });
+
+  it('sets the threshold, colours, setup story and profile picture through the register', async () => {
+    const campaignId = await claimedCampaign();
+    const patch = (key: string, value: string) =>
+      request(h.app).patch(`${setup(campaignId)}/${key}`).set('cookie', admin.cookie).send({ value, ...why() });
+
+    expect((await patch('build.order_threshold', '0').expect(400)).body.whatHappened).toMatch(/at least 1/);
+    await patch('build.order_threshold', '1200').expect(200);
+    await patch('workspace.brand_colors', '#0e7c66\n#f4b942').expect(200);
+    await patch('workspace.story_text', 'I streamed for three years.').expect(200);
+    expect((await patch('profile.avatar', 'preset:99').expect(400)).body.error).toBe('invalid_value');
+    const avatar = await patch('profile.avatar', 'preset:07').expect(200);
+    expect(avatar.body).toMatchObject({ newValue: 'preset:07', materiality: 'non_material' });
+
+    const [build] = await h.db.select().from(campaignBuild).where(eq(campaignBuild.campaignId, campaignId));
+    expect(build?.orderThreshold).toBe(1200);
+    const [workspace] = await h.db.select().from(campaignWorkspace).where(eq(campaignWorkspace.campaignId, campaignId));
+    expect(workspace).toMatchObject({ brandColors: '#0e7c66\n#f4b942', storyText: 'I streamed for three years.' });
+    const [profile] = await h.db.select({ avatar: founderClaimProfiles.avatar }).from(founderClaimProfiles).where(eq(founderClaimProfiles.campaignId, campaignId));
+    expect(profile?.avatar).toBe('preset:07');
+  });
+
+  it('uploads a logo through the same checks as a Founder upload, and takes it off again', async () => {
+    const campaignId = await claimedCampaign();
+    const bytes = png();
+    const grant = await request(h.app)
+      .post(`${setup(campaignId)}/uploads`)
+      .set('cookie', admin.cookie)
+      .send({
+        purpose: 'logo',
+        contentType: 'image/png',
+        byteSize: bytes.byteLength,
+        checksumSha256: createHash('sha256').update(bytes).digest('hex'),
+        filename: 'clipline-logo.png',
+      })
+      .expect(200);
+    const key = String(grant.body.url).replace(`memory://${storage.bucket}/`, '');
+    storage.put(key, 'image/png', bytes);
+
+    await request(h.app)
+      .post(`${setup(campaignId)}/uploads/${grant.body.assetId}/verify`)
+      .set('cookie', admin.cookie)
+      .send(why('The Founder emailed a cleaner logo.'))
+      .expect(201);
+    const [asset] = await h.db.select().from(campaignAssets).where(eq(campaignAssets.id, grant.body.assetId));
+    expect(asset).toMatchObject({ purpose: 'logo', state: 'stored' });
+    expect(asset?.approvedAt).not.toBeNull();
+
+    await request(h.app)
+      .delete(`${setup(campaignId)}/uploads/${grant.body.assetId}`)
+      .set('cookie', admin.cookie)
+      .send(why('Wrong file.'))
+      .expect(200);
+    const [removed] = await h.db.select().from(campaignAssets).where(eq(campaignAssets.id, grant.body.assetId));
+    expect(removed?.removedAt).not.toBeNull();
+    expect(removed?.approvedAt).toBeNull();
+
+    const rows = (await trail(campaignId)).filter((r) => r.fieldKey === `asset.${grant.body.assetId}`);
+    expect(rows.map((r) => r.newValue ?? r.priorValue)).toEqual(['Logo: clipline-logo.png', 'Logo: clipline-logo.png']);
+  });
+
+  it('adds and removes a product link', async () => {
+    const campaignId = await claimedCampaign();
+    const link = await request(h.app)
+      .post(`${setup(campaignId)}/visual-links`)
+      .set('cookie', admin.cookie)
+      .send({ url: 'https://example.com/demo', ...why() })
+      .expect(201);
+    await request(h.app)
+      .post(`${setup(campaignId)}/visual-links`)
+      .set('cookie', admin.cookie)
+      .send({ url: 'not a link', ...why() })
+      .expect(400);
+    await request(h.app)
+      .delete(`${setup(campaignId)}/visual-links/${link.body.id}`)
+      .set('cookie', admin.cookie)
+      .send(why())
+      .expect(200);
+    const rows = (await trail(campaignId)).filter((r) => r.fieldKey === `visual_link.${link.body.id}`);
+    expect(rows).toHaveLength(2);
+  });
+
+  it('refuses whole-row changes, and the threshold, once the campaign is live', async () => {
+    const campaignId = await claimedCampaign();
+    await h.db.execute(sql`UPDATE campaigns SET campaign_live_at = now() WHERE id = ${campaignId}`);
+
+    const faq = await request(h.app)
+      .post(`${setup(campaignId)}/faqs`)
+      .set('cookie', admin.cookie)
+      .send({ question: 'Q?', answer: 'A.', ...why() })
+      .expect(422);
+    expect(faq.body.error).toBe('live_edit_refused');
+
+    const threshold = await request(h.app)
+      .patch(`${setup(campaignId)}/build.order_threshold`)
+      .set('cookie', admin.cookie)
+      .send({ value: '900', ...why() })
+      .expect(422);
+    expect(threshold.body.whatHappened).toMatch(/never-direct/);
+
+    // The page editor's design is a before-launch change too (2026-11-16).
+    const design = await request(h.app)
+      .put(`${setup(campaignId)}/page-design`)
+      .set('cookie', admin.cookie)
+      .send({ brand: { color: '#000000', mode: 'light', vibe: 50 } })
+      .expect(422);
+    expect(design.body.error).toBe('live_edit_refused');
+
+    // And a field edit once live still needs its reason.
+    const unreasoned = await request(h.app)
+      .patch(`${setup(campaignId)}/build.brand_voice`)
+      .set('cookie', admin.cookie)
+      .send({ value: 'Warm' })
+      .expect(400);
+    expect(unreasoned.body.error).toBe('reason_required');
+
+    const [row] = await h.db.select({ live: campaigns.campaignLiveAt }).from(campaigns).where(and(eq(campaigns.id, campaignId)));
+    expect(row?.live).not.toBeNull();
+  });
+});
+
+describe('the page editor saves the page’s design to the campaign (2026-11-16)', () => {
+  it('saves the editor’s changes and the brand, keeps what is not sent, drops pictures, and records it', async () => {
+    const campaignId = await claimedCampaign();
+    const put = (body: Record<string, unknown>) =>
+      request(h.app).put(`${setup(campaignId)}/page-design`).set('cookie', admin.cookie).send(body);
+
+    const first = await put({
+      items: {
+        'build-together-heading|': { text: ['Room for your ideas.'], suppressBreaks: true, color: '#0e7c66' },
+        // A picture is never stored here: product shots and the logo change by upload.
+        'story|0.1': { fill: '#FFFFFF', src: 'data:image/png;base64,AAAA' },
+      },
+    }).expect(200);
+    expect(first.body.design).toEqual({
+      v: 1,
+      brand: null,
+      items: {
+        'build-together-heading|': { text: ['Room for your ideas.'], suppressBreaks: true, color: '#0E7C66' },
+        'story|0.1': { fill: '#FFFFFF' },
+      },
+    });
+
+    const second = await put({
+      brand: { color: '#0e7c66', mode: 'dark', vibe: 72, colors: [{ color: '#0e7c66', role: 'primary' }] },
+    }).expect(200);
+    expect(second.body.design.items).toEqual(first.body.design.items);
+    expect(second.body.design.brand).toEqual({
+      color: '#0E7C66', mode: 'dark', vibe: 72, colors: [{ color: '#0E7C66', role: 'primary' }],
+    });
+
+    // A shape the editor never writes is refused, and changes nothing.
+    expect((await put({ items: { 'not a path': { color: '#000000' } } }).expect(400)).body.error).toBe('invalid_value');
+    expect((await put({ brand: { color: 'red', mode: 'light', vibe: 50 } }).expect(400)).body.error).toBe('invalid_value');
+    expect((await put({}).expect(400)).body.error).toBe('invalid_value');
+
+    const [build] = await h.db
+      .select({ pageDesign: campaignBuild.pageDesign })
+      .from(campaignBuild)
+      .where(eq(campaignBuild.campaignId, campaignId));
+    expect(build?.pageDesign).toEqual(second.body.design);
+
+    const rows = (await trail(campaignId))
+      .filter((r) => r.fieldKey === 'build.page_design')
+      .sort((a, b) => a.editedAt.getTime() - b.editedAt.getTime());
+    expect(rows.map((r) => [r.newValue, r.internalReason])).toEqual([
+      ['2 changes on the page', 'Edited directly by Admin before launch.'],
+      ['2 changes on the page; brand #0E7C66, dark, Vibe 72', 'Edited directly by Admin before launch.'],
+    ]);
+
+    // The page content carries it, for the Founder's page and the Admin editor alike.
+    const panel = await request(h.app)
+      .get(`/api/admin/founder-panel/${await prospectOf(campaignId)}`)
+      .set('cookie', admin.cookie)
+      .expect(200);
+    expect(panel.body.setup.page.content.design).toEqual(second.body.design);
+    const labels = (panel.body.recentFieldEdits as Array<{ fieldKey: string; fieldLabel: string | null }>)
+      .filter((edit) => edit.fieldKey === 'build.page_design')
+      .map((edit) => edit.fieldLabel);
+    expect(labels).toEqual(['Page design', 'Page design']);
+  });
+});
+
+/** Uploads a PNG through Admin's routes, as the logo test does, and returns its id. */
+async function uploadPng(campaignId: string, purpose: 'visual' | 'logo', filename: string, shade: number): Promise<string> {
+  const bytes = png(shade, purpose === 'visual' ? 320 : 2);
+  const grant = await request(h.app)
+    .post(`${setup(campaignId)}/uploads`)
+    .set('cookie', admin.cookie)
+    .send({ purpose, contentType: 'image/png', byteSize: bytes.byteLength, checksumSha256: createHash('sha256').update(bytes).digest('hex'), filename })
+    .expect(200);
+  storage.put(String(grant.body.url).replace(`memory://${storage.bucket}/`, ''), 'image/png', bytes);
+  await request(h.app)
+    .post(`${setup(campaignId)}/uploads/${grant.body.assetId}/verify`)
+    .set('cookie', admin.cookie)
+    .send(why())
+    .expect(201);
+  return grant.body.assetId as string;
+}
+
+// DELIBERATELY UPDATED (2026-11-16): the page waited for Campaign setup's
+// approval, with a "being written" screen in between. Proovd now writes the
+// copy while it approves the Founder for payment, and the page opens then.
+describe('Proovd writes the page while approving for payment, and the Founder sees it after (2026-11-16)', () => {
+  it('holds the page back during Application review, then shows only Proovd’s copy', async () => {
+    const { campaignId, founderCookie } = await claimed();
+    const pageContent = () =>
+      request(h.app).get(`/api/founder/campaigns/${campaignId}/page-content`).set('cookie', founderCookie).expect(200);
+
+    // Submitted and waiting on review: nothing to show yet.
+    expect((await pageContent()).body).toEqual({ approved: false, accepted: false, content: null });
+
+    // Admin writes the copy during review — directly, with no reason typed.
+    await request(h.app).patch(`${setup(campaignId)}/build.title`).set('cookie', admin.cookie).send({ value: 'Clipline' }).expect(200);
+    const [titleEdit] = await h.db
+      .select()
+      .from(campaignAdminFieldEdits)
+      .where(and(eq(campaignAdminFieldEdits.campaignId, campaignId), eq(campaignAdminFieldEdits.fieldKey, 'build.title')));
+    expect(titleEdit?.internalReason).toBe('Edited directly by Admin before launch.');
+
+    // Approved for payment: the record is at the Listing fee stage.
+    await h.db.update(campaigns).set({ status: 'listing_fee_pending' }).where(eq(campaigns.id, campaignId));
+
+    const after = await pageContent();
+    expect(after.body.approved).toBe(true);
+    expect(after.body.content).toMatchObject({ name: 'Clipline', headline: null, description: null, story: null });
+    // The Founder's own answers are what the copy is written from, never the copy.
+    const page = JSON.stringify(after.body.content);
+    expect(page).not.toContain('scrubbing old VODs');
+    expect(page).not.toContain('finds the best moments');
+  });
+
+  // 2026-11-16: the Founder's page step waits for Admin to accept the campaign
+  // itself — "Approve campaign" — and moves on then, not at the launch.
+  it('says when Admin has accepted the campaign, light enough to ask every few seconds', async () => {
+    const { campaignId, founderCookie } = await claimed();
+    const status = () =>
+      request(h.app).get(`/api/founder/campaigns/${campaignId}/page-status`).set('cookie', founderCookie).expect(200);
+
+    expect((await status()).body).toEqual({ approved: false, accepted: false });
+
+    // Paid and building: the page is theirs to see, the campaign not yet accepted.
+    await h.db.update(campaigns).set({ status: 'affiliate_response_and_build' }).where(eq(campaigns.id, campaignId));
+    expect((await status()).body).toEqual({ approved: true, accepted: false });
+
+    await request(h.app)
+      .post(`/api/admin/campaigns/${campaignId}/review/approve`)
+      .set('cookie', admin.cookie)
+      .send({ reviewer: 'Admin panel' })
+      .expect(200);
+    expect((await status()).body).toEqual({ approved: true, accepted: true });
+    const content = await request(h.app)
+      .get(`/api/founder/campaigns/${campaignId}/page-content`)
+      .set('cookie', founderCookie)
+      .expect(200);
+    expect(content.body).toMatchObject({ approved: true, accepted: true });
+
+    // Another Founder's campaign is not theirs to ask about.
+    const stranger = await claimed();
+    await request(h.app).get(`/api/founder/campaigns/${campaignId}/page-status`).set('cookie', stranger.founderCookie).expect(404);
+  });
+
+  it('writes the heading and line on a product card, and never on a logo', async () => {
+    const campaignId = await claimedCampaign();
+    const visualId = await uploadPng(campaignId, 'visual', 'card.png', 90);
+    const logoId = await uploadPng(campaignId, 'logo', 'logo.png', 91);
+    const patch = (key: string, value: string) =>
+      request(h.app).patch(`${setup(campaignId)}/${key}`).set('cookie', admin.cookie).send({ value, ...why() });
+
+    await patch(`visual.${visualId}.title`, 'Pick a clip.').expect(200);
+    const body = await patch(`visual.${visualId}.body`, 'Find a moment worth sharing.').expect(200);
+    expect(body.body).toMatchObject({ label: 'Card text', priorValue: null, newValue: 'Find a moment worth sharing.' });
+    expect((await patch(`visual.${logoId}.title`, 'Nope').expect(400)).body.whatHappened).toMatch(/not on this campaign/);
+
+    const panel = await request(h.app)
+      .get(`/api/admin/founder-panel/${await prospectOf(campaignId)}`)
+      .set('cookie', admin.cookie)
+      .expect(200);
+    expect(panel.body.setup.page.content.visuals).toEqual([
+      expect.objectContaining({ id: visualId, title: 'Pick a clip.', body: 'Find a moment worth sharing.' }),
+    ]);
+  });
+});
+
+/** An approved campaign with no Creators, as a local one is. */
+async function approvedCampaign(): Promise<string> {
+  const campaignId = await claimedCampaign();
+  await h.db.update(campaigns).set({ status: 'affiliate_response_and_build' }).where(eq(campaigns.id, campaignId));
+  await request(h.app).patch(`${setup(campaignId)}/build.title`).set('cookie', admin.cookie).send({ value: 'Clipline', ...why() }).expect(200);
+  await request(h.app)
+    .post(`/api/admin/campaigns/${campaignId}/review/approve`)
+    .set('cookie', admin.cookie)
+    .send({ reviewer: 'Admin panel' })
+    .expect(200);
+  return campaignId;
+}
+
+async function closeOf(campaignId: string) {
+  const [row] = await h.db
+    .select({ status: campaigns.status, liveAt: campaigns.campaignLiveAt, closeAt: campaigns.campaignCloseAt })
+    .from(campaigns)
+    .where(eq(campaigns.id, campaignId));
+  return row!;
+}
+
+describe('a local launch needs no Creator (2026-11-15), and every campaign runs 14 days (2026-11-16)', () => {
+  it('schedules and launches an approved campaign with no Creators, closing it 14 days after launch', async () => {
+    const campaignId = await approvedCampaign();
+    const audit = createAuditWriter(h.db);
+    const liveAt = new Date(Date.now() + 60_000);
+
+    // Everywhere but local development, §16 still wants a ready Creator. No
+    // close date is asked for: the launch sets it.
+    const strict = await scheduleCampaignLive(h.db, { audit, mode: 'test' }, { campaignId, liveAt, actor: 'admin:test' });
+    expect(strict.ok ? [] : strict.blockers).toEqual(['No launch-required Creator has been marked ready for this campaign.']);
+
+    const local = { audit, mode: 'test' as const, creatorlessLaunch: true };
+    expect((await scheduleCampaignLive(h.db, local, { campaignId, liveAt, actor: 'admin:test' })).ok).toBe(true);
+
+    const launched = await launchCampaign(h.db, { audit }, { campaignId, actor: 'admin:test', now: new Date(liveAt.getTime() + 1000) });
+    expect(launched.status).toBe('launched');
+    const row = await closeOf(campaignId);
+    expect(row.status).toBe('live');
+    expect(row.closeAt!.getTime() - row.liveAt!.getTime()).toBe(14 * 86_400_000);
+
+    // A hand-written close date is no longer a thing to write.
+    const handWritten = await request(h.app)
+      .patch(`${setup(campaignId)}/build.closes_at`)
+      .set('cookie', admin.cookie)
+      .send({ value: new Date().toISOString(), ...why() })
+      .expect(422);
+    expect(handWritten.body.whatHappened).toMatch(/14 days after it goes live/);
+  });
+
+  // 2026-11-16: "Launch now" on an approved campaign with no launch time used to
+  // refuse ("approved, not in Creator preparation"). It schedules this moment,
+  // under the same rules as a schedule, and launches.
+  it('Launch now schedules an unscheduled campaign for this moment, held to the schedule’s rules', async () => {
+    const campaignId = await approvedCampaign();
+
+    // The suite's server is not local development, so §16's Creator rule
+    // applies: refused with the reason, and nothing moves.
+    const refused = await request(h.app)
+      .post(`/api/admin/campaigns/${campaignId}/launch`)
+      .set('cookie', admin.cookie)
+      .send({})
+      .expect(422);
+    expect(refused.body).toMatchObject({
+      error: 'not_ready',
+      title: 'The campaign was not launched',
+      whatHappened: 'It cannot launch yet: No launch-required Creator has been marked ready for this campaign.',
+      next: 'Nothing was changed.',
+    });
+    const untouched = await closeOf(campaignId);
+    expect(untouched).toMatchObject({ status: 'approved', liveAt: null });
+
+    // What the route does when the rules allow it (locally, no Creator): a
+    // schedule for this very moment, then the launch.
+    const audit = createAuditWriter(h.db);
+    const now = new Date();
+    const scheduled = await scheduleCampaignLive(
+      h.db,
+      { audit, mode: 'test', creatorlessLaunch: true },
+      { campaignId, liveAt: now, actor: 'admin:test', now, immediately: true },
+    );
+    expect(scheduled.ok).toBe(true);
+    expect((await launchCampaign(h.db, { audit }, { campaignId, actor: 'admin:test' })).status).toBe('launched');
+    const row = await closeOf(campaignId);
+    expect(row.status).toBe('live');
+    expect(row.liveAt!.getTime()).toBe(now.getTime());
+
+    // A schedule in the past is still refused unless it is Launch now's own.
+    const another = await approvedCampaign();
+    const past = await scheduleCampaignLive(
+      h.db,
+      { audit, mode: 'test', creatorlessLaunch: true },
+      { campaignId: another, liveAt: new Date(Date.now() - 60_000), actor: 'admin:test' },
+    );
+    expect(past.ok ? null : past.code).toBe('in_past');
+  });
+
+  it('lets Admin extend a live campaign, only later, with its reason in History', async () => {
+    const campaignId = await approvedCampaign();
+    const audit = createAuditWriter(h.db);
+    const extend = (closeAt: string, reason = 'Founder asked for one more week.') =>
+      request(h.app)
+        .post(`/api/admin/campaigns/${campaignId}/extend-close`)
+        .set('cookie', admin.cookie)
+        .send({ closeAt, internalReason: reason });
+
+    // Nothing to extend before launch.
+    expect((await extend(new Date(Date.now() + 30 * 86_400_000).toISOString()).expect(422)).body.error).toBe('not_live');
+
+    const liveAt = new Date(Date.now() + 60_000);
+    await scheduleCampaignLive(h.db, { audit, mode: 'test', creatorlessLaunch: true }, { campaignId, liveAt, actor: 'admin:test' });
+    await launchCampaign(h.db, { audit }, { campaignId, actor: 'admin:test', now: new Date(liveAt.getTime() + 1000) });
+    const original = (await closeOf(campaignId)).closeAt!;
+
+    const earlier = new Date(original.getTime() - 86_400_000).toISOString();
+    expect((await extend(earlier).expect(400)).body.whatHappened).toMatch(/later than the current close/);
+    expect((await extend(new Date(original.getTime() + 86_400_000).toISOString(), ' ').expect(400)).body.error).toBe('reason_required');
+
+    const later = new Date(original.getTime() + 7 * 86_400_000).toISOString();
+    const extended = await extend(later).expect(200);
+    expect(extended.body).toMatchObject({ previousCloseAt: original.toISOString(), campaignCloseAt: later });
+    expect((await closeOf(campaignId)).closeAt!.toISOString()).toBe(later);
+
+    const rows = (await trail(campaignId)).filter((r) => r.fieldKey === 'campaign.campaign_close_at');
+    expect(rows.map((r) => [r.priorValue, r.newValue, r.internalReason])).toEqual([
+      [original.toISOString(), later, 'Founder asked for one more week.'],
+    ]);
+
+    // The page counts down to the extended close.
+    const panel = await request(h.app).get(`/api/admin/founder-panel/${await prospectOf(campaignId)}`).set('cookie', admin.cookie).expect(200);
+    expect(panel.body.setup.page.content.closesAt).toBe(later);
+  });
+});
+
+async function prospectOf(campaignId: string): Promise<string> {
+  const result = await h.db.execute(sql`SELECT prospect_id FROM campaign_drafts WHERE campaign_id = ${campaignId}`);
+  return String((result.rows[0] as { prospect_id: string }).prospect_id);
+}

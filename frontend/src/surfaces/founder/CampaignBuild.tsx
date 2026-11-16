@@ -34,7 +34,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
-import { FEEDBACK_GROUP_LABELS } from '@proovd/shared';
+import { CAMPAIGN_RUN_DAYS, FEEDBACK_GROUP_LABELS } from '@proovd/shared';
 import {
   Button,
   Card,
@@ -274,7 +274,11 @@ export function CampaignBuild() {
         <TextField label="Country" value={b?.founderCountry ?? ''} disabled={!editable} onSave={(v) => persist({ founderCountry: v })} />
         <TextField label="Profile link" value={b?.founderProfileUrl ?? ''} disabled={!editable} onSave={(v) => persist({ founderProfileUrl: v })} />
         <TextField label="Opens at (UTC ISO)" value={b?.opensAt ?? ''} disabled={!editable} onSave={(v) => persist({ opensAt: v || null })} />
-        <TextField label="Closes at (UTC ISO)" value={b?.closesAt ?? ''} disabled={!editable} onSave={(v) => persist({ closesAt: v || null })} />
+        {/* 2026-11-16: there is no close to choose. Every campaign closes
+            CAMPAIGN_RUN_DAYS after it goes live; only Admin can extend a live one. */}
+        <p className="field-hint">
+          Your campaign closes {CAMPAIGN_RUN_DAYS} days after it goes live. Proovd sets the close when it launches.
+        </p>
         <TextField label="Hero preference" value={b?.heroPreference ?? ''} disabled={!editable} onSave={(v) => persist({ heroPreference: v })} />
         <TextField label="Community link (optional)" value={b?.communityUrl ?? ''} disabled={!editable} onSave={(v) => persist({ communityUrl: v })} />
       </Card>

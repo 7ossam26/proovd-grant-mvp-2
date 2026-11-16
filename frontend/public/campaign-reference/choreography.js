@@ -252,6 +252,25 @@
     this.page.querySelectorAll('[data-cz-scene]').forEach(function (s) { self.instant(s); });
   };
 
+  /* Scenes the page adds after it started: the Founder's own content can arrive after the first paint, and
+     brings one card per product visual, plan or FAQ. Each new scene joins the same observer, so it enters like
+     the ones that were there from the start; one already scrolled past is simply there. Scenes that left the
+     page are forgotten. */
+  P.adopt = function () {
+    var self = this;
+    this.scenes = (this.scenes || []).filter(function (s) { return s.isConnected; });
+    Array.prototype.forEach.call(this.page.querySelectorAll('[data-cz-scene]'), function (scene) {
+      if (self.scenes.indexOf(scene) >= 0) return;
+      self.scenes.push(scene);
+      if (scene.dataset.czScene === 'load' || !self.io || scene.getBoundingClientRect().bottom < 0) {
+        self.instant(scene);
+        return;
+      }
+      self.zeroCounts(scene);
+      self.io.observe(scene);
+    });
+  };
+
   // Anything already scrolled past is simply there, without ceremony.
   P.sweepAbove = function () {
     var self = this;

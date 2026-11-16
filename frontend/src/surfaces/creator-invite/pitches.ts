@@ -3,11 +3,13 @@
  * click-through of the pitch, then the whole application to scroll, with the
  * decision pinned beside it.
  *
- * The sample Creator reviews three. A real invitation is one founder's
- * campaign, and before the account exists it carries only the product and the
- * founder's name, so its pitch shows what there is and leaves out the rest.
+ * The sample Creator reviews three. A real Creator reviews every Founder
+ * Proovd set them for (2026-11-16), read from their account
+ * (`GET /api/creator/matches`), and each answer is saved there: the
+ * partnership is on once the Founder accepts too.
  */
 
+import { answerMatch, type AccountPitch } from '../creator/api.js';
 import type { Invite } from './invite.js';
 
 /** Every affiliate makes the same share of each sale through their link. */
@@ -45,6 +47,47 @@ export interface Pitch {
    * campaign's creators by sales; null while it's too early in the campaign to rank them.
    */
   running?: { day: number; days: number; raised: number; clicks: number; sales: number; orders: number; rank: number | null };
+  /** Where a real match stands. Only an account's pitches carry it; the sample's never do. */
+  match?: PitchMatch;
+}
+
+/** A real match (2026-11-16): both answers, and the Creator's link once both accepted. */
+export interface PitchMatch {
+  decision: Decision | null;
+  founderDecision: Decision | null;
+  state: 'waiting' | 'matched' | 'passed' | 'ended';
+  /** It counts clicks only once Proovd switches it on for the launch. */
+  link: { url: string; active: boolean } | null;
+}
+
+/** The pale fills the brand tone chips wear, in turn. */
+const TONE_FILLS = ['#f6fca0', '#e1f8fb', '#f3e8ff', '#ffe8d6', '#e3fbe9', '#eef1f5'];
+
+/** One of the account's matches as the pitch screens draw it: only what the Founder gave, nothing made up. */
+export function pitchFromAccount(row: AccountPitch): Pitch {
+  return {
+    id: row.id,
+    product: row.product,
+    founder: row.founder,
+    founderPhoto: row.founderPhoto,
+    tagline: row.tagline,
+    problem: row.problem,
+    solution: row.solution,
+    story: row.story,
+    competition: row.competition,
+    commission: row.commission,
+    reservationBonus: null,
+    effort: null,
+    interview: null,
+    shots: row.shots,
+    logo: row.logo,
+    colors: row.colors,
+    tones: row.tones.map((label, index) => ({ label, color: TONE_FILLS[index % TONE_FILLS.length]! })),
+    socials: row.socials,
+    meetingUrl: null,
+    ...(row.running ? { running: row.running } : {}),
+    match: { decision: row.decision, founderDecision: row.founderDecision, state: row.state, link: row.link },
+  };
 }
 
 const CLIPZY = '/assets/creator-invite/clipzy';
@@ -247,36 +290,42 @@ export const SAMPLE_RUNNING: readonly Pitch[] = [
   },
 ];
 
-/** The campaigns a Creator is running already: the sample's two, none for a real invitation yet. */
+/** The sample's two campaigns already running. A real account's running campaigns are among its own pitches. */
 export const runningFor = (invite: Invite): readonly Pitch[] => (invite.sample ? SAMPLE_RUNNING : []);
 
 /** What a running campaign has earned the Creator so far. */
 export const earnedFrom = (pitch: Pitch): number => (pitch.running ? Math.round(pitch.running.sales * (pitch.commission ?? 0)) / 100 : 0);
 
-/** The pitches behind an invite: the sample's three, or the one campaign a real invitation is for. */
+/**
+ * The pitches behind an invite: the sample's, or the account's. A partnership
+ * the Creator ended, and a pitch whose Founder passed, are no longer theirs to
+ * answer. Before the account exists there are none: the pitches come after it.
+ */
 export function pitchesFor(invite: Invite): readonly Pitch[] {
   if (invite.sample) return SAMPLE_PITCHES;
-  return [{
-    id: 'invitation',
-    product: invite.campaign.productName ?? 'This campaign',
-    founder: invite.campaign.founderName,
-    founderPhoto: null,
-    tagline: null,
-    problem: null,
-    solution: null,
-    story: null,
-    competition: null,
-    commission: CREATOR_SHARE,
-    reservationBonus: null,
-    effort: null,
-    interview: null,
-    shots: [],
-    logo: null,
-    colors: [],
-    tones: [],
-    socials: {},
-    meetingUrl: null,
-  }];
+  if (!invite.account) return [];
+  return invite.account.pitches.filter(pitch => pitch.match?.state !== 'ended' && pitch.match?.founderDecision !== 'pass');
+}
+
+/** Where an account's match stands now: the latest answer, even on a pitch object read before it. */
+export function matchOf(invite: Invite, pitch: Pitch): PitchMatch | null {
+  return invite.account?.pitches.find(item => item.id === pitch.id)?.match ?? pitch.match ?? null;
+}
+
+/** Records what changed on one of the account's matches, so the next screen reads it. */
+export function updateMatch(invite: Invite, id: string, patch: Partial<PitchMatch>): void {
+  const list = invite.account?.pitches;
+  const at = list?.findIndex(item => item.id === id) ?? -1;
+  if (!list || at < 0 || !list[at]!.match) return;
+  list[at] = { ...list[at]!, match: { ...list[at]!.match!, ...patch } };
+}
+
+/** Beside a campaign's name: live, still waiting on its Founder, or starting soon. */
+export function statusWord(invite: Invite, pitch: Pitch): string {
+  if (pitch.running) return 'Live';
+  const match = invite.account ? matchOf(invite, pitch) : null;
+  if (match && match.founderDecision !== 'accept') return `Waiting for ${pitch.founder ?? 'the founder'}`;
+  return 'Starting soon';
 }
 
 /* ── The steps of a pitch's click-through ─────────────────────────────────── */
@@ -307,14 +356,19 @@ export function progressAt(stages: readonly PitchStage[], at: number): number {
 export type Decision = 'accept' | 'pass';
 
 /*
- * The sample keeps its answers for the visit. A real Creator has no account
- * yet, and decisions are recorded against one, so like the password they are
- * held in memory for the walk.
+ * An account's answers are saved to it, and the partnership is on once the
+ * Founder accepts too. The sample keeps its answers for the visit. Anything
+ * else has no account to answer from, so its answers are held for the page.
  */
 const decisionsKey = 'proovd:creator-invite:reference:decisions';
 const held = new Map<string, Decision>();
 
-export function recordDecision(invite: Invite, pitch: Pitch, decision: Decision) {
+export async function recordDecision(invite: Invite, pitch: Pitch, decision: Decision): Promise<void> {
+  if (invite.account) {
+    const { state } = await answerMatch(pitch.id, decision);
+    updateMatch(invite, pitch.id, { decision, state });
+    return;
+  }
   if (!invite.sample) { held.set(pitch.id, decision); return; }
   try {
     const saved = JSON.parse(window.sessionStorage.getItem(decisionsKey) ?? '{}') as Record<string, Decision>;
@@ -323,6 +377,7 @@ export function recordDecision(invite: Invite, pitch: Pitch, decision: Decision)
 }
 
 export function decisionFor(invite: Invite, pitch: Pitch): Decision | null {
+  if (invite.account) return matchOf(invite, pitch)?.decision ?? null;
   if (!invite.sample) return held.get(pitch.id) ?? null;
   try {
     return (JSON.parse(window.sessionStorage.getItem(decisionsKey) ?? '{}') as Record<string, Decision>)[pitch.id] ?? null;

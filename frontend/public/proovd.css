@@ -3885,7 +3885,7 @@ a.tsk-ref:hover { background: var(--brand); border-color: var(--brand); color: v
 }
 
 .ff-help-ref__docs a,
-.ff-goal-help__docs a,
+.ff-threshold-help__docs a,
 .ff-fee-help__docs a,
 .ff-payout-ref__docs a {
   width: fit-content;
@@ -13557,7 +13557,7 @@ html.no-motion .ff-story__say { transition: none; }
   padding: 0;
 }
 
-.ff-goal {
+.ff-threshold {
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -13567,12 +13567,12 @@ html.no-motion .ff-story__say { transition: none; }
   font-family: 'Satoshi', sans-serif;
   font-size: 16px;
   line-height: normal;
-  --goal-px: clamp(1.35rem, 4.4vw, 4rem);
-  --goal-tap: clamp(2.75rem, 3.6vw, 3.3rem);
+  --threshold-px: clamp(1.35rem, 4.4vw, 4rem);
+  --threshold-tap: clamp(2.75rem, 3.6vw, 3.3rem);
 }
-.ff-goal *, .ff-goal *::before, .ff-goal *::after { box-sizing: border-box; }
+.ff-threshold *, .ff-threshold *::before, .ff-threshold *::after { box-sizing: border-box; }
 
-.ff-goal__back {
+.ff-threshold__back {
   position: absolute;
   left: clamp(20px, 3vw, 46px);
   bottom: clamp(20px, 3vw, 40px);
@@ -13595,9 +13595,9 @@ html.no-motion .ff-story__say { transition: none; }
   text-transform: uppercase;
   cursor: pointer;
 }
-.ff-goal__back:hover { color: #013F17; }
+.ff-threshold__back:hover { color: #013F17; }
 
-.ff-goal__top {
+.ff-threshold__top {
   position: absolute;
   top: 0;
   right: 0;
@@ -13607,13 +13607,13 @@ html.no-motion .ff-story__say { transition: none; }
   justify-content: space-between;
   padding: clamp(18px, 2.4vw, 34px) clamp(20px, 3vw, 46px);
 }
-.ff-goal__logo {
+.ff-threshold__logo {
   display: block;
   width: auto;
   height: clamp(26px, 2.4vw, 36px);
   max-width: none;
 }
-.ff-goal__help {
+.ff-threshold__help {
   min-height: 40px;
   margin: 0;
   padding: 10px 22px;
@@ -13629,9 +13629,9 @@ html.no-motion .ff-story__say { transition: none; }
   text-transform: uppercase;
   cursor: pointer;
 }
-.ff-goal__help:hover { background: #E9FFE1; }
+.ff-threshold__help:hover { background: #E9FFE1; }
 
-.ff-goal__stage {
+.ff-threshold__stage {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -13640,7 +13640,7 @@ html.no-motion .ff-story__say { transition: none; }
   transform: translate(-50%, -50%) scale(.37);
   transform-origin: center;
 }
-.ff-goal__column {
+.ff-threshold__column {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -13650,7 +13650,7 @@ html.no-motion .ff-story__say { transition: none; }
   align-items: center;
   transform: translate(-50%, -50%);
 }
-.ff-goal__note {
+.ff-threshold__note {
   margin: 0;
   color: #013F17;
   font-family: 'Satoshi', sans-serif;
@@ -13659,14 +13659,14 @@ html.no-motion .ff-story__say { transition: none; }
   line-height: normal;
   letter-spacing: -.02em;
 }
-.ff-goal__sub {
+.ff-threshold__sub {
   margin-top: 36px;
   color: #013F17;
   font-size: 40px;
   font-weight: 700;
   letter-spacing: -.02em;
 }
-.ff-goal__panel {
+.ff-threshold__panel {
   position: relative;
   width: 1980px;
   height: 470px;
@@ -13674,11 +13674,11 @@ html.no-motion .ff-story__say { transition: none; }
   border: 4px solid #013F17;
   background: #FAFAFA;
 }
-.ff-goal__panel[data-empty='true'] {
+.ff-threshold__panel[data-empty='true'] {
   border-color: transparent;
   background: #F1F1F1;
 }
-.ff-goal__input {
+.ff-threshold__input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -13695,7 +13695,7 @@ html.no-motion .ff-story__say { transition: none; }
   line-height: normal;
   letter-spacing: -.03em;
 }
-.ff-goal__placeholder {
+.ff-threshold__placeholder {
   position: absolute;
   inset: 0;
   display: flex;
@@ -13704,21 +13704,21 @@ html.no-motion .ff-story__say { transition: none; }
   color: #A2AFA8;
   pointer-events: none;
 }
-.ff-goal__example { font-size: 44px; font-weight: 500; }
-.ff-goal__example-value {
+.ff-threshold__example { font-size: 44px; font-weight: 500; }
+.ff-threshold__example-value {
   margin-top: 14px;
   font-size: 150px;
   font-weight: 900;
   line-height: 1;
   letter-spacing: -.03em;
 }
-.ff-goal__minimum {
+.ff-threshold__limit {
   align-self: flex-end;
   margin-top: auto;
   font-size: 44px;
   font-weight: 500;
 }
-.ff-goal__body {
+.ff-threshold__body {
   width: 1980px;
   max-width: none;
   margin: 140px 0 0;
@@ -13730,7 +13730,7 @@ html.no-motion .ff-story__say { transition: none; }
   letter-spacing: -.012em;
   text-wrap: pretty;
 }
-.ff-goal__hint {
+.ff-threshold__hint {
   align-self: flex-start;
   margin-top: 36px;
   color: #41ED98;
@@ -13738,7 +13738,7 @@ html.no-motion .ff-story__say { transition: none; }
   font-weight: 700;
   letter-spacing: -.02em;
 }
-.ff-goal__continue {
+.ff-threshold__continue {
   width: 1980px;
   height: 170px;
   margin: 140px 0 0;
@@ -13758,8 +13758,8 @@ html.no-motion .ff-story__say { transition: none; }
   letter-spacing: -.02em;
   cursor: pointer;
 }
-.ff-goal__continue:hover { background: #3BDC8C; }
-.ff-goal__save {
+.ff-threshold__continue:hover { background: #3BDC8C; }
+.ff-threshold__save {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -13768,27 +13768,27 @@ html.no-motion .ff-story__say { transition: none; }
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.ff-goal__state { width: min(42rem, 100%); margin: auto; }
+.ff-threshold__state { width: min(42rem, 100%); margin: auto; }
 
-.ff-goal-help__scrim {
+.ff-threshold-help__scrim {
   position: fixed;
   inset: 0;
   z-index: 50;
   background: rgba(1,45,16,.4);
 }
-.ff-goal-help {
+.ff-threshold-help {
   position: fixed;
   inset: 0 0 0 auto;
   z-index: 60;
   width: min(27rem, 88vw);
   height: 100%;
   overflow-y: auto;
-  padding: clamp(20px, 2.4vw, 32px) var(--goal-px);
+  padding: clamp(20px, 2.4vw, 32px) var(--threshold-px);
   background: #012D10;
   color: #E9FFE1;
   font-family: 'Satoshi', sans-serif;
 }
-.ff-goal-help__head {
+.ff-threshold-help__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -13798,9 +13798,9 @@ html.no-motion .ff-story__say { transition: none; }
   font-weight: 900;
   letter-spacing: -.03em;
 }
-.ff-goal-help__head button {
-  width: var(--goal-tap);
-  height: var(--goal-tap);
+.ff-threshold-help__head button {
+  width: var(--threshold-tap);
+  height: var(--threshold-tap);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -13810,7 +13810,7 @@ html.no-motion .ff-story__say { transition: none; }
   color: #E9FFE1;
   cursor: pointer;
 }
-.ff-goal-help__intro {
+.ff-threshold-help__intro {
   margin-bottom: clamp(12px, 1.6vw, 18px);
   color: #A2AFA8;
   font-size: clamp(.7rem, .82vw, .8rem);
@@ -13818,9 +13818,9 @@ html.no-motion .ff-story__say { transition: none; }
   letter-spacing: .1em;
   text-transform: uppercase;
 }
-.ff-goal-help__docs { display: flex; flex-direction: column; gap: clamp(10px, 1.2vw, 16px); }
-.ff-goal-help__docs button,
-.ff-goal-help__docs section {
+.ff-threshold-help__docs { display: flex; flex-direction: column; gap: clamp(10px, 1.2vw, 16px); }
+.ff-threshold-help__docs button,
+.ff-threshold-help__docs section {
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -13834,18 +13834,18 @@ html.no-motion .ff-story__say { transition: none; }
   text-align: left;
   cursor: default;
 }
-.ff-goal-help__docs button.is-current,
-.ff-goal-help__docs section.is-current { border-color: #41ED98; background: rgba(65,237,152,.08); }
-.ff-goal-help__docs button:hover { border-color: #41ED98; }
-.ff-goal-help__tag {
+.ff-threshold-help__docs button.is-current,
+.ff-threshold-help__docs section.is-current { border-color: #41ED98; background: rgba(65,237,152,.08); }
+.ff-threshold-help__docs button:hover { border-color: #41ED98; }
+.ff-threshold-help__tag {
   color: #A2AFA8;
   font-size: clamp(.62rem, .72vw, .72rem);
   font-weight: 900;
   letter-spacing: .08em;
   text-transform: uppercase;
 }
-.ff-goal-help__docs .is-current .ff-goal-help__tag { color: #41ED98; }
-.ff-goal-help__docs strong {
+.ff-threshold-help__docs .is-current .ff-threshold-help__tag { color: #41ED98; }
+.ff-threshold-help__docs strong {
   margin-top: 2px;
   color: #E9FFE1;
   font-size: clamp(14px, 1.3vw, 18px);
@@ -13854,14 +13854,14 @@ html.no-motion .ff-story__say { transition: none; }
   letter-spacing: -.02em;
   text-wrap: pretty;
 }
-.ff-goal-help__docs button > span:last-child,
-.ff-goal-help__docs section > span {
+.ff-threshold-help__docs button > span:last-child,
+.ff-threshold-help__docs section > span {
   font-size: clamp(12px, 1.1vw, 15px);
   font-weight: 500;
   line-height: 1.45;
   text-wrap: pretty;
 }
-.ff-goal-help__reference {
+.ff-threshold-help__reference {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -13870,12 +13870,12 @@ html.no-motion .ff-story__say { transition: none; }
 }
 
 @media (min-width: 1500px) {
-  .ff-goal { --goal-px: clamp(4rem, 5vw, 7rem); --goal-tap: clamp(3.1rem, 2.6vw, 3.7rem); }
-  .ff-goal-help__intro { font-size: clamp(.8rem, .6vw, .92rem); }
-  .ff-goal-help__tag { font-size: clamp(.7rem, .55vw, .84rem); }
+  .ff-threshold { --threshold-px: clamp(4rem, 5vw, 7rem); --threshold-tap: clamp(3.1rem, 2.6vw, 3.7rem); }
+  .ff-threshold-help__intro { font-size: clamp(.8rem, .6vw, .92rem); }
+  .ff-threshold-help__tag { font-size: clamp(.7rem, .55vw, .84rem); }
 }
 @media (max-width: 600px) {
-  .ff-goal-help { inset: auto 0 0 0; width: 100%; height: 86vh; }
+  .ff-threshold-help { inset: auto 0 0 0; width: 100%; height: 86vh; }
 }
 
 

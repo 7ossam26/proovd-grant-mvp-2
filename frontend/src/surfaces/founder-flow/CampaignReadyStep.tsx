@@ -4,7 +4,7 @@ import { founderDashboardPath } from '@proovd/shared';
 import { motionLive } from '../../components/anim.js';
 import { SurfaceLoading } from '../../features/public/states.js';
 import { useSession } from '../../lib/session.js';
-import { fetchWorkspace } from '../founder/api.js';
+import { fetchMatches, fetchWorkspace } from '../founder/api.js';
 import { FlowPage, useFlowNav } from './FlowPage.js';
 import { PITCH_DEMO } from './referenceWalkthrough.js';
 import './campaign-ready.css';
@@ -13,13 +13,19 @@ const EMAILS = ['seif@proovd.co', 'ahmed@proovd.co', 'hoss@proovd.co'];
 const SIGNATURE_FAMILY = 'Betania Patmos';
 const SIGNATURE_FONT_URL = `https://fonts.googleapis.com/css2?family=Betania+Patmos&text=${encodeURIComponent('Seif ShahinCEO')}&display=swap`;
 
-/** Where the approval email lands: the founders' note, then on to the homepage. */
+/**
+ * Where the approval email lands: the founders' note. Begin Tour then goes to
+ * the affiliates Proovd set for this campaign — the parade and "Choose your
+ * affiliates" — or, with none set yet, straight to the homepage (2026-11-16).
+ */
 export function CampaignReadyStep() {
   const { campaignId = '' } = useParams();
   const { session } = useSession();
   const sample = PITCH_DEMO && campaignId === 'reference';
   const [company, setCompany] = useState<string | null>(sample ? 'Datalink' : null);
   const [loaded, setLoaded] = useState(sample);
+  // The sample campaign has its six sample affiliates to choose from.
+  const [hasMatches, setHasMatches] = useState(sample);
 
   useEffect(() => {
     if (sample) return;
@@ -29,18 +35,22 @@ export function CampaignReadyStep() {
       .then(({ workspace }) => { if (!cancelled) setCompany(workspace.businessName?.trim() || null); })
       .catch(() => undefined)
       .finally(() => { if (!cancelled) setLoaded(true); });
+    // Nor does this one: without an answer the tour simply starts at the homepage.
+    fetchMatches(campaignId)
+      .then(({ matches }) => { if (!cancelled) setHasMatches(matches.some(match => match.state !== 'ended')); })
+      .catch(() => undefined);
     return () => { cancelled = true; };
   }, [campaignId, sample]);
 
   if (!loaded) return <SurfaceLoading subject="your letter" reference="Your campaign" />;
   const accountName = session.status === 'authenticated' ? session.account.name : '';
   const firstName = sample ? 'Mohab' : accountName.trim().split(/\s+/)[0] ?? '';
-  return <FlowPage pageId="campaign-ready" param={campaignId}><CampaignReadyLoader firstName={firstName} company={company} /></FlowPage>;
+  return <FlowPage pageId="campaign-ready" param={campaignId}><CampaignReadyLoader firstName={firstName} company={company} hasMatches={hasMatches} /></FlowPage>;
 }
 
-function CampaignReadyLoader({ firstName, company }: { firstName: string; company: string | null }) {
-  const { leave, param } = useFlowNav();
-  return <CampaignReadyScreen firstName={firstName} company={company} onBegin={() => leave(founderDashboardPath(param))} />;
+function CampaignReadyLoader({ firstName, company, hasMatches }: { firstName: string; company: string | null; hasMatches: boolean }) {
+  const { leave, leaveToPage, param } = useFlowNav();
+  return <CampaignReadyScreen firstName={firstName} company={company} onBegin={() => (hasMatches ? leaveToPage('live') : leave(founderDashboardPath(param)))} />;
 }
 
 export function CampaignReadyScreen({ firstName, company, onBegin }: {

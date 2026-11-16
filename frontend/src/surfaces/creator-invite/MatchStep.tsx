@@ -5,10 +5,12 @@
  * for them, with the cupids coming up from the corners, and on to the first.
  */
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router';
+import { Navigate, useParams } from 'react-router';
 import { preloadMatchArtwork } from '../founder-flow/MatchStep.js';
+import { homePath } from './creator-home-data.js';
 import { InviteGate, InviteHeader, inviteGsap, useLeave } from './InviteChrome.js';
 import { invitePath, useInvite, type Invite } from './invite.js';
+import { decisionFor, pitchesFor } from './pitches.js';
 import '../founder-flow/match-sequence.css';
 
 const STICKER = '/assets/match-sticker.png';
@@ -16,9 +18,9 @@ const CUPID = '/assets/match-cupid.png';
 
 export function MatchStep() {
   const { token = '' } = useParams();
-  const { invite, unavailable } = useInvite(token);
-  return <InviteGate invite={invite} unavailable={unavailable} subject="your matches">
-    {ready => <MatchScreen invite={ready} />}
+  const gate = useInvite(token);
+  return <InviteGate {...gate} stage="after-account" subject="your matches">
+    {ready => (ready.account && ready.pitches === 0 ? <Navigate to={homePath(ready.token)} replace /> : <MatchScreen invite={ready} />)}
   </InviteGate>;
 }
 
@@ -30,8 +32,10 @@ function MatchScreen({ invite }: { invite: Invite }) {
   const advance = useCallback(() => {
     if (gone.current) return;
     gone.current = true;
-    leave(null, invitePath('pitch', invite.token, 1));
-  }, [invite.token, leave]);
+    // The first pitch still waiting for an answer.
+    const first = pitchesFor(invite).findIndex(pitch => !decisionFor(invite, pitch));
+    leave(null, invitePath('pitch', invite.token, first + 1 || 1));
+  }, [invite, leave]);
 
   useLayoutEffect(() => {
     let cancelled = false;

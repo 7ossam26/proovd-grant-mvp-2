@@ -731,18 +731,6 @@ describe('§2.1 — the approval copy, in both directions', () => {
     expect(approvalCopyState(false)).toBe('conditional_copy_is_correct');
     expect(approvalCopyState(true)).toBe('conditional_copy_is_now_stale');
   });
-
-  it('still ships the conditional architecture sentence', () => {
-    // §2.1 forbids claiming approval before it exists, and Track A1 is open.
-    // Replacing this today would be the first violation; leaving it in place
-    // once A1 closes is the second, which is why the state is derived from
-    // condition 1 rather than remembered.
-    const strip = readFileSync(
-      path.join(process.cwd(), 'frontend', 'src', 'features', 'public', 'trust-strip.ts'),
-      'utf8',
-    );
-    expect(strip).toMatch(/approved|configuration/i);
-  });
 });
 
 /* ── helpers ───────────────────────────────────────────────────────────────── */

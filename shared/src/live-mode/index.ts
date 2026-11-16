@@ -969,15 +969,12 @@ export const APPENDIX_C_STEP_KEYS: readonly string[] = APPENDIX_C_STATEMENTS.fla
  * while condition 1 is unsatisfied the conditional sentence is CORRECT and
  * replacing it would be the first violation; once condition 1 is satisfied the
  * conditional sentence is stale and leaving it is the second.
+ *
+ * Appendix A.1 itself no longer has a surface: it lived on the platform home,
+ * and `app.proovd.co/` now opens on the sign-in form instead. If A.1 is
+ * rendered anywhere again, its entry belongs back in this list.
  */
 export const APPROVAL_COPY_SURFACES = [
-  {
-    key: 'trust_strip',
-    appendix: 'A.1',
-    surface: 'frontend/src/features/public/trust-strip.ts',
-    requirement:
-      'While the production Stripe configuration is unapproved, the architecture sentence is the truthful conditional wording. Once approved, it is Appendix A.1 verbatim and the replacement is deleted.',
-  },
   {
     key: 'mor_block',
     appendix: 'A.2',

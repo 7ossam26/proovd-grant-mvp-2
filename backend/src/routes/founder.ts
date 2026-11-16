@@ -56,6 +56,7 @@ import {
   saveFounderDetails,
   type FounderDetailsPatch,
 } from '../vetting/details.js';
+import { campaignAccepted, pageApproved, readCampaignPageContent } from '../campaign/page-content.js';
 import type { ObjectStorage } from '../storage/object-storage.js';
 import type { Scheduler } from '../interviews/calcom.js';
 import { interviewReference } from '../interviews/reference.js';
@@ -449,6 +450,55 @@ export function createFounderRouter(config: FounderRouterConfig): Router {
       return;
     }
     res.json({ details });
+  });
+
+  /**
+   * The campaign page's content — everything this Founder supplied in setup,
+   * in the shape the page renders (`campaign/page-content.ts`). The page is
+   * shown inside the Founder's own session, so each upload is addressed
+   * through `…/uploads/:assetId/view`, which already checks the session owns
+   * the campaign and serves only stored, not-removed files.
+   *
+   * Only once the Founder is approved for payment (`pageApproved`, 2026-11-16):
+   * before that there is nothing to show, so the answer is `{ approved: false,
+   * content: null }`. `accepted` says whether Admin has also accepted the
+   * campaign itself ("Approve campaign"), which moves the page step on.
+   */
+  router.get(`${FOUNDER_PATH}/campaigns/:campaignId/page-content`, founder, async (req, res) => {
+    const campaignId = await resolve(req, res);
+    if (!campaignId) return;
+    const base = `${FOUNDER_PATH}/campaigns/${encodeURIComponent(campaignId)}/uploads`;
+    const campaign = await findFounderCampaign(db, { campaignId, founderUserId: req.authUser?.id ?? '' });
+    res.setHeader('Cache-Control', 'private, no-store');
+    const accepted = campaignAccepted(campaign?.status);
+    if (!pageApproved(campaign?.status)) {
+      res.json({ approved: false, accepted, content: null });
+      return;
+    }
+    const content = await readCampaignPageContent(
+      db,
+      campaignId,
+      (assetId) => `${base}/${encodeURIComponent(assetId)}/view`,
+    );
+    if (!content) {
+      notFound(res);
+      return;
+    }
+    res.json({ approved: true, accepted, content });
+  });
+
+  /**
+   * Where the page stands, without the page (2026-11-16): what the Founder's
+   * page step looks at every few seconds, so Admin's "Approve campaign" moves
+   * them on to the next screen without a reload — and without fetching the
+   * whole page each time.
+   */
+  router.get(`${FOUNDER_PATH}/campaigns/:campaignId/page-status`, founder, async (req, res) => {
+    const campaignId = await resolve(req, res);
+    if (!campaignId) return;
+    const campaign = await findFounderCampaign(db, { campaignId, founderUserId: req.authUser?.id ?? '' });
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ approved: pageApproved(campaign?.status), accepted: campaignAccepted(campaign?.status) });
   });
 
   /**

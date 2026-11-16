@@ -29,11 +29,11 @@ import {
 } from './campaign-manage-data.js';
 import { onScreen } from './card-reveal.js';
 import { CampaignCalendar } from './ContentCalendar.js';
-import { affiliateLink, creatorSeriesFor } from './creator-home-data.js';
+import { affiliateLink, creatorSeriesFor, linkCounting, linkText } from './creator-home-data.js';
 import { CalendarMark, PlatformIcon, inviteGsap } from './InviteChrome.js';
 import type { Invite } from './invite.js';
 import { FounderFace } from './PitchStep.js';
-import { submitPost, type Pitch, type PostPlatform } from './pitches.js';
+import { statusWord, submitPost, type Pitch, type PostPlatform } from './pitches.js';
 import { kitBytes, kitSize, saveFile, zipBlob } from './zip.js';
 import './campaign-card.css';
 import './campaign-manage.css';
@@ -46,6 +46,12 @@ import './campaign-manage.css';
  * the partnership stay pinned on the right as the page scrolls (above it, on
  * a phone). The leaderboard, the money chart and the performance chart are
  * the founder dash's own.
+ *
+ * A real account's page (2026-11-16) shows only what the server knows: its
+ * link, its own figures on the Management card, and how much the campaign has
+ * raised, in words. The leaderboard, the performance and money charts and the
+ * meeting booker are the sample's — nothing ranks a real account's creators or
+ * books a call yet — so they are left off rather than drawn from made-up days.
  */
 
 export function CampaignManage({ invite, pitch, running, onBack, onResources, onEnd }: {
@@ -55,9 +61,12 @@ export function CampaignManage({ invite, pitch, running, onBack, onResources, on
   running: readonly Pitch[];
   onBack: () => void;
   onResources: () => void;
-  onEnd: () => void;
+  /** Ends the partnership; rejects when it was not ended, which the page then says. */
+  onEnd: () => Promise<void>;
 }) {
   const run = pitch.running;
+  const real = Boolean(invite.account);
+  const counting = linkCounting(invite, pitch);
   const root = useRef<HTMLDivElement>(null);
   const board = useMemo(() => campaignBoard(invite, pitch), [invite, pitch]);
   const raised = useMemo(() => campaignRaised(pitch, board), [pitch, board]);
@@ -77,7 +86,7 @@ export function CampaignManage({ invite, pitch, running, onBack, onResources, on
         <div className="ci-manage__title-row">
           <h1 className="ci-manage__name">{pitch.product}</h1>
           <p className="ci-manage__meta">
-            <span className={`ci-manage__live${run ? ' ci-manage__live--on' : ''}`}>{run ? 'Live' : 'Starting soon'}</span>
+            <span className={`ci-manage__live${run ? ' ci-manage__live--on' : ''}`}>{statusWord(invite, pitch)}</span>
             {run && <><span className="sr-only">, </span><span className="ci-manage__day">Day {run.day} of {run.days}</span></>}
             <span className="sr-only">, </span>
             <span className="ci-manage__whose"><span className="ci-manage__whose-face"><FounderFace pitch={pitch} /></span>{pitch.founder ?? 'The founder'}’s campaign</span>
@@ -88,27 +97,33 @@ export function CampaignManage({ invite, pitch, running, onBack, onResources, on
 
     <aside className="ci-manage__rail" aria-label="Your link and partnership">
       <LinkField invite={invite} pitch={pitch} />
-      <Meeting pitch={pitch} />
+      {real ? <AskForCall pitch={pitch} /> : <Meeting pitch={pitch} />}
       <Terminate pitch={pitch} onEnd={onEnd} />
     </aside>
 
     <div className="ci-manage__main">
-      <Section title="Creator leaderboard" line={standingLine(board, pitch)} className="ci-manage__board">
+      {!real && <Section title="Creator leaderboard" line={standingLine(board, pitch)} className="ci-manage__board">
         <div className="ci-manage__board-body">
           <div className="ci-manage__podium"><Podium creators={board ?? []} /></div>
           {board
             ? <Ranks board={board} product={pitch.product} />
             : <p className="ci-manage__early">Everyone posting for {pitch.product} shows up here, best seller first.</p>}
         </div>
-      </Section>
+      </Section>}
 
-      <Section title="Your performance" line={`What your posts for ${pitch.product} have done, through your link.`}>
+      {!real && <Section title="Your performance" line={`What your posts for ${pitch.product} have done, through your link.`}>
         <div className="ci-manage__perf"><PerformanceChart title={`Your performance on ${pitch.product}`} seriesOf={seriesOf} /></div>
-      </Section>
+      </Section>}
 
-      <Section title="Your posts" line={`Hand in each post as it goes up, so it’s counted, and see what ${pitch.founder ?? 'the founder'} thinks of it.`}>
-        <Posts invite={invite} pitch={pitch} />
-      </Section>
+      {real
+        ? <Section title="Your posts" line={counting
+            ? `Handing in posts here isn’t switched on yet. Send each post’s link to Proovd so it’s counted.`
+            : `Handing in posts opens once ${pitch.product} is live and your link is counting.`}>
+            {counting && <a className="ci-manage__send-post" href={supportMailto(`A post for ${pitch.product}`)}>Send a post to Proovd</a>}
+          </Section>
+        : <Section title="Your posts" line={`Hand in each post as it goes up, so it’s counted, and see what ${pitch.founder ?? 'the founder'} thinks of it.`}>
+            <Posts invite={invite} pitch={pitch} />
+          </Section>}
 
       <Section
         title="Content calendar"
@@ -119,7 +134,7 @@ export function CampaignManage({ invite, pitch, running, onBack, onResources, on
       </Section>
 
       <Section title="Total raised" line={raisedLine(pitch)}>
-        <div className="ci-manage__raised"><HomeKitProvider value={raisedKit}><RaisedChart /></HomeKitProvider></div>
+        {!real && <div className="ci-manage__raised"><HomeKitProvider value={raisedKit}><RaisedChart /></HomeKitProvider></div>}
       </Section>
 
       <Section title="Campaign assets" line="Everything to post with, in one zip, and a script for every length of video.">
@@ -318,7 +333,7 @@ function useZipDownload(files: readonly KitFile[], name: string) {
 function Downloads({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
   const files = useMemo(() => assetFiles(invite, pitch), [invite, pitch]);
   const scripts = useMemo(() => scriptsFor(pitch), [pitch]);
-  const link = affiliateLink(invite, pitch);
+  const link = linkText(invite, pitch);
   const [size, setSize] = useState<number | null>(null);
   const [copied, setCopied] = useState<number | null>(null);
   const zip = useZipDownload(files, `${slugOf(pitch.product)}-campaign-assets.zip`);
@@ -407,7 +422,7 @@ function KitCard({ tone, icon, title, line, label, busy = false, onGet }: {
 function Kits({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
   const files = useMemo(() => socialKitFiles(invite, pitch), [invite, pitch]);
   const kit = useZipDownload(files, `${slugOf(pitch.product)}-social-media-kit.zip`);
-  const saveHooks = () => saveFile(`${slugOf(pitch.product)}-hooks.txt`, new Blob([hooksText(pitch, affiliateLink(invite, pitch))], { type: 'text/plain;charset=utf-8' }));
+  const saveHooks = () => saveFile(`${slugOf(pitch.product)}-hooks.txt`, new Blob([hooksText(pitch, linkText(invite, pitch))], { type: 'text/plain;charset=utf-8' }));
   return <div className="ci-manage__kits">
     <KitCard tone="hooks" icon={<HookIcon />} title="Hooks" line="Openers that grab them in the first three seconds." label="Download the hooks" onGet={saveHooks} />
     <KitCard
@@ -427,6 +442,7 @@ function Kits({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
 /** The link in an outlined field; the field is the copy button, and says when it's copied. */
 function LinkField({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
   const link = affiliateLink(invite, pitch);
+  const counting = linkCounting(invite, pitch);
   const [copied, setCopied] = useState(false);
   const url = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -434,6 +450,13 @@ function LinkField({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
     const timer = window.setTimeout(() => setCopied(false), 1800);
     return () => window.clearTimeout(timer);
   }, [copied]);
+  // An account's link is made once both sides accepted.
+  if (!link) {
+    return <div className="ci-manage__link">
+      <p className="ci-manage__link-label">Your link</p>
+      <p className="ci-manage__link-note">It arrives once {pitch.founder ?? 'the founder'} accepts too.</p>
+    </div>;
+  }
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link);
@@ -454,7 +477,24 @@ function LinkField({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
       {copied ? <CheckIcon /> : <CopyIcon />}
     </button>
     <span className="sr-only" role="status">{copied ? `Your ${pitch.product} link is copied` : ''}</span>
+    {!counting && <p className="ci-manage__link-note">Not counting clicks yet: Proovd switches it on when {pitch.product} goes live.</p>}
   </div>;
+}
+
+/**
+ * A real account's 1-1: there is no booking to make from here yet, so it asks
+ * Proovd, who set the partnership up, to arrange one.
+ */
+function AskForCall({ pitch }: { pitch: Pitch }) {
+  const id = useId();
+  const founder = pitch.founder ?? 'the founder';
+  return <section className="ci-manage__meet" aria-labelledby={`${id}-title`}>
+    <h2 className="ci-manage__rail-title" id={`${id}-title`}>Schedule a 1-1</h2>
+    <div className="ci-manage__meet-row">
+      <CalendarMark className="ci-manage__calendar" />
+      <a className="ci-manage__schedule" href={supportMailto(`A call with ${founder} about ${pitch.product}`)}>Ask Proovd for a call</a>
+    </div>
+  </section>;
 }
 
 /** A 1-1 with the founder: the blue button opens which app and when under it, then it's booked. */
@@ -502,8 +542,21 @@ function Meeting({ pitch }: { pitch: Pitch }) {
 }
 
 /** Ending the partnership, asked once more before it's done, with a way to report the founder instead. */
-function Terminate({ pitch, onEnd }: { pitch: Pitch; onEnd: () => void }) {
+function Terminate({ pitch, onEnd }: { pitch: Pitch; onEnd: () => Promise<void> }) {
   const [asking, setAsking] = useState(false);
+  const [ending, setEnding] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const end = async () => {
+    if (ending) return;
+    setEnding(true);
+    setProblem(null);
+    try {
+      await onEnd();
+    } catch {
+      setProblem('The partnership wasn’t ended. Nothing changed; try again.');
+      setEnding(false);
+    }
+  };
   const keep = useRef<HTMLButtonElement>(null);
   const start = useRef<HTMLButtonElement>(null);
   const asked = useRef(false);
@@ -522,8 +575,9 @@ function Terminate({ pitch, onEnd }: { pitch: Pitch; onEnd: () => void }) {
           <p className="ci-manage__confirm-line">Your link stops earning and {pitch.founder ?? 'the founder'} is told.</p>
           <div className="ci-manage__confirm-actions">
             <button type="button" className="ci-manage__keep" ref={keep} onClick={() => setAsking(false)}>Keep it</button>
-            <button type="button" className="ci-manage__terminate" onClick={onEnd}>End partnership</button>
+            <button type="button" className="ci-manage__terminate" disabled={ending} onClick={() => void end()}>End partnership</button>
           </div>
+          {problem && <p className="ci-manage__confirm-line" role="alert">{problem}</p>}
           <a className="ci-manage__report" href={supportMailto(`Reporting ${pitch.founder ?? 'a founder'} (${pitch.product})`)}>Something wrong? Report it to Proovd</a>
         </div>
       : <button type="button" className="ci-manage__end" ref={start} onClick={() => setAsking(true)}>End partnership</button>}

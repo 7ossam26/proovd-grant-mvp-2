@@ -28,8 +28,8 @@ const HEADS_UP_HOLD = 3600;
 
 export function PitchStep() {
   const { token = '', n = '1' } = useParams();
-  const { invite, unavailable } = useInvite(token);
-  return <InviteGate invite={invite} unavailable={unavailable} subject="the founder’s pitch">
+  const gate = useInvite(token);
+  return <InviteGate {...gate} stage="after-account" subject="the founder’s pitch">
     {ready => <PitchSequence key={n} invite={ready} index={Math.max(0, Number(n) - 1)} />}
   </InviteGate>;
 }
@@ -107,7 +107,8 @@ function PitchSequence({ invite, index }: { invite: Invite; index: number }) {
     return () => window.clearTimeout(timer);
   }, [stage, openApplication]);
 
-  if (!pitch) return <Navigate to={invitePath('pitch', invite.token, 1)} replace />;
+  // Past the last pitch, back to the first; with none at all, the homepage says why.
+  if (!pitch) return <Navigate to={pitches.length ? invitePath('pitch', invite.token, 1) : homePath(invite.token)} replace />;
 
   const hint = HINTS[stage]?.[touchScreen() ? 1 : 0];
   return <main

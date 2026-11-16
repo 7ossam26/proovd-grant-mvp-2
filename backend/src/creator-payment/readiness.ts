@@ -89,7 +89,7 @@ export async function gatherCreatorReadiness(
   if (!association) return null;
 
   const [campaign] = await db
-    .select({ status: campaigns.status, type: campaigns.type })
+    .select({ status: campaigns.status, type: campaigns.type, liveAt: campaigns.campaignLiveAt })
     .from(campaigns)
     .where(eq(campaigns.id, association.campaignId))
     .limit(1);
@@ -178,7 +178,11 @@ export async function gatherCreatorReadiness(
     // Admin's confirmation of the Creator's deliverable/post plan (§15 rule 6,
     // "Admin may review drafts/planned posts").
     deliverablesConfirmed: readinessRow?.readinessConfirmedAt != null,
-    campaignDatesSet: build?.opensAt != null && build?.closesAt != null,
+    // DELIBERATELY CHANGED (2026-11-16): this needed the build's open AND close
+    // dates. The close is no longer written: every campaign closes
+    // CAMPAIGN_RUN_DAYS after it goes live, so the dates are set once the open
+    // is — the planned open on the page, or the launch Admin scheduled.
+    campaignDatesSet: (campaign?.liveAt ?? build?.opensAt) != null,
     ipAgreementAccepted: confirmation?.ipAgreementConsentId != null,
     termsAupAccepted: confirmation?.termsAupState != null,
     fixedPaymentApplicable,
@@ -433,14 +437,38 @@ export type ScheduleLiveOutcome =
   | { ok: false; code: 'not_found' | 'wrong_status' | 'already_scheduled' | 'not_ready' | 'in_past'; message: string; blockers?: string[] };
 
 /**
+ * Which readiness rules a schedule is held to.
+ *
+ * `creatorlessLaunch` is local development only (the server passes it when
+ * `NODE_ENV=development`): a Creator becomes `ready` only through Stripe payout
+ * onboarding and a W-9, which a local machine cannot complete, so locally a
+ * campaign may launch with no launch-required Creator. Every other environment
+ * keeps §16's rule, unchanged.
+ */
+export interface ScheduleRules {
+  creatorlessLaunch?: boolean;
+}
+
+/**
  * §16: "Admin schedules ONE exact `campaign_live_at` only after the campaign and
  * every scheduled Creator are ready." Sets the §21 anchor once (conditional on
  * it being null); it does not move the campaign to `live` — that is Phase 14.
  */
 export async function scheduleCampaignLive(
   db: Database,
-  deps: { audit: AuditWriter; mode: StripeModeValue },
-  input: { campaignId: string; liveAt: Date; actor: string; now?: Date },
+  deps: { audit: AuditWriter; mode: StripeModeValue } & ScheduleRules,
+  input: {
+    campaignId: string;
+    liveAt: Date;
+    actor: string;
+    now?: Date;
+    /**
+     * "Launch now" (2026-11-16): a launch time of this very moment, held to
+     * every other check a schedule is. Only the launch route passes it, and it
+     * launches straight after.
+     */
+    immediately?: boolean;
+  },
 ): Promise<ScheduleLiveOutcome> {
   const now = input.now ?? new Date();
   const [campaign] = await db
@@ -455,19 +483,22 @@ export async function scheduleCampaignLive(
   if (campaign.status !== 'creator_prep' && campaign.status !== 'approved') {
     return { ok: false, code: 'wrong_status', message: 'This campaign is not in Creator preparation.' };
   }
-  if (input.liveAt.getTime() <= now.getTime()) {
+  if (!input.immediately && input.liveAt.getTime() <= now.getTime()) {
     return { ok: false, code: 'in_past', message: 'The launch time has to be in the future.' };
   }
 
   // Everything ready: every included, launch-required Creator is `ready`, and
-  // there is at least one such Creator. A blocked/pending required Creator, or
-  // an unfunded fixed allocation, blocks the schedule.
-  const blockers = await campaignScheduleBlockers(db, deps.mode, input.campaignId);
+  // there is at least one such Creator (outside local development). A
+  // blocked/pending required Creator, or an unfunded fixed allocation, blocks
+  // the schedule. The close needs nothing: the launch sets it 14 days out.
+  const blockers = await campaignScheduleBlockers(db, deps.mode, input.campaignId, {
+    creatorlessLaunch: deps.creatorlessLaunch === true,
+  });
   if (blockers.length > 0) {
     return {
       ok: false,
       code: 'not_ready',
-      message: 'Not every scheduled Creator is ready yet.',
+      message: 'The launch cannot be scheduled yet.',
       blockers,
     };
   }
@@ -487,7 +518,10 @@ export async function scheduleCampaignLive(
     action: 'campaign.live_scheduled',
     targetType: 'campaign',
     targetId: input.campaignId,
-    internalReason: `Admin scheduled campaign_live_at = ${input.liveAt.toISOString()} (§16); launch itself is Phase 14`,
+    internalReason:
+      `Admin scheduled campaign_live_at = ${input.liveAt.toISOString()} (§16); launch itself is Phase 14` +
+      (input.immediately ? '. Scheduled for this moment by Launch now, which launches straight after' : '') +
+      (deps.creatorlessLaunch ? '. Local development: no ready Creator was required.' : ''),
     newValue: { campaignLiveAt: input.liveAt.toISOString() },
     actorId: input.actor.replace(/^user:/, ''),
   });
@@ -495,11 +529,16 @@ export async function scheduleCampaignLive(
   return { ok: true, campaignLiveAt: input.liveAt };
 }
 
-/** The reasons a campaign is not ready to schedule a launch time. Empty = ready. */
+/**
+ * The reasons a campaign is not ready to schedule a launch time. Empty = ready.
+ * `creatorlessLaunch` (local development only — see `ScheduleRules`) waives the
+ * Creator rule.
+ */
 export async function campaignScheduleBlockers(
   db: Database,
   mode: StripeModeValue,
   campaignId: string,
+  opts: ScheduleRules = {},
 ): Promise<string[]> {
   const [snapshotRow] = await db
     .select({ id: approvedCampaignSnapshots.id })
@@ -507,6 +546,11 @@ export async function campaignScheduleBlockers(
     .where(eq(approvedCampaignSnapshots.campaignId, campaignId))
     .limit(1);
   if (!snapshotRow) return ['The campaign is not approved yet.'];
+
+  // No close date to check: the launch sets it, CAMPAIGN_RUN_DAYS after
+  // campaign_live_at (2026-11-16).
+  const blockers: string[] = [];
+  if (opts.creatorlessLaunch) return blockers;
 
   // Every included, launch-required Creator must be `ready` (§16). We take the
   // set Admin marked `included` + `launchRequired` as "scheduled".
@@ -523,10 +567,10 @@ export async function campaignScheduleBlockers(
 
   const required = scheduled.filter((s) => s.rosterDecision === 'included' && s.launchRequired);
   if (required.length === 0) {
-    return ['No launch-required Creator has been marked ready for this campaign.'];
+    blockers.push('No launch-required Creator has been marked ready for this campaign.');
+    return blockers;
   }
 
-  const blockers: string[] = [];
   for (const creator of required) {
     if (creator.status !== 'ready') {
       const gathered = await gatherCreatorReadiness(db, mode, creator.associationId);

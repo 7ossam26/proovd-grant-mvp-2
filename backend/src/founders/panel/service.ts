@@ -59,8 +59,11 @@ import {
   founderInternalNotes,
 } from '../../db/schema/admin-founder-panel.js';
 import { recomputeBuildStatus } from '../../campaign/service.js';
+import { readCampaignPageContent } from '../../campaign/page-content.js';
 import { loadFounderContext } from '../workspace.js';
 import { readAdminWorkspace } from '../../workspace/projection.js';
+import { ensureWorkspace } from '../../workspace/service.js';
+import { campaignAssets, campaignVisualCards, campaignWorkspace } from '../../db/schema/workspace.js';
 import { OPTIONAL_ITEM_KEYS } from '../../workspace/registry.js';
 import { isAtLeastFounderAge } from '../../vetting/age.js';
 import {
@@ -82,7 +85,9 @@ import {
 } from './workflow.js';
 import { applicationFieldByKey } from './application-fields.js';
 import {
+  avatarTrailValue,
   coerceSetupValue,
+  contentRowLabel,
   liveEditRefusal,
   renderStoredValue,
   resolveSetupField,
@@ -92,7 +97,7 @@ import {
 
 /* ── Shared plumbing ───────────────────────────────────────────────────────── */
 
-type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 export interface PanelActor {
   /** `user:<id>`, resolved from the guarded session and never from a body. */
@@ -102,7 +107,7 @@ export interface PanelActor {
 }
 
 /** `createAuditWriter`'s mapping, callable inside a transaction. */
-async function insertAuditEvent(
+export async function insertAuditEvent(
   tx: Tx,
   who: PanelActor,
   event: {
@@ -133,7 +138,14 @@ async function insertAuditEvent(
 
 export type PanelRefusal = { ok: false; code: string; message: string; next: string };
 
-function refuse(code: string, message: string, next: string): PanelRefusal {
+/**
+ * What History records for an Admin edit made before launch with no reason
+ * typed (2026-11-16). Admin writes the page directly — inline, no reason box —
+ * so the row still says who changed what and when, and says how.
+ */
+export const DIRECT_EDIT_REASON = 'Edited directly by Admin before launch.';
+
+export function refuse(code: string, message: string, next: string): PanelRefusal {
   return { ok: false, code, message, next };
 }
 
@@ -684,8 +696,77 @@ export async function readFounderPanel(
       ? null
       : (BigInt(buildRow.orderThreshold) * 100n).toString();
 
+  /*
+   * The campaign page, as the Founder supplied it and as Admin reviews it
+   * before approving. `content` is the same projection the Founder's own page
+   * renders (`campaign/page-content.ts`), with each upload addressed through
+   * this panel's Admin-only download route so the review shows the real files.
+   * `values` are the stored page-copy columns under their `SETUP_FIELDS` keys
+   * — the keys the Campaign setup Edit rows send — so a row shows exactly what
+   * an edit would change, and `null` where Admin has not written one yet and
+   * the page is using the Founder's own words instead.
+   */
+  const pageContent = campaignId
+    ? await readCampaignPageContent(
+        db,
+        campaignId,
+        (assetId) =>
+          `/api/admin/founder-panel/${encodeURIComponent(prospectId)}/assets/${encodeURIComponent(assetId)}/download`,
+      )
+    : null;
+  // The upload the page shows as the logo: the newest stored, approved one —
+  // the same rule `campaign/page-content.ts` applies — so Remove targets it.
+  const pageLogo = (optionalWorkspace?.assets ?? [])
+    .filter((a) => a.purpose === 'logo' && a.state === 'stored' && !a.removed && a.approved)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .at(-1) ?? null;
+  const avatarSrc = pageContent?.founder.avatar ?? null;
+  const presetMatch = avatarSrc ? /\/avatar-(\d{2})\.webp$/.exec(avatarSrc) : null;
+  const page = campaignId
+    ? {
+        values: {
+          'build.title': buildRow?.title ?? null,
+          'build.hero_headline': buildRow?.heroHeadline ?? null,
+          'build.hero_subheadline': buildRow?.heroSubheadline ?? null,
+          'build.public_story': buildRow?.publicStory ?? null,
+          'build.founder_display_name': buildRow?.founderDisplayName ?? null,
+          'build.community_url': buildRow?.communityUrl ?? null,
+          'build.opens_at': buildRow?.opensAt?.toISOString() ?? null,
+          'build.closes_at': buildRow?.closesAt?.toISOString() ?? null,
+          'build.brand_voice': buildRow?.brandVoice ?? null,
+          'build.order_threshold': buildRow?.orderThreshold != null ? String(buildRow.orderThreshold) : null,
+          'build.internal_target_cents': buildRow?.internalTargetCents?.toString() ?? null,
+          'workspace.brand_colors': optionalWorkspace?.workspace.brand.colors ?? null,
+          'workspace.story_text': optionalWorkspace?.workspace.story.text ?? null,
+          'profile.avatar': presetMatch ? `preset:${presetMatch[1]}` : avatarSrc,
+        },
+        /** Which number the campaign has: an Idea's public threshold or a Product's private target. */
+        model: campaign?.type ? (campaign.type === 'pre_build' ? 'idea' : 'product') : null,
+        /** Once live, §20 decides; Campaign setup's add, remove and upload controls stand down. */
+        live: campaign?.campaignLiveAt != null,
+        orderThreshold: buildRow?.orderThreshold ?? null,
+        founderStory: optionalWorkspace?.workspace.story.text ?? null,
+        logoLink: optionalWorkspace?.workspace.brand.logoUrl ?? null,
+        logoAssetId: pageLogo?.id ?? null,
+        visualLinks: visibleLinks.map((link) => ({ id: link.id, url: link.url })),
+        socials: (optionalWorkspace?.socials ?? [])
+          .filter((social) => !social.removed)
+          .map((social) => ({ id: social.id, url: social.url })),
+        interview: optionalWorkspace?.interview.booking
+          ? {
+              status: optionalWorkspace.interview.booking.status,
+              scheduledAt: optionalWorkspace.interview.booking.scheduledAt?.toISOString() ?? null,
+              timezone: optionalWorkspace.interview.booking.founderTimezone,
+              provider: optionalWorkspace.interview.booking.meetingProvider,
+            }
+          : null,
+        content: pageContent,
+      }
+    : null;
+
   const setup = campaignId
     ? {
+        page,
         status:
           campaign?.campaignBuildStatus === 'complete'
             ? 'Complete'
@@ -750,8 +831,10 @@ export async function readFounderPanel(
           id: row.id,
           title: row.title,
           priceCents: row.priceCents.toString(),
+          afterLaunchPriceCents: row.afterLaunchPriceCents?.toString() ?? null,
           delivery: row.delivery,
           description: row.contents,
+          fulfillmentCommitment: row.fulfillmentCommitment,
         })),
       }
     : null;
@@ -831,11 +914,13 @@ function toOfferView(row: typeof associationAdminOffers.$inferSelect): AdminOffe
 
 function toFieldEditView(row: typeof campaignAdminFieldEdits.$inferSelect): FieldEditView {
   const resolved = resolveSetupField(row.fieldKey);
+  const wholeRow = resolved ? null : contentRowLabel(row.fieldKey);
+  const group = resolved?.definition.group ?? wholeRow?.group ?? null;
   return {
     id: row.id,
     fieldKey: row.fieldKey,
-    fieldLabel: resolved?.definition.label ?? null,
-    fieldGroup: resolved ? SETUP_FIELD_GROUP_LABELS[resolved.definition.group] : null,
+    fieldLabel: resolved?.definition.label ?? wholeRow?.label ?? null,
+    fieldGroup: group ? SETUP_FIELD_GROUP_LABELS[group] : null,
     priorValue: row.priorValue,
     newValue: row.newValue,
     internalReason: row.internalReason,
@@ -1226,7 +1311,7 @@ function trimToNull(value: string | null | undefined, limit: number): string | n
 
 /* ══ 4–6. Application review ═══════════════════════════════════════════════ */
 
-async function lockCampaign(
+export async function lockCampaign(
   tx: Tx,
   campaignId: string,
 ): Promise<typeof campaigns.$inferSelect | null> {
@@ -2097,14 +2182,11 @@ export async function editSetupField(
     );
   }
 
-  const internalReason = input.internalReason.trim();
-  if (!internalReason) {
-    return refuse(
-      'reason_required',
-      'A reason is required.',
-      'The edit is recorded in History with its reason. Nothing has changed.',
-    );
-  }
+  // A reason is optional before launch (2026-11-16): Admin writes and edits the
+  // page directly, and History records the change as a direct edit. Once the
+  // campaign is live a change can reach Backers and Creators, so it still needs
+  // one — that is checked against the locked row below.
+  const givenReason = input.internalReason.trim();
 
   const coerced = coerceSetupValue(definition, input.value);
   if (!coerced.ok) {
@@ -2132,6 +2214,15 @@ export async function editSetupField(
         return { kind: 'refusal', code: 'live_edit_refused', message: liveRefusal, next: 'Nothing has changed.' } as const;
       }
     }
+    const internalReason = givenReason || (campaign.campaignLiveAt === null ? DIRECT_EDIT_REASON : '');
+    if (!internalReason) {
+      return {
+        kind: 'refusal',
+        code: 'reason_required',
+        message: 'A reason is required once the campaign is live.',
+        next: 'The edit is recorded in History with its reason. Nothing has changed.',
+      } as const;
+    }
 
     const written = await writeSetupColumn(tx, {
       campaignId: input.campaignId,
@@ -2146,6 +2237,14 @@ export async function editSetupField(
         code: 'row_not_found',
         message: `That ${definition.group === 'faqs' ? 'FAQ' : 'reward package'} is not on this campaign.`,
         next: 'Reload the stage. Nothing has changed.',
+      } as const;
+    }
+    if ('invalid' in written) {
+      return {
+        kind: 'refusal',
+        code: 'invalid_value',
+        message: written.invalid,
+        next: 'Nothing has changed.',
       } as const;
     }
 
@@ -2227,7 +2326,7 @@ async function writeSetupColumn(
     stored: unknown;
     actor: string;
   },
-): Promise<{ prior: string | null } | 'row_not_found'> {
+): Promise<{ prior: string | null } | { invalid: string } | 'row_not_found'> {
   const { definition, rowId } = input;
 
   if (definition.table === 'campaign_build') {
@@ -2269,13 +2368,78 @@ async function writeSetupColumn(
 
     // Both FAQ columns are NOT NULL: an FAQ needs both a question and an
     // answer, and clearing one would leave a half-answer on a live page.
-    if (input.stored === null) return 'row_not_found';
+    if (input.stored === null) {
+      return { invalid: `The ${definition.label.toLowerCase()} can’t be empty. To take the FAQ off the page, remove it.` };
+    }
 
     const prior = renderStoredValue((row as Record<string, unknown>)[definition.column!]);
     await tx
       .update(campaignFaqs)
       .set({ [definition.column!]: input.stored })
       .where(eq(campaignFaqs.id, rowId));
+    return { prior };
+  }
+
+  if (definition.table === 'campaign_workspace') {
+    // A Founder who never opened their workspace has no row yet; this is the
+    // same idempotent create the Founder's own first visit runs.
+    await ensureWorkspace(tx, { campaignId: input.campaignId, actor: input.actor });
+    const [row] = await tx
+      .select()
+      .from(campaignWorkspace)
+      .where(eq(campaignWorkspace.campaignId, input.campaignId))
+      .for('update');
+    if (!row) return 'row_not_found';
+    const prior = renderStoredValue((row as Record<string, unknown>)[definition.column!]);
+    await tx
+      .update(campaignWorkspace)
+      .set({ [definition.column!]: input.stored, updatedAt: new Date(), updatedBy: input.actor })
+      .where(eq(campaignWorkspace.campaignId, input.campaignId));
+    return { prior };
+  }
+
+  if (definition.table === 'campaign_visual_cards') {
+    // A card's text belongs to one product visual still on this campaign.
+    const notHere = { invalid: 'That product visual is not on this campaign, so its card has no text to change.' };
+    if (!rowId) return notHere;
+    const [asset] = await tx
+      .select({ purpose: campaignAssets.purpose, removedAt: campaignAssets.removedAt })
+      .from(campaignAssets)
+      .where(and(eq(campaignAssets.id, rowId), eq(campaignAssets.campaignId, input.campaignId)))
+      .for('update');
+    if (!asset || asset.purpose !== 'visual' || asset.removedAt !== null) return notHere;
+    const [card] = await tx
+      .select()
+      .from(campaignVisualCards)
+      .where(eq(campaignVisualCards.assetId, rowId))
+      .for('update');
+    const prior = renderStoredValue(card ? (card as Record<string, unknown>)[definition.column!] : null);
+    await tx
+      .insert(campaignVisualCards)
+      .values({ assetId: rowId, campaignId: input.campaignId, [definition.column!]: input.stored, updatedBy: input.actor })
+      .onConflictDoUpdate({
+        target: campaignVisualCards.assetId,
+        set: { [definition.column!]: input.stored, updatedBy: input.actor, updatedAt: new Date() },
+      });
+    return { prior };
+  }
+
+  if (definition.table === 'founder_claim_profiles') {
+    const [row] = await tx
+      .select()
+      .from(founderClaimProfiles)
+      .where(eq(founderClaimProfiles.campaignId, input.campaignId))
+      .for('update');
+    if (!row) return { invalid: 'The Founder has no profile on this campaign yet, so there is nothing to change.' };
+    const raw = (row as Record<string, unknown>)[definition.column!];
+    // The profile picture is recorded as which preset, or that a photo was set.
+    const prior = definition.kind === 'avatar'
+      ? avatarTrailValue(typeof raw === 'string' ? raw : null)
+      : renderStoredValue(raw);
+    await tx
+      .update(founderClaimProfiles)
+      .set({ [definition.column!]: input.stored })
+      .where(eq(founderClaimProfiles.campaignId, input.campaignId));
     return { prior };
   }
 
@@ -2292,10 +2456,29 @@ async function writeSetupColumn(
     .for('update');
   if (!row) return 'row_not_found';
 
-  // `badge` and `limited_quantity` are nullable; the other four are NOT NULL,
-  // and a blanked reward field is a promise a Backer can no longer read.
-  const nullable = definition.column === 'badge' || definition.column === 'limitedQuantity';
-  if (input.stored === null && !nullable) return 'row_not_found';
+  // `badge`, `limited_quantity` and the after-launch price are nullable; the
+  // rest are NOT NULL, and a blanked reward field is a promise a Backer can no
+  // longer read.
+  const nullable =
+    definition.column === 'badge' ||
+    definition.column === 'limitedQuantity' ||
+    definition.column === 'afterLaunchPriceCents';
+  if (input.stored === null && !nullable) {
+    return { invalid: `A plan’s ${definition.label.toLowerCase()} can’t be empty. To take the plan off the page, remove it.` };
+  }
+
+  // The pair the Founder's rewards step enforces: the after-launch price is
+  // never below the pre-order price.
+  const after = definition.column === 'afterLaunchPriceCents' ? (input.stored as bigint | null) : row.afterLaunchPriceCents;
+  const price = definition.column === 'priceCents' ? (input.stored as bigint) : row.priceCents;
+  if (after !== null && price !== null && after < price) {
+    return {
+      invalid:
+        definition.column === 'afterLaunchPriceCents'
+          ? 'The after-launch price must be at least the pre-order price.'
+          : 'The pre-order price can’t be above the after-launch price. Change the after-launch price first.',
+    };
+  }
 
   const prior = renderStoredValue((row as Record<string, unknown>)[definition.column!]);
   await tx
@@ -2314,7 +2497,7 @@ async function writeSetupColumn(
  * of its own (migration 0059), incremented in SQL so two concurrent edits
  * cannot read the same number and both write it.
  */
-async function bumpDraftVersion(tx: Tx, campaignId: string, actor: string): Promise<number> {
+export async function bumpDraftVersion(tx: Tx, campaignId: string, actor: string): Promise<number> {
   await tx
     .insert(campaignBuild)
     .values({ campaignId, updatedBy: actor })

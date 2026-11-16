@@ -84,19 +84,43 @@ export function ApplicationReviewStep() {
     };
   }, [campaignId, navigate]);
 
-  // While the application waits on a decision, look again every few seconds,
-  // so an approval made in the Admin panel shows here without a reload.
+  // While the application waits on a decision, look again every few seconds —
+  // and at once when this tab comes back into view, since a browser slows the
+  // timers of a tab in the background — so an approval made in the Admin panel
+  // shows here without a reload.
   const waiting = state !== null && !state.mayContinue && (state.review?.outcome ?? 'waiting') === 'waiting';
   useEffect(() => {
     if (!waiting) return;
     let cancelled = false;
-    const timer = window.setInterval(() => {
+    const check = () => {
       fetchApplicationReview(campaignId)
         .then(({ applicationReview }) => { if (!cancelled) setState(applicationReview); })
         .catch(() => undefined);
-    }, 8000);
-    return () => { cancelled = true; window.clearInterval(timer); };
+    };
+    const timer = window.setInterval(check, 4000);
+    const onVisible = () => { if (document.visibilityState === 'visible') check(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', check);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', check);
+    };
   }, [waiting, campaignId]);
+
+  // An approval that arrives while the Founder is watching moves them on by
+  // itself (2026-11-16): "approved" for a moment, then the listing fee. Landing
+  // here already approved keeps Jump In, so Back from the fee step is not
+  // bounced straight forward again.
+  const sawWaiting = useRef(false);
+  useEffect(() => { if (waiting) sawWaiting.current = true; }, [waiting]);
+  const movingOn = state?.mayContinue === true && sawWaiting.current;
+  useEffect(() => {
+    if (!movingOn) return;
+    const timer = window.setTimeout(() => void navigate(founderFlowPath('fee', campaignId)), 2500);
+    return () => window.clearTimeout(timer);
+  }, [movingOn, campaignId, navigate]);
 
   if (failure) {
     return (
@@ -183,7 +207,9 @@ export function ApplicationReviewStep() {
       ? 'The required review is complete, so your listing-fee step is now unlocked.'
       : outcome === 'waiting' ? 'We’re reviewing your Idea this won’t take long' : 'A person here is reviewing the information you submitted.');
   const next = approved
-    ? ''
+    ? movingOn
+      ? 'Taking you to the next step…'
+      : ''
     : resubmittable
       ? 'Make the requested changes, then resubmit this application.'
       : outcome === 'waiting' ? 'Our Team will reach out to you as soon as we approve you for the next steps' : 'We will email you when the review changes.';

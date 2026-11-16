@@ -111,11 +111,11 @@ const HELP: Readonly<Record<string, HelpTopic>> = {
   },
   live: {
     title: 'Choose your affiliates',
-    body: 'Continue to view your creator matches and affiliate offers.',
+    body: 'Proovd picked affiliates to promote your campaign. Continue to see each one and choose who you want to work with.',
   },
   'creator-matches': {
     title: 'Your creator matches',
-    body: 'Browse the creator profiles with Previous, Next, or their avatars. Accept or pass on a proposal, then finalize to continue to your dashboard.',
+    body: 'Browse the profiles with Previous, Next, or their avatars. Each shows the share of every sale that affiliate earns. Accept or pass on each one; you can change an answer. The partnership starts when the affiliate accepts too. Finalize to continue to your homepage.',
   },
 };
 
