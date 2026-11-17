@@ -966,6 +966,7 @@ export function createAdminFounderPanelRouter(deps: AdminFounderPanelDeps): Rout
       ...('ideas' in body ? { ideas: body['ideas'] } : {}),
       ...('reviews' in body ? { reviews: body['reviews'] } : {}),
       ...('interview' in body ? { interview: body['interview'] } : {}),
+      ...('updates' in body ? { updates: body['updates'] } : {}),
       internalReason: str(body, 'internalReason'),
     });
     if (!result.ok) {

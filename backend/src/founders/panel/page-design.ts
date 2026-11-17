@@ -32,6 +32,10 @@
  *    can change once the campaign is live — reviews arrive then — with a reason.
  *  · `interview` — the founder interview's transcript. Its audio is an upload
  *    (`campaign_assets`, purpose `interview_audio`), like a product shot.
+ *  · `updates` (2026-11-17) — the page's update inbox, as Admin writes it:
+ *    each update's title, day, lead line and body, in order. Absent, the page
+ *    shows its sample updates; an empty list shows none. Before launch only;
+ *    a live campaign's real updates are §18's (`campaign_updates`).
  */
 
 /** The icons a check mark can show; `tick` is the page's own. */
@@ -84,6 +88,25 @@ export const MAX_REVIEWS_HEADING = 200;
 /** A three-minute interview runs to about 500 words; this leaves room for a long one. */
 export const MAX_TRANSCRIPT = 20_000;
 
+export interface PageDesignUpdate {
+  title: string;
+  /** The day it is dated, `YYYY-MM-DD`; the page writes it as "10 Oct" and "Saturday, October 10, 2026". */
+  date: string;
+  /** The line under the title in the list; empty shows none. */
+  lead: string;
+  /** The rest, paragraphs kept; empty shows none. */
+  body: string;
+}
+
+export interface PageDesignUpdates {
+  items: PageDesignUpdate[];
+}
+
+export const MAX_UPDATES = 20;
+export const MAX_UPDATE_TITLE = 140;
+export const MAX_UPDATE_LEAD = 400;
+export const MAX_UPDATE_BODY = 4000;
+
 export interface PageDesign {
   v: 1;
   brand: PageDesignBrand | null;
@@ -92,6 +115,7 @@ export interface PageDesign {
   ideas?: string[];
   reviews?: PageDesignReviews;
   interview?: { transcript: string };
+  updates?: PageDesignUpdates;
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -250,6 +274,46 @@ export function normalizeInterview(raw: unknown): { transcript: string } | null 
   return transcript ? { transcript } : null;
 }
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** A real calendar day written `YYYY-MM-DD` (not 2026-02-30). */
+const isDay = (value: unknown): value is string =>
+  typeof value === 'string' && ISO_DAY.test(value) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+
+/** Text that keeps its paragraphs: spaces tidied, at most one blank line; '' when empty. */
+const paragraphs = (value: unknown, max: number): string | 'invalid' => {
+  if (value === undefined || value === null) return '';
+  if (typeof value !== 'string') return 'invalid';
+  const tidy = value
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t ]+/g, ' ')
+    .replace(/ ?\n ?/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return tidy.length > max ? 'invalid' : tidy;
+};
+
+/**
+ * The update inbox, or null to go back to the page's samples. An empty list
+ * is kept: it says "no updates", and the page shows none. Each update needs
+ * its title and a real day; its lead and body may be empty.
+ */
+export function normalizeUpdates(raw: unknown): PageDesignUpdates | null | 'invalid' {
+  if (raw === null) return null;
+  if (!isRecord(raw)) return 'invalid';
+  const list = raw['items'] === undefined ? [] : raw['items'];
+  if (!Array.isArray(list) || list.length > MAX_UPDATES) return 'invalid';
+  const items: PageDesignUpdate[] = [];
+  for (const entry of list) {
+    if (!isRecord(entry)) return 'invalid';
+    const title = line(entry['title'], MAX_UPDATE_TITLE);
+    const lead = line(entry['lead'], MAX_UPDATE_LEAD);
+    const body = paragraphs(entry['body'], MAX_UPDATE_BODY);
+    if (title === 'invalid' || title === null || lead === 'invalid' || body === 'invalid' || !isDay(entry['date'])) return 'invalid';
+    items.push({ title, date: entry['date'], lead: lead ?? '', body });
+  }
+  return { items };
+}
+
 /** The document, with each optional setting only when it says something. */
 export function pageDesignOf(parts: {
   brand: PageDesignBrand | null;
@@ -258,8 +322,9 @@ export function pageDesignOf(parts: {
   ideas?: string[];
   reviews?: PageDesignReviews | null;
   interview?: { transcript: string } | null;
+  updates?: PageDesignUpdates | null;
 }): PageDesign {
-  const { brand, items, checks, ideas, reviews, interview } = parts;
+  const { brand, items, checks, ideas, reviews, interview, updates } = parts;
   return {
     v: 1,
     brand,
@@ -268,6 +333,8 @@ export function pageDesignOf(parts: {
     ...(ideas?.length ? { ideas } : {}),
     ...(reviews ? { reviews } : {}),
     ...(interview ? { interview } : {}),
+    // An empty list is a choice (no updates), so it is kept; only null drops it.
+    ...(updates ? { updates } : {}),
   };
 }
 
@@ -286,6 +353,7 @@ export function readPageDesign(raw: unknown): PageDesign | null {
     ideas: read('ideas', normalizeIdeas, []),
     reviews: read('reviews', normalizeReviews, null),
     interview: read('interview', normalizeInterview, null),
+    updates: read('updates', normalizeUpdates, null),
   });
 }
 
@@ -307,6 +375,10 @@ export function describePageDesign(design: PageDesign | null): string | null {
   if (design.interview) {
     const words = design.interview.transcript.split(/\s+/).filter(Boolean).length;
     parts.push(`interview transcript, ${words} word${words === 1 ? '' : 's'}`);
+  }
+  if (design.updates) {
+    const n = design.updates.items.length;
+    parts.push(`${n} update${n === 1 ? '' : 's'} in the inbox`);
   }
   return parts.join('; ');
 }

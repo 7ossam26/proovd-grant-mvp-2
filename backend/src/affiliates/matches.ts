@@ -155,6 +155,29 @@ interface AffiliateFacts {
   hasAccount: boolean;
   /** The profile picture Admin set (a small data URL), or null. */
   photo: string | null;
+  /** Where their channel is: the link on their record (theirs, else Admin's), when it is a web address. */
+  channelLink: string | null;
+}
+
+/** A web address a Founder may open: http(s) only, never a script or another kind of link. */
+function webAddress(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A public profile's address from its channel and handle, for the channels that have one (2026-11-17). */
+function profileAddress(platform: string | null, handle: string | null): string | null {
+  const name = (handle ?? '').trim().replace(/^@/, '');
+  if (!/^[\w.-]{1,64}$/.test(name)) return null;
+  if (platform === 'youtube') return `https://www.youtube.com/@${name}`;
+  if (platform === 'tiktok') return `https://www.tiktok.com/@${name}`;
+  if (platform === 'instagram') return `https://www.instagram.com/${name}/`;
+  return null;
 }
 
 /**
@@ -177,6 +200,7 @@ async function affiliateFacts(db: Executor, prospectIds: readonly string[]): Pro
         audienceSize: affiliateSignupProfiles.audienceSize,
         audienceNiche: affiliateSignupProfiles.audienceNiche,
         bio: affiliateSignupProfiles.bio,
+        channelReference: affiliateSignupProfiles.channelReference,
       })
       .from(affiliateSignupProfiles)
       .where(inArray(affiliateSignupProfiles.prospectId, ids)),
@@ -199,6 +223,7 @@ async function affiliateFacts(db: Executor, prospectIds: readonly string[]): Pro
       email: text(profile?.email) ?? text(prospect.email),
       hasAccount: prospect.claimedUserId !== null,
       photo: text(prospect.photo),
+      channelLink: webAddress(text(profile?.channelReference)) ?? webAddress(text(prospect.channelReference)),
     });
   }
   return out;
@@ -942,6 +967,11 @@ export interface FounderMatch {
   /** Their profile picture, as public as their handle. */
   photo: string | null;
   platform: string | null;
+  /**
+   * Their public channel, to open (2026-11-17): the link on their record, else
+   * one built from a YouTube, TikTok or Instagram handle; null otherwise.
+   */
+  profileUrl: string | null;
   audience: string | null;
   niche: string | null;
   bio: string | null;
@@ -959,6 +989,7 @@ function founderMatch(row: MatchRow, who: AffiliateFacts | undefined): FounderMa
     handle: who?.handle ?? null,
     photo: who?.photo ?? null,
     platform: who?.platform ?? null,
+    profileUrl: who ? (who.channelLink ?? profileAddress(who.platform, who.handle)) : null,
     audience: who?.audience ?? null,
     niche: who?.niche ?? null,
     bio: who?.bio ?? null,

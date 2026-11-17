@@ -44,7 +44,7 @@ export function bonusAt(position: number): number {
 
 const STEPS = 1000;
 
-function BonusSlider({ value, onChange }: { value: number; onChange: (next: number) => void }) {
+function BonusSlider({ value, onChange, locked = false }: { value: number; onChange: (next: number) => void; locked?: boolean }) {
   const thumb = TRACK_LEFT + bonusPosition(value) * TRACK_WIDTH;
   // The bubble follows the thumb but stays within the card; its pointer keeps to the thumb.
   const bubbleLeft = Math.min(CARD_WIDTH - BUBBLE_WIDTH - BUBBLE_MARGIN, Math.max(BUBBLE_MARGIN, thumb - BUBBLE_WIDTH / 2));
@@ -55,7 +55,7 @@ function BonusSlider({ value, onChange }: { value: number; onChange: (next: numb
     event.preventDefault();
     onChange(Math.min(BONUS_RANGE.max, Math.max(BONUS_RANGE.min, jump ?? value + step!)));
   };
-  return <div className="home-bonus" style={{ '--thumb': thumb, '--bubble': bubbleLeft } as CSSProperties}>
+  return <div className="home-bonus" data-locked={locked || undefined} style={{ '--thumb': thumb, '--bubble': bubbleLeft } as CSSProperties}>
     <span className="home-bonus__bubble" aria-hidden="true"><span className="home-bonus__value">{`${value}%`}</span></span>
     <span className="home-bonus__pointer" aria-hidden="true" />
     <span className="home-copy home-bonus__end" style={at(39.9, 309, 40.8, 400)} aria-hidden="true">{`${BONUS_RANGE.min}%`}</span>
@@ -71,6 +71,7 @@ function BonusSlider({ value, onChange }: { value: number; onChange: (next: numb
       value={Math.round(bonusPosition(value) * STEPS)}
       aria-label="Creator bonus"
       aria-valuetext={`${value}%`}
+      disabled={locked}
       onChange={event => onChange(bonusAt(Number(event.target.value) / STEPS))}
       onKeyDown={onKeyDown}
     />
@@ -139,20 +140,49 @@ export function bonusPitch(name: string, pronoun: string): string {
   return `Give ${name} a thank you bonus so ${he ? 'he' : 'they’re'} more excited to perform and ${he ? 'wants' : 'want'} to keep working with you after the campaign ends`;
 }
 
-/** Everything below the overview. The bonus belongs to the parent, which keeps one for each creator. */
-export function RelationshipExtras({ bonus, onBonus, name, pronoun }: { bonus: number; onBonus: (next: number) => void; name: string; pronoun: string }) {
+/**
+ * Everything below the overview. The bonus and whether it was gifted belong to
+ * the parent, which keeps them for each creator.
+ *
+ * Gift Bonus (2026-11-17) asks once — "Gift Charles 5%" or Cancel — and then
+ * the card says it is done: the slider holds the gifted amount, and Undo takes
+ * it back. On the sample homepage it stays for the visit, like the rest.
+ */
+export function RelationshipExtras({ bonus, onBonus, gifted, onGift, name, pronoun }: {
+  bonus: number; onBonus: (next: number) => void;
+  /** The percent gifted to this creator, or null. */
+  gifted: number | null; onGift: (percent: number | null) => void;
+  name: string; pronoun: string;
+}) {
   const [app, setApp] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const first = name.split(' ')[0] || name;
   return <div className="home-extras">
     {/*
       The bonus is its own card, so it reads as one piece as the panel scrolls
       past rather than loose parts between the overview and the booking.
     */}
-    <section className="home-bonus-card" aria-label="Creator bonus">
+    <section className="home-bonus-card" aria-label="Creator bonus" data-gifted={gifted !== null || undefined}>
       <h3 className="home-copy home-extras__heading" style={at(40, 64, 34, 400)}>Creator Bonus</h3>
-      <p className="home-extras__pitch">{bonusPitch(name, pronoun)}</p>
-      <BonusSlider value={bonus} onChange={onBonus} />
-      <button type="button" className="home-extras__gift" aria-disabled="true">Gift Bonus</button>
+      <p className="home-extras__pitch">{gifted !== null ? `${name} gets an extra ${gifted}% on every sale from now until the campaign ends.` : bonusPitch(name, pronoun)}</p>
+      <BonusSlider value={gifted ?? bonus} onChange={onBonus} locked={gifted !== null} />
+      {gifted !== null ? (
+        <div className="home-extras__gifted" role="status">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+          <span>{gifted}% bonus gifted to {first}</span>
+          <button type="button" className="home-extras__undo" onClick={() => onGift(null)}>Undo</button>
+        </div>
+      ) : confirming ? (
+        <div className="home-extras__confirm" role="group" aria-label="Confirm the bonus">
+          <button type="button" className="home-extras__cancel" onClick={() => setConfirming(false)}>Cancel</button>
+          <button type="button" className="home-extras__gift home-extras__gift--confirm" autoFocus onClick={() => { setConfirming(false); onGift(bonus); }}>
+            Gift {first} {bonus}%
+          </button>
+        </div>
+      ) : (
+        <button type="button" className="home-extras__gift" onClick={() => setConfirming(true)}>Gift Bonus</button>
+      )}
     </section>
 
     {/* Booking sits a section's gap below the bonus card. */}

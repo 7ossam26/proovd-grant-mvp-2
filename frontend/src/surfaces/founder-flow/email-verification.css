@@ -110,7 +110,7 @@
   border: 0;
   border-radius: 1.87cqw;
   background: #34eb98;
-  box-shadow: none;
+  box-shadow: inset 0 .3065cqw 1.2567cqw rgb(255 255 255 / 75%);
   color: #fafafa;
   font-family: 'Satoshi', sans-serif;
   font-size: 4.486cqw;
@@ -163,7 +163,7 @@
   .ff-verify__field { margin-top: 56px; padding-bottom: 20px; }
   .ff-verify__input { height: 76px; font-size: clamp(32px, 8.4cqw, 60px); }
   .ff-verify__actions { width: 100%; margin-top: 48px; }
-  .ff-verify__cta { height: 68px; font-size: 28px; border-radius: 14px; box-shadow: none; }
+  .ff-verify__cta { height: 68px; font-size: 28px; border-radius: 14px; box-shadow: inset 0 3px 12px rgb(255 255 255 / 75%); }
 }
 /* Phone: full readable address, native email keyboard and a thumb-reachable CTA.
    Title, address and button are one group, centred on the screen. While the

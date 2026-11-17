@@ -58,7 +58,7 @@
 .ff-product__filemeta { display:block; margin-top:12px; font-size:14px; line-height:1.4; }
 .ff-product__approval { display:flex; align-items:center; gap:10px; color:#013f17; font-size:16px; }
 .ff-product__approval input { accent-color:#41ed98; width:20px; height:20px; }
-.ff-product__cta { display:block; margin-top:6.7cqw; width:100%; height:11.15cqw; min-height:56px; border:0; border-radius:2.2cqw; background:#41ed98; color:#fafafa; box-shadow:none; font:900 4.8cqw/1.2 'Satoshi',sans-serif; cursor:pointer; }
+.ff-product__cta { display:block; margin-top:6.7cqw; width:100%; height:11.15cqw; min-height:56px; border:0; border-radius:2.2cqw; background:#41ed98; color:#fafafa; box-shadow:inset 0 4px 16px rgb(255 255 255 / 75%); font:900 4.8cqw/1.2 'Satoshi',sans-serif; cursor:pointer; }
 .ff-product__failline { margin:16px 0 0; font-size:16px; line-height:1.5; }
 .ff-product__back { position:absolute; bottom:36px; left:4.2vw; background:none; border:0; color:#013f17; font:500 22px 'Satoshi',sans-serif; cursor:pointer; }
 .ff-product button:focus-visible { outline:2px solid #013f17; outline-offset:4px; }

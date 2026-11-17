@@ -33,7 +33,7 @@
 .ff-interview__options:focus-visible { outline-offset:-4px; }
 .ff-interview__status { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; min-height:9.55cqw; padding:16px 0; text-align:center; font-size:clamp(14px,1.4cqw,18px); }
 .ff-interview__status button { border:0; padding:4px; background:transparent; color:#013f17; text-decoration:underline; }
-.ff-interview__next { display:block; width:74.5%; height:8.33cqw; margin:0 auto; padding:0; border:0; border-radius:1.65cqw; background:#41ed98; color:#fafafa; font-size:3.6cqw; font-weight:900; box-shadow:none; }
+.ff-interview__next { display:block; width:74.5%; height:8.33cqw; margin:0 auto; padding:0; border:0; border-radius:1.65cqw; background:#41ed98; color:#fafafa; font-size:3.6cqw; font-weight:900; box-shadow:inset 0 4px 10px rgb(209 255 191 / .85); }
 .ff-interview__next:not(:disabled):hover { background:#34e58f; }
 .ff-interview__next:disabled { background:#a2afa8; }
 .ff-interview__embed { margin:28px auto 0; max-width:912px; }

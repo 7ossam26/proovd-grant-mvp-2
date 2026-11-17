@@ -25,7 +25,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { useParams } from 'react-router';
-import { PlansEditor, highlightPlan } from './PlansEditor.js';
+import { PlansEditor, PlansEntranceHeld, highlightPlan } from './PlansEditor.js';
 import { PlansGuide } from './PlansGuide.js';
 import { BuildStepPage } from './BuildStepPage.js';
 import { useBuildFlow } from './useBuild.js';
@@ -57,6 +57,9 @@ export function RewardsStep() {
   const [index, setIndex] = useState(0);
   const [focus, setFocus] = useState<RewardField | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The page's entrance waits for the plans guide (and any book read from it) to get out of the way.
+  const [guideSettled, setGuideSettled] = useState(false);
+  const settleGuide = useCallback(() => setGuideSettled(true), []);
 
   useEffect(() => {
     if (!build.state || seeded.current) return;
@@ -88,20 +91,22 @@ export function RewardsStep() {
 
   return (
     <FlowPage pageId="rewards" param={campaignId}>
-      <PlansGuide campaignId={campaignId} />
-      <RewardsBody
-        campaignId={campaignId}
-        model={build.state.model}
-        cards={cards}
-        setCards={setCards}
-        index={index}
-        setIndex={setIndex}
-        focus={focus}
-        setFocus={setFocus}
-        error={error}
-        setError={setError}
-        refresh={build.refresh}
-      />
+      <PlansGuide campaignId={campaignId} onSettled={settleGuide} />
+      <PlansEntranceHeld.Provider value={!guideSettled}>
+        <RewardsBody
+          campaignId={campaignId}
+          model={build.state.model}
+          cards={cards}
+          setCards={setCards}
+          index={index}
+          setIndex={setIndex}
+          focus={focus}
+          setFocus={setFocus}
+          error={error}
+          setError={setError}
+          refresh={build.refresh}
+        />
+      </PlansEntranceHeld.Provider>
     </FlowPage>
   );
 }

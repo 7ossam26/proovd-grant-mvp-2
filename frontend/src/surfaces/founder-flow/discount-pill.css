@@ -1,4 +1,2 @@
 .ff-discount[data-discount='earned'] { background:#013f17 !important; color:#41ed98 !important; }
-/* Done on this page, waiting on the server or the rest of the item: mint, as Visuals shows it. */
-.ff-discount[data-discount='ready'] { background:#41ed98 !important; color:#013f17 !important; }
 .ff-answer__pill { display:inline-block; padding:12px 18px; border-radius:14px; background:#f9fcd3; color:#013f17; font:700 18px/1.2 'Satoshi',sans-serif; }

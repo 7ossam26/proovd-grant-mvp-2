@@ -4923,7 +4923,7 @@ html.no-motion .ff-compet__say { transition: none; }
   letter-spacing: -0.02em;
   cursor: pointer;
   outline: none;
-  box-shadow: none;
+  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
 }
 .ff-compet__next:hover { background: #3BDC8C; }
 .ff-compet__next:focus-visible { outline: 6px solid #013F17; outline-offset: 6px; }
@@ -4983,7 +4983,7 @@ html.no-motion .ff-compet__say { transition: none; }
   color: #FAFAFA;
   cursor: pointer;
   outline: none;
-  box-shadow: none;
+  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
 }
 .ff-compet__done:hover { background: #3BDC8C; }
 .ff-compet__done:focus-visible { outline: 6px solid #013F17; outline-offset: 6px; }
@@ -5326,7 +5326,7 @@ html.no-motion .ff-compet__say { transition: none; }
   color: #E9FFE1;
   cursor: pointer;
   opacity: 0;
-  box-shadow: none;
+  box-shadow: 0px 4px 16px rgba(255, 255, 255, 0.75) inset;
 }
 .ff-reach__cta:hover {
   background: #FAFAFA;
@@ -5599,7 +5599,7 @@ html.no-motion .ff-reach__cta { opacity: 1; }
   line-height: normal;
   letter-spacing: -0.02em;
   cursor: pointer;
-  box-shadow: none;
+  box-shadow: 0 5px 20px rgba(255, 255, 255, 0.66) inset;
   outline: none;
 }
 .ff-pc__cta:hover { background: #3BDC8C; }
@@ -6005,7 +6005,7 @@ html.no-motion .ff-reach__cta { opacity: 1; }
   letter-spacing: -0.02em;
   cursor: pointer;
   outline: none;
-  box-shadow: none;
+  box-shadow: 0px 3px 12px rgba(255, 255, 255, 0.42) inset;
 }
 .ff-soc__cta:hover { background: #3BDC8C; }
 .ff-soc__cta:focus-visible { outline: 3px solid #013F17; outline-offset: 4px; }
@@ -8296,7 +8296,7 @@ html.no-motion .ff-story__say { transition: none; }
   letter-spacing: -0.02em;
   cursor: pointer;
   outline: none;
-  box-shadow: none;
+  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
 }
 .ff-story__next:hover { background: #3BDC8C; }
 .ff-story__next:focus-visible { outline: 6px solid #013F17; outline-offset: 6px; }
@@ -8352,7 +8352,7 @@ html.no-motion .ff-story__say { transition: none; }
   color: #FAFAFA;
   cursor: pointer;
   outline: none;
-  box-shadow: none;
+  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
 }
 .ff-story__done:hover { background: #3BDC8C; }
 .ff-story__done:focus-visible { outline: 6px solid #013F17; outline-offset: 6px; }
@@ -8737,7 +8737,7 @@ html.no-motion .ff-story__say { transition: none; }
   letter-spacing: -0.02em;
   cursor: pointer;
   /* The owner ruling's inset highlight, at the reference's own values. */
-  box-shadow: none;
+  box-shadow: 0px 3px 12px rgba(255, 255, 255, 0.42) inset;
   outline: none;
 }
 .ff-ll__cta:hover { background: #3BDC8C; }
@@ -9077,7 +9077,7 @@ html.no-motion .ff-story__say { transition: none; }
   line-height: normal;
   letter-spacing: -.02em;
   cursor: pointer;
-  box-shadow: none;
+  box-shadow: 0 3px 12px rgba(255, 255, 255, .42) inset;
 }
 .ff-brandlogo__cta:hover { background: #3BDC8C; }
 .ff-brandlogo__help:focus-visible,
@@ -9648,7 +9648,7 @@ html.no-motion .ff-story__say { transition: none; }
   letter-spacing: -0.02em;
   cursor: pointer;
   outline: none;
-  box-shadow: none;
+  box-shadow: 0px 3px 12px rgba(255, 255, 255, 0.42) inset;
   transition: background 0.2s ease;
 }
 .ff-vis__cta:hover { background: #3BDC8C; }
@@ -10226,7 +10226,7 @@ html.no-motion .ff-story__say { transition: none; }
   letter-spacing: -0.02em;
   cursor: pointer;
   outline: none;
-  box-shadow: none;
+  box-shadow: 0px 3px 12px rgba(255, 255, 255, 0.42) inset;
   transition: background 0.2s ease;
 }
 .ff-col__cta:hover { background: #3BDC8C; }
@@ -10583,7 +10583,7 @@ html.no-motion .ff-story__say { transition: none; }
   line-height: normal;
   letter-spacing: -0.02em;
   cursor: pointer;
-  box-shadow: none;
+  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
   outline: none;
 }
 .ff-vc__cta:hover { background: #3BDC8C; }
@@ -10809,7 +10809,7 @@ html.no-motion .ff-story__say { transition: none; }
      be a difference rather than a fix. */
   padding: 1px 6px;
   font-size: clamp(16px, 1.6vw, 23px);
-  box-shadow: none;
+  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
 }
 
 .ff-vc__more-label {
@@ -11271,7 +11271,7 @@ html.no-motion .ff-story__say { transition: none; }
   letter-spacing: -0.02em;
   cursor: pointer;
   outline: none;
-  box-shadow: none;
+  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
 }
 .ff-int__cta:hover { background: #3BDC8C; }
 .ff-int__cta:focus-visible { outline: 6px solid #013F17; outline-offset: 6px; }
@@ -11610,7 +11610,7 @@ html.no-motion .ff-story__say { transition: none; }
   line-height: normal;
   letter-spacing: -0.02em;
   cursor: pointer;
-  box-shadow: none;
+  box-shadow: 0px 3px 12px rgba(255, 255, 255, 0.42) inset;
   outline: none;
 }
 .ff-hl__cta:hover { background: #3BDC8C; }
@@ -12087,7 +12087,7 @@ html.no-motion .ff-story__say { transition: none; }
   line-height: normal;
   letter-spacing: -0.02em;
   cursor: pointer;
-  box-shadow: none;
+  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
 }
 .ff-payx__cta:hover { background: #3BDC8C; }
 
@@ -12397,7 +12397,7 @@ html.no-motion .ff-story__say { transition: none; }
   font: 900 58px/1 'Satoshi', sans-serif;
   letter-spacing: -.02em;
   cursor: pointer;
-  box-shadow: none;
+  box-shadow: 0 3px 12px rgba(255, 255, 255, .42) inset;
 }
 .ff-paypick__cta:hover,
 .ff-paypick__explainer-cta:hover { background: #3BDC8C; }
@@ -12428,7 +12428,7 @@ html.no-motion .ff-story__say { transition: none; }
 }
 .ff-paypick__modal-tag { color: #7FD9A4; font-size: clamp(11px, 1vw, 14px); font-weight: 900; letter-spacing: .16em; text-transform: uppercase; }
 .ff-paypick__modal p { margin: clamp(26px, 2.8vw, 38px) 0 0; color: #013F17; font-size: clamp(18px, 1.8vw, 26px); font-weight: 700; line-height: 1.4; letter-spacing: -.02em; text-wrap: pretty; }
-.ff-paypick__modal button { width: 100%; height: clamp(52px, 5vw, 68px); margin-top: clamp(40px, 4.4vw, 60px); border: 0; border-radius: 2px; background: #41ED98; color: #FAFAFA; font: 900 clamp(16px, 1.5vw, 22px)/1 'Satoshi', sans-serif; letter-spacing: -.02em; cursor: pointer; box-shadow: none; }
+.ff-paypick__modal button { width: 100%; height: clamp(52px, 5vw, 68px); margin-top: clamp(40px, 4.4vw, 60px); border: 0; border-radius: 2px; background: #41ED98; color: #FAFAFA; font: 900 clamp(16px, 1.5vw, 22px)/1 'Satoshi', sans-serif; letter-spacing: -.02em; cursor: pointer; box-shadow: 0 3px 12px rgba(255, 255, 255, .42) inset; }
 
 .ff-paypick__explainer-column {
   position: absolute;
@@ -12892,7 +12892,7 @@ html.no-motion .ff-story__say { transition: none; }
 .ff-faq__cta {
   border: none;
   background: #41ED98;
-  box-shadow: none;
+  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
 }
 .ff-faq__cta:hover { background: #3BDC8C; }
 .ff-faq__add:focus-visible,
@@ -13358,7 +13358,7 @@ html.no-motion .ff-story__say { transition: none; }
   border: 0;
   border-radius: 2px;
   background: #41ED98;
-  box-shadow: none;
+  box-shadow: 0 3px 12px rgba(255, 255, 255, .42) inset;
   color: #FAFAFA;
   font: 900 48px/1 'Satoshi', sans-serif;
   letter-spacing: -.02em;
@@ -13777,7 +13777,7 @@ html.no-motion .ff-story__say { transition: none; }
   border: 0;
   border-radius: 2px;
   background: #41ED98;
-  box-shadow: none;
+  box-shadow: 0 3px 12px rgba(255,255,255,.42) inset;
   color: #FAFAFA;
   font-family: 'Satoshi', sans-serif;
   font-size: 70px;
@@ -14321,7 +14321,7 @@ html.no-motion .ff-story__say { transition: none; }
   text-align: center;
   cursor: pointer;
   outline: none;
-  box-shadow: none;
+  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
 }
 .ff-fee__cta:hover { background: #3BDC8C; }
 .ff-fee__cta:focus-visible { outline: 6px solid #013F17; outline-offset: 6px; }
@@ -14596,7 +14596,7 @@ html.no-motion .ff-story__say { transition: none; }
   text-decoration: none;
   cursor: pointer;
   outline: none;
-  box-shadow: none;
+  box-shadow: 0 3px 12px rgba(255, 255, 255, 0.42) inset;
 }
 .ff-fee__sheet-cta:hover { background: #3BDC8C; color: #FAFAFA; }
 .ff-fee__sheet-cta:focus-visible { outline: 3px solid #013F17; outline-offset: 4px; }

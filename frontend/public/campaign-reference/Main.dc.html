@@ -39,7 +39,7 @@
 <link rel="stylesheet" href="./founder-interview.css?v=20261116-owner">
 <link rel="stylesheet" href="./campaign-refinements.css?v=20261105-equal-tweet2">
 <link rel="stylesheet" href="./choreography.css?v=20261116-owner">
-<link rel="stylesheet" href="./story-video.css?v=20261116-owner">
+<link rel="stylesheet" href="./story-video.css?v=20261117-player">
 <link rel="stylesheet" href="./hero-media-replicas.css?v=20261105-reviews-spacing">
 <link rel="stylesheet" href="./section-refresh.css?v=20261105-reviews-spacing">
 <script src="./campaign-chrome.js?v=20261105-corners2" defer></script>
@@ -418,11 +418,10 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 <section id="story" data-cz-scene style="background:var(--brand-surface,#ffffff); text-align:center">
 <div style="box-sizing:border-box; max-width:1168px; width:calc(100% - clamp(40px, 8.75vw, 112px)); margin:0 auto; padding:104px 0">
 <h2 data-cz="head" style="margin:0 auto; font-size:clamp(36.4px, 4.186vw, 54.6px); font-weight:500; line-height:1.05; letter-spacing:-.055em">Good moments<br>deserve another view.</h2>
-<figure class="story-video">
+<figure class="story-video" data-shape="{{ storyVideoShape }}" style="--story-ratio:{{ storyVideoRatio }}">
 <div class="story-aperture" data-placeholder="{{ storyVideoPlaceholder }}">
-<div class="story-video-media"><sc-if value="{{ storyVideoShown }}"><video src="{{ storyVideoSrc }}" preload="metadata" playsinline="" aria-label="{{ storyVideoLabel }}"></video></sc-if></div>
-<sc-if value="{{ storyVideoShown }}"><button type="button" class="story-play" aria-label="{{ storyPlayLabel }}" onClick="{{ playStoryVideo }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.6v12.8a1 1 0 0 0 1.52.85l10.1-6.4a1 1 0 0 0 0-1.7l-10.1-6.4a1 1 0 0 0-1.52.85z"/></svg></button></sc-if>
-<sc-if value="{{ storyVideoMissing }}"><span class="story-play" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.6v12.8a1 1 0 0 0 1.52.85l10.1-6.4a1 1 0 0 0 0-1.7l-10.1-6.4a1 1 0 0 0-1.52.85z"/></svg></span></sc-if>
+<div class="story-video-media"><video src="{{ storyVideoSrc }}" preload="metadata" playsinline="" aria-label="{{ storyVideoLabel }}"></video></div>
+<button type="button" class="story-play" aria-label="{{ storyPlayLabel }}" onClick="{{ playStoryVideo }}"><span class="story-play-glass"></span><svg viewBox="-1 -1 125.41 141.02" aria-hidden="true"><path d="M0 8Q0 0 6.97 3.93L116.44 65.58Q123.41 69.51 116.44 73.44L6.97 135.09Q0 139.02 0 131.02Z"/></svg></button>
 </div>
 </figure>
 <p data-cz-scene data-cz="soft" style="max-width:540px; margin:40px auto 0; font-size:17px; line-height:1.75; color:var(--brand-body,#666666); white-space:pre-line" data-field="build.public_story" data-empty="{{ storyEmpty }}">{{ storyText }}</p>
@@ -571,15 +570,16 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 </div>
 </section>
 
+<sc-if value="{{ updatesShown }}">
 <section id="updates" aria-labelledby="updates-heading" style="box-sizing:border-box; max-width:1360px; width:calc(100% - clamp(40px, 8.75vw, 112px)); margin:0 auto; padding:120px 0">
 <h2 id="updates-heading" data-cz-scene data-cz="head" style="margin:0 0 36px; font-size:clamp(40px, 4.7vw, 60px); font-weight:500; line-height:1.08; letter-spacing:-.055em">Updates</h2>
 <div class="updates-mailbox" data-cz-scene>
 <div class="mailbox-toolbar" data-cz="fade" style="--d:120">
-<div class="mailbox-inbox-label"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 4.5h15l2 9V20h-19v-6.5l2-9Z"/><path d="M2.5 13.5H8l2 3h4l2-3h5.5"/></svg><strong>Inbox</strong><span>3 updates</span></div>
+<div class="mailbox-inbox-label"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 4.5h15l2 9V20h-19v-6.5l2-9Z"/><path d="M2.5 13.5H8l2 3h4l2-3h5.5"/></svg><strong>Inbox</strong><span>{{ updateCount }}</span></div>
 <div class="mailbox-owner"><img src="{{ founderPhoto }}" alt="" width="40" height="40"><strong>{{ mailName }}</strong></div>
 </div>
 <div class="mailbox-body">
-<div class="mailbox-thread-list" data-cz-stagger="140,65" role="tablist" aria-label="Campaign updates" aria-orientation="vertical">
+<div class="mailbox-thread-list" data-cz-stagger="140,65" data-bound="true" data-text-source="campaign" role="tablist" aria-label="Campaign updates" aria-orientation="vertical">
 <sc-for list="{{ updates }}" as="u" hint-placeholder-count="3">
 <button class="mailbox-thread" data-cz="thread" type="button" role="tab" aria-selected="{{ u.selected }}" onClick="{{ u.select }}">
 <span class="mailbox-thread-meta"><span>{{ mailName }}</span><span>{{ u.short }}</span></span>
@@ -589,7 +589,7 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 </sc-for>
 </div>
 <div class="mailbox-reader" data-cz="fade" style="--d:300">
-<article class="mailbox-reading-pane" role="tabpanel">
+<article class="mailbox-reading-pane" data-bound="true" data-text-source="campaign" role="tabpanel">
 <h3 class="mailbox-subject">{{ current.title }}</h3>
 <div class="mailbox-sender">
 <img src="{{ founderPhoto }}" alt="" width="44" height="44">
@@ -612,6 +612,7 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 </div>
 </div>
 </section>
+</sc-if>
 
 <section id="workflow" class="workflow-bento" aria-labelledby="workflow-heading" style="background:var(--brand-section,#f5f5f5)">
 <div class="workflow-inner">
@@ -887,6 +888,12 @@ class Component extends DCLogic {
    * a community" — its name, logo and wording (communities.js) — rather than always Discord. The supplied reference
    * keeps its Discord server, Clip Lab; a campaign with no community linked shows a plain one.
    */
+  /* The campaign's own updates (2026-11-17), as Admin wrote them, or null for the samples. An empty list is "none". */
+  updatesOf() {
+    const page = this.state.page && typeof this.state.page === 'object' ? this.state.page : null;
+    const saved = page && page.design && page.design.updates;
+    return saved && Array.isArray(saved.items) ? saved.items : null;
+  }
   /* The campaign's founder interview (2026-11-16): the recording and transcript Admin added, or null for the sample. */
   interviewOf() {
     const page = this.state.page && typeof this.state.page === 'object' ? this.state.page : null;
@@ -922,12 +929,15 @@ class Component extends DCLogic {
       isTiktok: hS.kind === 'tiktok', isYoutube: hS.kind === 'youtube', isPodcast: hS.kind === 'podcast', isClub: hS.kind === 'club', isTweet: hS.kind === 'tweet',
       isBlog: hS.kind === 'blog', isDiscord: hS.kind === 'discord', isCourse: hS.kind === 'course', hasOverlay: !!hS.overlay
     });
-    const list = [
+    const saved = this.updatesOf();
+    /* A saved day (`YYYY-MM-DD`) as the inbox writes it: "10 Oct" in the list, "Saturday, October 10, 2026" when open. */
+    const day = (iso, style) => { const d = new Date(String(iso) + 'T00:00:00Z'); return isNaN(d.getTime()) ? '' : d.toLocaleDateString(style === 'short' ? 'en-GB' : 'en-US', style === 'short' ? { day: 'numeric', month: 'short', timeZone: 'UTC' } : { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }); };
+    const list = saved ? saved.map((item) => ({ title: item.title || '', short: day(item.date, 'short'), long: day(item.date, 'long'), lead: item.lead || '', body: item.body || '' })) : [
       { title: 'A closer look at the editor', short: '10 Oct', long: 'Saturday, October 10, 2026', lead: 'The screenshots show vertical framing, trimming, and editable captions.', body: 'Have a look through the gallery to see each part of the workflow.' },
       { title: 'Your clips. Your call.', short: '8 Oct', long: 'Thursday, October 8, 2026', lead: 'Choose what to keep from your own Twitch channel.', body: 'Download a keeper, shape the frame, and finish the captions before you export.' },
       { title: 'Start small. Follow the build.', short: '7 Oct', long: 'Wednesday, October 7, 2026', lead: 'Reserve now, with the $3 fee charged only if the campaign reaches its goal.', body: 'The balance comes later, after the promised release is real and usable and you confirm the payment.' }
     ];
-    const u = this.state.update;
+    const u = Math.min(this.state.update, Math.max(0, list.length - 1));
     const updates = list.map((item, n) => ({
       ...item,
       selected: n === u ? 'true' : 'false',
@@ -977,7 +987,9 @@ class Component extends DCLogic {
       slotBg: hasIdea ? 'var(--brand-raised)' : 'transparent',
       slotFg: hasIdea ? 'var(--brand-ink)' : 'var(--brand-muted)',
       updates: updates,
-      current: list[u],
+      updatesShown: list.length > 0,
+      updateCount: list.length + (list.length === 1 ? ' update' : ' updates'),
+      current: list[u] || { title: '', short: '', long: '', lead: '', body: '' },
       hCur: hCur,
       hDots: hList.map((item, k) => { return { current: k === i ? 'true' : 'false', go: hGo(k), label: 'Show ' + item.tab + ' media (' + (k + 1) + ' of ' + hN + ')' }; }),
       hNum: i + 1,
@@ -1071,6 +1083,9 @@ class Component extends DCLogic {
       : { src: './assets/83382832cc373dfab3d5542a8c137aa0.jpg', alt: 'Clipzy vertical editor with a stacked layout, trim timeline, and caption control', width: 917, height: 2048, tall: true };
     /* "Good moments deserve another view" holds a video (2026-11-16): the Founder's first video, else a placeholder. */
     const storyVideo = visuals.find((v) => v.kind === 'video');
+    // The frame takes the video's own shape (2026-11-17): the Founder's as uploaded (16:9 when its size is not on file),
+    // or the sample's, a phone video of 540 by 800.
+    const storySize = storyVideo ? (Number(storyVideo.width) > 0 && Number(storyVideo.height) > 0 ? [Number(storyVideo.width), Number(storyVideo.height)] : [16, 9]) : [540, 800];
 
     /* Reviews (2026-11-16): a campaign's page shows its own, as Admin wrote them, and only once Admin switches the
        section on with at least one review — never the reference's samples. Few reviews make one row; each row
@@ -1152,11 +1167,13 @@ class Component extends DCLogic {
       productCount: String(page ? productTiles.length : 3),
       productLabel: brand + (page ? ' product visuals' : ' product screenshots'),
       storyText: page ? (has(page.story) ? page.story.trim() : 'Story not written yet.') : 'Your stream keeps moving. Clipzy helps you revisit the moments, pick your favorites, and make them ready for a vertical feed.',
-      storyVideoShown: !!storyVideo, storyVideoMissing: !storyVideo,
+      // Without the Founder's own video a sample vertical one plays (2026-11-17), marked as placeholder content.
       storyVideoPlaceholder: storyVideo ? 'false' : 'true',
+      storyVideoRatio: storySize[0] + ' / ' + storySize[1],
+      storyVideoShape: storySize[1] > storySize[0] ? 'tall' : 'wide',
       // A moment in, so the frame shows a picture before it plays (the URL's own fragment, never sent to the server).
-      storyVideoSrc: storyVideo ? (storyVideo.src.includes('#') ? storyVideo.src : storyVideo.src + '#t=0.1') : '',
-      storyVideoLabel: storyVideo ? (has(storyVideo.alt) ? storyVideo.alt : brand + ' video') : '',
+      storyVideoSrc: storyVideo ? (storyVideo.src.includes('#') ? storyVideo.src : storyVideo.src + '#t=0.1') : './assets/story-placeholder.mp4#t=0.1',
+      storyVideoLabel: storyVideo ? (has(storyVideo.alt) ? storyVideo.alt : brand + ' video') : 'Sample video',
       storyPlayLabel: 'Play the ' + brand + ' video',
       playStoryVideo: (e) => {
         const frame = e.currentTarget.closest('.story-aperture');

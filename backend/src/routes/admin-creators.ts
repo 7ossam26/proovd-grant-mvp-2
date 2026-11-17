@@ -95,7 +95,7 @@ import {
 import type { AskContext } from '../affiliates/workspace/asks.js';
 import { isCreatorHistoryCategory } from '../affiliates/workspace/labels.js';
 import { hardDeleteAffiliate } from '../affiliates/hard-delete.js';
-import { postgresErrorCode } from '../founders/hard-delete.js';
+import { postgresErrorCode, postgresErrorMessage } from '../founders/hard-delete.js';
 
 export const ADMIN_CREATORS_PATH = '/api/admin/creators';
 
@@ -334,7 +334,7 @@ export function createAdminCreatorsRouter({
       if (code === '22023') {
         badRequest(
           res,
-          error instanceof Error ? error.message : 'The deletion confirmation was not valid.',
+          postgresErrorMessage(error) ?? 'The deletion confirmation was not valid.',
           'Check the affiliate email and give a deletion reason. Nothing was deleted.',
         );
         return;

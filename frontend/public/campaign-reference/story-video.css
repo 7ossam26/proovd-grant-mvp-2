@@ -1,12 +1,17 @@
-/* "Good moments deserve another view." holds a video (2026-11-16): a 16:9 frame with a round black play button in
-   its centre. The Founder's own video plays in it; without one it stays a pale, branded placeholder. The frame keeps
-   the section's scroll-linked aperture (choreography.js): it opens from a smaller window as it is reached, while the
-   picture inside settles from a slight zoom. No shadows: a hairline in the brand tint holds the frame. */
+/* "Good moments deserve another view." holds a video (2026-11-16), played the way the Founder dashboard shows an
+   affiliate's posts (2026-11-17): the frame takes the video's own shape — tall for a phone video — and a frosted
+   glass play triangle sits in its centre (FounderHomePosts.tsx, `PlayMark`, and founder-home.css's
+   `.home-posts__play`). The Founder's own video plays in it; without one a sample vertical video does, marked as
+   placeholder content. The frame keeps the section's scroll-linked aperture (choreography.js): it opens from a
+   smaller window as it is reached, while the picture inside settles from a slight zoom. No shadows: a hairline in
+   the brand tint holds the frame. */
 #story .story-video { box-sizing:border-box; width:100%; max-width:880px; margin:56px auto 0; }
+/* A phone video stands as the story photo did: a column a little under 400px wide. */
+#story .story-video[data-shape=tall] { width:91%; max-width:382px; }
 #story .story-aperture {
   position:relative;
   box-sizing:border-box;
-  aspect-ratio:16 / 9;
+  aspect-ratio:var(--story-ratio,16 / 9);
   overflow:hidden;
   border:1px solid color-mix(in srgb,var(--brand-solid,#121212) 12%,transparent);
   border-radius:16px;
@@ -16,38 +21,45 @@
 #story .story-video-media video { display:block; width:100%; height:100%; object-fit:contain; background:transparent; }
 #story .story-video-media video:focus-visible { outline:none; }
 
+/* The dashboard's play mark: frosted glass cut to the triangle, under a fine white edge. */
 #story .story-play {
   position:absolute;
   left:50%;
   top:50%;
   z-index:2;
   box-sizing:border-box;
-  display:grid;
-  place-items:center;
-  width:clamp(64px,8vw,88px);
-  aspect-ratio:1;
+  display:block;
+  width:clamp(44px,18%,84px);
+  aspect-ratio:123.41 / 139.02;
   margin:0;
   padding:0;
   border:0;
-  border-radius:50%;
-  background:#000000;
-  color:#ffffff;
+  background:none;
   transform:translate(-50%,-50%);
-  transition:background-color 220ms var(--cz-ease-soft,ease),scale 420ms var(--cz-ease-spring,ease),opacity 220ms ease;
+  transition:scale 420ms var(--cz-ease-spring,ease),opacity 220ms ease;
 }
-#story .story-play svg { display:block; width:40%; height:40%; margin-left:7%; fill:currentColor; }
+#story .story-play-glass {
+  --triangle:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 123.41 139.02'%3E%3Cpath d='M0 8Q0 0 6.97 3.93L116.44 65.58Q123.41 69.51 116.44 73.44L6.97 135.09Q0 139.02 0 131.02Z'/%3E%3C/svg%3E");
+  position:absolute;
+  inset:0;
+  background:rgb(255 255 255 / 53%);
+  -webkit-backdrop-filter:blur(6px);
+  backdrop-filter:blur(6px);
+  -webkit-mask:var(--triangle) center / 100% 100% no-repeat;
+  mask:var(--triangle) center / 100% 100% no-repeat;
+}
+#story .story-play svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; fill:none; stroke:rgb(255 255 255 / 90%); stroke-width:1.5px; vector-effect:non-scaling-stroke; }
 #story button.story-play { cursor:pointer; }
-@media (hover:hover) { #story button.story-play:hover { background:#262626; } }
+@media (hover:hover) { #story button.story-play:hover { scale:1.06; } }
 #story button.story-play:active { scale:.95; }
-#story button.story-play:focus-visible { outline:2px solid #000000; outline-offset:4px; }
-#story span.story-play { pointer-events:none; }
+#story button.story-play:focus-visible { outline:2px solid #ffffff; outline-offset:6px; border-radius:12px; }
 #story .story-aperture[data-playing=true] .story-play { opacity:0; pointer-events:none; }
-
-/* On a dark page the button turns over, so it stays a clear mark on the frame. */
-html[data-brand-mode=dark] #story .story-play { background:#ffffff; color:#000000; }
-@media (hover:hover) { html[data-brand-mode=dark] #story button.story-play:hover { background:#e6e6e6; } }
-html[data-brand-mode=dark] #story button.story-play:focus-visible { outline-color:#ffffff; }
 
 @media (max-width:600px) { #story .story-video { margin-top:40px; } }
 @media (prefers-reduced-motion:reduce) { #story .story-play { transition:none; } }
-@media (forced-colors:active) { #story .story-aperture { border-color:CanvasText; } #story .story-play { forced-color-adjust:none; } }
+@media (forced-colors:active) {
+  #story .story-aperture { border-color:CanvasText; }
+  #story .story-play { forced-color-adjust:none; }
+  #story .story-play-glass { background:Canvas; }
+  #story .story-play svg { stroke:CanvasText; }
+}

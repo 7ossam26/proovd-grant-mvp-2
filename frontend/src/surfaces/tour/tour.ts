@@ -59,13 +59,38 @@ export type TourSide = 'above' | 'below';
 
 export interface TourPlan {
   id: string;
+  /**
+   * How it is offered on somebody's own dashboard. 'practice' (the default)
+   * stays as a small tab. A 'demo' (2026-11-17) is gone once done, and one
+   * turned down stays as a "Demo" tab with a cross that removes it.
+   */
+  kind?: 'practice' | 'demo';
   /** The one useful thing, as the bar names it. */
   task: string;
-  intro: { title: string; body: string; art: string; start: string };
-  outro: { title: string; body: string; art: string; leave: string };
+  /** The card that opens the run; without one it starts on its first hint. */
+  intro?: { title: string; body: string; art: string; start: string };
+  /** The card that closes the run. */
+  outro?: { title: string; body: string; art: string; leave: string };
+  /** Without a closing card: what the bar says once the run is done, and its way to their own dashboard. */
+  after?: { line: string; leave: string };
   /** The way out at any point, in the person's words for where they go. */
   skip: string;
   steps: readonly TourStep[];
+  /** The run's small words where they differ from a practice run's. */
+  words?: {
+    /** Over the opening card ("Sample data · about a minute"). */
+    introKicker?: string;
+    /** Over the closing card ("Practice run finished"). */
+    outroKicker?: string;
+    /** First words in the bar, and the layer's name ("Practice run · sample data"). */
+    bar?: string;
+    name?: string;
+    /** The offer on somebody's own dashboard. */
+    offerLead?: string;
+    offerLine?: string;
+    /** The small tab that stays once it has been offered. */
+    again?: string;
+  };
 }
 
 export type TourPhase = 'intro' | 'steps' | 'done';
@@ -129,10 +154,10 @@ function settled(current: TourState): TourState {
 
 /* ── Running one ──────────────────────────────────────────────────────────── */
 
-/** Starts a run from the top: its introduction first, with nothing noted yet. */
+/** Starts a run from the top, with nothing noted yet: its introduction first, or its first hint when it has none. */
 export function beginPractice(plan: TourPlan): void {
   plans.set(plan.id, plan);
-  commit({ plan: plan.id, phase: 'intro', step: 0, facts: {} });
+  commit({ plan: plan.id, phase: plan.intro ? 'intro' : 'steps', step: 0, facts: {} });
 }
 
 /** Carries on the run of this plan if one is under way (a reload, another screen); starts one otherwise. */
@@ -178,22 +203,42 @@ export function usePractice(): TourState {
 
 const seenKey = (planId: string, who: string) => `proovd:practice:seen:${planId}:${who}`;
 
-/** Whether this person has already started, finished or turned down this practice run on this device. */
-export function practiceSeen(planId: string, who: string): boolean {
+/**
+ * Where somebody stands with a run on this device (2026-11-17): never offered
+ * it, began or turned it down ('skipped'), watched it to the end ('done'), or
+ * took it off their dashboard for good ('removed'). A demo watched to the end
+ * or removed is not offered again; one skipped stays as a small tab.
+ */
+export type PracticeStatus = 'new' | 'skipped' | 'done' | 'removed';
+
+export function practiceStatus(planId: string, who: string): PracticeStatus {
   try {
-    return window.localStorage.getItem(seenKey(planId, who)) === '1';
+    const saved = window.localStorage.getItem(seenKey(planId, who));
+    if (saved === null) return 'new';
+    // '1' is what every way out wrote before the three were told apart.
+    return saved === 'done' || saved === 'removed' ? saved : 'skipped';
   } catch {
     // With nowhere to remember it, the offer is not made again and again.
-    return true;
+    return 'removed';
   }
 }
 
-export function markPracticeSeen(planId: string, who: string): void {
+export function setPracticeStatus(planId: string, who: string, status: Exclude<PracticeStatus, 'new'>): void {
   try {
-    window.localStorage.setItem(seenKey(planId, who), '1');
+    window.localStorage.setItem(seenKey(planId, who), status === 'skipped' ? '1' : status);
   } catch {
     // Not remembered; nothing else depends on it.
   }
+}
+
+/** Whether this person has already started, finished or turned down this practice run on this device. */
+export function practiceSeen(planId: string, who: string): boolean {
+  return practiceStatus(planId, who) !== 'new';
+}
+
+/** Begun or turned down; never undoes a run watched to the end or removed. */
+export function markPracticeSeen(planId: string, who: string): void {
+  if (practiceStatus(planId, who) === 'new') setPracticeStatus(planId, who, 'skipped');
 }
 
 /** Clears what a sample dashboard kept from an earlier visit, so a run starts from its first screen. */

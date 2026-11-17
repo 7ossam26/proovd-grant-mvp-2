@@ -43,6 +43,8 @@ export interface HomeKit {
   menu: readonly { label: string; page: MenuPage; count?: number }[];
   /** The head's name, link and picture; null keeps the founder's shop. */
   head: { title: string; avatar: string; link: { href: string; text: string; label: string } | null } | null;
+  /** The Founder's own picture beside their shop's name (2026-11-17); absent on the sample, which keeps its own. */
+  avatar?: string;
   money: {
     /** A screen after Money made, when the page has one: the Creator's performance chart. */
     lead?: ReactNode;

@@ -51,9 +51,10 @@
 .ci-profile__platform .ci-icon { width:2.37cqw; }
 .ci-profile__audience { margin:4.58cqw 0 0; max-width:none; color:#0d2414; font-size:4.4cqw; font-weight:500; line-height:1.2; }
 .ci-profile__bio { margin:2.7cqw 0 0; max-width:none; color:#0f1d14; font-size:2.7cqw; font-weight:400; line-height:1.45; }
-.ci-profile__edit { display:inline-flex; align-items:center; gap:.85cqw; height:4.4cqw; margin-top:5.34cqw; padding:0 2.8cqw; border:.17cqw dashed #5d8a6c; border-radius:2.2cqw; background:transparent; color:#4a7d5b; font:500 2.37cqw/1 'Satoshi',sans-serif; cursor:pointer; transition:background-color .2s ease; }
+.ci-profile__edit { display:inline-flex; align-items:center; gap:.85cqw; height:4.4cqw; margin-top:5.34cqw; padding:0 2.8cqw; border:.17cqw dashed #5d8a6c; border-radius:2.2cqw; background:transparent; color:#4a7d5b; font:500 2.37cqw/1 'Satoshi',sans-serif; cursor:pointer; transition:background-color .2s ease, color .2s ease; }
 .ci-profile__edit svg { width:1.86cqw; height:1.86cqw; fill:currentColor; }
-.ci-profile__edit:hover { background:rgb(65 237 152 / 10%); }
+/* The brand mint a step lighter (the Confirm button's ring), with the label darkened to stay readable on it. */
+.ci-profile__edit:hover { background:#7ff3b9; color:#013f17; }
 .ci-profile__confirm { display:block; width:100%; height:8.22cqw; margin-top:7.97cqw; border:.17cqw solid #7ff3b9; border-radius:1.4cqw; background:#41ed98; color:#fafafa; font:700 3.39cqw/1 'Satoshi',sans-serif; cursor:pointer; transition:background-color .2s ease; }
 .ci-profile__confirm:hover { background:#2fdc87; }
 .ci-profile__edit:focus-visible, .ci-profile__confirm:focus-visible, .ci-profile__done:focus-visible { outline:2px solid #013f17; outline-offset:4px; }

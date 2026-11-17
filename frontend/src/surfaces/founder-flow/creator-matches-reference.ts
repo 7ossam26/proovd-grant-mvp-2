@@ -18,6 +18,11 @@ export interface CreatorMatch {
   theirAnswer?: 'accept' | 'pass' | null;
   /** A real match: what their audience is called on their channel — Subscribers, Listeners… */
   audienceWord?: string;
+  /**
+   * A real match (2026-11-17): their channel's logo and their username, opening
+   * their public profile where Proovd has its address.
+   */
+  profile?: { platform: string | null; handle: string; url: string | null };
 }
 
 const asset = (name: string) => `/assets/creator-matches/${name}.png`;

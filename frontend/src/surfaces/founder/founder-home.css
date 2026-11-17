@@ -1415,8 +1415,62 @@
   font-weight:700;
   line-height:1;
 }
+/* Gift Bonus asks once (2026-11-17): Cancel beside the mint "Gift Charles 5%", in the button's own place. */
+.home-extras__confirm {
+  position:absolute;
+  left:calc(40 * var(--p));
+  top:calc(405 * var(--p));
+  display:flex;
+  gap:calc(16 * var(--p));
+  width:calc(960 * var(--p));
+  height:calc(70 * var(--p));
+}
+.home-extras__confirm .home-extras__gift { position:static; flex:1; width:auto; height:100%; }
+.home-extras__cancel {
+  flex:0 0 calc(240 * var(--p));
+  border:max(1px, calc(2 * var(--p))) solid rgb(250 250 250 / 32%);
+  border-radius:calc(18 * var(--p));
+  background:transparent;
+  color:#fafafa;
+  cursor:pointer;
+  font-size:calc(26 * var(--p));
+  font-weight:500;
+  transition:border-color .2s ease;
+}
+.home-extras__cancel:hover { border-color:rgb(250 250 250 / 60%); }
+/* Then it says it is done, with the way back beside it. */
+.home-extras__gifted {
+  position:absolute;
+  left:calc(40 * var(--p));
+  top:calc(405 * var(--p));
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  gap:calc(14 * var(--p));
+  width:calc(960 * var(--p));
+  height:calc(70 * var(--p));
+  padding:0 calc(26 * var(--p));
+  border:max(1px, calc(1.5 * var(--p))) solid rgb(65 237 152 / 45%);
+  border-radius:calc(18 * var(--p));
+  background:rgb(65 237 152 / 12%);
+  color:#41ed98;
+  font-size:calc(28 * var(--p));
+  font-weight:700;
+  line-height:1;
+  animation:home-gifted-in .35s cubic-bezier(.22, 1, .36, 1) both;
+}
+.home-extras__gifted svg { flex:none; width:calc(30 * var(--p)); height:calc(30 * var(--p)); fill:none; stroke:currentColor; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
+.home-extras__undo { margin-left:auto; padding:calc(6 * var(--p)) 0; border:0; background:none; color:#fafafa; cursor:pointer; font-size:calc(24 * var(--p)); font-weight:500; text-decoration:underline; text-underline-offset:calc(5 * var(--p)); }
+.home-extras__confirm button:focus-visible, .home-extras__undo:focus-visible { outline:2px solid #fafafa; outline-offset:3px; }
+@keyframes home-gifted-in { from { opacity:0; transform:scale(.98); } }
+/* A gifted bonus holds its amount: the slider shows it and waits for Undo. */
+.home-bonus[data-locked] .home-bonus__input { cursor:default; }
+.home-bonus[data-locked] .home-bonus__thumb { background:#2fcf83; }
+@media (prefers-reduced-motion:reduce) { .home-extras__gifted { animation:none; } }
 /* Everything from "Talk to your Creator" down, in its own coordinates, a section's gap below the bonus card. */
-.home-extras__booking { position:absolute; left:0; top:calc(190.2 * var(--p)); width:100%; height:calc(1137 * var(--p)); }
+.home-extras__booking { position:absolute; left:0; top:calc(190.2 * var(--p)); width:100%; height:calc(1137 * var(--p)); pointer-events:none; }
+/* Its box starts inside the bonus card, so only what it holds takes the pointer; the empty top would otherwise sit over the slider and Gift Bonus. */
+.home-extras__booking > * { pointer-events:auto; }
 .home-bonus { position:absolute; inset:0; pointer-events:none; }
 .home-bonus__bubble {
   position:absolute;

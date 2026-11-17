@@ -81,6 +81,22 @@ function messageOf(error: unknown): string {
   return 'The request did not complete.';
 }
 
+/**
+ * The line over what was not deleted, saying only what happened (2026-11-17):
+ * "not attempted" only when something was waiting behind the refusal, and
+ * "everyone else is gone" only when somebody else was deleted.
+ */
+export function bulkOutcomeLead(outcome: BulkDeleteOutcome, noun: BulkDeleteNoun = FOUNDER_NOUN): string {
+  const removed = outcome.deleted.length + outcome.missing.length;
+  const left = outcome.failed.length + outcome.notAttempted.length;
+  const skipped = outcome.notAttempted.length;
+  if (outcome.stopReason && skipped > 0) {
+    return `Deletion stopped at a refusal that would apply to every ${noun.one} after it, so ${skipped} ${skipped === 1 ? 'was' : 'were'} not attempted. The ${noun.many} below are still selected.`;
+  }
+  const them = left === 1 ? `The ${noun.one} below was` : `The ${noun.many} below were`;
+  return `${them} not deleted and ${left === 1 ? 'is' : 'are'} still selected.${removed > 0 ? ' Everyone else is gone.' : ''}`;
+}
+
 /** Deletes each target in turn through `remove`. Never throws. */
 export async function deleteFoundersInTurn(
   targets: BulkDeleteTarget[],
@@ -166,6 +182,7 @@ export function BulkDeleteFoundersDialog({
 
   if (outcome) {
     const removed = outcome.deleted.length + outcome.missing.length;
+    const lead = bulkOutcomeLead(outcome, noun);
     return (
       <Overlay label={`${noun.many} not deleted`} onClose={close}>
         <div className="decision-form hard-delete-form bulk-delete-form">
@@ -173,11 +190,7 @@ export function BulkDeleteFoundersDialog({
           <h2>
             {removed} of {count} deleted
           </h2>
-          <p className="dialog-lead">
-            {outcome.stopReason
-              ? `Deletion stopped at a refusal that would apply to every ${noun.one} after it, so ${outcome.notAttempted.length} ${outcome.notAttempted.length === 1 ? 'was' : 'were'} not attempted. The ${noun.many} below are still selected.`
-              : `The ${noun.many} below were not deleted and are still selected. Everyone else is gone.`}
-          </p>
+          <p className="dialog-lead">{lead}</p>
           <ul className="bulk-delete-list">
             {outcome.failed.map(({ target, message }) => (
               <li key={target.prospectId}>

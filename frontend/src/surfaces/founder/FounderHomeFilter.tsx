@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { DropdownMenu } from 'radix-ui';
 import { motionLive } from '../../components/anim.js';
+import { tourNote } from '../tour/tour.js';
 import { METRIC_LABEL, RANGE_LABEL, type Metric, type Range } from './founder-home-data.js';
 
 export interface FilterRow<T extends string> {
@@ -261,7 +262,12 @@ export function FounderHomeFilter<T extends string>({ kind, pillClass = `home-pi
     {open && <DropdownMenu.Content forceMount ref={anchor} className={`home-filter-anchor home-filter-anchor--${kind}`} side="bottom" align={align} avoidCollisions={false} aria-labelledby={undefined} aria-label={label} onCloseAutoFocus={event => { if (openedByPointer.current) event.preventDefault(); }}>
       <div ref={panel} className={`home-filter home-filter--${kind}`} style={{ '--rows': rows.length } as CSSProperties}>
         <span ref={check} className="home-filter__check" style={{ '--baseline': current.baseline } as CSSProperties}><Chevron /></span>
-        <DropdownMenu.RadioGroup value={value} onValueChange={next => { justPicked.current = next !== value; onPick(next as T); }}>
+        <DropdownMenu.RadioGroup value={value} onValueChange={next => {
+          justPicked.current = next !== value;
+          // The demo waits on a section being picked from the dock's menu.
+          if (kind === 'dock') tourNote('section', next);
+          onPick(next as T);
+        }}>
           {rows.map(row => <DropdownMenu.RadioItem
             key={row.value}
             value={row.value}

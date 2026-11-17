@@ -355,6 +355,8 @@ export interface FieldEditView {
 }
 
 const RECENT_EDIT_LIMIT = 50;
+/** The largest count a draft's prefill columns hold: they are Postgres `integer`s. */
+const MAX_STORED_COUNT = 2_147_483_647;
 
 function iso(value: Date | null | undefined): string | null {
   return value ? value.toISOString() : null;
@@ -1165,6 +1167,14 @@ export async function updateInvitePrefills(
           'invalid_count',
           `The ${label} must be a whole number that is not negative.`,
           'Nothing you entered was lost.',
+        );
+      }
+      // The column is a 32-bit integer: past this, the save failed with a server error (2026-11-17).
+      if (value > MAX_STORED_COUNT) {
+        return refuse(
+          'count_too_large',
+          `The ${label} can be at most ${MAX_STORED_COUNT.toLocaleString('en-US')}.`,
+          'Enter a smaller number. Nothing you entered was lost.',
         );
       }
     }

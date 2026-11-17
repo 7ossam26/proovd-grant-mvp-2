@@ -118,7 +118,7 @@ import {
   type FounderMutationDeps,
 } from '../founders/mutations.js';
 import type { OnboardingContext } from '../payments/onboarding.js';
-import { hardDeleteFounder, postgresErrorCode } from '../founders/hard-delete.js';
+import { hardDeleteFounder, postgresErrorCode, postgresErrorMessage } from '../founders/hard-delete.js';
 import { hasAssignedAffiliate } from '../affiliates/matches.js';
 
 export const ADMIN_FOUNDERS_PATH = '/api/admin/founders';
@@ -433,7 +433,7 @@ export function createAdminFoundersRouter({
         if (code === '22023') {
           badRequest(
             res,
-            error instanceof Error ? error.message : 'The deletion confirmation was not valid.',
+            postgresErrorMessage(error) ?? 'The deletion confirmation was not valid.',
             'Check the Founder email and give a deletion reason. Nothing was deleted.',
           );
           return;

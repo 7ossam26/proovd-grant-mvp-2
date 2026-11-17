@@ -128,7 +128,7 @@
   try {
    for (const [path, item] of Object.entries(effectiveItems())) {
     const el = resolve(path); if (!el) continue;
-    try { applyItem(el, el === editingEl && item.text ? { ...item, text: null } : item); } catch (err) { console.warn('Clipzy edit skipped', path, err); }
+    try { applyItem(el, (el === editingEl || fromData(el)) && item.text ? { ...item, text: null } : item); } catch (err) { console.warn('Clipzy edit skipped', path, err); }
    }
   } finally { applying = false; }
  }
@@ -179,6 +179,8 @@
  /* Admin (2026-11-16): copy that is a field of the campaign, and the campaign's data with no field of its own */
  const fieldOf = el => (ADMIN && el && el.closest ? el.closest('[data-field]') : null);
  const boundOf = el => (ADMIN && el && el.closest ? el.closest('[data-bound]') : null);
+ /* words that come from the campaign's data for everyone (2026-11-17: the update inbox, written in Admin's Updates editor) */
+ const fromData = el => (el && el.closest ? el.closest('[data-text-source="campaign"]') : null);
  const inlineOk = el => !el.closest('button, summary, select, label, [role="button"]');
  const sectionOf = el => el.closest('#campaign-page section[id], #campaign-page > header, #campaign-page > footer');
  const sectionName = s => s ? (NAMES[s.id] || (s.tagName === 'HEADER' ? 'Header' : s.tagName === 'FOOTER' ? 'Footer' : 'Section')) : 'Page';
@@ -215,9 +217,9 @@
   const panel = panelOf(el); if (panel) return { kind: 'panel', el: panel.el, group: panel.group };
   if (skipped(el)) return null;
   let text = textTarget(el);
-  if (text && boundOf(text)) text = null;                       // Admin: the campaign's data with no field of its own
+  if (text && (boundOf(text) || fromData(text))) text = null;   // Admin: the campaign's data with no field of its own
   const btn = buttonOf(text || el);
-  if (btn) return { kind: 'button', el: btn, text: text && btn.contains(text) ? text : (boundOf(btn) ? null : textIn(btn)) };
+  if (btn) return { kind: 'button', el: btn, text: text && btn.contains(text) ? text : (boundOf(btn) || fromData(btn) ? null : textIn(btn)) };
   if (text) return { kind: 'text', el: text };
   for (let n = el; n && n !== document.body; n = n.parentElement) if (isFillable(n)) return { kind: isSectionEl(n) ? 'section' : 'card', el: n };
   return null;

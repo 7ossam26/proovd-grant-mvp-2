@@ -45,8 +45,285 @@ export function PageExtras(props: {
   return (
     <>
       <ReviewsEditor {...props} />
+      <UpdatesEditor {...props} />
       <InterviewEditor {...props} />
     </>
+  );
+}
+
+/* ── Product shots (Application review, 2026-11-17) ──────────────────────── */
+
+const SHOT_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,video/mp4,video/quicktime';
+const SHOT_TYPE = /^(image\/(png|jpeg|webp|gif)|video\/(mp4|quicktime))$/i;
+
+/**
+ * The page's product shots, added by Admin when the Founder has not uploaded
+ * any (or enough) on their Visuals step. Each becomes one card in the page's
+ * product section, after the ones already there; its heading and line are
+ * written on the page above. Before launch only, like every upload.
+ */
+export function ProductShotsEditor({
+  campaignId,
+  content,
+  live,
+  onSaved,
+}: {
+  campaignId: string;
+  content: CampaignPageContent | null;
+  live: boolean;
+  onSaved: () => void;
+}) {
+  const id = useId();
+  const visuals = content?.visuals ?? [];
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+
+  async function add(files: File[]) {
+    if (!files.length) return;
+    const wrong = files.find((file) => !SHOT_TYPE.test(file.type));
+    if (wrong) return setNote({ text: `${wrong.name} is not a PNG, JPEG, WebP, GIF, MP4 or MOV.`, bad: true });
+    const big = files.find((file) => file.size > MAX_AUDIO_BYTES);
+    if (big) return setNote({ text: `${big.name} is over 25 MB.`, bad: true });
+    setBusy(true);
+    let done = 0;
+    try {
+      for (const file of files) {
+        setNote({ text: files.length > 1 ? `Uploading ${done + 1} of ${files.length}: ${file.name}…` : `Uploading ${file.name}…`, bad: false });
+        await uploadFile(campaignId, file, 'visual', '');
+        done += 1;
+      }
+      setNote({ text: `${done} product shot${done === 1 ? '' : 's'} added. The page shows ${done === 1 ? 'it' : 'them'} now.`, bad: false });
+    } catch (e: unknown) {
+      setNote({ text: `${done ? `${done} of ${files.length} uploaded before this one failed. ` : ''}${failed(e)}`, bad: true });
+    } finally {
+      setBusy(false);
+      if (done) onSaved();
+    }
+  }
+
+  async function remove(assetId: string, which: number) {
+    setBusy(true);
+    setNote(null);
+    try {
+      await removeRow(campaignId, 'upload', assetId, '');
+      setNote({ text: `Shot ${which} removed from the page.`, bad: false });
+      onSaved();
+    } catch (e: unknown) {
+      setNote({ text: failed(e), bad: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const off = live || busy;
+  return (
+    <section className="record-group page-extras" aria-labelledby={`${id}-title`}>
+      <header>
+        <h2 id={`${id}-title`}>Product shots</h2>
+        <span>{visuals.length} shot{visuals.length === 1 ? '' : 's'} · one card each on the page</span>
+      </header>
+      <div className="page-extras__body">
+        <p className="page-extras__hint">
+          {live
+            ? 'The campaign is live. Product shots change before launch, like the page’s other files.'
+            : 'The Founder adds these on their Visuals step. If they haven’t, add them here: each becomes a card in the page’s product section, and you write its heading on the page above. Images or MP4/MOV video, up to 25 MB each.'}
+        </p>
+        {visuals.length ? (
+          <ul className="content-media__visuals">
+            {visuals.map((visual, index) => (
+              <li key={visual.id}>
+                {visual.kind === 'video' ? (
+                  <video src={visual.src} controls preload="metadata" aria-label={visual.alt} />
+                ) : (
+                  <img src={visual.src} alt={visual.alt} loading="lazy" />
+                )}
+                <span className="content-media__tile-actions">
+                  <span>Shot {index + 1}</span>
+                  {live ? null : (
+                    <button type="button" disabled={off} onClick={() => void remove(visual.id, index + 1)} aria-label={`Remove shot ${index + 1}`}>
+                      Remove
+                    </button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="page-extras__hint">No product shots yet. The page leaves its product section out until there is one.</p>
+        )}
+        <input
+          ref={picker}
+          type="file"
+          accept={SHOT_ACCEPT}
+          multiple
+          hidden
+          aria-label="Product shot files"
+          onChange={(e) => { void add(Array.from(e.target.files ?? [])); e.target.value = ''; }}
+        />
+      </div>
+      <div className="record-group__footer">
+        <button type="button" disabled={off} onClick={() => picker.current?.click()}>
+          {busy ? 'Working…' : 'Add product shots'}
+        </button>
+        {note ? <small role="status" className={note.bad ? 'page-extras__bad' : undefined}>{note.text}</small> : null}
+      </div>
+    </section>
+  );
+}
+
+/* ── Updates (2026-11-17) ────────────────────────────────────────────────── */
+
+type Update = { title: string; date: string; lead: string; body: string };
+
+/** As the server keeps them (`page-design.ts`). */
+const MAX_UPDATES = 20;
+const MAX_UPDATE_TITLE = 140;
+const MAX_UPDATE_LEAD = 400;
+const MAX_UPDATE_BODY = 4000;
+
+/**
+ * The page's sample updates (`public/campaign-reference/Main.dc.html`,
+ * `renderVals`): what the inbox shows until Admin saves the campaign's own, so
+ * they are where Admin starts — keep, change, reorder or remove them.
+ */
+const SAMPLE_UPDATES: readonly Update[] = [
+  { title: 'A closer look at the editor', date: '2026-10-10', lead: 'The screenshots show vertical framing, trimming, and editable captions.', body: 'Have a look through the gallery to see each part of the workflow.' },
+  { title: 'Your clips. Your call.', date: '2026-10-08', lead: 'Choose what to keep from your own Twitch channel.', body: 'Download a keeper, shape the frame, and finish the captions before you export.' },
+  { title: 'Start small. Follow the build.', date: '2026-10-07', lead: 'Reserve now, with the $3 fee charged only if the campaign reaches its goal.', body: 'The balance comes later, after the promised release is real and usable and you confirm the payment.' },
+];
+
+/** Today, as the date field writes it (`YYYY-MM-DD`, local). */
+const today = () => new Date().toLocaleDateString('en-CA');
+
+/**
+ * The page's update inbox: add, change, reorder and remove updates. Saved to
+ * the page design (`updates`); until then the page shows its samples. Removing
+ * every update and saving leaves the inbox out of the page. Before launch
+ * only — a live campaign's updates are the Founder's own posts.
+ */
+export function UpdatesEditor({
+  campaignId,
+  content,
+  live,
+  onSaved,
+}: {
+  campaignId: string;
+  content: CampaignPageContent | null;
+  live: boolean;
+  onSaved: () => void;
+}) {
+  const id = useId();
+  const saved = content?.design?.updates?.items ?? null;
+  const savedJson = JSON.stringify(saved ?? SAMPLE_UPDATES);
+  const [draft, setDraft] = useState<Update[]>(() => JSON.parse(savedJson) as Update[]);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
+  useEffect(() => { setDraft(JSON.parse(savedJson) as Update[]); }, [savedJson]);
+
+  const dirty = saved === null || JSON.stringify(draft) !== savedJson;
+  const setItem = (index: number, change: Partial<Update>) =>
+    setDraft((d) => d.map((item, i) => (i === index ? { ...item, ...change } : item)));
+  const move = (index: number, by: number) =>
+    setDraft((d) => {
+      const items = [...d];
+      const [item] = items.splice(index, 1);
+      items.splice(index + by, 0, item!);
+      return items;
+    });
+
+  async function save(items: Update[] | null, done: string) {
+    const untitled = items?.findIndex((item) => !item.title.trim()) ?? -1;
+    if (items && untitled >= 0) return setNote({ text: `Give update ${untitled + 1} a title, or remove it.`, bad: true });
+    const undated = items?.findIndex((item) => !/^\d{4}-\d{2}-\d{2}$/.test(item.date)) ?? -1;
+    if (items && undated >= 0) return setNote({ text: `Give update ${undated + 1} a date.`, bad: true });
+    setBusy(true);
+    setNote(null);
+    try {
+      await savePageDesign(campaignId, {
+        updates: items === null ? null : { items: items.map((item) => ({ title: item.title.trim(), date: item.date, lead: item.lead.trim(), body: item.body.trim() })) },
+      });
+      setNote({ text: done, bad: false });
+      onSaved();
+    } catch (e: unknown) {
+      setNote({ text: failed(e), bad: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const off = live || busy;
+  return (
+    <section className="record-group page-extras" aria-labelledby={`${id}-title`}>
+      <header>
+        <h2 id={`${id}-title`}>Updates</h2>
+        <span>
+          {draft.length} update{draft.length === 1 ? '' : 's'} · {saved === null ? 'the page’s samples' : saved.length ? 'written for this campaign' : 'none shown'}
+        </span>
+      </header>
+      <div className="page-extras__body">
+        <p className="page-extras__hint">
+          {live
+            ? 'The campaign is live, so its updates are the Founder’s own posts.'
+            : saved === null
+              ? 'The page shows these sample updates until you save the campaign’s own. Change, reorder or remove them, add new ones, then save. Saving with none leaves the inbox off the page.'
+              : 'The page’s inbox shows these, newest first as you order them. Saving with none leaves the inbox off the page.'}
+        </p>
+        <ol className="page-extras__reviews">
+          {draft.map((item, index) => (
+            <li key={index} className="page-extras__review">
+              <div className="page-extras__review-head">
+                <strong>Update {index + 1}</strong>
+                <span className="page-extras__review-actions">
+                  <button type="button" disabled={off || index === 0} onClick={() => move(index, -1)} aria-label={`Move update ${index + 1} up`}>Up</button>
+                  <button type="button" disabled={off || index === draft.length - 1} onClick={() => move(index, 1)} aria-label={`Move update ${index + 1} down`}>Down</button>
+                  <button type="button" disabled={off} onClick={() => setDraft((d) => d.filter((_, i) => i !== index))} aria-label={`Remove update ${index + 1}`}>
+                    Remove
+                  </button>
+                </span>
+              </div>
+              <div className="page-extras__pair">
+                <label className="page-extras__field">
+                  <span>Title</span>
+                  <input type="text" maxLength={MAX_UPDATE_TITLE} value={item.title} disabled={off} aria-label={`Update ${index + 1} title`} onChange={(e) => setItem(index, { title: e.target.value })} />
+                </label>
+                <label className="page-extras__field">
+                  <span>Date</span>
+                  <input type="date" value={item.date} disabled={off} aria-label={`Update ${index + 1} date`} onChange={(e) => setItem(index, { date: e.target.value })} />
+                </label>
+              </div>
+              <label className="page-extras__field">
+                <span>First line</span>
+                <input type="text" maxLength={MAX_UPDATE_LEAD} value={item.lead} disabled={off} aria-label={`Update ${index + 1} first line`} onChange={(e) => setItem(index, { lead: e.target.value })} />
+              </label>
+              <label className="page-extras__field">
+                <span>Message</span>
+                <textarea rows={3} maxLength={MAX_UPDATE_BODY} value={item.body} disabled={off} aria-label={`Update ${index + 1} message`} onChange={(e) => setItem(index, { body: e.target.value })} />
+              </label>
+            </li>
+          ))}
+        </ol>
+        {draft.length ? null : <p className="page-extras__hint">No updates. Saved like this, the page leaves its inbox out.</p>}
+      </div>
+      <div className="record-group__footer">
+        <button
+          type="button"
+          disabled={off || draft.length >= MAX_UPDATES}
+          onClick={() => setDraft((d) => [{ title: '', date: today(), lead: '', body: '' }, ...d])}
+        >
+          Add update
+        </button>
+        <button type="button" disabled={off || !dirty} onClick={() => void save(draft, draft.length ? 'Updates saved. The page shows them now.' : 'Saved with no updates. The page leaves its inbox out.')}>
+          Save updates
+        </button>
+        {saved !== null ? (
+          <button type="button" disabled={off} onClick={() => void save(null, 'The page shows its sample updates again.')}>
+            Use the samples again
+          </button>
+        ) : null}
+        {note ? <small role="status" className={note.bad ? 'page-extras__bad' : undefined}>{note.text}</small> : null}
+      </div>
+    </section>
   );
 }
 

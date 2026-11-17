@@ -24,8 +24,11 @@ import {
   markPracticeSeen,
   practiceSeen,
   practiceState,
+  practiceStatus,
+  setPracticeStatus,
   startPractice,
   usePractice,
+  type PracticeStatus,
   type TourPlan,
   type TourSide,
   type TourStep,
@@ -54,11 +57,12 @@ const OUTRO_AFTER_MS = 1400;
 
 const centre = (box: Box): Point => ({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
 
-/** The top of the run's bar, when it is laid out at the foot of the window: nothing behind it can be seen or pressed. */
-function barTop(): number | null {
+/** The run's bar, when it is laid out at the foot of the window: nothing behind it can be seen or pressed. */
+function barBox(): DOMRect | null {
   const bar = document.querySelector('.tour-bar')?.getBoundingClientRect();
-  return bar && bar.height > 0 && bar.top > window.innerHeight / 2 ? bar.top : null;
+  return bar && bar.height > 0 && bar.top > window.innerHeight / 2 ? bar : null;
 }
+const barTop = (): number | null => barBox()?.top ?? null;
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 const same = (a: Box | null, b: Box | null) =>
   a === b || (!!a && !!b && Math.abs(a.left - b.left) < 0.5 && Math.abs(a.top - b.top) < 0.5 && Math.abs(a.width - b.width) < 0.5 && Math.abs(a.height - b.height) < 0.5);
@@ -147,6 +151,20 @@ function contentBox(area: HTMLElement | null | undefined): Box | null {
   return width > 0 && height > 0 ? { left, top, width, height } : null;
 }
 
+/**
+ * Pinned to the window (a dock tab, a header's button): scrolling cannot bring it any nearer. Whatever sits
+ * inside something that scrolls is not, even where that scroller is itself fixed to the window, as the
+ * Founder's homepage is.
+ */
+function pinned(element: HTMLElement): boolean {
+  for (let node: HTMLElement | null = element; node && node !== document.body; node = node.parentElement) {
+    const style = window.getComputedStyle(node);
+    if (node !== element && /(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1) return false;
+    if (style.position === 'fixed' || style.position === 'sticky') return true;
+  }
+  return false;
+}
+
 /** What the current hint points at: the first of its targets on screen, and where it is. */
 function useTarget(selectors: readonly string[]): { box: Box | null; element: HTMLElement | null } {
   const [found, setFound] = useState<{ box: Box | null; element: HTMLElement | null }>({ box: null, element: null });
@@ -165,11 +183,14 @@ function useTarget(selectors: readonly string[]): { box: Box | null; element: HT
       let box: Box | null = null;
       if (element) {
         const rect = element.getBoundingClientRect();
-        // Behind the bar is not on screen: nobody can see it, or press it, there.
-        const floor = barTop() ?? window.innerHeight - 8;
-        const onScreen = rect.width > 0 && rect.height > 0 && rect.bottom > 8 && rect.right > 8 && rect.top < floor && rect.left < window.innerWidth - 8;
+        // Behind the bar is not on screen: nobody can see it, or press it, there. Beside the bar (the
+        // dashboard's own dock tab, at the foot of the window too) is, and so is under it once it has moved up.
+        const bar = barBox();
+        const behindBar = !!bar && rect.left < bar.right && rect.right > bar.left && rect.top >= bar.top && rect.top < bar.bottom;
+        const onScreen = rect.width > 0 && rect.height > 0 && rect.bottom > 8 && rect.right > 8 && rect.top < window.innerHeight - 8 && rect.left < window.innerWidth - 8 && !behindBar;
         if (onScreen) box = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
-        else {
+        // Something pinned that is out of sight for a moment (the dock tab, dropping to change its label) comes back by itself.
+        else if (!pinned(element)) {
           // Further down the page: bring it up, and point at it when it arrives.
           const now = Date.now();
           const last = broughtIntoView.current;
@@ -213,7 +234,11 @@ function fillField(field: HTMLElement, value: string): void {
 
 /* ── One hint ─────────────────────────────────────────────────────────────── */
 
-function Hint({ step, box, element }: { step: TourStep; box: Box; element: HTMLElement | null }) {
+function Hint({ step, box, element, ringOnly = false }: {
+  step: TourStep; box: Box; element: HTMLElement | null;
+  /** The bar is saying the hint itself, right above the thing: only the ring is drawn. */
+  ringOnly?: boolean;
+}) {
   const card = useRef<HTMLDivElement>(null);
   const [placed, setPlaced] = useState<Box | null>(null);
 
@@ -236,18 +261,18 @@ function Hint({ step, box, element }: { step: TourStep; box: Box; element: HTMLE
   const fillable = step.assist && (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement);
   return <>
     <span className="tour__ring" style={{ left: box.left - RING, top: box.top - RING, width: box.width + RING * 2, height: box.height + RING * 2 }} />
-    {arrow && <svg className="tour__arrow" aria-hidden="true">
+    {!ringOnly && arrow && <svg className="tour__arrow" aria-hidden="true">
       <path className="tour__line" d={arrow.line} />
       <path d={arrow.head} />
     </svg>}
-    <div key={step.id} className="tour-hint" ref={card} style={placed ? { left: placed.left, top: placed.top } : { left: 0, top: 0, visibility: 'hidden' }}>
+    {!ringOnly && <div key={step.id} className="tour-hint" ref={card} style={placed ? { left: placed.left, top: placed.top } : { left: 0, top: 0, visibility: 'hidden' }}>
       {/* The bar says each hint to a screen reader as it arrives; here the same words are only shown. */}
       <p>
         <span aria-hidden="true">{step.hint}</span>
         {/* The way past typing runs on in the sentence, so the hint stays the size of its words. */}
         {fillable && element && <>{' '}<button type="button" className="tour-hint__assist" onClick={() => fillField(element, step.assist!.value)}>{step.assist!.label}</button></>}
       </p>
-    </div>
+    </div>}
   </>;
 }
 
@@ -305,6 +330,7 @@ function Card({ art, kicker, title, body, primary, onPrimary, secondary, onSecon
 export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string; onLeave: () => void }) {
   const run = usePractice();
   const active = run.plan === plan.id;
+  const demo = plan.kind === 'demo';
   const step = active && run.phase === 'steps' ? plan.steps[run.step] : undefined;
   const { box, element } = useTarget(step ? step.targets(run.facts) : []);
   const [away, setAway] = useState(false);
@@ -319,8 +345,9 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
     return () => window.clearTimeout(timer);
   }, [finished]);
 
-  // Once somebody has begun a run, it is not offered to them again.
+  // Once somebody has begun a run, it is not offered to them again; a demo watched to its end is gone for good.
   useEffect(() => { if (active) markPracticeSeen(plan.id, who); }, [active, plan.id, who]);
+  useEffect(() => { if (finished && demo) setPracticeStatus(plan.id, who, 'done'); }, [finished, demo, plan.id, who]);
 
   // What the hint points at can blink out while a screen changes; only a real absence is said.
   // Further down this same page is not an absence: it is being brought into view.
@@ -331,8 +358,29 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
     return () => window.clearTimeout(timer);
   }, [step, box, element]);
 
+  // What a hint points at can be pinned where the bar is (a phone's dock tab, under the bar). Scrolling cannot
+  // bring that out, so the bar moves up to sit just above it, and says the hint itself from there.
+  const bar = useRef<HTMLDivElement>(null);
+  const [lift, setLift] = useState(0);
+  useEffect(() => {
+    if (!step || !element) { setLift(0); return; }
+    const measure = () => {
+      const node = bar.current;
+      if (!node) return;
+      // Where the bar rests, whatever it has been moved by: its place across from its box, its place down from its layout.
+      const across = node.getBoundingClientRect();
+      const restTop = node.offsetTop;
+      const target = element.getBoundingClientRect();
+      const covered = target.height > 0 && target.left < across.right && target.right > across.left && target.bottom > restTop && target.top < window.innerHeight - 4;
+      setLift(covered && pinned(element) ? Math.max(0, Math.round(restTop + node.offsetHeight - target.top + 10)) : 0);
+    };
+    measure();
+    const timer = window.setInterval(measure, 200);
+    return () => window.clearInterval(timer);
+  }, [step, element]);
+
   // While the bar is up, a dashboard that scrolls gets room under its last row (tour.css), so nothing ends up behind the bar.
-  const barUp = active && (finished ? !closing : run.phase === 'steps' && !!step);
+  const barUp = active && (finished ? !plan.outro || !closing : run.phase === 'steps' && !!step);
   useEffect(() => {
     if (!barUp) return;
     document.documentElement.classList.add('tour-on');
@@ -346,10 +394,10 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
     onLeave();
   };
 
-  if (run.phase === 'intro') {
+  if (run.phase === 'intro' && plan.intro) {
     return createPortal(<Card
       art={plan.intro.art}
-      kicker="Sample data · about a minute"
+      kicker={plan.words?.introKicker ?? 'Sample data · about a minute'}
       title={plan.intro.title}
       body={plan.intro.body}
       primary={plan.intro.start}
@@ -358,10 +406,10 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
       onSecondary={leave}
     />, document.body);
   }
-  if (closing || (!finished && !step)) {
+  if (plan.outro && (closing || (!finished && !step))) {
     return createPortal(<Card
       art={plan.outro.art}
-      kicker="Practice run finished"
+      kicker={plan.words?.outroKicker ?? 'Practice run finished'}
       title={plan.outro.title}
       body={plan.outro.body}
       primary={plan.outro.leave}
@@ -370,20 +418,27 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
   }
 
   const total = plan.steps.length;
+  // With no closing card, the bar stays once the run is done: it says so, and holds the way to their own dashboard.
+  const after = finished && !plan.outro ? plan.after : undefined;
   // One landmark for the whole layer, so the hint's own button sits inside it as the bar's do.
-  return createPortal(<div className="tour" role="region" aria-label="Practice run">
-    {step && box && <Hint step={step} box={box} element={element} />}
-    <div className="tour-bar">
+  const lifted = !!step && lift > 0;
+  return createPortal(<div className="tour" role="region" aria-label={plan.words?.name ?? 'Practice run'} data-plan={plan.id}>
+    {step && box && <Hint step={step} box={box} element={element} ringOnly={lifted} />}
+    <div className={`tour-bar${lifted ? ' is-lifted' : ''}${after ? ' is-done' : ''}`} ref={bar} style={lifted ? { translate: `0 ${-lift}px` } : undefined}>
       <div className="tour-bar__words">
-        <b>Practice run · sample data</b>
-        <p>{step && away ? step.away(run.facts) : plan.task}</p>
+        <b>{plan.words?.bar ?? 'Practice run · sample data'}</b>
+        <p>{after ? after.line : lifted ? step.hint : step && away ? step.away(run.facts) : plan.task}</p>
         {/* Each hint as it arrives, for a screen reader: the bar is there from the first hint to the last, so the change is heard. */}
         <p className="sr-only" role="status">{step ? (away ? step.away(run.facts) : step.hint) : ''}</p>
       </div>
-      <ol className="tour-bar__steps" aria-label={step ? `Step ${run.step + 1} of ${total}` : `All ${total} steps done`}>
-        {plan.steps.map((item, index) => <li key={item.id} className={!step || index < run.step ? 'is-done' : index === run.step ? 'is-now' : undefined} />)}
-      </ol>
-      <button type="button" className="tour-bar__skip" aria-label={plan.skip} onClick={leave}>Skip</button>
+      {after
+        ? <button type="button" className="tour-offer__start" onClick={leave}>{after.leave}</button>
+        : <>
+          <ol className="tour-bar__steps" aria-label={step ? `Step ${run.step + 1} of ${total}` : `All ${total} steps done`}>
+            {plan.steps.map((item, index) => <li key={item.id} className={!step || index < run.step ? 'is-done' : index === run.step ? 'is-now' : undefined} />)}
+          </ol>
+          <button type="button" className="tour-bar__skip" aria-label={plan.skip} onClick={leave}>Skip</button>
+        </>}
     </div>
   </div>, document.body);
 }
@@ -396,6 +451,41 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
  * it is there when they want it and never in the way when they don't.
  */
 export function TourOffer({ plan, who, onStart }: { plan: TourPlan; who: string; onStart: () => void }) {
+  if (plan.kind === 'demo') return <DemoOffer plan={plan} who={who} onStart={onStart} />;
+  return <PracticeOffer plan={plan} who={who} onStart={onStart} />;
+}
+
+/**
+ * A demo on somebody's own dashboard (2026-11-17): offered once in the dock
+ * tab at the foot of the page; turned down or left part-way, it stays as a
+ * small "Demo" tab with a cross that takes it off for good; watched to the end,
+ * it is gone.
+ */
+function DemoOffer({ plan, who, onStart }: { plan: TourPlan; who: string; onStart: () => void }) {
+  const [status, setStatus] = useState<PracticeStatus>(() => practiceStatus(plan.id, who));
+  useEffect(() => { if (practiceState().plan === plan.id) endPractice(); }, [plan.id]);
+  const words = plan.words ?? {};
+  const start = () => { markPracticeSeen(plan.id, who); onStart(); };
+  if (status === 'done' || status === 'removed') return null;
+  if (status === 'skipped') {
+    return createPortal(<div className="tour-again-group" role="region" aria-label={words.name ?? 'Demo'}>
+      <button type="button" className="tour-again" onClick={start}>{words.again ?? 'Demo'}</button>
+      <button type="button" className="tour-again__remove" aria-label="Remove the demo" onClick={() => { setPracticeStatus(plan.id, who, 'removed'); setStatus('removed'); }}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
+      </button>
+    </div>, document.body);
+  }
+  return createPortal(<div className="tour-offer" role="region" aria-label={words.name ?? 'Demo'}>
+    <div className="tour-bar__words">
+      <b>{words.offerLead ?? 'New here?'}</b>
+      <p>{words.offerLine ?? 'Watch a quick demo on sample data.'}</p>
+    </div>
+    <button type="button" className="tour-offer__start" onClick={start}>Start</button>
+    <button type="button" className="tour-offer__close" onClick={() => { setPracticeStatus(plan.id, who, 'skipped'); setStatus('skipped'); }}>Not now</button>
+  </div>, document.body);
+}
+
+function PracticeOffer({ plan, who, onStart }: { plan: TourPlan; who: string; onStart: () => void }) {
   const [offered, setOffered] = useState(() => !practiceSeen(plan.id, who));
   // Back on their own dashboard with a run still open (the Back button, an address typed): that run is over.
   useEffect(() => { if (practiceState().plan === plan.id) endPractice(); }, [plan.id]);

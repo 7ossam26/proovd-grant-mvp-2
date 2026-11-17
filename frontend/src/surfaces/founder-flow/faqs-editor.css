@@ -49,7 +49,7 @@
 .faqs-editor__add { display: flex; align-items: center; justify-content: center; gap: calc(20 * var(--faq-unit)); width: 100%; height: calc(82 * var(--faq-unit)); margin-top: calc(30 * var(--faq-unit)); border: 1px dashed #d6d6d6; border-radius: calc(20 * var(--faq-unit)); background: transparent; color: #555; padding: 0; font-size: calc(24 * var(--faq-unit)); font-weight: 500; }
 .faqs-editor__add > span { font-size: calc(32 * var(--faq-unit)); font-weight: 300; }
 .faqs-editor__add:hover:not(:disabled) { border-color: #a2afa8; background: #f5faf7; }
-.faqs-editor__next { display: block; width: calc(100% + 10 * var(--faq-unit)); height: calc(90 * var(--faq-unit)); margin: calc(67 * var(--faq-unit)) 0 0 calc(-4 * var(--faq-unit)); border: 0; border-radius: calc(18 * var(--faq-unit)); padding: 0; color: #fff; background: #41ed98; font-size: calc(38 * var(--faq-unit)); font-weight: 900; box-shadow: none; }
+.faqs-editor__next { display: block; width: calc(100% + 10 * var(--faq-unit)); height: calc(90 * var(--faq-unit)); margin: calc(67 * var(--faq-unit)) 0 0 calc(-4 * var(--faq-unit)); border: 0; border-radius: calc(18 * var(--faq-unit)); padding: 0; color: #fff; background: #41ed98; font-size: calc(38 * var(--faq-unit)); font-weight: 900; box-shadow: inset 0 calc(3 * var(--faq-unit)) calc(8 * var(--faq-unit)) #ffffff80; }
 .faqs-editor__next:disabled { background: #a2afa8; }
 .faqs-editor__status { min-height: calc(30 * var(--faq-unit)); margin-top: calc(16 * var(--faq-unit)); color: #6b7c70; font-size: max(12px, calc(16 * var(--faq-unit))); }
 .faqs-editor__status p { margin: 0; color: #a12424; }

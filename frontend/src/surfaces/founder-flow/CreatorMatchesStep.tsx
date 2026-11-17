@@ -16,11 +16,12 @@
  * campaign never shows them, and nothing chosen on the sample is sent anywhere.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useParams } from 'react-router';
 import { Dialog } from 'radix-ui';
-import { AFFILIATE_SUBTYPE_DEFINITIONS, CREATOR_CHANNEL_TILES } from '@proovd/shared';
+import { AFFILIATE_SUBTYPE_DEFINITIONS, CREATOR_CHANNEL_TILES, compactAudience } from '@proovd/shared';
 import { decideMatch, fetchMatches, requestMeeting, type FounderMatch } from '../founder/api.js';
+import { OpenIcon } from '../founder/FounderHomeHead.js';
 import { FlowPage, useFlowNav } from './FlowPage.js';
 import { PITCH_DEMO } from './referenceWalkthrough.js';
 import { founderPracticePath } from '../tour/tours.js';
@@ -42,13 +43,6 @@ const channelOf = (platform: string | null): string =>
   ?? AFFILIATE_SUBTYPE_DEFINITIONS.find(subtype => subtype.id === platform)?.label
   ?? '';
 
-/** `184K followers` → `184K`: the stored size carries its own word, which the channel supplies here. */
-function audienceFigure(stored: string | null): string {
-  const value = (stored ?? '').trim();
-  const figure = value.match(/^[\d.,]+\s*[kKmMbB]?\+?/)?.[0]?.replace(/\s+/g, '');
-  return figure ? figure.toUpperCase() : value;
-}
-
 /** One of this campaign's matches, as the profile screen draws it. */
 export function matchCreator(match: FounderMatch, index: number): CreatorMatch {
   return {
@@ -57,14 +51,25 @@ export function matchCreator(match: FounderMatch, index: number): CreatorMatch {
     handle: channelOf(match.platform),
     // Their profile picture, when Proovd has one; the screen draws their initial otherwise.
     avatar: match.photo ?? '', portrait: match.photo ?? '',
-    followers: audienceFigure(match.audience) || '—', reach: '—', engagement: '—',
+    // `250000` → `250K`, `184K followers` → `184K`: the channel supplies the word.
+    followers: compactAudience(match.audience) || '—', reach: '—', engagement: '—',
     bio: match.bio || match.niche || 'This affiliate has not added a bio yet.',
     socials: [],
     ...(match.decision ? { decision: match.decision === 'accept' ? 'accepted' as const : 'passed' as const } : {}),
     share: match.percent,
     theirAnswer: match.affiliateDecision,
     audienceWord: AUDIENCE_WORDS[match.platform ?? ''] ?? 'Followers',
+    ...(match.handle ? { profile: { platform: match.platform, handle: match.handle.startsWith('@') ? match.handle : `@${match.handle}`, url: match.profileUrl ?? null } } : {}),
   };
+}
+
+/** Each channel's own mark, where it has one; a web link's globe for the rest (2026-11-17). */
+function ChannelLogo({ platform }: { platform: string | null }) {
+  if (platform === 'instagram') return <img src="/assets/social-instagram.svg" alt="" />;
+  if (platform === 'tiktok') return <img src="/assets/community/tiktok.svg" className="creator-matches__tiktok" alt="" />;
+  if (platform === 'youtube') return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="5" width="21" height="14" rx="4" fill="#ff0000" /><path d="m10 9 5.5 3-5.5 3z" fill="#fff" /></svg>;
+  if (platform === 'podcast' || platform === 'podcast_host') return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#8a4dff" strokeWidth="2" strokeLinecap="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>;
+  return <img src="/assets/social-website.svg" alt="" />;
 }
 
 export function CreatorMatchesStep() {
@@ -134,6 +139,8 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onDecide, onF
   }));
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
+  const finishSoon = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(finishSoon.current), []);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [dialog, setDialog] = useState<'accept' | 'call' | null>(null);
@@ -143,8 +150,8 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onDecide, onF
   const accepted = creators.filter(item => decisions[item.id] === 'accepted').length;
   const canDecide = demo || !!onDecide;
   const metrics: [string, string][] = creator.share == null
-    ? [['Followers', creator.followers], ['Reach', creator.reach], ['Engagement', creator.engagement]]
-    : [[creator.audienceWord ?? 'Followers', creator.followers], ['Their share', `${creator.share}%`]];
+    ? [['Followers', compactAudience(creator.followers) || creator.followers], ['Reach', creator.reach], ['Engagement', creator.engagement]]
+    : [[creator.audienceWord ?? 'Followers', compactAudience(creator.followers) || creator.followers], ['Their share', `${creator.share}%`]];
 
   function select(next: number) {
     if (saving.current) return;
@@ -161,7 +168,10 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onDecide, onF
       if (demo) writeCreatorDecisions(campaignId, updated);
       setDecisions(updated); setDialog(null);
       setNotice(next === 'accepted' ? `You accepted ${creator.name}.` : `You passed on ${creator.name}.`);
-      if (index < creators.length - 1) setIndex(index + 1);
+      // Accepting the last one still waiting goes on by itself (owner, 2026-11-17), a beat after the
+      // confirmation shows, rather than leaving the Founder to find Finalize.
+      if (next === 'accepted' && creators.every(item => updated[item.id])) finishSoon.current = setTimeout(onFinalize, 900);
+      else if (index < creators.length - 1) setIndex(index + 1);
     } catch { setError('We couldn’t save your choice. Please try again.'); }
     finally { saving.current = false; setBusy(false); }
   }
@@ -189,14 +199,25 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onDecide, onF
 
       <div className="creator-matches__profile">
       <dl className="creator-matches__metrics">
-        {metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+        {metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd style={{ '--chars': Math.max(value.length, 4) } as CSSProperties}>{value}</dd></div>)}
       </dl>
       <div className="creator-matches__portrait" data-placeholder={!creator.portrait || undefined}>
         {creator.portrait || creator.avatar ? <img key={creator.id} src={creator.portrait || creator.avatar} alt={creator.name} draggable="false" /> : <span className="creator-matches__portrait-initials" aria-label={`No photo available for ${creator.name}`}>{creator.name.replace(/^@/, '').slice(0, 2).toUpperCase()}</span>}
       </div>
       <article className="creator-matches__details" aria-labelledby="creator-match-name">
         <h1 id="creator-match-name">{creator.name}</h1>
-        <p className="creator-matches__handle">{creator.handle}</p>
+        {creator.profile ? <p className="creator-matches__handle creator-matches__handle--profile">
+          {creator.profile.url
+            ? <a className="creator-matches__profile-link" href={creator.profile.url} target="_blank" rel="noopener noreferrer" aria-label={`${creator.profile.handle} on ${creator.handle || 'their channel'}, opens in a new tab`}>
+                <span className="creator-matches__logo"><ChannelLogo platform={creator.profile.platform} /></span>
+                <span>{creator.profile.handle}</span>
+                <span className="creator-matches__open"><OpenIcon /></span>
+              </a>
+            : <span className="creator-matches__profile-link" aria-label={`${creator.profile.handle} on ${creator.handle || 'their channel'}`}>
+                <span className="creator-matches__logo"><ChannelLogo platform={creator.profile.platform} /></span>
+                <span>{creator.profile.handle}</span>
+              </span>}
+        </p> : <p className="creator-matches__handle">{creator.handle}</p>}
         <div className="creator-matches__links">
           <div className="creator-matches__socials">
             {creator.socials.map(social => <a href={social.url} key={social.platform} target="_blank" rel="noreferrer" aria-label={`${creator.name} on ${social.platform === 'instagram' ? 'Instagram' : 'TikTok'}`}>
@@ -222,11 +243,10 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onDecide, onF
     </div>
     {onBack && <button type="button" className="creator-matches__back" aria-label="Back to affiliate parade" disabled={busy} onClick={onBack}><Arrow direction="left" />Back</button>}
     <Dialog.Root open={dialog !== null} onOpenChange={open => { if (!open && !busy) { setDialog(null); setError(''); } }}>
-      <Dialog.Portal><Dialog.Overlay className="creator-matches-dialog__overlay" /><Dialog.Content className="creator-matches-dialog">
+      {/* Accepting asks with the title and its buttons alone: no terms line under it (owner, 2026-11-17). */}
+      <Dialog.Portal><Dialog.Overlay className="creator-matches-dialog__overlay" /><Dialog.Content className="creator-matches-dialog" {...(dialog === 'accept' ? { 'aria-describedby': undefined } : {})}>
         <Dialog.Title>{dialog === 'accept' ? `Accept ${creator.name}` : 'Schedule a call'}</Dialog.Title>
-        <Dialog.Description>{dialog === 'accept'
-          ? `${creator.name} earns ${creator.share ?? 0}% of each sale made through their link. ${creator.theirAnswer === 'accept' ? 'They have already accepted your pitch, so accepting starts the partnership.' : 'The partnership starts once they accept your pitch too.'}`
-          : demo ? 'This reference profile has no booking link. Call requests become available when a creator is connected to your campaign.' : `Send a call request for ${creator.name}. Proovd will follow up to arrange a time.`}</Dialog.Description>
+        {dialog === 'call' && <Dialog.Description>{demo ? 'This reference profile has no booking link. Call requests become available when a creator is connected to your campaign.' : `Send a call request for ${creator.name}. Proovd will follow up to arrange a time.`}</Dialog.Description>}
         {dialog === 'call' && !demo && <label>Message<textarea value={message} onChange={event => setMessage(event.target.value)} disabled={busy} maxLength={1000} placeholder="What would you like to discuss?" /></label>}
         {error && <p role="alert">{error}</p>}
         <div className="creator-matches-dialog__actions">

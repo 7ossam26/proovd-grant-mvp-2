@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type UIEvent } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
-import { founderDashboardPath } from '@proovd/shared';
+import { avatarSource, founderDashboardPath } from '@proovd/shared';
 import { motionLive } from '../../components/anim.js';
 import { SurfaceLoading } from '../../features/public/states.js';
 import { PITCH_DEMO } from '../founder-flow/referenceWalkthrough.js';
-import { fetchWorkspace } from './api.js';
+import { fetchCreatorPosts, fetchFounderDetails, fetchMatches, fetchWorkspace, type FounderMatch } from './api.js';
+import { FOUNDER_KIT, HomeKitProvider } from './home-kit.js';
+import { HomeWaiting, type WaitingGroup, type WaitingTone } from './FounderHomeWaiting.js';
 import { FounderDashboard } from './FounderDashboard.js';
 import { AddChartMenu, ChartTabMenu, PinMark } from './FounderHomeAddChart.js';
 import { FounderHomeFilter, METRIC_ROWS, RANGE_ROWS, type FilterRow } from './FounderHomeFilter.js';
@@ -53,7 +55,7 @@ import {
 } from './founder-home-data.js';
 import { TourLayer, TourOffer } from '../tour/TourLayer.js';
 import { beginPractice, clearKept, tourNote } from '../tour/tour.js';
-import { FOUNDER_TOUR, founderPracticePath } from '../tour/tours.js';
+import { FOUNDER_DEMO, founderPracticePath } from '../tour/tours.js';
 import './founder-home.css';
 
 /**
@@ -68,28 +70,61 @@ export function FounderHome() {
   return <FounderHomeLoader campaignId={campaignId} />;
 }
 
+/** What each kind of affiliate is doing while there is nothing to count yet, by their channel or type. */
+const ACTIVITIES: readonly { word: string; tone: WaitingTone; channels: readonly string[] }[] = [
+  { word: 'Posting', tone: 'mint', channels: ['youtube', 'tiktok', 'instagram', 'social_creator'] },
+  { word: 'Writing', tone: 'sun', channels: ['newsletter', 'newsletter_blog_operator'] },
+  { word: 'Recording', tone: 'sky', channels: ['podcast', 'podcast_host'] },
+  { word: 'Sharing', tone: 'lilac', channels: ['community', 'community_owner', 'course', 'course_instructor', 'student', 'student_affiliate', 'niche_marketer'] },
+];
+
+/** The campaign's affiliates, grouped by what they are doing; their own picture where Proovd has one. */
+export function waitingGroups(matches: readonly FounderMatch[]): WaitingGroup[] {
+  const working = matches.filter(match => match.state !== 'ended');
+  const groups = ACTIVITIES
+    .map(({ word, tone, channels }) => ({
+      word,
+      tone,
+      photos: working.filter(match => channels.includes(match.platform ?? '')).map(match => ({ src: match.photo || '/assets/avatar.webp', alt: match.handle ?? '' })),
+    }))
+    .filter(group => group.photos.length > 0);
+  return groups.length ? groups : ACTIVITIES.slice(0, 2).map(({ word, tone }) => ({ word, tone, photos: [] }));
+}
+
 function FounderHomeLoader({ campaignId }: { campaignId: string }) {
   const navigate = useNavigate();
   const sample = campaignId === 'reference';
   const [company, setCompany] = useState<string | null>(sample ? 'Data link' : null);
+  const [avatar, setAvatar] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState<readonly WaitingGroup[] | null>(null);
   const [loaded, setLoaded] = useState(sample);
 
   useEffect(() => {
     if (sample) return;
     let cancelled = false;
-    fetchWorkspace(campaignId)
-      .then(({ workspace }) => { if (!cancelled) setCompany(workspace.businessName?.trim() || null); })
-      .catch(() => undefined)
-      .finally(() => { if (!cancelled) setLoaded(true); });
+    void Promise.all([
+      fetchWorkspace(campaignId).then(({ workspace }) => workspace.businessName?.trim() || null, () => null),
+      // Their own picture beside their shop's name, never the sample's (2026-11-17).
+      fetchFounderDetails(campaignId).then(({ details }) => avatarSource(details.avatar), () => null),
+      // Nothing to count until an affiliate hands in a post: until then the homepage shows who is at work on it.
+      fetchCreatorPosts(campaignId).then(({ posts }) => posts.filter(post => post.status !== 'rejected').length, () => null),
+      fetchMatches(campaignId).then(({ matches }) => matches, () => [] as FounderMatch[]),
+    ]).then(([name, picture, posts, matches]) => {
+      if (cancelled) return;
+      setCompany(name);
+      setAvatar(picture ?? '/assets/avatar.webp');
+      setWaiting(posts === 0 ? waitingGroups(matches) : null);
+    }).finally(() => { if (!cancelled) setLoaded(true); });
     return () => { cancelled = true; };
   }, [campaignId, sample]);
 
+  const kit = useMemo(() => (avatar ? { ...FOUNDER_KIT, avatar, money: { ...FOUNDER_KIT.money, founderFace: avatar } } : FOUNDER_KIT), [avatar]);
   if (!loaded) return <SurfaceLoading subject="your homepage" reference="Your campaign" />;
-  return <>
-    <FounderHomePages campaignId={campaignId} shopName={company ? `${company}’s Shop` : 'Your Shop'} />
-    {/* The practice run: offered once, then kept as a small link in the corner. */}
-    <TourOffer plan={FOUNDER_TOUR} who={campaignId} onStart={() => void navigate(founderPracticePath(campaignId))} />
-  </>;
+  return <HomeKitProvider value={kit}>
+    <FounderHomePages campaignId={campaignId} shopName={company ? `${company}’s Shop` : 'Your Shop'} waiting={waiting} />
+    {/* The demo: offered once; skipped, it stays as a small tab that can be removed; watched, it is gone. */}
+    <TourOffer plan={FOUNDER_DEMO} who={campaignId} onStart={() => void navigate(founderPracticePath(campaignId))} />
+  </HomeKitProvider>;
 }
 
 /** The sample campaign a practice run happens on: the homepage's own sample data, apart from anything real. */
@@ -116,7 +151,7 @@ export function FounderHomePractice() {
     if (!PITCH_DEMO) return;
     // Before the homepage mounts and starts saying what is on its screen.
     clearKept(`proovd:founder-home:${PRACTICE_CAMPAIGN}:`);
-    beginPractice(FOUNDER_TOUR);
+    beginPractice(FOUNDER_DEMO);
     setBegun(true);
   }, []);
   // The designed homepage is the pitch build's; anywhere else the Founder has the working dashboard.
@@ -124,7 +159,7 @@ export function FounderHomePractice() {
   if (!begun) return null;
   return <>
     <FounderHomePages campaignId={PRACTICE_CAMPAIGN} shopName="Data link’s Shop" />
-    <TourLayer plan={FOUNDER_TOUR} who={campaignId} onLeave={() => void navigate(founderDashboardPath(campaignId), { replace: true })} />
+    <TourLayer plan={FOUNDER_DEMO} who={campaignId} onLeave={() => void navigate(founderDashboardPath(campaignId), { replace: true })} />
   </>;
 }
 
@@ -148,15 +183,25 @@ function rememberPage(campaignId: string, page: HomePage) {
   }
 }
 
-/** The homepage's pages, one at a time, as the side menu picks them. */
-export function FounderHomePages({ campaignId, shopName }: { campaignId: string; shopName: string }) {
+/**
+ * The homepage's pages, one at a time, as the side menu picks them. With
+ * nothing to count yet (`waiting`), Reach is the screen that says who is at
+ * work on it (2026-11-17).
+ */
+export function FounderHomePages({ campaignId, shopName, waiting = null }: {
+  campaignId: string; shopName: string;
+  waiting?: readonly WaitingGroup[] | null;
+}) {
   const [page, setPage] = useState<HomePage>(() => rememberedPage(campaignId));
   // Where Payouts' Back returns to: the page before it, or Reach after a reload straight onto it.
   const before = useRef<HomePage>('reach');
   // A quick link opens Reach at the section it names, which Reach reads as it opens.
   const pick = (next: HomePage, section?: ReachSection) => {
     if (section) rememberSection(campaignId, section);
-    if (next !== page) before.current = page;
+    if (next !== page) {
+      before.current = page;
+      tourNote('page', next);
+    }
     setPage(next);
     rememberPage(campaignId, next);
   };
@@ -164,7 +209,28 @@ export function FounderHomePages({ campaignId, shopName }: { campaignId: string;
   if (page === 'feedback') return <FounderFeedbackScreen campaignId={campaignId} shopName={shopName} onPage={pick} />;
   if (page === 'shop') return <FounderShopScreen campaignId={campaignId} onPage={pick} />;
   if (page === 'payouts') return <FounderPayoutsScreen campaignId={campaignId} shopName={shopName} onPage={pick} onBack={() => pick(before.current === 'payouts' ? 'reach' : before.current)} />;
+  if (waiting) return <FounderWaitingScreen campaignId={campaignId} shopName={shopName} groups={waiting} onPage={pick} />;
   return <FounderHomeScreen campaignId={campaignId} shopName={shopName} onPage={pick} />;
+}
+
+/** Reach before there is anything to count: who is at work, and that the dashboard opens with the first numbers. */
+function FounderWaitingScreen({ campaignId, shopName, groups, onPage }: {
+  campaignId: string; shopName: string; groups: readonly WaitingGroup[]; onPage: (page: HomePage) => void;
+}) {
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  return <div className="home home--waiting">
+    <div className="home__stage home__stage--waiting">
+      <div className="home__pins">
+        <HomeHead campaignId={campaignId} shopName={shopName} menuButton={menuButton} menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />
+        <div className="home__dock">
+          <a className="home__help" href="/support" aria-label="Get help"><span>?</span></a>
+        </div>
+        <FounderHomeMenu open={menuOpen} onClosed={() => setMenuOpen(false)} returnFocusTo={menuButton} page="reach" onPage={onPage} />
+      </div>
+      <HomeWaiting groups={groups} />
+    </div>
+  </div>;
 }
 
 /* Bar positions, axis labels and tick positions are reference pixels from the design. */

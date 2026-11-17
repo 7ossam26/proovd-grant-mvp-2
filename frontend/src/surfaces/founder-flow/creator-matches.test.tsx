@@ -20,6 +20,46 @@ const match = (over: Partial<FounderMatch> = {}): FounderMatch => ({
   decision: null, affiliateDecision: null, state: 'waiting', ...over,
 });
 
+describe('creator matches: their channel', () => {
+  it('shows each affiliate’s channel logo and username, opening their profile where Proovd has its address', async () => {
+    const user = userEvent.setup();
+    const creators = [
+      matchCreator(match({ associationId: 'ig', handle: 'aff5', platform: 'instagram', profileUrl: 'https://www.instagram.com/aff5/' }), 0),
+      matchCreator(match({ associationId: 'st', handle: '@aff3', platform: 'student', profileUrl: null }), 1),
+    ];
+    render(<CreatorMatchesScreen campaignId="real" creators={creators} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
+    const link = screen.getByRole('link', { name: '@aff5 on Instagram, opens in a new tab' });
+    expect(link.getAttribute('href')).toBe('https://www.instagram.com/aff5/');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.querySelector('img')?.getAttribute('src')).toBe('/assets/social-instagram.svg');
+
+    // No address on file: the logo and their username, with nothing to open.
+    await user.click(screen.getByRole('button', { name: 'View @aff3' }));
+    expect(screen.queryByRole('link', { name: /@aff3/ })).toBeNull();
+    expect(screen.getByLabelText('@aff3 on Student').textContent).toContain('@aff3');
+  });
+});
+
+describe('creator matches: the last accept', () => {
+  it('goes on by itself once the last affiliate waiting is accepted, and not before', async () => {
+    const user = userEvent.setup();
+    const onDecide = vi.fn().mockResolvedValue(undefined);
+    const onFinalize = vi.fn();
+    const creators = [matchCreator(match(), 0), matchCreator(match({ associationId: 'assoc-2', handle: '@second' }), 1)];
+    render(<CreatorMatchesScreen campaignId="real" creators={creators} demo={false} onDecide={onDecide} onFinalize={onFinalize} />);
+
+    await user.click(screen.getByRole('button', { name: 'Accept' }));
+    await user.click(screen.getByRole('button', { name: 'Accept these terms' }));
+    await waitFor(() => expect(screen.getByText('1 / 2 Creators Accepted')).toBeVisible());
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    expect(onFinalize).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Accept' }));
+    await user.click(screen.getByRole('button', { name: 'Accept these terms' }));
+    await waitFor(() => expect(onFinalize).toHaveBeenCalledTimes(1), { timeout: 2000 });
+  });
+});
+
 describe('creator matches', () => {
   it('draws a real match from what the affiliate shows publicly, with their share and no invented photo', () => {
     const creator = matchCreator(match(), 0);
@@ -49,8 +89,9 @@ describe('creator matches', () => {
 
     await user.click(screen.getByRole('button', { name: 'Accept' }));
     expect(onDecide).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog')).toHaveTextContent('@mayaspeaks earns 30% of each sale made through their link.');
-    expect(screen.getByRole('dialog')).toHaveTextContent('The partnership starts once they accept your pitch too.');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Accept @mayaspeaks');
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('of each sale made through their link');
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('The partnership starts once');
     await user.click(screen.getByRole('button', { name: 'Accept these terms' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('couldn’t save your choice');
     await user.click(screen.getByRole('button', { name: 'Accept these terms' }));

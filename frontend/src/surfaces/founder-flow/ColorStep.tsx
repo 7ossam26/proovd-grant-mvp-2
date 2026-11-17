@@ -268,10 +268,7 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
       <HelpDrawer pageId="color" param={campaignId} trigger={<button type="button" className="ff-colors__help">Help</button>} />
     </header>
     <div className="ff-colors__content" data-kb-group>
-      {/* One saved color is this page's half of the branding discount, so the
-          badge lights as "ready" then, the way Visuals does after an upload;
-          the server still decides "saved" (it needs the logo too). */}
-      <DiscountPill fee={state.fee} item="branding" className="ff-colors__pill" celebration={celebration} ready={saved.length > 0} />
+      <DiscountPill fee={state.fee} item="branding" className="ff-colors__pill" celebration={celebration} />
       <h1 data-stage-anim="head">Show us your colors!</h1>
       <div className="ff-colors__panel" data-stage-anim="panel">
         <div className="ff-colors__picker">

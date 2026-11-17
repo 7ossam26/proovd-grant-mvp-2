@@ -26,7 +26,7 @@ import {
 } from './recordGroup.js';
 import { buildContentGroups, readSupplement, type SetupRow } from './setupFields.js';
 import { centsFromDollars, savePageDesign } from './contentEdits.js';
-import { PageExtras } from './pageExtras.js';
+import { PageExtras, ProductShotsEditor } from './pageExtras.js';
 
 const enc = encodeURIComponent;
 
@@ -306,6 +306,8 @@ export function PageCopySection({ detail, panel, onSaved }: StageProps) {
           The Founder sees this page once you approve them for payment.
         </p>
       ) : null}
+      {/* Shots the Founder has not uploaded can be added here (2026-11-17); Campaign setup has its own "Add visuals". */}
+      <ProductShotsEditor campaignId={campaignId} content={content} live={live} onSaved={onSaved} />
       <PageExtras campaignId={campaignId} content={content} live={live} onSaved={onSaved} />
       <RecordGroup
         title="Page details"

@@ -7,6 +7,9 @@ export interface BookOrigin { x:number; y:number; height:number; spine:boolean }
 /** A book's own two pages, for one that isn't a founder help topic. */
 export interface BookPages { left:ReactNode; right:ReactNode }
 
+/** What counts as the book: a click anywhere else closes it. */
+const BOOK_PARTS = '.support-reader__page,.support-reader__board,.support-reader__side,.support-reader__case,.support-reader__close';
+
 /** Reference choreography: lift/fly 560ms, open the cover 640ms;
  * close the cover 520ms, then turn and fly back to its shelf in 560ms. */
 export function SupportBookReader({book,origin,param,onClose,returnTarget,returnSpine=true,face,pages,single=false,className}: {
@@ -106,7 +109,11 @@ export function SupportBookReader({book,origin,param,onClose,returnTarget,return
   return <Dialog.Root open onOpenChange={open => {if(!open)close.current();}}>
     <Dialog.Portal>
       <Dialog.Overlay className="support-reader__scrim" />
-      <Dialog.Content ref={setElement} className={className ? `support-reader ${className}` : 'support-reader'} data-single={single || undefined} style={{'--book-color':book.color} as CSSProperties} aria-describedby="support-reader-description" onCloseAutoFocus={event=>{event.preventDefault();returnTarget()?.focus();}}>
+      {/* The content box covers the screen (Radix gives it pointer events), so a click
+          beside the book lands on it rather than "outside": anything but the book
+          itself closes it, as the X does. */}
+      <Dialog.Content ref={setElement} className={className ? `support-reader ${className}` : 'support-reader'} data-single={single || undefined} style={{'--book-color':book.color} as CSSProperties} aria-describedby="support-reader-description" onCloseAutoFocus={event=>{event.preventDefault();returnTarget()?.focus();}}
+        onClick={event=>{if(!(event.target as Element).closest(BOOK_PARTS))close.current();}}>
         <button className="support-reader__close" type="button" aria-label="Close book" onClick={()=>close.current()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
         <div className="support-reader__flight" data-reader-flight>
           <div className="support-reader__case-position"><div className="support-reader__case" data-reader-case aria-hidden="true">

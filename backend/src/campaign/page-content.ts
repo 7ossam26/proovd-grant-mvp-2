@@ -135,6 +135,11 @@ export interface CampaignPageDesign {
   reviews?: { on: boolean; heading: string | null; items: Array<{ quote: string; name: string; label: string }> };
   /** The founder interview's transcript (2026-11-16). Its audio is `CampaignPageContent.interview`. */
   interview?: { transcript: string };
+  /**
+   * The update inbox as Admin writes it (2026-11-17): title, day (`YYYY-MM-DD`),
+   * lead line and body, in order. Absent: the page's sample updates; empty: none.
+   */
+  updates?: { items: Array<{ title: string; date: string; lead: string; body: string }> };
 }
 
 export interface CampaignPageContent {

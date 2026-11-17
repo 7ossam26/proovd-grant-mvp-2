@@ -113,4 +113,42 @@ describe('permanent Founder deletion', () => {
     );
     expect(counts.rows[0]).toEqual({ founders: 0, drafts: 0, campaigns: 0, requests: 0, users: 0 });
   }, 60_000);
+
+  it('accepts the email the Founder signed in with, and says why it refuses without showing SQL (2026-11-17)', async () => {
+    const recordEmail = `record-${randomUUID()}@example.com`;
+    const created = await request(h.app)
+      .post('/api/admin/founders')
+      .set('cookie', admin.cookie)
+      .send({
+        legalName: 'Signed Up Elsewhere',
+        preferredName: 'Elsewhere',
+        email: recordEmail,
+        productName: 'Two Emails',
+        invitationSource: 'local acceptance test',
+        internalOwner: 'Test Admin',
+      })
+      .expect(201);
+    const { prospectId } = created.body as { prospectId: string };
+    // They made their account with another address: Admin's list shows that one.
+    const account = await seedUser(h, 'founder', `signed-up-${randomUUID()}`);
+    await h.pool.query('UPDATE founder_prospects SET claimed_user_id = $1, claimed_at = now() WHERE id = $2', [account.id, prospectId]);
+
+    const refused = await request(h.app)
+      .delete(`/api/admin/founders/${prospectId}`)
+      .set('cookie', admin.cookie)
+      .send({ confirmationEmail: 'nobody@example.com', reason: 'Acceptance test cleanup.' })
+      .expect(400);
+    const said = JSON.stringify(refused.body);
+    expect(said).toContain('Type the Founder email exactly to confirm permanent deletion');
+    expect(said).not.toContain('Failed query');
+    expect(said).not.toContain('hard_delete_founder');
+
+    const deleted = await request(h.app)
+      .delete(`/api/admin/founders/${prospectId}`)
+      .set('cookie', admin.cookie)
+      .send({ confirmationEmail: account.email.toUpperCase(), reason: 'Acceptance test cleanup.' })
+      .expect(200);
+    expect(deleted.body).toMatchObject({ deleted: true, email: recordEmail, deletedAccount: true });
+    await request(h.app).get(`/api/admin/founders/${prospectId}`).set('cookie', admin.cookie).expect(404);
+  }, 60_000);
 });

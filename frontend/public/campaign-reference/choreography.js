@@ -24,7 +24,11 @@
   function Choreography(page, onLayout) {
     this.page = page || document.body;
     this.onLayout = typeof onLayout === 'function' ? onLayout : noop;
-    this.reduced = reduceQuery.matches || !root.classList.contains('cz-armed');
+    // Motion is off for a reader who asked for less of it, or a browser that can't run it: the boot
+    // script's own test (Main.dc.html). Not for a page that started in the editor, which takes `cz-armed`
+    // off (Admin's editor opens straight into editing), nor one whose 4s failsafe fired first: both used
+    // to stop the motion for good, and closing the editor brought none of it back (2026-11-17).
+    this.reduced = reduceQuery.matches || !('IntersectionObserver' in window) || !(window.CSS && CSS.supports('translate', '0 1px'));
     this.scrolling = false;
     this.velocity = 0;
     this.auto = null;
@@ -84,6 +88,8 @@
         this.revealAll();
         return;
       }
+      // Armed again unless the page is being edited; the editor asks for motion back when it closes (`replay`).
+      if (!root.classList.contains('cz-editing')) root.classList.add('cz-armed');
       this.initScenes();
       this.initScrub();
       this.cueLoadScenes();

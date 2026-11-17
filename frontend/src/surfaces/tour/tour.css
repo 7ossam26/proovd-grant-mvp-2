@@ -234,3 +234,42 @@ html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
   .tour__ring, .tour__arrow, .tour-hint, .tour-bar, .tour-veil, .tour-card, .tour-offer { animation:none; }
   .tour-card__go:hover { transform:none; }
 }
+
+/* ── The demo (2026-11-17) ─────────────────────────────────────────────────
+   Drawn with the practice run's parts. Turned down, it stays as the small
+   Demo tab with a cross that takes it off for good. Once its hints are done,
+   its bar holds the mint button to the Founder's own dashboard. */
+.tour-bar .tour-offer__start:focus-visible,
+.tour-again__remove:focus-visible { outline:2px solid #013f17; outline-offset:4px; }
+/* Narrower than a practice run's, so the dashboard's sections menu opens beside it, never under it. */
+.tour[data-plan='founder-demo'] .tour-bar { width:min(calc(1000 * var(--p)), calc(100vw - 32px)); }
+/* Moved up off something pinned under it (TourLayer): it glides there, and is a whole card while it is up. */
+.tour-bar { transition:translate .35s cubic-bezier(.22, 1, .36, 1); }
+.tour-bar.is-lifted { padding-bottom:calc(20 * var(--p)); }
+.tour-again-group {
+  --u:min(calc(100vw / 5000), calc(100dvh / 3097.5));
+  --p:calc(var(--u) * 2.5);
+  position:fixed;
+  z-index:1400;
+  left:calc(48 * var(--p));
+  bottom:calc(-16 * var(--p));
+  display:flex;
+  align-items:flex-start;
+  gap:max(6px, calc(10 * var(--p)));
+}
+.tour-again-group .tour-again { position:static; }
+.tour-again__remove { display:grid; place-items:center; width:max(26px, calc(40 * var(--p))); height:max(26px, calc(40 * var(--p))); margin-top:calc(10 * var(--p)); padding:0; border:max(1px, calc(1.6 * var(--p))) solid #012d10; border-radius:50%; background:#fafafa; color:#012d10; cursor:pointer; transition:background-color .2s ease; }
+.tour-again__remove svg { width:60%; height:60%; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; }
+.tour-again__remove:hover { background:#eaffe2; }
+@media (max-width:900px) {
+  .tour-again-group { --p:.5px; left:12px; bottom:-22px; }
+  .tour-again-group .tour-again { left:auto; bottom:auto; }
+  .tour[data-plan='founder-demo'] .tour-bar { width:auto; }
+  .tour-bar.is-lifted { padding-bottom:12px; }
+  /* Done: the words on their own row, the way out under them and as wide. */
+  .tour-bar.is-done .tour-bar__words { flex-basis:100%; }
+  .tour-bar.is-done .tour-offer__start { width:100%; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .tour-bar { transition:none; }
+}

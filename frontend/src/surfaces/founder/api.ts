@@ -726,6 +726,8 @@ export interface FounderMatch {
   photo: string | null;
   /** A channel tile id (`youtube`) or the type Proovd recorded (`social_creator`). */
   platform: string | null;
+  /** Their public channel's address, when Proovd has one (2026-11-17); optional for older replies. */
+  profileUrl?: string | null;
   audience: string | null;
   niche: string | null;
   bio: string | null;

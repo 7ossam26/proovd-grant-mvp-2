@@ -87,11 +87,11 @@
 .ff-pp__confirm {
   height:72px; margin-top:22px; border:0; border-radius:18px;
   background:var(--pp-mint); color:#fafafa; font-size:30px; font-weight:900;
-  box-shadow:none;
+  box-shadow:inset 0 4px 10px rgb(209 255 191 / .85);
   transition:background-color .16s ease;
 }
 .ff-pp__confirm:hover:not(:disabled) { background:#34e58f; }
-.ff-pp__confirm:disabled { background:#a2afa8; box-shadow:none; }
+.ff-pp__confirm:disabled { background:#a2afa8; box-shadow:inset 0 4px 10px #ffffff59; }
 .ff-pp__error { min-height:22px; margin:6px 0 0; color:#9b3030; font-size:15px; text-align:center; }
 
 @keyframes pp-in-next { from { opacity:0; transform:translateX(28px) scale(.94); } }

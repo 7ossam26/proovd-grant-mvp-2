@@ -51,8 +51,10 @@ const DEFAULTS = {
   stagger: 0.5, // when the next image starts, as a fraction of one image's trip (0.5 = enters as the previous one reaches the centre)
   linger: 0.35, // 0–0.9: slows each image down around the middle of the screen
   scrollPerImage: 0.42, // viewport heights of scrolling per image (scroll mode)
-  secondsPerImage: 1.7, // seconds per image (autoplay mode)
-  pauseBetweenLoops: 1.6, // seconds the headline rests, fully readable, before the parade starts / repeats (autoplay mode)
+  secondsPerImage: 0.8, // seconds per image (autoplay mode)
+  startDelay: 0.25, // seconds before the first pass (autoplay mode)
+  pauseBetweenLoops: 1.6, // seconds the headline rests, fully readable, before the parade repeats (autoplay mode)
+  ctaFollow: 0.3, // how much of the second line's drop the button below it takes, 0–1 ("a bit": ~15px on a laptop)
   clearance: 0.24, // gap kept between the image and the letters, in em of the headline
   spread: 1.3, // how far sideways the parting fades out, in em of the headline
   scrub: 0.5, // scroll smoothing in seconds (true = no smoothing)
@@ -91,6 +93,7 @@ export default function PartingLettersParade({
       const lineEls = Array.from(scope.querySelectorAll<HTMLElement>('.affiliates-parade__line'))
       const charEls = Array.from(scope.querySelectorAll<HTMLElement>('.affiliates-parade__char'))
       const imgEls = Array.from(scope.querySelectorAll<HTMLElement>('.affiliates-parade__img'))
+      const ctaEl = scope.querySelector<HTMLElement>('.affiliates-parade__cta')
       if (!stage || !imgEls.length || lineEls.length < 2) return
 
       const ctx2d = document.createElement('canvas').getContext('2d')
@@ -101,6 +104,8 @@ export default function PartingLettersParade({
       const state = { p: 0 }
 
       const setCharY = charEls.map((el) => gsap.quickSetter(el, 'y', 'px'))
+      // The button rides the second line's drop a little, so it moves with the parade rather than sitting still under it.
+      const setCtaY = ctaEl ? gsap.quickSetter(ctaEl, 'y', 'px') : () => {}
       const setImg = imgEls.map((el) => {
         const sx = gsap.quickSetter(el, 'scaleX')
         const sy = gsap.quickSetter(el, 'scaleY')
@@ -177,6 +182,7 @@ export default function PartingLettersParade({
           if (scale > 0.001) live.push({ x, hw: (imgW * scale) / 2, hh: (imgH * scale) / 2 })
         })
 
+        let drop = 0
         for (let c = 0; c < chars.length; c++) {
           const ch = chars[c]
           let dy = 0
@@ -194,7 +200,9 @@ export default function PartingLettersParade({
             }
           }
           setCharY[c](dy)
+          if (dy > drop) drop = dy
         }
+        setCtaY(drop * opts.ctaFollow)
       }
 
       const refresh = () => {
@@ -225,7 +233,7 @@ export default function PartingLettersParade({
             duration: imgEls.length * opts.secondsPerImage,
             ease: 'none',
             repeat: -1,
-            delay: opts.pauseBetweenLoops,
+            delay: opts.startDelay,
             repeatDelay: opts.pauseBetweenLoops,
             onUpdate: () => render(state.p),
           })
@@ -252,6 +260,7 @@ export default function PartingLettersParade({
           document.fonts?.removeEventListener('loadingdone', onFonts)
           gsap.set(charEls, { y: 0 })
           gsap.set(imgEls, { scale: 0 })
+          if (ctaEl) gsap.set(ctaEl, { y: 0 })
         }
       })
 
@@ -259,7 +268,7 @@ export default function PartingLettersParade({
     }, scope)
     return () => context.revert()
   }, [lines.join('\n'), images.length, mode, opts.stagger, opts.linger, opts.scrollPerImage,
-    opts.secondsPerImage, opts.pauseBetweenLoops, opts.clearance, opts.spread, opts.scrub])
+    opts.secondsPerImage, opts.startDelay, opts.pauseBetweenLoops, opts.ctaFollow, opts.clearance, opts.spread, opts.scrub])
 
   return (
     <section className="affiliates-parade" ref={root} data-page-stage>

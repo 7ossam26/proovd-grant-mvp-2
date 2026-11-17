@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { boxIn, plansFromAdd, stageRelayIn } from '../../components/anim.js';
 import { HelpDrawer, flowDirection } from './FlowPage.js';
 import './plans-editor.css';
@@ -11,6 +11,13 @@ const growsFromAdd = (count:number) => count < 3 && typeof window !== 'undefined
 type Plan = { title:string; price:string; afterLaunchPrice?:string; body:string; commitment:string; date:string };
 /** With more than one plan, the second is the highlighted one (the middle card on a wide screen). */
 export const highlightedPlanIndex = (count:number) => count > 1 ? 1 : 0;
+/**
+ * True while something covers the page on arrival (the plans guide, or the
+ * book opened from it): the entrance waits, its pieces hidden, and plays once
+ * the page can be seen (owner, 2026-11-17).
+ */
+export const PlansEntranceHeld = createContext(false);
+
 /** Puts the plan at `index` in the highlighted place, swapping it with the plan there. */
 export function highlightPlan<T>(plans:readonly T[], index:number):T[] {
  const target = highlightedPlanIndex(plans.length);
@@ -37,7 +44,11 @@ export function PlansEditor({campaignId,card,plans,count,busy,error,onPatch,onPa
  const stageRoot=useRef<HTMLElement>(null);
  const arrival=useRef(flowDirection());
  const emerge=useRef(growsFromAdd(count));
+ const held=useContext(PlansEntranceHeld);
+ const entered=useRef(false);
  useLayoutEffect(()=>{
+  if(held || entered.current) return;
+  entered.current=true;
   const root=stageRoot.current;
   const stage=root?.querySelector<HTMLElement>('.plans-editor__stage') ?? null;
   const add=root?.querySelector<HTMLElement>('.plans-editor__add') ?? null;
@@ -45,7 +56,7 @@ export function PlansEditor({campaignId,card,plans,count,busy,error,onPatch,onPa
   const grow=emerge.current && add ? plansFromAdd(stage,boxIn(stage,add),cards,0.1,add) : ()=>{};
   const relay=stageRelayIn(root,arrival.current ?? 1,emerge.current && add ? ['sub','cta'] : ['sub','hint','cta']);
   return ()=>{ grow(); relay(); };
- },[]);
+ },[held]);
  // A plan added later grows out of the button too, from where it was pressed.
  const pressedAdd=useRef<ReturnType<typeof boxIn>>(null);
  const seenCount=useRef(count);
@@ -66,7 +77,7 @@ export function PlansEditor({campaignId,card,plans,count,busy,error,onPatch,onPa
  const phone=usePhoneLayout();
  const removeButton=(index:number)=><button className="plans-editor__delete" aria-label={`Remove plan ${index+1}`} onClick={()=>onRemoveAt?onRemoveAt(index):onRemove()} disabled={busy}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>;
  // Phones: the keyboard's "done" on a one-line field closes the keyboard.
- return <section className="plans-editor" ref={stageRoot} data-plan-count={count} data-preview={preview} onKeyDown={e=>{ if(phone && e.key==='Enter' && e.target instanceof HTMLInputElement){ e.preventDefault(); e.target.blur(); } }}>
+ return <section className="plans-editor" ref={stageRoot} data-entrance={held && !entered.current ? 'held' : undefined} data-plan-count={count} data-preview={preview} onKeyDown={e=>{ if(phone && e.key==='Enter' && e.target instanceof HTMLInputElement){ e.preventDefault(); e.target.blur(); } }}>
   <div className="plans-editor__preview-layout">
   <button type="button" className="plans-editor__preview" data-stage-anim="sub" role="switch" aria-checked={preview} onClick={()=>setPreview(current=>!current)}><span aria-hidden="true"/><span>Preview Live</span></button>
   {preview && <PlansPreview plans={allPlans} />}

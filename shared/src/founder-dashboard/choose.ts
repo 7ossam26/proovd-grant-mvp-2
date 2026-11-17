@@ -224,9 +224,11 @@ export const CHOOSE_ABSENCES: readonly ChooseAbsence[] = [
   },
   {
     id: 'creator_contact',
-    reference: 'An external link to the Creator’s own channel, and a way to reach them.',
+    // Their public channel is linked from their profile on the matches screen since 2026-11-17 (owner);
+    // a way to reach them directly still is not offered.
+    reference: 'A way to reach the Creator directly.',
     sentence:
-      'Proovd holds their contact details and their channel is theirs. Anything you need to ask goes through us.',
+      'Proovd holds their contact details. Their public channel is linked from their profile; anything you need to ask goes through us.',
     specRef: '§11, §30',
   },
   {

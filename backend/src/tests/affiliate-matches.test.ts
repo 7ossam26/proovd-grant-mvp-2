@@ -233,6 +233,8 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
         photo: null,
         // The channel Admin chose when adding them, not only the broad type it belongs to.
         platform: 'youtube',
+        // No channel link on their record, so the one their YouTube handle makes (2026-11-17).
+        profileUrl: 'https://www.youtube.com/@mayaspeaks',
         audience: '250K subscribers',
         niche: 'Student finance',
         bio: 'Finance for students, in short videos.',

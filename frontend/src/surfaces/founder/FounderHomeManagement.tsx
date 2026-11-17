@@ -67,6 +67,8 @@ export function CreatorManagement({ sectionRef, brand }: { sectionRef: RefObject
   const [tab, setTab] = useState<ManageTab>('relationship');
   // Each creator keeps the bonus set for them while the page is open.
   const [bonuses, setBonuses] = useState<Record<string, number>>({});
+  // …and the bonus gifted to each, once the Founder confirms it (2026-11-17).
+  const [gifts, setGifts] = useState<Record<string, number>>({});
   const panel = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const listThumb = useRef<HTMLSpanElement>(null);
@@ -229,6 +231,12 @@ export function CreatorManagement({ sectionRef, brand }: { sectionRef: RefObject
             pronoun={detail.pronoun}
             bonus={bonuses[creator.id] ?? detail.bonus}
             onBonus={next => setBonuses(current => ({ ...current, [creator.id]: next }))}
+            gifted={gifts[creator.id] ?? null}
+            onGift={percent => setGifts(current => {
+              const next = { ...current };
+              if (percent === null) delete next[creator.id]; else next[creator.id] = percent;
+              return next;
+            })}
           />
         </>}
         {tab === 'review' && <ReviewRequests key={creator.id} name={detail.name} />}

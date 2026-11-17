@@ -32,8 +32,9 @@ const MAX_DIGITS = 9;
  * The one number per campaign type, and the two are not interchangeable.
  *
  * Idea: §14.4's order threshold is a COUNT of pre-orders — §4.1: "a number of
- * Backers, not a dollar amount" — with no minimum and no cap. The reference's
- * `(USD)`, `$1,000` and `Min. $500` are absent on purpose; `flow.ts` lists them.
+ * Backers, not a dollar amount" — at least 40 (owner, 2026-11-17) and no cap.
+ * The reference's `(USD)`, `$1,000` and `Min. $500` are absent on purpose;
+ * `flow.ts` lists them.
  *
  * Product: the internal target is money, private, and capped at US$50,000.
  * The reference's $500 floor is a rule nobody set, so it is not here either.
@@ -44,11 +45,12 @@ const SCREENS = {
     unit: '(number of pre-orders)',
     label: 'Order threshold, in pre-orders',
     example: '100',
-    limit: null,
+    limit: 'Min.  40',
     body: ORDER_THRESHOLD_IS_A_COUNT,
     show: (n: number) => n.toLocaleString('en-US'),
+    min: 40,
     max: null,
-    tooLow: 'Enter at least 1 pre-order',
+    tooLow: 'Enter at least 40 pre-orders',
     tooHigh: '',
     helpTitle: 'Order threshold',
     helpBody: ORDER_THRESHOLD_IS_A_COUNT,
@@ -61,6 +63,7 @@ const SCREENS = {
     limit: 'Max.  $50K',
     body: 'Yours alone. It is never shown on your public page and it charges nobody.',
     show: (n: number) => `$${n.toLocaleString('en-US')}`,
+    min: 1,
     max: 50_000,
     tooLow: 'Enter an amount above $0',
     tooHigh: 'Maximum $50K',
@@ -71,7 +74,7 @@ const SCREENS = {
 
 type Screen = (typeof SCREENS)[keyof typeof SCREENS];
 
-const allowed = (screen: Screen, n: number) => n >= 1 && (screen.max === null || n <= screen.max);
+const allowed = (screen: Screen, n: number) => n >= screen.min && (screen.max === null || n <= screen.max);
 
 function stageScale(): string {
   return (Math.min(window.innerWidth / FIT_W, window.innerHeight / FIT_H) * PAGE_SCALE).toFixed(4);
@@ -158,7 +161,7 @@ function ThresholdScreen({
 
   const continueToVoice = useCallback(() => {
     if (empty) return;
-    if (amount < 1) {
+    if (amount < screen.min) {
       setLimitError('low');
       thresholdLimitShake(panel.current);
       return;

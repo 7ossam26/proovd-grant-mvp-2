@@ -14,7 +14,8 @@ export function HomeHead({ campaignId, shopName, menuButton, menuOpen, onOpenMen
   menuOpen: boolean;
   onOpenMenu: () => void;
 }) {
-  const own = useHomeKit().head;
+  const kit = useHomeKit();
+  const own = kit.head;
   return <header className="home__head">
     <button type="button" className="home__toggle" ref={menuButton} aria-label="Open menu" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={onOpenMenu}>
       <img src="/assets/founder-home/sidebar-toggle.svg" alt="" />
@@ -31,6 +32,6 @@ export function HomeHead({ campaignId, shopName, menuButton, menuOpen, onOpenMen
             <OpenIcon />
           </a>}
     </div>
-    <img className="home__avatar" src={own?.avatar ?? '/assets/founder-home/shop-avatar.webp'} alt="" />
+    <img className="home__avatar" src={own?.avatar ?? kit.avatar ?? '/assets/founder-home/shop-avatar.webp'} alt="" />
   </header>;
 }

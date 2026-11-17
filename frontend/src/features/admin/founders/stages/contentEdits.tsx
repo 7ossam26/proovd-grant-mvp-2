@@ -47,7 +47,7 @@ const json = (method: string, body: unknown): RequestInit => ({ method, body: JS
  */
 export const savePageDesign = (
   campaignId: string,
-  body: { items?: unknown; brand?: unknown; checks?: unknown; ideas?: unknown; reviews?: unknown; interview?: unknown },
+  body: { items?: unknown; brand?: unknown; checks?: unknown; ideas?: unknown; reviews?: unknown; interview?: unknown; updates?: unknown },
   internalReason = '',
 ): Promise<unknown> => call(`${setupPath(campaignId)}/page-design`, json('PUT', { ...body, internalReason }));
 

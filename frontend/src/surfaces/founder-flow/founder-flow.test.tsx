@@ -3395,7 +3395,7 @@ describe('the build steps (23–26)', () => {
   // no minimum and no cap, and the server stores a count — `flow.ts` already
   // listed the dollar screen as absent. The step now asks what
   // `/campaigns/:campaignId/build` asks.
-  it('asks an Idea Founder for a number of pre-orders, with no floor and no cap', async () => {
+  it('asks an Idea Founder for a number of pre-orders, at least 40 and with no cap', async () => {
     stubStage5({ model: 'idea' });
     renderAt(at('threshold'));
     await screen.findByRole('heading', { name: 'Set your order threshold' });
@@ -3403,7 +3403,7 @@ describe('the build steps (23–26)', () => {
     expect(screen.getByText('(number of pre-orders)')).toBeInTheDocument();
     expect(screen.getByText(/a number of pre-orders, not an amount of money/)).toBeInTheDocument();
     expect(screen.queryByText('(USD)')).toBeNull();
-    expect(screen.queryByText(/Min\./)).toBeNull();
+    expect(screen.getByText(/Min\.\s+40/)).toBeInTheDocument();
     const input = screen.getByLabelText('Order threshold, in pre-orders');
 
     await userEvent.type(input, '12');
@@ -3414,10 +3414,11 @@ describe('the build steps (23–26)', () => {
     expect(input).toHaveValue('132');
 
     await userEvent.clear(input);
-    await userEvent.type(input, '0');
+    await userEvent.type(input, '39');
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter at least 1 pre-order');
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter at least 40 pre-orders');
     expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(requests.some((request) => request.method === 'PATCH' && request.body?.['orderThreshold'] === 39)).toBe(false);
 
     // Past the old $50K cap: a count has none.
     await userEvent.clear(input);

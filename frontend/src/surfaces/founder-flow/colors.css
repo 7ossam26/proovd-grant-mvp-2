@@ -54,7 +54,7 @@
 .ff-colors__angle output { min-width:36px; text-align:right; font-variant-numeric:tabular-nums; }
 .ff-colors__feedback { min-height:6.8cqw; padding:12px 0; text-align:center; font-size:clamp(12px,1.65cqw,16px); }
 .ff-colors__feedback button { margin-left:12px; border:0; background:none; text-decoration:underline; color:#013f17; }
-.ff-colors__next { display:block; width:100%; height:11.2cqw; padding:0; border:0; border-radius:2.2cqw; background:#41ed98; box-shadow:none; color:#fafafa; font-size:4.8cqw; font-weight:900; }
+.ff-colors__next { display:block; width:100%; height:11.2cqw; padding:0; border:0; border-radius:2.2cqw; background:#41ed98; box-shadow:inset 0 4px 10px rgb(209 255 191 / .85); color:#fafafa; font-size:4.8cqw; font-weight:900; }
 .ff-colors__next:hover { background:#34e58f; }
 .ff-colors__next:active { transform:scale(.99); }
 .ff-colors :focus-visible { outline:2px solid #013f17; outline-offset:4px; }

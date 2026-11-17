@@ -1250,6 +1250,28 @@ describe('founder home screen', () => {
       expect(manage().textContent).toContain('Give Angela a thank you bonus so they’re more excited to perform and want to keep working with you after the campaign ends');
     });
 
+    it('gifts the bonus once confirmed, holds it, and takes it back with Undo', () => {
+      renderHome();
+      const slider = () => within(manage()).getByRole('slider', { name: 'Creator bonus' });
+      fireEvent.keyDown(slider(), { key: 'ArrowRight' });
+      fireEvent.click(within(manage()).getByRole('button', { name: 'Gift Bonus' }));
+      // Asked once, with the amount, and Cancel goes back.
+      fireEvent.click(within(manage()).getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(within(manage()).getByRole('button', { name: 'Gift Bonus' }));
+      fireEvent.click(within(manage()).getByRole('button', { name: 'Gift Charles 6%' }));
+      expect(within(manage()).getByRole('status')).toHaveTextContent('6% bonus gifted to Charles');
+      expect(slider()).toBeDisabled();
+      expect(manage().textContent).toContain('Charles gets an extra 6% on every sale');
+
+      // Kept for this creator, not the next one.
+      fireEvent.click(cards().find(card => card.textContent?.includes('@angela_yang'))!);
+      expect(within(manage()).getByRole('button', { name: 'Gift Bonus' })).toBeTruthy();
+      fireEvent.click(cards().find(card => card.textContent?.includes('@that-boy-charles'))!);
+      fireEvent.click(within(manage()).getByRole('button', { name: 'Undo' }));
+      expect(within(manage()).getByRole('button', { name: 'Gift Bonus' })).toBeTruthy();
+      expect(slider()).not.toBeDisabled();
+    });
+
     it('picks one call app and one time at a time', () => {
       renderHome();
       expect(manage().textContent).toContain('Talk to your Creator');

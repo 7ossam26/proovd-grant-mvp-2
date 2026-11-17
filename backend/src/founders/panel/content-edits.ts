@@ -58,11 +58,13 @@ import {
   normalizeInterview,
   normalizeItems,
   normalizeReviews,
+  normalizeUpdates,
   pageDesignOf,
   readPageDesign,
   type PageDesign,
   type PageDesignChecks,
   type PageDesignReviews,
+  type PageDesignUpdates,
 } from './page-design.js';
 
 export interface ContentEditResult {
@@ -665,13 +667,14 @@ export async function savePageDesign(
     ideas?: unknown;
     reviews?: unknown;
     interview?: unknown;
+    updates?: unknown;
     internalReason: string;
   },
 ): Promise<{ ok: true; design: PageDesign; draftVersion: number; editId: string } | PanelRefusal> {
   if (!looksLikeId(input.campaignId)) return MISSING_CAMPAIGN();
-  const sent = (['items', 'brand', 'checks', 'ideas', 'reviews', 'interview'] as const).filter((key) => input[key] !== undefined);
+  const sent = (['items', 'brand', 'checks', 'ideas', 'reviews', 'interview', 'updates'] as const).filter((key) => input[key] !== undefined);
   if (!sent.length) {
-    return refuse('invalid_value', 'Send something the page editor changed: the page, its brand, its check marks, idea lines, reviews or interview.', NOTHING_CHANGED);
+    return refuse('invalid_value', 'Send something the page editor changed: the page, its brand, its check marks, idea lines, reviews, interview or updates.', NOTHING_CHANGED);
   }
   const items = input.items === undefined ? undefined : normalizeItems(input.items);
   const brand = input.brand === undefined ? undefined : normalizeBrand(input.brand);
@@ -679,7 +682,8 @@ export async function savePageDesign(
   const ideas = input.ideas === undefined ? undefined : normalizeIdeas(input.ideas);
   const reviews = input.reviews === undefined ? undefined : normalizeReviews(input.reviews);
   const interview = input.interview === undefined ? undefined : normalizeInterview(input.interview);
-  if ([items, brand, checks, ideas, reviews, interview].includes('invalid')) {
+  const updates = input.updates === undefined ? undefined : normalizeUpdates(input.updates);
+  if ([items, brand, checks, ideas, reviews, interview, updates].includes('invalid')) {
     return refuse('invalid_value', 'That is not a design the page editor writes.', NOTHING_CHANGED);
   }
   const reason = reasonOf(input.internalReason);
@@ -715,6 +719,7 @@ export async function savePageDesign(
       ideas: ideas === undefined ? (prior?.ideas ?? []) : (ideas as string[]),
       reviews: reviews === undefined ? (prior?.reviews ?? null) : (reviews as PageDesignReviews | null),
       interview: interview === undefined ? (prior?.interview ?? null) : (interview as { transcript: string } | null),
+      updates: updates === undefined ? (prior?.updates ?? null) : (updates as PageDesignUpdates | null),
     });
     if (JSON.stringify(next).length > MAX_PAGE_DESIGN_BYTES) {
       return refuse('too_large', 'That is more change than one page holds.', NOTHING_CHANGED);

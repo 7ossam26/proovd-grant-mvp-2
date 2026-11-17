@@ -7,7 +7,8 @@ import './plans-guide.css';
 
 const book = { page: 'rewards', file: 'plans', cover: '/assets/plans-guide.png', title: 'Features that sell more', color: '#8915fe' };
 
-export function PlansGuide({ campaignId }: { campaignId: string }) {
+/** `onSettled`: the page behind can be seen — the guide is closing, or the book read from it has closed. */
+export function PlansGuide({ campaignId, onSettled }: { campaignId: string; onSettled?: () => void }) {
   const [visible, setVisible] = useState(true);
   const [animateShelf, setAnimateShelf] = useState(true);
   const [closing, setClosing] = useState(false);
@@ -26,6 +27,8 @@ export function PlansGuide({ campaignId }: { campaignId: string }) {
     const exit = setTimeout(() => setVisible(false), 350);
     return () => clearTimeout(exit);
   }, [closing]);
+  const settled = closing || (!visible && !origin);
+  useEffect(() => { if (settled) onSettled?.(); }, [settled, onSettled]);
   const closeReader = useCallback(() => setOrigin(null), []);
   const returnTarget = useCallback(() => document.querySelector<HTMLElement>('.plans-guide-shelf [data-spine-hit="0"]'), []);
   return <>

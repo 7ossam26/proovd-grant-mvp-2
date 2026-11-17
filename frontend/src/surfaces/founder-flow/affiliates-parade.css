@@ -30,8 +30,8 @@
   --parade-fs: calc(var(--fw) * 0.0394);
   --parade-leading: 1.15;
 
-  /* image size in the parade */
-  --parade-img-h: calc(var(--fw) * 0.1);
+  /* image size in the parade (0.1 in the frame; a step smaller, owner 2026-11-17) */
+  --parade-img-h: calc(var(--fw) * 0.085);
   --parade-img-ratio: 1 / 1;
   --parade-img-radius: 0; /* the affiliate pictures already have rounded corners */
 
@@ -120,14 +120,16 @@
   border-radius: calc(var(--fw) * 0.00975);
   background: var(--parade-green);
   /* Figma: inner shadow X 0, Y 6.81, blur 27.92, #FFFFFF 75% */
-  box-shadow: none;
+  box-shadow: inset 0 calc(var(--fw) * 0.001364) calc(var(--fw) * 0.005594) rgba(255, 255, 255, 0.75);
   color: var(--parade-cta-text);
   font-family: inherit;
   font-size: calc(var(--fw) * 0.0204);
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
-  transition: filter 0.2s ease, transform 0.2s ease;
+  /* `transform` belongs to the parade (it rides the second line's drop every
+     frame), so the press uses the separate `scale` and only it eases. */
+  transition: filter 0.2s ease, scale 0.2s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -136,7 +138,7 @@
 }
 
 .affiliates-parade__cta:active {
-  transform: scale(0.985);
+  scale: 0.985;
 }
 
 .affiliates-parade__cta:focus-visible {

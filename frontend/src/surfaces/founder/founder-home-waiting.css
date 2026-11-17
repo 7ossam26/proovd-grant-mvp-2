@@ -1,0 +1,85 @@
+/* The homepage before there is anything to count (FounderHomeWaiting.tsx). Positions are the design's, in the
+   homepage's `--p` (a 2000 × 1239 frame); the lines are drawn from the word out to each picture, then the
+   pictures come out. */
+.home__stage--waiting { height:var(--screen); }
+/* Placed on the stage as the other pages' sections are, under the pinned head and dock. */
+.home-wait { position:absolute; left:0; right:0; top:0; min-height:var(--screen); --tone-bg:#41ed98; --tone-ink:#fafafa; --tone-line:#41ed98; }
+.home-wait[data-tone='sun'] { --tone-bg:#ffe9a8; --tone-ink:#ff9a1f; --tone-line:#ffb357; }
+.home-wait[data-tone='sky'] { --tone-bg:#d9f2ff; --tone-ink:#1b8fd6; --tone-line:#6ec4f5; }
+.home-wait[data-tone='lilac'] { --tone-bg:#ece0ff; --tone-ink:#8a4dff; --tone-line:#b690ff; }
+
+.home-wait__frame { position:absolute; left:50%; top:0; width:calc(2000 * var(--p)); height:calc(1239 * var(--p)); transform:translateX(-50%); }
+.home-wait__lines { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
+.home-wait__line { fill:none; stroke:var(--tone-line); stroke-width:2.2; stroke-dasharray:10 8; stroke-linecap:round; transition:stroke .4s ease; }
+.home-wait__reveal { fill:none; stroke:#fff; stroke-width:14; stroke-dasharray:1; stroke-dashoffset:1; animation:home-wait-draw .52s cubic-bezier(.4, 0, .2, 1) both; animation-delay:calc(var(--i, 0) * 110ms + 140ms); }
+
+.home-wait__photo {
+  position:absolute;
+  left:calc(var(--x) * var(--p));
+  top:calc(var(--y) * var(--p));
+  width:calc(var(--w) * var(--p));
+  height:calc(var(--h) * var(--p));
+  object-fit:cover;
+  border-radius:calc(6 * var(--p));
+  transform-origin:50% 100%;
+  animation:home-wait-pop .46s cubic-bezier(.34, 1.56, .64, 1) both;
+  animation-delay:calc(var(--i, 0) * 110ms + 620ms);
+}
+
+.home-wait__title {
+  position:absolute;
+  left:0;
+  right:0;
+  top:calc(688 * var(--p));
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:calc(22 * var(--p));
+  max-width:none;
+  margin:0;
+  color:#000;
+  font-size:calc(84 * var(--p));
+  font-weight:400;
+  line-height:1;
+  letter-spacing:-.01em;
+  white-space:nowrap;
+}
+.home-wait__pill {
+  display:inline-grid;
+  align-items:center;
+  height:calc(110 * var(--p));
+  padding:0 calc(25 * var(--p));
+  border-radius:calc(26 * var(--p));
+  background:var(--tone-bg);
+  color:var(--tone-ink);
+  overflow:hidden;
+  transition:background-color .4s ease, color .4s ease;
+}
+.home-wait__word { grid-area:1 / 1; visibility:hidden; }
+.home-wait__word[data-current] { visibility:visible; animation:home-wait-word .5s cubic-bezier(.22, 1, .36, 1) both; }
+.home-wait__line-copy { position:absolute; left:0; right:0; top:calc(886 * var(--p)); max-width:none; margin:0; color:#000; font-size:calc(38 * var(--p)); line-height:1.3; text-align:center; }
+
+/* Leaving: the pictures go first, then the lines draw back into the word. */
+.home-wait[data-leaving] .home-wait__photo { animation:home-wait-out .26s ease-in both; }
+.home-wait[data-leaving] .home-wait__reveal { animation:home-wait-undraw .3s ease-in .08s both; }
+
+@keyframes home-wait-draw { to { stroke-dashoffset:0; } }
+@keyframes home-wait-undraw { from { stroke-dashoffset:0; } to { stroke-dashoffset:1; } }
+@keyframes home-wait-pop { from { opacity:0; transform:scale(.6) translateY(8%); } }
+@keyframes home-wait-out { to { opacity:0; transform:scale(.85); } }
+@keyframes home-wait-word { from { opacity:0; transform:translateY(55%); } }
+
+/* Phones: the pictures in a row over the words, no lines. */
+@media (max-width:900px) {
+  .home-wait__frame { position:relative; left:auto; top:auto; display:flex; flex-wrap:wrap; justify-content:center; align-content:center; gap:12px; width:auto; height:auto; min-height:calc(100svh - 120px); padding:96px 16px 48px; box-sizing:border-box; transform:none; }
+  .home-wait__lines { display:none; }
+  .home-wait__photo { position:static; width:76px; height:88px; border-radius:8px; }
+  .home-wait__title { position:static; flex:0 0 100%; flex-wrap:wrap; gap:10px; margin-top:20px; font-size:clamp(28px, 8vw, 40px); white-space:normal; }
+  .home-wait__pill { height:auto; padding:8px 14px; border-radius:14px; }
+  .home-wait__line-copy { position:static; flex:0 0 100%; font-size:16px; }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .home-wait__photo, .home-wait__word[data-current], .home-wait[data-leaving] .home-wait__photo { animation:none; }
+  .home-wait__reveal, .home-wait[data-leaving] .home-wait__reveal { animation:none; stroke-dashoffset:0; }
+}

@@ -37,7 +37,7 @@
 .campaign-review__art { display:block; width:160px; height:auto; max-height:125px; object-fit:contain; margin:0 auto 28px; }
 .campaign-review h2 { margin:0; font-size:clamp(36px,4vw,48px); line-height:1.05; letter-spacing:-.035em; font-weight:700; }
 .campaign-review p { margin:22px auto 26px; max-width:38ch; color:#526b5c; font-size:17px; line-height:1.6; }
-.campaign-review__primary { display:flex; justify-content:center; align-items:center; gap:16px; width:100%; min-height:60px; padding:12px 24px; border:0; border-radius:14px; background:#38e995; box-shadow:none; color:#013f17; font:900 21px 'Satoshi',sans-serif; cursor:pointer; }
+.campaign-review__primary { display:flex; justify-content:center; align-items:center; gap:16px; width:100%; min-height:60px; padding:12px 24px; border:0; border-radius:14px; background:#38e995; box-shadow:inset 0 3px 8px #c1ffd8; color:#013f17; font:900 21px 'Satoshi',sans-serif; cursor:pointer; }
 .campaign-review__primary svg { width:23px; height:23px; }
 .campaign-review__primary:hover { background:#29df88; }
 .campaign-review__secondary { margin-top:18px; min-height:40px; padding:8px; border:0; background:none; color:#013f17; text-decoration:underline; text-underline-offset:5px; font:500 15px 'Satoshi',sans-serif; cursor:pointer; }
