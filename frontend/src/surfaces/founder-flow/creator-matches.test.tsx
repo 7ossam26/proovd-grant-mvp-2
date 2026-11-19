@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CreatorMatchesScreen, matchCreator } from './CreatorMatchesStep.js';
 import { paradeLines } from './AffiliatesParadeStep.js';
@@ -21,7 +21,7 @@ const match = (over: Partial<FounderMatch> = {}): FounderMatch => ({
 });
 
 describe('creator matches: their channel', () => {
-  it('shows each affiliate’s channel logo and username, opening their profile where Proovd has its address', async () => {
+  it('shows each affiliate’s channel as its mark alone, opening their profile where Proovd has its address', async () => {
     const user = userEvent.setup();
     const creators = [
       matchCreator(match({ associationId: 'ig', handle: 'aff5', platform: 'instagram', profileUrl: 'https://www.instagram.com/aff5/' }), 0),
@@ -32,31 +32,43 @@ describe('creator matches: their channel', () => {
     expect(link.getAttribute('href')).toBe('https://www.instagram.com/aff5/');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.querySelector('img')?.getAttribute('src')).toBe('/assets/social-instagram.svg');
+    // The mark and nothing written beside it: their name is the heading above (owner, 2026-11-19).
+    expect(link.textContent).toBe('');
+    expect(screen.getByRole('heading', { name: 'aff5' })).toBeTruthy();
 
-    // No address on file: the logo and their username, with nothing to open.
+    // No address on file: the mark, with nothing to open.
     await user.click(screen.getByRole('button', { name: 'View @aff3' }));
     expect(screen.queryByRole('link', { name: /@aff3/ })).toBeNull();
-    expect(screen.getByLabelText('@aff3 on Student').textContent).toContain('@aff3');
+    expect(screen.getByLabelText('@aff3 on Student').tagName).toBe('SPAN');
   });
 });
 
-describe('creator matches: the last accept', () => {
-  it('goes on by itself once the last affiliate waiting is accepted, and not before', async () => {
+describe('creator matches: the last answer', () => {
+  it('goes on by itself once the last affiliate waiting has an answer, an accept or a pass, and not before', async () => {
     const user = userEvent.setup();
     const onDecide = vi.fn().mockResolvedValue(undefined);
     const onFinalize = vi.fn();
     const creators = [matchCreator(match(), 0), matchCreator(match({ associationId: 'assoc-2', handle: '@second' }), 1)];
     render(<CreatorMatchesScreen campaignId="real" creators={creators} demo={false} onDecide={onDecide} onFinalize={onFinalize} />);
 
+    const face = (name: string) => screen.getByRole('button', { name: `View ${name}` });
+    expect([face('@mayaspeaks').dataset['decision'], face('@second').dataset['decision']]).toEqual([undefined, undefined]);
     await user.click(screen.getByRole('button', { name: 'Accept' }));
-    await user.click(screen.getByRole('button', { name: 'Accept these terms' }));
+    // Accept is the whole of accepting: nothing asks again.
+    expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(screen.getByText('1 / 2 Creators Accepted')).toBeVisible());
+    expect(onDecide).toHaveBeenLastCalledWith(creators[0], 'accepted');
     await new Promise(resolve => setTimeout(resolve, 1000));
     expect(onFinalize).not.toHaveBeenCalled();
+    // Their face in the row is tinted by the answer: green once accepted.
+    expect(face('@mayaspeaks').dataset['decision']).toBe('accepted');
+    expect(face('@mayaspeaks').getAttribute('aria-description')).toBe('Accepted');
 
-    await user.click(screen.getByRole('button', { name: 'Accept' }));
-    await user.click(screen.getByRole('button', { name: 'Accept these terms' }));
+    // A pass is an answer too: with nobody left waiting, the page goes on.
+    await user.click(screen.getByRole('button', { name: 'Pass' }));
     await waitFor(() => expect(onFinalize).toHaveBeenCalledTimes(1), { timeout: 2000 });
+    expect(face('@second').dataset['decision']).toBe('passed');
+    expect(face('@second').getAttribute('aria-description')).toBe('Passed');
   });
 });
 
@@ -78,25 +90,24 @@ describe('creator matches', () => {
     expect(matchCreator(match({ photo }), 0)).toMatchObject({ avatar: photo, portrait: photo });
   });
 
-  it('shows the share and the affiliate’s answer, and saves an accept only after the terms are confirmed', async () => {
+  it('shows the share and the affiliate’s answer, and saves an accept at once, saying so when it could not', async () => {
     const user = userEvent.setup();
     const onDecide = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
     const creators = [matchCreator(match(), 0)];
     render(<CreatorMatchesScreen campaignId="real" creators={creators} demo={false} onDecide={onDecide} onFinalize={vi.fn()} />);
     expect(screen.getByText('Their share').parentElement).toHaveTextContent('30%');
     expect(screen.getByText('Subscribers').parentElement).toHaveTextContent('250K');
-    expect(screen.getByText('@mayaspeaks has not answered your pitch yet.')).toBeVisible();
+    // An affiliate who has not answered yet says nothing under the buttons (owner, 2026-11-19).
+    expect(screen.queryByText(/has not answered your pitch yet/)).toBeNull();
 
+    // The button is the whole of it: no dialog asks again (owner, 2026-11-19).
     await user.click(screen.getByRole('button', { name: 'Accept' }));
-    expect(onDecide).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog')).toHaveTextContent('Accept @mayaspeaks');
-    expect(screen.getByRole('dialog')).not.toHaveTextContent('of each sale made through their link');
-    expect(screen.getByRole('dialog')).not.toHaveTextContent('The partnership starts once');
-    await user.click(screen.getByRole('button', { name: 'Accept these terms' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onDecide).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole('alert')).toHaveTextContent('couldn’t save your choice');
-    await user.click(screen.getByRole('button', { name: 'Accept these terms' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(screen.getByText('1 / 1 Creators Accepted')).toBeVisible();
+    expect(screen.getByText('0 / 1 Creators Accepted')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Accept' }));
+    await waitFor(() => expect(screen.getByText('1 / 1 Creators Accepted')).toBeVisible());
     expect(onDecide).toHaveBeenLastCalledWith(creators[0], 'accepted');
     expect(screen.getByRole('status')).toHaveTextContent('You accepted @mayaspeaks.');
     // A real answer lives on the server, never in this browser.
@@ -172,6 +183,235 @@ describe('creator matches', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(requestMeeting).toHaveBeenCalledWith('real', 'assoc-1', 'Discuss launch timing.');
     expect(screen.getByRole('status')).toHaveTextContent('Your call request has been sent.');
+  });
+});
+
+describe('creator matches: their work and their numbers', () => {
+  const showcase = {
+    videos: [
+      { url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', platform: 'youtube' as const, title: 'How I budget', thumbnail: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg' },
+      { url: 'https://www.tiktok.com/@mayaspeaks/video/7137423965982592302', platform: 'tiktok' as const, title: null, thumbnail: null },
+      { url: 'https://club.example.org/talks/42', platform: 'other' as const, title: 'A talk', thumbnail: null },
+    ],
+    posts: [],
+    messages: [],
+    channels: [],
+    pictures: ['data:image/png;base64,AAAA'],
+    captions: ['The club’s 1st meeting'],
+    stats: [{ label: 'Average views', value: '320K' }, { label: 'Engagement rate', value: '4.1%' }],
+  };
+
+  it('puts the numbers Admin recorded beside the portrait, between their audience and their share', () => {
+    render(<CreatorMatchesScreen campaignId="real" creators={[matchCreator(match({ showcase }), 0)]} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
+    expect(screen.getAllByRole('term').map(term => [term.textContent, term.nextElementSibling?.textContent]))
+      .toEqual([['Subscribers', '250K'], ['Average views', '320K'], ['Engagement rate', '4.1%'], ['Their share', '30%']]);
+    // A club's size is its own number: 240 members is 240.
+    cleanup();
+    render(<CreatorMatchesScreen campaignId="real" creators={[matchCreator(match({ platform: 'community', audience: '240 members' }), 0)]} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
+    expect(screen.getAllByRole('term').map(term => [term.textContent, term.nextElementSibling?.textContent])).toEqual([['Members', '240'], ['Their share', '30%']]);
+  });
+
+  it('shows each video and picture as a card of one shape, opening on the first, and plays a video in place', async () => {
+    const user = userEvent.setup();
+    const creators = [
+      matchCreator(match({ showcase, photo: 'data:image/png;base64,BBBB' }), 0),
+      matchCreator(match({ associationId: 'assoc-2', handle: '@second', photo: 'data:image/png;base64,CCCC' }), 1),
+      matchCreator(match({ associationId: 'assoc-3', handle: '@third' }), 2),
+    ];
+    render(<CreatorMatchesScreen campaignId="real" creators={creators} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
+    const dots = screen.getByRole('group', { name: '@mayaspeaks’s work' });
+    // Their profile picture is not one of the pieces: only their work is.
+    expect(within(dots).getAllByRole('button').map(dot => dot.getAttribute('aria-label')))
+      .toEqual(['Show the one before', 'Show video 1 of 3', 'Show video 2 of 3', 'Show video 3 of 3', 'Show picture 1', 'Show the next one']);
+    expect(screen.queryByRole('img', { name: '@mayaspeaks' })).toBeNull();
+    // The control under the card is the campaign page's: a dot for each piece, the one showing drawn as a bar.
+    const showing = () => [...dots.querySelectorAll('.creator-matches__dot')].map(dot => dot.getAttribute('aria-current') === 'true');
+    expect(showing()).toEqual([true, false, false, false]);
+    // Where nothing moves by itself (reduced motion, or no motion engine), it does not play, and offers no pause.
+    expect(within(dots).queryByRole('button', { name: /slideshow/ })).toBeNull();
+
+    // It opens on the first video: its still under the play mark until it is played, its title said under the dots.
+    expect(within(dots).getByRole('button', { name: 'Show video 1 of 3' }).getAttribute('aria-current')).toBe('true');
+    expect(within(dots).getByText('How I budget')).toBeTruthy();
+    expect(document.querySelector('iframe')).toBeNull();
+    const first = screen.getByRole('button', { name: 'Play How I budget' });
+    // Every piece is the dashboard's Live Posts card, drawn with that card's own parts.
+    expect(first.classList.contains('home-live__media')).toBe(true);
+    expect(first.querySelector('svg.home-live__play')).toBeTruthy();
+    // YouTube's larger still, without the small one's black bands, is tried first.
+    expect(first.querySelector('img')?.getAttribute('src')).toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/hq720.jpg');
+    await user.click(first);
+    expect(screen.getByTitle('How I budget').getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0&playsinline=1');
+    expect(screen.getByTitle('How I budget').closest('.home-live__media')).toBeTruthy();
+
+    // Moving on stops it: the next one is a still again, named by its platform where it has no title.
+    await user.click(within(dots).getByRole('button', { name: 'Show video 2 of 3' }));
+    expect(document.querySelector('iframe')).toBeNull();
+    expect(within(dots).getByText('Video 2 of 3')).toBeTruthy();
+    expect(showing()).toEqual([false, true, false, false]);
+    await user.click(screen.getByRole('button', { name: 'Play TikTok video 2' }));
+    expect(document.querySelector('iframe')?.getAttribute('src')).toBe('https://www.tiktok.com/player/v1/7137423965982592302?autoplay=1&rel=0');
+
+    // One that can only be opened is a link, never a player. With no still of its own, its name is on the card.
+    await user.click(within(dots).getByRole('button', { name: 'Show video 3 of 3' }));
+    expect(document.querySelector('iframe')).toBeNull();
+    const open = screen.getByRole('link', { name: 'Open A talk, in a new tab' });
+    expect([open.getAttribute('href'), open.getAttribute('target'), open.getAttribute('rel')]).toEqual(['https://club.example.org/talks/42', '_blank', 'noopener noreferrer']);
+    expect(open.textContent).toBe('A talk');
+
+    // A picture, in the same card; the arrow keys go round, back to the first video.
+    await user.click(within(dots).getByRole('button', { name: 'Show picture 1' }));
+    expect(screen.getByRole('img', { name: '@mayaspeaks, picture 1' }).closest('.home-live__media')).toBeTruthy();
+    // What Admin wrote on it is across its top, as the dashboard's club card has its own.
+    const written = screen.getByText('The club’s 1st meeting');
+    expect(written.classList.contains('home-live__on-photo')).toBe(true);
+    expect(written.previousElementSibling?.classList.contains('home-live__shade')).toBe(true);
+    expect(within(dots).getByText('Picture 1')).toBeTruthy();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('button', { name: 'Play How I budget' })).toBeTruthy();
+    expect(showing()).toEqual([true, false, false, false]);
+    // The arrows at the control's ends go round the same way.
+    await user.click(within(dots).getByRole('button', { name: 'Show the one before' }));
+    expect(within(dots).getByText('Picture 1')).toBeTruthy();
+    await user.click(within(dots).getByRole('button', { name: 'Show the next one' }));
+    expect(screen.getByRole('button', { name: 'Play How I budget' })).toBeTruthy();
+
+    // An affiliate with nothing to show yet: no dots, and their own picture stands in the same card.
+    await user.click(screen.getByRole('button', { name: 'View @second' }));
+    expect(screen.queryByRole('group', { name: /’s work/ })).toBeNull();
+    expect(screen.getByRole('img', { name: '@second' }).closest('.home-live__media')).toBeTruthy();
+    expect(screen.getAllByRole('term').map(term => term.textContent)).toEqual(['Subscribers', 'Their share']);
+    // One with no picture either: their initials.
+    await user.click(screen.getByRole('button', { name: 'View @third' }));
+    expect(screen.getByLabelText('No photo available for @third').textContent).toBe('TH');
+  });
+
+  it('draws an episode as the dashboard’s podcast card, and plays it in Spotify’s own player', async () => {
+    const user = userEvent.setup();
+    const podcast = {
+      videos: [
+        { url: 'https://open.spotify.com/episode/7ywcdUyAXA3dNFKU4xjFeY', platform: 'spotify' as const, title: '#12 Budgeting on a student loan', thumbnail: 'data:image/png;base64,AAAA' },
+        { url: 'https://open.spotify.com/episode/1AbcDefGhiJklMnoPqrStu', platform: 'spotify' as const, title: null, thumbnail: null },
+      ],
+      posts: [],
+      messages: [],
+      channels: [],
+      pictures: [],
+      stats: [],
+    };
+    render(<CreatorMatchesScreen campaignId="real" creators={[matchCreator(match({ platform: 'podcast', audience: '12K listeners', showcase: podcast }), 0)]} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
+    const dots = screen.getByRole('group', { name: '@mayaspeaks’s work' });
+    expect(within(dots).getAllByRole('button').map(dot => dot.getAttribute('aria-label'))).toEqual(['Show the one before', 'Show episode 1 of 2', 'Show episode 2 of 2', 'Show the next one']);
+    // It opens on the first episode: its art over the player's controls, its title said under the dots.
+    expect(within(dots).getByText('#12 Budgeting on a student loan')).toBeTruthy();
+    const card = screen.getByRole('button', { name: 'Play #12 Budgeting on a student loan' });
+    expect(card.classList.contains('home-live__media--outlined')).toBe(true);
+    expect(card.querySelector('.home-live__cover img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
+    expect(card.querySelector('svg.home-live__player')).toBeTruthy();
+    await user.click(card);
+    const player = screen.getByTitle('#12 Budgeting on a student loan');
+    expect(player.getAttribute('src')).toBe('https://open.spotify.com/embed/episode/7ywcdUyAXA3dNFKU4xjFeY');
+    // The player stands where the controls were, in the same card, under the same art.
+    const playing = player.closest('.home-live__media');
+    expect(playing?.querySelector('svg.home-live__player')).toBeNull();
+    expect(playing?.querySelector('.home-live__cover img')).toBeTruthy();
+    // One with no title of its own is named for what it is.
+    await user.click(within(dots).getByRole('button', { name: 'Show episode 2 of 2' }));
+    expect(screen.getByRole('button', { name: 'Play Spotify episode 2' })).toBeTruthy();
+    expect(within(dots).getByText('Episode 2 of 2')).toBeTruthy();
+    // A podcast has listeners.
+    expect(screen.getAllByRole('term').map(term => [term.textContent, term.nextElementSibling?.textContent])).toEqual([['Listeners', '12K'], ['Their share', '30%']]);
+  });
+
+  it('plays an Apple Podcasts episode in Apple’s own player', async () => {
+    const user = userEvent.setup();
+    const apple = { videos: [{ url: 'https://podcasts.apple.com/us/podcast/id1691595080?i=1000802299699', platform: 'apple' as const, title: 'Marriage From Hell', thumbnail: null }], posts: [], messages: [], channels: [], pictures: [], stats: [] };
+    render(<CreatorMatchesScreen campaignId="real" creators={[matchCreator(match({ platform: 'podcast', showcase: apple }), 0)]} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
+    // One piece alone has no dots under it.
+    expect(screen.queryByRole('group', { name: /’s work/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Play Marriage From Hell' }));
+    expect(screen.getByTitle('Marriage From Hell').getAttribute('src')).toBe('https://embed.podcasts.apple.com/us/podcast/id1691595080?i=1000802299699');
+  });
+
+  it('draws a post as the dashboard’s post card, and opens it whole to read', async () => {
+    const user = userEvent.setup();
+    const post = (over: object) => ({
+      url: 'https://mayaspeaks.example/budgeting', title: 'Budgeting on a student loan', site: 'Maya Speaks', publishedAt: '2026-11-01T09:00:00.000Z', cover: 'data:image/png;base64,AAAA',
+      body: [{ kind: 'heading' as const, text: 'Start with rent' }, { kind: 'paragraph' as const, text: 'Rent comes first, then food.' }, { kind: 'number' as const, text: 'Open a budget' }, { kind: 'quote' as const, text: 'Every pound has a job.' }],
+      cut: false, ...over,
+    });
+    const writer = { videos: [], posts: [post({}), post({ url: 'https://mayaspeaks.example/long', title: 'A long one', cover: null, cut: true })], messages: [], channels: [], pictures: [], stats: [] };
+    render(<CreatorMatchesScreen campaignId="real" creators={[matchCreator(match({ platform: 'newsletter', showcase: writer }), 0)]} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
+    const dots = screen.getByRole('group', { name: '@mayaspeaks’s work' });
+    expect(within(dots).getAllByRole('button').map(dot => dot.getAttribute('aria-label'))).toEqual(['Show the one before', 'Show post 1 of 2', 'Show post 2 of 2', 'Show the next one']);
+    // Its title and its date as the dashboard's post card sets them, lines standing for its text, and a way to read it whole.
+    const card = screen.getByRole('button', { name: 'Read Budgeting on a student loan' });
+    expect(card.classList.contains('home-live__media--outlined')).toBe(true);
+    expect(card.textContent).toBe('Budgeting on a student loanNov 1, 2026Read the post · 1 min');
+    expect(card.querySelectorAll('.home-live__line')).toHaveLength(3);
+    await user.click(card);
+    const reader = screen.getByRole('dialog', { name: 'Budgeting on a student loan' });
+    expect(within(reader).getByText('Maya Speaks · Nov 1, 2026 · 1 min read')).toBeTruthy();
+    expect(within(reader).getByText('By @mayaspeaks')).toBeTruthy();
+    expect(within(reader).getByRole('heading', { name: 'Start with rent' })).toBeTruthy();
+    expect(within(reader).getByText('Rent comes first, then food.')).toBeTruthy();
+    expect(within(reader).getByRole('listitem').textContent).toBe('Open a budget');
+    expect(within(reader).getByText('Every pound has a job.').closest('blockquote')).toBeTruthy();
+    expect(within(reader).getByRole('link', { name: 'Open it on their blog' }).getAttribute('href')).toBe('https://mayaspeaks.example/budgeting');
+    await user.click(within(reader).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // A post kept only in part says where the rest is.
+    await user.click(within(dots).getByRole('button', { name: 'Show post 2 of 2' }));
+    await user.click(screen.getByRole('button', { name: 'Read A long one' }));
+    expect(within(screen.getByRole('dialog', { name: 'A long one' })).getByRole('link', { name: 'Read the rest on their blog' })).toBeTruthy();
+  });
+
+  it('draws a community message as the dashboard’s message card, and a mark for each platform they are on', async () => {
+    const user = userEvent.setup();
+    const community = {
+      videos: [], posts: [], pictures: [], stats: [{ label: 'Average views', value: '320K' }],
+      messages: [
+        { community: 'discord' as const, text: 'New finance tool just released.\nYou all get a discount.', username: '@maya', photo: 'data:image/png;base64,AAAA', url: null },
+        { community: 'x' as const, text: 'just setting up my twttr', username: '@jack', photo: null, url: 'https://x.com/jack/status/20' },
+      ],
+      channels: [
+        { platform: 'tiktok' as const, url: 'https://www.tiktok.com/@maya', handle: null, audience: '1.2M followers' },
+        { platform: 'x' as const, url: 'https://x.com/maya', handle: null, audience: null },
+      ],
+    };
+    render(<CreatorMatchesScreen campaignId="real" creators={[matchCreator(match({ showcase: community, profileUrl: 'https://www.youtube.com/@mayaspeaks' }), 0)]} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
+    const dots = screen.getByRole('group', { name: '@mayaspeaks’s work' });
+    expect(within(dots).getAllByRole('button').map(dot => dot.getAttribute('aria-label'))).toEqual(['Show the one before', 'Show message 1 of 2', 'Show message 2 of 2', 'Show the next one']);
+    // A pasted message: the community's mark on its colour, their picture there, the name it was posted under, its words.
+    const first = screen.getByRole('group', { name: 'Message on Discord' });
+    expect(first.classList.contains('home-live__media--discord')).toBe(true);
+    expect(first.textContent).toBe('@maya“New finance tool just released.\nYou all get a discount.”');
+    expect(first.querySelector('img.home-live__discord-avatar')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
+    expect(first.querySelector('.creator-matches__community-mark')).toBeTruthy();
+    // A post on X opens where it is.
+    await user.click(within(dots).getByRole('button', { name: 'Show message 2 of 2' }));
+    const post = screen.getByRole('link', { name: '@jack post on X, opens in a new tab' });
+    expect([post.getAttribute('href'), post.getAttribute('target'), post.getAttribute('rel')]).toEqual(['https://x.com/jack/status/20', '_blank', 'noopener noreferrer']);
+
+    // Under their name: a mark for their own channel and one for each other platform, with nothing written beside them.
+    const own = screen.getByRole('link', { name: '@mayaspeaks on YouTube, opens in a new tab' });
+    expect(own.textContent).toBe('');
+    expect(screen.getByRole('link', { name: '@mayaspeaks on TikTok, opens in a new tab' }).getAttribute('href')).toBe('https://www.tiktok.com/@maya');
+    expect(screen.getByRole('link', { name: '@mayaspeaks on X, opens in a new tab' }).getAttribute('href')).toBe('https://x.com/maya');
+    // Their audience on another platform joins the numbers, after their own.
+    expect(screen.getAllByRole('term').map(term => [term.textContent, term.nextElementSibling?.textContent]))
+      .toEqual([['Subscribers', '250K'], ['TikTok followers', '1.2M'], ['Average views', '320K'], ['Their share', '30%']]);
+  });
+
+  it('opens each affiliate on their first piece again, whatever the last one was showing', async () => {
+    const user = userEvent.setup();
+    const creators = [matchCreator(match({ showcase }), 0), matchCreator(match({ associationId: 'assoc-2', handle: '@second', showcase }), 1)];
+    render(<CreatorMatchesScreen campaignId="real" creators={creators} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Show video 2 of 3' }));
+    await user.click(screen.getByRole('button', { name: 'Play TikTok video 2' }));
+    await user.click(screen.getByRole('button', { name: 'View @second' }));
+    expect(document.querySelector('iframe')).toBeNull();
+    expect(within(screen.getByRole('group', { name: '@second’s work' })).getByRole('button', { name: 'Show video 1 of 3' }).getAttribute('aria-current')).toBe('true');
   });
 });
 

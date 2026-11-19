@@ -1,3 +1,5 @@
+import type { AffiliateShowcase } from '@proovd/shared';
+
 export type CreatorDecision = 'accepted' | 'passed';
 
 export interface CreatorMatch {
@@ -23,6 +25,11 @@ export interface CreatorMatch {
    * their public profile where Proovd has its address.
    */
   profile?: { platform: string | null; handle: string; url: string | null };
+  /**
+   * A real match (2026-11-19): what Admin chose for them to show. Up to three videos and pictures, which the
+   * portrait flips to, and the numbers a Founder weighs them by.
+   */
+  showcase?: AffiliateShowcase;
 }
 
 const asset = (name: string) => `/assets/creator-matches/${name}.png`;

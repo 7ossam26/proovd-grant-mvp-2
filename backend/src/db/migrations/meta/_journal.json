@@ -624,6 +624,34 @@
       "when": 1794182400009,
       "tag": "0088_founder_avatar_suggestion",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1794182400010,
+      "tag": "0089_affiliate_showcase",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1794182400011,
+      "tag": "0090_affiliate_showcase_posts",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1794182400012,
+      "tag": "0091_affiliate_showcase_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1794182400013,
+      "tag": "0092_affiliate_showcase_captions",
+      "breakpoints": true
     }
   ]
 }

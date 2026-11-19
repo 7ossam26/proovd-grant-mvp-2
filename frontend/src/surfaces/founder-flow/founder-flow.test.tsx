@@ -3690,17 +3690,17 @@ describe('the founder dashboard handoff', () => {
     stubStage5();
     renderAt(`/campaigns/${CAMPAIGN}/setup/live`);
 
-    // The parade counts this campaign's own matches, and one picture passes for each.
+    // The screen counts this campaign's own matches, and its wheel is made of one picture for each, come round again.
     expect(await screen.findByRole('heading', { name: /You.re about to choose from your 2 affiliates!/ })).toBeInTheDocument();
-    const images = document.querySelectorAll<HTMLImageElement>('.affiliates-parade__img img');
-    expect(Array.from(images, image => image.getAttribute('src'))).toEqual(
+    const images = document.querySelectorAll<HTMLImageElement>('.affiliate-reel__frame img');
+    expect([...new Set(Array.from(images, image => image.getAttribute('src')))]).toEqual(
       Array.from({ length: 2 }, (_, index) => `/assets/affiliates-parade/affiliate-${index + 1}.webp`),
     );
     await userEvent.click(screen.getByRole('button', { name: 'Take me to matches' }));
     expect(await screen.findByRole('heading', { name: '@creator-one' })).toBeVisible();
     // What the affiliate earns, and what they have said so far; nothing is read from the old roster.
     expect(screen.getByText('Their share').parentElement).toHaveTextContent('30%');
-    expect(screen.getByText('@creator-one has not answered your pitch yet.')).toBeVisible();
+    expect(screen.queryByText(/has not answered your pitch yet/)).toBeNull();
     expect(requests.some(request => /\/roster$/.test(request.url))).toBe(false);
     await userEvent.click(screen.getByRole('button', { name: 'Finalize' }));
     const frame = await screen.findByTitle<HTMLIFrameElement>('Founder dashboard');

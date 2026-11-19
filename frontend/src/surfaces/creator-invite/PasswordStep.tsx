@@ -1,6 +1,9 @@
 /**
  * The Creator's password: a copy of the founder invite's password screen
- * (`founder-flow/DraftPasswordStep.tsx`), drawn by the same stylesheet.
+ * (`founder-flow/DraftPasswordStep.tsx`), drawn by the same stylesheet. Its
+ * way to show the password is the founder's too: an eye inside the field
+ * (2026-11-19). The stylesheet places that button against the field's own
+ * box, so the words this page kept over the field sat off the page.
  *
  * Setting it makes the account (2026-11-16): the password goes to
  * `POST /api/affiliate-invitation/:token/account` with the handle and email the
@@ -126,10 +129,17 @@ function PasswordFields({ invite }: { invite: Invite }) {
               <div className="ff-draft-pw__field">
                 <div className="ff-draft-pw__label-row">
                   <label htmlFor="ci-new-password">New Password</label>
-                  <button type="button" className="ff-draft-pw__show" aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? 'Hide password' : 'Show password'}</button>
                 </div>
-                <input id="ci-new-password" type={visible ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false} enterKeyHint="next" aria-describedby={strong ? undefined : 'ci-password-requirements'} value={password} onChange={event => setPassword(event.target.value)}
-                  onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); confirmField.current?.focus(); } }} />
+                {/* The eye inside the field shows or hides both fields. */}
+                <div className="ff-draft-pw__input">
+                  <input id="ci-new-password" type={visible ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false} enterKeyHint="next" aria-describedby={strong ? undefined : 'ci-password-requirements'} value={password} onChange={event => setPassword(event.target.value)}
+                    onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); confirmField.current?.focus(); } }} />
+                  <button type="button" className="ff-draft-pw__show" aria-pressed={visible} aria-label={visible ? 'Hide password' : 'Show password'} onClick={() => setVisible(!visible)}>
+                    {visible
+                      ? <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.4 5.2A9.8 9.8 0 0 1 12 4.9c5.2 0 8.8 4.6 9.8 7.1a11.7 11.7 0 0 1-2.9 4M6.3 6.6C4.3 8 2.9 10 2.2 12c1 2.5 4.6 7.1 9.8 7.1 1.8 0 3.4-.5 4.8-1.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                      : <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.2 12C3.2 9.5 6.8 4.9 12 4.9s8.8 4.6 9.8 7.1c-1 2.5-4.6 7.1-9.8 7.1S3.2 14.5 2.2 12Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.8" /></svg>}
+                  </button>
+                </div>
               </div>
               <div className="ff-draft-pw__field">
                 <div className="ff-draft-pw__label-row"><label htmlFor="ci-confirm-password">One more time</label></div>

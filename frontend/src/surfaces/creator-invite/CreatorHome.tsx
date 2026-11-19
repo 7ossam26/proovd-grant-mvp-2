@@ -24,6 +24,7 @@ import { endPartnership, hasEnded } from './campaign-manage-data.js';
 import { PitchCard, pitchSpan, revealPitches } from './PitchCard.js';
 import '../founder/founder-home.css';
 import './creator-home.css';
+import { PageRail } from '../founder/FounderHomePageRail.js';
 
 /**
  * The Creator's homepage, behind the founder homepage's menu icon: Pitches
@@ -199,6 +200,7 @@ function CreatorFrame({ page, onPage, children }: { page: CreatorPage; onPage: (
   const menuButton = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   return <div className="home ci-home">
+    <PageRail />
     <div className="home__stage ci-home__stage">
       <div className="home__pins ci-home__pins">
         <HomeHead campaignId="" shopName="" menuButton={menuButton} menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />

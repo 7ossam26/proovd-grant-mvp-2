@@ -2,6 +2,10 @@
 .ff[data-flow-page='creator-matches'] .ff__top { display:none; }
 .creator-matches {
   --match-unit:min(.048828125vw,.0790513834svh);
+  /* How far the page's Back sits from the foot of the window, to its middle (flow-back.css), and how much of the
+     window is left above and below the composition: the two rows at its head and foot are set by these. */
+  --match-edge:calc(clamp(20px, 4svh, 56px) + 22px);
+  --match-pad:calc((100svh - 1265 * var(--match-unit)) / 2);
   position:fixed; inset:0; z-index:25; overflow:auto; background:#fafafa; color:#000;
   font-family:'Satoshi',sans-serif; -webkit-font-smoothing:antialiased;
 }
@@ -12,7 +16,7 @@
 .creator-matches :focus-visible { outline:2px solid #013f17; outline-offset:5px; }
 .creator-matches ::selection { background:#bcf5d6; color:#013f17; }
 .creator-matches__canvas { position:absolute; left:50%; top:50%; width:calc(2048 * var(--match-unit)); height:calc(1265 * var(--match-unit)); transform:translate(-50%,-50%); }
-.creator-matches__nav { position:absolute; top:calc(93 * var(--match-unit)); left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:calc(38 * var(--match-unit)); height:calc(84 * var(--match-unit)); }
+.creator-matches__nav { position:absolute; bottom:max(calc(var(--match-edge) - 42 * var(--match-unit) - var(--match-pad)), calc(20 * var(--match-unit))); left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:calc(38 * var(--match-unit)); height:calc(84 * var(--match-unit)); }
 .creator-matches__nav > button { display:flex; align-items:center; gap:calc(10 * var(--match-unit)); font-size:calc(32 * var(--match-unit)); line-height:1.4; white-space:nowrap; }
 .creator-matches__nav > button:disabled { color:#a2afa8; }
 .creator-matches__nav > button svg { width:calc(28 * var(--match-unit)); height:calc(28 * var(--match-unit)); }
@@ -29,52 +33,55 @@
 .creator-matches .creator-matches__avatar { width:calc(84 * var(--match-unit)); height:calc(84 * var(--match-unit)); flex:none; padding:calc(6 * var(--match-unit)); border-radius:50%; }
 .creator-matches__avatar img { display:block; width:100%; height:100%; border-radius:50%; object-fit:cover; filter:grayscale(1); }
 .creator-matches__initials { display:grid; place-items:center; width:100%; height:100%; border-radius:50%; background:#e1e9e4; color:#013f17; font-size:calc(24 * var(--match-unit)); }
-.creator-matches__portrait-initials { font-size:calc(100 * var(--match-unit)); color:#64766b; }
+/* Each face is tinted by the Founder's answer to it (owner, 2026-11-19): green once accepted, red once passed. */
+.creator-matches .creator-matches__avatar { position:relative; }
+.creator-matches__avatar[data-decision]::after { content:''; position:absolute; inset:calc(6 * var(--match-unit)); border-radius:50%; background:rgb(65 237 152 / 46%); pointer-events:none; }
+.creator-matches__avatar[data-decision='passed']::after { background:rgb(255 59 48 / 44%); }
 .creator-matches__avatar[aria-current='true'] { background:#38e995; }
 .creator-matches__avatar[aria-current='true'] img { filter:none; }
 .creator-matches__avatar:hover:not([aria-current='true']) img { filter:none; }
-.creator-matches__profile { position:absolute; left:50%; top:calc(328 * var(--match-unit)); width:calc(1321 * var(--match-unit)); height:calc(699 * var(--match-unit)); transform:translateX(-50%); }
-.creator-matches__metrics { position:absolute; left:0; top:calc(102 * var(--match-unit)); display:flex; flex-direction:column; gap:calc(92.4 * var(--match-unit)); margin:0; }
-.creator-matches__metrics > div { display:flex; flex-direction:column; }
-/* The column ends where the portrait starts (181): a figure longer than "250K" shrinks to fit rather than run under the photo. */
+/* Their numbers, the card and their words are one group, centred on the page as one (owner, 2026-11-19: with the
+   card itself on the centre line, the wide column of words to its right left the page lopsided). The numbers are set
+   to the card's left, flush toward it; their name, words and the two buttons to its right. So the card stands left of
+   the page's middle by half of what the words' column is wider than the numbers' (557 against 165: 196). Each column
+   is centred on the card's own middle, however many numbers or lines it holds. */
+.creator-matches__profile { position:absolute; left:50%; top:calc(240 * var(--match-unit)); width:calc(472.28 * var(--match-unit)); height:calc(699 * var(--match-unit)); transform:translateX(calc(-50% - 196 * var(--match-unit))); }
+.creator-matches__metrics { position:absolute; right:calc(100% + 77 * var(--match-unit)); top:50%; transform:translateY(-50%); width:calc(165 * var(--match-unit)); display:flex; flex-direction:column; align-items:flex-end; gap:calc(92.4 * var(--match-unit)); margin:0; text-align:right; }
+.creator-matches__metrics > div { display:flex; flex-direction:column; align-items:flex-end; }
+/* The column is 165 wide: a figure longer than "250K" shrinks to fit it rather than run into the card. */
 .creator-matches__metrics dd { order:-1; margin:0 0 calc(9 * var(--match-unit)); font-size:min(calc(50 * var(--match-unit)), calc(165 * var(--match-unit) / (var(--chars, 4) * .6))); line-height:1.2; letter-spacing:-.025em; white-space:nowrap; }
 .creator-matches__metrics dt { font-size:calc(24 * var(--match-unit)); line-height:1.4; }
-.creator-matches__portrait { position:absolute; left:calc(181 * var(--match-unit)); top:0; width:calc(506 * var(--match-unit)); height:calc(699 * var(--match-unit)); border-radius:calc(42 * var(--match-unit)); overflow:hidden; }
-.creator-matches__portrait img { display:block; width:100%; height:100%; object-fit:contain; }
-.creator-matches__portrait[data-placeholder] { display:grid; place-items:center; background:#f0f4f1; }
-.creator-matches__portrait[data-placeholder] img { width:70%; height:auto; }
-.creator-matches__details { position:absolute; left:calc(764 * var(--match-unit)); top:calc(87 * var(--match-unit)); width:calc(557 * var(--match-unit)); }
+.creator-matches__portrait { position:absolute; left:0; top:0; width:100%; height:100%; }
+.creator-matches__details { position:absolute; left:calc(100% + 77 * var(--match-unit)); top:50%; transform:translateY(-50%); width:calc(557 * var(--match-unit)); }
 .creator-matches__details h1 { margin:0; color:#000; font-size:calc(46 * var(--match-unit)); font-weight:500; line-height:1.3; letter-spacing:-.015em; }
 .creator-matches__handle { min-height:calc(47 * var(--match-unit)); margin:calc(22 * var(--match-unit)) 0 0; color:#a2afa8; font-size:calc(36 * var(--match-unit)); line-height:1.3; }
-.creator-matches__links { display:flex; align-items:flex-end; justify-content:space-between; height:calc(40 * var(--match-unit)); margin-top:calc(26 * var(--match-unit)); }
+.creator-matches__links { display:flex; align-items:flex-end; justify-content:space-between; height:calc(40 * var(--match-unit)); margin-top:calc(22 * var(--match-unit)); }
 .creator-matches__socials { display:flex; align-items:center; gap:calc(17 * var(--match-unit)); }
-.creator-matches__socials a { display:flex; width:calc(34 * var(--match-unit)); height:calc(37 * var(--match-unit)); align-items:center; }
-.creator-matches__socials img { display:block; width:100%; height:auto; }
-/* A real match's channel (2026-11-17): its logo and their username, opening their profile, in Proovd's link style
-   (dark green words on a mint underline, as Sign in's links are). */
-.creator-matches__profile-link { display:inline-flex; align-items:center; gap:calc(12 * var(--match-unit)); color:#013f17; font-weight:700; text-decoration:underline; text-decoration-color:#34eb98; text-decoration-thickness:max(2px, calc(3 * var(--match-unit))); text-underline-offset:calc(9 * var(--match-unit)); }
-a.creator-matches__profile-link { cursor:pointer; transition:text-decoration-color .2s ease; }
-a.creator-matches__profile-link:hover { text-decoration-color:#013f17; }
-a.creator-matches__profile-link:focus-visible { outline:2px solid #013f17; outline-offset:4px; border-radius:4px; }
-.creator-matches__logo { display:inline-flex; flex:none; width:calc(38 * var(--match-unit)); height:calc(38 * var(--match-unit)); }
-.creator-matches__logo img, .creator-matches__logo svg { display:block; width:100%; height:100%; }
-.creator-matches__open { display:inline-flex; width:calc(22 * var(--match-unit)); height:calc(22 * var(--match-unit)); }
-.creator-matches__open svg { width:100%; height:100%; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.creator-matches__socials > a, .creator-matches__socials > span { display:flex; width:calc(34 * var(--match-unit)); height:calc(37 * var(--match-unit)); align-items:center; }
+/* A community's own mark, from its own file, in its own colour. */
+.creator-matches__brand-mark { display:block; width:100%; aspect-ratio:1; background:var(--brand, #000); -webkit-mask:var(--mark) center / contain no-repeat; mask:var(--mark) center / contain no-repeat; }
+.creator-matches__socials img, .creator-matches__socials svg { display:block; width:100%; height:auto; }
+.creator-matches__socials a { transition:scale .25s cubic-bezier(.22, 1, .36, 1); }
+.creator-matches__socials a:hover { scale:1.1; }
 .creator-matches__tiktok { filter:drop-shadow(calc(-1.5 * var(--match-unit)) calc(-1.5 * var(--match-unit)) 0 #25f4ee) drop-shadow(calc(1.5 * var(--match-unit)) calc(1.5 * var(--match-unit)) 0 #fe2c55); }
 .creator-matches .creator-matches__call { color:#a2afa8; font-size:calc(24 * var(--match-unit)); line-height:1.4; text-decoration:underline; text-underline-offset:calc(5 * var(--match-unit)); margin-right:calc(9 * var(--match-unit)); }
-.creator-matches__bio { margin:calc(48 * var(--match-unit)) 0 0; font-size:calc(28 * var(--match-unit)); line-height:1.4; letter-spacing:0; min-height:calc(118 * var(--match-unit)); }
-.creator-matches__actions { display:grid; grid-template-columns:1fr 1fr; gap:calc(16 * var(--match-unit)); margin-top:calc(72 * var(--match-unit)); }
+.creator-matches__bio { margin:calc(36 * var(--match-unit)) 0 0; font-size:calc(28 * var(--match-unit)); line-height:1.4; letter-spacing:0; min-height:calc(78 * var(--match-unit)); }
+.creator-matches__actions { display:grid; grid-template-columns:1fr 1fr; gap:calc(16 * var(--match-unit)); margin-top:calc(48 * var(--match-unit)); }
 .creator-matches__actions button { height:calc(82 * var(--match-unit)); border-radius:calc(15 * var(--match-unit)); font-size:calc(30 * var(--match-unit)); line-height:1.2; }
 .creator-matches__actions .creator-matches__pass { border:1px solid #454545; color:#082114; }
 .creator-matches__actions .creator-matches__accept { background:#38e995; color:#fff; font-weight:900; box-shadow:inset 0 2px 7px 2px #c1ffd8; }
 .creator-matches__pass:hover:not(:disabled) { background:#edf9f2; }
 .creator-matches__accept:hover:not(:disabled) { background:#24df83; }
 .creator-matches__actions button:disabled { opacity:.55; }
+/* What is said under the buttons hangs below them, so a line coming or going never moves the column. */
+.creator-matches__notices { position:absolute; left:0; right:0; top:100%; }
 .creator-matches__notice { margin:calc(14 * var(--match-unit)) 0 0; color:#013f17; font-size:max(14px,calc(19 * var(--match-unit))); line-height:1.4; }
-.creator-matches__footer { position:absolute; top:calc(1136 * var(--match-unit)); left:0; width:100%; display:flex; align-items:baseline; justify-content:center; gap:calc(36 * var(--match-unit)); }
-.creator-matches__footer p { margin:0; color:#013f17; font-size:calc(20 * var(--match-unit)); line-height:1.4; }
-.creator-matches__footer button { color:#38e995; font-size:calc(40 * var(--match-unit)); line-height:1.3; font-weight:900; text-decoration:underline; text-underline-offset:calc(9 * var(--match-unit)); text-decoration-thickness:calc(3 * var(--match-unit)); }
-.creator-matches__footer button:disabled { color:#a2afa8; }
+/* The count and Finalize head the page and the profiles' row foots it (owner, 2026-11-19), each as far from its edge
+   as the page's Back is from the foot of the window, so the row and Back share a line. */
+.creator-matches__finish { position:absolute; top:max(calc(var(--match-edge) - 26 * var(--match-unit) - var(--match-pad)), calc(20 * var(--match-unit))); left:0; width:100%; display:flex; align-items:baseline; justify-content:center; gap:calc(36 * var(--match-unit)); }
+.creator-matches__finish p { margin:0; color:#013f17; font-size:calc(20 * var(--match-unit)); line-height:1.4; }
+.creator-matches__finish button { color:#38e995; font-size:calc(40 * var(--match-unit)); line-height:1.3; font-weight:900; text-decoration:underline; text-underline-offset:calc(9 * var(--match-unit)); text-decoration-thickness:calc(3 * var(--match-unit)); }
+.creator-matches__finish button:disabled { color:#a2afa8; }
 .creator-matches--status { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:24px; padding:24px; text-align:center; }
 .creator-matches--status h1 { font-size:clamp(28px,4vw,48px); color:#013f17; }
 .creator-matches--status button { padding:12px 24px; color:#013f17; text-decoration:underline; }
@@ -90,32 +97,169 @@ a.creator-matches__profile-link:focus-visible { outline:2px solid #013f17; outli
   .creator-matches { --match-unit:1px; }
   .creator-matches__canvas { position:relative; inset:auto; width:100%; height:auto; min-height:100svh; transform:none; display:grid; grid-template-columns:1fr; padding:28px 22px 40px; }
   .ff[data-back-navigation] .creator-matches button.creator-matches__back { position:relative !important; inset:auto !important; margin:0 22px 24px !important; }
-  .creator-matches__nav { position:static; transform:none; display:grid; grid-template-columns:1fr 1fr; gap:16px; height:auto; }
+  .creator-matches__nav { position:static; inset:auto; transform:none; display:grid; grid-template-columns:1fr 1fr; gap:16px; height:auto; margin-top:40px; }
   .creator-matches__nav > button { font-size:18px; min-height:44px; }
   .creator-matches__nav > button svg { width:20px; height:20px; }
   .creator-matches__next { justify-self:end; }
   /* Centred, however many there are; a row longer than the screen still scrolls from its first. */
   .creator-matches__avatars { grid-column:1/-1; grid-row:2; justify-content:safe center; gap:10px; overflow-x:auto; padding:4px; }
-  .creator-matches__logo { width:24px; height:24px; }
-  .creator-matches__profile-link { gap:8px; text-underline-offset:5px; }
-  .creator-matches__open { width:16px; height:16px; }
   .creator-matches .creator-matches__avatar { width:clamp(42px,12vw,62px); height:clamp(42px,12vw,62px); padding:4px; }
   .creator-matches__profile { display:contents; }
-  .creator-matches__portrait { position:static; grid-row:2; width:min(100%,390px); height:auto; aspect-ratio:506/699; margin:26px auto 0; border-radius:28px; }
-  .creator-matches__metrics { position:static; flex-direction:row; justify-content:space-between; gap:12px; margin:24px 0 30px; }
+  .creator-matches__portrait { position:static; grid-row:2; width:min(100%,390px); height:auto; aspect-ratio:376/556.5; margin:26px auto 0; }
+  .creator-matches__metrics { position:static; inset:auto; transform:none; width:auto; align-items:stretch; text-align:left; flex-direction:row; justify-content:space-between; gap:12px; margin:24px 0 30px; }
+  .creator-matches__metrics > div { align-items:flex-start; }
+  .creator-matches__metrics[data-rows] dt { margin-left:0; }
   .creator-matches__metrics dd { font-size:min(32px, calc((100vw - 40px) / 3 / (var(--chars, 4) * .6))); margin-bottom:4px; }
   .creator-matches__metrics dt { font-size:15px; }
-  .creator-matches__details { position:static; width:100%; }
+  .creator-matches__details { position:static; inset:auto; transform:none; width:100%; }
+  .creator-matches__notices { position:static; }
+  .creator-matches__avatar[data-decision]::after { inset:4px; }
   .creator-matches__details h1 { font-size:32px; }
   .creator-matches__handle { min-height:0; margin-top:10px; font-size:24px; }
   .creator-matches__handle:empty { display:none; }
   .creator-matches__links { margin-top:24px; height:36px; }
-  .creator-matches__socials a { width:28px; height:32px; }
+  .creator-matches__socials > a, .creator-matches__socials > span { width:28px; height:32px; }
   .creator-matches .creator-matches__call { font-size:17px; margin-right:0; }
   .creator-matches__bio { margin-top:26px; min-height:0; font-size:20px; }
   .creator-matches__actions { margin-top:28px; gap:12px; }
   .creator-matches__actions button { height:54px; font-size:22px; border-radius:12px; }
-  .creator-matches__footer { position:static; width:100%; transform:none; gap:18px; margin-top:42px; }
-  .creator-matches__footer p { font-size:16px; }
-  .creator-matches__footer button { font-size:30px; text-underline-offset:6px; text-decoration-thickness:2px; }
+  .creator-matches__finish { position:static; inset:auto; width:100%; transform:none; gap:18px; margin:0 0 4px; }
+  .creator-matches__finish p { font-size:16px; }
+  .creator-matches__finish button { font-size:30px; text-underline-offset:6px; text-decoration-thickness:2px; }
+}
+
+/* ── Their work, as the dashboard's Live Posts cards (2026-11-19) ───────────
+   An affiliate's videos, episodes, posts and pictures, one at a time, from the dots under the frame. Each is the
+   dashboard's own Live Posts card (founder-home.css, `.home-live__media` and its parts), in that card's exact shape,
+   376 × 556.5, so nothing changes size as they flip (owner, 2026-11-19). The card is drawn in its own unit, `--p`,
+   which here is the frame's width over 376, so a phone's frame holds the same card as a desktop's. Only what a real
+   piece needs beyond the dashboard's samples is set here. More than three numbers draw smaller and closer. */
+.creator-matches__portrait { container-type:inline-size; }
+.creator-matches .creator-matches__card { --p:calc(100cqw / 376); display:block; margin:0; padding:0; border:0; background:#fafafa; color:#000; font:inherit; text-align:left; text-decoration:none; }
+.creator-matches button.creator-matches__card,
+.creator-matches a.creator-matches__card { cursor:pointer; }
+.creator-matches .creator-matches__card:focus-visible { outline-offset:4px; }
+/* A still, a picture or an episode's art, filling its place as the dashboard crops its own. */
+.creator-matches__fill { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none; object-fit:cover; }
+/* YouTube's small still has black bands above and below: drawn this much larger, they fall outside the card. */
+.creator-matches__fill[data-banded] { transform:scale(1.34); }
+
+/* A video: the dashboard's play mark on its still. Played, its platform's own player fills the card. */
+.creator-matches .creator-matches__card[data-kind='video'] { background:#012d10; }
+.creator-matches .creator-matches__card[data-kind='video'][data-playing] { background:#000; }
+.creator-matches__card .home-live__play { transition:scale .25s cubic-bezier(.22, 1, .36, 1), fill .2s ease; }
+.creator-matches__card:hover .home-live__play,
+.creator-matches__card:focus-visible .home-live__play { scale:1.08; fill:rgb(255 255 255 / 70%); }
+.creator-matches__player { position:absolute; inset:0; display:block; width:100%; height:100%; border:0; }
+/* One with no still of its own: its name on the dark ground, set as the dashboard sets a title on a photo. */
+.creator-matches__on-ground { position:absolute; left:calc(20 * var(--p)); right:calc(20 * var(--p)); top:calc(14 * var(--p)); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; font-size:calc(44.5 * var(--p)); font-weight:700; line-height:calc(59 * var(--p)); overflow-wrap:break-word; }
+/* One that can only be opened: the open mark where the play mark would be, as faint as it. */
+
+/* An episode: the dashboard's podcast card. Played, its platform's own player stands where the controls were, as
+   tall as that player draws itself (Spotify's 152 px, Apple's 175 px). */
+.creator-matches__blank { position:absolute; inset:0; display:grid; place-items:center; }
+.creator-matches__blank img,
+.creator-matches__blank svg { width:calc(88 * var(--p)); height:calc(88 * var(--p)); max-width:none; }
+.creator-matches__card[data-kind='episode'] .creator-matches__player { inset:auto calc(8 * var(--p)) calc(8 * var(--p)); width:calc(100% - 16 * var(--p)); height:152px; border-radius:12px; }
+.creator-matches__card[data-kind='episode'] .creator-matches__player[data-platform='apple'] { height:175px; }
+/* Its art ends where the player starts, so the player covers none of it. */
+.creator-matches__card[data-kind='episode'][data-playing] .home-live__cover { height:auto; bottom:calc(152px + 16 * var(--p)); }
+.creator-matches__card[data-kind='episode'][data-playing][data-platform='apple'] .home-live__cover { bottom:calc(175px + 16 * var(--p)); }
+
+/* A post: the dashboard's post card, with the post's own title and date where the sample's are, set in the same type
+   on the same lines, and a way to read it whole where the fourth line of text would be, in the page's link style. */
+.creator-matches__post-head { position:absolute; left:calc(24 * var(--p)); right:calc(24 * var(--p)); top:calc(28.7 * var(--p)); display:flex; flex-direction:column; align-items:flex-start; }
+.creator-matches__post-title { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; font-size:calc(44 * var(--p)); font-weight:500; line-height:calc(60 * var(--p)); overflow-wrap:break-word; }
+.creator-matches__post-date { margin-top:calc(57.8 * var(--p)); font-size:calc(24.4 * var(--p)); font-weight:500; line-height:1; white-space:nowrap; }
+.creator-matches__post-read { position:absolute; left:calc(24 * var(--p)); top:calc(485.6 * var(--p)); color:#013f17; font-size:calc(22 * var(--p)); font-weight:700; line-height:1; white-space:nowrap; text-decoration:underline; text-decoration-color:#34eb98; text-decoration-thickness:max(2px, calc(3 * var(--p))); text-underline-offset:calc(7 * var(--p)); transition:text-decoration-color .2s ease; }
+.creator-matches__card:hover .creator-matches__post-read,
+.creator-matches__card:focus-visible .creator-matches__post-read { text-decoration-color:#013f17; }
+
+/* A community message: the dashboard's message card (`.home-live__media--discord` and its panel and avatar), on the
+   community's own colour under its own mark. Their name there sits beside their picture, and the message's words
+   are set as the card's are: the same type on the same lines, smaller for a long one, and no more than fit. */
+.creator-matches .creator-matches__card[data-kind='message'] { background:var(--community, #5966f2); color:#012d10; }
+.creator-matches__community-mark { position:absolute; left:calc(144 * var(--p)); top:calc(43 * var(--p)); width:calc(88 * var(--p)); height:calc(59 * var(--p)); background:var(--on-community, #fff); -webkit-mask:var(--mark) center / contain no-repeat; mask:var(--mark) center / contain no-repeat; }
+.creator-matches__message-name { position:absolute; left:calc(123 * var(--p)); right:calc(34 * var(--p)); top:calc(197 * var(--p)); overflow:hidden; font-size:calc(26 * var(--p)); font-weight:700; line-height:1.1; text-overflow:ellipsis; white-space:nowrap; }
+.creator-matches__message-name[data-alone] { left:calc(34 * var(--p)); top:calc(190 * var(--p)); }
+.creator-matches__message-text { position:absolute; left:calc(34 * var(--p)); right:calc(34 * var(--p)); top:calc(278.8 * var(--p)); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:6; overflow:hidden; font-size:calc(30.3 * var(--p)); font-weight:400; line-height:calc(41.35 * var(--p)); white-space:pre-line; overflow-wrap:break-word; }
+.creator-matches__message-text[data-long] { font-size:calc(24 * var(--p)); line-height:calc(33 * var(--p)); -webkit-line-clamp:7; }
+.creator-matches__message-name[data-alone] ~ .creator-matches__message-text { top:calc(240 * var(--p)); }
+.creator-matches__message-text[data-first] { top:calc(176 * var(--p)); -webkit-line-clamp:8; }
+
+/* Nothing of theirs to show yet: their own picture stands in the card. A small one (TikTok gives one 100 px
+   across) is drawn round on the pale ground, not stretched, and no picture at all is their initials. */
+.creator-matches .creator-matches__card[data-small],
+.creator-matches .creator-matches__card[data-empty] { display:grid; place-items:center; background:#f0f4f1; }
+.creator-matches__card[data-small] .creator-matches__fill { position:static; width:56%; height:auto; aspect-ratio:1; border-radius:50%; }
+.creator-matches__portrait-initials { font-size:calc(80 * var(--p)); color:#64766b; }
+
+/* Under the card: the campaign page's own control for its media (campaign-reference/Main.dc.html and
+   hero-media-frame.css, `.cp-controls`), set out here in its own measures since that page is a document of its own.
+   A pale pill; a small dot for each piece; the one showing a bar, pale until it is filled by the time it has played;
+   and its buttons, which here are a way back and a way on beside its pause (owner, 2026-11-19). `--pill-unit` is
+   that page's: four fifths of a pixel on a small window, a whole one on a large. */
+.creator-matches__dots { position:absolute; left:0; top:calc(709 * var(--match-unit)); width:100%; display:flex; flex-direction:column; align-items:center; gap:calc(6 * var(--match-unit)); --pill-unit:clamp(.8px, calc(1.28 * var(--match-unit)), 1px); }
+.creator-matches__pill { display:flex; align-items:center; justify-content:center; box-sizing:border-box; width:max-content; max-width:100%; height:calc(40 * var(--pill-unit)); padding:0 calc(8 * var(--pill-unit)); border-radius:999px; background:rgb(255 255 255 / 78%); color:#111; -webkit-backdrop-filter:blur(16px) saturate(160%); backdrop-filter:blur(16px) saturate(160%); }
+.creator-matches .creator-matches__dot { position:relative; display:inline-flex; align-items:center; justify-content:center; flex:0 1 auto; width:calc(24 * var(--pill-unit)); min-width:calc(9 * var(--pill-unit)); height:100%; border-radius:999px; color:#111; transition:width 260ms cubic-bezier(.22, 1, .36, 1), background-color 160ms ease; }
+.creator-matches__dot::before { content:''; display:block; width:calc(5 * var(--pill-unit)); height:calc(5 * var(--pill-unit)); border-radius:999px; background:currentColor; transition:width 260ms cubic-bezier(.22, 1, .36, 1), height 260ms cubic-bezier(.22, 1, .36, 1); }
+.creator-matches .creator-matches__dot[aria-current='true'] { flex:none; width:calc(36 * var(--pill-unit)); }
+.creator-matches__dot[aria-current='true']::before { width:calc(22 * var(--pill-unit)); height:calc(6 * var(--pill-unit)); background:color-mix(in srgb, currentColor 22%, transparent); }
+/* How far the piece showing has played: the bar, filled from its left. Whole where it does not play by itself. */
+.creator-matches__dot-fill { position:absolute; left:50%; top:50%; width:calc(22 * var(--pill-unit)); height:calc(6 * var(--pill-unit)); margin:calc(-3 * var(--pill-unit)) 0 0 calc(-11 * var(--pill-unit)); border-radius:999px; background:currentColor; opacity:0; pointer-events:none; }
+.creator-matches__dot[aria-current='true'] .creator-matches__dot-fill { opacity:1; }
+.creator-matches__dot:hover,
+.creator-matches__pill-step:hover { background:rgb(0 0 0 / 6%); }
+.creator-matches .creator-matches__dot:focus-visible,
+.creator-matches .creator-matches__pill-step:focus-visible { outline:2px solid #111; outline-offset:-3px; background:rgb(255 255 255 / 65%); }
+.creator-matches .creator-matches__pill-step { display:inline-flex; align-items:center; justify-content:center; flex:none; width:calc(32 * var(--pill-unit)); height:100%; border-radius:999px; color:#111; transition:background-color 140ms ease; }
+.creator-matches__pill-step svg { display:block; width:calc(14 * var(--pill-unit)); height:calc(14 * var(--pill-unit)); }
+@media (prefers-reduced-motion: reduce) {
+  .creator-matches .creator-matches__dot,
+  .creator-matches__dot::before { transition:none; }
+}
+/* What is said under them: a video’s or an episode’s own title, on one line, or which piece it is. */
+.creator-matches__dots p { margin:0; color:#64766b; font-size:max(12px, calc(20 * var(--match-unit))); line-height:1.3; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* Four to six numbers beside the portrait (the audience, up to four more, the share): smaller and closer than three. */
+.creator-matches__metrics[data-rows] { gap:calc(30 * var(--match-unit)); }
+.creator-matches__metrics[data-rows] dd { margin-bottom:calc(2 * var(--match-unit)); font-size:min(calc(40 * var(--match-unit)), calc(165 * var(--match-unit) / (var(--chars, 4) * .6))); }
+.creator-matches__metrics[data-rows] dt { max-width:calc(165 * var(--match-unit)); margin-left:auto; font-size:calc(20 * var(--match-unit)); line-height:1.25; }
+.creator-matches__metrics[data-rows='6'] { gap:calc(20 * var(--match-unit)); }
+.creator-matches__metrics[data-rows='6'] dd { font-size:min(calc(36 * var(--match-unit)), calc(165 * var(--match-unit) / (var(--chars, 4) * .6))); }
+
+@media(max-width:760px) {
+  .creator-matches__dots { position:static; grid-row:3; width:auto; min-width:0; gap:6px; margin-top:10px; --pill-unit:1px; }
+  .creator-matches__dots p { font-size:14px; }
+  /* A row of three wraps to a second row rather than squeezing six numbers into one. */
+  .creator-matches__metrics[data-rows] { flex-wrap:wrap; justify-content:flex-start; gap:18px 12px; }
+  .creator-matches__metrics[data-rows] > div { flex:0 0 calc((100% - 24px) / 3); min-width:0; }
+  .creator-matches__metrics[data-rows] dd { font-size:min(28px, calc((100vw - 68px) / 3 / (var(--chars, 4) * .6))); margin-bottom:2px; }
+  .creator-matches__metrics[data-rows] dt { max-width:none; font-size:14px; }
+}
+
+/* A post, whole (2026-11-19): a sheet over the page, set for reading, in the page’s own type. */
+.creator-matches-reader { position:fixed; z-index:91; top:50%; left:50%; transform:translate(-50%,-50%); width:min(760px, calc(100vw - 40px)); max-height:88svh; overflow-y:auto; overscroll-behavior:contain; padding:28px 56px 44px; background:#fafafa; color:#013f17; border-radius:24px; font-family:'Satoshi',sans-serif; -webkit-font-smoothing:antialiased; }
+.creator-matches-reader:focus { outline:none; }
+.creator-matches-reader__top { position:sticky; top:-28px; z-index:1; display:flex; align-items:center; justify-content:space-between; gap:16px; margin:-28px -56px 0; padding:22px 56px 14px; background:#fafafa; }
+.creator-matches-reader__top p { margin:0; font-size:14px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#4f7d5f; }
+.creator-matches-reader__close { flex:none; padding:10px 18px; border:0; border-radius:999px; background:#e9f0eb; color:#013f17; font:600 16px/1 'Satoshi',sans-serif; cursor:pointer; }
+.creator-matches-reader__close:hover { background:#dfe8e2; }
+.creator-matches-reader__close:focus-visible { outline:2px solid #013f17; outline-offset:3px; }
+.creator-matches-reader__title { margin:14px 0 10px; font-size:clamp(28px, 4vw, 40px); font-weight:800; line-height:1.15; letter-spacing:-.02em; }
+.creator-matches-reader__by { margin:0 0 26px; font-size:17px; color:#4f7d5f; }
+.creator-matches-reader__cover { display:block; width:100%; max-height:380px; margin:0 0 30px; border-radius:16px; object-fit:cover; }
+.creator-matches-reader__body { font-size:19px; line-height:1.7; color:#0f3a20; }
+.creator-matches-reader__open { display:inline-flex; align-items:center; gap:8px; margin-top:14px; color:#013f17; font-size:17px; font-weight:700; text-decoration:underline; text-decoration-color:#41ed98; text-decoration-thickness:3px; text-underline-offset:6px; }
+.creator-matches-reader__open svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+@media(max-width:760px) {
+  .creator-matches-reader { inset:auto 0 0; top:auto; left:0; transform:none; width:100%; max-height:92svh; padding:20px 22px 36px; border-radius:24px 24px 0 0; }
+  .creator-matches-reader__top { top:-20px; margin:-20px -22px 0; padding:16px 22px 10px; }
+  .creator-matches-reader__top p { font-size:12px; }
+  .creator-matches-reader__body { font-size:17px; }
+}
+
+/* On a phone the frame flows in the page; it still holds its card within itself. */
+@media(max-width:760px) {
+  .creator-matches__portrait { position:relative; inset:auto; }
 }

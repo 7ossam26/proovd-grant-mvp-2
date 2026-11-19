@@ -108,7 +108,7 @@ html.is-grabbing * { cursor:grabbing !important; }
 /* The first column runs to its divider; the others start after one, so wrap sooner. */
 .home-fb-reasons__label { position:absolute; left:0; top:calc(80.1 * var(--p)); width:calc((275 - 25 * min(var(--col), 1)) * var(--p)); font-size:calc(24.2 * var(--p)); font-weight:600; line-height:calc(29 * var(--p)); }
 .home-fb-reasons__button:hover .home-fb-reasons__share,
-.home-fb-reasons__button:focus-visible .home-fb-reasons__share { color:#1fb873; }
+.home-fb-reasons__button:focus-visible .home-fb-reasons__share { color:#41ed98; }
 
 /* ── Most Backers Currently Use: bars on a ten-percent grid ── */
 .home-fb-tools__grid span { position:absolute; left:calc((577 + var(--line) * 280.7) * var(--p)); top:calc(444 * var(--p)); width:calc(2 * var(--p)); height:calc(463 * var(--p)); background:#e4e4e4; transform-origin:50% 0; }
@@ -157,6 +157,10 @@ html.is-grabbing * { cursor:grabbing !important; }
 
 /* ── The backers table ── */
 .home-fb-table { position:absolute; left:calc(60 * var(--p)); top:calc(223 * var(--p)); width:calc(1870 * var(--p)); }
+/* A Founder's preview says once, where the page opens, that these answers are an example (2026-11-18): Proovd's
+   kicker, small spaced capitals, over the table's tabs. That the page is a demo is said at the top of the page. */
+.home-fb-example { position:absolute; left:calc(28 * var(--p)); top:calc(-36 * var(--p)); max-width:none; margin:0; color:#5f6d65; font-size:max(11px, calc(17 * var(--p))); font-weight:700; letter-spacing:.12em; line-height:1.4; text-transform:uppercase; }
+.home-fb-table.is-expanded .home-fb-example { display:none; }
 .home-fb-table__bar { position:relative; height:calc(71 * var(--p)); }
 .home-fb-table__tabs { position:absolute; left:calc(28 * var(--p)); top:0; bottom:0; display:flex; gap:calc(39 * var(--p)); }
 .home-fb-table__tabs::after { content:''; position:absolute; left:var(--line-x, 0); bottom:0; width:var(--line-w, 0); height:calc(2 * var(--p)); background:var(--ink); transition:left .4s cubic-bezier(.22, 1, .36, 1), width .4s cubic-bezier(.22, 1, .36, 1); }
@@ -170,7 +174,7 @@ html.is-grabbing * { cursor:grabbing !important; }
 .home-fb-table__search input::placeholder { color:#8b928e; }
 .home-fb-table__action { position:absolute; left:calc(1495 * var(--p)); top:0; display:flex; align-items:center; gap:calc(15 * var(--p)); height:calc(53 * var(--p)); padding:0; border:0; background:none; color:var(--ink); cursor:pointer; font-family:inherit; font-size:calc(19.4 * var(--p)); font-weight:500; white-space:nowrap; transition:color .2s ease; }
 .home-fb-table__action svg { width:calc(16 * var(--p)); height:calc(16 * var(--p)); fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-.home-fb-table__action:hover { color:#1fb873; }
+.home-fb-table__action:hover { color:#41ed98; }
 .home-fb-table__action--expand { left:calc(1675 * var(--p)); top:calc(1 * var(--p)); width:calc(194 * var(--p)); height:calc(52 * var(--p)); padding-left:calc(24 * var(--p)); border-radius:calc(12 * var(--p)); background:#eff9f6; font-size:calc(19.5 * var(--p)); }
 /* Scrolls under the wheel without a bar, as drawn; the half-shown last row says there is more. */
 .home-fb-table__scroll { height:calc(758.5 * var(--p)); overflow:hidden auto; border-top:1px solid #e8e8e8; scrollbar-width:none; }
@@ -316,6 +320,8 @@ html.is-grabbing * { cursor:grabbing !important; }
 
   /* The table: controls wrap, the grid scrolls sideways at a smaller size. */
   .home-fb-table { --p:.62px; position:relative; left:auto; top:auto; width:auto; margin-top:-24px; }
+  /* In the page's flow on a phone, over the table it speaks of. */
+  .home-fb-example { position:static; margin:0 0 10px; font-size:11px; }
   .home-fb-table__bar { display:flex; flex-wrap:wrap; gap:10px; height:auto; }
   .home-fb-table__tabs { position:relative; left:auto; width:100%; height:42px; overflow-x:auto; scrollbar-width:none; }
   .home-fb-table__tab { padding-top:12px; font-size:14px; }

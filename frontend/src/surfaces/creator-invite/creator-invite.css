@@ -20,10 +20,11 @@
 /* ── The opening, on the sky ── */
 .ci-intro { position:fixed; inset:0; overflow:hidden; background:#fafafa; color:#fafafa; font-family:'Satoshi',sans-serif; cursor:pointer; user-select:none; }
 .ci-intro__sky { position:absolute; inset:0; }
-.ci-intro__sky > img { display:block; width:100%; height:100%; object-fit:cover; }
+/* The picture drifts and the words rise on layers of their own, so neither is redrawn as it moves. */
+.ci-intro__sky > img { display:block; width:100%; height:100%; object-fit:cover; will-change:transform, opacity; }
 .ci-intro__hello { position:absolute; top:50%; left:14.65vw; right:12vw; margin:0; max-width:none; font-size:clamp(34px, min(5.3vw, 8.6svh), 140px); font-weight:500; line-height:1.3; letter-spacing:-.005em; color:inherit; transform:translateY(-50%); }
 .ci-w { display:inline-block; overflow:hidden; vertical-align:top; padding-bottom:.14em; margin-bottom:-.14em; }
-.ci-w__in { display:inline-block; }
+.ci-w__in { display:inline-block; will-change:transform; }
 .ci-intro__avatar { display:inline-block; width:.87em; height:.81em; margin:0 .2em 0 .2em; vertical-align:-.08em; border-radius:.13em; overflow:hidden; font-size:1em; }
 .ci-intro__avatar .ci-photo { background:#fafafa; font-size:.5em; }
 .ci-intro__setup { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:6svh 24px 0; text-align:center; }
@@ -78,7 +79,7 @@
 .ci-profile__done:hover { background:rgb(79 125 95 / 8%); }
 
 /* ── The match: the founder sequence, with the pitches' words ── */
-.ci-match .match-sequence__copy h1 { margin:0; max-width:none; color:#013f17; font-size:clamp(36px,4.95vw,104px); font-weight:900; line-height:1.2; letter-spacing:-.01em; white-space:nowrap; }
+.ci-match .match-sequence__copy h1 { margin:0; max-width:none; color:#013f17; font-size:clamp(36px,4.95vw,104px); font-weight:900; line-height:1.2; letter-spacing:-.01em; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .ci-match .match-sequence__subtitle { max-width:none; color:#013f17; margin-top:3vw; }
 
 @media (max-width:700px) {

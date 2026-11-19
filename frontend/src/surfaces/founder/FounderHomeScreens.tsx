@@ -368,7 +368,12 @@ export function watchScreens({ scroller, screens, list, dock, onView }: {
   const syncDock = () => {
     const room = liveRoom();
     const into = intoLive();
-    orbit.go(wide.matches && room > 2 && into > -scroller.clientHeight / 2 && into < room - 2);
+    // It used to climb the right edge while Live Posts had rows still to come. It stays at the foot now (the user,
+    // 2026-11-18: "make the ? and live posts button not move here"): room, into and the ride itself are kept for
+    // the day it is wanted back.
+    void room;
+    void into;
+    orbit.go(false);
   };
 
   // Nothing fades or shrinks as it scrolls away; screens simply scroll.
@@ -390,7 +395,8 @@ export function watchScreens({ scroller, screens, list, dock, onView }: {
   // on to the one it was heading for. Within a screen taller than the window
   // (Live Posts' rows, a long Creator Management tab), from its top down to
   // its end, it rests wherever the founder leaves it.
-  const menuOpen = () => Boolean(scroller.querySelector('.home-menu, .home-filter-anchor'));
+  // The sections menu is not one of these: it is a way through the page, and a scroll closes it and carries on.
+  const menuOpen = () => Boolean(scroller.querySelector('.home-menu, .home-filter-anchor:not(.home-filter-anchor--dock)'));
   const tallSpans = () => screens
     .map(({ section }) => [section.offsetTop, section.offsetTop + section.offsetHeight - scroller.clientHeight] as const)
     .filter(([top, end]) => end - top > 2);

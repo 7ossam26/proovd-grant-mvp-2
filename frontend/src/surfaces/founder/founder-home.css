@@ -26,8 +26,9 @@
 .home .home-filter-anchor:focus-visible,
 .home .home-filter__row:focus-visible,
 .home .home-menu__item:focus-visible { outline:none; }
-.home-filter__row:focus-visible .home-filter__label { color:#1fb873; }
-.home-filter--posts .home-filter__row:focus-visible .home-filter__label { color:#41ed98; }
+/* The row under the pointer, or the keyboard's: its words in Proovd's mint (2026-11-18). */
+.home-filter__row[data-highlighted] .home-filter__label,
+.home-filter__row:focus-visible .home-filter__label { color:#41ed98; }
 /* The global link underline animates its own --u, which would read this page's. */
 .home a::after { content:none; }
 
@@ -47,8 +48,6 @@
 }
 /* The header, dock and side menu stay put while the screens scroll beneath them. */
 .home__pins { --toggle-left:48; position:sticky; top:0; z-index:5; height:var(--screen); pointer-events:none; }
-/* Lines the toggle up with the Today's button, wherever Live Posts' scale puts it. The drawn icon starts 1 in from its box. */
-.home__pins.is-on-live-posts { --toggle-left:calc(68 * var(--live-scale) + 1000 * (1 - var(--live-scale)) - 1); }
 .home__head > *,
 .home__dock > *,
 .home__pins .home-menu,
@@ -68,7 +67,6 @@
   border:0;
   background:none;
   cursor:pointer;
-  transition:left .55s cubic-bezier(.22, 1, .36, 1);
 }
 .home__toggle img { display:block; width:100%; height:100%; }
 /* Pointing at the menu icon swells it a touch and lets it settle back. */
@@ -80,8 +78,11 @@
 .home__toggle:focus-visible img,
 .home-menu__close:hover,
 .home-menu__close:focus-visible { animation:home-icon-pop .55s cubic-bezier(.45, 0, .25, 1); }
-.home__shop { position:absolute; left:calc(1712 * var(--p)); top:calc(72 * var(--p)); }
-.home__shop-name { margin:0; font-size:calc(18.8 * var(--p)); font-weight:400; line-height:calc(25 * var(--p)); white-space:nowrap; }
+/* Set from its right, a little clear of the shop's picture, and as wide as its longer line: a long shop name grows
+   away from the picture instead of running under it, and its first letter stays over the link's (owner, 2026-11-19).
+   A name as short as the design's sits where the design put it (its left at 1712). */
+.home__shop { position:absolute; right:calc(128 * var(--p)); top:calc(72 * var(--p)); width:max-content; max-width:calc(620 * var(--p)); }
+.home__shop-name { margin:0; overflow:hidden; font-size:calc(18.8 * var(--p)); font-weight:400; line-height:calc(25 * var(--p)); text-overflow:ellipsis; white-space:nowrap; }
 .home__shop-link {
   display:flex;
   align-items:center;
@@ -123,6 +124,30 @@
   border-radius:50%;
   object-fit:cover;
 }
+/* What a page has to say of itself (a demo's Backers Feedback: that it is a demo, 2026-11-19), in the middle of
+   the header, level with the menu button: a pale mint pill with a mint ring, Proovd's own. Centred by its margins,
+   so nothing that moves the header's parts can shift it. Where the demo's bar is up here and says it, this goes. */
+.home__head-note {
+  position:absolute;
+  left:0;
+  right:0;
+  top:calc(64 * var(--p));
+  width:max-content;
+  max-width:calc(1300 * var(--p));
+  margin:0 auto;
+  padding:calc(13 * var(--p)) calc(28 * var(--p));
+  border-radius:999px;
+  background:#e9fdf3;
+  box-shadow:inset 0 0 0 max(1px, calc(1.5 * var(--p))) rgb(65 237 152 / 70%);
+  color:#012d10;
+  font-size:max(13px, calc(21 * var(--p)));
+  font-weight:500;
+  line-height:1.3;
+  letter-spacing:-.005em;
+  white-space:nowrap;
+}
+.home__head-note b { font-weight:700; }
+body:has(.tour-bar.is-here) .home__head-note { display:none; }
 
 /* Posts column */
 .home__posts { position:absolute; left:calc(38.5 * var(--p)); top:calc(247 * var(--p)); width:calc(360 * var(--p)); height:calc(790 * var(--p)); }
@@ -429,6 +454,16 @@
 
 .home__rail { position:absolute; left:calc(345.5 * var(--p)); top:calc(221 * var(--p)); width:calc(7 * var(--p)); height:calc(537 * var(--p)); background:#f3f6f5; }
 .home__thumb { position:absolute; left:calc(1.2 * var(--p)); top:calc(2 * var(--p)); width:calc(4.2 * var(--p)); height:calc(45 * var(--p)); border-radius:calc(2 * var(--p)); background:#012d10; }
+/* The page's own scrollbar (FounderHomePageRail, 2026-11-18), drawn as the lists' are: a pale track and a rounded dark
+   thumb, down the window's right edge. Under the header and the dock, which ride that edge and are pressed first.
+   Close in to the edge and on to the foot of the window, with a short thumb (the user's sizes, 2026-11-18). */
+.home__page-rail { position:fixed; z-index:4; right:max(2px, calc(3 * var(--p))); top:calc(150 * var(--p)); bottom:max(4px, calc(8 * var(--p))); width:max(6px, calc(8 * var(--p))); border-radius:999px; background:#eef2f0; touch-action:none; cursor:default; }
+/* Easier to take hold of than it is wide. */
+.home__page-rail::before { content:''; position:absolute; inset:0 -8px; }
+.home__page-thumb { position:absolute; left:1.5px; right:1.5px; top:2px; height:max(26px, calc(60 * var(--p))); border-radius:999px; background:#012d10; }
+.home__page-rail:hover .home__page-thumb,
+.home__page-rail.is-held .home__page-thumb { background:#013f17; }
+.home__page-rail.is-idle { display:none; }
 
 /* Tabs and panel */
 .home__main { position:absolute; left:calc(404 * var(--p)); top:calc(244 * var(--p)); width:calc(1561.5 * var(--p)); height:calc(829 * var(--p)); }
@@ -483,7 +518,7 @@
 .home-tab.is-active .home-tab__label { color:#fafafa; }
 /* A pinned tab wears a small green pin ahead of its name, which steps right to make room. */
 .home-tab.is-pinned .home-tab__label { transform:translateX(calc(9 * var(--p))); }
-.home-tab__pin { position:absolute; left:calc(-19 * var(--p)); top:calc(6 * var(--p)); width:calc(14 * var(--p)); height:calc(14 * var(--p)); color:#1fb873; animation:home-pin-in .45s cubic-bezier(.34, 1.56, .64, 1) both; }
+.home-tab__pin { position:absolute; left:calc(-19 * var(--p)); top:calc(6 * var(--p)); width:calc(14 * var(--p)); height:calc(14 * var(--p)); color:#41ed98; animation:home-pin-in .45s cubic-bezier(.34, 1.56, .64, 1) both; }
 .home-tab.is-active .home-tab__pin { color:#41ed98; }
 .home-tab__pin svg { display:block; width:100%; height:100%; fill:currentColor; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; transform:rotate(30deg); }
 @keyframes home-pin-in { from { opacity:0; transform:translateY(calc(-6 * var(--p))) scale(.4); } }
@@ -741,7 +776,7 @@
 .home-filter-anchor--add,
 .home-filter-anchor--tab { margin:0; }
 .home-filter--add .home-filter__label { transition:color .2s ease, transform .3s cubic-bezier(.22, 1, .36, 1); }
-.home-filter--add .home-filter__row[data-highlighted] .home-filter__label { color:#1fb873; transform:translateX(calc(8 * var(--u))); }
+.home-filter--add .home-filter__row[data-highlighted] .home-filter__label { color:#41ed98; transform:translateX(calc(8 * var(--u))); }
 /*
  * A tab's right-click bar: two icons side by side just above the tab, pin on
  * the left and close on the right, in the menus' light panel and green ring.
@@ -778,8 +813,9 @@
 .home-tabbar__button svg { display:block; width:calc(22 * var(--p)); height:calc(22 * var(--p)); fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transition:transform .35s cubic-bezier(.34, 1.56, .64, 1); }
 .home-tabbar__button--pin svg { transform:rotate(30deg); }
 .home .home-tabbar__button:focus-visible { outline:none; }
+/* Hovered, the brand's mint button: mint behind, the pin in white (a mint pin on pale mint would all but vanish). */
 .home-tabbar__button--pin:hover,
-.home-tabbar__button--pin:focus-visible { background:#eaffe2; color:#1fb873; }
+.home-tabbar__button--pin:focus-visible { background:#41ed98; color:#fafafa; }
 .home-tabbar__button--pin:hover svg,
 .home-tabbar__button--pin:focus-visible svg { transform:rotate(30deg) scale(1.12); }
 .home-tabbar__button--close:hover,
@@ -1994,7 +2030,7 @@
   background:linear-gradient(90deg, currentColor 50%, transparent 0) 0 0 / calc(4.2 * var(--p)) 100% repeat-x;
 }
 .home-money__withdraw:hover,
-.home-money__withdraw:focus-visible { color:#1fb873; }
+.home-money__withdraw:focus-visible { color:#41ed98; }
 .home-money__withdraw:hover svg,
 .home-money__withdraw:focus-visible svg { transform:translateX(calc(5 * var(--p))); }
 .home-money__who,
@@ -2194,7 +2230,7 @@
   transform-origin:0 50%;
 }
 .home-tasks__go:hover,
-.home-tasks__go:focus-visible { color:#1fb873; }
+.home-tasks__go:focus-visible { color:#41ed98; }
 .home-tasks__more {
   position:relative;
   display:inline-flex;
@@ -2461,11 +2497,14 @@
   .home-manage__terminate { margin-top:8px; }
   .home__head { display:flex; align-items:center; gap:12px; }
   .home__toggle { position:static; width:40px; height:36px; margin-right:auto; }
-  .home__shop { position:static; text-align:right; }
+  .home__shop { position:static; width:auto; max-width:none; min-width:0; text-align:right; }
   .home__shop-name { font-size:15px; line-height:20px; }
   .home__shop-link { justify-content:flex-end; margin:0 0 0 auto; font-size:14px; line-height:20px; }
   .home__shop-link svg { width:13px; height:13px; }
   .home__avatar { position:static; width:48px; height:48px; }
+  /* A row of its own under the header's. */
+  .home__head { flex-wrap:wrap; }
+  .home__head-note { position:static; order:5; flex-basis:100%; width:auto; max-width:none; margin:2px 0 0; padding:10px 14px; border-radius:12px; font-size:14px; line-height:1.35; white-space:normal; }
   .home__posts { position:static; width:auto; height:auto; margin-top:20px; }
   .home__posts-menu { width:100%; height:48px; padding:0; gap:8px; font-size:18px; border-radius:10px; }
   .home__posts-menu svg { width:18px; height:14px; }
@@ -2478,6 +2517,9 @@
   .home__list-actions button,
   .home__list-actions button:last-child { font-size:18px; line-height:24px; }
   .home__rail { display:none; }
+  /* On a phone the page is moved by a finger: the rail only shows where they are in it. */
+  .home__page-rail { right:3px; top:76px; bottom:96px; width:3px; background:none; pointer-events:none; }
+  .home__page-thumb { left:0; right:0; opacity:.5; }
   .home__main { position:static; width:auto; height:auto; margin-top:24px; }
   .home__tabs { position:relative; height:44px; margin:0 -16px; overflow:auto hidden; scrollbar-width:none; }
   .home__tabs::-webkit-scrollbar { display:none; }

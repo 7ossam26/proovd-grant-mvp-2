@@ -242,6 +242,8 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
         decision: null,
         affiliateDecision: null,
         state: 'waiting',
+        // Nothing to show yet: Admin has set no videos, pictures or numbers for them.
+        showcase: { videos: [], posts: [], messages: [], pictures: [], captions: [], stats: [], channels: [] },
       },
     ]);
     const shown = JSON.stringify(theirs.body);
@@ -494,6 +496,107 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
     await request(h.app).put(photoOf(maya.prospectId)).set('cookie', founderCookie).send({ photo }).expect(403);
     await request(h.app).put(photoOf(maya.prospectId)).set('cookie', affiliate.cookie).send({ photo }).expect(403);
     await request(h.app).put(photoOf(randomUUID())).set('cookie', admin.cookie).send({ photo }).expect(404);
+  });
+
+  it('takes what an affiliate has to show from Admin, and gives it to the Founder with the match', async () => {
+    const { campaignId, founderCookie } = await founderCampaign();
+    const maya = await addAffiliate('maya-shows');
+    await setMatch(campaignId, maya.prospectId, 35).expect(201);
+    const showcaseOf = (prospectId: string) => `/api/admin/creators/${prospectId}/showcase`;
+    const put = (showcase: unknown) => request(h.app).put(showcaseOf(maya.prospectId)).set('cookie', admin.cookie).send(showcase as object);
+    const picture = `data:image/png;base64,${png(80).toString('base64')}`;
+
+    // Only what can be shown: a video's own address, small pictures, numbers with both halves.
+    expect((await put({ videos: [{ url: 'https://www.youtube.com/@mayaspeaks' }] }).expect(400)).body.error).toBe('invalid_value');
+    expect((await put({ videos: [{ url: 'https://youtu.be/dQw4w9WgXcQ', thumbnail: 'https://elsewhere.example/still.jpg' }] }).expect(400)).body.error).toBe('invalid_value');
+    expect((await put({ pictures: ['https://example.com/club.png'] }).expect(400)).body.error).toBe('invalid_value');
+    expect((await put({ pictures: [picture, `data:image/png;base64,${png(81).toString('base64')}`, `data:image/png;base64,${png(82).toString('base64')}`, `data:image/png;base64,${png(83).toString('base64')}`] }).expect(400)).body.error).toBe('out_of_range');
+    expect((await put({ stats: [{ label: 'Members', value: '' }] }).expect(400)).body.error).toBe('invalid_value');
+
+    const showcase = {
+      videos: [
+        { url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', platform: 'youtube', title: 'How I budget', thumbnail: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg' },
+        { url: 'https://www.tiktok.com/@mayaspeaks/video/7137423965982592302', platform: 'tiktok', title: null, thumbnail: null },
+      ],
+      posts: [{
+        url: 'https://mayaspeaks.example/budgeting',
+        title: 'Budgeting on a student loan',
+        site: 'Maya Speaks',
+        publishedAt: '2026-11-01T09:00:00.000Z',
+        cover: null,
+        body: [{ kind: 'heading', text: 'Start with rent' }, { kind: 'paragraph', text: 'Rent first.\nThen food.' }, { kind: 'bullet', text: 'Rent' }],
+        cut: false,
+      }],
+      messages: [{ community: 'discord', text: 'New finance tool just released.\nYou all get a discount.', username: '@maya', photo: picture, url: null }],
+      pictures: [picture],
+      captions: ['Our first meeting'],
+      stats: [{ label: 'Average views', value: '320K' }, { label: 'Engagement rate', value: '4.1%' }, { label: 'Posts a week', value: '3' }],
+      channels: [{ platform: 'tiktok', url: 'https://www.tiktok.com/@mayaspeaks', handle: null, audience: '1.2M followers' }],
+    };
+    // Sent with tracking on the address and the platform wrong: stored plain, and read from the address.
+    const saved = await put({
+      ...showcase,
+      videos: [{ ...showcase.videos[0], url: 'https://youtu.be/dQw4w9WgXcQ?si=tracking', platform: 'tiktok' }, { url: 'https://www.tiktok.com/@mayaspeaks/video/7137423965982592302?lang=en' }],
+    }).expect(200);
+    expect(saved.body).toEqual({ showcase });
+
+    // The trail says what was set, never a picture itself.
+    const [trail] = await h.db
+      .select()
+      .from(auditEvents)
+      .where(and(eq(auditEvents.targetId, maya.prospectId), eq(auditEvents.action, 'affiliate.showcase_set')));
+    expect(trail?.newValue).toEqual({
+      videos: showcase.videos.map((video) => video.url),
+      posts: ['https://mayaspeaks.example/budgeting'],
+      // A message is recorded by where it was posted, never by its words.
+      messages: ['discord'],
+      pictures: 1,
+      captions: ['Our first meeting'],
+      stats: ['Average views: 320K', 'Engagement rate: 4.1%', 'Posts a week: 3'],
+      channels: ['https://www.tiktok.com/@mayaspeaks'],
+    });
+    expect(JSON.stringify(trail)).not.toContain('New finance tool');
+    expect(JSON.stringify(trail)).not.toContain(picture.slice(30, 60));
+
+    // Admin's record of them has it, with the channel link to read their videos from.
+    const record = await request(h.app).get(`/api/admin/creators/${maya.prospectId}/matches`).set('cookie', admin.cookie).expect(200);
+    expect(record.body.showcase).toEqual(showcase);
+    expect(record.body.channelLink).toBeNull();
+    // The Founder gets it with the match, and still no name or email.
+    const theirs = await request(h.app).get(`/api/founder/campaigns/${campaignId}/matches`).set('cookie', founderCookie).expect(200);
+    expect(theirs.body.matches[0].showcase).toEqual(showcase);
+    expect(JSON.stringify(theirs.body)).not.toContain(maya.email);
+    // The lists of affiliates do not carry it: it is read only where it is shown.
+    const directory = await request(h.app).get('/api/admin/affiliate-directory').set('cookie', admin.cookie).expect(200);
+    expect(JSON.stringify(directory.body)).not.toContain(picture.slice(30, 60));
+
+    // Set whole each time: sending nothing clears it.
+    expect((await put({}).expect(200)).body).toEqual({ showcase: { videos: [], posts: [], messages: [], pictures: [], captions: [], stats: [], channels: [] } });
+    expect((await request(h.app).get(`/api/founder/campaigns/${campaignId}/matches`).set('cookie', founderCookie).expect(200)).body.matches[0].showcase).toEqual({ videos: [], posts: [], messages: [], pictures: [], captions: [], stats: [], channels: [] });
+    // A post that is not words only is refused whole.
+    expect((await put({ posts: [{ ...showcase.posts[0], body: [{ kind: 'html', text: '<b>x</b>' }] }] }).expect(400)).body.error).toBe('invalid_value');
+
+    // Reading one post is Admin's, and nowhere private is read.
+    await request(h.app).post('/api/admin/affiliate-channel/post').send({ url: 'https://mayaspeaks.example/budgeting' }).expect(401);
+    await request(h.app).post('/api/admin/affiliate-channel/post').set('cookie', founderCookie).send({ url: 'https://mayaspeaks.example/budgeting' }).expect(403);
+    expect((await request(h.app).post('/api/admin/affiliate-channel/post').set('cookie', admin.cookie).send({ url: 'http://127.0.0.1:3100/healthz' }).expect(400)).body.error).toBe('invalid_value');
+
+    // Admin only, and only someone who is on the list.
+    await request(h.app).put(showcaseOf(maya.prospectId)).send(showcase).expect(401);
+    await request(h.app).put(showcaseOf(maya.prospectId)).set('cookie', founderCookie).send(showcase).expect(403);
+    await request(h.app).put(showcaseOf(randomUUID())).set('cookie', admin.cookie).send(showcase).expect(404);
+
+    // Reading a channel is Admin's too. A platform that cannot be read says so without asking anyone.
+    await request(h.app).post('/api/admin/affiliate-channel/videos').send({ url: 'https://www.instagram.com/mayaspeaks/' }).expect(401);
+    await request(h.app).post('/api/admin/affiliate-channel/videos').set('cookie', founderCookie).send({ url: 'https://www.instagram.com/mayaspeaks/' }).expect(403);
+    const instagram = await request(h.app).post('/api/admin/affiliate-channel/videos').set('cookie', admin.cookie).send({ url: 'https://www.instagram.com/mayaspeaks/' }).expect(200);
+    // Nothing of an Instagram channel is read but the name in its address.
+    expect(instagram.body).toMatchObject({ platform: 'instagram', listed: false, videos: [], profile: { handle: '@mayaspeaks', name: null, photo: null } });
+    expect((await request(h.app).post('/api/admin/affiliate-channel/videos').set('cookie', admin.cookie).send({ url: 'https://youtu.be/dQw4w9WgXcQ' }).expect(400)).body.error).toBe('invalid_value');
+    // One video by its address: a reel is taken as it is.
+    const reel = await request(h.app).post('/api/admin/affiliate-channel/video').set('cookie', admin.cookie).send({ url: 'https://www.instagram.com/reels/C8Qk1zJy0aB/?igsh=x' }).expect(200);
+    expect(reel.body).toEqual({ video: { url: 'https://www.instagram.com/reel/C8Qk1zJy0aB/', platform: 'instagram', title: null, thumbnail: null }, playable: true });
+    expect((await request(h.app).post('/api/admin/affiliate-channel/video').set('cookie', admin.cookie).send({ url: 'https://www.instagram.com/mayaspeaks/' }).expect(400)).body.error).toBe('invalid_value');
   });
 
   it('lets a matched affiliate hand in their posts, and shows Admin every one', async () => {

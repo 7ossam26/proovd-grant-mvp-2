@@ -3,14 +3,11 @@ import { Copy, liveGsap, type Timeline } from './FounderHomeScreens.js';
 import {
   BACKERS_TOTAL,
   BACKER_AGES,
-  BACKER_CURRENT_TOOLS,
-  BACKER_NOTES,
   BACKER_OCCUPATIONS,
-  BACKER_QUESTIONS,
-  BACKER_REASONS,
   OCCUPATION_SCALE,
   type BackerQuestion,
 } from './founder-feedback-data.js';
+import { headingName, useFeedback } from './home-kit.js';
 
 /*
  * Backers Feedback, after the Sentiment Overview: what backers recommend, who
@@ -184,11 +181,14 @@ function NoteIcon() {
 const NOTE_TILTS = [-0.6, 0.55, -0.35, 0.8, -0.5, 0.4, -0.7, 0.6];
 
 export function RecommendationNotes() {
+  const { content, company } = useFeedback();
+  const BACKER_NOTES = content.notes;
+  const whose = headingName(company);
   const stepper = useStepper(BACKER_NOTES.length, 3);
   const track = useDragTrack(stepper);
   return <>
     <Copy x={84} base={322} size={51} weight={700} className="home-fb-title">User Recommendations</Copy>
-    <Copy x={86.5} base={410.5} size={18.6} weight={400} className="home-fb-kicker">BACKERS EXPECT...</Copy>
+    <Copy x={86.5} base={410.5} size={18.6} weight={400} className="home-fb-kicker">{whose ? `BACKERS EXPECT FROM ${whose.toUpperCase()}...` : 'BACKERS EXPECT...'}</Copy>
     <Copy center base={410.5} size={18.6} weight={400} className="home-fb-kicker">{`${two(BACKER_NOTES.length)} NOTES`}</Copy>
     <Stepper {...stepper} className="home-fb-steps home-fb-steps--notes" label="Notes" />
     <ol ref={track} className="home-fb-track home-fb-track--notes" style={{ '--at': stepper.at } as CSSProperties} aria-label="What backers expect">
@@ -257,6 +257,9 @@ export function WhosBuying() {
 /* ── Reasons To Back ──────────────────────────────────────────────────── */
 
 export function ReasonsToBack() {
+  const { content, company } = useFeedback();
+  const BACKER_REASONS = content.reasons;
+  const whose = headingName(company);
   // The headline is the reason picked; it starts as the most common, and a stat below can swap in.
   const [featured, setFeatured] = useState(0);
   const head = BACKER_REASONS[featured]!;
@@ -269,7 +272,7 @@ export function ReasonsToBack() {
     gsapNow()?.fromTo(headline.current.children, { autoAlpha: 0, y: 24, scale: 0.97 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.55, stagger: 0.06, ease: 'expo.out' });
   }, [featured]);
   return <>
-    <Copy x={260} base={333.7} size={38.8} weight={700} className="home-fb-title">Reasons To Back</Copy>
+    <Copy x={260} base={333.7} size={38.8} weight={700} className="home-fb-title">{whose ? `Reasons To Back ${whose}` : 'Reasons To Back'}</Copy>
     <div className="home-fb-reason" ref={headline}>
       <span className="home-fb-reason__pill"><span className="home-fb-reason__share" data-to={head.share}>{`${head.share}%`}</span></span>
       <p className="home-fb-reason__quote">{`“${head.label}”`}</p>
@@ -288,6 +291,7 @@ export function ReasonsToBack() {
 /* ── Most Backers Currently Use ───────────────────────────────────────── */
 
 export function CurrentTools() {
+  const BACKER_CURRENT_TOOLS = useFeedback().content.tools;
   const [active, setActive] = useState(0);
   return <>
     <Copy x={187.7} base={335} size={43.2} weight={700} className="home-fb-title">Most Backers Currently Use</Copy>
@@ -369,9 +373,16 @@ function QuestionCard({ question, index, answer, open, onOpen, onClose, onPublis
 }
 
 export function BackerQuestions({ campaignId }: { campaignId: string }) {
+  const { content, company } = useFeedback();
+  const BACKER_QUESTIONS = content.questions;
+  const whose = headingName(company);
   const stepper = useStepper(BACKER_QUESTIONS.length, 3);
   const track = useDragTrack(stepper);
-  const [answers, setAnswers] = useState<Record<string, Answer>>(() => rememberedAnswers(campaignId));
+  // A question that comes with its answer is in their FAQ already: its card opens on it. What they write here wins.
+  const [answers, setAnswers] = useState<Record<string, Answer>>(() => ({
+    ...Object.fromEntries(BACKER_QUESTIONS.filter(question => question.answer).map(question => [question.id, { text: question.answer!, inUpdate: false }])),
+    ...rememberedAnswers(campaignId),
+  }));
   const [open, setOpen] = useState<string | null>(null);
   const publish = (id: string, answer: Answer) => {
     setAnswers(current => {
@@ -383,7 +394,7 @@ export function BackerQuestions({ campaignId }: { campaignId: string }) {
   };
   return <>
     <Copy x={79} base={280.2} size={48.9} weight={700} className="home-fb-title">Questions</Copy>
-    <Copy x={80} base={361.5} size={15.5} weight={400} className="home-fb-kicker">BACKERS ARE ASKING...</Copy>
+    <Copy x={80} base={361.5} size={15.5} weight={400} className="home-fb-kicker">{whose ? `${whose.toUpperCase()}’S BACKERS ARE ASKING...` : 'BACKERS ARE ASKING...'}</Copy>
     <Copy x={989} base={361.5} size={15.5} weight={400} className="home-fb-kicker">{`${two(BACKER_QUESTIONS.length)} QUESTIONS`}</Copy>
     <Stepper {...stepper} className="home-fb-steps home-fb-steps--questions" label="Questions" />
     <ol ref={track} className="home-fb-track home-fb-track--questions" style={{ '--at': stepper.at } as CSSProperties} aria-label="What backers are asking">

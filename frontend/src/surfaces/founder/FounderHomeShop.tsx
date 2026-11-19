@@ -4,6 +4,7 @@ import { liveGsap } from './FounderHomeScreens.js';
 import { ShopEditPage, type ShopSection } from './FounderHomeShopEdits.js';
 import { useCampaignPageBridge, useFounderPageContent } from '../campaign-page/pageContent.js';
 import './founder-shop.css';
+import { PageRail } from './FounderHomePageRail.js';
 
 /*
  * Manage Shop: the same campaign page and editor the invite flow's campaign
@@ -94,6 +95,7 @@ export function FounderShopScreen({ campaignId, onPage }: {
   }, [ready, attempt]);
 
   return <div className="home home--shop" data-view={view}>
+    <PageRail />
     <div className="home-shop__campaign" inert={view !== 'campaign'}>
       {/* 2026-11-16: no "being written" wait. Proovd writes the page while it
           approves the Founder for payment, so it is written by the time the

@@ -4,8 +4,10 @@ import { avatarSource, founderDashboardPath } from '@proovd/shared';
 import { motionLive } from '../../components/anim.js';
 import { SurfaceLoading } from '../../features/public/states.js';
 import { PITCH_DEMO } from '../founder-flow/referenceWalkthrough.js';
-import { fetchCreatorPosts, fetchFounderDetails, fetchMatches, fetchWorkspace, type FounderMatch } from './api.js';
-import { FOUNDER_KIT, HomeKitProvider } from './home-kit.js';
+import { fetchBuild, fetchCreatorPosts, fetchFounderDetails, fetchMatches, fetchWorkspace, type FounderMatch } from './api.js';
+import { anyProductFeedback } from './founder-feedback-data.js';
+import { FOUNDER_KIT, HomeKitProvider, useHomeKit, type HomeKit } from './home-kit.js';
+import { PreviewMoment } from './FounderPreviewMoment.js';
 import { HomeWaiting, type WaitingGroup, type WaitingTone } from './FounderHomeWaiting.js';
 import { FounderDashboard } from './FounderDashboard.js';
 import { AddChartMenu, ChartTabMenu, PinMark } from './FounderHomeAddChart.js';
@@ -44,6 +46,7 @@ import {
   layoutTabs,
   partsFor,
   seriesFor,
+  type HomeListSource,
   type HomePart,
   type HomePostId,
   type HomeSeries,
@@ -53,10 +56,11 @@ import {
   type Range,
   type TabRow,
 } from './founder-home-data.js';
-import { TourLayer, TourOffer } from '../tour/TourLayer.js';
+import { BAR_HEAD_START_S, TourLayer, TourOffer } from '../tour/TourLayer.js';
 import { beginPractice, clearKept, tourNote } from '../tour/tour.js';
-import { FOUNDER_DEMO, founderPracticePath } from '../tour/tours.js';
+import { FOUNDER_DEMO, founderPracticePath, founderPreview } from '../tour/tours.js';
 import './founder-home.css';
+import { PageRail } from './FounderHomePageRail.js';
 
 /**
  * `/campaigns/:id/home`. The analytics here are sample data, so a real founder
@@ -106,8 +110,9 @@ function FounderHomeLoader({ campaignId }: { campaignId: string }) {
       fetchWorkspace(campaignId).then(({ workspace }) => workspace.businessName?.trim() || null, () => null),
       // Their own picture beside their shop's name, never the sample's (2026-11-17).
       fetchFounderDetails(campaignId).then(({ details }) => avatarSource(details.avatar), () => null),
-      // Nothing to count until an affiliate hands in a post: until then the homepage shows who is at work on it.
-      fetchCreatorPosts(campaignId).then(({ posts }) => posts.filter(post => post.status !== 'rejected').length, () => null),
+      // Nothing to count until Proovd has approved an affiliate's first post (owner, 2026-11-19; a post handed in is
+      // still Proovd's to check). Until then the pages that count things say who is at work, and what opens them.
+      fetchCreatorPosts(campaignId).then(({ posts }) => posts.filter(post => post.status === 'passed').length, () => null),
       fetchMatches(campaignId).then(({ matches }) => matches, () => [] as FounderMatch[]),
     ]).then(([name, picture, posts, matches]) => {
       if (cancelled) return;
@@ -131,36 +136,134 @@ function FounderHomeLoader({ campaignId }: { campaignId: string }) {
 const PRACTICE_CAMPAIGN = 'reference';
 
 /**
- * `/campaigns/:id/home/practice` — the Founder's practice run (2026-11-16).
+ * Who a preview is for: what Proovd already knows of the Founder, read once as
+ * it opens. Everything is optional; whatever is missing falls back to the sample.
+ */
+export interface PreviewCast {
+  firstName: string | null;
+  company: string | null;
+  avatar: string | null;
+  /** Their affiliates still at work, as the homepage itself counts them (`waitingGroups`). */
+  creators: readonly { handle: string | null; photo: string | null }[];
+  /** Their own FAQ, which is what backers go on to ask (Backers Feedback). */
+  faqs: readonly { question: string; answer: string }[];
+  /** The reference campaign's own preview: the sample is its, as it stands (a budgeting app's backers and all). */
+  reference?: boolean;
+}
+const NOBODY: PreviewCast = { firstName: null, company: null, avatar: null, creators: [], faqs: [] };
+/** The preview does not wait on a slow answer: past this it opens on the sample. */
+const CAST_WAIT_MS = 1500;
+const NO_PHOTO = '/assets/avatar.webp';
+
+/** Reads the cast; null while it is being read. */
+function usePreviewCast(campaignId: string, wanted: boolean): PreviewCast | null {
+  const sample = campaignId === PRACTICE_CAMPAIGN;
+  const [cast, setCast] = useState<PreviewCast | null>(sample ? { ...NOBODY, company: 'Data link', reference: true } : null);
+  useEffect(() => {
+    if (!wanted || sample) return;
+    let settled = false;
+    const settle = (next: PreviewCast) => {
+      if (settled) return;
+      settled = true;
+      setCast(next);
+    };
+    const timer = window.setTimeout(() => settle(NOBODY), CAST_WAIT_MS);
+    void Promise.all([
+      fetchWorkspace(campaignId).then(({ workspace }) => workspace.businessName?.trim() || null, () => null),
+      fetchFounderDetails(campaignId).then(({ details }) => ({ firstName: details.name?.trim().split(/\s+/)[0] || null, avatar: avatarSource(details.avatar) }), () => ({ firstName: null, avatar: null })),
+      fetchMatches(campaignId).then(({ matches }) => matches.filter(match => match.state !== 'ended').map(match => ({ handle: match.handle?.trim() || null, photo: match.photo || null })), () => []),
+      fetchBuild(campaignId).then(({ faqs }) => faqs.map(faq => ({ question: faq.question, answer: faq.answer })), () => []),
+    ]).then(([company, founder, creators, faqs]) => settle({ company, ...founder, creators, faqs }), () => settle(NOBODY));
+    return () => {
+      settled = true;
+      window.clearTimeout(timer);
+    };
+  }, [campaignId, sample, wanted]);
+  return cast;
+}
+
+/** The sample homepage as this Founder's own: their picture, their name on the money, their creators in the list. */
+export function previewKit(cast: PreviewCast): HomeKit {
+  // Two or more of their own, or the comparing has nobody to compare; fewer keeps the sample's.
+  const own = cast.creators.length >= 2
+    ? cast.creators.slice(0, HOME_CREATORS.length).map((creator, index) => ({ ...HOME_CREATORS[index]!, name: creator.handle ?? `Creator ${index + 1}`, image: creator.photo ?? NO_PHOTO }))
+    : null;
+  const faces = [...new Set(cast.creators.map(creator => creator.photo).filter((photo): photo is string => !!photo))].slice(0, 3);
+  const whose = cast.firstName ?? cast.company;
+  return {
+    ...FOUNDER_KIT,
+    ...(cast.avatar ? { avatar: cast.avatar } : {}),
+    // It opens on what a Founder asks first: who is selling.
+    reach: { view: 'creators', metric: 'sales', ...(own ? { creators: own } : {}) },
+    money: {
+      ...FOUNDER_KIT.money,
+      ...(cast.avatar ? { founderFace: cast.avatar } : {}),
+      ...(faces.length > 0 ? { creatorFaces: faces } : {}),
+      shares: whose ? FOUNDER_KIT.money.shares.map(share => (share.id === 'founder' ? { ...share, label: whose } : share)) : FOUNDER_KIT.money.shares,
+    },
+    // What backers say cannot be theirs yet, and the page's own example is about somebody else's product: so
+    // answers true of any product, with their affiliates and their own FAQ in them, said of their company.
+    ...(cast.reference ? {} : {
+      feedback: {
+        content: anyProductFeedback({ creators: cast.creators.map(creator => creator.handle).filter((handle): handle is string => !!handle), faqs: cast.faqs }),
+        ...(cast.company ? { company: cast.company } : {}),
+        label: 'Example answers',
+        // The user's point (2026-11-18): the page should say that this is a demo, and not as detailed or as personal
+        // as the real thing. Short enough to stand on one line of the demo's bar, which says it from the top.
+        note: { title: 'This is a demo.', line: 'Yours will be more detailed and personal.' },
+      },
+    }),
+  };
+}
+
+/** What the intro says beside its sticker (the user's words, 2026-11-18): whose two weeks these are, and what the demo is for. */
+const introOf = (cast: PreviewCast): string => `This demo shows how ${cast.company ?? 'your campaign'} could look in two weeks and helps you get comfortable using Proovd.`;
+
+/**
+ * `/campaigns/:id/home/practice` — the Founder's preview (2026-11-18; a
+ * practice run before that, 2026-11-16).
  *
- * The homepage itself, on its sample campaign, with one task to do and one
- * hint at a time (`surfaces/tour`). Nothing pressed here touches the Founder's
- * own campaign: the pages are given the sample campaign, so what they keep
- * (the page showing, the chart tabs, ticked tasks) is the sample's. Skipping or
- * finishing goes to the Founder's own homepage.
+ * Their own campaign as it could look two weeks in. It opens on an intro that
+ * "loads" the demo and says so in their company's name (FounderPreviewMoment); then the homepage
+ * itself, on its sample campaign, with their picture, their name and their
+ * creators in it (`previewKit`) and four things to do (`surfaces/tour`);
+ * then it is theirs to look round. Leaving, or skipping at any point, goes
+ * straight to their own homepage: there is no page between (one that said none
+ * of it had happened yet was taken out the day it was added).
  *
- * The run starts fresh each time the address opens. The homepage keeps what is
- * selected in memory, so a half-done run carried over a reload would be asking
- * for things the screen no longer shows.
+ * Nothing pressed here touches the Founder's own campaign: the pages are given
+ * the sample campaign, so what they keep (the page showing, the chart tabs,
+ * ticked tasks) is the sample's. The run starts fresh each time the address
+ * opens. The homepage keeps what is selected in memory, so a half-done run
+ * carried over a reload would be asking for things the screen no longer shows.
  */
 export function FounderHomePractice() {
   const { campaignId = '' } = useParams();
   const navigate = useNavigate();
-  const [begun, setBegun] = useState(false);
-  useEffect(() => {
-    if (!PITCH_DEMO) return;
-    // Before the homepage mounts and starts saying what is on its screen.
-    clearKept(`proovd:founder-home:${PRACTICE_CAMPAIGN}:`);
-    beginPractice(FOUNDER_DEMO);
-    setBegun(true);
-  }, []);
+  const cast = usePreviewCast(campaignId, PITCH_DEMO);
+  const [opened, setOpened] = useState(false);
+  const kit = useMemo(() => (cast ? previewKit(cast) : FOUNDER_KIT), [cast]);
+  const plan = useMemo(() => founderPreview({ own: !!kit.reach?.creators, ...(kit.feedback?.note ? { feedbackNote: kit.feedback.note } : {}) }), [kit]);
   // The designed homepage is the pitch build's; anywhere else the Founder has the working dashboard.
   if (!PITCH_DEMO) return <Navigate to={founderDashboardPath(campaignId)} replace />;
-  if (!begun) return null;
-  return <>
-    <FounderHomePages campaignId={PRACTICE_CAMPAIGN} shopName="Data link’s Shop" />
-    <TourLayer plan={FOUNDER_DEMO} who={campaignId} onLeave={() => void navigate(founderDashboardPath(campaignId), { replace: true })} />
-  </>;
+  if (!cast) return null;
+  if (!opened) {
+    return <PreviewMoment
+      label="Your campaign, two weeks from now"
+      sentence={introOf(cast)}
+      onGone={() => {
+        // Before the homepage mounts and starts saying what is on its screen.
+        clearKept(`proovd:founder-home:${PRACTICE_CAMPAIGN}:`);
+        beginPractice(plan);
+        setOpened(true);
+      }}
+    />;
+  }
+  // The preview's bar arrives first, with a moment to itself before the page comes in behind it.
+  return <HomeKitProvider value={kit}>
+    <FounderHomePages campaignId={PRACTICE_CAMPAIGN} shopName={cast.company ? `${cast.company}’s Shop` : 'Your Shop'} enterAfter={BAR_HEAD_START_S} />
+    <TourLayer plan={plan} who={campaignId} onLeave={() => void navigate(founderDashboardPath(campaignId), { replace: true })} />
+  </HomeKitProvider>;
 }
 
 /* The page picked from the side menu, kept for the session so a reload stays on it. */
@@ -186,13 +289,19 @@ function rememberPage(campaignId: string, page: HomePage) {
 /**
  * The homepage's pages, one at a time, as the side menu picks them. With
  * nothing to count yet (`waiting`), Reach is the screen that says who is at
- * work on it (2026-11-17).
+ * work on it (2026-11-17), and Money Raised and Backers Feedback each say what
+ * opens them (2026-11-19). Manage Shop and Payouts have work to do before any
+ * numbers, so they are themselves throughout.
  */
-export function FounderHomePages({ campaignId, shopName, waiting = null }: {
+export function FounderHomePages({ campaignId, shopName, waiting = null, enterAfter = 0 }: {
   campaignId: string; shopName: string;
   waiting?: readonly WaitingGroup[] | null;
+  /** Seconds Reach's first paint waits while something else arrives first; only the first time it opens. */
+  enterAfter?: number;
 }) {
   const [page, setPage] = useState<HomePage>(() => rememberedPage(campaignId));
+  const firstEnterAfter = useRef(enterAfter);
+  useEffect(() => { firstEnterAfter.current = 0; }, []);
   // Where Payouts' Back returns to: the page before it, or Reach after a reload straight onto it.
   const before = useRef<HomePage>('reach');
   // A quick link opens Reach at the section it names, which Reach reads as it opens.
@@ -205,30 +314,58 @@ export function FounderHomePages({ campaignId, shopName, waiting = null }: {
     setPage(next);
     rememberPage(campaignId, next);
   };
-  if (page === 'money') return <FounderMoneyScreen campaignId={campaignId} shopName={shopName} onPage={pick} />;
-  if (page === 'feedback') return <FounderFeedbackScreen campaignId={campaignId} shopName={shopName} onPage={pick} />;
   if (page === 'shop') return <FounderShopScreen campaignId={campaignId} onPage={pick} />;
   if (page === 'payouts') return <FounderPayoutsScreen campaignId={campaignId} shopName={shopName} onPage={pick} onBack={() => pick(before.current === 'payouts' ? 'reach' : before.current)} />;
-  if (waiting) return <FounderWaitingScreen campaignId={campaignId} shopName={shopName} groups={waiting} onPage={pick} />;
-  return <FounderHomeScreen campaignId={campaignId} shopName={shopName} onPage={pick} />;
+  // Keyed by page, so each one's sentence arrives afresh.
+  if (waiting) return <FounderWaitingScreen key={page} campaignId={campaignId} shopName={shopName} page={page} groups={waiting} onPage={pick} />;
+  if (page === 'money') return <FounderMoneyScreen campaignId={campaignId} shopName={shopName} onPage={pick} />;
+  if (page === 'feedback') return <FounderFeedbackScreen campaignId={campaignId} shopName={shopName} onPage={pick} />;
+  return <FounderHomeScreen campaignId={campaignId} shopName={shopName} onPage={pick} enterAfter={firstEnterAfter.current} />;
 }
 
-/** Reach before there is anything to count: who is at work, and that the dashboard opens with the first numbers. */
-function FounderWaitingScreen({ campaignId, shopName, groups, onPage }: {
-  campaignId: string; shopName: string; groups: readonly WaitingGroup[]; onPage: (page: HomePage) => void;
+/**
+ * What Money Raised and Backers Feedback say before there is anything to count
+ * on them (2026-11-19): of the page itself, never of backers nobody has yet.
+ * Each word is joined to one of Proovd's own stickers.
+ */
+const sticker = (name: string) => ({ src: `/assets/${name}.webp`, alt: '', sticker: true });
+const WAITING_PAGES: Record<'money' | 'feedback', { lead: string; line: string; groups: readonly WaitingGroup[] }> = {
+  money: {
+    lead: 'Your money is',
+    line: 'once a post is approved and your first backer comes in, the money you’ve raised will show here',
+    groups: [
+      { word: 'Warming up', tone: 'mint', photos: [sticker('piggy'), sticker('cash-hand')] },
+      { word: 'On its way', tone: 'sun', photos: [sticker('cash-hand'), sticker('piggy')] },
+    ],
+  },
+  feedback: {
+    lead: 'Your feedback is',
+    line: 'once your backers answer your questions, what they say will show here',
+    groups: [
+      { word: 'Brewing', tone: 'lilac', photos: [sticker('sticker-idea'), sticker('sticker-solution')] },
+      { word: 'On its way', tone: 'sky', photos: [sticker('sticker-solution'), sticker('sticker-idea')] },
+    ],
+  },
+};
+
+/** A page before there is anything to count on it: Reach says who is at work; the others, what opens them. */
+function FounderWaitingScreen({ campaignId, shopName, page, groups, onPage }: {
+  campaignId: string; shopName: string; page: HomePage; groups: readonly WaitingGroup[]; onPage: (page: HomePage) => void;
 }) {
+  const own = page === 'money' || page === 'feedback' ? WAITING_PAGES[page] : null;
   const menuButton = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   return <div className="home home--waiting">
+    <PageRail />
     <div className="home__stage home__stage--waiting">
       <div className="home__pins">
         <HomeHead campaignId={campaignId} shopName={shopName} menuButton={menuButton} menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />
         <div className="home__dock">
           <a className="home__help" href="/support" aria-label="Get help"><span>?</span></a>
         </div>
-        <FounderHomeMenu open={menuOpen} onClosed={() => setMenuOpen(false)} returnFocusTo={menuButton} page="reach" onPage={onPage} />
+        <FounderHomeMenu open={menuOpen} onClosed={() => setMenuOpen(false)} returnFocusTo={menuButton} page={own ? page : 'reach'} onPage={onPage} />
       </div>
-      <HomeWaiting groups={groups} />
+      {own ? <HomeWaiting groups={own.groups} lead={own.lead} line={own.line} /> : <HomeWaiting groups={groups} />}
     </div>
   </div>;
 }
@@ -358,9 +495,9 @@ function ChannelList({ selected, onToggle, onScroll }: ListProps) {
   </div>;
 }
 
-function CreatorList({ selected, onToggle, onScroll }: ListProps) {
+function CreatorList({ creators, selected, onToggle, onScroll }: ListProps & { creators: readonly HomeListSource[] }) {
   return <div className="home__list home__list--creators" onScroll={onScroll}>
-    {HOME_CREATORS.map(creator => <button
+    {creators.map(creator => <button
       key={creator.id}
       type="button"
       className="home-creator"
@@ -434,11 +571,13 @@ function brandOf(shopName: string): string {
   return company === shopName ? 'your campaign' : company.replace(/\s+/g, '').toLowerCase();
 }
 
-export function FounderHomeScreen({ campaignId, shopName, onPage }: {
+export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0 }: {
   campaignId: string;
   shopName: string;
   /** Switches to another of the side menu's pages. */
   onPage?: (page: HomePage) => void;
+  /** Seconds the first paint waits, everything still hidden, while something else arrives first (the demo's bar). */
+  enterAfter?: number;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const firstScreen = useRef<HTMLDivElement>(null);
@@ -456,25 +595,43 @@ export function FounderHomeScreen({ campaignId, shopName, onPage }: {
   // The chart tabs open, in their order, and which are pinned to the front.
   const [tabRow, setTabRow] = useState<TabRow>(() => rememberedTabs(campaignId));
   const tabs = useMemo(() => layoutTabs(tabRow), [tabRow]);
+  // A Founder's preview opens Reach its own way (home-kit): their creators in the list, the list and the chart it starts on.
+  const reach = useHomeKit().reach;
+  const creators = reach?.creators ?? HOME_CREATORS;
   // The page opens on the chart of the first tab in the row.
-  const [metric, setMetric] = useState<Metric>(() => tabs[0]?.metric ?? 'views');
+  const [metric, setMetric] = useState<Metric>(() => reach?.metric ?? tabs[0]?.metric ?? 'views');
   const [range, setRange] = useState<Range>(() => tabs[0]?.range ?? 'week');
   // The tab last showing the chart, which a chart with no tab of its own stays on where it can.
   const [heldTabId, setHeldTabId] = useState(() => tabs[0]?.id ?? '');
   const [dockView, setDockView] = useState<DockView>(() => rememberedSection(campaignId));
-  const [onLivePosts, setOnLivePosts] = useState(dockView === 'live-posts');
-  const [postsView, setPostsView] = useState<PostsView>('posts');
+  const [postsView, setPostsView] = useState<PostsView>(() => reach?.view ?? 'posts');
   // Each view remembers its own selection while another is showing.
   const [selections, setSelections] = useState<Record<PostsView, ReadonlySet<string>>>(() => ({ posts: new Set(), creators: new Set(), channel: new Set() }));
   const selected = selections[postsView];
   const toggleSelected = (id: string) => setSelections(current => ({ ...current, [postsView]: toggled(current[postsView], id) }));
   const clearSelected = () => setSelections(current => ({ ...current, [postsView]: new Set() }));
   const series = useMemo(() => seriesFor(metric, range), [metric, range]);
-  const parts = useMemo(() => VIEW_PARTS[postsView](metric, range, selected), [postsView, metric, range, selected]);
-  // What a practice run waits on: the chart's metric, how the list is split, and whether a creator is picked.
+  const parts = useMemo(() => {
+    const drawn = VIEW_PARTS[postsView](metric, range, selected);
+    // A creator's slice is named as the list names them: the Founder's own, in their preview.
+    return postsView === 'creators' ? drawn.map(part => ({ ...part, name: creators.find(creator => creator.id === part.id)?.name ?? part.name })) : drawn;
+  }, [postsView, metric, range, selected, creators]);
+  // What a practice run waits on: the chart's metric and time range, how the list is split, and whether a creator or a post is picked.
   useEffect(() => tourNote('metric', metric), [metric]);
+  useEffect(() => tourNote('range', range), [range]);
   useEffect(() => tourNote('view', postsView), [postsView]);
   useEffect(() => tourNote('picked', postsView === 'creators' && selected.size > 0), [postsView, selected]);
+  useEffect(() => tourNote('creatorsPicked', postsView === 'creators' ? selected.size : 0), [postsView, selected]);
+  // A demo can walk them through every screen before it goes on (surfaces/tour): how many are still to be seen, and
+  // which comes next. Seen is having been on it, whether they scrolled there or picked it from the dock.
+  const seenViews = useRef(new Set<DockView>());
+  useEffect(() => {
+    seenViews.current.add(dockView);
+    tourNote('at', dockView);
+    tourNote('sectionsLeft', DOCK_ROWS.length - seenViews.current.size);
+    tourNote('nextSection', DOCK_ROWS.find(row => !seenViews.current.has(row.value))?.value ?? '');
+  }, [dockView]);
+  useEffect(() => tourNote('postsPicked', postsView === 'posts' ? selected.size : 0), [postsView, selected]);
   const split = parts.length > 0 ? ' is-split' : '';
   const closedCharts = useMemo(() => ALL_TABS.filter(chart => !tabs.some(tab => tab.id === chart.id)), [tabs]);
   // A chart with a tab of its own shows on it. One without stays on the tab it was on if
@@ -498,7 +655,7 @@ export function FounderHomeScreen({ campaignId, shopName, onPage }: {
     drawn.current = series;
     // A row restored with another tab first has the dark tab start under that one.
     placeActiveTab(root.current, activeTab);
-    return enterHome(root.current, series, shownTotal.current);
+    return enterHome(root.current, series, shownTotal.current, enterAfter);
     // The entrance plays once; later data goes through the effect below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -572,6 +729,8 @@ export function FounderHomeScreen({ campaignId, shopName, onPage }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The section last reported by scrolling, so only a move to another one counts as going through the page.
+  const scrolledView = useRef(dockView);
   useEffect(() => {
     if (!root.current || !firstScreen.current || !quickFacts.current || !livePosts.current || !liveRows.current || !leaderboard.current || !management.current || !dock.current) return;
     return watchScreens({
@@ -585,8 +744,10 @@ export function FounderHomeScreen({ campaignId, shopName, onPage }: {
       list: liveRows.current,
       dock: dock.current,
       onView: view => {
+        // The demo's "use this menu or scroll down" waits on this.
+        if (view !== scrolledView.current) tourNote('scrolled', true);
+        scrolledView.current = view;
         setDockView(view);
-        setOnLivePosts(view === 'live-posts');
         rememberSection(campaignId, view);
       },
     });
@@ -696,8 +857,9 @@ export function FounderHomeScreen({ campaignId, shopName, onPage }: {
   });
 
   return <div className="home" ref={root}>
+    <PageRail />
     <div className="home__stage" style={{ '--live-rows': liveRowCount } as React.CSSProperties}>
-      <div className={`home__pins${onLivePosts ? ' is-on-live-posts' : ''}`}>
+      <div className="home__pins">
       <HomeHead campaignId={campaignId} shopName={shopName} menuButton={menuButton} menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />
       <div className="home__dock" ref={dock}>
         <FounderHomeFilter kind="dock" pillClass={`home__dock-tab home__dock-tab--${dockView}`} align="end" label="Sections" value={dockView} rows={DOCK_ROWS} onPick={pickDock} />
@@ -710,7 +872,7 @@ export function FounderHomeScreen({ campaignId, shopName, onPage }: {
       <section className="home__posts" aria-label="Active posts">
         <FounderHomeFilter kind="posts" pillClass="home__posts-menu" label="Posts view" value={postsView} rows={POSTS_VIEW_ROWS} onPick={setPostsView} />
         <p className="home__hint">{VIEW_HINT[postsView]}</p>
-        {postsView === 'creators' && <CreatorList selected={selected} onToggle={toggleSelected} onScroll={onPostsScroll} />}
+        {postsView === 'creators' && <CreatorList creators={creators} selected={selected} onToggle={toggleSelected} onScroll={onPostsScroll} />}
         {postsView === 'channel' && <ChannelList selected={selected} onToggle={toggleSelected} onScroll={onPostsScroll} />}
         {postsView === 'posts' && <div className="home__list" onScroll={onPostsScroll}>
           <button className="home-post home-post--tall" aria-label="Wallet video" {...postProps('wallet')}>
@@ -876,6 +1038,7 @@ type Vars = Record<string, unknown>;
 interface Timeline {
   fromTo: (target: unknown, from: Vars, to: Vars, at?: number) => Timeline;
   to: (target: unknown, vars: Vars, at?: number) => Timeline;
+  call: (callback: () => void, params?: unknown[], at?: number) => Timeline;
   play: () => void;
   kill: () => void;
 }
@@ -1016,13 +1179,16 @@ function writeLabels(targets: ReturnType<typeof chartTargets>, series: HomeSerie
   targets.word.textContent = series.word;
 }
 
-/** The first paint: panel, then axes, then the bars grow out of the baseline as the total counts up. */
-function enterHome(root: HTMLElement, series: HomeSeries, shown: { value: number }): () => void {
-  return buildEntrance(root, series, shown, false).kill;
+/**
+ * The first paint: panel, then axes, then the bars grow out of the baseline as the total counts up.
+ * `after` holds it back (in seconds), with everything still hidden, while something else arrives first.
+ */
+function enterHome(root: HTMLElement, series: HomeSeries, shown: { value: number }, after = 0): () => void {
+  return buildEntrance(root, series, shown, false, after).kill;
 }
 
-/** The first paint, playing now or, paused, when it's played. */
-function buildEntrance(root: HTMLElement, series: HomeSeries, shown: { value: number }, paused: boolean): { play: () => void; kill: () => void } {
+/** The first paint, playing now (or `after` seconds from now) or, paused, when it's played. */
+function buildEntrance(root: HTMLElement, series: HomeSeries, shown: { value: number }, paused: boolean, after = 0): { play: () => void; kill: () => void } {
   const targets = chartTargets(root, series);
   writeLabels(targets, series);
   const gsap = liveGsap();
@@ -1030,6 +1196,8 @@ function buildEntrance(root: HTMLElement, series: HomeSeries, shown: { value: nu
     targets.bars.forEach((bar, index) => bar.style.setProperty('--h', String(targets.heights[index] ?? 0)));
     targets.number.textContent = formatTotal(series.total);
     shown.value = series.total;
+    // Standing still, it is on screen at once: a demo's first hint can come.
+    tourNote('landed', true);
     return { play: () => undefined, kill: () => undefined };
   }
 
@@ -1037,7 +1205,8 @@ function buildEntrance(root: HTMLElement, series: HomeSeries, shown: { value: nu
   targets.number.textContent = formatTotal(0);
   const headItems = within(root, '.home__head > *');
   const leftItems = within(root, '.home__posts-menu, .home__hint');
-  const posts = within(root, '.home-post');
+  // Whatever the list opens on: posts, or the creators or channels a preview starts with. They come in with the page.
+  const posts = within(root, '.home-post, .home-creator, .home-channel');
   const panel = within(root, '.home__panel');
   const tabs = within(root, '.home-tab, .home__add');
   const tabShapes = within(root, '.home-tab__off');
@@ -1049,7 +1218,7 @@ function buildEntrance(root: HTMLElement, series: HomeSeries, shown: { value: nu
   const rail = within(root, '.home__rail');
   const dock = within(root, '.home__dock > *');
 
-  const tl = gsap.timeline({ paused, defaults: { ease: 'power3.out' } });
+  const tl = gsap.timeline({ paused, delay: after, defaults: { ease: 'power3.out' } });
   tl.fromTo(headItems, { autoAlpha: 0, y: -14 }, { autoAlpha: 1, y: 0, duration: 0.7, stagger: 0.07 }, 0)
     .fromTo(leftItems, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.6, stagger: 0.07 }, 0.05)
     .fromTo(posts, { autoAlpha: 0, y: 26, scale: 0.94 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.8, stagger: 0.07, ease: 'expo.out' }, 0.14)
@@ -1072,7 +1241,10 @@ function buildEntrance(root: HTMLElement, series: HomeSeries, shown: { value: nu
       onUpdate: () => { targets.number.textContent = formatTotal(count.value); shown.value = count.value; },
     }, 0.82)
     .fromTo(statItems, { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.65, stagger: 0.08 }, 1)
-    .fromTo(dock, { yPercent: 110 }, { yPercent: 0, duration: 0.7, stagger: 0.08, ease: 'expo.out' }, 1.25);
+    .fromTo(dock, { yPercent: 110 }, { yPercent: 0, duration: 0.7, stagger: 0.08, ease: 'expo.out' }, 1.25)
+    // By now the chart's menus have landed and the page reads as arrived: a demo's first hint can come
+    // (the run waits on this, so it never arrives over a page still coming in).
+    .call(() => tourNote('landed', true), [], 1.35);
 
   return {
     play: () => tl.play(),

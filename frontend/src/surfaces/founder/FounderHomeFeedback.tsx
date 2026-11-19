@@ -5,9 +5,9 @@ import { HomeHead } from './FounderHomeHead.js';
 import { FounderHomeFilter, type FilterRow } from './FounderHomeFilter.js';
 import { FounderHomeMenu, type HomePage } from './FounderHomeMenu.js';
 import { Copy, liveGsap, settleOnto, type Timeline } from './FounderHomeScreens.js';
+import { useFeedback } from './home-kit.js';
 import './founder-feedback.css';
 import {
-  BACKER_INSIGHTS,
   BACKER_SENTIMENT,
   SENTIMENT_SHAPES,
   filledShapes,
@@ -15,6 +15,7 @@ import {
   type BackerSentiment,
   type SentimentShape,
 } from './founder-home-data.js';
+import { PageRail } from './FounderHomePageRail.js';
 
 /*
  * Backers Feedback, the side menu's page for what backers think. It opens on
@@ -88,6 +89,7 @@ function SentimentColumn({ sentiment, index, rank }: { sentiment: BackerSentimen
 
 /** The Sentiment Overview: three grids of how backers feel, and under them what most of them said. */
 function SentimentOverview() {
+  const BACKER_INSIGHTS = useFeedback().content.insights;
   const ranked = [...BACKER_SENTIMENT].sort((a, b) => b.count - a.count);
   return <>
     <Copy x={110} base={226.5} size={25.3} weight={500} className="home-feedback__title">Sentiment Overview</Copy>
@@ -119,6 +121,8 @@ export function FounderFeedbackScreen({ campaignId, shopName, onPage }: {
   const menuButton = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [view, setView] = useState<FeedbackView>(PAGE[0]!.id);
+  // In a demo: that it is one, said from the top of the page.
+  const { note } = useFeedback();
   const sections = () => Array.from(root.current?.querySelectorAll<HTMLElement>('section[data-screen]') ?? []);
 
   useEffect(() => {
@@ -144,9 +148,10 @@ export function FounderFeedbackScreen({ campaignId, shopName, onPage }: {
   };
 
   return <div className="home home--feedback" ref={root}>
+    <PageRail />
     <div className="home__stage home__stage--feedback" style={{ '--pulled-up': PULLED_UP_TOTAL } as CSSProperties}>
       <div className="home__pins">
-        <HomeHead campaignId={campaignId} shopName={shopName} menuButton={menuButton} menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />
+        <HomeHead campaignId={campaignId} shopName={shopName} menuButton={menuButton} menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} note={note} />
         <div className="home__dock" ref={dock}>
           <FounderHomeFilter kind="dock" pillClass="home__dock-tab home__dock-tab--data" align="end" label="Sections" value={view} rows={DOCK_ROWS} onPick={pickDock} />
           <a className="home__help" href="/support" aria-label="Get help"><span>?</span></a>
@@ -223,7 +228,8 @@ function watchFeedback(scroller: HTMLElement, screens: readonly HTMLElement[], o
     });
   }, { root: scroller, rootMargin: '0px 0px -30% 0px' });
   screens.forEach(screen => arrival?.observe(screen));
-  const menuOpen = () => Boolean(scroller.querySelector('.home-menu, .home-filter-anchor, .home-fb-table.is-expanded'));
+  // Not the sections menu: a scroll closes it and carries on (FounderHomeFilter).
+  const menuOpen = () => Boolean(scroller.querySelector('.home-menu, .home-filter-anchor:not(.home-filter-anchor--dock), .home-fb-table.is-expanded'));
   const stopSettling = settleOnto(scroller, {
     stops: () => screens.map(screen => screen.offsetTop),
     free: () => [],

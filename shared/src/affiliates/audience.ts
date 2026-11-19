@@ -33,14 +33,16 @@ export function compactCount(count: number): string {
 
 /** The number a typed figure means, or null when it isn't one. */
 export function parseAudience(stored: string | null | undefined): { count: number; plus: boolean } | null {
-  const match = (stored ?? '').trim().match(/^(\d[\d.,\s]*?)\s*([kmb])?\s*(\+)?(?!\s*[\d.,])/i);
+  // A K, M or B counts only when it stands alone: the "m" of "240 members" is a word, not a million (2026-11-19).
+  const match = (stored ?? '').trim().match(/^(\d[\d.,\s]*?)\s*(thousand|million|billion|[kmb](?![a-z]))?\s*(\+)?(?!\s*[\d.,])/i);
   if (!match) return null;
   let digits = match[1]!.replace(/\s+/g, '');
   if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(digits)) digits = digits.replace(/,/g, ''); // 250,000
   else if (/^\d+,\d{1,2}$/.test(digits)) digits = digits.replace(',', '.'); // 1,5m
   else digits = digits.replace(/,/g, '');
   if (!/^\d+(\.\d+)?$/.test(digits)) return null;
-  const count = Number(digits) * (match[2] ? SCALE[match[2].toLowerCase()]! : 1);
+  const unit = match[2]?.toLowerCase();
+  const count = Number(digits) * (unit ? SCALE[unit === 'thousand' ? 'k' : unit[0]!]! : 1);
   return Number.isFinite(count) ? { count, plus: Boolean(match[3]) } : null;
 }
 

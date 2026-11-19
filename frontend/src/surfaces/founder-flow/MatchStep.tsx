@@ -62,7 +62,7 @@ export function MatchStep() {
       if(!gsap || reduced){
         // The group waits hidden for the motion to bring it in; here it just shows.
         if(intro instanceof HTMLElement) intro.style.visibility='visible';
-        const first=window.setTimeout(()=>{host.dataset.phase='result';},1500);
+        const first=window.setTimeout(()=>{if(intro instanceof HTMLElement) intro.style.visibility=''; host.dataset.phase='result';},1500);
         const last=window.setTimeout(advance,4000);
         dispose=()=>{clearTimeout(first);clearTimeout(last);}; return;
       }

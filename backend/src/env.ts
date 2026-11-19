@@ -226,6 +226,21 @@ const schema = z.object({
   TRANSCRIPTION_API_URL: z.string().url().optional(),
   TRANSCRIPTION_API_KEY: z.string().optional(),
 
+  // ── An affiliate's podcast on Spotify (2026-11-19) ───────────────────────
+  // A Spotify developer app's keys. Optional, and both or neither. With them,
+  // Admin lists a Spotify show's latest episodes from Spotify's Web API, to
+  // play in Spotify's player; without them, from Apple Podcasts, where most
+  // shows are too (`affiliates/spotify-api.ts`). Spotify answers an app in
+  // Development Mode only while its owner has Spotify Premium.
+  SPOTIFY_CLIENT_ID: z.string().optional(),
+  SPOTIFY_CLIENT_SECRET: z.string().optional(),
+  // The country whose catalogue is read, as two capital letters: Spotify
+  // lists nothing to an app that names none. Empty or unset is the US.
+  SPOTIFY_MARKET: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.string().regex(/^[A-Z]{2}$/, 'SPOTIFY_MARKET must be a two-letter country code such as US').default('US'),
+  ),
+
   // ── Jobs ─────────────────────────────────────────────────────────────────
   // Must be present and ≥32 chars. Protects close-batch and cron endpoints.
   CRON_SECRET: z.string().min(32, 'CRON_SECRET must be at least 32 characters'),
@@ -483,6 +498,20 @@ function checkTranscription(data: Env): void {
   }
 }
 
+/**
+ * Spotify's Web API is configured or it is not (2026-11-19). An id without its
+ * secret is turned down at the first show an Admin reads, with nothing to say
+ * why; fail at boot instead, as `checkGoogleOAuth` does.
+ */
+function checkSpotify(data: Env): void {
+  if (Boolean(data.SPOTIFY_CLIENT_ID) !== Boolean(data.SPOTIFY_CLIENT_SECRET)) {
+    throw new Error(
+      'Spotify is half-configured: set both SPOTIFY_CLIENT_ID and ' +
+        'SPOTIFY_CLIENT_SECRET, or neither.',
+    );
+  }
+}
+
 /** True only when both dictation values are present. Read by `createApp`. */
 export function transcriptionConfigured(env: Env): boolean {
   return Boolean(env.TRANSCRIPTION_API_URL && env.TRANSCRIPTION_API_KEY);
@@ -595,6 +624,7 @@ export function validateEnv(raw: Record<string, string | undefined> = process.en
   checkObjectStorage(result.data);
   checkScheduler(result.data);
   checkTranscription(result.data);
+  checkSpotify(result.data);
   checkInvitationLinksReusable(result.data);
   return result.data;
 }

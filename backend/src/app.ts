@@ -35,6 +35,7 @@ import { unconfiguredStorage, type ObjectStorage } from './storage/object-storag
 import { createSecurityHeaders } from './security-headers.js';
 import { unconfiguredScheduler, type Scheduler } from './interviews/calcom.js';
 import type { Transcription } from './transcription/index.js';
+import type { SpotifyApi } from './affiliates/spotify-api.js';
 import { createCalcomWebhookRouter } from './routes/calcom-webhook.js';
 import { createStripeWebhookRouter } from './routes/stripe-webhooks.js';
 import { createPayoutRouter } from './routes/payouts.js';
@@ -199,6 +200,8 @@ export interface AppConfig {
   sendResetPassword?: SendResetPassword | undefined;
   /** Founder-only Google sign-in (§5.2). Omitted when unconfigured. */
   google?: { clientId: string; clientSecret: string };
+  /** An affiliate's podcast (2026-11-19): Spotify's Web API, with Proovd's own key. Omitted when unconfigured. */
+  spotify?: SpotifyApi;
 }
 
 export interface ProovdApp {
@@ -690,6 +693,8 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
       notifier,
       context: launchContext,
       ...(config.internalRecipient ? { internalRecipient: config.internalRecipient } : {}),
+      // A Spotify show's whole list of episodes, where Proovd has a key of its own.
+      ...(config.spotify ? { spotify: config.spotify } : {}),
     }),
   );
   // Phase 09a (§12, §33.3.1–4). The signed-in Founder's campaign workspace: the

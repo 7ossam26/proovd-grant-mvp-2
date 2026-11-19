@@ -186,4 +186,16 @@ describe('env.validateEnv — auth configuration (Spec §5, §6, §28.2)', () =>
       /GOOGLE_CLIENT/,
     );
   });
+
+  it('takes Spotify’s keys both or neither, and reads its catalogue for the US unless told a country', () => {
+    expect(validateEnv(validBase).SPOTIFY_MARKET).toBe('US');
+    expect(validateEnv({ ...validBase, SPOTIFY_MARKET: '' }).SPOTIFY_MARKET).toBe('US');
+    expect(
+      validateEnv({ ...validBase, SPOTIFY_CLIENT_ID: 'id', SPOTIFY_CLIENT_SECRET: 'secret', SPOTIFY_MARKET: 'EG' })
+        .SPOTIFY_MARKET,
+    ).toBe('EG');
+    expect(() => validateEnv({ ...validBase, SPOTIFY_CLIENT_ID: 'id' })).toThrow(/SPOTIFY_CLIENT/);
+    expect(() => validateEnv({ ...validBase, SPOTIFY_CLIENT_SECRET: 'secret' })).toThrow(/SPOTIFY_CLIENT/);
+    expect(() => validateEnv({ ...validBase, SPOTIFY_MARKET: 'usa' })).toThrow(/SPOTIFY_MARKET/);
+  });
 });

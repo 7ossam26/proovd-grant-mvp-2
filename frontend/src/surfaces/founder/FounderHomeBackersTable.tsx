@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { liveGsap } from './FounderHomeScreens.js';
 import { BACKER_TABS, backersCsv, buildBackers, filterBackers, initials, type Backer, type BackerTab } from './founder-feedback-data.js';
+import { useFeedback } from './home-kit.js';
 
 /*
  * Backers Feedback's last screen: every backer and what they answered, in a
@@ -39,7 +40,8 @@ function NeedPill({ need }: { need: Backer['need'] }) {
 }
 
 export function BackersTable() {
-  const backers = useMemo(() => buildBackers(), []);
+  const { content, label } = useFeedback();
+  const backers = useMemo(() => buildBackers(content), [content]);
   const [tab, setTab] = useState<BackerTab>('all');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -88,6 +90,8 @@ export function BackersTable() {
   };
 
   return <div className={`home-fb-table${expanded ? ' is-expanded' : ''}`} role={expanded ? 'dialog' : undefined} aria-label={expanded ? 'All backers' : undefined}>
+    {/* Said once, where the page opens: none of these answers is anybody's yet. */}
+    {label && <p className="home-fb-example">{label}</p>}
     <div className="home-fb-table__bar">
       <div className="home-fb-table__tabs" role="tablist" aria-label="Backers" ref={tabs}>
         {BACKER_TABS.map(entry => <button

@@ -3,7 +3,7 @@ import { useParams } from 'react-router';
 import { SurfaceLoading } from '../../features/public/states.js';
 import { fetchMatches } from '../founder/api.js';
 import { FlowPage, useFlowNav } from './FlowPage.js';
-import PartingLettersParade from './PartingLettersParade.js';
+import { AffiliateReel } from './AffiliateReel.js';
 import { PITCH_DEMO } from './referenceWalkthrough.js';
 import { founderPracticePath } from '../tour/tours.js';
 
@@ -20,7 +20,8 @@ export function paradeLines(count: number): string[] {
 }
 
 /**
- * The parade before "Choose your affiliates". It counts the matches Proovd set
+ * The screen before "Choose your affiliates": their pictures in a column, the
+ * headline and its button beside it (`AffiliateReel`, 2026-11-19). It counts the matches Proovd set
  * for this campaign (2026-11-16); the pitch demo's `reference` campaign keeps
  * its sample six. With none set yet there is nobody to choose from, so the
  * button goes on past the matches: to the homepage's practice run in the
@@ -54,12 +55,11 @@ export function AffiliatesParadeStep() {
 
 function ParadeScreen({ count, faces }: { count: number; faces: readonly string[] }) {
   const { leave, leaveToPage, param } = useFlowNav();
-  return <PartingLettersParade
+  return <AffiliateReel
     lines={paradeLines(count)}
-    // One picture passes for each affiliate, up to the six the parade was drawn with: their own where Proovd has one.
+    // One picture for each affiliate, up to the six the sample was drawn with: their own where Proovd has one.
     images={count > 0 ? PARADE.slice(0, Math.min(count, PARADE.length)).map((stock, index) => (faces[index] ? { src: faces[index]!, alt: '' } : stock)) : PARADE}
     ctaLabel={count > 0 ? 'Take me to matches' : 'Continue to my homepage'}
     onCtaClick={() => (count > 0 ? leaveToPage('creator-matches') : PITCH_DEMO ? leave(founderPracticePath(param), 1) : leaveToPage('password'))}
-    mode="autoplay"
   />;
 }

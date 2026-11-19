@@ -10,6 +10,7 @@ import { Copy, settleOnto } from './FounderHomeScreens.js';
 import { MoneyTasks, buildTasksReveal } from './FounderHomeTasks.js';
 import { PROGRESS_STATES, dollarsAndCents, type MoneyShareId, type ProgressState } from './founder-home-data.js';
 import { useHomeKit } from './home-kit.js';
+import { PageRail } from './FounderHomePageRail.js';
 
 /*
  * Money Raised, the side menu's second page. Its first screen, Money Made: the
@@ -174,6 +175,7 @@ export function FounderMoneyScreen({ campaignId, shopName, onPage }: {
   };
 
   return <div className="home home--money" ref={root} data-kit={head ? 'creator' : undefined}>
+    <PageRail />
     <div className="home__stage home__stage--money" style={{ '--progress-h': progressCardHeight(progressState), '--tasks-more': tasksOpen ? money.moreTasks.length : 0 } as CSSProperties}>
       <div className="home__pins">
         <HomeHead campaignId={campaignId} shopName={shopName} menuButton={menuButton} menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />
@@ -318,7 +320,8 @@ function watchMoney({ scroller, made, perf, progress, tasks, raised, reveals, on
   // The tasks run past the window's foot once More Tasks has opened them; down there the page rests wherever it's left.
   const tasksEnd = () => tasks.offsetTop + tasks.offsetHeight - scroller.clientHeight;
   const tasksSpan = () => (tasksEnd() - tasks.offsetTop > 2 ? [[tasks.offsetTop, tasksEnd()] as const] : []);
-  const menuOpen = () => Boolean(scroller.querySelector('.home-menu, .home-filter-anchor'));
+  // Not the sections menu: a scroll closes it and carries on (FounderHomeFilter).
+  const menuOpen = () => Boolean(scroller.querySelector('.home-menu, .home-filter-anchor:not(.home-filter-anchor--dock)'));
   const stopSettling = settleOnto(scroller, {
     stops: () => [0, ...(perf ? [perf.offsetTop] : []), progress.offsetTop, tasks.offsetTop, ...tasksSpan().map(([, end]) => end), ...(raised ? [raised.offsetTop] : [])],
     free: tasksSpan,

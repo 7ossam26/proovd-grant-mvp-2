@@ -5,6 +5,8 @@
  * in pitch-demo builds, like the rest of the homepage.
  */
 
+import { BACKER_INSIGHTS, type BackerInsight } from './founder-home-data.js';
+
 export interface BackerNote {
   quote: string;
   name: string;
@@ -75,6 +77,8 @@ export const BACKERS_TOTAL = 1_284;
 export interface BackerQuestion {
   id: string;
   question: string;
+  /** Already answered, in the Founder's own FAQ: the card opens on it. */
+  answer?: string;
 }
 export const BACKER_QUESTIONS: readonly BackerQuestion[] = [
   { id: 'credit-unions', question: '“Will this include bank sync for credit unions, not just banks?”' },
@@ -132,10 +136,11 @@ function seeded(seed: number) {
  * Each of those is picked by stepping through the rest at a stride that visits
  * every one exactly once (1,279 is prime), so the counts are exact.
  */
-export function buildBackers(): Backer[] {
-  const rest = BACKERS_TOTAL - DESIGN_BACKERS.length;
-  const needsLeft = 702 - DESIGN_BACKERS.filter(backer => backer.need === 'Needs it').length;
-  const askedLeft = 318 - DESIGN_BACKERS.filter(backer => backer.question).length;
+export function buildBackers(content: FeedbackContent = DATA_LINK_FEEDBACK): Backer[] {
+  const { first, requests, questions, comments } = content.table;
+  const rest = BACKERS_TOTAL - first.length;
+  const needsLeft = 702 - first.filter(backer => backer.need === 'Needs it').length;
+  const askedLeft = 318 - first.filter(backer => backer.question).length;
   const random = seeded(1284);
   const pick = <T,>(list: readonly T[]) => list[Math.floor(random() * list.length)]!;
   const generated = Array.from({ length: rest }, (_, index): Omit<Backer, 'id'> => {
@@ -149,14 +154,163 @@ export function buildBackers(): Backer[] {
       profession: pick(PROFESSIONS),
       age: 18 + Math.floor(random() * 44),
       need: needs ? 'Needs it' : random() < 0.7 ? 'Nice to have' : 'Show support',
-      uses: pick(BACKER_CURRENT_TOOLS).label,
-      reason: pick(BACKER_REASONS).label,
-      request: pick(REQUESTS),
-      question: asked ? pick(QUESTIONS) : null,
-      comment: random() < 0.6 ? pick(COMMENTS) : null,
+      uses: pick(content.tools).label,
+      reason: pick(content.reasons).label,
+      request: pick(requests),
+      question: asked ? pick(questions) : null,
+      comment: random() < 0.6 ? pick(comments) : null,
     };
   });
-  return [...DESIGN_BACKERS, ...generated].map((backer, id) => ({ ...backer, id }));
+  return [...first, ...generated].map((backer, id) => ({ ...backer, id }));
+}
+
+/* ── What the page says, as one thing that can be swapped ─────────────────── */
+
+/**
+ * Everything on Backers Feedback that is somebody's answer. Who the backers
+ * are (their occupations and ages) and how many feel what are the same
+ * whatever is being sold, and stay the page's own.
+ */
+export interface FeedbackContent {
+  notes: readonly BackerNote[];
+  reasons: readonly Share[];
+  tools: readonly Share[];
+  questions: readonly BackerQuestion[];
+  /** The three things most of them said, under the Sentiment Overview. */
+  insights: readonly BackerInsight[];
+  /** The table: its first rows written out, and what the rest are drawn from. */
+  table: {
+    first: readonly Omit<Backer, 'id'>[];
+    requests: readonly string[];
+    questions: readonly string[];
+    comments: readonly string[];
+  };
+}
+
+/** The page's own example: Data link's backers, on a budgeting app. */
+export const DATA_LINK_FEEDBACK: FeedbackContent = {
+  notes: BACKER_NOTES,
+  reasons: BACKER_REASONS,
+  tools: BACKER_CURRENT_TOOLS,
+  questions: BACKER_QUESTIONS,
+  insights: BACKER_INSIGHTS,
+  table: { first: DESIGN_BACKERS, requests: REQUESTS, questions: QUESTIONS, comments: COMMENTS },
+};
+
+/** What Proovd knows of a Founder that an example of their backers' answers can be made out of. */
+export interface FeedbackKnown {
+  /** Their affiliates' handles: who a backer came through. */
+  creators?: readonly string[];
+  /** Their own FAQ: what backers do ask, with the answer they have already given. */
+  faqs?: readonly { question: string; answer: string }[];
+}
+
+/** How many of their own FAQ questions stand among the questions asked, answered; the rest are still open. */
+const OWN_QUESTIONS = 2;
+/** An answer is a card's few lines: the long ones are cut where a word ends. */
+const ANSWER_FITS = 150;
+const fitted = (text: string) => {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= ANSWER_FITS) return clean;
+  const cut = clean.slice(0, ANSWER_FITS);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), ANSWER_FITS - 30)).replace(/[.,;:!?\s]+$/, '')}…`;
+};
+const quoted = (text: string) => `“${text.replace(/^[“"']+|[”"']+$/g, '').trim()}”`;
+
+/**
+ * An example of backers' answers that is true of any product Proovd takes
+ * (2026-11-18). The page's own example is about a budgeting app, which in a
+ * Founder's demo of their own campaign reads as somebody else's: what people
+ * say here names no kind of software.
+ *
+ * Two things the user set, the same day:
+ *  · it is all software, sold by subscription ("no shipping we're doing saas
+ *    products only"): nothing here is shipped, ordered or made to last;
+ *  · it is about the product ("talk about the product not ask questions about
+ *    stuff that isn't the product"): the page is there to nudge a Founder
+ *    towards a better idea, so every answer is something they could build,
+ *    change or take out. What it should do, what it must work with, what
+ *    would get in the way. Nothing about launch dates, prices or refunds.
+ *
+ * Where Proovd knows something of the Founder it is used, and nothing about
+ * their product is made up: their affiliates are who a backer came through,
+ * and their own FAQ is what backers ask.
+ */
+export function anyProductFeedback({ creators = [], faqs = [] }: FeedbackKnown = {}): FeedbackContent {
+  const via = (index: number) => (creators.length > 0 ? ` · via ${creators[index % creators.length]}` : '');
+  // What backers expect of it: each one a thing the product could do.
+  const notes: BackerNote[] = [
+    { quote: '“Let me bring in what I already have, so I’m not starting from nothing.”', name: 'Jessica Miller', role: 'Nurse', age: 31 },
+    { quote: '“Make it work with the tools I already use every day.”', name: 'Tyler Johnson', role: 'Software engineer', age: 29 },
+    { quote: '“Put the one thing I came for on the first screen.”', name: 'Madison Brooks', role: 'University student', age: 20 },
+    { quote: '“Do the daily job in two clicks, not ten.”', name: 'Ashley Carter', role: 'Freelance designer', age: 24 },
+    { quote: '“Let my team use it with me, not after me.”', name: 'Michael Thompson', role: 'Shop owner', age: 38 },
+    { quote: '“Tell me what changed while I was away.”', name: 'Daniel Kim', role: 'Teacher', age: 41 },
+    { quote: '“Let me undo a mistake without writing to support.”', name: 'Sofia Martinez', role: 'Small business owner', age: 35 },
+    { quote: '“Work on my phone the way it does on my laptop.”', name: 'Ethan Wright', role: 'Student', age: 22 },
+  ].map((note, index) => ({ ...note, role: `${note.role}${via(index)}` }));
+
+  // Why they backed: what the product does for them.
+  const reasons: Share[] = [
+    { label: 'It does a job I do by hand today', share: 31 },
+    { label: 'It would save me hours every week', share: 24 },
+    { label: 'It puts everything in one place', share: 17 },
+    { label: 'It is simpler than what I use now', share: 14 },
+    // The one reason that is theirs alone: somebody they are working with showed it.
+    { label: creators.length > 0 ? `${creators[0]} showed it working` : 'I saw it working in a video', share: 9 },
+    { label: 'Something else', share: 5 },
+  ];
+  // What it has to be better than.
+  const tools: Share[] = [
+    { label: 'A workaround I made myself', share: 38 },
+    { label: 'A competitor’s app', share: 22 },
+    { label: 'A free tool that half works', share: 15 },
+    { label: 'Two or three tools together', share: 12 },
+    { label: 'Asking someone else to do it', share: 8 },
+    { label: 'Nothing yet', share: 5 },
+  ];
+
+  // What they ask of it, still unanswered.
+  const open: BackerQuestion[] = [
+    { id: 'import', question: '“Can I bring in the data I already have?”' },
+    { id: 'tools', question: '“Does it work with the tools I already use?”' },
+    { id: 'team', question: '“Can my whole team use it together?”' },
+    { id: 'phone', question: '“Does it work on my phone?”' },
+    { id: 'export', question: '“Can I get my data back out?”' },
+  ];
+  const own: BackerQuestion[] = faqs
+    .filter(faq => faq.question.trim() && faq.answer.trim())
+    .slice(0, OWN_QUESTIONS)
+    .map((faq, index) => ({ id: `own-${index}`, question: quoted(faq.question), answer: fitted(faq.answer) }));
+  const questions = [...own, ...open].slice(0, open.length);
+
+  const first: Omit<Backer, 'id'>[] = [
+    { name: 'Jessica Miller', email: 'jessica.miller@example.com', profession: 'Nurse', age: 31, need: 'Needs it', uses: tools[0]!.label, reason: reasons[0]!.label, request: 'Import from what I use now', question: open[0]!.question, comment: 'Finally. Been waiting for this.' },
+    { name: 'Tyler Johnson', email: 'tyler.j@example.com', profession: 'Software engineer', age: 29, need: 'Needs it', uses: tools[1]!.label, reason: reasons[1]!.label, request: 'Work with the tools I already use', question: open[1]!.question, comment: 'Happy to try it early.' },
+    { name: 'Madison Brooks', email: 'maddie.brooks@example.com', profession: 'Student', age: 20, need: 'Nice to have', uses: tools[2]!.label, reason: reasons[3]!.label, request: 'A phone version that does it all', question: open[3]!.question, comment: null },
+    { name: 'Ashley Carter', email: 'ashley.carter@example.com', profession: 'Freelance designer', age: 24, need: 'Needs it', uses: tools[0]!.label, reason: reasons[0]!.label, request: 'Fewer steps for the daily job', question: open[2]!.question, comment: 'Make it as simple as the demo looks.' },
+    { name: 'Michael Thompson', email: 'mike.thompson@example.com', profession: 'Shop owner', age: 38, need: 'Needs it', uses: tools[1]!.label, reason: reasons[2]!.label, request: 'A way to share it with my team', question: open[4]!.question, comment: 'Switching the day it’s out.' },
+  ];
+
+  return {
+    notes,
+    reasons,
+    tools,
+    questions,
+    insights: [
+      { label: 'Top reason to back', answer: `“${reasons[0]!.label}”`, share: reasons[0]!.share },
+      { label: 'Most backers currently use', answer: 'A workaround, not a product', share: tools[0]!.share + tools[2]!.share + tools[3]!.share },
+      // The biggest of the ages the page charts, so the two say the same.
+      { label: 'Who’s buying', answer: 'People aged 25-34', share: 38 },
+    ],
+    table: {
+      first,
+      // What they want it to do: each a thing that could be built.
+      requests: ['Import from what I use now', 'Work with the tools I already use', 'A way to share it with my team', 'Fewer steps for the daily job', 'A phone version that does it all', 'An undo for mistakes', 'A summary of what changed', 'Templates to start from', 'A way to export what I put in', 'Shortcuts for what I repeat', 'Alerts when something needs me'],
+      questions: [...open.map(entry => entry.question), '“Can I set it up in an afternoon?”', '“Can I change how it looks for my team?”', '“Can it do the boring part by itself?”', '“Does it keep working without a connection?”'],
+      comments: ['Love the idea.', 'This would save my week.', 'Keep it simple, please.', 'Been waiting for this.', 'The demo sold me.'],
+    },
+  };
 }
 
 export type BackerTab = 'all' | 'needs' | 'asked';

@@ -9,7 +9,7 @@
  * changes and removes matches and never answers for either side.
  */
 
-import { AFFILIATE_SUBTYPE_DEFINITIONS, CREATOR_CHANNEL_TILES } from '@proovd/shared';
+import { AFFILIATE_SUBTYPE_DEFINITIONS, CREATOR_CHANNEL_TILES, type AffiliateShowcase, type PostBlock, type ShowcaseMessage, type ShowcasePlatform, type ShowcaseStat, type ShowcaseVideo } from '@proovd/shared';
 import { call } from '../api.js';
 
 const enc = encodeURIComponent;
@@ -138,6 +138,10 @@ export interface AffiliateRecord {
   bio: string | null;
   hasAccount: boolean;
   photo: string | null;
+  /** Their channel's address as it is on file (2026-11-19); absent from an older reply. */
+  channelLink?: string | null;
+  /** What they have to show a Founder: videos, pictures and numbers. Absent from an older reply. */
+  showcase?: AffiliateShowcase;
   campaigns: AffiliateCampaign[];
   open: { campaignId: string; campaignName: string; founderName: string | null }[];
 }
@@ -148,6 +152,98 @@ export const fetchAffiliate = (prospectId: string): Promise<AffiliateRecord> =>
 /** Sets their profile picture (a data URL from `photoDataUrl`), or takes it off with null. */
 export const setAffiliatePhoto = (prospectId: string, photo: string | null): Promise<{ photo: string | null }> =>
   call(`/api/admin/creators/${enc(prospectId)}/photo`, { method: 'PUT', body: JSON.stringify({ photo }) });
+
+/* ── What an affiliate has to show a Founder (2026-11-19) ─────────────────── */
+
+/** One video on a channel, with what its platform says of it. */
+export interface ListedVideo extends ShowcaseVideo {
+  views: number | null;
+  likes: number | null;
+  publishedAt: string | null;
+}
+
+/** Who a channel says it is, for Admin to keep as the affiliate's handle and profile picture, or not. */
+export interface ChannelProfile {
+  /** `@veritasium`: from the channel itself, else from its address. */
+  handle: string | null;
+  /** The channel's own name for itself. Never the affiliate's legal name. */
+  name: string | null;
+  /** Its picture, as a small data URL. TikTok only gives a small one. */
+  photo: string | null;
+}
+
+/** A channel read from its address. YouTube's and TikTok's videos can be listed; the rest say so in `note`. */
+export interface ChannelLookup {
+  platform: ShowcasePlatform;
+  listed: boolean;
+  videos: ListedVideo[];
+  /** Numbers worked out from those videos, to keep or change. */
+  suggested: ShowcaseStat[];
+  /** The audience as the channel states it: `527M subscribers`. */
+  audience: string | null;
+  profile: ChannelProfile;
+  /** A website's own pictures, by their addresses, to choose from; empty for a channel. */
+  sitePictures: string[];
+  /** A blog's latest posts, to choose from; empty for anything else. Absent from an older reply. */
+  posts?: ListedPost[];
+  /** The blog's feed, sent back with a chosen post so its whole text is taken from there. */
+  feed?: string | null;
+  note: string | null;
+}
+
+/** One of a blog's posts, to choose from. */
+export interface ListedPost {
+  url: string;
+  title: string;
+  publishedAt: string | null;
+  /** Its first words, to tell it apart by. */
+  excerpt: string | null;
+  /** The address of its picture, drawn through Proovd's own server. */
+  cover: string | null;
+}
+
+/** A post read whole as plain text. Its cover is still an address, to be shrunk here before it is kept. */
+export interface ReadPost {
+  url: string;
+  title: string;
+  site: string | null;
+  publishedAt: string | null;
+  cover: string | null;
+  body: PostBlock[];
+  cut: boolean;
+}
+
+/** A post on X read from its link, for a community message: its words and who posted it. */
+export const readXMessage = (url: string): Promise<{ message: ShowcaseMessage }> =>
+  call('/api/admin/affiliate-channel/message', { method: 'POST', body: JSON.stringify({ url }) });
+
+/** One post read whole: from its blog's feed where that carries it, else from its own page. */
+export const readPost = (url: string, feed: string | null): Promise<{ post: ReadPost }> =>
+  call('/api/admin/affiliate-channel/post', { method: 'POST', body: JSON.stringify({ url, ...(feed ? { feed } : {}) }) });
+
+/**
+ * Where one of a website's pictures is drawn from: through Proovd's own server, which passes on only what is a
+ * picture. So the page never loads anything from the site itself, and the browser may shrink the ones chosen.
+ */
+export const sitePictureUrl = (url: string): string => `/api/admin/affiliate-channel/site-picture?url=${enc(url)}`;
+
+export const lookupChannel = (url: string): Promise<ChannelLookup> =>
+  call('/api/admin/affiliate-channel/videos', { method: 'POST', body: JSON.stringify({ url }) });
+
+/** One video by its own address: its plain address, title and still, where its platform gives them. */
+export const resolveVideo = (url: string): Promise<{ video: ShowcaseVideo; playable: boolean }> =>
+  call('/api/admin/affiliate-channel/video', { method: 'POST', body: JSON.stringify({ url }) });
+
+/**
+ * A profile picture read from its own address on YouTube, TikTok or Instagram: the large one a platform shows on a
+ * creator's page, whose address Admin copied in their browser. It comes back whole, to be cropped and shrunk here.
+ */
+export const readChannelPicture = (url: string): Promise<{ picture: string }> =>
+  call('/api/admin/affiliate-channel/picture', { method: 'POST', body: JSON.stringify({ url }) });
+
+/** Sets what the affiliate has to show, whole: the three lists replace the ones on file. */
+export const setAffiliateShowcase = (prospectId: string, showcase: AffiliateShowcase): Promise<{ showcase: AffiliateShowcase }> =>
+  call(`/api/admin/creators/${enc(prospectId)}/showcase`, { method: 'PUT', body: JSON.stringify(showcase) });
 
 export interface NewAffiliate {
   legalName: string;

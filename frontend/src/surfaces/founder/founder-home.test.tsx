@@ -495,7 +495,7 @@ describe('money raised', () => {
     expect(screen.getByRole('tablist', { name: 'Charts' })).toBeTruthy();
     openMenu();
     // Every section opens its page now.
-    for (const section of ['Money Raised', 'Manage Shop', 'Backers Feedback', 'Payouts']) {
+    for (const section of ['Money Raised', 'Backers Feedback', 'Manage Shop', 'Payouts']) {
       expect(screen.getByRole('button', { name: section }).getAttribute('aria-disabled')).toBeNull();
     }
     fireEvent.click(screen.getByRole('button', { name: 'Money Raised' }));
@@ -1446,9 +1446,11 @@ describe('founder home screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open menu', hidden: true }));
     expect(screen.getByRole('dialog', { name: 'Menu' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Reach' }).getAttribute('aria-current')).toBe('page');
-    for (const section of ['Money Raised', 'Manage Shop', 'Backers Feedback', 'Payouts']) {
+    for (const section of ['Money Raised', 'Backers Feedback', 'Manage Shop', 'Payouts']) {
       expect(screen.getByRole('button', { name: section })).toBeTruthy();
     }
+    // In the menu's own order: what backers think comes before the shop's page (2026-11-18).
+    expect(Array.from(document.querySelectorAll('.home-menu__item'), item => item.textContent)).toEqual(['Reach', 'Money Raised', 'Backers Feedback', 'Manage Shop', 'Payouts']);
     // The sections with no page yet are listed but go nowhere.
     expect(screen.getByRole('button', { name: 'Manage Shop' }).getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Close menu' }));

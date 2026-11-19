@@ -73,10 +73,25 @@ function isPrivateIPv6(address: string): boolean {
   // IPv4-mapped — the v4 rules decide.
   const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(value);
   if (mapped) return isPrivateIPv4(mapped[1]!);
+  // The same, as a URL writes it (2026-11-19): `[::ffff:127.0.0.1]` is normalized to `::ffff:7f00:1`, which the
+  // dotted pattern above does not see, so loopback written that way read as public.
+  const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(value);
+  if (mappedHex) {
+    const high = Number.parseInt(mappedHex[1]!, 16);
+    const low = Number.parseInt(mappedHex[2]!, 16);
+    return isPrivateIPv4(`${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`);
+  }
+  // Everything public is global unicast (2000::/3). Outside it are the unspecified and loopback addresses, the
+  // mapped and translated IPv4 ranges, and multicast; inside it, the ranges that only carry another address
+  // (6to4, Teredo) or are kept for documentation.
+  const first = value.startsWith('::') ? 0 : Number.parseInt(value.split(':')[0] ?? '', 16);
+  if (!Number.isFinite(first) || first < 0x2000 || first > 0x3fff) return true;
+  if (first === 0x2002) return true; // 6to4
+  if (/^2001:(0{1,4}|db8):/.test(value) || value.startsWith('2001::')) return true; // Teredo, documentation
   return false;
 }
 
-function isPrivateAddress(address: string): boolean {
+export function isPrivateAddress(address: string): boolean {
   const family = net.isIP(address);
   if (family === 4) return isPrivateIPv4(address);
   if (family === 6) return isPrivateIPv6(address);

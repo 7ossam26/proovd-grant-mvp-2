@@ -284,3 +284,30 @@ export type CampaignKitAccess = typeof campaignKitAccess.$inferSelect;
  * re-declared here. Drizzle needs one definition per table, and splitting a
  * table across two schema files is how two halves of it drift.
  */
+
+/**
+ * What an affiliate has to show a Founder (2026-11-19, migration 0089), set by
+ * Admin: up to three of their videos, up to three pictures where there is
+ * nothing to link, and the numbers a Founder weighs them by. One row a person,
+ * apart from `affiliate_prospects` because the pictures are held as data URLs
+ * and every list of affiliates reads the whole prospect row. The shapes are
+ * `@proovd/shared`'s `AffiliateShowcase`, checked on the way in and on the way
+ * out (`affiliates/showcase.ts`).
+ */
+export const affiliateShowcases = pgTable('affiliate_showcases', {
+  prospectId: uuid('prospect_id')
+    .primaryKey()
+    .references(() => affiliateProspects.id, { onDelete: 'cascade' }),
+  videos: jsonb('videos').notNull().default([]),
+  /** A blog's posts, each kept as readable text (2026-11-19, migration 0090). */
+  posts: jsonb('posts').notNull().default([]),
+  /** Messages they posted in a community, and the other platforms they are on (2026-11-19, migration 0091). */
+  messages: jsonb('messages').notNull().default([]),
+  channels: jsonb('channels').notNull().default([]),
+  pictures: jsonb('pictures').notNull().default([]),
+  /** What is written on each picture, by its place among them (2026-11-19, migration 0092). */
+  captions: jsonb('captions').notNull().default([]),
+  stats: jsonb('stats').notNull().default([]),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: text('updated_by').notNull(),
+});

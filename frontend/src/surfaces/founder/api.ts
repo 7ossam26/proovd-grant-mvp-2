@@ -719,6 +719,8 @@ export type MatchAnswer = 'accept' | 'pass';
  * the affiliate shows publicly, their share of each sale, and both answers.
  * Never their legal name or contact details (§11).
  */
+import type { AffiliateShowcase } from '@proovd/shared';
+
 export interface FounderMatch {
   associationId: string;
   handle: string | null;
@@ -737,6 +739,11 @@ export interface FounderMatch {
   decision: MatchAnswer | null;
   affiliateDecision: MatchAnswer | null;
   state: 'waiting' | 'matched' | 'passed' | 'ended';
+  /**
+   * What they have to show (2026-11-19): up to three videos or pictures Admin chose, and the numbers to weigh
+   * them by. Optional for older replies.
+   */
+  showcase?: AffiliateShowcase;
 }
 
 export const fetchMatches = (campaignId: string): Promise<{ matches: FounderMatch[] }> =>

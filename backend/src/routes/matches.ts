@@ -51,6 +51,10 @@ import {
   submitMatchPost,
   type MatchRefusal,
 } from '../affiliates/matches.js';
+import { lookupChannel, readPicture, readSitePicture, readXPost, resolveVideo, setAffiliateShowcase, type PublicFetch } from '../affiliates/showcase.js';
+import type { WebGet } from '../affiliates/public-web.js';
+import type { SpotifyApi } from '../affiliates/spotify-api.js';
+import { readPost } from '../affiliates/blog.js';
 
 export interface MatchesRouterDeps {
   db: Database;
@@ -63,6 +67,12 @@ export interface MatchesRouterDeps {
   notifier?: Notifier | undefined;
   context?: LaunchNotificationContext | undefined;
   internalRecipient?: string | undefined;
+  /** How a channel's videos are read from YouTube and TikTok. Absent → the network; a test stands in for it. */
+  publicFetch?: PublicFetch | undefined;
+  /** How a website Admin names is read, for its pictures. Absent → the network, through `public-web.ts`. */
+  publicWeb?: WebGet | undefined;
+  /** Spotify's Web API with Proovd's own key, for a show's whole list of episodes. Absent → a Spotify show is listed the keyless way. */
+  spotify?: SpotifyApi | null | undefined;
 }
 
 function whoOf(req: Request): PanelActor {
@@ -85,7 +95,7 @@ const param = (req: Request, name: string): string => String(req.params[name] ??
 const bodyOf = (req: Request): Record<string, unknown> =>
   req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? (req.body as Record<string, unknown>) : {};
 
-export function createMatchesRouter({ db, auth, tokens, storage, appBaseUrl, notifier, context, internalRecipient }: MatchesRouterDeps): Router {
+export function createMatchesRouter({ db, auth, tokens, storage, appBaseUrl, notifier, context, internalRecipient, publicFetch, publicWeb, spotify }: MatchesRouterDeps): Router {
   const router = Router();
   const admin = requireAdmin(auth);
   const fresh = requireFreshSession(auth, () => readAdminReauthWindowSeconds(db));
@@ -94,6 +104,8 @@ export function createMatchesRouter({ db, auth, tokens, storage, appBaseUrl, not
   const json: RequestHandler = express.json({ limit: '32kb' });
   /** A profile picture: a data URL under 200 KB, and the JSON around it. */
   const photoJson: RequestHandler = express.json({ limit: '320kb' });
+  /** A showcase: up to three pictures, three video covers and three post covers, each a data URL under 200 KB, and three posts' text. */
+  const showcaseJson: RequestHandler = express.json({ limit: '2500kb' });
 
   /* ══ Admin ═══════════════════════════════════════════════════════════════ */
 
@@ -185,6 +197,111 @@ export function createMatchesRouter({ db, auth, tokens, storage, appBaseUrl, not
       return;
     }
     res.json({ photo: result.photo });
+  });
+
+  /**
+   * What the affiliate has to show a Founder (2026-11-19): their three videos,
+   * pictures and numbers, set whole.
+   */
+  router.put('/api/admin/creators/:prospectId/showcase', admin, fresh, showcaseJson, async (req, res) => {
+    const result = await setAffiliateShowcase(db, whoOf(req), { prospectId: param(req, 'prospectId'), showcase: bodyOf(req) });
+    if (!result.ok) {
+      sendRefusal(res, result, 'That was not saved');
+      return;
+    }
+    res.json({ showcase: result.showcase });
+  });
+
+  /**
+   * A channel read from its address: its latest videos, to pick three from,
+   * and the numbers they add up to. Their own address, outside
+   * `/api/admin/creators/:prospectId`, since they are about no one on file yet.
+   * A POST so the address travels in the body; nothing is stored.
+   */
+  router.post('/api/admin/affiliate-channel/videos', admin, json, async (req, res) => {
+    const result = await lookupChannel(bodyOf(req)['url'], publicFetch, publicWeb, spotify ?? null);
+    if ('ok' in result) {
+      sendRefusal(res, result, 'That channel could not be read');
+      return;
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json(result);
+  });
+
+  /**
+   * One of a blog's posts, read whole as plain text (2026-11-19): from its
+   * blog's feed where that carries it, else from its own page. Its cover comes
+   * back as an address, for Admin's browser to shrink. Nothing is stored.
+   */
+  router.post('/api/admin/affiliate-channel/post', admin, json, async (req, res) => {
+    const body = bodyOf(req);
+    const result = await readPost(body['url'], body['feed'], publicWeb);
+    if (!result.ok) {
+      sendRefusal(res, result, 'That post could not be read');
+      return;
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ post: result.post });
+  });
+
+  /**
+   * A post on X, read from its link for a community message (2026-11-19): its
+   * words and who posted it. Any other community's message is pasted. Nothing
+   * is stored.
+   */
+  router.post('/api/admin/affiliate-channel/message', admin, json, async (req, res) => {
+    const result = await readXPost(bodyOf(req)['url'], publicFetch);
+    if (!result.ok) {
+      sendRefusal(res, result, 'That post could not be read');
+      return;
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ message: result.message });
+  });
+
+  /** One video read from its address: its plain address, title and still, where its platform gives them. */
+  router.post('/api/admin/affiliate-channel/video', admin, json, async (req, res) => {
+    const result = await resolveVideo(bodyOf(req)['url'], publicFetch);
+    if (!result.ok) {
+      sendRefusal(res, result, 'That video could not be read');
+      return;
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ video: result.video, playable: result.playable });
+  });
+
+  /**
+   * One of a website's pictures, for Admin's browser to draw and to shrink the
+   * ones chosen (2026-11-19). Only ever a picture: the bytes are checked to be
+   * a PNG, JPEG, WebP or GIF and sent as that, whatever the site called them,
+   * so nothing a site sends can run on this origin. A GET, so an `<img>` can
+   * ask for it; the address is a public picture's, and nothing is stored.
+   */
+  router.get('/api/admin/affiliate-channel/site-picture', admin, async (req, res) => {
+    const result = await readSitePicture(typeof req.query['url'] === 'string' ? req.query['url'] : null, publicWeb);
+    if (!result.ok) {
+      sendRefusal(res, result, 'That picture could not be read');
+      return;
+    }
+    res.setHeader('Content-Type', result.type);
+    res.setHeader('Cache-Control', 'private, max-age=600');
+    res.setHeader('Content-Disposition', 'inline');
+    res.end(result.bytes);
+  });
+
+  /**
+   * A profile picture read from its own address on YouTube, TikTok or Instagram,
+   * which Admin copied in their browser. It comes back whole; the browser crops
+   * and shrinks it as it does an uploaded one. Nothing is stored.
+   */
+  router.post('/api/admin/affiliate-channel/picture', admin, json, async (req, res) => {
+    const result = await readPicture(bodyOf(req)['url'], publicFetch);
+    if (!result.ok) {
+      sendRefusal(res, result, 'That picture could not be read');
+      return;
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ picture: result.picture });
   });
 
   router.post('/api/admin/creators/:prospectId/invitation-link', admin, fresh, json, async (req, res) => {

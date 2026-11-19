@@ -1,12 +1,13 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { Dialog } from 'radix-ui';
 import { motionLive } from '../../components/anim.js';
+import { tourNote } from '../tour/tour.js';
 import { useHomeKit, type MenuPage } from './home-kit.js';
 
 
 /** The homepage's pages the menu can open. */
-export type HomePage = 'reach' | 'money' | 'shop' | 'feedback' | 'payouts';
-export const HOME_PAGES: readonly HomePage[] = ['reach', 'money', 'shop', 'feedback', 'payouts'];
+export type HomePage = 'reach' | 'money' | 'feedback' | 'shop' | 'payouts';
+export const HOME_PAGES: readonly HomePage[] = ['reach', 'money', 'feedback', 'shop', 'payouts'];
 
 type Vars = Record<string, unknown>;
 interface Timeline {
@@ -40,6 +41,8 @@ export function FounderHomeMenu({ open, onClosed, returnFocusTo, page = 'reach',
   const motion = useRef<Timeline | null>(null);
   const closing = useRef(false);
   const goingTo = useRef<MenuPage | null>(null);
+  // A demo that asks for a page from here changes its words once the menu is open (surfaces/tour).
+  useEffect(() => { tourNote('menu', open); }, [open]);
   // The menu folds back into its button first; the page it was asked for opens after.
   const closed = () => {
     const next = goingTo.current;
@@ -75,6 +78,8 @@ export function FounderHomeMenu({ open, onClosed, returnFocusTo, page = 'reach',
       return;
     }
     closing.current = true;
+    // Said on the panel too, so a demo's hint stops pointing into a menu that is folding away.
+    panel.current.dataset.closing = '';
     motion.current?.kill();
     // The close icon sits exactly over the page's menu button, so the panel collapses
     // onto it while the icon holds still, and hands over with nothing to see.
@@ -118,9 +123,16 @@ export function FounderHomeMenu({ open, onClosed, returnFocusTo, page = 'reach',
                 type="button"
                 className={`home-menu__item${current ? ' is-current' : ''}`}
                 data-long={section.label.length > 18 || undefined}
+                data-page={section.page}
                 aria-current={current ? 'page' : undefined}
                 aria-disabled={opens ? undefined : true}
-                onClick={opens ? () => { goingTo.current = current ? null : section.page ?? null; close(); } : undefined}
+                onClick={opens ? () => {
+                  goingTo.current = current ? null : section.page ?? null;
+                  // A demo counts the choice as made now, not once the menu has folded away, so its hint
+                  // is gone at the press rather than riding the menu out.
+                  if (goingTo.current) tourNote('page', goingTo.current);
+                  close();
+                } : undefined}
               >
                 <span data-label={section.label}>{section.label}</span>
                 {section.count ? <>

@@ -7,62 +7,132 @@
  * and the fact that says it is done (`tourNote` calls in the dashboard).
  */
 
-import type { TourPlan } from './tour.js';
+import type { TourFacts, TourPlan } from './tour.js';
 
 const IDEA = '/assets/sticker-idea.webp';
 const LIT = '/assets/sticker-solution.webp';
 
 const BACK_TO_REACH = 'Open the menu and choose Reach to carry on.';
 
-/* ── The Founder's demo (2026-11-17): how to get around ───────────────────── */
+/* ── The Founder's preview (2026-11-18): their campaign, two weeks in ─────── */
 
 /*
- * Not a walk past every section. Three things, each done once on the sample
- * dashboard's own controls: how a chart is changed, the menu that goes through
- * a page, and the menu that holds the other pages. With those, every part of
- * the dashboard is theirs to find, and the demo stays out of the way after.
+ * Not a tutorial about menus. The demo is the Founder's own campaign as it
+ * could look two weeks in: their shop's name, their picture, their creators
+ * (FounderHome puts those in), on example numbers. It opens on a
+ * moment of its own (FounderPreviewMoment), and then asks for the one
+ * thing a Founder wants to know, who is selling for them, in two presses;
+ * then shows them the two ways round (the user's asks, 2026-11-18): the tab that
+ * takes them through this page, and the side menu the other pages are in, by
+ * having them open Money Raised. After that the page is theirs to look round,
+ * and nothing more is asked or said.
  */
-export const FOUNDER_DEMO: TourPlan = {
-  id: 'founder-demo',
-  kind: 'demo',
-  task: 'Three things to try',
-  skip: 'Skip to my dashboard',
-  after: { line: 'That’s how you get around. Have a look around.', leave: 'Go to my dashboard' },
-  words: {
-    bar: 'Demo · test environment',
-    name: 'Demo',
-    offerLead: 'New here?',
-    offerLine: 'Take a quick demo on sample data.',
-    again: 'Demo',
-  },
-  steps: [
-    {
-      id: 'chart',
-      hint: 'Switch this chart from Views to Sales.',
-      targets: () => ['.home-filter--metric [data-value="sales"]', '[data-filter="metric"]'],
-      // On a phone, under it: the open menu's other rows are above Sales.
-      side: 'below',
-      done: facts => facts['metric'] === 'sales',
-      away: () => BACK_TO_REACH,
+
+/** How many creators the list has picked, as the dashboard notes it. */
+const creatorsPicked = (facts: TourFacts): number => (typeof facts['creatorsPicked'] === 'number' ? facts['creatorsPicked'] : 0);
+const BACK_TO_CREATORS = (facts: TourFacts) => (facts['view'] !== undefined && facts['view'] !== 'creators' ? 'Switch the list back to Creators to carry on.' : BACK_TO_REACH);
+
+/**
+ * The preview's run. `own` says the list holds the Founder's own creators, so its words can call them theirs.
+ * `feedbackNote` is what Backers Feedback has to say of itself in a demo, which the finished bar says for it.
+ */
+export function founderPreview({ own = false, feedbackNote }: { own?: boolean; feedbackNote?: { title: string; line: string } } = {}): TourPlan {
+  return {
+    id: 'founder-demo',
+    kind: 'demo',
+    task: 'See who’s selling for you',
+    // The homepage notes this as its entrance lands (FounderHome); the first hint comes then.
+    waitFor: 'landed',
+    skip: 'Skip to my dashboard',
+    // Done with the asking: the page is theirs, and the way to their own stays in the bar.
+    // The words are the user's own (2026-11-18): the page runs on a long way, and the best of it is further down.
+    after: {
+      title: 'Now look around.',
+      line: 'Make sure you scroll until the end!',
+      leave: 'Go to my dashboard',
+      // On Backers Feedback it says what that page is not (the user, 2026-11-19: over the table it was "basically
+      // hidden", so it goes in the top of the page, which on a wide window is this bar).
+      here: facts => (feedbackNote && facts['page'] === 'feedback' ? feedbackNote : undefined),
     },
-    {
-      id: 'sections',
-      hint: 'This menu takes you through the page. Pick a section.',
-      // The open menu's rows once it is open; the tab that opens it before that.
-      targets: () => ['.home-filter--dock', '[data-filter="dock"]'],
-      side: 'above',
-      done: facts => typeof facts['section'] === 'string',
-      away: () => BACK_TO_REACH,
+    words: {
+      // Short enough to stay on one line on a phone, and always there: none of this is real.
+      bar: 'Example numbers',
+      name: 'Demo',
+      offerLead: 'New here?',
+      offerLine: 'See your campaign two weeks in, on example numbers.',
+      again: 'Demo',
     },
-    {
-      id: 'pages',
-      hint: 'Your other pages are here. Open one.',
-      targets: () => ['.home-menu__list', '.home__toggle'],
-      done: facts => typeof facts['page'] === 'string',
-      away: () => 'Close what’s open to carry on.',
-    },
-  ],
-};
+    steps: [
+      {
+        id: 'who',
+        hint: own ? 'These are your creators. Pick one to see what they’ve sold.' : 'Pick a creator to see what they’ve sold.',
+        // The first two, ringed together and pointed at as one. The hint sits off the whole list,
+        // an arrow's length away, so it never covers one.
+        targets: () => ['.home__list--creators .home-creator'],
+        together: 2,
+        clear: '.home__posts',
+        clearGap: 'arrow',
+        done: facts => creatorsPicked(facts) >= 1,
+        // The chart splits by the one picked before the next is asked for.
+        linger: 700,
+        away: BACK_TO_CREATORS,
+      },
+      {
+        id: 'compare',
+        hint: 'Now add another to compare them.',
+        // The next one not yet picked, whichever it is (the user, 2026-11-18: "don't change the affiliate"). It can sit
+        // behind one that is picked, so the hint comes level with it and its arrow runs straight to it, through
+        // what is between, rather than looping over the top.
+        targets: () => ['.home__list--creators .home-creator[aria-pressed="false"]'],
+        level: true,
+        through: true,
+        clear: '.home__posts',
+        clearGap: 'arrow',
+        done: facts => creatorsPicked(facts) >= 2,
+        // Time to compare them on the chart before the next thing is asked.
+        linger: 1500,
+        away: BACK_TO_CREATORS,
+      },
+      {
+        id: 'sections',
+        // The bar's line for this part, in the user's words (2026-11-18).
+        task: 'Click through or scroll through the page',
+        // The way through this page, as a step of its own before the last (the user's order, 2026-11-18): the tab
+        // that names the screen they are on. It goes on until they have been through every screen (the user: "go
+        // through all sections THEN the last one happens"). With its menu open the dashed ring is on the next screen
+        // they have not seen, Quick Facts first, so there is always a row to press; scrolling there counts as well.
+        hint: 'This takes you through the page. Or just scroll.',
+        // The row while the menu is open; the tab only once it has folded right back into it, so the outline never
+        // sits on the tab while the menu is still closing over it.
+        targets: facts => (facts['dockOpen'] === true
+          ? [`.home-filter--dock [data-value="${typeof facts['nextSection'] === 'string' && facts['nextSection'] ? facts['nextSection'] : 'quick-facts'}"]`]
+          : ['[data-filter="dock"]']),
+        done: facts => facts['sectionsLeft'] === 0,
+        // Once it has been seen and they have gone on to another screen, the card comes off the page they are looking
+        // at: the ring stays on the tab, and the bar goes on saying the task. Opening the tab's menu brings the card
+        // back, beside the row that is ringed. Scrolling about before this step began does not hush it: it has to be seen.
+        hush: (facts, shown) => !!shown && facts['dockOpen'] !== true && facts['at'] !== shown['at'],
+        // Time on the last screen before the last thing is asked.
+        linger: 2000,
+        away: () => BACK_TO_REACH,
+      },
+      {
+        id: 'raised',
+        task: 'See what you’ve raised',
+        // One more step (the user's ask, 2026-11-18): the page of what all that selling has raised. It is the one
+        // step that leaves Reach, and to take it they open the side menu, where the rest of the pages are.
+        hint: facts => (facts['menu'] === true ? 'Choose Money Raised.' : 'After you’re done with this page, open the main menu to see what you’ve raised.'),
+        // The row in the open menu; before that, the button that opens it.
+        targets: () => ['.home-menu__item[data-page="money"]', 'button[aria-label="Open menu"]'],
+        done: facts => facts['page'] === 'money',
+        away: () => 'Open the menu at the top left and choose Money Raised.',
+      },
+    ],
+  };
+}
+
+/** The preview as it is offered, and as it runs for somebody Proovd knows no creators of yet. */
+export const FOUNDER_DEMO: TourPlan = founderPreview();
 
 /* ── The Founder: who is selling for you ──────────────────────────────────── */
 

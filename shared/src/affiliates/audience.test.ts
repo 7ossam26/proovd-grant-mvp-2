@@ -29,6 +29,16 @@ describe('audience sizes', () => {
     expect(compactAudience('1,5M')).toBe('1.5M');
     expect(compactAudience('10k+')).toBe('10K+');
     expect(compactAudience('1200000 subscribers')).toBe('1.2M');
+    expect(compactAudience('3 million followers')).toBe('3M');
+    expect(compactAudience('12 thousand')).toBe('12K');
+  });
+
+  it('does not take the first letter of a word for a thousand, a million or a billion', () => {
+    // A club's size, as Admin types it: 240 members is 240, not 240 million.
+    expect(compactAudience('240 members')).toBe('240');
+    expect(compactAudience('85 backers')).toBe('85');
+    expect(compactAudience('1,200 members')).toBe('1.2K');
+    expect(compactAudience('40 kids')).toBe('40');
   });
 
   it('gives back what it cannot read rather than a wrong number', () => {

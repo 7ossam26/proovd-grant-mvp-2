@@ -36,7 +36,10 @@ import {
   type BulkDeleteTarget,
 } from '../founders/dialogs/BulkDeleteFoundersDialog.js';
 import { RecordGroup, type RecordRowProps } from '../founders/stages/recordGroup.js';
+import { COMMUNITY_NAMES, EMPTY_SHOWCASE, hasShowcase, readingMinutes, type AffiliateShowcase } from '@proovd/shared';
 import { photoDataUrl } from '../photo.js';
+import { ShowcaseEditor, VideoStill, halfFilledStat, starterStats, trimmedShowcase } from './ShowcaseEditor.js';
+import { CHANNEL_PLATFORM_NAMES } from './ShowcaseExtras.js';
 import { AddAffiliateDialog } from './AddAffiliateDialog.js';
 import { AffiliateFace, MatchPosts } from './AffiliateParts.js';
 import { FixedShare, InvitationLinkLine, refusal, useInvitationLinks } from './CampaignMatches.js';
@@ -51,6 +54,7 @@ import {
   percentLabel,
   removeCampaignMatch,
   setAffiliatePhoto,
+  setAffiliateShowcase,
   setCampaignMatch,
   type AffiliateListRow,
   type AffiliateRecord,
@@ -346,6 +350,10 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
   const [said, setSaid] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const { links, make } = useInvitationLinks();
+  // What they show a Founder, while it is being changed: null is "showing what is saved".
+  const [showing, setShowing] = useState<{ showcase: AffiliateShowcase; channel: string } | null>(null);
+  // Their channel's own picture, once their channel has been read here: offered as their profile picture.
+  const [channelPhoto, setChannelPhoto] = useState<string | null>(null);
 
   const load = useCallback(
     () =>
@@ -412,6 +420,7 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
   const first = firstWord(record.name) || record.handle || 'This affiliate';
   const on = record.campaigns.filter((row) => row.state === 'matched').length;
   const link = links[record.prospectId];
+  const saved = record.showcase ?? EMPTY_SHOWCASE;
 
   const fact = (label: string, value: string | null, absence: string): RecordRowProps => ({
     label,
@@ -565,6 +574,175 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                     ) : null}
                   </div>
                 </div>
+              </section>
+
+              <section className="affiliate-showcase" aria-labelledby="affiliate-showcase-title">
+                <header>
+                  <div>
+                    <h2 id="affiliate-showcase-title">What a Founder sees of {first}</h2>
+                    <p>Their work and their numbers, shown while a Founder accepts or passes.</p>
+                  </div>
+                  {showing ? null : (
+                    <div className="inline-actions">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setProblem(null);
+                          setSaid(null);
+                          setShowing({
+                            showcase: { ...saved, stats: saved.stats.length > 0 ? saved.stats : starterStats(record.platform ?? '') },
+                            channel: record.channelLink ?? '',
+                          });
+                        }}
+                      >
+                        {hasShowcase(saved) ? 'Change these' : 'Add their videos and numbers'}
+                      </button>
+                    </div>
+                  )}
+                </header>
+
+                {showing ? (
+                  <>
+                    <ShowcaseEditor
+                      value={showing.showcase}
+                      onChange={(showcase) => setShowing((current) => (current ? { ...current, showcase } : current))}
+                      channel={showing.channel}
+                      onChannel={(channel) => setShowing((current) => (current ? { ...current, channel } : current))}
+                      channelLabel={`${first}’s channel link`}
+                      disabled={busy}
+                      onFound={(found) => setChannelPhoto(found.profile.photo)}
+                      onPhoto={(photo) =>
+                        void (async () => {
+                          const failed = await write(() => setAffiliatePhoto(record.prospectId, photo), `${first}’s picture is saved.`);
+                          if (failed) setProblem(failed);
+                        })()
+                      }
+                    />
+                    {channelPhoto && channelPhoto !== record.photo ? (
+                      <div className="showcase-photo">
+                        <img src={channelPhoto} alt={`${first}’s channel picture`} />
+                        <div>
+                          <strong>Their channel’s picture</strong>
+                          <p>{record.photo ? `Use it in place of ${first}’s profile picture.` : `${first} has no profile picture yet.`}</p>
+                          <div className="inline-actions">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void (async () => {
+                                  const failed = await write(() => setAffiliatePhoto(record.prospectId, channelPhoto), `${first}’s picture is saved.`);
+                                  if (failed) setProblem(failed);
+                                })()
+                              }
+                            >
+                              Use as their profile picture
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : null}
+                    <div className="inline-actions">
+                      <button
+                        className="primary"
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void (async () => {
+                            if (halfFilledStat(showing.showcase)) {
+                              setProblem('One of their numbers has no word for what it counts. Name it, or clear the row.');
+                              return;
+                            }
+                            const failed = await write(
+                              () => setAffiliateShowcase(record.prospectId, trimmedShowcase(showing.showcase)),
+                              `What a Founder sees of ${first} is saved.`,
+                            );
+                            if (failed) setProblem(failed);
+                            else setShowing(null);
+                          })()
+                        }
+                      >
+                        {busy ? 'Saving…' : 'Save'}
+                      </button>
+                      <button type="button" disabled={busy} onClick={() => setShowing(null)}>
+                        Cancel
+                      </button>
+                    </div>
+                  </>
+                ) : hasShowcase(saved) ? (
+                  <div className="affiliate-showcase__saved">
+                    {saved.videos.length > 0 ? (
+                      <ul className="showcase-saved-videos" aria-label={`${first}’s videos`}>
+                        {saved.videos.map((video) => (
+                          <li key={video.url}>
+                            <a href={video.url} target="_blank" rel="noopener noreferrer">
+                              <VideoStill video={video} />
+                              <span>{video.title ?? video.url}</span>
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {(saved.posts ?? []).length > 0 ? (
+                      <ul className="showcase-saved-posts" aria-label={`${first}’s posts`}>
+                        {saved.posts.map((post) => (
+                          <li key={post.url}>
+                            <a href={post.url} target="_blank" rel="noopener noreferrer">
+                              <strong>{post.title}</strong>
+                              <span>{[post.site, `${readingMinutes(post.body)} min read`].filter(Boolean).join(' · ')}</span>
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {(saved.messages ?? []).length > 0 ? (
+                      <ul className="showcase-saved-posts" aria-label={`${first}’s community messages`}>
+                        {saved.messages.map((message) => (
+                          <li key={`${message.community}:${message.text.slice(0, 48)}`}>
+                            <strong>{message.text}</strong>
+                            <span>{[COMMUNITY_NAMES[message.community], message.username].filter(Boolean).join(' · ')}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {(saved.channels ?? []).length > 0 ? (
+                      <ul className="showcase-saved-posts" aria-label={`${first}’s other platforms`}>
+                        {saved.channels.map((channel) => (
+                          <li key={channel.url}>
+                            <a href={channel.url} target="_blank" rel="noopener noreferrer">
+                              <strong>{CHANNEL_PLATFORM_NAMES[channel.platform]}</strong>
+                              <span>{[channel.audience, channel.url].filter(Boolean).join(' · ')}</span>
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {saved.pictures.length > 0 ? (
+                      <ul className="showcase-pictures" aria-label={`${first}’s pictures`}>
+                        {saved.pictures.map((picture, at) => (
+                          <li key={picture.slice(-48)}>
+                            <img src={picture} alt={`Picture ${at + 1}`} />
+                            {saved.captions?.[at] ? <span className="showcase-caption">{saved.captions[at]}</span> : null}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {saved.stats.length > 0 ? (
+                      <dl className="showcase-saved-stats">
+                        {saved.stats.map((stat) => (
+                          <div key={stat.label}>
+                            <dt>{stat.label}</dt>
+                            <dd>{stat.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="match-empty">
+                    Nothing yet. A Founder sees {first}’s handle, audience and bio, with no videos, posts, pictures or numbers.
+                  </p>
+                )}
               </section>
 
               {link ? <InvitationLinkLine {...link} /> : null}

@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { founderDashboardPath } from '@proovd/shared';
+import { DATA_LINK_FEEDBACK, type FeedbackContent } from './founder-feedback-data.js';
 import {
   MONEY_MADE,
   MONEY_PROGRESS,
@@ -7,6 +8,8 @@ import {
   MONEY_RAISED,
   MONEY_TASKS,
   MORE_MONEY_TASKS,
+  type HomeListSource,
+  type Metric,
   type MoneyProgress,
   type MoneyShareId,
   type MoneyTask,
@@ -45,6 +48,22 @@ export interface HomeKit {
   head: { title: string; avatar: string; link: { href: string; text: string; label: string } | null } | null;
   /** The Founder's own picture beside their shop's name (2026-11-17); absent on the sample, which keeps its own. */
   avatar?: string;
+  /**
+   * Reach as the Founder's preview opens it (2026-11-18): their own creators in
+   * the list in place of the sample's (same places, colours and example
+   * numbers; their names and pictures), and what the page shows first.
+   */
+  reach?: {
+    creators?: readonly HomeListSource[];
+    view?: 'posts' | 'creators' | 'channel';
+    metric?: Metric;
+  };
+  /**
+   * Backers Feedback as the Founder's preview shows it (2026-11-18): answers that are true of any product in
+   * place of the page's own example (a budgeting app's), said of their company by name, and marked once as an
+   * example.
+   */
+  feedback?: FeedbackKit;
   money: {
     /** A screen after Money made, when the page has one: the Creator's performance chart. */
     lead?: ReactNode;
@@ -100,8 +119,8 @@ export const FOUNDER_KIT: HomeKit = {
   menu: [
     { label: 'Reach', page: 'reach' },
     { label: 'Money Raised', page: 'money' },
-    { label: 'Manage Shop', page: 'shop' },
     { label: 'Backers Feedback', page: 'feedback' },
+    { label: 'Manage Shop', page: 'shop' },
     { label: 'Payouts', page: 'payouts' },
   ],
   head: null,
@@ -146,3 +165,21 @@ export const FOUNDER_KIT: HomeKit = {
 const HomeKitContext = createContext<HomeKit>(FOUNDER_KIT);
 export const HomeKitProvider = HomeKitContext.Provider;
 export const useHomeKit = () => useContext(HomeKitContext);
+
+export interface FeedbackKit {
+  content: FeedbackContent;
+  /** Whose backers these are, where a heading can say. */
+  company?: string;
+  /** Said once on the page: that what is on it is an example. */
+  label?: string;
+  /**
+   * What the real page will be that this one is not, said at the top of the page: a few words that stand alone,
+   * and a sentence after them.
+   */
+  note?: { title: string; line: string };
+}
+const OWN_FEEDBACK: FeedbackKit = { content: DATA_LINK_FEEDBACK };
+/** What Backers Feedback says: the kit's where it gives one, the page's own example otherwise. */
+export const useFeedback = (): FeedbackKit => useContext(HomeKitContext).feedback ?? OWN_FEEDBACK;
+/** A name short enough to stand in one of the page's headings without running into what is beside it. */
+export const headingName = (company: string | undefined): string | null => (company && company.length <= 22 ? company : null);

@@ -186,6 +186,19 @@ async function main() {
     environment: prerequisiteFacts(env),
   });
 
+  // An affiliate's podcast (2026-11-19): with a Spotify developer app's keys,
+  // a Spotify show's whole list of episodes is read from Spotify's Web API.
+  // Unset, Admin lists it from Apple Podcasts, as before. A refusal from
+  // Spotify is logged here and falls back the same way.
+  const { createSpotifyApi } = await import('./affiliates/spotify-api.js');
+  const spotify =
+    env.SPOTIFY_CLIENT_ID && env.SPOTIFY_CLIENT_SECRET
+      ? createSpotifyApi(
+          { clientId: env.SPOTIFY_CLIENT_ID, clientSecret: env.SPOTIFY_CLIENT_SECRET, market: env.SPOTIFY_MARKET },
+          { warn: (message) => logger.warn(message) },
+        )
+      : null;
+
   const publicDir = path.join(__dirname, '..', 'public');
   const { app, tokens, notifier } = createApp(db, {
     appBaseUrl: env.APP_BASE_URL,
@@ -241,6 +254,7 @@ async function main() {
           },
         }
       : {}),
+    ...(spotify ? { spotify } : {}),
   });
 
   // ── Scheduled work (§25.8) ─────────────────────────────────────────────────

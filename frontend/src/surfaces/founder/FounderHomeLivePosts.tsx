@@ -42,10 +42,28 @@ function Photo({ src, width, height, x = 0, y = 0, mirrored = false }: { src: st
   return <img className={`home-live__crop${mirrored ? ' home-live__crop--mirrored' : ''}`} src={src} alt="" style={{ '--iw': width, '--ix': x, '--iy': y, height: height && `calc(${height} * var(--p))` } as CSSProperties} />;
 }
 
+/** The play mark on a video’s still. The Founder’s matches page draws an affiliate’s videos with the same one. */
+export function PlayTriangle() {
+  return <svg className="home-live__play" viewBox="0 0 70 78" aria-hidden="true"><path d="M0 9C0 2 7.5-2 13.5 1.5L65.5 31.5C71.5 35 71.5 43 65.5 46.5L13.5 76.5C7.5 80 0 76 0 69Z" /></svg>;
+}
+
+/** A podcast’s controls, under its art: the line it has played, shuffle, play and add. Shared as the play mark is. */
+export function PodcastControls() {
+  return <svg className="home-live__player" viewBox="0 0 376 556.5" aria-hidden="true">
+    <rect x="18" y="425.25" width="336" height="7.5" rx="3.75" fill="#dcdcdc" />
+    <rect x="18" y="425.25" width="68" height="7.5" rx="3.75" />
+    <circle cx="88.5" cy="428.5" r="10.2" fill="#fff" stroke="#000" strokeWidth="2.6" />
+    <path transform="translate(21.7 473.8) scale(.855)" d="M2.17 7.92H10.08C15.5 7.92 19.5 12.08 19.92 17.5C20.33 23.33 24.67 27.25 30.5 27.25H37.17M2.17 27.25H9.67C12.17 27.25 14.25 26.5 15.67 25.42M23.17 9.83C25.08 8.5 27.17 7.92 29.67 7.92H37.17M31.08 2.08 37.17 7.92 31.08 13.75M31.08 21.67 37.17 27.25 31.08 33.33" fill="none" stroke="#000" strokeWidth="3.7" strokeLinecap="round" strokeLinejoin="round" />
+    <path transform="translate(-48.7 418) scale(.855)" d="M265 56.5v46l40-23z" stroke="#000" strokeWidth="9" strokeLinejoin="round" />
+    <circle cx="338.5" cy="490" r="14.5" />
+    <path transform="translate(338.5 490) scale(.855)" d="M-8.75 0H10M.65-9.25V9.25" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
+  </svg>;
+}
+
 function Video(props: { src: string; width: number; height?: number; x?: number; y?: number }) {
   return <>
     <Photo {...props} />
-    <svg className="home-live__play" viewBox="0 0 70 78" aria-hidden="true"><path d="M0 9C0 2 7.5-2 13.5 1.5L65.5 31.5C71.5 35 71.5 43 65.5 46.5L13.5 76.5C7.5 80 0 76 0 69Z" /></svg>
+    <PlayTriangle />
   </>;
 }
 
@@ -133,15 +151,7 @@ const LIVE_POSTS: readonly LivePost[] = [
         <Photo src={`${ASSETS}/creator-audit.webp`} width={377} x={4 - 377} mirrored />
         <Photo src={`${ASSETS}/creator-audit.webp`} width={377} x={4} />
       </span>
-      <svg className="home-live__player" viewBox="0 0 376 556.5" aria-hidden="true">
-        <rect x="18" y="425.25" width="336" height="7.5" rx="3.75" fill="#dcdcdc" />
-        <rect x="18" y="425.25" width="68" height="7.5" rx="3.75" />
-        <circle cx="88.5" cy="428.5" r="10.2" fill="#fff" stroke="#000" strokeWidth="2.6" />
-        <path transform="translate(21.7 473.8) scale(.855)" d="M2.17 7.92H10.08C15.5 7.92 19.5 12.08 19.92 17.5C20.33 23.33 24.67 27.25 30.5 27.25H37.17M2.17 27.25H9.67C12.17 27.25 14.25 26.5 15.67 25.42M23.17 9.83C25.08 8.5 27.17 7.92 29.67 7.92H37.17M31.08 2.08 37.17 7.92 31.08 13.75M31.08 21.67 37.17 27.25 31.08 33.33" fill="none" stroke="#000" strokeWidth="3.7" strokeLinecap="round" strokeLinejoin="round" />
-        <path transform="translate(-48.7 418) scale(.855)" d="M265 56.5v46l40-23z" stroke="#000" strokeWidth="9" strokeLinejoin="round" />
-        <circle cx="338.5" cy="490" r="14.5" />
-        <path transform="translate(338.5 490) scale(.855)" d="M-8.75 0H10M.65-9.25V9.25" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
-      </svg>
+      <PodcastControls />
     </>,
   },
   {

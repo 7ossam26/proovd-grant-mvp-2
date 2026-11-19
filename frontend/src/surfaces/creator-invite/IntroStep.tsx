@@ -8,15 +8,39 @@ import { invitePath, useInvite, type Invite } from './invite.js';
  * to setup", then on to the profile the Creator confirms. It plays by itself;
  * a click, Enter or Space moves it on a beat, and with reduced motion each beat
  * simply holds and changes.
+ *
+ * About 6 seconds end to end (2026-11-19; it was nearly 10, which the user
+ * found "way too long" and not smooth). What keeps it smooth:
+ *  · nothing moves until the sky's picture, the Creator's photo and the font
+ *    are there, so none of them arrives halfway through a line rising;
+ *  · the sky drifts at one steady pace from start to finish, with no change
+ *    of speed partway;
+ *  · one line gives way to the next with no dead beat between them;
+ *  · moving on by hand runs the line quickly to where it would have got to,
+ *    rather than jumping there.
  */
 
 const SKY = '/assets/creator-invite/sky.webp';
-const HOLD_HELLO = 2.1;
-const HOLD_SETUP = 2.2;
+/** How long each line stands, once all of it is in, before it gives way. */
+const HOLD_HELLO = 1.1;
+const HOLD_SETUP = 1.5;
+/** How far the sky drifts in, and for how long: longer than the opening, so it never comes to rest in view. */
+const DRIFT = { from: 1.08, to: 1, seconds: 9 };
+/** How long the words wait for the pictures and the font before starting without them. */
+const READY_WAIT_MS = 900;
+/** Moving on by hand: how long the line takes to run to where it was going. */
+const SKIP_S = 0.22;
 /** Reduced motion: how long each beat stays before the next. */
-const STILL_BEAT = 2800;
+const STILL_BEAT = 2000;
 
 type Phase = 'hello' | 'setup' | 'out';
+/** The timeline, with what moving on by hand needs of it. */
+type Playhead = GsapTimeline & {
+  play: () => void;
+  time: () => number;
+  labels: Record<string, number>;
+  tweenTo: (at: string, vars: Record<string, unknown>) => unknown;
+};
 
 /** Words that rise out of their own line, one after another. */
 function Words({ text }: { text: string }) {
@@ -37,8 +61,9 @@ export function IntroStep() {
 function IntroScreen({ token, invite }: { token: string; invite: Invite }) {
   const navigate = useNavigate();
   const root = useRef<HTMLElement>(null);
-  const timeline = useRef<GsapTimeline & { time?: () => number } | null>(null);
-  const marks = useRef<Record<string, number>>({});
+  const timeline = useRef<Playhead | null>(null);
+  // Starts it, if it is still waiting on a picture: a press then is a press to get on with it.
+  const begin = useRef<() => void>(() => undefined);
   const [phase, setPhase] = useState<Phase>('hello');
   const gone = useRef(false);
 
@@ -47,18 +72,6 @@ function IntroScreen({ token, invite }: { token: string; invite: Invite }) {
     gone.current = true;
     void navigate(invitePath('you', token));
   }, [navigate, token]);
-
-  // The sky arrives first, then the words on it.
-  useLayoutEffect(() => {
-    const gsap = inviteGsap();
-    const sky = root.current?.querySelector('[data-sky] img');
-    if (!gsap || !sky) return;
-    const ctx = gsap.context(() => {
-      gsap.fromTo(sky, { scale: 1.14, autoAlpha: 0 }, { scale: 1.04, autoAlpha: 1, duration: 1.3, ease: 'power2.out' });
-      gsap.to(sky, { scale: 1, duration: 9, ease: 'none', delay: 1.3 });
-    }, root.current!);
-    return () => ctx.revert();
-  }, []);
 
   useLayoutEffect(() => {
     if (!root.current) return;
@@ -77,43 +90,75 @@ function IntroScreen({ token, invite }: { token: string; invite: Invite }) {
     const setupWords = host.querySelectorAll('[data-setup] [data-word]');
     const note = host.querySelector('[data-setup-note]');
     const sky = host.querySelector('[data-sky]');
+    const picture = host.querySelector('[data-sky] img');
+    let alive = true;
+    let begun = false;
+    let drift: { play: () => void } | null = null;
     const ctx = gsap.context(() => {
-      gsap.set(setup, { autoAlpha: 0 });
-      const tl = gsap.timeline({ onComplete: finish });
-      tl.fromTo(helloWords, { yPercent: 118 }, { yPercent: 0, duration: 0.9, ease: 'power3.out', stagger: 0.055 }, 0.5)
-        .fromTo(avatar, { scale: 0.3, rotate: -14, autoAlpha: 0 }, { scale: 1, rotate: 0, autoAlpha: 1, duration: 0.85, ease: 'back.out(2.2)' }, 0.58)
+      // Out of sight from the first frame, each until its turn.
+      gsap.set([picture, avatar, setup], { autoAlpha: 0 });
+      gsap.set(host.querySelectorAll('[data-word]'), { yPercent: 118 });
+      // One steady drift under the whole of it, apart from the timeline so moving on by hand never jolts it.
+      drift = gsap.fromTo(picture, { scale: DRIFT.from }, { scale: DRIFT.to, duration: DRIFT.seconds, ease: 'none', paused: true }) as { play: () => void };
+      const tl = gsap.timeline({ paused: true, onComplete: finish }) as Playhead;
+      // The sky comes up, and hello rises on it while it does.
+      tl.to(picture, { autoAlpha: 1, duration: 0.5, ease: 'power1.out' }, 0)
+        .to(helloWords, { yPercent: 0, duration: 0.7, ease: 'power4.out', stagger: 0.028 }, 0.2)
+        .fromTo(avatar, { scale: 0.72 }, { scale: 1, autoAlpha: 1, duration: 0.6, ease: 'back.out(1.5)' }, 0.26)
         .to({}, { duration: HOLD_HELLO })
         .addLabel('setup')
         .call(() => setPhase('setup'))
-        .to(helloWords, { yPercent: -118, duration: 0.55, ease: 'power2.in', stagger: 0.025 })
-        .to(avatar, { scale: 0.6, rotate: 8, autoAlpha: 0, duration: 0.45, ease: 'power2.in' }, '<')
+        // Hello lifts away, and the next line is already rising as the last of it goes.
+        .to(avatar, { scale: 0.8, autoAlpha: 0, duration: 0.3, ease: 'power2.in' })
+        .to(helloWords, { yPercent: -118, duration: 0.42, ease: 'power3.in', stagger: 0.012 }, '<')
         .set(hello, { autoAlpha: 0 })
-        .set(setup, { autoAlpha: 1 })
-        .fromTo(setupWords, { yPercent: 118 }, { yPercent: 0, duration: 0.85, ease: 'power3.out', stagger: 0.06 })
-        .fromTo(note, { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.7, ease: 'power2.out' }, '-=0.45')
+        .set(setup, { autoAlpha: 1 }, '<-0.12')
+        .to(setupWords, { yPercent: 0, duration: 0.7, ease: 'power4.out', stagger: 0.04 }, '<')
+        .fromTo(note, { y: 16, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.55, ease: 'power3.out' }, '<0.22')
         .to({}, { duration: HOLD_SETUP })
         .addLabel('out')
         .call(() => setPhase('out'))
-        .to(setupWords, { yPercent: -118, duration: 0.5, ease: 'power2.in', stagger: 0.03 })
-        .to(note, { y: -20, autoAlpha: 0, duration: 0.4, ease: 'power2.in' }, '<0.1')
-        .to(sky, { autoAlpha: 0, scale: 1.08, duration: 0.75, ease: 'power2.inOut' }, '-=0.25');
+        .to(setupWords, { yPercent: -118, duration: 0.42, ease: 'power3.in', stagger: 0.015 })
+        .to(note, { y: -12, autoAlpha: 0, duration: 0.32, ease: 'power2.in' }, '<')
+        .to(sky, { autoAlpha: 0, duration: 0.5, ease: 'power2.inOut' }, '<0.12');
       timeline.current = tl;
-      const labels = (tl as unknown as { labels: Record<string, number> }).labels;
-      marks.current = { ...labels };
     }, host);
-    return () => { timeline.current = null; ctx.revert(); };
+
+    begin.current = () => {
+      if (!alive || begun) return;
+      begun = true;
+      drift?.play();
+      timeline.current?.play();
+    };
+    // It starts once what it shows is there to be seen, or after a short wait without it.
+    const pictures = Array.from(host.querySelectorAll<HTMLImageElement>('[data-sky] img, [data-avatar] img'));
+    void Promise.all([
+      ...pictures.map(image => (typeof image.decode === 'function' ? image.decode().catch(() => undefined) : Promise.resolve())),
+      document.fonts?.ready ?? Promise.resolve(),
+    ]).then(() => begin.current());
+    const waited = window.setTimeout(() => begin.current(), READY_WAIT_MS);
+
+    return () => {
+      alive = false;
+      window.clearTimeout(waited);
+      begin.current = () => undefined;
+      timeline.current = null;
+      ctx.revert();
+    };
   }, [finish]);
 
   /** A click, Enter or Space: on to the next beat. */
   const advance = useCallback(() => {
-    const tl = timeline.current as unknown as { time: () => number; seek: (at: string) => void } | null;
+    const tl = timeline.current;
     if (!tl) {
       if (phase === 'hello') setPhase('setup'); else finish();
       return;
     }
+    begin.current();
     const now = tl.time();
-    if (now < (marks.current['setup'] ?? 0)) tl.seek('setup');
-    else if (now < (marks.current['out'] ?? 0)) tl.seek('out');
+    const next = now < (tl.labels['setup'] ?? 0) ? 'setup' : now < (tl.labels['out'] ?? 0) ? 'out' : null;
+    // Run on to where the line gives way, quickly, and carry on from there.
+    if (next) tl.tweenTo(next, { duration: SKIP_S, ease: 'power1.inOut', onComplete: () => tl.play() });
   }, [finish, phase]);
 
   return <main

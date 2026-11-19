@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { DropdownMenu } from 'radix-ui';
 import { motionLive } from '../../components/anim.js';
 import { tourNote } from '../tour/tour.js';
@@ -212,6 +212,16 @@ export function FounderHomeFilter<T extends string>({ kind, pillClass = `home-pi
       .to(parts.icon, { ...pose.icon, ...FILL_IN }, 0.14);
   };
 
+  // The demo says how to get through the page once the dock's menu is open, and counts a scroll only from then on.
+  useEffect(() => {
+    if (kind !== 'dock' || !open) return;
+    tourNote('scrolled', false);
+    tourNote('dockOpened', true);
+    // Open until it has finished folding away: a demo's outline waits for that before it goes back to the tab.
+    tourNote('dockOpen', true);
+    return () => tourNote('dockOpen', false);
+  }, [kind, open]);
+
   useLayoutEffect(() => {
     if (!open) return;
     if (align === 'start' && pill.current && anchor.current) keepOnScreen(pill.current, anchor.current);
@@ -242,6 +252,8 @@ export function FounderHomeFilter<T extends string>({ kind, pillClass = `home-pi
       return;
     }
     closing.current = true;
+    // Said on the panel too, so a demo's hint stops pointing into a menu that is folding away.
+    panel.current.dataset.closing = '';
     motion.current?.kill();
     // A pick lets the chevron land first, and by then the pill reads the new option.
     if (justPicked.current) {
@@ -251,6 +263,19 @@ export function FounderHomeFilter<T extends string>({ kind, pillClass = `home-pi
       shrinkToPill();
     }
   };
+
+  // The sections menu is one way through the page and scrolling is the other: a scroll closes it, and the page goes on scrolling.
+  useEffect(() => {
+    if (kind !== 'dock' || !open) return;
+    const onWheel = (event: WheelEvent) => {
+      if ((event.target as Element | null)?.closest?.('.home-filter-anchor--dock')) return;
+      onOpenChange(false);
+    };
+    window.addEventListener('wheel', onWheel, { passive: true });
+    return () => window.removeEventListener('wheel', onWheel);
+    // `onOpenChange` reads refs only; the listener is for this opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, open]);
 
   return <DropdownMenu.Root modal={false} open={open} onOpenChange={onOpenChange}>
     <DropdownMenu.Trigger asChild>

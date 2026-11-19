@@ -96,7 +96,8 @@ describe('a practice run on screen', () => {
     startPractice();
     render(<Page onLeave={() => undefined} />);
     const shown = () => Array.from(document.querySelectorAll('.tour-hint'), hint => hint.textContent);
-    await waitFor(() => expect(shown()).toEqual(['Press the button.']));
+    // The first hint waits for the bar to rise.
+    await waitFor(() => expect(shown()).toEqual(['Press the button.']), { timeout: 2500 });
     // Said to a screen reader as well as shown.
     expect(screen.getByRole('status').textContent).toBe('Press the button.');
     // The ring sits round the button itself, and the page under the hint still takes the press.
@@ -105,7 +106,9 @@ describe('a practice run on screen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Press' }));
     expect(screen.getByRole('status').textContent).toBe('Paste the link here.');
-    await waitFor(() => expect(shown()).toEqual(['Paste the link here. Use a sample link']));
+    // The old hint is gone the moment it is done with, and the next waits a beat for the page to answer the press.
+    expect(shown()).toEqual([]);
+    await waitFor(() => expect(shown()).toEqual(['Paste the link here. Use a sample link']), { timeout: 2000 });
     const steps = within(screen.getByRole('region', { name: 'Practice run' })).getByRole('list', { name: 'Step 2 of 2' });
     expect(Array.from(steps.children, item => item.className)).toEqual(['is-done', 'is-now']);
   });
@@ -117,16 +120,16 @@ describe('a practice run on screen', () => {
     startPractice();
     tourNote('pressed', true);
     render(<Page onLeave={onLeave} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Use a sample link' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use a sample link' }, { timeout: 2500 }));
     // Typed as a person would, so the page's own handler saw it.
     expect((screen.getByRole('textbox', { name: 'Link' }) as HTMLInputElement).value).toBe('https://example.com/post');
     expect(practiceState().phase).toBe('done');
 
-    // A beat with the page in view and every step done, before the card covers it.
+    // A beat with the page in view and every step done, before the card covers it; the last hint fades away.
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(screen.getByRole('region', { name: 'Practice run' })).getByRole('list', { name: 'All 2 steps done' })).toBeTruthy();
-    expect(document.querySelector('.tour-hint')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('');
+    await waitFor(() => expect(document.querySelector('.tour-hint')).toBeNull());
 
     const outro = await screen.findByRole('dialog', { name: 'That’s the one to know' });
     expect(outro.textContent).toContain('Practice run finished');
@@ -171,11 +174,11 @@ describe('a practice run on screen', () => {
     const run = render(<Page onLeave={() => undefined} />);
     expect(await axe(document.body)).toHaveNoViolations();
     fireEvent.click(screen.getByRole('button', { name: 'Start practice' }));
-    await waitFor(() => expect(document.querySelector('.tour-hint')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('.tour-hint')).not.toBeNull(), { timeout: 2500 });
     expect(await axe(document.body)).toHaveNoViolations();
     // The second hint brings a button of its own, which is inside the landmark too.
     fireEvent.click(screen.getByRole('button', { name: 'Press' }));
-    expect(await screen.findByRole('button', { name: 'Use a sample link' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Use a sample link' }, { timeout: 2000 })).toBeTruthy();
     expect(await axe(document.body)).toHaveNoViolations();
     run.unmount();
     endPractice();
@@ -211,6 +214,174 @@ describe('a practice run on screen', () => {
     expect(onLeave).toHaveBeenCalledTimes(3);
     expect(practiceState().plan).toBeNull();
   });
+
+  it('once the run is done, says a line about a thing they come across, once and with no ring', async () => {
+    layOut();
+    // No closing card: the page is theirs to look round, and a whisper waits on where they go.
+    const { outro: _outro, intro: _intro, ...rest } = PLAN;
+    const plan: TourPlan = {
+      ...rest,
+      id: 'look-round',
+      steps: [PLAN.steps[0]!],
+      after: { title: 'Now look around.', line: 'It is all yours.', leave: 'Go to my dashboard' },
+      whispers: [{ id: 'link', text: 'Said once.', when: facts => facts['there'] === true, targets: ['#link'] }],
+    };
+    function Look() {
+      return <main>
+        <button type="button" id="press" onClick={() => tourNote('pressed', true)}>Press</button>
+        <input id="link" aria-label="Link" defaultValue="" />
+        <TourLayer plan={plan} who="me" onLeave={() => undefined} />
+      </main>;
+    }
+    beginPractice(plan);
+    render(<Look />);
+    fireEvent.click(screen.getByRole('button', { name: 'Press' }));
+    const bar = screen.getByRole('region', { name: 'Practice run' });
+    await waitFor(() => expect(bar.textContent).toContain('Now look around.'), { timeout: 2500 });
+    expect(document.querySelector('.tour-hint')).toBeNull();
+
+    // They come to it: the line is said by the thing, which gets no ring, since nothing is asked.
+    tourNote('there', true);
+    await waitFor(() => expect(document.querySelector('.tour-hint')?.textContent).toBe('Said once.'), { timeout: 2500 });
+    expect(document.querySelector('.tour__ring')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('Said once.');
+
+    // They move on, and it goes; coming back, it is not said again.
+    tourNote('there', false);
+    await waitFor(() => expect(document.querySelector('.tour-hint')).toBeNull());
+    tourNote('there', true);
+    await new Promise(resolve => setTimeout(resolve, 1400));
+    expect(document.querySelector('.tour-hint')).toBeNull();
+  }, 10000);
+
+  it('lets a whisper be somebody’s words with a way on: the card is pressed, and is not taken from under a pointer', async () => {
+    layOut();
+    const { outro: _outro, intro: _intro, ...rest } = PLAN;
+    const onward = vi.fn();
+    const plan: TourPlan = {
+      ...rest,
+      id: 'spoken',
+      steps: [PLAN.steps[0]!],
+      after: { title: 'Now look around.', line: 'It is all yours.', leave: 'Go to my dashboard' },
+      whispers: [{
+        id: 'said', text: '“Just what I wanted.”', by: 'One of 12 backers.', action: { label: 'See the rest', run: onward },
+        when: () => true, targets: ['#link'], hold: 300,
+      }],
+    };
+    function Look() {
+      return <main>
+        <button type="button" id="press" onClick={() => tourNote('pressed', true)}>Press</button>
+        <input id="link" aria-label="Link" defaultValue="" />
+        <TourLayer plan={plan} who="me" onLeave={() => undefined} />
+      </main>;
+    }
+    beginPractice(plan);
+    render(<Look />);
+    fireEvent.click(screen.getByRole('button', { name: 'Press' }));
+    // The words, who said them, and the way to the rest on a line under them.
+    const card = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.tour-hint');
+      expect(found?.textContent).toBe('“Just what I wanted.”One of 12 backers. See the rest');
+      return found!;
+    }, { timeout: 4000 });
+    expect(card.className).toContain('is-pressable');
+    expect(screen.getByRole('status').textContent).toBe('“Just what I wanted.” One of 12 backers.');
+
+    // Its few moments pass with the pointer on it, and it stays.
+    fireEvent.pointerEnter(card);
+    await new Promise(resolve => setTimeout(resolve, 700));
+    expect(document.querySelector('.tour-hint')).toBe(card);
+    // Its link is a button for a keyboard; a press there, as anywhere on the card, leads on once.
+    fireEvent.click(within(card).getByRole('button', { name: 'See the rest' }));
+    expect(onward).toHaveBeenCalledTimes(1);
+    // Left alone again, it goes.
+    fireEvent.pointerLeave(card);
+    await waitFor(() => expect(document.querySelector('.tour-hint')).toBeNull(), { timeout: 2500 });
+  }, 10000);
+
+  it('on a phone, says somebody’s words in the bar itself, with their way on, and lays no card over the page', async () => {
+    layOut();
+    const width = window.innerWidth;
+    window.innerWidth = 375;
+    try {
+      const { outro: _outro, intro: _intro, ...rest } = PLAN;
+      const onward = vi.fn();
+      const plan: TourPlan = {
+        ...rest,
+        id: 'spoken-phone',
+        steps: [PLAN.steps[0]!],
+        after: { title: 'Now look around.', line: 'It is all yours.', leave: 'Go to my dashboard' },
+        whispers: [{
+          id: 'said', text: '“Just what I wanted.”', by: 'One of 12 backers.', action: { label: 'See the rest', run: onward },
+          when: () => true, targets: ['#press'], hold: 500,
+        }],
+      };
+      function Look() {
+        return <main>
+          <button type="button" id="press" onClick={() => tourNote('pressed', true)}>Press</button>
+          <input id="link" aria-label="Link" defaultValue="" />
+          <TourLayer plan={plan} who="me" onLeave={() => undefined} />
+        </main>;
+      }
+      beginPractice(plan);
+      render(<Look />);
+      fireEvent.click(screen.getByRole('button', { name: 'Press' }));
+      const bar = screen.getByRole('region', { name: 'Practice run' });
+      await waitFor(() => expect(bar.querySelector('.tour-bar__title')?.textContent).toBe('“Just what I wanted.”'), { timeout: 4000 });
+      expect(document.querySelector('.tour-hint')).toBeNull();
+      expect(bar.querySelector('.tour-bar__line')?.textContent).toBe('One of 12 backers. See the rest');
+      fireEvent.click(within(bar).getByRole('button', { name: 'See the rest' }));
+      expect(onward).toHaveBeenCalledTimes(1);
+      // The way out is there throughout, and once the words have had their moment the bar says the page is theirs again.
+      expect(within(bar).getByRole('button', { name: 'Go to my dashboard' })).toBeTruthy();
+      await waitFor(() => expect(bar.querySelector('.tour-bar__title')?.textContent).toBe('Now look around.'), { timeout: 2500 });
+      expect(bar.querySelector('.tour-bar__line')?.textContent).toBe('It is all yours.');
+    } finally {
+      window.innerWidth = width;
+    }
+  }, 10000);
+
+  it('lets a whisper follow them: with its thing out of sight it is said from the bar, with no arrow, and the page is not moved to it', async () => {
+    // The button is on screen, and the bar at the foot of the window; what the whisper is about is a long way down the page.
+    const at = (left: number, top: number) => ({ left, top, x: left, y: top, width: 120, height: 40, right: left + 120, bottom: top + 40, toJSON: () => ({}) }) as DOMRect;
+    const boxOf = (element: Element) => (element.id === 'press' ? at(100, 120) : element.id === 'far' ? at(100, 5000) : element.classList.contains('tour-bar') ? at(300, 700) : at(0, 0));
+    vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(function (this: Element) {
+      return (this.id === 'press' || this.id === 'far' ? [boxOf(this)] : []) as unknown as DOMRectList;
+    });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) { return boxOf(this); });
+    const brought = vi.fn();
+    const proto = Element.prototype as { scrollIntoView?: unknown };
+    proto.scrollIntoView = brought;
+    try {
+      const { outro: _outro, intro: _intro, ...rest } = PLAN;
+      const plan: TourPlan = {
+        ...rest,
+        id: 'follows',
+        steps: [PLAN.steps[0]!],
+        after: { title: 'Now look around.', line: 'It is all yours.', leave: 'Go to my dashboard' },
+        whispers: [{ id: 'far', text: 'Said from the bar.', when: () => true, targets: ['#far'], docks: true }],
+      };
+      function Look() {
+        return <main>
+          <button type="button" id="press" onClick={() => tourNote('pressed', true)}>Press</button>
+          <p id="far">A long way down</p>
+          <TourLayer plan={plan} who="me" onLeave={() => undefined} />
+        </main>;
+      }
+      beginPractice(plan);
+      render(<Look />);
+      fireEvent.click(screen.getByRole('button', { name: 'Press' }));
+      await waitFor(() => expect(document.querySelector('.tour-hint')?.textContent).toBe('Said from the bar.'), { timeout: 5000 });
+      // It points at nothing: it is not about anything on this screen.
+      expect(document.querySelector('.tour__arrow')).toBeNull();
+      expect(document.querySelector('.tour__ring')).toBeNull();
+      expect(screen.getByRole('status').textContent).toBe('Said from the bar.');
+      // And they are left where they were: nothing scrolled the page to bring its thing up.
+      expect(brought).not.toHaveBeenCalled();
+    } finally {
+      delete proto.scrollIntoView;
+    }
+  }, 10000);
 
   it('draws nothing when no run of its plan is under way', () => {
     render(<Page onLeave={() => undefined} />);

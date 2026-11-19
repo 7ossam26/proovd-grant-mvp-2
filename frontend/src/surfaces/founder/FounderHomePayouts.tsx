@@ -8,6 +8,7 @@ import type { MoneyShareId } from './founder-home-data.js';
 import { PAYOUT_SETUP_POINTS, STRIPE_DASHBOARD_URL } from './founder-payouts-data.js';
 import { useHomeKit } from './home-kit.js';
 import './founder-payouts.css';
+import { PageRail } from './FounderHomePageRail.js';
 
 /*
  * Payouts, the side menu's last page: how much is the founder's (projected,
@@ -125,6 +126,7 @@ function PayoutsPage({ campaignId, shopName, onPage, ready, onSetUp, onBack }: {
   };
 
   return <div className="home home--payouts" ref={root}>
+    <PageRail />
     <div className="home__stage home__stage--payouts">
       <div className="home__pins">
         <HomeHead campaignId={campaignId} shopName={shopName} menuButton={menuButton} menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} />

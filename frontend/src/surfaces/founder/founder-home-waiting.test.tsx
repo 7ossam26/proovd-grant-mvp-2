@@ -19,10 +19,10 @@ const match = (id: string, platform: string, photo: string | null = `/x/${id}.we
   decision: 'accept', affiliateDecision: 'accept', state: 'matched',
 });
 
-function home(posts: number, avatar: string | null) {
+function home(posts: number, avatar: string | null, status = 'passed') {
   vi.spyOn(api, 'fetchWorkspace').mockResolvedValue({ workspace: { businessName: 'Maya Labs' } } as never);
   vi.spyOn(api, 'fetchFounderDetails').mockResolvedValue({ details: { name: 'Maya', username: 'maya', phone: null, dateOfBirth: null, avatar, avatarSuggestion: null } } as never);
-  vi.spyOn(api, 'fetchCreatorPosts').mockResolvedValue({ posts: Array.from({ length: posts }, (_, i) => ({ submissionId: `s${i}`, status: 'submitted' })) } as never);
+  vi.spyOn(api, 'fetchCreatorPosts').mockResolvedValue({ posts: Array.from({ length: posts }, (_, i) => ({ submissionId: `s${i}`, status })) } as never);
   vi.spyOn(api, 'fetchMatches').mockResolvedValue({ matches: [match('cam', 'youtube'), match('tess', 'tiktok'), match('nora', 'newsletter'), match('gone', 'instagram')].map(m => (m.associationId === 'gone' ? { ...m, state: 'ended' } : m)) } as never);
   const router = createMemoryRouter([{ path: 'campaigns/:campaignId/home', element: <FounderHome /> }], { initialEntries: ['/campaigns/c-1/home'] });
   render(<RouterProvider router={router} />);
@@ -39,7 +39,22 @@ describe('the homepage with nothing to count yet', () => {
     expect(document.querySelector('.home__shop-name')?.textContent).toBe('Maya Labs’s Shop');
   });
 
-  it('opens the dashboard once an affiliate has handed in a post', async () => {
+  it('keeps waiting while a post is only handed in: it is Proovd’s to approve first', async () => {
+    home(1, null, 'submitted');
+    expect((await screen.findByRole('heading', { name: /Your creators are/ })).textContent).toContain('Posting');
+  });
+
+  it('says what opens Money Raised and Backers Feedback, each in its own words', async () => {
+    window.sessionStorage.setItem('proovd:founder-home:c-1:page', 'money');
+    home(0, null);
+    // Read as the sentence it is, with the word in the box as one word.
+    expect(await screen.findByRole('heading', { name: 'Your money is Warming up' })).toBeTruthy();
+    expect(screen.getByText('once a post is approved and your first backer comes in, the money you’ve raised will show here')).toBeTruthy();
+    // Joined to Proovd's own stickers, never to pictures of backers nobody has yet.
+    expect([...document.querySelectorAll('.home-wait__photo')].map(photo => [photo.getAttribute('src'), photo.hasAttribute('data-sticker')])).toEqual([['/assets/piggy.webp', true], ['/assets/cash-hand.webp', true]]);
+  });
+
+  it('opens the dashboard once Proovd has approved an affiliate’s post', async () => {
     home(1, null);
     await screen.findByRole('img', { name: /total/ });
     expect(document.querySelector('.home-wait')).toBeNull();

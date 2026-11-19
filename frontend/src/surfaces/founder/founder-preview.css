@@ -1,0 +1,72 @@
+/*
+ * The intro a Founder's preview opens on (2026-11-18): the demo "loading", to
+ * the user's design. Positions and sizes are the design's own pixels, drawn
+ * 2000 × 1239 and scaled to the window as the dashboards are (--p), measured
+ * from the window's middle so it holds its place on any shape of screen:
+ *
+ *  · the invitation's sky (creator-invite.css, .ci-intro__sky), clear through
+ *    the middle, over the page's #fafafa;
+ *  · the loader: a sticker 432 across, and 82 under it "Loading Demo" with its
+ *    count 402 along, the two together 486 across and centred. It is this that
+ *    steps 521 to the left (FounderPreviewMoment moves it);
+ *  · the sentence it makes room for: white, Satoshi 500 at 55, on lines of 75,
+ *    905 across from 135 left of the middle, its own middle on the window's.
+ *    Each word rises through its own line, as the invitation's hello does.
+ *
+ * All the motion is GSAP's; this sheet only says where things stand. No
+ * shadows, no card: the sky, the sticker and the words are the intro.
+ */
+
+.fp-moment {
+  --p:min(calc(100vw / 2000), calc(100dvh / 1239));
+  position:fixed;
+  inset:0;
+  z-index:2100;
+  overflow:hidden;
+  background:#fafafa;
+  color:#fafafa;
+  font-family:'Satoshi',sans-serif;
+  -webkit-font-smoothing:antialiased;
+  cursor:pointer;
+  user-select:none;
+  outline:none;
+}
+.fp-moment *,
+.fp-moment *::before,
+.fp-moment *::after { box-sizing:border-box; }
+
+.fp-moment__sky { position:absolute; inset:0; background:#5aaff9; }
+.fp-moment__sky img { display:block; width:100%; height:100%; object-fit:cover; }
+
+/* The loader: the sticker, and under it what it is doing and how far along. */
+.fp-load { position:absolute; left:50%; top:50%; width:calc(486 * var(--p)); margin:calc(-206 * var(--p)) 0 0 calc(-243 * var(--p)); will-change:transform; }
+/* The picture carries a little air round the sticker, so it is set a little wider than the sticker is drawn. */
+.fp-load__crank { display:block; position:relative; width:calc(442 * var(--p)); margin-left:calc(21 * var(--p)); aspect-ratio:640 / 500; will-change:transform, opacity; }
+.fp-load__crank canvas { display:block; width:100%; height:100%; }
+/* The clip the sticker is cut from: read, never looked at, but laid out so a phone will still play it. */
+.fp-load__crank video { position:absolute; left:0; top:0; width:2px; height:2px; opacity:0; pointer-events:none; }
+.fp-load__row { position:relative; max-width:none; margin:calc(78 * var(--p)) 0 0; color:#fafafa; font-size:max(15px, calc(40 * var(--p))); font-weight:500; line-height:1.2; letter-spacing:-.005em; white-space:nowrap; }
+/* Every figure as wide as the next, so the count does not shiver as it runs. */
+.fp-load__count { position:absolute; left:calc(402 * var(--p)); top:0; font-variant-numeric:tabular-nums; }
+
+.fp-moment__say { position:absolute; left:calc(50% - 135 * var(--p)); top:50%; width:calc(905 * var(--p)); max-width:none; margin:0; transform:translateY(-50%); color:#fafafa; font-size:max(17px, calc(55 * var(--p))); font-weight:500; line-height:1.364; letter-spacing:-.005em; }
+/* A word and the line it rises through. */
+.fp-w { display:inline-block; overflow:hidden; vertical-align:top; padding-bottom:.14em; margin-bottom:-.14em; }
+.fp-w__in { display:inline-block; will-change:transform; }
+
+/* Nothing moves (FounderPreviewMoment, with motion off): it stands as it ends up, the loader already aside. */
+.fp-moment.is-still .fp-load { transform:translateX(calc(-521 * var(--p))); }
+
+/* The way on, for a keyboard: out of sight until it is reached (as the hello's is). */
+.fp-moment__next { position:absolute; right:4.25%; bottom:6%; padding:0; border:0; background:none; color:#fafafa; font:700 clamp(14px, 1.1vw, 20px)/1.2 'Satoshi',sans-serif; text-decoration:underline; text-underline-offset:4px; cursor:pointer; opacity:0; }
+.fp-moment__next:focus-visible { opacity:1; outline:2px solid #fafafa; outline-offset:4px; }
+
+/* Phones and small tablets: the two stack. The loader starts in the middle and steps up; the sentence comes in under it. */
+@media (max-width:700px) {
+  .fp-load { width:232px; margin:-128px 0 0 -116px; }
+  .fp-load__crank { width:212px; margin-left:10px; }
+  .fp-load__row { margin-top:26px; font-size:18px; }
+  .fp-load__count { left:auto; right:0; }
+  .fp-moment__say { left:28px; right:28px; top:calc(50% + 40px); width:auto; transform:none; font-size:24px; line-height:1.32; }
+  .fp-moment.is-still .fp-load { transform:translateY(-13dvh); }
+}

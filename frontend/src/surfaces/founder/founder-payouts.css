@@ -54,7 +54,7 @@
 .home-pay__history-title { position:absolute; left:calc(58 * var(--p)); top:calc((70 - .881 * 27) * var(--p)); margin:0; color:#000; font-size:calc(27 * var(--p)); font-weight:600; line-height:1; }
 .home-pay__history-all { position:absolute; right:calc(58 * var(--p)); top:calc((70 - .881 * 20) * var(--p)); display:flex; align-items:center; gap:calc(10 * var(--p)); color:#000; font-size:calc(20 * var(--p)); font-weight:600; line-height:1; text-decoration:none; transition:color .2s ease; }
 .home-pay__history-all svg { width:calc(13 * var(--p)); height:calc(13 * var(--p)); fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; transition:translate .35s cubic-bezier(.34, 1.56, .64, 1); }
-.home-pay__history-all:hover { color:#1fb873; }
+.home-pay__history-all:hover { color:#41ed98; }
 .home-pay__history-all:hover svg { translate:calc(3 * var(--p)) calc(-3 * var(--p)); }
 .home-pay__withdrawals { position:absolute; left:calc(34 * var(--p)); right:calc(34 * var(--p)); top:calc(110 * var(--p)); margin:0; padding:0; list-style:none; }
 /* Lined up under the card's title; pointed at, a withdrawal is raised on white like the step under way. */

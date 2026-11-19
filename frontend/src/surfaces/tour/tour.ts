@@ -26,14 +26,22 @@
 import { useSyncExternalStore } from 'react';
 
 /** What the dashboard has said is true, by name: `metric → sales`, `copied → true`. */
-export type TourFacts = Readonly<Record<string, string | boolean | undefined>>;
+export type TourFacts = Readonly<Record<string, string | number | boolean | undefined>>;
 
 export interface TourStep {
   id: string;
-  /** The one hint showing: what to do next, in a sentence. */
-  hint: string;
+  /**
+   * The one hint showing: what to do next, in a sentence. A step done in two
+   * presses (a menu, then a row in it) says the next press as it comes.
+   */
+  hint: string | ((facts: TourFacts) => string);
   /** Where the hint points: the first of these that is on screen. */
   targets: (facts: TourFacts) => readonly string[];
+  /**
+   * How many of what that target finds the ring goes round together, and the
+   * arrow points at as one (the first two posts); one by default.
+   */
+  together?: number;
   /** The step is done once this holds. */
   done: (facts: TourFacts) => boolean;
   /** Said in the bar while what the hint points at is on another screen. */
@@ -45,17 +53,81 @@ export interface TourStep {
    * several alike (one creator in a list) or sits among things that matter
    * (a button on a card): the hint goes just outside what the area holds,
    * never on a neighbour the person might want instead. A phone has no room
-   * beside such an area, so there the hint sits by the thing itself.
+   * beside such an area, so there the hint sits by the thing itself. A menu
+   * that floats open from the area is not part of it: the hint holds still.
    */
   clear?: string;
+  /**
+   * How far off `clear`'s area the hint sits: just outside it ('snug', the
+   * default, where the room between areas is short, as between cards), or an
+   * arrow's length away ('arrow'), so it is never pressed up against the thing.
+   */
+  clearGap?: 'snug' | 'arrow';
+  /** With `clear`: the hint still sits beside that area, but level with the thing itself, so its arrow runs straight. */
+  level?: boolean;
+  /** Its arrow goes straight in from the hint's side, over whatever is between, rather than finding a way round it. */
+  through?: boolean;
+  /**
+   * Once this holds, the hint is no longer laid over the page: it has been read, and what follows is theirs to
+   * look at. Its ring stays on what it points at, and the bar says its words, until the step is done. `shown` is
+   * what the dashboard had noted when the hint first showed, and null until it has: so it is never hushed unseen.
+   */
+  hush?: (facts: TourFacts, shown: TourFacts | null) => boolean;
+  /**
+   * What the bar says they are doing while this is the step in hand, where that is not the run's own task
+   * (2026-11-18: the bar's line changes with the task, so it is always about what is being asked now).
+   */
+  task?: string;
   /**
    * Under or over: which to try first where the hint cannot go beside the thing
    * (a phone), and the usual choice would cover something that matters.
    */
   side?: TourSide;
+  /**
+   * How long, once this step is done, the page is left to show what the press
+   * did before the next hint comes. Longer where there is something to look at
+   * and more to try (a chart split by the posts picked).
+   */
+  linger?: number;
 }
 
-export type TourSide = 'above' | 'below';
+/** Under or over where it cannot go beside; or which side to go beside, where one of them holds something that matters. */
+export type TourSide = 'above' | 'below' | 'left' | 'right';
+
+/**
+ * Something said once the run is done and the page is theirs to look round
+ * (2026-11-18): one line, by the thing it is about, the first time they come
+ * across it. It asks for nothing, and it is never said twice.
+ */
+export interface TourWhisper {
+  id: string;
+  text: string;
+  /** Where they have to be for it, read from what the dashboard has noted (`page`, `at`). */
+  when: (facts: TourFacts) => boolean;
+  /** What it is about: the first of these on screen. */
+  targets: readonly string[];
+  side?: TourSide;
+  /** Whose words `text` is, when it is somebody's (a backer's): set under it, smaller. */
+  by?: string;
+  /** A way on from it. The whole card is the press, with these words as its link. */
+  action?: { label: string; run: () => void };
+  /**
+   * The page `action` opens, by its name in the menu. With it the card is drawn as a window onto that page
+   * (2026-11-18): the name and "Open" in a strip across its top, in place of the link under the words.
+   */
+  from?: string;
+  /** How long it stays when a line's few seconds are too few (something to read and act on), in ms. */
+  hold?: number;
+  /**
+   * It follows them (2026-11-18): while what it is about is on screen it is said beside that; once it is not
+   * (they have scrolled on), it is said from the bar instead, where it stays as they scroll. The page is never
+   * moved to bring its thing back, so nothing they were told to do is undone.
+   */
+  docks?: boolean;
+}
+
+/** What a step's hint says now. */
+export const hintFor = (step: TourStep, facts: TourFacts): string => (typeof step.hint === 'function' ? step.hint(facts) : step.hint);
 
 export interface TourPlan {
   id: string;
@@ -67,12 +139,35 @@ export interface TourPlan {
   kind?: 'practice' | 'demo';
   /** The one useful thing, as the bar names it. */
   task: string;
+  /**
+   * A fact the dashboard notes once it has come in on screen ('landed'): the
+   * first hint waits for it, so it never arrives over a page still coming in.
+   */
+  waitFor?: string;
   /** The card that opens the run; without one it starts on its first hint. */
   intro?: { title: string; body: string; art: string; start: string };
   /** The card that closes the run. */
   outro?: { title: string; body: string; art: string; leave: string };
-  /** Without a closing card: what the bar says once the run is done, and its way to their own dashboard. */
-  after?: { line: string; leave: string };
+  /**
+   * Without a closing card: what the bar says once the run is done (its small
+   * words, what was learned as a heading, what to do next), and its way to
+   * their own dashboard.
+   */
+  after?: {
+    kicker?: string;
+    title: string;
+    line: string;
+    leave: string;
+    /**
+     * What it says instead while they are somewhere that has something of its
+     * own to say (the facts tell where): a heading and a line in place of its
+     * own. Only where the bar is at the top of the page; at the foot, on a
+     * phone, the page says it itself.
+     */
+    here?: (facts: TourFacts) => { title: string; line: string } | undefined;
+  };
+  /** What is said, once each, as they look round after the run. */
+  whispers?: readonly TourWhisper[];
   /** The way out at any point, in the person's words for where they go. */
   skip: string;
   steps: readonly TourStep[];
@@ -182,7 +277,7 @@ export function endPractice(): void {
  * The dashboard saying what is true. Costs nothing when no run is under way,
  * so the dashboards call it wherever something a step waits on happens.
  */
-export function tourNote(key: string, value: string | boolean): void {
+export function tourNote(key: string, value: string | number | boolean): void {
   if (!state.plan || state.facts[key] === value) return;
   commit(settled({ ...state, facts: { ...state.facts, [key]: value } }));
 }

@@ -62,6 +62,8 @@ import { assignProspectToCampaign } from './workspace/mutations.js';
 import { transitionAssociation } from './recruitment.js';
 import { AFFILIATE_CLAIM_PATH } from './invitation.js';
 import { channelTileOf } from './signup.js';
+import { EMPTY_SHOWCASE, type AffiliateShowcase } from './showcase-shape.js';
+import { readShowcase, readShowcases } from './showcase.js';
 
 type Executor = Pick<Database, 'select' | 'insert' | 'update' | 'delete'>;
 
@@ -594,6 +596,10 @@ export interface AffiliateRecord {
   bio: string | null;
   hasAccount: boolean;
   photo: string | null;
+  /** Their channel's address as it is on file, to read their videos from. */
+  channelLink: string | null;
+  /** What they have to show a Founder: their videos, pictures and numbers. */
+  showcase: AffiliateShowcase;
   /** Every Founder this affiliate is set for, oldest first. */
   campaigns: AffiliateCampaign[];
   /** Campaigns they are not set for yet, newest first: who they can still be set for. */
@@ -630,6 +636,7 @@ export async function readAffiliateRecord(db: Database, prospectId: string): Pro
   ]);
   const campaignOf = new Map(campaignRows.map((row) => [row.campaignId, row]));
   const posts = await postsOf(db, rows.map((row) => row.associationId));
+  const showcase = await readShowcase(db, prospectId);
   const nameOf = (row: (typeof campaignRows)[number] | undefined) =>
     text(row?.title ?? null) ?? text(row?.product ?? null) ?? 'Untitled campaign';
   const set = new Set(rows.map((row) => row.campaignId));
@@ -645,6 +652,8 @@ export async function readAffiliateRecord(db: Database, prospectId: string): Pro
     bio: who.bio,
     hasAccount: who.hasAccount,
     photo: who.photo,
+    channelLink: who.channelLink,
+    showcase,
     campaigns: rows.map((row) => {
       const campaign = campaignOf.get(row.campaignId);
       return {
@@ -981,9 +990,14 @@ export interface FounderMatch {
   /** The affiliate's own answer, once they have given one. */
   affiliateDecision: MatchDecision | null;
   state: MatchState;
+  /**
+   * What they have to show (2026-11-19): up to three videos or pictures, and
+   * the numbers to weigh them by. As public as their handle.
+   */
+  showcase: AffiliateShowcase;
 }
 
-function founderMatch(row: MatchRow, who: AffiliateFacts | undefined): FounderMatch {
+function founderMatch(row: MatchRow, who: AffiliateFacts | undefined, showcase: AffiliateShowcase = EMPTY_SHOWCASE): FounderMatch {
   return {
     associationId: row.associationId,
     handle: who?.handle ?? null,
@@ -997,6 +1011,7 @@ function founderMatch(row: MatchRow, who: AffiliateFacts | undefined): FounderMa
     decision: row.founderDecision,
     affiliateDecision: row.affiliateDecision,
     state: stateOf(row),
+    showcase,
   };
 }
 
@@ -1004,8 +1019,9 @@ function founderMatch(row: MatchRow, who: AffiliateFacts | undefined): FounderMa
 export async function listFounderMatches(db: Database, campaignId: string): Promise<FounderMatch[]> {
   if (!isId(campaignId)) return [];
   const rows = await matchRows(db, eq(campaignAffiliateAssociations.campaignId, campaignId));
-  const facts = await affiliateFacts(db, rows.map((row) => row.prospectId));
-  return rows.map((row) => founderMatch(row, facts.get(row.prospectId)));
+  const ids = rows.map((row) => row.prospectId);
+  const [facts, showcases] = await Promise.all([affiliateFacts(db, ids), readShowcases(db, ids)]);
+  return rows.map((row) => founderMatch(row, facts.get(row.prospectId), showcases.get(row.prospectId)));
 }
 
 export async function recordFounderDecision(

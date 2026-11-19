@@ -2,11 +2,11 @@
  * Practice runs (2026-11-16), drawn with the dashboards' own parts, so they read
  * as part of the page rather than something laid over it:
  *
- *  · the hint is the chart's own tooltip (founder-home.css, .home-tip): pale
- *    blue, dark green words, near-square corners, no shadow. It points the way
- *    the empty Management page does, with the dashed blue arrow
- *    (creator-home.css, .ci-home__arrow), and what it points at gets the mint
- *    ring the pitch cards put round a founder (campaign-card.css, .ci-ccard__mark);
+ *  · the hint (2026-11-18) is a #fafafa card in the same mint as the ring round
+ *    what it points at (the ring the pitch cards put round a founder,
+ *    campaign-card.css, .ci-ccard__mark, here dashed); dark green words, no
+ *    shadow. It points with a solid light blue arrow (#4eacff), from an arrow's
+ *    length away;
  *  · the bar, the offer and the corner link are dock tabs: #fafafa with a
  *    hairline dark-green edge, risen from the foot of the window as the section
  *    picker is (.home__dock-tab);
@@ -27,8 +27,6 @@
   --u:min(calc(100vw / 5000), calc(100dvh / 3097.5));
   --p:calc(var(--u) * 2.5);
   --edge:max(1px, calc(1.6 * var(--p)));
-  /* back.out(1.7), the curve Proovd's toasts rise on. */
-  --spring:cubic-bezier(.34, 1.56, .64, 1);
   font-family:'Satoshi',sans-serif;
   -webkit-font-smoothing:antialiased;
 }
@@ -36,31 +34,58 @@
 .tour-veil *,
 .tour-offer * { box-sizing:border-box; }
 
+/* All the motion here is GSAP's (TourLayer, 2026-11-18); this sheet only says where things stand. */
 .tour { position:fixed; inset:0; z-index:1500; pointer-events:none; }
 
-/* What the hint points at: the mint ring the pitch cards put round a founder. */
-.tour__ring { position:absolute; border:max(2px, calc(4 * var(--p))) solid #41ed98; border-radius:calc(18 * var(--p)); animation:tour-fade .2s ease-out both; }
+/* What the hint points at: the mint ring the pitch cards put round a founder, dashed like the arrow
+   (2026-11-18), so it reads as a mark on the page rather than a control's own outline. Drawn, not a
+   border, so its dashes can be long with room between them (TourLayer spreads them evenly round). */
+.tour__ring { position:absolute; border-radius:calc(18 * var(--p)); }
+.tour__ring svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.tour__outline { fill:none; stroke:#41ed98; stroke-width:max(2px, calc(4 * var(--p))); stroke-linecap:round; }
+/* The one ripple it sends out as it settles. */
+.tour__ripple { fill:none; stroke:#41ed98; stroke-width:max(1.5px, calc(3 * var(--p))); opacity:0; }
 
-/* The way to it: the dashed blue arrow the empty Management page points at the menu with. */
-.tour__arrow { position:absolute; inset:0; width:100%; height:100%; overflow:visible; animation:tour-fade .35s .12s ease-out both; }
-.tour__arrow path { fill:none; stroke:#0a84ff; stroke-width:max(2px, calc(3.2 * var(--p))); stroke-linecap:round; stroke-linejoin:round; }
-.tour__arrow .tour__line { stroke-dasharray:6 6; stroke-dasharray:calc(9 * var(--p)) calc(9 * var(--p)); }
+/* The way to it: one solid line in a light blue (2026-11-18), drawn from the hint to the thing as
+   the hint arrives. Its length counts as 1 (TourLayer), so a single dash is the whole line, and
+   moving that dash in is the drawing. */
+.tour__arrow { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.tour__arrow .tour__line,
+.tour__arrow .tour__head { fill:none; stroke:#4eacff; stroke-width:max(2px, calc(3.2 * var(--p))); stroke-linecap:round; stroke-linejoin:round; }
+.tour__arrow .tour__line { stroke-dasharray:1; stroke-dashoffset:0; }
 
-/* The hint: the chart's tooltip, with a sentence in it. It springs up as the raised chart's tooltip does. */
+/* The hint: a sentence on a #fafafa card in the target's mint, as wide and as round as its ring. */
 .tour-hint {
   position:absolute;
-  width:min(calc(540 * var(--p)), calc(100vw - 32px));
-  padding:calc(20 * var(--p)) calc(24 * var(--p));
-  border-radius:max(2px, calc(3 * var(--p)));
-  background:#dffafc;
-  /* A hairline in its own ink, as the tooltip rules off its parts, so it holds its edge on a light card too. */
-  box-shadow:inset 0 0 0 max(1px, calc(1.3 * var(--p))) rgb(1 63 23 / 22%);
-  color:#013f17;
-  animation:tour-pop .35s var(--spring) both;
+  width:min(calc(560 * var(--p)), calc(100vw - 32px));
+  padding:calc(52 * var(--p)) calc(32 * var(--p));
+  border-radius:calc(18 * var(--p));
+  background:#fafafa;
+  /* Inside its edge, so the card is the size the hint is placed and the arrow drawn by. */
+  box-shadow:inset 0 0 0 max(2px, calc(4 * var(--p))) #41ed98;
+  color:#012d10;
 }
-.tour-hint p { max-width:none; margin:0; color:inherit; font-size:max(15px, calc(26 * var(--p))); font-weight:500; line-height:1.4; letter-spacing:-.005em; }
+.tour-hint p { max-width:none; margin:0; color:inherit; font-size:max(16px, calc(28 * var(--p))); font-weight:500; line-height:1.35; letter-spacing:-.01em; }
+/* Something only said about a thing (a whisper, once the page is theirs): a line as wide as its words. */
+.tour-hint.is-quiet { width:max-content; max-width:min(calc(560 * var(--p)), calc(100vw - 32px)); padding-top:calc(34 * var(--p)); padding-bottom:calc(34 * var(--p)); }
 /* The way past typing runs on in the sentence, in Proovd's tertiary: bold dark green words. */
 .tour-hint__assist { pointer-events:auto; display:inline; margin:0; padding:0; border:0; background:none; color:#012d10; font:inherit; font-weight:700; text-decoration:underline; text-underline-offset:4px; white-space:nowrap; cursor:pointer; }
+/* Somebody's own words (a backer's, 2026-11-18): who said them and the way to the rest, smaller, under them.
+   The whole card is the press, and takes the pale mint the dock's tabs do under a pointer. */
+.tour-hint p.tour-hint__by { margin-top:calc(12 * var(--p)); color:rgb(1 45 16 / 72%); font-size:max(13px, calc(21 * var(--p))); letter-spacing:0; }
+.tour-hint.is-pressable { pointer-events:auto; cursor:pointer; }
+.tour-hint.is-pressable:hover { background:#eaffe2; }
+/* A window onto another page (2026-11-18, the user's pick of three looks): the page's name and the way in
+   across its top, as a window's title is, in the pale green Proovd's cards are, with the words under it.
+   The strip sits inside the mint edge, and takes the mint itself under a pointer; the card stays as it is. */
+.tour-hint.is-window { padding:max(2px, calc(4 * var(--p))); overflow:hidden; }
+.tour-hint.is-window:hover { background:#fafafa; }
+.tour-hint__bar { display:flex; align-items:center; justify-content:space-between; gap:calc(40 * var(--p)); padding:calc(13 * var(--p)) calc(28 * var(--p)); border-radius:calc(14 * var(--p)) calc(14 * var(--p)) 0 0; background:#d2fbc2; color:#012d10; font-size:max(12px, calc(19 * var(--p))); font-weight:700; line-height:1.3; }
+.tour-hint.is-window:hover .tour-hint__bar { background:#41ed98; }
+.tour-hint__open { pointer-events:auto; display:inline-flex; align-items:center; gap:calc(5 * var(--p)); margin:0; padding:0; border:0; background:none; color:inherit; font:inherit; white-space:nowrap; cursor:pointer; }
+.tour-hint__open svg { flex:none; width:1.1em; height:1.1em; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+.tour-hint__open:focus-visible { outline:2px solid #013f17; outline-offset:2px; }
+.tour-hint.is-window .tour-hint__words { padding:calc(24 * var(--p)) calc(28 * var(--p)) calc(26 * var(--p)); }
 
 /* The bar: a dock tab, risen from the foot of the window for as long as the run lasts. */
 .tour-bar,
@@ -78,21 +103,24 @@
   color:#012d10;
   pointer-events:auto;
 }
-.tour-bar { position:absolute; width:min(calc(1240 * var(--p)), calc(100vw - 32px)); animation:tour-rise .4s var(--spring) both; }
+/* It rises up out of the foot of the window a beat after the page arrives (TourLayer). */
+.tour-bar { position:absolute; width:min(calc(1240 * var(--p)), calc(100vw - 32px)); gap:calc(36 * var(--p)); padding:calc(26 * var(--p)) calc(38 * var(--p)) calc(46 * var(--p)); }
+.tour-bar .tour-bar__words b { font-size:max(12px, calc(19 * var(--p))); }
 .tour-bar__words { flex:1; min-width:0; }
 /* Proovd's kicker: small, spaced capitals in its green-tinted grey. */
 .tour-bar__words b,
 .tour-card__kicker { display:block; color:#5f6d65; font-size:max(11px, calc(17 * var(--p))); font-weight:700; letter-spacing:.12em; line-height:1.4; text-transform:uppercase; }
-.tour-bar__words p { max-width:none; margin:calc(4 * var(--p)) 0 0; color:#012d10; font-size:max(15px, calc(26 * var(--p))); font-weight:500; line-height:1.3; letter-spacing:-.005em; }
-/* How far along: the pitch's progress colours, mint once done. */
-.tour-bar__steps { display:flex; flex:none; gap:calc(8 * var(--p)); margin:0; padding:0; list-style:none; }
-.tour-bar__steps li { width:max(18px, calc(34 * var(--p))); height:max(4px, calc(7 * var(--p))); border-radius:999px; background:#e2e5e3; }
+.tour-bar__words p { max-width:none; margin:calc(4 * var(--p)) 0 0; color:#012d10; font-size:max(17px, calc(31 * var(--p))); font-weight:500; line-height:1.3; letter-spacing:-.005em; }
+/* How far along: the pitch's progress colours, mint once done, with room between them. */
+.tour-bar__steps { display:flex; flex:none; gap:max(8px, calc(16 * var(--p))); margin:0; padding:0; list-style:none; }
+.tour-bar__steps li { width:max(22px, calc(40 * var(--p))); height:max(5px, calc(8 * var(--p))); border-radius:999px; background:#e2e5e3; }
 .tour-bar__steps li.is-now { background:#012d10; }
 .tour-bar__steps li.is-done { background:#41ed98; }
 /* The ways out: Proovd's tertiary, bold dark green words. */
 .tour-bar__skip,
 .tour-offer__close,
 .tour-card__skip { flex:none; padding:calc(8 * var(--p)) 0; border:0; background:none; color:#012d10; font:700 max(14px, calc(22 * var(--p)))/1.2 'Satoshi',sans-serif; text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+.tour-bar__skip { font-size:max(15px, calc(25 * var(--p))); }
 .tour-bar__skip:hover,
 .tour-offer__close:hover { color:#000; }
 
@@ -100,7 +128,7 @@
 html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
 
 /* On somebody's own dashboard: the run offered once, in the same tab as the bar. */
-.tour-offer { position:fixed; z-index:1400; width:min(calc(1120 * var(--p)), calc(100vw - 32px)); animation:tour-rise .4s .5s var(--spring) both; }
+.tour-offer { position:fixed; z-index:1400; width:min(calc(1120 * var(--p)), calc(100vw - 32px)); }
 .tour-offer .tour-bar__words b { color:#012d10; font-size:max(14px, calc(23 * var(--p))); letter-spacing:-.005em; text-transform:none; }
 .tour-offer .tour-bar__words p { margin-top:calc(2 * var(--p)); color:rgb(1 45 16 / 72%); font-size:max(14px, calc(23 * var(--p))); }
 /* Start: the dashboards' mint button (creator-home.css, .ci-card__go). */
@@ -138,10 +166,9 @@ html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
   background:rgb(0 0 0 / 58%);
   -webkit-backdrop-filter:blur(5px);
   backdrop-filter:blur(5px);
-  animation:tour-fade .25s ease-out both;
 }
-/* It rises out of the dock, where the bar and the offer live, rather than fading in from nowhere. */
-.tour-card { display:grid; justify-items:center; gap:calc(30 * var(--p)); width:min(calc(1020 * var(--p)), 100%); transform-origin:50% 100%; animation:tour-grow .4s var(--spring) both; }
+/* It rises out of the dock, where the bar and the offer live, rather than fading in from nowhere (TourLayer). */
+.tour-card { display:grid; justify-items:center; gap:calc(30 * var(--p)); width:min(calc(1020 * var(--p)), 100%); transform-origin:50% 100%; }
 .tour-card__paper {
   position:relative;
   width:100%;
@@ -186,12 +213,6 @@ html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
 .tour-again:focus-visible,
 .tour-hint__assist:focus-visible { outline:2px solid #013f17; outline-offset:4px; }
 
-/* Each piece arrives once and then holds still. */
-@keyframes tour-fade { from { opacity:0; } }
-@keyframes tour-pop { from { opacity:0; scale:.85; } }
-@keyframes tour-rise { from { opacity:0; translate:0 30px; } }
-@keyframes tour-grow { from { opacity:0; translate:0 60px; scale:.92; } }
-
 /* Phones: the dashboards drop their unit for plain pixels here (creator-home.css, .ci-home), and so does the run. */
 @media (max-width:900px) {
   .tour,
@@ -203,20 +224,25 @@ html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
   .tour-offer { --edge:1.3px; left:12px; right:60px; bottom:-14px; width:auto; transform:none; flex-wrap:wrap; gap:8px 14px; padding:12px 14px 26px; border-radius:6px; }
   .tour-bar__words b,
   .tour-card__kicker { font-size:11px; }
-  .tour-bar__words p { font-size:15px; }
+  .tour-bar__words p { font-size:16px; }
+  .tour-bar { padding:14px 16px 28px; }
+  .tour-bar .tour-bar__words b { font-size:12px; }
   .tour-offer .tour-bar__words { flex-basis:100%; }
   .tour-offer .tour-bar__words b,
   .tour-offer .tour-bar__words p { font-size:15px; }
-  .tour-bar__steps { order:3; flex-basis:100%; }
-  .tour-bar__steps li { width:22px; height:4px; }
+  .tour-bar__steps { order:3; flex-basis:100%; gap:7px; }
+  .tour-bar__steps li { width:26px; height:5px; }
   .tour-bar__skip,
   .tour-offer__close { font-size:15px; }
+  .tour-bar__skip { font-size:16px; }
   .tour-offer__start { height:40px; padding:0 18px; border-radius:12px; font-size:15px; }
-  .tour-hint { width:min(320px, calc(100vw - 32px)); padding:12px 14px; border-radius:3px; }
+  .tour-hint { width:min(320px, calc(100vw - 32px)); padding:26px 16px; border-radius:14px; box-shadow:inset 0 0 0 2.5px #41ed98; }
   .tour-hint p { font-size:16px; }
-  .tour__ring { border-width:2.5px; border-radius:14px; }
-  .tour__arrow path { stroke-width:2.5px; }
-  .tour__arrow .tour__line { stroke-dasharray:7 7; }
+  .tour-hint p.tour-hint__by { margin-top:6px; font-size:14px; }
+  .tour__ring { border-radius:14px; }
+  .tour__outline { stroke-width:2.5px; }
+  .tour__arrow .tour__line,
+  .tour__arrow .tour__head { stroke-width:2.5px; }
   .tour-again { left:12px; bottom:-22px; height:60px; padding:0 14px 22px; border-radius:6px; font-size:14px; line-height:20px; }
   .tour-veil { padding:96px 16px 24px; }
   .tour-card { gap:16px; }
@@ -230,8 +256,8 @@ html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
   html.tour-on .ci-home__body::after { height:132px; }
 }
 
+/* Less motion asked for: GSAP stays still on its own (motionLive); this is the one hover that moves. */
 @media (prefers-reduced-motion:reduce) {
-  .tour__ring, .tour__arrow, .tour-hint, .tour-bar, .tour-veil, .tour-card, .tour-offer { animation:none; }
   .tour-card__go:hover { transform:none; }
 }
 
@@ -243,9 +269,28 @@ html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
 .tour-again__remove:focus-visible { outline:2px solid #013f17; outline-offset:4px; }
 /* Narrower than a practice run's, so the dashboard's sections menu opens beside it, never under it. */
 .tour[data-plan='founder-demo'] .tour-bar { width:min(calc(1000 * var(--p)), calc(100vw - 32px)); }
-/* Moved up off something pinned under it (TourLayer): it glides there, and is a whole card while it is up. */
-.tour-bar { transition:translate .35s cubic-bezier(.22, 1, .36, 1); }
+/* Moved up off something pinned under it (TourLayer glides it there), and a whole card while it is up. */
 .tour-bar.is-lifted { padding-bottom:calc(20 * var(--p)); }
+/* Done: one line (the user, 2026-11-18: the second sentence "beside the other one not underneath so the rest of
+   the page is visible"). What they have, what to do next beside it, and the mint way out: a bar no taller than
+   it is during the run, so it hides as little of the page as it can. It dips and rises again to say so (TourLayer). */
+.tour-bar.is-done { gap:calc(28 * var(--p)); padding:calc(26 * var(--p)) calc(34 * var(--p)) calc(46 * var(--p)); }
+.tour-bar.is-done .tour-bar__words { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:calc(13 * var(--p)); }
+.tour-bar.is-done .tour-bar__title { margin-top:0; font-size:max(16px, calc(29 * var(--p))); line-height:1.3; letter-spacing:-.005em; white-space:nowrap; }
+.tour-bar.is-done .tour-bar__title + p { margin-top:0; color:rgb(1 45 16 / 78%); font-size:max(14px, calc(22 * var(--p))); line-height:1.3; }
+.tour-bar.is-done .tour-offer__start { flex:none; height:max(38px, calc(60 * var(--p))); padding:0 max(16px, calc(26 * var(--p))); border-radius:max(10px, calc(14 * var(--p))); font-size:max(14px, calc(21 * var(--p))); white-space:nowrap; }
+/* Once they move on (a scroll, the pointer moving about), it draws in a little further: the same line, closer set. */
+.tour-bar.is-done.is-compact { padding:calc(20 * var(--p)) calc(30 * var(--p)) calc(40 * var(--p)); }
+.tour-bar.is-done.is-compact .tour-bar__title { font-size:max(16px, calc(27 * var(--p))); }
+.tour-bar.is-done.is-compact .tour-bar__title + p { font-size:max(13px, calc(21 * var(--p))); }
+.tour-bar.is-done.is-compact .tour-offer__start { height:max(36px, calc(54 * var(--p))); }
+/* Done, on a wide window it is at the top of the page (the user, 2026-11-18: "move it to the top of the page so
+   its not in the way"): the same tab turned over, hung from the top edge as it rose from the foot, between the
+   menu and the shop's name. TourLayer sinks it out of the foot and lets it down from the top. On a phone the top
+   is the header's, so there it stays at the foot. */
+.tour-bar.is-top { top:calc(-18 * var(--p)); bottom:auto; }
+.tour-bar.is-done.is-top { padding:calc(46 * var(--p)) calc(34 * var(--p)) calc(26 * var(--p)); }
+.tour-bar.is-done.is-top.is-compact { padding:calc(40 * var(--p)) calc(30 * var(--p)) calc(20 * var(--p)); }
 .tour-again-group {
   --u:min(calc(100vw / 5000), calc(100dvh / 3097.5));
   --p:calc(var(--u) * 2.5);
@@ -266,10 +311,16 @@ html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
   .tour-again-group .tour-again { left:auto; bottom:auto; }
   .tour[data-plan='founder-demo'] .tour-bar { width:auto; }
   .tour-bar.is-lifted { padding-bottom:12px; }
-  /* Done: the words on their own row, the way out under them and as wide. */
-  .tour-bar.is-done .tour-bar__words { flex-basis:100%; }
-  .tour-bar.is-done .tour-offer__start { width:100%; }
-}
-@media (prefers-reduced-motion:reduce) {
-  .tour-bar { transition:none; }
+  /* Done: the two sentences run on as one, wrapping as they need to, and the way out under them and as wide. */
+  .tour-bar.is-done { gap:12px; padding:14px 16px 28px; }
+  .tour-bar.is-done .tour-bar__words { flex-basis:100%; display:block; }
+  .tour-bar.is-done .tour-bar__title { display:inline; margin-right:.3em; font-size:16px; white-space:normal; }
+  .tour-bar.is-done .tour-bar__title + p { display:inline; font-size:16px; }
+  /* Somebody's words, said by the bar itself on a phone: a sentence, so a little smaller than the heading it stands in for. */
+  .tour-bar.is-done .tour-bar__title.is-said { font-size:18px; line-height:1.3; letter-spacing:-.01em; }
+  .tour-bar.is-done .tour-offer__start { width:100%; height:44px; padding:0; border-radius:12px; font-size:16px; }
+  .tour-bar.is-done.is-compact { gap:10px; padding:12px 16px 26px; }
+  .tour-bar.is-done.is-compact .tour-bar__title { font-size:15px; }
+  .tour-bar.is-done.is-compact .tour-bar__title + p { font-size:15px; }
+  .tour-bar.is-done.is-compact .tour-offer__start { height:40px; border-radius:12px; font-size:15px; }
 }
