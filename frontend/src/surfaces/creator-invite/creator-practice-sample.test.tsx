@@ -72,6 +72,14 @@ describe('the practice run in the pitch build', () => {
     expect(practiceState().plan).toBeNull();
   });
 
+  it('has only the Creator’s picture at the top of the homepage: no name and no link beside it', async () => {
+    renderAt(`${SAMPLE}/management`);
+    await screen.findByRole('button', { name: 'Submit a post for Notely' });
+    expect(document.querySelector('.home__head .home__avatar')).toBeTruthy();
+    expect(document.querySelector('.home__shop')).toBeNull();
+    expect(document.querySelector('.home__head a')).toBeNull();
+  });
+
   it('opens cold as the sample Creator when nobody is signed in', async () => {
     const user = userEvent.setup();
     const router = renderAt(PRACTICE);

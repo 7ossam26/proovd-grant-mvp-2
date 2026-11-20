@@ -6,14 +6,13 @@ import { RelationshipExtras } from './FounderHomeRelationship.js';
 import { ReviewRequests } from './FounderHomeReview.js';
 import { liveGsap, useScrollThumb, type Timeline } from './FounderHomeScreens.js';
 import {
-  CREATORS_BY_SALES,
-  CREATOR_DETAILS,
   ordinal,
-  salesRank,
   type ArtCrop,
+  type CreatorDetail,
   type CreatorPlatform,
   type LeaderboardCreator,
 } from './founder-home-data.js';
+import { useHomeGifts, useLeaderboard, useRealPosts } from './home-kit.js';
 
 /** A line of text placed by its baseline, in reference pixels, as `home-copy` lays it out. */
 const at = (x: number, base: number, size: number, weight: number) => ({ '--x': x, '--b': base, '--s': size, '--w': weight }) as CSSProperties;
@@ -48,35 +47,54 @@ const TABS: readonly { value: ManageTab; label: string; x: number }[] = [
 ];
 
 /** The Relationship tab's opening line, in the design's words. */
-function overview(creator: LeaderboardCreator, brand: string): string {
-  const detail = CREATOR_DETAILS[creator.id]!;
-  return `${detail.name} Has been promoting ${brand} for ${detail.daysPromoting} days now, ${detail.pronoun} ranked ${ordinal(salesRank(creator.id))} among all other creators.`;
+function overview(detail: CreatorDetail, brand: string, rank: number): string {
+  return `${detail.name} Has been promoting ${brand} for ${detail.daysPromoting} days now, ${detail.pronoun} ranked ${ordinal(rank)} among all other creators.`;
 }
 
 const PLATFORM_NAMES: Record<CreatorPlatform, string> = { youtube: 'YouTube', podcast: 'Podcast', blog: 'Blog', tiktok: 'TikTok' };
 const VIDEO_PLATFORMS: ReadonlySet<CreatorPlatform> = new Set(['youtube', 'tiktok']);
 
-const matches = (creator: LeaderboardCreator, query: string) => {
+const matches = (creator: LeaderboardCreator, name: string, query: string) => {
   const wanted = query.trim().toLowerCase();
-  return !wanted || `${creator.handle} ${creator.role} ${CREATOR_DETAILS[creator.id]?.name ?? ''}`.toLowerCase().includes(wanted);
+  return !wanted || `${creator.handle} ${creator.role} ${name}`.toLowerCase().includes(wanted);
 };
 
 export function CreatorManagement({ sectionRef, brand }: { sectionRef: RefObject<HTMLElement | null>; brand: string }) {
-  const [selectedId, setSelectedId] = useState(CREATORS_BY_SALES[0]!.id);
+  // Every creator, best seller first, and the details of each: the sample's, with a Founder's own affiliates in
+  // the top places in their preview (home-kit).
+  const { creators: everyone, details } = useLeaderboard();
+  const [selectedId, setSelectedId] = useState(everyone[0]!.id);
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<ManageTab>('relationship');
   // Each creator keeps the bonus set for them while the page is open.
   const [bonuses, setBonuses] = useState<Record<string, number>>({});
-  // …and the bonus gifted to each, once the Founder confirms it (2026-11-17).
-  const [gifts, setGifts] = useState<Record<string, number>>({});
+  // …and the bonus gifted to each, once the Founder confirms it (2026-11-17). The homepage keeps those, so that
+  // Money Raised and Payouts count them too (home-kit, 2026-11-20); drawn on its own, this screen keeps them itself.
+  const kept = useHomeGifts();
+  const [ownGifts, setOwnGifts] = useState<Record<string, number>>({});
+  const gifts = kept?.gifts ?? ownGifts;
+  const gift = kept?.gift ?? ((creatorId: string, percent: number | null) => setOwnGifts(current => {
+    const next = { ...current };
+    if (percent === null) delete next[creatorId]; else next[creatorId] = percent;
+    return next;
+  }));
   const panel = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const listThumb = useRef<HTMLSpanElement>(null);
-  const listed = useMemo(() => CREATORS_BY_SALES.filter(creator => matches(creator, query)), [query]);
+  const listed = useMemo(() => everyone.filter(creator => matches(creator, details[creator.id]?.name ?? '', query)), [everyone, details, query]);
   // The creators list scrolls on its own, so it carries the screen's scrollbar; it hides when every card fits.
   const placeListThumb = useScrollThumb(list, listThumb, [listed]);
-  const creator = CREATORS_BY_SALES.find(entry => entry.id === selectedId)!;
-  const detail = CREATOR_DETAILS[creator.id]!;
+  const creator = everyone.find(entry => entry.id === selectedId)!;
+  const detail = details[creator.id]!;
+  // Their place by sales in the list that is showing: the sample's eight, or a real campaign's own creators.
+  const rank = everyone.indexOf(creator) + 1;
+  // On a real campaign's own homepage the Posts tab shows this creator's accepted posts, each with its own still.
+  const realPosts = useRealPosts();
+  const ownPosts = useMemo(() => realPosts?.filter(post => post.place === rank - 1).map(post => ({ still: post.still, url: post.url })), [realPosts, rank]);
+  // Where they post: one of the four the design has a mark for, or, for one of a Founder's own who posts
+  // somewhere else, the place by name and no mark.
+  const mark = detail.platform ? PLATFORM_MARKS[detail.platform] : null;
+  const where = detail.where ?? (detail.platform ? PLATFORM_NAMES[detail.platform] : 'Social');
 
   // A newly picked creator's details rise into place, and the money counts from the last one's.
   const shownCreator = useRef(selectedId);
@@ -185,7 +203,7 @@ export function CreatorManagement({ sectionRef, brand }: { sectionRef: RefObject
         <button type="button" className="home-manage__card" aria-pressed={entry.id === selectedId} onClick={() => setSelectedId(entry.id)}>
           <Avatar creator={entry} className="home-manage__card-avatar" />
           <span className="home-copy home-copy--center home-manage__card-role" style={at(0, 151.5, 20.4, 400)}>{entry.role}</span>
-          <span className="home-copy home-copy--center home-manage__card-handle" style={at(0, 180.5, 20, 500)}>{entry.handle}</span>
+          <span className={`home-copy home-copy--center home-manage__card-handle${entry.own ? ' is-own' : ''}`} style={at(0, 180.5, 20, 500)}>{entry.handle}</span>
         </button>
       </li>)}
       {listed.length === 0 && <li className="home-manage__empty">No creators match “{query.trim()}”</li>}
@@ -196,9 +214,9 @@ export function CreatorManagement({ sectionRef, brand }: { sectionRef: RefObject
     {/* Drawn at the design's sizes, then set a touch smaller as a whole. */}
     <div className="home-manage__profile">
       <Avatar creator={creator} className="home-manage__avatar home-manage__swap" />
-      <p className="home-copy home-manage__cut home-manage__swap" style={at(708.2, 197.8, 19.9, 500)}>{`Creator cut is currently ${detail.cut}%`}</p>
-      <span className="home-manage__platform home-manage__swap">{PLATFORM_MARKS[detail.platform]}</span>
-      <p className="home-copy home-manage__role home-manage__swap" style={at(772.7, 257.5, 33.6, 500)}>
+      {mark &&<span className="home-manage__platform home-manage__swap">{mark}</span>}
+      {/* With no mark before it, what they are starts where the mark would. */}
+      <p className="home-copy home-manage__role home-manage__swap" style={at(mark ? 772.7 : 708.5, 257.5, 33.6, 500)}>
         <span className="home-manage__role-text">{creator.role}</span>
         <svg className="home-manage__role-link" viewBox="0 0 22 23" aria-hidden="true"><path d="M9 1.5H2v19h18v-8M12.5 9.5 20 2M14 1.5h6.5v6.5" /></svg>
       </p>
@@ -224,7 +242,7 @@ export function CreatorManagement({ sectionRef, brand }: { sectionRef: RefObject
       <div className="home-manage__track" style={{ '--end': tab === 'relationship' ? RELATIONSHIP_END : 0 } as CSSProperties}>
         {tab === 'relationship' && <>
           <h3 className="home-copy home-manage__swap" style={at(488.9, 586.5, 34, 400)}>Relationship Overview</h3>
-          <p className="home-manage__body home-manage__swap">{overview(creator, brand)}</p>
+          <p className="home-manage__body home-manage__swap">{overview(detail, brand, rank)}</p>
           <RelationshipExtras
             key={creator.id}
             name={detail.name}
@@ -232,11 +250,7 @@ export function CreatorManagement({ sectionRef, brand }: { sectionRef: RefObject
             bonus={bonuses[creator.id] ?? detail.bonus}
             onBonus={next => setBonuses(current => ({ ...current, [creator.id]: next }))}
             gifted={gifts[creator.id] ?? null}
-            onGift={percent => setGifts(current => {
-              const next = { ...current };
-              if (percent === null) delete next[creator.id]; else next[creator.id] = percent;
-              return next;
-            })}
+            onGift={percent => gift(creator.id, percent)}
           />
         </>}
         {tab === 'review' && <ReviewRequests key={creator.id} name={detail.name} />}
@@ -247,20 +261,24 @@ export function CreatorManagement({ sectionRef, brand }: { sectionRef: RefObject
           creator={creator}
           name={detail.name}
           postsLive={detail.postsLive}
-          platform={PLATFORM_NAMES[detail.platform]}
-          mark={PLATFORM_MARKS[detail.platform]}
-          video={VIDEO_PLATFORMS.has(detail.platform)}
+          platform={where}
+          mark={mark}
+          video={!!detail.platform && VIDEO_PLATFORMS.has(detail.platform)}
+          own={ownPosts}
         />}
       </div>
     </div>
 
     {/* The right column starts on the same line as the sidebar's title and the photo. */}
-    <p className="home-manage__right home-manage__swap" style={fromRight(1959.3, 258.4, 20.4, 600)}>{`Ranked ${ordinal(salesRank(creator.id))}`}</p>
+    <p className="home-manage__right home-manage__swap" style={fromRight(1959.3, 258.4, 20.4, 600)}>{`Ranked ${ordinal(rank)}`}</p>
     <p className="home-manage__right home-manage__among home-manage__swap" style={fromRight(1964.9, 292, 19.9, 400)}>among all other creators.</p>
     <p className="home-manage__right home-manage__green home-manage__swap" style={fromRight(1955, 362, 19.7, 600)}>{`Money ${detail.name} Made`}</p>
     {/* The design draws the amount narrower than the font's own shapes. */}
     <p className="home-manage__right home-manage__green home-manage__money" data-to={detail.earned} style={fromRight(1957, 452.5, 92.6, 650)}>{`$${detail.earned}`}</p>
     <button type="button" className="home-manage__terminate" aria-disabled="true">Terminate Relationship</button>
+    {/* Under the button with room between them, and a little larger than it was beside the picture (2026-11-20).
+        A gifted bonus is part of what they get on every sale, so it is counted in. */}
+    <p className="home-manage__right home-manage__green home-manage__cut home-manage__swap" style={fromRight(1959, 612.5, 22.4, 500)}>{`Creator cut is currently ${detail.cut + (gifts[creator.id] ?? 0)}%`}</p>
   </section>;
 }
 
@@ -273,7 +291,7 @@ export function buildManagementReveal(section: HTMLElement): Timeline | null {
     .fromTo(all('.home-manage__title, .home-manage__search'), { autoAlpha: 0, y: 22 }, { autoAlpha: 1, y: 0, duration: 0.75, stagger: 0.07 }, 0)
     .fromTo(all('.home-manage__card'), { autoAlpha: 0, x: -40 }, { autoAlpha: 1, x: 0, duration: 0.85, stagger: 0.07 }, 0.12)
     .fromTo(all('.home-manage__avatar'), { autoAlpha: 0, scale: 0.8 }, { autoAlpha: 1, scale: 1, duration: 0.9, ease: 'back.out(1.6)' }, 0.18)
-    .fromTo(all('.home-manage__cut, .home-manage__platform, .home-manage__role, .home-manage__handle'), { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, duration: 0.7, stagger: 0.06 }, 0.28)
+    .fromTo(all('.home-manage__platform, .home-manage__role, .home-manage__handle'), { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, duration: 0.7, stagger: 0.06 }, 0.28)
     .fromTo(all('.home-manage__tab'), { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.6, stagger: 0.05 }, 0.42)
     .fromTo(all('.home-manage__track > *'), { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.08 }, 0.55)
     .fromTo(all('.home-manage__right, .home-manage__terminate'), { autoAlpha: 0, x: 30 }, { autoAlpha: 1, x: 0, duration: 0.75, stagger: 0.06 }, 0.35)

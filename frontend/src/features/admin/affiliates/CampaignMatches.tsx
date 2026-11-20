@@ -19,23 +19,31 @@
  * until somebody has accepted it — after that the server refuses, and says to
  * remove and set again so both are asked afresh. The record of each change is
  * the offer history the server keeps.
+ *
+ * ── Posts, and the dashboard sim (2026-11-19) ──────────────────────────────
+ * Each affiliate's handed-in posts are accepted, or sent back with what to
+ * change, from their row. The first post accepted starts this Founder's
+ * dashboard sim at Day 1; its day is shown once, over the affiliates, because
+ * one campaign has one sim, and it moves only when Admin moves it there.
  */
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { AdminRequestError } from '../api.js';
 import { AddAffiliateDialog } from './AddAffiliateDialog.js';
-import { AffiliateFace, MatchPosts } from './AffiliateParts.js';
+import { AffiliateFace, MatchPosts, SimDay, postName } from './AffiliateParts.js';
 import {
   AFFILIATE_SHARE_PERCENT,
   MATCH_STATE_LABELS,
   channelLabel,
+  decidePost,
   decisionLabel,
   fetchCampaignMatches,
   issueInvitationLink,
   percentLabel,
   removeCampaignMatch,
   setCampaignMatch,
+  setSimDay,
   type CampaignMatches,
 } from './api.js';
 
@@ -181,6 +189,25 @@ export function CampaignMatchesSection({ campaignId, founderName: givenName, onC
     } finally {
       setBusy(false);
     }
+  }
+
+  /**
+   * A decision on a post, or a move of the dashboard sim's day (2026-11-19). Neither answers with the list, so it
+   * is read again after the write. Resolves to true once it went through. A refusal can mean this screen is behind
+   * (somebody else decided the post, or the sim has not started), so the list is read again under the server's
+   * words.
+   */
+  async function settle(work: () => Promise<unknown>, done: string): Promise<boolean> {
+    if (!campaignId) return false;
+    const failed = await write(async () => {
+      await work();
+      // Saved by now. If the list cannot be read again it stays as it was, rather than the write being called refused.
+      return fetchCampaignMatches(campaignId).catch(() => view ?? { matches: [], pool: [] });
+    }, done);
+    if (!failed) return true;
+    setProblem(failed);
+    fetchCampaignMatches(campaignId).then(setView).catch(() => undefined);
+    return false;
   }
 
   /**
@@ -350,8 +377,19 @@ export function CampaignMatchesSection({ campaignId, founderName: givenName, onC
           </p>
         ) : null}
 
+        {/* One campaign, so one sim and one day: every row carries the same one. It is shown once, over the
+            affiliates whose posts start it. */}
+        {matches.length > 0 ? (
+          <SimDay
+            day={matches[0]?.simDay ?? null}
+            busy={busy}
+            onMove={(day) => settle(() => setSimDay(campaignId as string, day), `The dashboard sim for ${founderName} is on Day ${day}.`)}
+          />
+        ) : null}
+
         {matches.map((match) => {
           const name = match.name ?? match.handle ?? 'Unnamed affiliate';
+          const who = name.split(/\s+/)[0] ?? name;
           const link = links[match.prospectId];
           const context = [channelLabel(match.platform), match.niche].filter(Boolean).join(' · ');
           return (
@@ -390,7 +428,20 @@ export function CampaignMatchesSection({ campaignId, founderName: givenName, onC
                   <dd>{MATCH_STATE_LABELS[match.state]}</dd>
                 </div>
               </dl>
-              <MatchPosts posts={match.posts} who={name.split(/\s+/)[0] ?? name} state={match.state} />
+              <MatchPosts
+                posts={match.posts}
+                who={who}
+                state={match.state}
+                busy={busy}
+                onDecide={(post, outcome, detail) =>
+                  settle(
+                    () => decidePost(post.id, outcome, detail),
+                    outcome === 'accept'
+                      ? `${who}’s ${postName(post)} is accepted.`
+                      : `${who} was asked to change their ${postName(post)}.`,
+                  )
+                }
+              />
               <div className="inline-actions">
                 {match.percent === AFFILIATE_SHARE_PERCENT ? null : (
                   <button

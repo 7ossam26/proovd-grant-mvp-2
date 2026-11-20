@@ -22,6 +22,7 @@ import { roleHome } from './lib/session.js';
 import { CampaignBuild } from './surfaces/founder/CampaignBuild.js';
 import { CampaignPreview } from './surfaces/founder/CampaignPreview.js';
 import { FounderHome, FounderHomePractice } from './surfaces/founder/FounderHome.js';
+import { FounderCampaignPage } from './surfaces/founder/FounderCampaignPage.js';
 import { BackersPage } from './surfaces/founder/BackersPage.js';
 import { SettingsPage } from './surfaces/founder/SettingsPage.js';
 import { FounderCampaigns } from './surfaces/founder/FounderCampaigns.js';
@@ -256,13 +257,18 @@ const rootChildren: RouteObject[] = [
       */
       { path: 'support', element: <SupportPage /> },
       ...policyRoutes,
-      // Phase 14b (§18, §33.6). Approved live campaigns, by id. A `/c/:code`
-      // tracking-link click redirects here after setting the attribution cookie.
-      {
-        path: 'campaign/:campaignId',
-        element: <LiveCampaignPage />,
-      },
     ],
+  },
+  {
+    // Phase 14b (§18, §33.6). Approved live campaigns, by id. A `/c/:code`
+    // tracking-link click redirects here after setting the attribution cookie.
+    //
+    // Outside `PublicLayout` since 2026-11-20: a live campaign is the designed
+    // campaign page filling the window, with no site header or footer round
+    // it. `LiveCampaignPage` puts the public shell back itself for the two
+    // things that still belong in it, an ended campaign and an unknown address.
+    path: 'campaign/:campaignId',
+    element: <LiveCampaignPage />,
   },
   {
     // §5.1, §5.2, §5.3, §5.5. The one sign-in address, and the reset that
@@ -952,6 +958,15 @@ const rootChildren: RouteObject[] = [
     */
     path: 'campaigns/:campaignId/home/practice',
     element: <FounderHomePractice />,
+  },
+  {
+    /*
+      The Founder's campaign page as a backer sees it (2026-11-20): the page
+      Manage Shop shows, with none of the editor round it. The link under the
+      shop's name at the top of the homepage opens it in a tab of its own.
+    */
+    path: 'campaigns/:campaignId/page',
+    element: <FounderCampaignPage />,
   },
   {
     /*

@@ -10,6 +10,7 @@
  */
 
 import { answerMatch, handInMatchPost, type AccountPitch, type AccountPost } from '../creator/api.js';
+import { creatorDetailsWith, leaderboardWith, moneyProgressAt } from '../founder/founder-home-data.js';
 import { tourNote } from '../tour/tour.js';
 import type { Invite } from './invite.js';
 
@@ -63,6 +64,28 @@ export interface PitchMatch {
   posts: AccountPost[];
 }
 
+/**
+ * A campaign's run as its sim has it, for the affiliate in a place on a day: what the Founder's homepage shows
+ * for the creator in that place of its leaderboard on that day (founder-home-data, "The sim"), so the two
+ * dashboards agree. Their earnings follow from the sales at their own share.
+ */
+export function simRunning(sim: { day: number; days: number; place: number }): NonNullable<Pitch['running']> {
+  const board = leaderboardWith([], sim.day);
+  const place = Math.min(Math.max(0, sim.place), board.length - 1);
+  const row = board[place]!;
+  const detail = creatorDetailsWith([], sim.day)[row.id]!;
+  return {
+    day: sim.day,
+    days: sim.days,
+    raised: moneyProgressAt(sim.day)['on-track'].raised,
+    clicks: row.clicks,
+    // What was sold through their link, read back from what the Founder's page says it earned them.
+    sales: Math.round((detail.earned / detail.cut) * 10_000) / 100,
+    orders: row.sold,
+    rank: place + 1,
+  };
+}
+
 /** The pale fills the brand tone chips wear, in turn. */
 const TONE_FILLS = ['#f6fca0', '#e1f8fb', '#f3e8ff', '#ffe8d6', '#e3fbe9', '#eef1f5'];
 
@@ -88,7 +111,9 @@ export function pitchFromAccount(row: AccountPitch): Pitch {
     tones: row.tones.map((label, index) => ({ label, color: TONE_FILLS[index % TONE_FILLS.length]! })),
     socials: row.socials,
     meetingUrl: null,
-    ...(row.running ? { running: row.running } : {}),
+    // A campaign with a sim shows the sim's day and figures in place of its own (the user, 2026-11-19: both the
+    // Founder's and the affiliate's dashboards follow the sim).
+    ...(row.sim ? { running: simRunning(row.sim) } : row.running ? { running: row.running } : {}),
     match: { decision: row.decision, founderDecision: row.founderDecision, state: row.state, link: row.link, posts: row.posts ?? [] },
   };
 }

@@ -13,7 +13,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 
 import { startHarness, type Harness } from './app-harness.js';
 import { seedUser } from './admin-session.js';
@@ -25,6 +25,7 @@ import { founderClaimProfiles } from '../db/schema/vetting.js';
 import { stripeConnectedAccounts, providerObjects } from '../db/schema/payments.js';
 import { campaignBuild, campaignRewardPackages } from '../db/schema/build.js';
 import { backerIdentities, deduplicationCases } from '../db/schema/reservations.js';
+import { founderNotifications } from '../db/schema/founder-notifications.js';
 import { cancelReservation } from '../reservations/cancellation.js';
 import { sweepPrechargeReminders } from '../reservations/reminder.js';
 import { decideDeduplicationCase } from '../reservations/dedup-admin.js';
@@ -227,6 +228,38 @@ describe('§33.7.1 — cancellation is safe and reference-aware', () => {
     expect(second.status).toBe('already_canceled');
     expect(h.sentEmails.messages.length).toBe(afterFirst); // no second email
     expect(afterFirst).toBeGreaterThan(emailsBefore);
+  });
+
+  it('tells the Founder on their homepage: a new backer, then the cancellation, once each (2026-11-19)', async () => {
+    const c = await seedLiveCampaign('t1c', { type: 'pre_launch' });
+    const backer = contact();
+    const res = await placePreorder(c.campaignId, preorderBody({ contact: backer }));
+    expect(res.status).toBe(201);
+    const reservationId = res.body.reservationId as string;
+    const told = () =>
+      h.db
+        .select({ kind: founderNotifications.kind, detail: founderNotifications.detail, readAt: founderNotifications.readAt })
+        .from(founderNotifications)
+        .where(eq(founderNotifications.campaignId, c.campaignId))
+        .orderBy(asc(founderNotifications.createdAt));
+
+    // What §19's operational share already gives the Founder: the email, what was chosen, its pre-tax price.
+    expect(await told()).toEqual([
+      { kind: 'backer_new', detail: { who: backer.email, plan: 'Reward 1', amountCents: '2500' }, readAt: null },
+    ]);
+
+    const [row] = await h.db.select().from(reservations).where(eq(reservations.id, reservationId));
+    const cancel = () =>
+      cancelReservation(
+        { db: h.db, gateway, audit, connectedAccountId: c.connectedAccountId },
+        { reservationId, backerIdentityId: row!.backerIdentityId, actor: 'backer:test' },
+      );
+    expect((await cancel()).status).toBe('canceled');
+    expect((await cancel()).status).toBe('already_canceled');
+    expect((await told()).map((notification) => [notification.kind, notification.detail])).toEqual([
+      ['backer_new', { who: backer.email, plan: 'Reward 1', amountCents: '2500' }],
+      ['backer_canceled', { who: backer.email, plan: 'Reward 1' }],
+    ]);
   });
 });
 

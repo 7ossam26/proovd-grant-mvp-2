@@ -209,7 +209,10 @@ const stateSweepRoutes = FLOW_ROUTES.filter(
 describe('§33.11.1 — every principal flow renders its real content', () => {
   it.each(FLOW_ROUTES)('$flow · $path has no automatically detectable violation', async ({ path }) => {
     const { container } = await renderFlowRoute(path);
-    expect(await axe(container)).toHaveNoViolations();
+    // `iframes: false`: axe checks a frame's own element (its title, say) but does not try to reach inside it.
+    // jsdom never loads a frame's document, and axe throws rather than scans when it tries (2026-11-20, when a
+    // live campaign's address became the designed page in a frame).
+    expect(await axe(container, { iframes: false })).toHaveNoViolations();
   });
 
   it('reaches every flow with the fixtures it needs, and none falls back to an error', async () => {
@@ -360,11 +363,46 @@ describe('§33.11.7 — every failure state answers the six questions', () => {
   });
 });
 
+/**
+ * The flows that wait behind the designed campaign page's quiet cover.
+ *
+ * DELIBERATELY CHANGED 2026-11-20. A live campaign's address is now the
+ * designed campaign page (the one the Founder sees in Manage Shop and Admin
+ * approves), and the owner asked for it to wait under the same quiet cover the
+ * Founder's own view of that page uses: the Proovd logo and one line saying
+ * the page is opening. That cover is not a `StatePanel` and does not answer
+ * §27.1's six questions; these two rows passed before only because the address
+ * showed `PageLoading`. They are taken out of the six-question sweep by name
+ * rather than made to pass with hidden text, and what the cover does owe is
+ * asserted in its place below.
+ */
+const QUIET_COVER_FLOWS = new Set(['public_campaign', 'backer_checkout']);
+
 describe('§33.11.7 — every loading state answers the six questions', () => {
   // §33.11.7 names loading beside failure, and §27.1's list includes the
   // waiting state. A read that never resolves is what a person meets on a slow
   // connection, and "Loading…" answers one question of six.
-  const loadingRoutes = stateSweepRoutes;
+  const loadingRoutes = stateSweepRoutes.filter((route) => !QUIET_COVER_FLOWS.has(route.flow));
+
+  it.each(stateSweepRoutes.filter((route) => QUIET_COVER_FLOWS.has(route.flow)))(
+    '$flow · $path waits behind the campaign page’s quiet cover',
+    async ({ path }) => {
+      vi.stubGlobal('fetch', () => new Promise<Response>(() => {}));
+      const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
+      const { container } = render(<RouterProvider router={router} />);
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+
+      // It says what is happening, as the page's one heading and as a status,
+      // and frames nothing until it is known to be a live campaign.
+      const cover = container.querySelector('[role="status"]');
+      expect(cover?.querySelector('h1')?.textContent, path).toBe('Opening this campaign page…');
+      expect(container.querySelectorAll('h1'), path).toHaveLength(1);
+      expect(container.querySelector('iframe'), path).toBeNull();
+      expect(namingViolations(visibleText(container), 'backer'), path).toEqual([]);
+    },
+  );
 
   it.each(loadingRoutes)('$flow · $path', async ({ path }) => {
     // A server that accepts the request and never answers.

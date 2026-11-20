@@ -33,6 +33,7 @@ import {
 import { AdminRequestError } from '../api.js';
 import { photoDataUrl } from '../photo.js';
 import { readXMessage } from './api.js';
+import { linkRepeat } from './showcaseRepeats.js';
 
 export const CHANNEL_PLATFORM_NAMES: Record<ChannelPlatform, string> = {
   youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', x: 'X', twitch: 'Twitch', kick: 'Kick', reddit: 'Reddit', discord: 'Discord', podcast: 'Podcast', website: 'Website',
@@ -189,7 +190,11 @@ export function MessagesPart({ value, onChange, disabled = false }: PartProps) {
   );
 }
 
-export function ChannelsPart({ value, onChange, disabled = false }: PartProps) {
+/**
+ * `mainLink` is the link a Founder already has as their main one: a row that gives it again, or gives a link an
+ * earlier row has, says so under itself (2026-11-20, `showcaseRepeats.ts`). Saving waits on it at the parent.
+ */
+export function ChannelsPart({ value, onChange, disabled = false, mainLink = null }: PartProps & { mainLink?: string | null }) {
   const channels = value.channels ?? [];
   const set = (at: number, part: Partial<ShowcaseChannel>) =>
     onChange({
@@ -210,22 +215,27 @@ export function ChannelsPart({ value, onChange, disabled = false }: PartProps) {
       </div>
       {channels.length > 0 ? (
         <ul className="showcase-stats showcase-channels">
-          {channels.map((channel, at) => (
-            <li key={at}>
-              <span className="showcase-channels__platform">{channel.url.trim() ? CHANNEL_PLATFORM_NAMES[channel.platform] : 'Platform'}</span>
-              <label>
-                <span className="sr-only">Link to platform {at + 1}</span>
-                <input type="url" inputMode="url" placeholder="https://tiktok.com/@name" maxLength={SHOWCASE_LIMITS.url} autoComplete="off" value={channel.url} disabled={disabled} onChange={(event) => set(at, { url: event.target.value })} />
-              </label>
-              <label>
-                <span className="sr-only">Their audience on platform {at + 1}</span>
-                <input placeholder="120K followers" maxLength={SHOWCASE_LIMITS.audience} autoComplete="off" value={channel.audience ?? ''} disabled={disabled} onChange={(event) => set(at, { audience: event.target.value })} />
-              </label>
-              <button type="button" disabled={disabled} aria-label={`Remove platform ${at + 1}`} onClick={() => onChange({ ...value, channels: channels.filter((_, index) => index !== at) })}>
-                Remove
-              </button>
-            </li>
-          ))}
+          {channels.map((channel, at) => {
+            const repeat = linkRepeat(channels, at, mainLink);
+            return (
+              <li key={at}>
+                <span className="showcase-channels__platform">{channel.url.trim() ? CHANNEL_PLATFORM_NAMES[channel.platform] : 'Platform'}</span>
+                <label>
+                  <span className="sr-only">Link to platform {at + 1}</span>
+                  <input type="url" inputMode="url" placeholder="https://tiktok.com/@name" maxLength={SHOWCASE_LIMITS.url} autoComplete="off" value={channel.url} disabled={disabled} aria-invalid={repeat ? true : undefined} onChange={(event) => set(at, { url: event.target.value })} />
+                </label>
+                <label>
+                  <span className="sr-only">Their audience on platform {at + 1}</span>
+                  <input placeholder="120K followers" maxLength={SHOWCASE_LIMITS.audience} autoComplete="off" value={channel.audience ?? ''} disabled={disabled} onChange={(event) => set(at, { audience: event.target.value })} />
+                </label>
+                <button type="button" disabled={disabled} aria-label={`Remove platform ${at + 1}`} onClick={() => onChange({ ...value, channels: channels.filter((_, index) => index !== at) })}>
+                  Remove
+                </button>
+                {/* The same link twice is one platform shown twice: said here, where it was typed. */}
+                {repeat ? <p className="showcase-note showcase-repeat" role="alert">{repeat}</p> : null}
+              </li>
+            );
+          })}
         </ul>
       ) : null}
       {channels.length < SHOWCASE_LIMITS.channels ? (

@@ -30,11 +30,20 @@ import { Button, StatePanel, Field, Input, NO_ACTION } from '../../../components
 
 export interface MagicLinkRequestProps {
   campaignId: string;
+  /**
+   * False where whatever holds the form already asks the question as its own
+   * title (2026-11-20: the drawer on the designed campaign page), so it is not
+   * said twice.
+   */
+  heading?: boolean;
 }
+
+/** The form's question, for a holder that titles itself with it. */
+export const MAGIC_LINK_QUESTION = 'Already pre-ordered?';
 
 type State = 'idle' | 'sending' | 'asked';
 
-export function MagicLinkRequest({ campaignId }: MagicLinkRequestProps) {
+export function MagicLinkRequest({ campaignId, heading = true }: MagicLinkRequestProps) {
   const [email, setEmail] = useState('');
   const [state, setState] = useState<State>('idle');
   const fieldId = useId();
@@ -76,7 +85,7 @@ export function MagicLinkRequest({ campaignId }: MagicLinkRequestProps) {
 
   return (
     <form onSubmit={submit}>
-      <h3>Already pre-ordered?</h3>
+      {heading ? <h3>{MAGIC_LINK_QUESTION}</h3> : null}
       <p>
         Your pre-order page opens from a link we email you. If you can&rsquo;t
         find it, we&rsquo;ll send a new one. Nothing here charges anything.

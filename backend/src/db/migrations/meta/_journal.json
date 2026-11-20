@@ -652,6 +652,27 @@
       "when": 1794182400013,
       "tag": "0092_affiliate_showcase_captions",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1794182400014,
+      "tag": "0093_founder_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1794182400015,
+      "tag": "0094_campaign_sim_day",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1794182400016,
+      "tag": "0095_post_stills",
+      "breakpoints": true
     }
   ]
 }

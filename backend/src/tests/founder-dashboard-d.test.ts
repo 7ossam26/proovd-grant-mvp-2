@@ -604,6 +604,9 @@ describe('deviation 2 · the acknowledgement carries no message and cannot be un
       'postUrl',
       'publicHandle',
       'status',
+      // The public post's own picture, as its platform shows it (2026-11-20, `live/post-stills.ts`): where it
+      // loads from, and nothing of the record that was written about the post.
+      'still',
       'submissionId',
       'submittedAt',
     ]);

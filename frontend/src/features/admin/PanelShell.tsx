@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router';
 import { invalidateSession } from '../../lib/session.js';
 import { signOut } from './api.js';
+import { PasteNote, usePastedPictures } from './pastedPictures.js';
 
 /**
  * The panel's isolated reference stylesheet.
@@ -89,6 +90,9 @@ export function PanelShell({ search = false, children }: Props) {
   const navigate = useNavigate();
   const stylesReady = useReferenceStylesheet();
   const [signingOut, setSigningOut] = useState(false);
+  // A picture on the clipboard goes into the picture field being pointed at, anywhere in the panel
+  // (pastedPictures): both sections and every dialog they open are inside this frame.
+  const pasteNote = usePastedPictures();
 
   const onSignOut = useCallback(async () => {
     if (signingOut) return;
@@ -148,6 +152,7 @@ export function PanelShell({ search = false, children }: Props) {
       </header>
 
       {children}
+      <PasteNote message={pasteNote} />
     </main>
   );
 }

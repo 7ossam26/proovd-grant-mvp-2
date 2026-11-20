@@ -53,9 +53,11 @@ export const MAX_IDEAS = 12;
 export const MAX_IDEA_LENGTH = 140;
 
 export interface PageDesignBrand {
+  /** The main colour, always `#RRGGBB` (a gradient primary's first stop). */
   color: string;
   mode: 'light' | 'dark';
   vibe: number;
+  /** The palette: each `color` is `#RRGGBB` or a gradient (`normalizeSwatch`). */
   colors: Array<{ color: string; role: string }>;
 }
 
@@ -131,6 +133,23 @@ export const MAX_PAGE_DESIGN_BYTES = 200_000;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** The Color step's gradient, exactly: whole degrees and two six-digit stops. */
+const GRADIENT = /^linear-gradient\(\s*(\d{1,3})deg\s*,\s*(#[0-9a-f]{6})\s*,\s*(#[0-9a-f]{6})\s*\)$/i;
+
+/**
+ * One palette entry in the form it is stored: `#RRGGBB`, or a gradient the
+ * Founder set (2026-11-20), `linear-gradient(<0–360>deg, #RRGGBB, #RRGGBB)`.
+ * Null for anything else. Nothing looser is taken, because the page writes the
+ * value into its CSS; the gradient is rebuilt from its parts, never kept as sent.
+ */
+export function normalizeSwatch(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  if (HEX.test(value)) return value.toUpperCase();
+  const gradient = value.trim().match(GRADIENT);
+  if (!gradient || Number(gradient[1]) > 360) return null;
+  return `linear-gradient(${Number(gradient[1])}deg, ${gradient[2]!.toUpperCase()}, ${gradient[3]!.toUpperCase()})`;
+}
+
 /** The brand settings, or null to clear them; 'invalid' when the shape is wrong. */
 export function normalizeBrand(raw: unknown): PageDesignBrand | null | 'invalid' {
   if (raw === null) return null;
@@ -144,10 +163,12 @@ export function normalizeBrand(raw: unknown): PageDesignBrand | null | 'invalid'
   if (raw['colors'] !== undefined) {
     if (!Array.isArray(raw['colors']) || raw['colors'].length > 8) return 'invalid';
     for (const entry of raw['colors']) {
-      if (!isRecord(entry) || typeof entry['color'] !== 'string' || !HEX.test(entry['color'])) return 'invalid';
+      // A gradient entry is kept whole, so saving the brand here never flattens what the Founder set.
+      const swatch = isRecord(entry) ? normalizeSwatch(entry['color']) : null;
+      if (!isRecord(entry) || swatch === null) return 'invalid';
       const role = typeof entry['role'] === 'string' ? entry['role'] : 'auto';
       if (!ROLE.test(role)) return 'invalid';
-      colors.push({ color: entry['color'].toUpperCase(), role });
+      colors.push({ color: swatch, role });
     }
   }
   return { color: color.toUpperCase(), mode, vibe, colors };

@@ -8,12 +8,13 @@
  */
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { endPractice, practiceState, practiceStatus } from '../tour/tour.js';
 import { FOUNDER_DEMO } from '../tour/tours.js';
-import { fetchBuild, fetchFounderDetails, fetchMatches, fetchWorkspace, type FounderMatch } from './api.js';
-import { FounderHome, FounderHomePractice } from './FounderHome.js';
+import { fetchBuild, fetchFounderDetails, fetchMatches, fetchPageContent, fetchWorkspace, type FounderMatch } from './api.js';
+import { FounderHome, FounderHomePractice, previewKit, recapOf } from './FounderHome.js';
+import { FOUNDER_KIT } from './home-kit.js';
 
 vi.mock('../founder-flow/referenceWalkthrough.js', async original => ({ ...(await original<Record<string, unknown>>()), PITCH_DEMO: true }));
 vi.mock('./api.js', async original => ({
@@ -22,6 +23,7 @@ vi.mock('./api.js', async original => ({
   fetchFounderDetails: vi.fn(),
   fetchMatches: vi.fn(),
   fetchBuild: vi.fn(),
+  fetchPageContent: vi.fn(),
 }));
 
 beforeEach(() => {
@@ -50,8 +52,13 @@ function renderAt(path: string, own: ReactElement = <h1>{OWN}</h1>) {
   return router;
 }
 
-/** A moment is moved on with a click, as with Enter or Space. */
-const past = async (label: string) => fireEvent.click(await screen.findByRole('region', { name: label }));
+/** The recap's own way past. */
+const skipRecap = () => fireEvent.click(screen.getByRole('button', { name: 'Skip Recap' }));
+/** A moment's loading is moved on with a click, as with Enter or Space; that lands on its recap, which is then skipped. */
+const past = async (label: string) => {
+  fireEvent.click(await screen.findByRole('region', { name: label }));
+  skipRecap();
+};
 /** Opens the preview and goes past its opening moment, onto the homepage. */
 async function start(path = '/campaigns/c-1/home/practice') {
   const router = renderAt(path);
@@ -77,6 +84,25 @@ const throughSections = async () => {
   }
 };
 
+/** Who Reach's list shows, by name, in its order. */
+const listed = () => Array.from(document.querySelectorAll('.home__list--creators .home-creator'), creator => creator.getAttribute('aria-label'));
+const board = () => screen.getByRole('region', { name: 'Creator leaderboard' });
+const boardRows = () => [...board().querySelectorAll('.home-board__row')];
+const boardHandles = () => boardRows().map(row => row.querySelector('.home-board__name')?.textContent);
+const podium = () => within(screen.getByRole('list', { name: 'Top sellers' })).getAllByRole('listitem').map(place => place.getAttribute('aria-label'));
+const manage = () => screen.getByRole('region', { name: 'Creator management' });
+const manageCards = () => within(screen.getByRole('list', { name: 'Creators' })).getAllByRole('button');
+const manageHandles = () => manageCards().map(card => card.querySelector('.home-manage__card-handle')?.textContent);
+const facts = () => screen.getByRole('region', { name: 'Quick facts' });
+/** Who Live Posts can be narrowed to, as its menu lists them; the menu is closed again on the row it was on. */
+const liveCreators = () => {
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Creator' }), { key: 'Enter' });
+  const rows = screen.getAllByRole('menuitemradio').map(item => item.textContent);
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'All creators' }));
+  return rows;
+};
+const PHOTO = 'data:image/png;base64,AAAA';
+
 const match = (handle: string, state: FounderMatch['state'] = 'matched'): FounderMatch => ({
   associationId: handle, handle, photo: null, platform: 'tiktok', audience: null, niche: null, bio: null, percent: 30, decision: 'yes' as FounderMatch['decision'], affiliateDecision: null, state,
 });
@@ -92,8 +118,22 @@ describe('the Founder’s preview', () => {
     // Nothing runs behind it: the homepage and its run start once it has gone.
     expect(practiceState().plan).toBeNull();
     expect(screen.queryByRole('region', { name: 'Demo' })).toBeNull();
+    expect(opening.getAttribute('data-phase')).toBe('load');
 
+    // A click moves the loading on, to its recap: what happened "while you were gone", the day's three figures,
+    // and who did best: who tops the sample's leaderboard.
     fireEvent.click(opening);
+    expect(opening.getAttribute('data-phase')).toBe('recap');
+    expect(within(opening).getByRole('heading', { name: 'While you were gone...' })).toBeTruthy();
+    for (const said of ['Clicks Wed 23', '270K', 'Revenue Wed 23', '$2400', 'Views Wed 23', '650K']) expect(opening.textContent).toContain(said);
+    expect(within(opening).getByRole('heading', { name: 'Best Performing Affiliate' })).toBeTruthy();
+    for (const said of ['@that-boy-charles', 'Youtuber', '280K views', '60K Clicks', '$560 in revenue']) expect(opening.textContent).toContain(said);
+    // Still nothing behind it, and a click that is not on its way past moves nothing on.
+    fireEvent.click(opening);
+    expect(practiceState().plan).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Demo' })).toBeNull();
+
+    skipRecap();
     expect((await bar()).textContent).toContain('Example numbers');
     expect((await bar()).textContent).toContain('See who’s selling for you');
     expect(screen.queryByRole('region', { name: OPENING })).toBeNull();
@@ -104,18 +144,63 @@ describe('the Founder’s preview', () => {
     expect(document.querySelectorAll('.home__list--creators .home-creator').length).toBeGreaterThanOrEqual(2);
   });
 
-  it('plays its opening by itself, and Enter moves it on as a click does', async () => {
+  it('plays its opening by itself, and Enter moves its loading on as a click does', async () => {
     renderAt('/campaigns/c-1/home/practice');
-    fireEvent.keyDown(await screen.findByRole('region', { name: OPENING }), { key: 'Enter' });
+    const opening = await screen.findByRole('region', { name: OPENING });
+    fireEvent.keyDown(opening, { key: 'Enter' });
+    // Onto the recap, where Enter is its own button's to answer, and Escape leaves from anywhere.
+    expect(opening.getAttribute('data-phase')).toBe('recap');
+    fireEvent.keyDown(opening, { key: 'Enter' });
+    expect(screen.queryByRole('region', { name: 'Demo' })).toBeNull();
+    fireEvent.keyDown(opening, { key: 'Escape' });
     await step('Step 1 of 4');
     cleanup();
     endPractice();
 
-    // Left alone, its seven seconds of loading pass and it goes.
-    renderAt('/campaigns/c-1/home/practice');
-    await screen.findByRole('region', { name: OPENING });
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Demo' })).not.toBeNull(), { timeout: 9500 });
+    // Left alone, its seven seconds of loading pass, the recap's three parts stand in turn, and it goes.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderAt('/campaigns/c-1/home/practice');
+      const alone = await screen.findByRole('region', { name: OPENING });
+      await act(() => vi.advanceTimersByTimeAsync(6500));
+      expect(alone.getAttribute('data-phase')).toBe('load');
+      await act(() => vi.advanceTimersByTimeAsync(600));
+      expect(alone.getAttribute('data-phase')).toBe('recap');
+      expect(alone.getAttribute('data-beat')).toBe('a');
+      await act(() => vi.advanceTimersByTimeAsync(1700));
+      expect(alone.getAttribute('data-beat')).toBe('b');
+      await act(() => vi.advanceTimersByTimeAsync(2600));
+      expect(alone.getAttribute('data-beat')).toBe('c');
+      expect(screen.queryByRole('region', { name: 'Demo' })).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(3100));
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Demo' })).not.toBeNull());
+    } finally {
+      vi.useRealTimers();
+    }
   }, 17000);
+
+  it('names a sample affiliate as the recap’s best, never one of the Founder’s own', async () => {
+    // Who tops the sample's leaderboard, with the day's figures and what they brought in as drawn.
+    expect(recapOf()).toMatchObject({
+      day: 'Wed 23',
+      clicks: { label: 'Clicks', value: 270, suffix: 'K' },
+      revenue: { label: 'Revenue', prefix: '$', value: 2400 },
+      views: { label: 'Views', value: 650, suffix: 'K' },
+      best: { handle: '@that-boy-charles', role: 'Youtuber', photo: '/assets/founder-home/creator-night.webp', views: '280K views', clicks: '60K Clicks', revenue: '$560 in revenue' },
+    });
+
+    // A Founder with affiliates of their own still sees the sample's there: made-up views, clicks and money are
+    // not put beside a real person's name and face.
+    vi.mocked(fetchWorkspace).mockResolvedValue({ workspace: { businessName: 'Lumen' } } as never);
+    vi.mocked(fetchMatches).mockResolvedValue({ matches: [{ ...match('@maya'), photo: 'data:image/png;base64,AAAA' }, match('@jonas')] });
+    renderAt('/campaigns/c-1/home/practice');
+    const opening = await screen.findByRole('region', { name: OPENING });
+    fireEvent.click(opening);
+    expect(opening.getAttribute('data-phase')).toBe('recap');
+    expect(opening.textContent).toContain('@that-boy-charles');
+    expect(opening.textContent).not.toContain('@maya');
+    expect(opening.querySelector('img[src="data:image/png;base64,AAAA"]')).toBeNull();
+  });
 
   it('is the Founder’s own: their shop, their picture and their creators, in the opening and on the page', async () => {
     vi.mocked(fetchWorkspace).mockResolvedValue({ workspace: { businessName: 'Lumen' } } as never);
@@ -127,11 +212,16 @@ describe('the Founder’s preview', () => {
     // Their company's name in the sentence.
     expect(opening.textContent).toContain('This demo shows how Lumen could look in two weeks and helps you get comfortable using Proovd.');
     fireEvent.click(opening);
+    // The recap's best performer is the sample's, never one of theirs (the user, 2026-11-20).
+    expect(opening.textContent).toContain('@that-boy-charles');
+    expect(opening.textContent).not.toContain('@maya');
+    skipRecap();
 
     // The page is theirs: the shop's name, and their creators still at work in place of the sample's.
     expect(await screen.findByText('Lumen’s Shop')).toBeTruthy();
     expect(await said()).toBe('These are your creators. Pick one to see what they’ve sold.');
-    expect(Array.from(document.querySelectorAll('.home__list--creators .home-creator'), creator => creator.getAttribute('aria-label'))).toEqual(['@maya', '@jonas']);
+    // Theirs first, and the sample's own in the places they have nobody for, so the list is as full as it is drawn.
+    expect(listed()).toEqual(['@maya', '@jonas', 'Creator 3', '@Marc', 'Financial Audit', 'Creator 6']);
 
     fireEvent.click(screen.getByRole('button', { name: '@maya' }));
     await step('Step 2 of 4');
@@ -157,6 +247,131 @@ describe('the Founder’s preview', () => {
     fireEvent.click(within(await bar()).getByRole('button', { name: 'Go to my dashboard' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/campaigns/c-1/home'));
   }, 15000);
+
+  it('puts the Founder’s own affiliates in the first places of every section, and the sample’s after them', async () => {
+    vi.mocked(fetchWorkspace).mockResolvedValue({ workspace: { businessName: 'Lumen' } } as never);
+    vi.mocked(fetchMatches).mockResolvedValue({ matches: [
+      { ...match('@maya'), photo: PHOTO, platform: 'youtube' },
+      { ...match('@jonas', 'waiting'), platform: 'podcast' },
+      { ...match('@lin'), platform: 'instagram' },
+    ] });
+    await start();
+    await step('Step 1 of 4');
+
+    // Reach: theirs, then the sample's own. The two the first hint rings are both theirs, so it calls them that.
+    expect(listed()).toEqual(['@maya', '@jonas', '@lin', '@Marc', 'Financial Audit', 'Creator 6']);
+    expect(await said()).toBe('These are your creators. Pick one to see what they’ve sold.');
+
+    // Quick Facts: the best seller is their first, by their own picture; the best post is their second’s.
+    expect(facts().textContent).toContain('@maya');
+    expect(facts().textContent).toContain('Go to @jonas’s Post');
+    expect(facts().textContent).not.toMatch(/Chandler|Marks Post/);
+    expect(facts().querySelector('.home-quick__photo--creator img')?.getAttribute('src')).toBe(PHOTO);
+    // A post’s artwork stays the sample’s.
+    expect(facts().querySelector('.home-quick__photo--post img')?.getAttribute('src')).toBe('/assets/founder-home/post-consulting.webp');
+
+    // Live Posts: the posts that are one person’s are theirs, and they come first among who can be picked.
+    expect(liveCreators()).toEqual(['All creators', '@maya', '@jonas', '@lin', '@Chen', 'NYIM Training', 'Financial Audit', '@Ksenia', 'NYU Finance Club']);
+
+    // The leaderboard and its podium: the three best sellers are theirs, on the sample’s numbers, each by what
+    // they are and their own picture (the plain one where Proovd has none).
+    expect(podium()).toEqual(['1. @maya, 62 sold', '2. @jonas, 50 sold', '3. @lin, 32 sold']);
+    expect(boardHandles()).toEqual(['@maya', '@jonas', '@lin', '@elanabudgets']);
+    expect(boardRows().map(row => row.querySelector('.home-board__role')?.textContent)).toEqual(['Youtuber', 'Podcaster', 'Instagrammer', 'Podcast Host']);
+    expect(boardRows().map(row => row.querySelector('.home-board__avatar img')?.getAttribute('src'))).toEqual([PHOTO, '/assets/avatar.webp', '/assets/avatar.webp', '/assets/founder-home/creator-hoops.webp']);
+    for (const text of ['Sold 62', 'CTR 18%', 'Views 225K', 'Clicks 185']) expect(boardRows()[0]!.textContent).toContain(text);
+    // The sample’s third is an illustration cut to fit its circle: their picture in its place is not cut that way.
+    expect(boardRows()[2]!.querySelector('.home-board__avatar')?.className).not.toContain('is-art');
+    expect(boardRows()[3]!.querySelector('.home-board__avatar')?.className).toContain('is-art');
+
+    // Creator Management: the same people best seller first, each under their own handle.
+    expect(manageHandles()).toEqual(['@maya', '@jonas', '@lin', '@elanabudgets', '@marcsmoneymoves', '@financialaudit', '@bubblebudget', '@numbers.nate']);
+    expect(manage().textContent).toContain('Money @maya Made');
+    expect(manage().textContent).toMatch(/@maya Has been promoting \S+ for 6 days now, they’re ranked 1st among all other creators\./);
+    expect(manage().textContent).not.toContain('Charles');
+    expect(manage().querySelector('.home-manage__platform')).not.toBeNull();
+    // Their posts are their own, not the ones the design draws of the sample’s creator.
+    fireEvent.click(within(manage()).getByRole('tab', { name: 'Posts' }));
+    const posts = within(manage()).getByRole('list', { name: '@maya’s posts' });
+    expect([...posts.querySelectorAll('img')].map(image => image.getAttribute('src'))).toEqual([PHOTO, PHOTO, PHOTO]);
+    expect(within(posts).getAllByRole('article')[0]!.getAttribute('aria-label')).toBe('YouTube post 1');
+    // Somewhere the design draws no mark for: what they are in words, and no mark.
+    fireEvent.click(manageCards()[2]!);
+    expect(manage().querySelector('.home-manage__role-text')?.textContent).toBe('Instagrammer');
+    expect(manage().querySelector('.home-manage__platform')).toBeNull();
+    expect(within(manage()).getByRole('list', { name: '@lin’s posts' })).toBeTruthy();
+
+    // Reach’s posts: the ones that are one person’s are named as theirs, on the card and in the chart.
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Creators' }), { key: 'Enter' });
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Active posts' }));
+    const active = document.querySelector('.home__posts')!.textContent!;
+    for (const caption of ['View @maya’s Tiktok', 'View @jonas’s Tiktok', 'View @lin’s Message', 'View @Ksenia’s Thread', 'View NYU Finance Club’s Post']) expect(active).toContain(caption);
+    fireEvent.click(screen.getByRole('button', { name: 'Wallet video' }));
+    expect(within(screen.getByRole('list', { name: 'Selected posts' })).getByText('@maya’s Tiktok')).toBeTruthy();
+
+    // Money Raised: their faces first, the sample’s after; and its links are about the same people.
+    openPage('Money Raised');
+    await waitFor(() => expect(document.querySelectorAll('.home-money__faces img')).toHaveLength(3));
+    expect([...document.querySelectorAll('.home-money__faces img')].map(face => face.getAttribute('src'))).toEqual([PHOTO, '/assets/founder-home/creator-portrait.webp', '/assets/founder-home/creator-night.webp']);
+    expect(document.querySelector('.home-raised__link--creator')?.getAttribute('aria-label')).toContain(': @maya. Open it in Reach');
+    expect(document.querySelector('.home-raised__link--creator img')?.getAttribute('src')).toBe(PHOTO);
+    expect(document.querySelector('.home-raised__link--post')?.getAttribute('aria-label')).toContain(': @jonas’s Post. Open it in Reach');
+  }, 15000);
+
+  it('gives a Founder’s one affiliate first place everywhere, beside the sample’s', async () => {
+    vi.mocked(fetchMatches).mockResolvedValue({ matches: [match('@solo')] });
+    await start();
+    await step('Step 1 of 4');
+    expect(listed()).toEqual(['@solo', '@Chen', 'Creator 3', '@Marc', 'Financial Audit', 'Creator 6']);
+    // One of theirs beside one of the sample’s is not "your creators".
+    expect(await said()).toBe('Pick a creator to see what they’ve sold.');
+    expect(podium()).toEqual(['1. @solo, 62 sold', '2. @angela_yang, 50 sold', '3. @thefinanceblog, 32 sold']);
+    expect(boardHandles()).toEqual(['@solo', '@angela_yang', '@thefinanceblog', '@elanabudgets']);
+    expect(boardRows()[0]!.querySelector('.home-board__role')?.textContent).toBe('TikToker');
+    expect(manageHandles().slice(0, 2)).toEqual(['@solo', '@angela_yang']);
+    expect(manage().textContent).toContain('Money @solo Made');
+    // The best seller is theirs; the best post is still the sample’s, which they have nobody for.
+    expect(facts().textContent).toContain('@solo');
+    expect(facts().textContent).toContain('Go to Marks Post');
+    expect(liveCreators()).toEqual(['All creators', '@solo', '@Markovitch', '@Chen', '@Theanine', 'NYIM Training', 'Financial Audit', '@Ksenia', 'NYU Finance Club']);
+    // With the sample’s beside them there is still somebody to compare them with.
+    fireEvent.click(screen.getByRole('button', { name: '@solo' }));
+    await step('Step 2 of 4');
+    fireEvent.click(screen.getByRole('button', { name: '@Chen' }));
+    await step('Step 3 of 4');
+  }, 15000);
+
+  it('leaves the sample as it stands for a Founder with no affiliates at work', async () => {
+    vi.mocked(fetchWorkspace).mockResolvedValue({ workspace: { businessName: 'Lumen' } } as never);
+    vi.mocked(fetchMatches).mockResolvedValue({ matches: [match('@left', 'ended')] });
+    await start();
+    await step('Step 1 of 4');
+    expect(listed()).toEqual(['@Alan', '@Chen', 'Creator 3', '@Marc', 'Financial Audit', 'Creator 6']);
+    expect(await said()).toBe('Pick a creator to see what they’ve sold.');
+    expect(podium()).toEqual(['1. @that-boy-charles, 62 sold', '2. @angela_yang, 50 sold', '3. @thefinanceblog, 32 sold']);
+    expect(boardHandles()).toEqual(['@that-boy-charles', '@angela_yang', '@thefinanceblog', '@elanabudgets']);
+    expect(manageHandles()[0]).toBe('@that-boy-charles');
+    expect(manage().textContent).toContain('Money Charles Made');
+    expect(facts().textContent).toContain('@Chandler_Posts');
+    expect(facts().textContent).toContain('Go to Marks Post');
+    expect(liveCreators()).toEqual(['All creators', '@Markovitch', '@Alans', '@Chen', '@Theanine', 'NYIM Training', 'Financial Audit', '@Ksenia', 'NYU Finance Club']);
+  }, 15000);
+
+  it('takes no more of a Founder’s affiliates than the sample has places for', () => {
+    const nobody = { firstName: null, company: null, avatar: null, faqs: [] };
+    const many = Array.from({ length: 12 }, (_, index) => ({ handle: `@a${index + 1}`, photo: index < 2 ? `${PHOTO}${index}` : null, platform: 'tiktok' }));
+    const kit = previewKit({ ...nobody, creators: many });
+    // Eight on the leaderboard, six in Reach's list, three faces on the money: theirs as far as they go.
+    expect(kit.own?.map(creator => creator.handle)).toEqual(['@a1', '@a2', '@a3', '@a4', '@a5', '@a6', '@a7', '@a8']);
+    expect(kit.own?.[0]).toEqual({ handle: '@a1', image: `${PHOTO}0`, role: 'TikToker', where: 'TikTok', mark: 'tiktok', channel: 'social' });
+    expect(kit.reach?.creators?.map(creator => creator.name)).toEqual(['@a1', '@a2', '@a3', '@a4', '@a5', '@a6']);
+    expect(kit.money.creatorFaces).toEqual([`${PHOTO}0`, `${PHOTO}1`, '/assets/founder-home/creator-portrait.webp']);
+    // Nobody of their own: the sample's, as it stands.
+    const none = previewKit({ ...nobody, creators: [] });
+    expect(none.own).toBeUndefined();
+    expect(none.reach?.creators).toBeUndefined();
+    expect(none.money.creatorFaces).toEqual(FOUNDER_KIT.money.creatorFaces);
+  });
 
   it('asks for four things, the last the money page, hands the page over, and leaves for the Founder’s own homepage', async () => {
     const router = await start();
@@ -278,6 +493,24 @@ describe('the Founder’s preview', () => {
     expect(practiceStatus('founder-demo', 'c-1')).toBe('skipped');
   });
 
+  it('says how far down its bar reaches while it hangs from the top, so Manage Shop starts under it', async () => {
+    const root = document.documentElement;
+    await start();
+    await step('Step 1 of 4');
+    // The owner, 2026-11-20: "the go to dashboard thing is hiding buttons". The page's own bar is at the top too,
+    // so the page is told where the demo's ends (founder-shop.css) and none of its buttons is behind it.
+    expect(root.classList.contains('tour-head')).toBe(true);
+    expect(root.style.getPropertyValue('--tour-head')).toMatch(/^\d+px$/);
+    openPage('Manage Shop');
+    expect(document.querySelector('.home--shop')).toBeTruthy();
+    expect(root.classList.contains('tour-head')).toBe(true);
+    // Gone with the bar.
+    cleanup();
+    endPractice();
+    expect(root.classList.contains('tour-head')).toBe(false);
+    expect(root.style.getPropertyValue('--tour-head')).toBe('');
+  });
+
   it('starts from the top each time its address opens', async () => {
     await start();
     await step('Step 1 of 4');
@@ -304,6 +537,58 @@ describe('the Founder’s preview', () => {
     expect(router.state.location.pathname).toBe('/campaigns/reference/home');
   });
 
+  it('shows the Founder’s own campaign page in Manage Shop, kept apart from their real one', async () => {
+    const OWN = '2f68e1bb-8e63-4163-89ae-042d5df4d4c9';
+    const shop = () => screen.findByTitle('Your campaign page and editor');
+    // Something an earlier run tried on the page, which a new run starts without.
+    window.localStorage.setItem('proovd:campaign-reference:demo:brand', 'kept');
+    window.localStorage.setItem('proovd:campaign-reference:reference:brand', 'the sample’s own');
+    vi.mocked(fetchPageContent).mockResolvedValue({ approved: true, content: { name: 'Lumen' } } as never);
+    await start(`/campaigns/${OWN}/home/practice`);
+    expect(window.localStorage.getItem('proovd:campaign-reference:demo:brand')).toBeNull();
+    expect(window.localStorage.getItem('proovd:campaign-reference:reference:brand')).toBe('the sample’s own');
+    // The link under the shop's name opens their own page too, as the demo shows it: never the sample campaign's address.
+    expect(document.querySelector('.home__shop-link')?.getAttribute('href')).toBe(`/campaigns/${OWN}/page?demo`);
+    openPage('Manage Shop');
+    // Their page is the one read, and it opens under the demo's own name: neither the sample's nor their real shop's.
+    expect(vi.mocked(fetchPageContent)).toHaveBeenCalledWith(OWN);
+    expect((await shop()).getAttribute('src')).toBe('/campaign-reference/editor.html?campaign=demo&host=home');
+    cleanup();
+    endPractice();
+
+    // No page of their own yet: the sample's, rather than a wait in the middle of a demo.
+    vi.mocked(fetchPageContent).mockResolvedValue({ approved: false, content: null } as never);
+    await start(`/campaigns/${OWN}/home/practice`);
+    openPage('Manage Shop');
+    expect((await shop()).getAttribute('src')).toBe('/campaign-reference/editor.html?campaign=reference&host=home');
+    expect(screen.queryByText('Your campaign page opens once you’re approved.')).toBeNull();
+    cleanup();
+    endPractice();
+
+    // Their page could not be read: it is asked again, and the sample's never stands in for it (the owner,
+    // 2026-11-20: "the campaign page should be the actual campaign page the admin approved ... not clipzy").
+    vi.mocked(fetchPageContent).mockReset();
+    vi.mocked(fetchPageContent).mockRejectedValue(new Error('offline'));
+    await start(`/campaigns/${OWN}/home/practice`);
+    openPage('Manage Shop');
+    expect(await screen.findByText('Your shop couldn’t open.', undefined, { timeout: 4000 })).toBeTruthy();
+    expect(document.querySelector('.home--shop iframe')).toBeNull();
+    expect(vi.mocked(fetchPageContent)).toHaveBeenCalledTimes(3);
+    vi.mocked(fetchPageContent).mockResolvedValue({ approved: true, content: { name: 'Lumen' } } as never);
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    expect((await shop()).getAttribute('src')).toBe('/campaign-reference/editor.html?campaign=demo&host=home');
+    cleanup();
+    endPractice();
+
+    // The sample campaign's own demo has only the sample's page.
+    vi.mocked(fetchPageContent).mockReset();
+    await start('/campaigns/reference/home/practice');
+    expect(document.querySelector('.home__shop-link')?.getAttribute('href')).toBe('/campaigns/reference/page');
+    openPage('Manage Shop');
+    expect((await shop()).getAttribute('src')).toBe('/campaign-reference/editor.html?campaign=reference&host=home');
+    expect(vi.mocked(fetchPageContent)).not.toHaveBeenCalled();
+  });
+
   it('opens from the offer, and is not offered again once done', async () => {
     const router = renderAt('/campaigns/reference/home', <FounderHome />);
     fireEvent.click(within(await screen.findByRole('region', { name: 'Demo' })).getByRole('button', { name: 'Start' }));
@@ -312,6 +597,7 @@ describe('the Founder’s preview', () => {
     const opening = await screen.findByRole('region', { name: OPENING });
     expect(opening.textContent).toContain('This demo shows how Data link could look in two weeks and helps you get comfortable using Proovd.');
     fireEvent.click(opening);
+    skipRecap();
     await step('Step 1 of 4');
     cleanup();
 

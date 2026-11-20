@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
+import { PostPlayer, postPlay } from './FounderHomeLivePosts.js';
 import { formatTick, type LeaderboardCreator } from './founder-home-data.js';
 
 /*
@@ -7,9 +8,15 @@ import { formatTick, type LeaderboardCreator } from './founder-home-data.js';
  * creators show as many posts as they have live, with their own picture.
  */
 
+/** One of a real campaign's creator's accepted posts, as their Posts tab needs it. */
+export interface OwnPost { still: string | null; url: string }
+
 export interface CreatorPost {
   id: string;
-  image: string;
+  /** Its picture; null for a real post with no still to show, which has a plain frame. */
+  image: string | null;
+  /** A real post's own address: it plays where it is drawn, or opens where it was posted. */
+  url?: string;
   /** A video gets the play mark over its picture. */
   video: boolean;
   views: number;
@@ -29,15 +36,24 @@ const DRAWN_POSTS: readonly CreatorPost[] = Array.from({ length: DRAWN_POST_COUN
   ctr: 18,
 }));
 
-/** Charles's posts are the design's; anyone else's split their leaderboard figures evenly. */
-export function creatorPosts(creator: LeaderboardCreator, postsLive: number, video: boolean): readonly CreatorPost[] {
-  if (creator.id === 'charles') return DRAWN_POSTS;
-  return Array.from({ length: postsLive }, (_, index) => ({
+/** Whether these are the posts the design draws: Charles's own, and not a Founder's affiliate's in his place. */
+const isDrawn = (creator: LeaderboardCreator) => creator.id === 'charles' && !creator.own;
+
+/**
+ * Charles's posts are the design's; anyone else's split their leaderboard figures evenly. A real campaign's
+ * creator has their own accepted posts (`own`: each one's own picture, null where it has none, and its address),
+ * never their profile picture in a post's place (the owner, 2026-11-20).
+ */
+export function creatorPosts(creator: LeaderboardCreator, postsLive: number, video: boolean, own?: readonly OwnPost[]): readonly CreatorPost[] {
+  if (isDrawn(creator)) return DRAWN_POSTS;
+  const stills = own?.map(post => post.still);
+  return Array.from({ length: stills?.length ?? postsLive }, (_, index) => ({
     id: `post-${index + 1}`,
-    image: creator.image,
+    image: stills ? stills[index] ?? null : creator.image,
+    ...(own?.[index] ? { url: own[index]!.url } : {}),
     video,
-    views: Math.round(creator.views / postsLive),
-    clicks: Math.round(creator.clicks / postsLive),
+    views: Math.round(creator.views / (stills?.length ?? postsLive)),
+    clicks: Math.round(creator.clicks / (stills?.length ?? postsLive)),
     ctr: creator.ctr,
   }));
 }
@@ -59,17 +75,19 @@ export function PlayMark() {
   </span>;
 }
 
-export function CreatorPosts({ creator, name, postsLive, platform, mark, video }: {
+export function CreatorPosts({ creator, name, postsLive, platform, mark, video, own }: {
   creator: LeaderboardCreator;
   name: string;
   postsLive: number;
+  /** A real campaign's creator: their own accepted posts, in order. */
+  own?: readonly OwnPost[] | undefined;
   /** Where the posts went out, and its logo, for creators the design doesn't draw. */
   platform: string;
   mark: ReactNode;
   video: boolean;
 }) {
-  const posts = creatorPosts(creator, postsLive, video);
-  const drawn = creator.id === 'charles';
+  const posts = creatorPosts(creator, postsLive, video, own);
+  const drawn = isDrawn(creator);
   const where = drawn ? 'TikTok' : platform;
   const [starred, setStarred] = useState<ReadonlySet<string>>(() => new Set());
   const toggleStar = (id: string) => setStarred(current => {
@@ -78,14 +96,25 @@ export function CreatorPosts({ creator, name, postsLive, platform, mark, video }
     return next;
   });
 
+  // A real campaign's creator with nothing accepted yet has no posts to show, and the tab says so.
+  if (posts.length === 0) return <p className="home-posts__empty home-manage__swap">None of {name}’s posts are up yet.</p>;
+
   return <ul className="home-posts home-manage__swap" aria-label={`${name}’s posts`}>
     {posts.map((post, index) => {
       const label = `${where} post ${index + 1}`;
       return <li key={post.id} className="home-posts__post" style={{ '--i': index } as CSSProperties}>
         <article aria-label={label}>
           <span className={`home-posts__thumb${creator.crop && !drawn ? ' is-art' : ''}`}>
-            <img src={post.image} alt="" loading="lazy" />
-            {post.video && <PlayMark />}
+            {/* A real post plays where it is, as it does in Live Posts. */}
+            {post.url
+              ? <PostPlayer play={postPlay(post.url)} label={`${name}’s ${label}`} className="home-posts__playable">
+                  {post.image && <img src={post.image} alt="" loading="lazy" />}
+                  {post.video && <PlayMark />}
+                </PostPlayer>
+              : <>
+                  {post.image && <img src={post.image} alt="" loading="lazy" />}
+                  {post.video && <PlayMark />}
+                </>}
           </span>
           <dl className="home-posts__stats">
             <div><dt>Views</dt><dd>{formatTick(post.views)}</dd></div>

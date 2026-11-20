@@ -23,7 +23,7 @@
  */
 
 import { AdminRequestError, type AdminError } from '../../features/admin/api.js';
-import type { CampaignPageContent } from '@proovd/shared';
+import type { CampaignPageContent, FounderNotificationPreferences, FounderNotificationView } from '@proovd/shared';
 
 export { AdminRequestError as FounderRequestError };
 export type { AdminError as FounderError };
@@ -349,6 +349,28 @@ export const saveFounderDetails = (
   patch: FounderDetailsPatch,
 ): Promise<{ details: FounderDetails }> =>
   call(`${base(campaignId)}/details`, { method: 'PATCH', body: JSON.stringify(patch) });
+
+/* ── Notifications (2026-11-19) ───────────────────────────────────────────── */
+
+/** The list on the homepage: newest first, how many are unread, and which kinds are switched on. */
+export interface FounderNotificationFeed {
+  notifications: FounderNotificationView[];
+  unread: number;
+  preferences: FounderNotificationPreferences;
+}
+
+export const fetchFounderNotifications = (campaignId: string): Promise<FounderNotificationFeed> =>
+  call(`${base(campaignId)}/notifications`);
+
+/** Marks the ones named read, or all of them when none are named. */
+export const markFounderNotificationsRead = (campaignId: string, ids?: readonly string[]): Promise<{ unread: number }> =>
+  call(`${base(campaignId)}/notifications/read`, { method: 'POST', body: JSON.stringify(ids ? { ids } : {}) });
+
+export const saveFounderNotificationPreferences = (
+  campaignId: string,
+  patch: Partial<FounderNotificationPreferences>,
+): Promise<{ preferences: FounderNotificationPreferences }> =>
+  call(`${base(campaignId)}/notifications/preferences`, { method: 'PUT', body: JSON.stringify(patch) });
 
 /* ── Uploads ──────────────────────────────────────────────────────────────── */
 
@@ -1350,9 +1372,18 @@ export interface CreatorPostView {
   acknowledgedAt: string | null;
   /** False while §17 has an open correction or an enforcement on this post. */
   acknowledgeable: boolean;
+  /**
+   * Where the picture its platform shows for it loads from (2026-11-20): the post's own still, read once Proovd
+   * accepts it. Null, or absent on an older reply, until one has been read and for a post whose platform gives none.
+   */
+  still?: string | null;
 }
 
-export const fetchCreatorPosts = (campaignId: string): Promise<{ posts: CreatorPostView[] }> =>
+/**
+ * `simDay` is the day the campaign's sim is on (2026-11-19): 1 to 14 from the moment Proovd accepts a post, and
+ * moved by Admin by hand after that; null, or absent, before.
+ */
+export const fetchCreatorPosts = (campaignId: string): Promise<{ posts: CreatorPostView[]; simDay?: number | null }> =>
   call(`${base(campaignId)}/home/posts`);
 
 /**

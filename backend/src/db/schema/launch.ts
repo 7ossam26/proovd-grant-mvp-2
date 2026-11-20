@@ -129,6 +129,16 @@ export const creatorPostSubmissions = pgTable(
     /** §17: "preserve evidence." A reference/snapshot of what was reviewed. */
     evidence: jsonb('evidence'),
 
+    /**
+     * The picture the post's platform shows for it (2026-11-20, 0095): its
+     * address on the platform's own picture host, or a small data URL of it.
+     * Read when Admin accepts the post; a picture for the Founder's homepage
+     * and no part of the §17 record (`live/post-stills.ts`).
+     */
+    still: text('still'),
+    /** When the still was last asked for; a post with none is asked for again after a while. */
+    stillCheckedAt: timestamp('still_checked_at', { withTimezone: true }),
+
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

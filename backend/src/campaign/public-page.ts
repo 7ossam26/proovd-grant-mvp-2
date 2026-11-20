@@ -191,6 +191,12 @@ export async function resolveEndedState(
 }
 
 export interface PublicReward {
+  /**
+   * The reward package's own id (2026-11-20). The designed page's plans carry
+   * it (`CampaignPageContent.plans[].id`), so a press on a plan's Preorder
+   * button opens the checkout for that same package.
+   */
+  id: string;
   sku: string;
   title: string;
   priceCents: string;
@@ -316,10 +322,12 @@ function refundSummary(model: 'idea' | 'product', hasFounderPolicy: boolean): st
   ];
 }
 
-export async function buildPublicCampaign(
-  db: Database,
-  campaignId: string,
-): Promise<PublicCampaign | null> {
+/**
+ * The campaign's row once it has a public page: null for an unknown id, a
+ * campaign with no type, and every status that never went public. The one gate
+ * for everything a backer can read without a session.
+ */
+async function readPublicRow(db: Database, campaignId: string) {
   const [row] = await db
     .select({
       id: campaigns.id,
@@ -334,6 +342,26 @@ export async function buildPublicCampaign(
   if (!row || !row.type) return null;
   const lifecycle = classifyLifecycle(row.status);
   if (!lifecycle.isPublic) return null;
+  return { ...row, type: row.type, lifecycle };
+}
+
+/**
+ * Whether a campaign has a public page at all (2026-11-20): the gate
+ * `buildPublicCampaign` applies, without building the page. The designed
+ * page's content and its files are served for exactly these campaigns
+ * (`campaign/public-page-content.ts`).
+ */
+export async function hasPublicPage(db: Database, campaignId: string): Promise<boolean> {
+  return (await readPublicRow(db, campaignId)) !== null;
+}
+
+export async function buildPublicCampaign(
+  db: Database,
+  campaignId: string,
+): Promise<PublicCampaign | null> {
+  const row = await readPublicRow(db, campaignId);
+  if (!row) return null;
+  const lifecycle = row.lifecycle;
 
   const preview = await buildCampaignPreview(db, {
     campaignId,
@@ -375,6 +403,7 @@ export async function buildPublicCampaign(
     rewards: preview.rewards.map((r) => {
       const taken = takenByReward.get(r.id) ?? 0;
       return {
+        id: r.id,
         sku: r.sku,
         title: r.title,
         priceCents: r.priceCents,

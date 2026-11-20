@@ -8,6 +8,7 @@
  * and never the landing state — that composition rule is the caller's.
  */
 import {
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -19,7 +20,16 @@ import { animateDrawerClose, animateDrawerOpen } from './anim.js';
 import { useProovdMotion } from '../motion/MotionProvider.js';
 
 interface DrawerProps {
-  trigger: ReactElement;
+  /**
+   * The control that opens the drawer. Left out when the thing that opens it is
+   * not on this page (2026-11-20: the designed campaign page's own buttons, in
+   * its frame); `openNow` is then how it opens.
+   */
+  trigger?: ReactElement;
+  /** Opens as soon as it is mounted, as a press on a trigger would. */
+  openNow?: boolean;
+  /** Called once it has slid out and closed, so whoever mounted it can let it go. */
+  onClosed?: () => void;
   title: ReactNode;
   /**
    * A small line above the title — the reference's `STEP 1 OF 2`.
@@ -33,13 +43,20 @@ interface DrawerProps {
   children: ReactNode;
 }
 
-export function Drawer({ trigger, title, eyebrow, children }: DrawerProps) {
+export function Drawer({ trigger, openNow, onClosed, title, eyebrow, children }: DrawerProps) {
   const [open, setOpen] = useState(false);
   const closing = useRef(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
+  const closed = useRef(onClosed);
+  closed.current = onClosed;
 
   useProovdMotion(contentRef, [open]);
+
+  // Opened after mounting closed, so it slides in exactly as it does from a trigger.
+  useEffect(() => {
+    if (openNow) setOpen(true);
+  }, [openNow]);
 
   useLayoutEffect(() => {
     if (open && contentRef.current) {
@@ -57,18 +74,20 @@ export function Drawer({ trigger, title, eyebrow, children }: DrawerProps) {
     if (closing.current) return;
     if (!contentRef.current) {
       setOpen(false);
+      closed.current?.();
       return;
     }
     closing.current = true;
     animateDrawerClose(contentRef.current, overlayRef.current, () => {
       closing.current = false;
       setOpen(false);
+      closed.current?.();
     });
   }
 
   return (
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
-      <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
+      {trigger ? <Dialog.Trigger asChild>{trigger}</Dialog.Trigger> : null}
       <Dialog.Portal>
         <Dialog.Overlay asChild>
           <div ref={overlayRef} className="scrim" />

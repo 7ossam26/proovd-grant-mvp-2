@@ -29,22 +29,33 @@ html.cz-armed #product .product-bento-tile.cz-in:not(.cz-settled):not(.product-b
 /* The Founder's own product visuals (founder-content.js): one card per visual,
    however many there are. The grid follows the count, so one visual is one wide
    card, two or four sit in pairs, and three or more fill rows of three.
-   A Founder's visual carries no caption, so it fills its card: a photo or a
-   video covers it edge to edge, and a tall phone screenshot keeps the
-   reference's phone that rises from the card's bottom edge. */
+   Each shot keeps its own shape (2026-11-20; a photo used to be cut to cover
+   its card and a tall screenshot ran off the card's foot): the whole picture
+   or video, never cropped and never stretched. It is sized from its width and
+   height — --shot-w / --shot-h as recorded for the upload (Main.dc.html), then
+   --natural-w / --natural-h once the file has loaded (product-gallery.js) — as
+   large as the card's width and a height limit allow, and sits centred on the
+   card's own tint, set in from the card's edges in line with the caption under
+   it. The cards of a row share the tallest one's height, so a row of mixed
+   shapes still reads as one row; any room left over is the card's tint. */
 #product .product-bento-grid[data-count="1"]{grid-template-columns:minmax(0,1fr);max-width:880px;margin-inline:auto}
 #product .product-bento-grid[data-count="2"],
 #product .product-bento-grid[data-count="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}
-#product .product-bento-founder{background:var(--product-lead-tint)}
-#product .product-bento-founder .product-bento-media{height:clamp(320px,30vw,440px)}
-#product .product-bento-grid[data-count="1"] .product-bento-founder .product-bento-media{height:clamp(340px,42vw,560px)}
-#product .product-bento-photo .product-bento-media,
-#product .product-bento-video .product-bento-media{padding:0;align-items:stretch}
-#product .product-bento-photo .product-bento-media img{width:100%;height:100%;object-fit:cover;border-radius:0;box-shadow:none}
-#product .product-bento-video .product-bento-media video{display:block;width:100%;height:100%;object-fit:contain;background:var(--product-lead-tint)}
-#product .product-bento-phone .product-bento-media{padding-bottom:0}
+#product .product-bento-founder{background:var(--product-lead-tint);--w:var(--natural-w,var(--shot-w,4));--h:var(--natural-h,var(--shot-h,3));--shot-limit:clamp(300px,28vw,420px);--shot-inset:clamp(24px,2.6vw,36px)}
+#product .product-bento-grid[data-count="2"] .product-bento-founder,
+#product .product-bento-grid[data-count="4"] .product-bento-founder{--shot-limit:clamp(320px,34vw,480px)}
+/* A single shot's card is as wide as its picture needs, so a tall one does not stand alone in a wide empty card. */
+#product .product-bento-grid[data-count="1"] .product-bento-founder{--shot-limit:clamp(340px,42vw,560px);justify-self:center;width:min(100%,max(440px,calc(var(--shot-limit) * var(--w) / var(--h) + 2 * var(--shot-inset))))}
+#product .product-bento-founder .product-bento-media{flex:1 1 auto;align-items:center;height:auto;padding:var(--shot-inset) var(--shot-inset) 0;overflow:visible}
+#product .product-bento-founder .product-bento-media :is(img,video){display:block;flex:none;width:min(100%,calc(var(--shot-limit) * var(--w) / var(--h)));max-width:100%;height:auto;aspect-ratio:var(--w) / var(--h);object-fit:contain;border-radius:14px;box-shadow:none;background:none}
+/* The picture and the caption of every card in a row share the row's two lines (subgrid), so the pictures are
+   centred in equal spaces and the headings start on one line however long each caption runs. Without subgrid the
+   cards still share a height; only the headings may start a little apart. */
+@supports (grid-template-rows:subgrid){
+ #product .product-bento-founder{display:grid;grid-template-rows:subgrid;grid-row:span 2;row-gap:0}
+}
 @media(max-width:760px){
  #product .product-bento-grid[data-count]{grid-template-columns:minmax(0,1fr)}
- #product .product-bento-founder .product-bento-media,
- #product .product-bento-grid[data-count="1"] .product-bento-founder .product-bento-media{height:340px}
+ /* Phones: one card to a row, so a tall shot may stand taller than a desktop row lets it. */
+ #product .product-bento-grid[data-count] .product-bento-founder{--shot-limit:min(118vw,500px);justify-self:stretch;width:auto}
 }

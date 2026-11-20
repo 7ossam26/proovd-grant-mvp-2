@@ -5,6 +5,27 @@ const key=window.ProovdCampaignScope.key('brand-color'),settingsKey=window.Proov
 const valid=v=>/^#[0-9a-f]{6}$/i.test(v||''),validMode=m=>m==='light'||m==='dark';
 const rgb=h=>h.slice(1).match(/../g).map(n=>parseInt(n,16));
 const hex=v=>'#'+v.map(n=>Math.round(n).toString(16).padStart(2,'0')).join('');
+// A palette entry is a plain colour or a gradient the Founder set in the Color
+// step (2026-11-20): `linear-gradient(<0–360>deg, #RRGGBB, #RRGGBB)` and nothing
+// looser, because the text is written into the page's CSS. It is read into its
+// parts and written back out from them, never passed through as given.
+const GRADIENT=/^linear-gradient\(\s*(\d{1,3})deg\s*,\s*(#[0-9a-f]{6})\s*,\s*(#[0-9a-f]{6})\s*\)$/i;
+function gradient(v){
+ const m=typeof v==='string'?v.trim().match(GRADIENT):null;
+ return m&&+m[1]<=360?{angle:+m[1],stops:[m[2].toUpperCase(),m[3].toUpperCase()]}:null;
+}
+const gradientCss=(angle,stops)=>`linear-gradient(${angle}deg, ${stops[0]}, ${stops[1]})`;
+// An entry in its one written form, or null when it is neither kind. A gradient
+// between two equal stops is that colour.
+function swatch(v){
+ if(typeof v==='string'&&valid(v))return v.toUpperCase();
+ const g=gradient(v);
+ return g?(g.stops[0]===g.stops[1]?g.stops[0]:gradientCss(g.angle,g.stops)):null;
+}
+// The one colour an entry stands for wherever a gradient cannot go — text,
+// borders, focus rings, the tints mixed from it, and working out its role: the
+// colour itself, or the stop a gradient starts from.
+function solidOf(v){const s=swatch(v);return s&&(gradient(s)?gradient(s).stops[0]:s);}
 const lum=c=>rgb(c).map(n=>{n/=255;return n<=.04045?n/12.92:((n+.055)/1.055)**2.4;}).reduce((s,n,i)=>s+n*[.2126,.7152,.0722][i],0);
 const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
 // OKLCH separates perceived lightness, color intensity and hue. Gamut mapping
@@ -74,6 +95,23 @@ function labelFor(fill){
  if(w>=60&&contrast(white,fill)>=3)return white;
  return contrast(dark,fill)>=contrast(white,fill)?dark:white;
 }
+// A gradient as the colours it passes through: both stops and three points
+// between them, mixed channel by channel as the browser paints it.
+function gradientSamples(stops){
+ const a=rgb(stops[0]),b=rgb(stops[1]);
+ return [0,.25,.5,.75,1].map(t=>hex(a.map((v,i)=>v+(b[i]-v)*t)));
+}
+// One label for a whole gradient fill. White only where it clears both of
+// labelFor's tests on every part of the gradient; otherwise whichever of white
+// and the deep ink keeps more contrast at its weakest point, so the harder stop
+// decides and the label reads from one end to the other.
+function labelAcross(stops){
+ const samples=gradientSamples(stops),white='#ffffff';
+ if(samples.every(s=>Math.abs(apca(white,s))>=60&&contrast(white,s)>=3))return white;
+ const {C,h}=toLch(stops[0]),dark=tone(.22,Math.min(.035,C*.25),h);
+ const weakest=label=>Math.min(...samples.map(s=>contrast(label,s)));
+ return weakest(dark)>=weakest(white)?dark:white;
+}
 const validVibe=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100;
 function singlePalette(color,mode='light',vibe=50){
  const energy=(validVibe(vibe)?vibe:50)/100;
@@ -105,20 +143,24 @@ function singlePalette(color,mode='light',vibe=50){
   track:t(dark?.365:.89,Math.min(.07,C*.38)),'control-border':controlBorder,focus:accent};
 }
 
+const gradientTokens=['solid-gradient','hover-gradient','graphic-gradient'];
 const rolesAllowed=new Set(['auto','primary','dark','light','secondary']);
 const roleLabels={primary:'Primary',dark:'Dark anchor',light:'Light anchor',secondary:'Supporting accent',related:'Related tone'};
 function colorEntries(colors,color){
  const seen=new Set();
- const entries=(Array.isArray(colors)?colors:[]).filter(item=>item&&valid(item.color)).slice(0,4).map(item=>{
+ // An entry's `color` is a plain colour or a gradient, kept whole (see `swatch`).
+ const entries=(Array.isArray(colors)?colors:[]).filter(item=>item&&swatch(item.color)).slice(0,4).map(item=>{
   let role=rolesAllowed.has(item.role)?item.role:'auto';
   if(role!=='auto'){if(seen.has(role))role='auto';else seen.add(role);}
-  return {color:item.color.toUpperCase(),role};
+  return {color:swatch(item.color),role};
  });
  return entries.length?entries:[{color:valid(color)?color.toUpperCase():defaults.color,role:'primary'}];
 }
 function rolePlan(entries,preferred){
- const measured=entries.map((entry,index)=>({...entry,index,...toLch(entry.color)}));
- const descriptor=(item,source)=>({color:item.color,index:item.index,source});
+ // Roles are worked out from one colour per entry (a gradient's first stop);
+ // `paint` keeps what the entry really is, for the fills that can show it.
+ const measured=entries.map((entry,index)=>{const color=solidOf(entry.color);return {role:entry.role,index,color,paint:entry.color,...toLch(color)};});
+ const descriptor=(item,source)=>({color:item.color,paint:item.paint,index:item.index,source});
  const assigned=role=>measured.find(item=>item.role===role);
  const available=measured.filter(item=>item.role==='auto');
  let primary=assigned('primary')||available.find(item=>item.color===preferred?.toUpperCase());
@@ -195,18 +237,41 @@ function palette(color,mode='light',vibe=50,colors){
  // Fluorescent brand colors (very light and at the edge of the sRGB gamut, like
  // neon green or lime) vibrate as large fills. Large fills get a slightly calmer
  // tone of the same hue; small accents keep their full intensity.
- {const raw=toLch(result.solid);if(raw.C>.2&&raw.L>.78){const L2=raw.L-.04;result.solid=tone(L2,Math.min(raw.C,.19),warmHue(raw.h,raw.L,L2));}}
  // Light mode keeps the brand fill (tamed only if fluorescent). In dark mode a dark brand fill would
  // sink into the ground and the primary action would read as a hole, so its
  // tone is lifted (same hue and chroma) until the fill separates at 3:1.
- if(dark&&contrast(result.solid,result.surface)<3){
-  const value=toLch(result.solid);result.solid=contrastTone(value.L,value.C,value.h,[result.surface],3);
- }
+ const fillOf=c=>{
+  const raw=toLch(c);if(raw.C>.2&&raw.L>.78){const L2=raw.L-.04;c=tone(L2,Math.min(raw.C,.19),warmHue(raw.h,raw.L,L2));}
+  if(dark&&contrast(c,result.surface)<3){const value=toLch(c);c=contrastTone(value.L,value.C,value.h,[result.surface],3);}
+  return c;
+ };
+ // Hover moves a fill away from its label (`away`: -1 darker under white, 1 lighter under the deep ink).
+ const hoverOf=(c,away)=>{const f=toLch(c),next=Math.max(.04,Math.min(.99,f.L+away*(.035+.03*energy)));return tone(next,f.C,warmHue(f.h,f.L,next));};
+ result.solid=fillOf(result.solid);
  result['button-border']=backgrounds.every(bg=>contrast(result.solid,bg)>=3)?result.solid:result['control-border'];
- const fill=toLch(result.solid),away=labelFor(result.solid)==='#ffffff'?-1:1;
- const next=Math.max(.04,Math.min(.99,fill.L+away*(.035+.03*energy)));
- result.hover=tone(next,fill.C,warmHue(fill.h,fill.L,next));
+ result.hover=hoverOf(result.solid,labelFor(result.solid)==='#ffffff'?-1:1);
  result['on-solid']=labelFor(result.solid);result['on-hover']=labelFor(result.hover);
+ // A gradient primary (2026-11-20). Each stop goes through what a plain brand
+ // fill does (`fillOf`), and the fills that can show a gradient paint it at the
+ // Founder's angle: the `*-gradient` tokens, there only while the primary is one
+ // (brand-coverage.css paints them over the plain colour). Everything worked out
+ // from one colour — `solid` itself for text, borders and mixes, the accent, the
+ // tints — keeps coming from the first stop. The label is the one that reads
+ // along the whole gradient, and hover moves both stops away from it.
+ const primaryGradient=gradient(plan.primary.paint);
+ if(primaryGradient){
+  const stops=primaryGradient.stops.map(fillOf),label=labelAcross(stops);
+  const hovered=stops.map(c=>hoverOf(c,label==='#ffffff'?-1:1));
+  result.hover=hovered[0];
+  result['on-solid']=label;result['on-hover']=labelAcross(hovered);
+  result['solid-gradient']=gradientCss(primaryGradient.angle,stops);
+  result['hover-gradient']=gradientCss(primaryGradient.angle,hovered);
+  // The progress fill shows the same gradient as the buttons, not a darkened one.
+  result['graphic-gradient']=result['solid-gradient'];
+  // A border cannot be a gradient: none while every part of the fill stands
+  // off the page by itself, the control border's ring when some part does not.
+  result['button-border']=gradientSamples(stops).every(c=>backgrounds.every(bg=>contrast(c,bg)>=3))?'transparent':result['control-border'];
+ }
  result['on-accent']=labelFor(result.accent);
  result.support=result.accent;
  if(plan.secondary){
@@ -241,13 +306,17 @@ function saveSettings(color,mode,vibe=50,colors){
 }
 function apply(color=defaults.color,mode='light',vibe=50,colors){
  const settings=normalizeSettings({color,mode,vibe,colors}),r=document.documentElement;
- Object.entries(palette(settings.color,settings.mode,settings.vibe,settings.colors)).forEach(([name,value])=>{
+ const values=palette(settings.color,settings.mode,settings.vibe,settings.colors);
+ Object.entries(values).forEach(([name,value])=>{
   r.style.setProperty('--brand-'+name,value);r.style.setProperty('--campaign-'+name,value);
  });
+ // The gradient tokens, and the mark the page's CSS paints them by, go when the primary is a plain colour again.
+ gradientTokens.forEach(name=>{if(!(name in values)){r.style.removeProperty('--brand-'+name);r.style.removeProperty('--campaign-'+name);}});
+ if(values['solid-gradient'])r.dataset.brandGradient='true';else delete r.dataset.brandGradient;
  r.dataset.brandTheme='true';r.dataset.brandMode=settings.mode;r.dataset.brandVibe=settings.vibe;r.style.colorScheme=settings.mode;
 }
 const read=()=>readSettings().color,refresh=()=>{const s=readSettings();apply(s.color,s.mode,s.vibe,s.colors);};
-window.ClipzyBrand={key,settingsKey,defaults,valid,validMode,validVibe,palette,contrast,apca,labelFor,apply,read,readSettings,saveSettings,normalizeSettings,resolveRoles,roleAssignments};refresh();
+window.ClipzyBrand={key,settingsKey,defaults,valid,validMode,validVibe,gradient,swatch,solidOf,palette,contrast,apca,labelFor,apply,read,readSettings,saveSettings,normalizeSettings,resolveRoles,roleAssignments};refresh();
 window.addEventListener('storage',e=>{if([key,settingsKey,null].includes(e.key))refresh();});
 window.addEventListener('message',e=>{
  if(window.parent===window||e.source!==window.parent||e.origin!==new URL(document.baseURI).origin)return;

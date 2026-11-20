@@ -25,6 +25,7 @@ import {
   char,
   text,
   integer,
+  smallint,
   timestamp,
   jsonb,
   index,
@@ -243,6 +244,17 @@ export const campaigns = pgTable(
        the switch never rewrites existing attribution (§33.6.5). Not inferred
        from an anchor: it IS the anchor for "is this campaign discoverable yet". */
     discoveryOpenedAt: timestamp('discovery_opened_at', { withTimezone: true }),
+
+    /* ── The sim day, added 2026-11-19 (migration 0094) ─────────────────────
+       Which day of its 14 the campaign's dashboards are showing while Admin
+       walks it through its run by hand. NULL means no sim. It starts at 1 when
+       Admin accepts the first post handed in for the campaign, and after that
+       it moves only when Admin moves it (`campaign/sim.ts`). The dashboards
+       work their numbers out from the day; nothing else is stored.
+
+       Not a lifecycle fact: the launch, the close, links and money never read
+       it. The database holds it to 1–14 (`campaigns_sim_day_range`). */
+    simDay: smallint('sim_day'),
 
     /* Ledger — campaign-level aggregates of the §24.3 waterfall, integer
        cents in bigint (tech-stack §4.1). Populated by capture/reconciliation

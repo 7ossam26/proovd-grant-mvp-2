@@ -566,6 +566,17 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
     const theirs = await request(h.app).get(`/api/founder/campaigns/${campaignId}/matches`).set('cookie', founderCookie).expect(200);
     expect(theirs.body.matches[0].showcase).toEqual(showcase);
     expect(JSON.stringify(theirs.body)).not.toContain(maya.email);
+    // An answer comes back as the list gave the match, with what they show: the Founder's screen puts the answered
+    // match in the profile's place, and one sent back without it emptied the card and the numbers until a reload.
+    const shown = theirs.body.matches[0] as { associationId: string };
+    const answered = await request(h.app)
+      .post(`/api/founder/campaigns/${campaignId}/matches/${shown.associationId}/decision`)
+      .set('cookie', founderCookie)
+      .send({ decision: 'accept' })
+      .expect(200);
+    expect(answered.body.match).toEqual({ ...theirs.body.matches[0], decision: 'accept' });
+    expect(answered.body.match.showcase).toEqual(showcase);
+    expect(JSON.stringify(answered.body)).not.toContain(maya.email);
     // The lists of affiliates do not carry it: it is read only where it is shown.
     const directory = await request(h.app).get('/api/admin/affiliate-directory').set('cookie', admin.cookie).expect(200);
     expect(JSON.stringify(directory.body)).not.toContain(picture.slice(30, 60));

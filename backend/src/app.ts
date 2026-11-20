@@ -36,6 +36,8 @@ import { createSecurityHeaders } from './security-headers.js';
 import { unconfiguredScheduler, type Scheduler } from './interviews/calcom.js';
 import type { Transcription } from './transcription/index.js';
 import type { SpotifyApi } from './affiliates/spotify-api.js';
+import type { PublicFetch } from './affiliates/showcase.js';
+import type { PostStills } from './live/post-stills.js';
 import { createCalcomWebhookRouter } from './routes/calcom-webhook.js';
 import { createStripeWebhookRouter } from './routes/stripe-webhooks.js';
 import { createPayoutRouter } from './routes/payouts.js';
@@ -73,6 +75,7 @@ import { createFounderCreatorPaymentRouter } from './routes/founder-creator-paym
 import { createAdminCreatorReadinessRouter } from './routes/admin-creator-readiness.js';
 import { createFounderHomeRouter } from './routes/founder-home.js';
 import { createFounderSettingsRouter } from './routes/founder-settings.js';
+import { createFounderNotificationsRouter } from './routes/founder-notifications.js';
 import { createNotificationsRouter } from './routes/notifications.js';
 import {
   createFounderLiveEditRouter,
@@ -202,6 +205,13 @@ export interface AppConfig {
   google?: { clientId: string; clientSecret: string };
   /** An affiliate's podcast (2026-11-19): Spotify's Web API, with Proovd's own key. Omitted when unconfigured. */
   spotify?: SpotifyApi;
+  /**
+   * How an accepted post's still is read from its platform (2026-11-20,
+   * `live/post-stills.ts`). Omitted, the server's own fetch reads it, except
+   * under test, where nothing may reach the network and no still is read; a
+   * test that wants stills gives the platforms' stand-in here.
+   */
+  postStillFetch?: PublicFetch;
 }
 
 export interface ProovdApp {
@@ -212,6 +222,8 @@ export interface ProovdApp {
 }
 
 export function createApp(db: Database, config: AppConfig): ProovdApp {
+  // Read through the stand-in a test gives, not at all under test without one, and from the network anywhere else.
+  const postStills: PostStills = config.postStillFetch ? { fetch: config.postStillFetch } : config.nodeEnv === 'test' ? null : {};
   const app = express();
 
   // ── Proxy trust (§28.1) ────────────────────────────────────────────────────
@@ -384,7 +396,14 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
   // the loopback integration suite still receives the cookies it carries.
   const cookiesSecure = config.appBaseUrl.startsWith('https://');
   app.use(createAttributionRouter({ db, secret: config.authSecret, secure: cookiesSecure }));
-  app.use(createPublicCampaignRouter({ db, secret: config.authSecret }));
+  app.use(
+    createPublicCampaignRouter({
+      db,
+      secret: config.authSecret,
+      // The designed page's files (2026-11-20), read from the same storage as every other upload.
+      storage: config.objectStorage ?? unconfiguredStorage,
+    }),
+  );
   /*
    * The campaign follow (campaign-page-v2 Session C) — a RECORDED DEVIATION
    * from §1 rule 6, built by explicit product direction. Public, like the two
@@ -686,6 +705,8 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
     createMatchesRouter({
       db,
       auth,
+      // Admin deciding a post is §17's check, which writes its own audit event.
+      audit,
       tokens,
       storage: config.objectStorage ?? unconfiguredStorage,
       appBaseUrl: config.invitationContext.appBaseUrl,
@@ -695,6 +716,8 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
       ...(config.internalRecipient ? { internalRecipient: config.internalRecipient } : {}),
       // A Spotify show's whole list of episodes, where Proovd has a key of its own.
       ...(config.spotify ? { spotify: config.spotify } : {}),
+      // An accepted post's still, for the Founder's homepage.
+      postStills,
     }),
   );
   // Phase 09a (§12, §33.3.1–4). The signed-in Founder's campaign workspace: the
@@ -794,7 +817,7 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
   // §20's "only after the rendered state is successfully delivered". No Stripe
   // dependency — it reads records every earlier phase already wrote.
   app.use(
-    createFounderHomeRouter({ db, auth, audit, notifier, notificationContext: launchContext }),
+    createFounderHomeRouter({ db, auth, audit, notifier, notificationContext: launchContext, postStills }),
   );
   // Phase 17b (§20, §15, §33.6.12). One Founder edit route, and §20's tier
   // register decides what it does: written now with version history, routed to
@@ -807,6 +830,9 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
   // absorbs Phase 22c's `/settings/notifications`, whose header has said since
   // it shipped that a second account-level setting joins that page.
   app.use(createFounderSettingsRouter({ db, auth, audit }));
+  // The Founder's notifications (2026-11-19): the list on their homepage, with
+  // what is new marked until it is read. Apart from the email history below.
+  app.use(createFounderNotificationsRouter({ db, auth }));
   // Phase 22c (§27.7). The digest preference and the notification history, one
   // router mounted three times with the audience bound at construction — an
   // `?audience=` parameter would let a Creator ask for the Founder view. The

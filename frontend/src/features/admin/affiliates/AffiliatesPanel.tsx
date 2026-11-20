@@ -9,7 +9,9 @@
  *  · one affiliate — their profile picture, what is on file for them, every
  *    Founder they are set for with their share, what each side said and the
  *    posts they handed in, a way to set them for another Founder, and their
- *    invitation link.
+ *    invitation link. A post not checked yet is accepted, or sent back with
+ *    what to change, from its row; under each Founder's posts is the day that
+ *    Founder's dashboard sim is on, moved from there (2026-11-19).
  *
  * Everything here reads and writes the same records the Founder's Application
  * review does (`CampaignMatches`), so setting an affiliate from either side is
@@ -40,13 +42,16 @@ import { COMMUNITY_NAMES, EMPTY_SHOWCASE, hasShowcase, readingMinutes, type Affi
 import { photoDataUrl } from '../photo.js';
 import { ShowcaseEditor, VideoStill, halfFilledStat, starterStats, trimmedShowcase } from './ShowcaseEditor.js';
 import { CHANNEL_PLATFORM_NAMES } from './ShowcaseExtras.js';
+import { showcaseRepeat } from './showcaseRepeats.js';
+import { FounderView } from './FounderView.js';
 import { AddAffiliateDialog } from './AddAffiliateDialog.js';
-import { AffiliateFace, MatchPosts } from './AffiliateParts.js';
+import { AffiliateFace, MatchPosts, postName } from './AffiliateParts.js';
 import { FixedShare, InvitationLinkLine, refusal, useInvitationLinks } from './CampaignMatches.js';
 import {
   AFFILIATE_SHARE_PERCENT,
   MATCH_STATE_LABELS,
   channelLabel,
+  decidePost,
   decisionLabel,
   deleteAffiliate,
   fetchAffiliate,
@@ -56,6 +61,7 @@ import {
   setAffiliatePhoto,
   setAffiliateShowcase,
   setCampaignMatch,
+  setSimDay,
   type AffiliateListRow,
   type AffiliateRecord,
 } from './api.js';
@@ -387,6 +393,19 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
     }
   }
 
+  /**
+   * A decision on a post, or a move of a dashboard sim's day (2026-11-19): one write, said in place like the rest.
+   * Resolves to true once it went through. A refusal can mean this screen is behind (somebody else decided the
+   * post, or the sim has not started), so the record is read again under the server's words.
+   */
+  async function settle(work: () => Promise<unknown>, done: string): Promise<boolean> {
+    const failed = await write(work, done);
+    if (!failed) return true;
+    setProblem(failed);
+    void load();
+    return false;
+  }
+
   if (missing && !record) {
     return (
       <section className="directory" id="main">
@@ -421,6 +440,8 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
   const on = record.campaigns.filter((row) => row.state === 'matched').length;
   const link = links[record.prospectId];
   const saved = record.showcase ?? EMPTY_SHOWCASE;
+  // Something a Founder is shown twice, already on file from before repeats were refused (2026-11-20).
+  const savedRepeat = showcaseRepeat(saved, record.channelLink);
 
   const fact = (label: string, value: string | null, absence: string): RecordRowProps => ({
     label,
@@ -602,6 +623,9 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                   )}
                 </header>
 
+                {/* What is set, and beside it the Founder's own view of it: of what is saved, or of the edit under way. */}
+                <div className="affiliate-showcase__body">
+                <div className="affiliate-showcase__set">
                 {showing ? (
                   <>
                     <ShowcaseEditor
@@ -610,6 +634,7 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                       channel={showing.channel}
                       onChannel={(channel) => setShowing((current) => (current ? { ...current, channel } : current))}
                       channelLabel={`${first}’s channel link`}
+                      mainLink={record.channelLink ?? null}
                       disabled={busy}
                       onFound={(found) => setChannelPhoto(found.profile.photo)}
                       onPhoto={(photo) =>
@@ -653,6 +678,12 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                               setProblem('One of their numbers has no word for what it counts. Name it, or clear the row.');
                               return;
                             }
+                            // Nothing twice: a number that says their audience again, or a link given twice.
+                            const repeat = showcaseRepeat(showing.showcase, record.channelLink);
+                            if (repeat) {
+                              setProblem(repeat);
+                              return;
+                            }
                             const failed = await write(
                               () => setAffiliateShowcase(record.prospectId, trimmedShowcase(showing.showcase)),
                               `What a Founder sees of ${first} is saved.`,
@@ -671,6 +702,7 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                   </>
                 ) : hasShowcase(saved) ? (
                   <div className="affiliate-showcase__saved">
+                    {savedRepeat ? <p className="showcase-note showcase-repeat">{savedRepeat} You can do that under “Change these”.</p> : null}
                     {saved.videos.length > 0 ? (
                       <ul className="showcase-saved-videos" aria-label={`${first}’s videos`}>
                         {saved.videos.map((video) => (
@@ -743,6 +775,22 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                     Nothing yet. A Founder sees {first}’s handle, audience and bio, with no videos, posts, pictures or numbers.
                   </p>
                 )}
+                </div>
+                <FounderView
+                  title="On a Founder’s screen"
+                  lead={showing ? 'As it will look once you save. It changes as you edit.' : `As a Founder is shown ${first} while accepting or passing.`}
+                  of={{
+                    handle: record.handle,
+                    photo: record.photo,
+                    platform: record.platform,
+                    link: record.channelLink ?? null,
+                    audience: record.audience,
+                    niche: record.niche,
+                    bio: record.bio,
+                    showcase: showing ? trimmedShowcase(showing.showcase) : saved,
+                  }}
+                />
+                </div>
               </section>
 
               {link ? <InvitationLinkLine {...link} /> : null}
@@ -839,7 +887,27 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                           <dd>{row.campaignName}</dd>
                         </div>
                       </dl>
-                      <MatchPosts posts={row.posts} who={first} state={row.state} />
+                      <MatchPosts
+                        posts={row.posts}
+                        who={first}
+                        state={row.state}
+                        busy={busy}
+                        onDecide={(post, outcome, detail) =>
+                          settle(
+                            () => decidePost(post.id, outcome, detail),
+                            outcome === 'accept'
+                              ? `${first}’s ${postName(post)} for ${founder} is accepted.`
+                              : `${first} was asked to change their ${postName(post)} for ${founder}.`,
+                          )
+                        }
+                        sim={{
+                          // One day for the whole campaign: it starts at Day 1 with the first post accepted.
+                          day: row.simDay ?? null,
+                          label: `Dashboard sim for ${row.campaignName}`,
+                          onMove: (day) =>
+                            settle(() => setSimDay(row.campaignId, day), `The dashboard sim for ${founder} is on Day ${day}.`),
+                        }}
+                      />
                       <div className="inline-actions">
                         {row.percent === AFFILIATE_SHARE_PERCENT ? null : (
                           <button

@@ -6,7 +6,7 @@ import { YourMoney, buildMoneyReveal } from './FounderHomePayoutsBalance.js';
 import { Copy, liveGsap, settleOnto, type Timeline } from './FounderHomeScreens.js';
 import type { MoneyShareId } from './founder-home-data.js';
 import { PAYOUT_SETUP_POINTS, STRIPE_DASHBOARD_URL } from './founder-payouts-data.js';
-import { useHomeKit } from './home-kit.js';
+import { shareWords, useHomeKit } from './home-kit.js';
 import './founder-payouts.css';
 import { PageRail } from './FounderHomePageRail.js';
 
@@ -380,7 +380,7 @@ function buildPayoutsReveal(screen: HTMLElement): Timeline | null {
       const to = Number(node.dataset.to);
       const state = { value: 0 };
       node.textContent = '0%';
-      timeline.fromTo(state, { value: 0 }, { value: to, duration: 0.9, ease: 'power2.out', onUpdate: () => { node.textContent = `${Math.round(state.value)}%`; } }, 0.62 + index * 0.14);
+      timeline.fromTo(state, { value: 0 }, { value: to, duration: 0.9, ease: 'power2.out', onUpdate: () => { node.textContent = shareWords(state.value, to); } }, 0.62 + index * 0.14);
     });
   } else {
     timeline

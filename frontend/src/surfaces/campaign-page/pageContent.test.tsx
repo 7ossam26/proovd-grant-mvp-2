@@ -37,6 +37,34 @@ describe('the Founder’s campaign page, behind Admin’s approval (2026-11-15)'
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
+  it('asks again by itself where a page asks for that, before saying it could not check', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const fetch = vi.fn()
+        .mockRejectedValueOnce(new TypeError('offline'))
+        .mockRejectedValueOnce(new TypeError('offline'))
+        .mockResolvedValue({ ok: true, status: 200, json: async () => ({ approved: true, content: { campaignId, name: 'Clipline' } }) } as Response);
+      vi.stubGlobal('fetch', fetch);
+      const { result } = renderHook(() => useFounderPageContent(campaignId, { again: 2 }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+      // Not known yet, and not given up on.
+      expect(result.current).toMatchObject({ approved: undefined, failed: false });
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+      await waitFor(() => expect(result.current.approved).toBe(true));
+      expect(fetch).toHaveBeenCalledTimes(3);
+
+      // No more than it was told to: the third miss in a row is said.
+      const never = vi.fn().mockRejectedValue(new TypeError('offline'));
+      vi.stubGlobal('fetch', never);
+      const second = renderHook(() => useFounderPageContent(campaignId, { again: 2 }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+      await waitFor(() => expect(second.result.current.failed).toBe(true));
+      expect(never).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows the sample campaign without asking, since no record stands behind it', () => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);

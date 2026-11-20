@@ -243,6 +243,18 @@ describe('Campaign Setup shows the page and what it still needs', () => {
     expect(within(uploads).getByRole('link', { name: 'Card 2 · Download' })).toHaveAttribute('href', file('v2'));
   });
 
+  // 2026-11-20: a gradient the Founder set reaches the page whole, so the palette can hold one.
+  it('shows a gradient in the Founder’s palette as one swatch among the colours', () => {
+    const gradient = 'linear-gradient(180deg, #FE5E9B, #FFC43C)';
+    render(<CampaignSetupStage {...stage({ content: { colors: ['#F9EDDF', '#000000', gradient] } })} />);
+    const uploads = screen.getByRole('region', { name: 'Uploads' });
+    const swatches = within(uploads).getAllByRole('listitem').filter((li) => !li.querySelector('img, video'));
+    expect(swatches.map((li) => li.textContent)).toEqual(['#F9EDDF', '#000000', gradient]);
+    const colours = row('Brand colours', 'Visuals and brand');
+    expect(within(colours).getByText(`#F9EDDF · #000000 · ${gradient}`)).toBeInTheDocument();
+    expect(within(colours).getByText('3 colours')).toBeInTheDocument();
+  });
+
   // DELIBERATELY UPDATED (2026-11-16): the close date was an item to fill in
   // before approval. Every campaign now closes 14 days after it goes live, so
   // the launch sets it and the row only says so.

@@ -23,6 +23,8 @@ function home(posts: number, avatar: string | null, status = 'passed') {
   vi.spyOn(api, 'fetchWorkspace').mockResolvedValue({ workspace: { businessName: 'Maya Labs' } } as never);
   vi.spyOn(api, 'fetchFounderDetails').mockResolvedValue({ details: { name: 'Maya', username: 'maya', phone: null, dateOfBirth: null, avatar, avatarSuggestion: null } } as never);
   vi.spyOn(api, 'fetchCreatorPosts').mockResolvedValue({ posts: Array.from({ length: posts }, (_, i) => ({ submissionId: `s${i}`, status })) } as never);
+  // Not live yet: only the Founder can see their page.
+  vi.spyOn(api, 'listCampaigns').mockResolvedValue({ campaigns: [{ campaignId: 'c-1', status: 'ready_to_launch', type: 'pre_build', listingPaid: true, highEffort: null }] } as never);
   vi.spyOn(api, 'fetchMatches').mockResolvedValue({ matches: [match('cam', 'youtube'), match('tess', 'tiktok'), match('nora', 'newsletter'), match('gone', 'instagram')].map(m => (m.associationId === 'gone' ? { ...m, state: 'ended' } : m)) } as never);
   const router = createMemoryRouter([{ path: 'campaigns/:campaignId/home', element: <FounderHome /> }], { initialEntries: ['/campaigns/c-1/home'] });
   render(<RouterProvider router={router} />);
@@ -37,6 +39,9 @@ describe('the homepage with nothing to count yet', () => {
     expect(document.querySelectorAll('.home-wait__photo')).toHaveLength(2);
     expect(document.querySelector('.home__avatar')?.getAttribute('src')).toBe('/assets/avatars/avatar-03.webp');
     expect(document.querySelector('.home__shop-name')?.textContent).toBe('Maya Labs’s Shop');
+    // The link under it opens the campaign page as a backer sees it, in a tab of its own.
+    const link = screen.getByRole('link', { name: 'Open your campaign page as a backer sees it' });
+    expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual(['/campaigns/c-1/page', '_blank']);
   });
 
   it('keeps waiting while a post is only handed in: it is Proovd’s to approve first', async () => {

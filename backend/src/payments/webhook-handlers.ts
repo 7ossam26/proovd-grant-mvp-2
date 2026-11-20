@@ -52,6 +52,7 @@ import {
   type ListingNotificationContext,
 } from './listing-notifications.js';
 import { notifyAccountStateChange } from './account-notifications.js';
+import { tellFounderOnEveryCampaign } from '../founder-notifications/feed.js';
 import {
   FUNDING_PURPOSE,
   applyAllocationFunding,
@@ -386,6 +387,24 @@ async function handleAccountUpdated(
         missingRequirements: [...facts.pastDue, ...facts.currentlyDue],
       },
     );
+
+    // The Founder's own list (2026-11-19). Ready is said once it is; needing
+    // more is said only when an account that was through has slipped back, so
+    // somebody halfway through Stripe's own setup is not told they are halfway.
+    if (known.role === 'founder_seller') {
+      const slipped =
+        result.state === 'restricted' ||
+        (result.state === 'more_information_required' &&
+          (result.priorState === 'complete' || result.priorState === 'under_review'));
+      if (result.state === 'complete' || slipped) {
+        await tellFounderOnEveryCampaign(context.db, {
+          founderUserId: known.ownerUserId,
+          kind: result.state === 'complete' ? 'payouts_ready' : 'payouts_attention',
+          dedupeKey: `payouts:${result.state}:${event.id}`,
+          detail: result.state === 'complete' ? {} : { state: result.state },
+        });
+      }
+    }
   }
 }
 

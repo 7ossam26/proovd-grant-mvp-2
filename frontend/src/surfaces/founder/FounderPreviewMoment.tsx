@@ -1,25 +1,31 @@
 /**
  * The intro a Founder's preview opens on (2026-11-18, the user's design, two
- * frames of it): the demo "loading".
+ * frames of it): the demo "loading", and then (2026-11-19, five frames more)
+ * a recap of what happened "while you were gone" (FounderPreviewRecap).
  *
- * On the invitation's sky, a sticker of somebody cranking an hourglass loops
- * in the middle of the window, with "Loading Demo" and a count under it. A
- * moment in, the sticker and its count step aside to the left and a sentence
- * rises in beside them, a word at a time through its own line: that this is how
- * their company could look in two weeks, and that it is there to make them
- * comfortable. The count runs on to 100%, and the whole of it lifts away.
+ * On a dark field (#000a04; it was the invitation's sky until the recap took
+ * that), a sticker of somebody cranking an hourglass loops in the middle of
+ * the window, with "Loading Demo" and a count under it. A moment in, the
+ * sticker and its count step aside to the left and a sentence rises in beside
+ * them, a word at a time through its own line: that this is how their company
+ * could look in two weeks, and that it is there to make them comfortable. The
+ * count runs on to 100%, and the whole of it lifts away: the dark field
+ * itself goes up, off the sky that was under it, and the recap plays there.
  *
  * The load is for show, and always takes the same seven seconds (the user: "a
  * fake load", first five seconds, then "make it 7 seconds"); nothing is measured. A click, Enter,
- * Space or Escape moves it on at once. With motion off it stands as it ends up,
- * sticker and sentence side by side, while the count runs, and goes.
+ * Space or Escape moves the loading on at once, to the recap. The recap has
+ * its own way past, "Skip Recap", and Escape. With motion off the loader
+ * stands as it ends up, sticker and sentence side by side, while the count
+ * runs, and the recap's parts then stand in turn.
  *
- * All the motion is GSAP's.
+ * All the motion is GSAP's, on one timeline from the first frame to the last.
  */
 
-import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent, type MutableRefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { motionLive } from '../../components/anim.js';
+import { Recap, SkipRecap, addRecap, stillRecap, type Gsap, type PreviewRecap } from './FounderPreviewRecap.js';
 import './founder-preview.css';
 
 /** The invitation's sky: clear through the middle, where everything goes, with its clouds at the corners. */
@@ -49,31 +55,15 @@ const NARROW = 700;
 /** The design is drawn 2000 × 1239; the sticker and its count move 521 of that to the left. */
 const DESIGN = { width: 2000, height: 1239, aside: 521 };
 
-type Vars = Record<string, unknown>;
-interface Timeline {
-  fromTo: (target: unknown, from: Vars, to: Vars, at?: number | string) => Timeline;
-  to: (target: unknown, vars: Vars, at?: number | string) => Timeline;
-  addLabel: (label: string, at?: number | string) => Timeline;
-  play: () => Timeline;
-  pause: () => Timeline;
-  time: () => number;
-  labels: Record<string, number>;
-  kill: () => void;
-}
-interface Gsap {
-  fromTo: (target: unknown, from: Vars, to: Vars) => unknown;
-  to: (target: unknown, vars: Vars) => unknown;
-  set: (target: unknown, vars: Vars) => unknown;
-  timeline: (vars?: Vars) => Timeline;
-  killTweensOf: (target: unknown) => void;
-}
 const liveGsap = () => (motionLive() ? (window as unknown as { gsap: Gsap }).gsap : null);
 
 /**
  * The sticker, cut out of its clip (see CRANK) and looping for as long as it shows. With motion off it stands
- * on its first frame. `onReady` is told once there is a frame of it to see.
+ * on its first frame. `onReady` is told once there is a frame of it to see. `halt` is given the way to stop it:
+ * cutting a frame out reads every pixel of it back, which the recap should not have to share its frames with
+ * once the sticker is out of sight.
  */
-function Crank({ onReady }: { onReady: () => void }) {
+function Crank({ onReady, halt }: { onReady: () => void; halt: MutableRefObject<() => void> }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const ready = useRef(onReady);
@@ -133,13 +123,21 @@ function Crank({ onReady }: { onReady: () => void }) {
       void clip.play().catch(() => undefined);
       loop();
     } else paint();
-    return () => {
+    const stop = () => {
+      if (!alive) return;
       alive = false;
       clip.removeEventListener('loadeddata', paint);
       if (byFrame) clip.cancelVideoFrameCallback(frameHandle);
       else window.cancelAnimationFrame(tickHandle);
       clip.pause();
     };
+    halt.current = stop;
+    return () => {
+      stop();
+      halt.current = () => undefined;
+    };
+    // `halt` is a ref: the same one for as long as the sticker is mounted.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return <span className="fp-load__crank" data-crank>
@@ -149,18 +147,24 @@ function Crank({ onReady }: { onReady: () => void }) {
   </span>;
 }
 
-export function PreviewMoment({ label, sentence, onGone }: {
+export function PreviewMoment({ label, sentence, recap, onGone }: {
   /** What the moment is, for a screen reader. */
   label: string;
   /** What is said beside the sticker once it has stepped aside. */
   sentence: string;
+  /** What the recap shows once the loading is done. */
+  recap: PreviewRecap;
   /** Once it has gone. */
   onGone: () => void;
 }) {
   const root = useRef<HTMLElement>(null);
+  // The loading's way on (to the recap), and the recap's (to the homepage).
   const advance = useRef<() => void>(() => undefined);
+  const skip = useRef<() => void>(() => undefined);
   // What the sticker's first frame starts: the count, once the timeline is built.
   const crankReady = useRef<() => void>(() => undefined);
+  // Stops the sticker's loop once it is out of sight (`Crank` fills it in).
+  const haltCrank = useRef<() => void>(() => undefined);
   // The latest, so a moment that outlives a render still calls the right one, once.
   const gone = useRef(onGone);
   gone.current = onGone;
@@ -183,31 +187,61 @@ export function PreviewMoment({ label, sentence, onGone }: {
       progress?.setAttribute('aria-valuenow', String(whole));
     };
 
+    // Which of the two it is showing; the stylesheet reads the same off the window (data-phase).
+    let phase: 'load' | 'recap' | 'gone' = 'load';
+    const enterRecap = () => {
+      if (phase !== 'load') return;
+      phase = 'recap';
+      node.dataset.phase = 'recap';
+    };
+
     const g = liveGsap();
     if (!g) {
-      // Nothing moves: it stands as it ends up (founder-preview.css, .is-still) while the count runs, and goes.
+      // Nothing moves: it stands as it ends up (founder-preview.css, .is-still) while the count runs, then the
+      // recap's parts stand in turn, and it goes.
       node.classList.add('is-still');
       const began = Date.now();
       const tick = window.setInterval(() => show(Math.min(100, ((Date.now() - began) / (LOAD_S * 1000)) * 100)), 100);
-      const timer = window.setTimeout(finish, LOAD_S * 1000);
-      advance.current = finish;
+      let stopRecap = () => undefined as void;
+      let timer = 0;
+      const toRecap = () => {
+        if (phase !== 'load') return;
+        window.clearInterval(tick);
+        window.clearTimeout(timer);
+        enterRecap();
+        haltCrank.current();
+        stopRecap = stillRecap(node, finish);
+      };
+      timer = window.setTimeout(toRecap, LOAD_S * 1000);
+      advance.current = toRecap;
+      skip.current = () => {
+        if (phase !== 'recap') return;
+        phase = 'gone';
+        stopRecap();
+        finish();
+      };
       return () => {
         window.clearInterval(tick);
         window.clearTimeout(timer);
+        stopRecap();
       };
     }
 
     const all = (selector: string) => Array.from(node.querySelectorAll<HTMLElement>(selector));
     const sky = all('[data-sky]');
+    const night = all('[data-night]');
     const load = all('[data-load]');
     const crank = all('[data-crank]');
     const row = all('[data-row]');
     const words = all('[data-word]');
     const say = all('[data-say]');
+    const recapStage = all('[data-recap]');
+    const skipButton = all('[data-skip]');
 
-    // The sky comes up close and settles, then drifts for as long as it shows.
-    g.fromTo(sky, { scale: 1.14, autoAlpha: 0 }, { scale: 1.04, autoAlpha: 1, duration: 1.1, ease: 'power2.out' });
-    g.to(sky, { scale: 1, duration: 9, ease: 'none', delay: 1.1 });
+    // The night comes up over the page. The sky waits under it, close, for the recap: out of sight until the
+    // night is whole, or it would show through as the night arrives.
+    g.fromTo(night, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5, ease: 'power2.out' });
+    g.set(sky, { autoAlpha: 0, scale: 1.1 });
 
     // Aside is to the left of the sentence on a wide window, and above it on a phone, where they stack.
     const unit = Math.min(window.innerWidth / DESIGN.width, window.innerHeight / DESIGN.height);
@@ -227,61 +261,119 @@ export function PreviewMoment({ label, sentence, onGone }: {
       // They step aside in one long, soft move, and the sentence rises in beside them as they land.
       .to(load, { ...aside, duration: ASIDE_S, ease: 'power3.inOut' }, ASIDE_AT_S)
       .fromTo(words, { yPercent: 118 }, { yPercent: 0, duration: 0.95, ease: 'power3.out', stagger: 0.04 }, ASIDE_AT_S + ASIDE_S * 0.45)
-      // Loaded: a beat at 100%, and it all lifts away.
+      // Loaded: a beat at 100%, and it all lifts away. The sentence and the sticker go first, as they always
+      // did, and the night follows them up, off the sky that has been waiting under it.
       .addLabel('out', LOAD_S + 0.35)
       .to(words, { yPercent: -118, duration: 0.5, ease: 'power2.in', stagger: 0.018 }, 'out')
       .to(load, { autoAlpha: 0, yPercent: -6, duration: 0.45, ease: 'power2.in' }, 'out+=0.05')
-      .to(sky, { autoAlpha: 0, scale: 1.08, duration: 0.6, ease: 'power2.inOut' }, 'out+=0.3');
+      .set(sky, { autoAlpha: 1 }, 'out')
+      .addLabel('sheet', 'out+=0.3')
+      .call(enterRecap, null, 'sheet')
+      // The sticker stops being cut out as the night starts to go (it is most of the way faded, and still from
+      // here), so that the lift and the recap after it have every frame to themselves.
+      .call(() => haltCrank.current(), null, 'sheet')
+      .to(night, { yPercent: -100, duration: 0.9, ease: 'power2.inOut' }, 'sheet')
+      // The sky settles once and then rests: a picture this size that keeps drifting shimmers.
+      .fromTo(sky, { scale: 1.1 }, { scale: 1, duration: 2.4, ease: 'power2.out' }, 'sheet')
+      .set(night, { autoAlpha: 0 }, 'sheet+=0.9');
+    // The recap plays on from there, and ends the timeline (FounderPreviewRecap).
+    const recapParts = addRecap(g, tl, node, 'sheet');
 
     // The count starts once the sticker is there to be seen (`Crank` says), or after a short wait without it.
     let alive = true;
     let leaving = false;
     const begin = () => {
-      if (alive && !leaving) tl.play();
+      if (alive && !leaving && phase === 'load') tl.play();
     };
     crankReady.current = begin;
     const waited = window.setTimeout(begin, PICTURE_WAIT_MS);
 
-    // Moved on by hand: from wherever it has got to, it all fades and lifts at once.
+    // The loading moved on by hand: from wherever it has got to, what is on the night fades and lifts at once,
+    // and the night goes up after it, as it would have.
     advance.current = () => {
       const out = tl.labels['out'];
-      if (leaving || (out !== undefined && tl.time() >= out)) return;
+      if (phase !== 'load' || leaving || (out !== undefined && tl.time() >= out)) return;
       leaving = true;
       tl.pause();
-      g.to([...load, ...say], { autoAlpha: 0, y: '-=14', duration: 0.3, ease: 'power2.in' });
+      g.to([...load, ...say], {
+        autoAlpha: 0,
+        y: '-=14',
+        duration: 0.3,
+        ease: 'power2.in',
+        onComplete: () => {
+          if (!alive) return;
+          haltCrank.current();
+          enterRecap();
+          tl.play('sheet');
+        },
+      });
+    };
+    // The recap skipped: whatever of it is showing fades at once, and the sky after it.
+    skip.current = () => {
+      if (phase !== 'recap') return;
+      phase = 'gone';
+      tl.pause();
+      g.to([...recapStage, ...skipButton, ...night], { autoAlpha: 0, duration: 0.3, ease: 'power2.in' });
       g.to(sky, { autoAlpha: 0, scale: 1.06, duration: 0.45, delay: 0.12, ease: 'power2.inOut', onComplete: finish });
     };
+
+    // "Skip Recap" leans towards where it goes while it is pointed at.
+    const skipIcon = all('[data-skip-icon]');
+    const lean = (by: number) => () => g.to(skipIcon, { x: by * (skipButton[0]?.offsetHeight ?? 0), duration: 0.2, ease: 'power2.out' });
+    const leanIn = lean(0.12);
+    const leanBack = lean(0);
+    skipButton.forEach(button => {
+      button.addEventListener('pointerenter', leanIn);
+      button.addEventListener('pointerleave', leanBack);
+    });
+
     return () => {
       alive = false;
       window.clearTimeout(waited);
       crankReady.current = () => undefined;
+      skipButton.forEach(button => {
+        button.removeEventListener('pointerenter', leanIn);
+        button.removeEventListener('pointerleave', leanBack);
+      });
       tl.kill();
-      g.killTweensOf([...sky, ...load, ...say, loaded]);
+      g.killTweensOf([...sky, ...night, ...load, ...say, ...recapParts, ...skipIcon, loaded]);
     };
     // The intro is mounted for what it says and plays once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const onKeyDown = (event: KeyboardEvent) => {
+    if (root.current?.dataset.phase === 'recap') {
+      // From anywhere in the recap only Escape leaves it; Enter and Space are its own button's to answer.
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      skip.current();
+      return;
+    }
     if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Escape') return;
     event.preventDefault();
     advance.current();
   };
 
-  return createPortal(<section className="fp-moment" ref={root} aria-label={label} tabIndex={-1} onClick={() => advance.current()} onKeyDown={onKeyDown}>
+  return createPortal(<section className="fp-moment" ref={root} aria-label={label} tabIndex={-1} data-phase="load" onClick={() => advance.current()} onKeyDown={onKeyDown}>
     <div className="fp-moment__sky" data-sky><img src={SKY} alt="" /></div>
-    <div className="fp-load" data-load>
-      <Crank onReady={() => crankReady.current()} />
-      {/* What it is doing, and how far along: the count is its own to say, so the number shown is not read twice. */}
-      <p className="fp-load__row" data-row data-progress role="progressbar" aria-label="Loading demo" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}>
-        <span>Loading Demo</span>
-        <span className="fp-load__count" data-count aria-hidden="true">0%</span>
+    {/* The recap is on the sky from the start, under the night, so that the night lifting is what shows it. */}
+    <Recap data={recap} />
+    <div className="fp-moment__night" data-night>
+      <div className="fp-load" data-load>
+        <Crank onReady={() => crankReady.current()} halt={haltCrank} />
+        {/* What it is doing, and how far along: the count is its own to say, so the number shown is not read twice. */}
+        <p className="fp-load__row" data-row data-progress role="progressbar" aria-label="Loading demo" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}>
+          <span>Loading Demo</span>
+          <span className="fp-load__count" data-count aria-hidden="true">0%</span>
+        </p>
+      </div>
+      <p className="fp-moment__say" data-say>
+        {/* A space after each word, outside its mask, so the sentence still wraps and reads as one. */}
+        {sentence.split(/\s+/).filter(Boolean).map((word, index) => <span key={index}><span className="fp-w"><span className="fp-w__in" data-word>{word}</span></span>{' '}</span>)}
       </p>
     </div>
-    <p className="fp-moment__say" data-say>
-      {/* A space after each word, outside its mask, so the sentence still wraps and reads as one. */}
-      {sentence.split(/\s+/).filter(Boolean).map((word, index) => <span key={index}><span className="fp-w"><span className="fp-w__in" data-word>{word}</span></span>{' '}</span>)}
-    </p>
     <button type="button" className="fp-moment__next">Continue</button>
+    <SkipRecap onSkip={() => skip.current()} />
   </section>, document.body);
 }

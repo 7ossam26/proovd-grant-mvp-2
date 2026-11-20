@@ -48,6 +48,8 @@ export interface AdminMatch {
   photo: string | null;
   /** What they handed in for this Founder, newest first. */
   posts: MatchPost[];
+  /** The day this Founder's dashboard sim is on, 1 to 14: the same on every row here. Null until a post is accepted. */
+  simDay: number | null;
 }
 
 /** An affiliate on Proovd's list who is not set for this Founder yet. */
@@ -87,6 +89,35 @@ export const removeCampaignMatch = (
     method: 'DELETE',
   });
 
+/* ── Posts and the dashboard sim (2026-11-19) ─────────────────────────────── */
+
+/** What Admin says of a post after opening it. */
+export type PostOutcome = 'accept' | 'ask_for_change';
+
+/** The most that can be written when asking for a change. */
+export const POST_CHANGE_MAX = 600;
+
+/** How many days a campaign runs, and so how far its dashboard sim can be moved. */
+export const SIM_DAYS = 14;
+
+/**
+ * Accepts one handed-in post, or asks for a change to it in Admin's own words. The first post accepted for a
+ * Founder starts that Founder's dashboard sim at Day 1, so the day comes back with the post.
+ */
+export const decidePost = (
+  submissionId: string,
+  outcome: PostOutcome,
+  detail?: string,
+): Promise<{ post: MatchPost; simDay: number | null }> =>
+  call(`/api/admin/post-submissions/${enc(submissionId)}/decide`, {
+    method: 'POST',
+    body: JSON.stringify(outcome === 'ask_for_change' ? { outcome, detail } : { outcome }),
+  });
+
+/** Puts a campaign's dashboard sim on a day, 1 to 14. It moves only when Admin moves it. */
+export const setSimDay = (campaignId: string, day: number): Promise<{ simDay: number; previous: number }> =>
+  call(`/api/admin/campaigns/${enc(campaignId)}/sim-day`, { method: 'POST', body: JSON.stringify({ day }) });
+
 /* ── The Affiliates tab ───────────────────────────────────────────────────── */
 
 /** One row of the Affiliates list. */
@@ -124,6 +155,8 @@ export interface AffiliateCampaign {
   state: MatchState;
   addedAt: string;
   posts: MatchPost[];
+  /** The day that campaign's dashboard sim is on, 1 to 14. Null until a post is accepted for it. */
+  simDay: number | null;
 }
 
 /** One affiliate: who they are, every Founder they are set for, and who they could be. */

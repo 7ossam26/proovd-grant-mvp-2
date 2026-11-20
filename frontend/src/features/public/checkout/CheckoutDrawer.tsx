@@ -409,11 +409,23 @@ export function SuccessState({ success }: { success: PreorderSuccess }) {
   );
 }
 
-/** The Drawer that opens the checkout from the live campaign page. */
-export function CheckoutDrawer(props: CheckoutFormProps & { triggerLabel?: string }) {
+/**
+ * The Drawer that opens the checkout from the live campaign page.
+ *
+ * It carries its own button, except on the designed campaign page (2026-11-20),
+ * whose Preorder buttons are drawn by the page in its frame: there it is
+ * mounted when one is pressed (`openNow`), opens at once with no button of its
+ * own, and says when it has closed (`onClosed`).
+ */
+export function CheckoutDrawer(
+  props: CheckoutFormProps & { triggerLabel?: string; openNow?: boolean; onClosed?: () => void },
+) {
   return (
     <Drawer
-      trigger={<Button tier="primary">{props.triggerLabel ?? 'Reserve a pre-order'}</Button>}
+      {...(props.openNow
+        ? { openNow: true }
+        : { trigger: <Button tier="primary">{props.triggerLabel ?? 'Reserve a pre-order'}</Button> })}
+      {...(props.onClosed ? { onClosed: props.onClosed } : {})}
       eyebrow={props.reward.title}
       title="Reserve a pre-order"
     >

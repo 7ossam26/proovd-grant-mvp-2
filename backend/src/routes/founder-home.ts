@@ -49,6 +49,9 @@ import { readFounderPaymentStatus, requestEarlyRemaining } from '../close/founde
 import { readExplore } from '../live/explore.js';
 import { acknowledgeDelivery } from '../live/glance.js';
 import { acknowledgeCreatorPost, listCreatorPosts } from '../live/posts.js';
+import { keepMissingStills, readKeptStill, type PostStills } from '../live/post-stills.js';
+import logger from '../lib/logger.js';
+import { readSimDay } from '../campaign/sim.js';
 import { notifyPostAcknowledged } from '../live/post-notifications.js';
 import { acknowledgeMilestone } from '../live/thresholds.js';
 import {
@@ -74,6 +77,13 @@ export interface FounderHomeRouterDeps {
   /** Phase 19b: the early-release request acknowledgement (§22.3). */
   notifier?: Notifier | undefined;
   notificationContext?: LaunchNotificationContext | undefined;
+  /**
+   * How an accepted post's still is read from its platform (2026-11-20,
+   * `live/post-stills.ts`). Null or absent: none is read here, and a post
+   * accepted before stills existed keeps none (the test harness, which must
+   * not reach the network).
+   */
+  postStills?: PostStills | undefined;
 }
 
 function notFound(res: express.Response): void {
@@ -409,16 +419,48 @@ export function createFounderHomeRouter(deps: FounderHomeRouterDeps): Router {
    * The Creator posts on this campaign, through §11's public-handle projection.
    * Carries the outcome §17 recorded and never the checklist, the correction
    * detail, or the enforcement reason — see `live/posts.ts`.
+   *
+   * Beside them, the campaign's sim day (2026-11-19): 1 to 14 once Admin has
+   * accepted a post, null before. The dashboard draws its numbers from it.
    */
   router.get(`${FOUNDER_HOME_PATH}/campaigns/:campaignId/home/posts`, founder, async (req, res) => {
     const campaignId = await resolve(req, res);
     if (!campaignId) return;
-    res.json({
-      posts: await listCreatorPosts(db, {
+    const [posts, simDay] = await Promise.all([
+      listCreatorPosts(db, {
         campaignId,
         founderUserId: req.authUser?.id ?? '',
       }),
-    });
+      readSimDay(db, campaignId),
+    ]);
+    res.json({ posts, simDay });
+    // An accepted post with no still yet (one accepted before stills were read) is read now, apart from this
+    // answer: the page asks again every few seconds and shows it once it is kept.
+    if (deps.postStills && posts.some((post) => post.status === 'passed' && !post.still)) {
+      void keepMissingStills(db, campaignId, deps.postStills.fetch).catch((error: unknown) => {
+        logger.warn({ err: error, campaignId }, 'post stills not read');
+      });
+    }
+  });
+
+  /**
+   * A post's still, where Proovd holds the picture itself (TikTok's and
+   * Spotify's addresses are signed and stop working, so those are kept). Only
+   * for a post of the Founder's own campaign. The picture never changes once
+   * kept, so the browser may hold on to it.
+   */
+  router.get(`${FOUNDER_HOME_PATH}/campaigns/:campaignId/home/posts/:submissionId/still`, founder, async (req, res) => {
+    const campaignId = await resolve(req, res);
+    if (!campaignId) return;
+    const still = await readKeptStill(db, { campaignId, submissionId: String(req.params['submissionId'] ?? '') });
+    if (!still) {
+      res.status(404).json({ error: 'not_found' });
+      return;
+    }
+    res.setHeader('Content-Type', still.type);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    res.send(still.bytes);
   });
 
   /**

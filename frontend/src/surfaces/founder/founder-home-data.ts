@@ -193,6 +193,89 @@ const SOURCE: Record<Metric, Record<Range, { slots: number[]; labels: string[]; 
   },
 };
 
+/*
+ * ── The sim: the same campaign, on any one of its days (2026-11-19) ─────────
+ *
+ * Once Proovd has accepted an affiliate's post the homepage stops waiting and
+ * shows a campaign under way, on a day Admin moves by hand (the user: "the
+ * dashboard to start a sim where I can also move the days from admin"; the
+ * day moves "only when I move it", and "numbers grow by day"). The sample as
+ * drawn above is that campaign on its last day. Any earlier day is read off
+ * the same figures: the design's week is the campaign's second week, the week
+ * before it climbs to where that one opens, and everything that adds up
+ * (money, sales, a creator's views) is the share of the whole that had come
+ * in by that day. So Day 14 is the sample to the number, and Day 1 is a first
+ * trickle.
+ *
+ * A `day` of undefined everywhere below is the sample as drawn, untouched:
+ * the sample campaign, the demo, and anybody whose sim has not been started.
+ */
+
+/** How long a campaign runs, in days. */
+export const CAMPAIGN_DAYS = 14;
+/** The day a sim is on, 1 to CAMPAIGN_DAYS; undefined is the sample as drawn. */
+export type SimDay = number | undefined;
+const dayOf = (day: number) => Math.min(CAMPAIGN_DAYS, Math.max(1, Math.round(day)));
+
+/** The first week's days, as parts of the day the design's week opens on: a campaign finding its feet. */
+const FIRST_WEEK = [0.12, 0.22, 0.34, 0.47, 0.6, 0.74, 0.88];
+const fourteen = (week: readonly number[]): readonly number[] => [...FIRST_WEEK.map(part => Math.round(week[0]! * part)), ...week];
+/** Each of the campaign's days, first to last. */
+const DAILY: Record<Metric, readonly number[]> = { views: fourteen(WEEKLY_VIEWS), clicks: fourteen(WEEKLY_CLICKS), sales: fourteen(WEEKLY_SALES) };
+const HOURLY: Record<Metric, readonly number[]> = { views: TODAY_VIEWS, clicks: TODAY_CLICKS, sales: TODAY_SALES };
+const sumOf = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
+/** The campaign's days in a range that ends on `day`: the week's seven, the three days' three, or as many as there have been. */
+const daysBack = (day: number, span: number): number[] => Array.from({ length: Math.min(span, day) }, (_, index) => day - Math.min(span, day) + 1 + index);
+const SPAN: Record<Range, number> = { week: 7, '3day': 3, today: 1 };
+
+/** How much of what the campaign ends on had come in by a day: of its sales, unless another count is named. */
+export function grown(day: SimDay, metric: Metric = 'sales'): number {
+  if (day === undefined) return 1;
+  return sumOf(DAILY[metric].slice(0, dayOf(day))) / sumOf(DAILY[metric]);
+}
+
+/** A range ending on a day, against the same range ending on the last day: what "today" and "this week" scale by. */
+export function rangeShare(day: SimDay, range: Range, metric: Metric = 'sales'): number {
+  if (day === undefined) return 1;
+  const over = (end: number) => sumOf(daysBack(end, SPAN[range]).map(at => DAILY[metric][at - 1]!));
+  return over(dayOf(day)) / over(CAMPAIGN_DAYS);
+}
+
+/** Where a range's bars stand when there are fewer days than places for them. */
+const SLOTS_FOR: Record<number, number[]> = { 1: [3], 2: [2, 4], 3: [1, 3, 5] };
+
+interface ChartSource {
+  slots: number[];
+  labels: string[];
+  values: number[];
+  tips?: number[];
+  /** Which of the design's seven days each bar takes its split from (the posts', creators' and channels' slices). */
+  shapes: number[];
+}
+
+/** A chart's bars: the design's own, or the same range ending on a sim's day. */
+function sourceAt(metric: Metric, range: Range, day: SimDay): ChartSource {
+  if (day === undefined) {
+    const drawn = SOURCE[metric][range];
+    // The shorter ranges are the tail of the week.
+    const first = WEEK_LABELS.length - drawn.values.length;
+    return { ...drawn, shapes: drawn.values.map((_, index) => first + index) };
+  }
+  const end = dayOf(day);
+  if (range === 'today') {
+    const part = DAILY[metric][end - 1]! / DAILY[metric][CAMPAIGN_DAYS - 1]!;
+    return { slots: EVERY_SLOT, labels: TODAY_LABELS, values: HOURLY[metric].map(value => Math.round(value * part)), shapes: EVERY_SLOT };
+  }
+  const days = daysBack(end, SPAN[range]);
+  return {
+    slots: range === 'week' ? EVERY_SLOT.slice(0, days.length) : SLOTS_FOR[days.length]!,
+    labels: days.map(at => `day ${at}`),
+    values: days.map(at => DAILY[metric][at - 1]!),
+    // The second week's days are the design's; the first week's borrow the same seven splits in turn.
+    shapes: days.map(at => (at + 6) % 7),
+  };
+}
+
 export interface HomeSeries {
   /** Which of the seven bar positions are in use. */
   slots: number[];
@@ -247,8 +330,8 @@ export function axisStep(max: number): number {
   return Math.max(1, 10 * magnitude);
 }
 
-export function seriesFor(metric: Metric, range: Range): HomeSeries {
-  const source = SOURCE[metric][range];
+export function seriesFor(metric: Metric, range: Range, day?: SimDay): HomeSeries {
+  const source = sourceAt(metric, range, day);
   return {
     slots: source.slots,
     labels: source.labels,
@@ -267,30 +350,42 @@ export interface HomePart extends HomeSource {
   total: number;
 }
 
-function sliced({ id, color, name }: HomeSource, metric: Metric, range: Range, shareOn: (day: number) => number): HomePart {
-  const { values } = SOURCE[metric][range];
-  // The shorter ranges are the tail of the week.
-  const firstDay = WEEK_LABELS.length - values.length;
-  const slices = values.map((value, index) => Math.round(value * shareOn(firstDay + index)));
+function sliced({ id, color, name }: HomeSource, metric: Metric, range: Range, shareOn: (day: number) => number, day: SimDay): HomePart {
+  const { values, shapes } = sourceAt(metric, range, day);
+  const slices = values.map((value, index) => Math.round(value * shareOn(shapes[index]!)));
   return { id, color, name, values: slices, total: slices.reduce((sum, value) => sum + value, 0) };
 }
 
 /** The selected posts' slices of the chart, in list order so a stack never reshuffles. */
-export function partsFor(metric: Metric, range: Range, selected: ReadonlySet<string>): HomePart[] {
-  return HOME_POST_IDS.filter(post => selected.has(post)).map(post => sliced({ id: post, ...HOME_POSTS[post] }, metric, range, day => postShare(post, day)));
+export function partsFor(metric: Metric, range: Range, selected: ReadonlySet<string>, day?: SimDay): HomePart[] {
+  return HOME_POST_IDS.filter(post => selected.has(post)).map(post => sliced({ id: post, ...HOME_POSTS[post] }, metric, range, at => postShare(post, at), day));
 }
 
-function listPartsFor(list: readonly HomeListSource[], drawn: Partial<Record<string, readonly number[]>>, metric: Metric, range: Range, selected: ReadonlySet<string>): HomePart[] {
-  return list.filter(source => selected.has(source.id)).map(source => sliced(source, metric, range, day => listShare(list, drawn, source, day)));
+function listPartsFor(list: readonly HomeListSource[], drawn: Partial<Record<string, readonly number[]>>, metric: Metric, range: Range, selected: ReadonlySet<string>, day: SimDay): HomePart[] {
+  return list.filter(source => selected.has(source.id)).map(source => sliced(source, metric, range, at => listShare(list, drawn, source, at), day));
 }
 
-export function creatorPartsFor(metric: Metric, range: Range, selected: ReadonlySet<string>): HomePart[] {
-  return listPartsFor(HOME_CREATORS, DRAWN_CREATOR_VIEWS, metric, range, selected);
+export function creatorPartsFor(metric: Metric, range: Range, selected: ReadonlySet<string>, day?: SimDay): HomePart[] {
+  return listPartsFor(HOME_CREATORS, DRAWN_CREATOR_VIEWS, metric, range, selected, day);
 }
 
-export function channelPartsFor(metric: Metric, range: Range, selected: ReadonlySet<string>): HomePart[] {
-  return listPartsFor(HOME_CHANNELS, DRAWN_CHANNEL_VIEWS, metric, range, selected);
+export function channelPartsFor(metric: Metric, range: Range, selected: ReadonlySet<string>, day?: SimDay): HomePart[] {
+  return listPartsFor(HOME_CHANNELS, DRAWN_CHANNEL_VIEWS, metric, range, selected, day);
 }
+
+/**
+ * The selected slices of a list that is everything there is (a real campaign's own creators, posts or channels,
+ * with none of the sample's beside them): between them its sources make up the whole of every bar, each by its
+ * `share`, so picking them all accounts for the bar.
+ */
+export function wholePartsFor(list: readonly HomeListSource[], metric: Metric, range: Range, selected: ReadonlySet<string>, day?: SimDay): HomePart[] {
+  return listPartsFor(list, {}, metric, range, selected, day);
+}
+
+/** The design's colours, in the order its posts take them: what a list of a campaign's own is coloured from. */
+export const SOURCE_COLORS: readonly string[] = [PINK, ORANGE, BLUE, YELLOW, PURPLE, GREEN, MAGENTA, CYAN, INDIGO];
+/** How much of what there is the source in a place brings, against the one before it: the first brings most. */
+export const placeShare = (place: number): number => 0.75 ** place;
 
 export function formatTotal(value: number): string {
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M`;
@@ -325,6 +420,22 @@ export const QUICK_FACTS = {
   post: { link: 'Go to Marks Post', sales: 2_500 },
 };
 
+/** Quick Facts on a sim's day: the money so far, and the posts that have gone up by then (there is always the one that started it). */
+export function quickFactsAt(day: SimDay): typeof QUICK_FACTS {
+  if (day === undefined) return QUICK_FACTS;
+  const part = grown(day);
+  const so = (value: number) => Math.round(value * part);
+  return {
+    ...QUICK_FACTS,
+    raised: so(QUICK_FACTS.raised),
+    percent: so(QUICK_FACTS.percent),
+    channel: { ...QUICK_FACTS.channel, sales: so(QUICK_FACTS.channel.sales) },
+    postsLive: Math.max(1, Math.round((QUICK_FACTS.postsLive * dayOf(day)) / CAMPAIGN_DAYS)),
+    creator: { ...QUICK_FACTS.creator, sales: so(QUICK_FACTS.creator.sales) },
+    post: { ...QUICK_FACTS.post, sales: so(QUICK_FACTS.post.sales) },
+  };
+}
+
 export interface LivePostResult { views: number; clicks: number; ctr: number }
 
 const LIVE_TODAY: LivePostResult = { views: 260_000, clicks: 21_000, ctr: 18 };
@@ -343,6 +454,18 @@ export const LIVE_POST_RESULTS: Record<string, Record<Range, LivePostResult>> = 
   club: liveResults([226_000, 24_000, 23], [540_000, 61_000, 25]),
 };
 
+/** A live post's figures for a range: the design's, or what that range had brought on a sim's day. */
+export function livePostResult(id: string, range: Range, day?: SimDay): LivePostResult {
+  const drawn = LIVE_POST_RESULTS[id]![range];
+  if (day === undefined) return drawn;
+  return { views: Math.round(drawn.views * rangeShare(day, range, 'views')), clicks: Math.round(drawn.clicks * rangeShare(day, range, 'clicks')), ctr: drawn.ctr };
+}
+
+/** The design's live posts by what the week brought them, most first: whose figures a campaign's own posts take, in their order. */
+const LIVE_BY_REACH: readonly string[] = Object.keys(LIVE_POST_RESULTS).sort((a, b) => LIVE_POST_RESULTS[b]!.week.views - LIVE_POST_RESULTS[a]!.week.views);
+/** Which of the design's live posts a campaign's own post in a place takes its figures from. */
+export const livePostAt = (place: number): string => LIVE_BY_REACH[place % LIVE_BY_REACH.length]!;
+
 /** How an illustration sits in its circle, as fractions of the circle's width. Photos simply cover it. */
 export interface ArtCrop { width: number; left: number; top: number }
 
@@ -353,6 +476,8 @@ export interface LeaderboardCreator {
   image: string;
   /** Where the circle in the table, on the podium and in Creator Management cuts the picture, when it isn't a plain cover. */
   crop?: { row: ArtCrop; podium: ArtCrop; card: ArtCrop };
+  /** One of the Founder's own affiliates in this place of the sample (`leaderboardWith`): nothing the design drew of the sample's creator is theirs. */
+  own?: boolean;
   sold: number;
   /** Percent, as the design writes it. */
   ctr: number;
@@ -398,16 +523,136 @@ export const LEADERBOARD: readonly LeaderboardCreator[] = [
   { id: 'nate', handle: '@numbers.nate', role: 'Blog post host', image: `${ART}/creator-glasses.webp`, sold: 4, ctr: 0.1, views: 18_000, clicks: 15, recent: 0 },
 ];
 
+/**
+ * What the preview's recap says happened "while you were gone" (2026-11-19, the user's design): one day's three
+ * figures, and what the best-performing affiliate brought in. All of it as drawn. That affiliate is the top of the
+ * leaderboard above, for every Founder: a sample person, never one of their own (FounderHome, `recapOf`).
+ */
+export interface RecapStat {
+  label: string;
+  /** What is written before and after the figure: the figure itself is what rolls up. */
+  prefix: string;
+  value: number;
+  suffix: string;
+}
+export const PREVIEW_RECAP: {
+  day: string;
+  clicks: RecapStat;
+  revenue: RecapStat;
+  views: RecapStat;
+  best: { views: string; clicks: string; revenue: string };
+} = {
+  day: 'Wed 23',
+  clicks: { label: 'Clicks', prefix: '', value: 270, suffix: 'K' },
+  revenue: { label: 'Revenue', prefix: '$', value: 2400, suffix: '' },
+  views: { label: 'Views', prefix: '', value: 650, suffix: 'K' },
+  best: { views: '280K views', clicks: '60K Clicks', revenue: '$560 in revenue' },
+};
+
 export type LeaderboardView = 'top' | 'all' | 'hot' | 'lowest';
 
-const bySold = [...LEADERBOARD].sort((a, b) => b.sold - a.sold);
+const bySold =[...LEADERBOARD].sort((a, b) => b.sold - a.sold);
 
-/** Top 4 and All rank by sales; hot by the last day's sales; lowest performance is All upside down. */
-export function leaderboardFor(view: LeaderboardView): readonly LeaderboardCreator[] {
-  if (view === 'top') return bySold.slice(0, 4);
-  if (view === 'lowest') return [...bySold].reverse();
-  if (view === 'hot') return LEADERBOARD.filter(creator => creator.recent > 0).sort((a, b) => b.recent - a.recent);
-  return bySold;
+/**
+ * Top 4 and All rank by sales; hot by the last day's sales; lowest performance is All upside down. `creators` is
+ * the list best seller first: the sample's own, or a Founder's preview's (`leaderboardWith`).
+ */
+export function leaderboardFor(view: LeaderboardView, creators: readonly LeaderboardCreator[] = bySold): readonly LeaderboardCreator[] {
+  if (view === 'top') return creators.slice(0, 4);
+  if (view === 'lowest') return [...creators].reverse();
+  if (view === 'hot') return creators.filter(creator => creator.recent > 0).sort((a, b) => b.recent - a.recent);
+  return creators;
+}
+
+/**
+ * One of a Founder's own affiliates, as their preview shows them in a sample creator's place (2026-11-19, the
+ * user: "during the demo you should use affiliates that the user has"). Who they are is theirs; every number
+ * stays the place's own.
+ */
+export interface OwnCreator {
+  handle: string;
+  image: string;
+  /** What they are, by where they post: "Youtuber". */
+  role: string;
+  /** Where they post, as a post's foot names it: "YouTube". */
+  where: string;
+  /** The mark Creator Management draws for where they post, where it draws one. */
+  mark: CreatorPlatform | null;
+  /** Which of Reach's channels they post in (one of HOME_CHANNELS' ids): "social". */
+  channel?: string;
+  /** What they get on every sale, in percent, as they and the Founder agreed it: a real campaign's own homepage says theirs. */
+  cut?: number;
+  /** How many of their posts Proovd has accepted, on a real campaign's own homepage. */
+  posts?: number;
+}
+
+/**
+ * One of a real campaign's accepted posts, as its own homepage shows it (2026-11-20, the owner: "In the actual
+ * dashboard sim you should only have creators and posts that are real"). It is drawn with its own still, the
+ * picture its platform shows for it, which Proovd reads once it accepts the post. It was first drawn with its
+ * maker's profile picture, and the owner said the same day: "it should show the posts thumbnail from the video
+ * not the creators profile pic". A post with no still yet, or whose platform gives none, has a plain frame:
+ * never somebody's face in its place.
+ */
+export interface RealPost {
+  id: string;
+  /** Whose it is, by their place among the Founder's own creators; null where that partnership has ended. */
+  place: number | null;
+  handle: string;
+  /** The post's own still, or null where there is none to show. */
+  still: string | null;
+  /** Where it went out, as a post's foot names it: "TikTok". */
+  where: string;
+  /** What a list calls it after its maker's name: "Tiktok", "Video", "Post". */
+  kind: string;
+  /** A video gets the play mark over its picture. */
+  video: boolean;
+  mark: CreatorPlatform | null;
+  /** Which of Reach's channels it went out on (one of HOME_CHANNELS' ids). */
+  channel: string;
+  url: string;
+}
+
+/** The sample's figures for a place by sales; past the last place the design gives, a little less each time. */
+function placeAt(place: number): LeaderboardCreator {
+  const drawn = bySold[place];
+  if (drawn) return drawn;
+  const last = bySold[bySold.length - 1]!;
+  const less = 0.8 ** (place - bySold.length + 1);
+  return { ...last, id: `place-${place + 1}`, sold: Math.max(1, Math.round(last.sold * less)), views: Math.round(last.views * less), clicks: Math.max(1, Math.round(last.clicks * less)), recent: 0 };
+}
+
+/** The places a homepage lists: the sample's eight, or, where only a Founder's own are shown, one for each of them. */
+const placesFor = (own: readonly OwnCreator[], only: boolean): readonly LeaderboardCreator[] => (only && own.length > 0 ? own.map((_, place) => placeAt(place)) : bySold);
+
+/**
+ * The creators best seller first, with a Founder's own affiliates in the top places and the sample's in the
+ * rest ("theirs first, then samples", the user's choice of the two, for their demo). The place keeps its id, its
+ * numbers and so its rank; who is in it changes, and the sample's crop goes with the sample's artwork.
+ *
+ * With `only`, a real campaign's own homepage: the Founder's own and nobody else, however few or many they are.
+ */
+export function leaderboardWith(own: readonly OwnCreator[], day?: SimDay, only = false): readonly LeaderboardCreator[] {
+  if (own.length === 0 && day === undefined) return bySold;
+  return placesFor(own, only).map((creator, place) => {
+    const theirs = own[place];
+    const at = creatorAt(creator, day);
+    if (!theirs) return at;
+    const { id, sold, ctr, views, clicks, recent } = at;
+    return { id, handle: theirs.handle, role: theirs.role, image: theirs.image, sold, ctr, views, clicks, recent, own: true };
+  });
+}
+
+/** A creator's row on a sim's day: what they had sold and been seen by then, and what the day itself brought. Their place does not move. */
+function creatorAt(creator: LeaderboardCreator, day: SimDay): LeaderboardCreator {
+  if (day === undefined) return creator;
+  return {
+    ...creator,
+    sold: Math.round(creator.sold * grown(day)),
+    views: Math.round(creator.views * grown(day, 'views')),
+    clicks: Math.round(creator.clicks * grown(day, 'clicks')),
+    recent: Math.round(creator.recent * rangeShare(day, 'today')),
+  };
 }
 
 /** The podium always shows the three best sellers, whichever list is open beside it. */
@@ -432,7 +677,10 @@ export type CreatorPlatform = 'youtube' | 'podcast' | 'blog' | 'tiktok';
 export interface CreatorDetail {
   /** What the founder calls them, as in "Money Charles Made". */
   name: string;
-  platform: CreatorPlatform;
+  /** Where they post; null for one of a Founder's own who posts somewhere the design draws no mark for. */
+  platform: CreatorPlatform | null;
+  /** What to call where they post, when it is not one of the four the design names (a Founder's own). */
+  where?: string;
   /** Percent of each sale the creator keeps. */
   cut: number;
   daysPromoting: number;
@@ -457,6 +705,71 @@ export const CREATOR_DETAILS: Record<string, CreatorDetail> = {
   bubble: { name: 'Bubble Budget', platform: 'tiktok', cut: 30, daysPromoting: 3, earned: 550, postsLive: 1, pronoun: 'they’re', bonus: 3 },
   nate: { name: 'Nate', platform: 'blog', cut: 30, daysPromoting: 2, earned: 315, postsLive: 1, pronoun: 'they’re', bonus: 3 },
 };
+
+/**
+ * Creator Management's details with a Founder's own affiliates in the top places (`leaderboardWith`): the
+ * place's figures under their handle, which is all Proovd has to call them by, and where they post.
+ */
+export function creatorDetailsWith(own: readonly OwnCreator[], day?: SimDay, only = false): Record<string, CreatorDetail> {
+  if (own.length === 0 && day === undefined) return CREATOR_DETAILS;
+  return Object.fromEntries(placesFor(own, only).map((creator, place) => {
+    const sample = detailAt(placeDetail(creator, place), day);
+    const theirs = own[place];
+    if (!theirs) return [creator.id, sample];
+    return [creator.id, {
+      ...sample,
+      name: theirs.handle,
+      pronoun: 'they’re',
+      platform: theirs.mark,
+      where: theirs.where,
+      // What is known of them for real is said as it is: their own cut, and the posts of theirs that are up.
+      ...(theirs.cut !== undefined ? { cut: theirs.cut } : {}),
+      ...(theirs.posts !== undefined ? { postsLive: theirs.posts } : {}),
+    }];
+  }));
+}
+
+/** Creator Management's figures for a place: the design's, or past its last place the last one's, a little less each time. */
+function placeDetail(creator: LeaderboardCreator, place: number): CreatorDetail {
+  const drawn = CREATOR_DETAILS[creator.id];
+  if (drawn) return drawn;
+  const last = CREATOR_DETAILS[bySold[bySold.length - 1]!.id]!;
+  return { ...last, earned: Math.round(last.earned * 0.8 ** (place - bySold.length + 1)), postsLive: 1 };
+}
+
+/** Creator Management's figures on a sim's day: nobody has promoted for longer than the campaign has run, or earned what has not been sold yet. */
+function detailAt(detail: CreatorDetail, day: SimDay): CreatorDetail {
+  if (day === undefined) return detail;
+  const at = dayOf(day);
+  return {
+    ...detail,
+    daysPromoting: Math.min(detail.daysPromoting, at),
+    earned: Math.round(detail.earned * grown(day)),
+    postsLive: Math.max(1, Math.min(detail.postsLive, Math.round((detail.postsLive * at) / CAMPAIGN_DAYS))),
+  };
+}
+
+/**
+ * The sample's posts that are one person's, in the order a Founder's own affiliates take them (the first two
+ * are the first two of Reach's list). The others are a club's, a school's or a show's, whose own artwork names
+ * them, so they stay the sample's. Live Posts calls Ksenia's by another id.
+ */
+const PERSON_POSTS: readonly string[] = ['wallet', 'consulting', 'discord', 'thread', 'youtube'];
+const SAME_PERSON: Record<string, string> = { blogpost: 'thread' };
+
+/** Whose a sample post is in a Founder's preview: one of their own, or nobody's (it keeps the sample's name). */
+export function postOwner(own: readonly OwnCreator[], post: string): OwnCreator | undefined {
+  const place = PERSON_POSTS.indexOf(SAME_PERSON[post] ?? post);
+  return place < 0 ? undefined : own[place];
+}
+
+/** What Reach's chart calls a post that is one of the Founder's own affiliates', in the sample's own words for it. */
+const POST_KIND: Partial<Record<HomePostId, string>> = { wallet: 'Tiktok', consulting: 'Tiktok', discord: 'Discord Message', thread: 'Thread' };
+export function postName(own: readonly OwnCreator[], post: HomePostId): string {
+  const who = postOwner(own, post);
+  const kind = POST_KIND[post];
+  return who && kind ? `${who.handle}’s ${kind}` : HOME_POSTS[post].name;
+}
 
 export function formatMoney(value: number): string {
   return value >= 1_000 ? `$${+(value / 1_000).toFixed(1)}K` : `$${Math.round(value)}`;
@@ -584,11 +897,71 @@ const clock = (minutes: number) => {
   return `${hour % 12 || 12}${minute ? `:${String(minute).padStart(2, '0')}` : ''}${hour < 12 ? 'am' : 'pm'}`;
 };
 
-/** When one of the line's points falls: the week's are six hours apart, the three days' two, today's three quarters of an hour. */
-export function raisedPointTime(range: Range, index: number): string {
+/**
+ * When one of the line's points falls: the week's are six hours apart, the three days' two, today's three quarters
+ * of an hour. On a sim's day the range ends on that day, and covers fewer days while there have been fewer.
+ */
+export function raisedPointTime(range: Range, index: number, day?: SimDay): string {
   if (range === 'today') return clock(6 * 60 + index * 45);
-  const hours = index * (range === 'week' ? 6 : 2);
-  return `sep ${(range === 'week' ? 6 : 10) + Math.floor(hours / 24)}, ${clock((hours % 24) * 60)}`;
+  if (day === undefined) {
+    const hours = index * (range === 'week' ? 6 : 2);
+    return `sep ${(range === 'week' ? 6 : 10) + Math.floor(hours / 24)}, ${clock((hours % 24) * 60)}`;
+  }
+  const days = daysBack(dayOf(day), SPAN[range]);
+  // The line runs from the start of its first day to the start of its last: a day's worth when it has only the one.
+  const hours = index * Math.max(1, days.length - 1);
+  return `day ${Math.min(days[days.length - 1]!, days[0]! + Math.floor(hours / 24))}, ${clock((hours % 24) * 60)}`;
+}
+
+/** The chart's y step for a total, as the design picks them: a round number about a sixth of it. */
+function raisedStep(total: number): number {
+  const sixth = total / 6;
+  if (sixth <= 1) return 1;
+  const size = 10 ** Math.floor(Math.log10(sixth));
+  return [1, 2, 5, 10].map(times => times * size).reduce((best, step) => (Math.abs(step - sixth) < Math.abs(best - sixth) ? step : best));
+}
+
+/** Money raised over time on a sim's day: the same three lines, each ending on what its range had raised by then. */
+export function moneyRaisedAt(day: SimDay): Record<Range, RaisedSeries> {
+  if (day === undefined) return MONEY_RAISED;
+  const shapes: Record<Range, readonly number[]> = { week: WEEK_SHAPE, today: TODAY_SHAPE, '3day': THREE_DAY_SHAPE };
+  const at = (range: Range): RaisedSeries => {
+    const total = Math.round(MONEY_RAISED[range].total * rangeShare(day, range));
+    return {
+      total,
+      step: raisedStep(total),
+      values: toDollars(shapes[range], total),
+      labels: range === 'today' ? TODAY_LABELS : daysBack(dayOf(day), SPAN[range]).map(on => `day ${on}`),
+    };
+  };
+  return { week: at('week'), today: at('today'), '3day': at('3day') };
+}
+
+/** Money Raised's first screen on a sim's day: what has come in so far, split as it always is, and the day itself. */
+export function moneyMadeAt(day: SimDay): typeof MONEY_MADE {
+  if (day === undefined) return MONEY_MADE;
+  return { ...MONEY_MADE, raised: Math.round(MONEY_MADE.raised * grown(day)), yourCut: Math.round(MONEY_MADE.yourCut * grown(day)), day: dayOf(day) };
+}
+
+/**
+ * Progress on a sim's day: the share of the goal raised so far, the average a day over the days there have been,
+ * and how many days are left, in the design's own words for each state.
+ */
+export function moneyProgressAt(day: SimDay): Record<ProgressState, MoneyProgress> {
+  if (day === undefined) return MONEY_PROGRESS;
+  const on = dayOf(day);
+  const left = CAMPAIGN_DAYS - on;
+  const when = left === 0 ? 'On the last day' : `With ${left} day${left === 1 ? '' : 's'} Left`;
+  const at = (state: ProgressState): MoneyProgress => ({
+    ...MONEY_PROGRESS[state],
+    raised: Math.round(MONEY_PROGRESS[state].raised * grown(day)),
+    dailyIncome: Math.round((MONEY_PROGRESS[state].dailyIncome * grown(day) * CAMPAIGN_DAYS) / on),
+  });
+  return {
+    over: { ...at('over'), note: `${when} you’ve hit your goal` },
+    'on-track': { ...at('on-track'), note: `${when} you’re likely to hit your goal` },
+    under: at('under'),
+  };
 }
 
 /** The quick links beside the chart, each to the part of Reach that shows the best of it. */

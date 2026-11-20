@@ -4,6 +4,7 @@ import {
   buildCampaignPageContent,
   CAMPAIGN_RUN_DAYS,
   headlineFrom,
+  pagePalette,
   paletteHexes,
   planFeatures,
   type CampaignPageSources,
@@ -251,6 +252,65 @@ describe('helpers', () => {
   it('reads several swatches written on one line', () => {
     expect(paletteHexes('#0e7c66, #f4b942, #1b2a41')).toEqual(['#0E7C66', '#F4B942', '#1B2A41']);
     expect(paletteHexes('linear-gradient(90deg, #ff0000, #00ff00), #123456')).toEqual(['#FF0000', '#123456']);
+  });
+
+  it('keeps a gradient the Founder set as one swatch, in the form the page reads', () => {
+    // As the Color step stores it: one swatch per line, each followed by " - ".
+    expect(pagePalette('#F9EDDF - \n#000000 - \nlinear-gradient(180deg, #FE5E9B, #FFC43C) - ')).toEqual([
+      '#F9EDDF',
+      '#000000',
+      'linear-gradient(180deg, #FE5E9B, #FFC43C)',
+    ]);
+    // Lower case, an alpha channel on a stop, short hex and loose spacing all come out the same way.
+    expect(pagePalette('linear-gradient( 45deg ,#fe5e9b80 , #fc3 ) - ')).toEqual(['linear-gradient(45deg, #FE5E9B, #FFCC33)']);
+    expect(pagePalette('linear-gradient(0deg, #000000, #ffffff), linear-gradient(360deg, #ffffff, #000000)')).toEqual([
+      'linear-gradient(0deg, #000000, #FFFFFF)',
+      'linear-gradient(360deg, #FFFFFF, #000000)',
+    ]);
+  });
+
+  it('gives plain colours exactly as before', () => {
+    const raw = '#abc - \n#11223344 - \n#ABC - \n#123456 - \n#654321 - \n#000000 - ';
+    expect(pagePalette(raw)).toEqual(paletteHexes(raw));
+    expect(pagePalette(raw)).toEqual(['#AABBCC', '#112233', '#123456', '#654321']);
+    expect(pagePalette(null)).toEqual([]);
+    expect(pagePalette('not a colour')).toEqual([]);
+  });
+
+  it('never passes on a gradient written any other way', () => {
+    // Two equal stops are one colour; anything that is not an angle and two hex stops gives its first stop.
+    expect(pagePalette('linear-gradient(90deg, #abcdef, #ABCDEF)')).toEqual(['#ABCDEF']);
+    expect(pagePalette('linear-gradient(to right, #ff0000, #00ff00)')).toEqual(['#FF0000']);
+    expect(pagePalette('linear-gradient(90deg, #ff0000, #00ff00, #0000ff)')).toEqual(['#FF0000']);
+    expect(pagePalette('linear-gradient(361deg, #ff0000, #00ff00)')).toEqual(['#FF0000']);
+    expect(pagePalette('linear-gradient(90deg, #ff0000 10%, #00ff00)')).toEqual(['#FF0000']);
+    expect(pagePalette('linear-gradient(90deg, red, blue)')).toEqual([]);
+    for (const swatch of pagePalette('linear-gradient(90deg, #ff0000, #00ff00);x:url(//e) - \n#123456')) {
+      expect(swatch).toMatch(/^(#[0-9A-F]{6}|linear-gradient\(\d{1,3}deg, #[0-9A-F]{6}, #[0-9A-F]{6}\))$/);
+    }
+  });
+
+  it('counts a gradient as one of the four swatches and drops a repeat', () => {
+    const gradient = 'linear-gradient(90deg, #FF0000, #00FF00)';
+    expect(pagePalette(`${gradient} - \n#ff0000 - \n${gradient.toLowerCase()} - \n#111111 - \n#222222 - \n#333333 - `)).toEqual([
+      gradient,
+      '#FF0000',
+      '#111111',
+      '#222222',
+    ]);
+  });
+
+  it('still gives a reader that takes plain colours a gradient’s first stop', () => {
+    const palette = pagePalette('#F9EDDF - \nlinear-gradient(180deg, #FE5E9B, #FFC43C) - \n#FE5E9B - ');
+    expect(paletteHexes(palette.join('\n'))).toEqual(['#F9EDDF', '#FE5E9B']);
+  });
+
+  it('puts the gradient into the page content', () => {
+    const content = buildCampaignPageContent(
+      sources({ workspace: { brandColors: 'linear-gradient(180deg, #fe5e9b, #ffc43c) - \n#f9eddf - ' } }),
+      url,
+    );
+    expect(content.colors).toEqual(['linear-gradient(180deg, #FE5E9B, #FFC43C)', '#F9EDDF']);
   });
 
   it('cuts a long first sentence at a word', () => {

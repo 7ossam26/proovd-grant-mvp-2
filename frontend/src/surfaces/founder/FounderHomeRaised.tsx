@@ -1,8 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { FounderHomeFilter, RANGE_ROWS } from './FounderHomeFilter.js';
 import { Copy, liveGsap, type Timeline } from './FounderHomeScreens.js';
-import { useHomeKit } from './home-kit.js';
-import { MONEY_QUICK_LINKS, QUICK_FACTS, RAISED_POINTS, formatTick, raisedPointTime, type QuickLinkId, type Range } from './founder-home-data.js';
+import { useHomeKit, useOwnCreators, useRealPosts } from './home-kit.js';
+import { HOME_CHANNELS, MONEY_QUICK_LINKS, QUICK_FACTS, RAISED_POINTS, formatTick, postOwner, raisedPointTime, type QuickLinkId, type Range } from './founder-home-data.js';
 
 /*
  * Money Raised's chart screen: money raised over the range picked, as a green
@@ -98,7 +98,7 @@ export function raisedArea(values: readonly number[], step: number): string {
 const SWEEP = { x: PLOT.left - 20, width: PLOT.right - PLOT.left + 40 };
 
 export function RaisedChart() {
-  const { series: MONEY_RAISED, seriesWord, seriesVerb } = useHomeKit().money;
+  const { money: { series: MONEY_RAISED, seriesWord, seriesVerb }, day } = useHomeKit();
   const [range, setRange] = useState<Range>('week');
   const [hovered, setHovered] = useState<number | null>(null);
   const series = MONEY_RAISED[range];
@@ -197,7 +197,7 @@ export function RaisedChart() {
         aria-hidden="true"
       >
         <strong>{hovered === null ? '' : `$${series.values[hovered]}`}</strong>
-        <span>{hovered === null ? '' : `${seriesVerb} by ${raisedPointTime(range, hovered)}`}</span>
+        <span>{hovered === null ? '' : `${seriesVerb} by ${raisedPointTime(range, hovered, day)}`}</span>
       </div>
       {TICK_Y.map((_, index) => <Copy
         key={`${range}-${index}`}
@@ -223,14 +223,21 @@ export function RaisedChart() {
   </div>;
 }
 
-const LINK_DETAIL: Record<QuickLinkId, string> = {
-  channel: QUICK_FACTS.channel.name,
-  creator: QUICK_FACTS.creator.handle,
-  post: QUICK_FACTS.post.link.replace(/^Go to /, ''),
-};
-
 /** The three quick links: the best channel, creator and post, each opening the part of Reach that shows it. */
 export function RaisedLinks({ onLink }: { onLink: (section: (typeof MONEY_QUICK_LINKS)[number]['section']) => void }) {
+  // Who each link is about, as Quick Facts names them: in a Founder's preview, their own affiliates.
+  const own = useOwnCreators();
+  const best = own[0];
+  // On a real campaign's own homepage: the channel its best seller posts on, and the first accepted post (Quick Facts).
+  const real = useRealPosts();
+  const bestPost = real?.[0];
+  const poster = bestPost ? { handle: bestPost.handle } : postOwner(own, 'consulting');
+  const channelName = real ? HOME_CHANNELS.find(entry => entry.id === (best?.channel ?? bestPost?.channel))?.name ?? QUICK_FACTS.channel.name : QUICK_FACTS.channel.name;
+  const detail: Record<QuickLinkId, string> = {
+    channel: channelName,
+    creator: best?.handle ?? QUICK_FACTS.creator.handle,
+    post: poster ? `${poster.handle}’s Post` : QUICK_FACTS.post.link.replace(/^Go to /, ''),
+  };
   // A card lifts a little under the pointer and its photo straightens a touch.
   const lift = (event: ReactPointerEvent<HTMLButtonElement>, up: boolean) => {
     const gsap = gsapNow();
@@ -245,21 +252,21 @@ export function RaisedLinks({ onLink }: { onLink: (section: (typeof MONEY_QUICK_
       key={link.id}
       type="button"
       className={`home-raised__link home-raised__link--${link.id}`}
-      aria-label={`${link.title.join(' ')}: ${LINK_DETAIL[link.id]}. Open it in Reach`}
+      aria-label={`${link.title.join(' ')}: ${detail[link.id]}. Open it in Reach`}
       onClick={() => onLink(link.section)}
       onPointerEnter={event => lift(event, true)}
       onPointerLeave={event => lift(event, false)}
     >
       <span className="home-raised__link-title" aria-hidden="true">{link.title.map(line => <span key={line}>{line}</span>)}</span>
       {link.id === 'channel'
-        ? <span className="home-raised__chip" aria-hidden="true">{QUICK_FACTS.channel.name.split(' ').map(word => <span key={word}>{word}</span>)}</span>
+        ? <span className="home-raised__chip" aria-hidden="true">{channelName.split(' ').map(word => <span key={word}>{word}</span>)}</span>
         : <span
-          className={`home-raised__photo home-raised__photo--${link.id}`}
+          className={`home-raised__photo home-raised__photo--${link.id}${(link.id === 'creator' && best) || (link.id === 'post' && bestPost) ? ' is-own' : ''}${link.id === 'post' && bestPost && !bestPost.still ? ' is-blank' : ''}`}
           aria-hidden="true"
           data-tilt={PHOTO_TILT[link.id]}
           style={{ '--tilt': `${PHOTO_TILT[link.id]}deg` } as CSSProperties}
         >
-          <img src={link.id === 'creator' ? `${ART}/creator-night.webp` : `${ART}/post-consulting.webp`} alt="" />
+          {(link.id === 'creator' || !bestPost || bestPost.still) && <img src={link.id === 'creator' ? best?.image ?? `${ART}/creator-night.webp` : bestPost?.still ?? `${ART}/post-consulting.webp`} alt="" />}
         </span>}
     </button>)}
   </div>;

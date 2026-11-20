@@ -47,6 +47,7 @@ import {
 import { resolvePreorderAttribution } from './attribution.js';
 import { mintOrReissueMagicLink } from './magic-link.js';
 import { sendPreorderConfirmation } from '../notifications/backer.js';
+import { tellFounder } from '../founder-notifications/feed.js';
 
 export interface CreatePreorderInput {
   campaignId: string;
@@ -567,6 +568,15 @@ export async function createPreorder(
         suspectedDuplicateCases: created.cases,
       },
       providerObjectIds: { setupIntentId: setup.id, customerId },
+    });
+
+    // The Founder's own list (2026-11-19): a new backer, said with what §19's
+    // operational share already gives them (the email and what was chosen).
+    await tellFounder(db, {
+      campaignId: input.campaignId,
+      kind: 'backer_new',
+      dedupeKey: `backer_new:${created.reservation.id}`,
+      detail: { who: input.contact.email, plan: reward.title, amountCents: subtotalCents.toString() },
     });
 
     const success: PreorderSuccess = {

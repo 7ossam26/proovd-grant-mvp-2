@@ -44,6 +44,7 @@ import type { Notifier } from '../notifications/send.js';
 import type { LaunchNotificationContext } from '../launch/notifications.js';
 import { notifyThresholdCrossing } from './notifications.js';
 import { readPreorderCounts } from './counts.js';
+import { tellFounder } from '../founder-notifications/feed.js';
 import {
   crossingFor,
   reachedMilestones,
@@ -189,6 +190,13 @@ export async function evaluateThresholdCrossing(
       priorValue: { direction: result.crossing.direction === 'reached' ? 'below' : 'reached' },
       newValue: { direction: result.crossing.direction },
       actorId: input.actor,
+    });
+    // The Founder's own list (2026-11-19): once per crossing, as the email is.
+    await tellFounder(db, {
+      campaignId: input.campaignId,
+      kind: result.crossing.direction === 'reached' ? 'threshold_reached' : 'threshold_lost',
+      dedupeKey: `threshold:${result.crossing.id}`,
+      detail: { backers: result.crossing.uniqueActiveBackers, threshold: result.crossing.threshold },
     });
   }
 

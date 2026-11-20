@@ -51,6 +51,7 @@
 .home__head > *,
 .home__dock > *,
 .home__pins .home-menu,
+.home__pins .home-panel,
 .home__pins .home-menu__overlay,
 .home__pins .home-filter-anchor { pointer-events:auto; }
 .home__first { position:absolute; left:0; top:0; width:100%; height:var(--screen); transform-origin:50% 35%; }
@@ -77,7 +78,14 @@
 .home__toggle:hover img,
 .home__toggle:focus-visible img,
 .home-menu__close:hover,
-.home-menu__close:focus-visible { animation:home-icon-pop .55s cubic-bezier(.45, 0, .25, 1); }
+.home-menu__close:focus-visible,
+/* The bell and the Founder's picture are head buttons too, and answer the same way (founder-account.css). */
+.home__bell:hover svg,
+.home__bell:focus-visible svg,
+.home__me:hover .home__avatar,
+.home__me:focus-visible .home__avatar,
+.home-panel__close:hover,
+.home-panel__close:focus-visible { animation:home-icon-pop .55s cubic-bezier(.45, 0, .25, 1); }
 /* Set from its right, a little clear of the shop's picture, and as wide as its longer line: a long shop name grows
    away from the picture instead of running under it, and its first letter stays over the link's (owner, 2026-11-19).
    A name as short as the design's sits where the design put it (its left at 1712). */
@@ -372,6 +380,10 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
 .home-post--full,
 .home-post--wide { --foot:calc(42 * var(--p)); }
 .home-post--tall img { object-position:50% 0; }
+/* A real campaign's own post, drawn with its own still (the picture its platform shows for it), kept centred.
+   One with no still to show has a plain frame, in the grey a creator's Posts tab leaves under a picture. */
+.home-post--real img { object-position:50% 50%; }
+.home-post__blank { position:absolute; inset:0; background:#eef0ef; }
 .home-post--tall { width:calc(379.83 * var(--u)); height:calc(681.19 * var(--u)); border-radius:calc(28 * var(--u)); }
 /* Everything under the two portrait videos takes the sidebar's full width. */
 .home-post--full { grid-column:1 / -1; width:100%; height:calc(442 * var(--u)); border-radius:calc(38 * var(--u)); }
@@ -769,6 +781,8 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
 .home-filter--live-creator .home-filter__row { top:calc((var(--baseline) - 78) * var(--u)); height:calc(110 * var(--u)); }
 .home-filter--live-platform .home-filter__label,
 .home-filter--live-creator .home-filter__label { top:calc(15 * var(--u)); font-size:calc(61 * var(--u)); line-height:calc(80 * var(--u)); }
+/* A creator's handle can be any length in a Founder's preview (their own affiliates): one too long for the menu is cut short in it, not by its edge. The sample's all fit. */
+.home-filter--live-creator .home-filter__label { max-width:calc(580 * var(--u)); overflow:hidden; text-overflow:ellipsis; }
 .home-filter--live-platform .home-filter__check,
 .home-filter--live-creator .home-filter__check { width:calc(48 * var(--u)); height:calc(36 * var(--u)); }
 /* Add Chart's menu: the Live Posts menus' size, a little wider for the chart names. */
@@ -918,8 +932,13 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
  * the size of the page's menu button and sits exactly over it. The edge is an
  * inset shadow rather than a border, which the browser would round and so
  * shift the icon off the button by a fraction of a pixel.
+ *
+ * The panels that open from the head's right (notifications, settings) are the
+ * same sheet: they share this rule and say only where they differ
+ * (founder-account.css).
  */
-.home-menu {
+.home-menu,
+.home-panel {
   --edge-width:calc(1.6 * var(--p));
   position:absolute;
   left:calc((var(--toggle-left) - 35.1) * var(--p));
@@ -949,7 +968,9 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
 .home-menu__close svg { display:block; width:100%; height:100%; }
 .home-menu__list { position:absolute; left:calc(52 * var(--p)); top:calc(174.6 * var(--p)); margin:0; padding:0; list-style:none; }
 .home-menu__list li { height:calc(104 * var(--p)); }
-.home-menu__item {
+/* A panel's title is written as the menu writes its sections. */
+.home-menu__item,
+.home-panel__title {
   display:block;
   height:calc(52 * var(--p));
   padding:0;
@@ -1044,6 +1065,26 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
 }
 .home-quick__link svg { width:calc(21 * var(--p)); height:calc(21 * var(--p)); fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 
+/*
+ * One of a Founder's own affiliates in a sample creator's place (their preview, 2026-11-19). The design leaves
+ * each handle the room its sample's needs; theirs can be any length, so it is cut short there rather than run
+ * into what is beside it. The room under the line is for the letters that hang below it, which the cut would
+ * otherwise take. Their picture can be any shape, so it covers its frame instead of standing at its own height.
+ */
+.home-board__name.is-own { max-width:calc((484 - var(--tx)) * var(--p)); overflow:hidden; padding-bottom:.22em; text-overflow:ellipsis; }
+.home-board__handle.is-own { left:calc((var(--x) - 300) * var(--k)); width:calc(600 * var(--k)); overflow:hidden; padding-bottom:.22em; text-overflow:ellipsis; }
+.home-manage__card-handle.is-own { left:calc(12 * var(--p)); right:calc(12 * var(--p)); overflow:hidden; padding-bottom:.22em; text-overflow:ellipsis; }
+.home-quick__who { max-width:calc(194 * var(--p)); overflow:hidden; padding-bottom:.22em; text-overflow:ellipsis; }
+.home-quick__link-who { display:inline-block; max-width:calc(176 * var(--p)); margin-bottom:-.22em; overflow:hidden; padding-bottom:.22em; text-overflow:ellipsis; vertical-align:bottom; white-space:nowrap; }
+.home-quick__photo.is-own img,
+.home-raised__photo.is-own img { height:100%; object-fit:cover; }
+/* A real campaign's own post is drawn with its own still, filling the card as a creator's own picture does; the
+   sample post's crop is for the sample's picture. With no still to show, the card is a plain frame. */
+.home-quick__photo--post.is-own img,
+.home-raised__photo--post.is-own img { left:0; top:0; width:100%; }
+.home-quick__photo.is-blank,
+.home-raised__photo.is-blank { background:#eef0ef; }
+
 /* Live Posts: the third screen. Positions are the design's reference pixels. */
 /* Everything inside is laid out in its own, slightly smaller reference pixel, and the whole is moved in so it stays centred. */
 .home-live {
@@ -1102,6 +1143,23 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
 .home-live__media--discord { background:#5966f2; color:#012d10; }
 .home-live__crop { position:absolute; left:calc(var(--ix) * var(--p)); top:calc(var(--iy) * var(--p)); display:block; width:calc(var(--iw) * var(--p)); height:auto; max-width:none; }
 .home-live__crop--mirrored { transform:scaleX(-1); }
+/* A picture the design gave no crop for (a real campaign's own post, drawn with its own still): it fills the
+   media. One with no still to show has a plain frame. */
+.home-live__crop--cover { left:0; top:0; width:100%; height:100%; object-fit:cover; }
+.home-live__blank { position:absolute; inset:0; background:#eef0ef; }
+/* A real post is pressed to play where it is (FounderHomeLivePosts, `PostPlayer`): what it is drawn with is the
+   button, and its platform's own player then fills the same frame. One with no player opens where it was posted. */
+.home-live__playable,
+.home-posts__playable { position:absolute; inset:0; display:block; width:100%; height:100%; margin:0; padding:0; border:0; border-radius:inherit; background:none; color:inherit; cursor:pointer; overflow:hidden; }
+iframe.home-live__playable,
+iframe.home-posts__playable { background:#000; cursor:auto; }
+.home-live__playable:focus-visible,
+.home-posts__playable:focus-visible { outline:2px solid #41ed98; outline-offset:-2px; }
+/* The play mark swells a touch under the pointer, as the page's other marks answer. */
+.home-live__playable .home-live__play,
+.home-posts__playable .home-posts__play { transition:scale .3s cubic-bezier(.34, 1.56, .64, 1); }
+.home-live__playable:hover .home-live__play,
+.home-posts__playable:hover .home-posts__play { scale:1.12; }
 .home-live__play { position:absolute; left:calc(153 * var(--p)); top:calc(247.5 * var(--p)); width:calc(69 * var(--p)); height:calc(77 * var(--p)); fill:rgb(255 255 255 / 52%); max-width:none; }
 .home-live__discord-logo { position:absolute; left:calc(144 * var(--p)); top:calc(43 * var(--p)); width:calc(88 * var(--p)); height:calc(59 * var(--p)); fill:#fff; max-width:none; }
 .home-live__discord-panel { position:absolute; left:calc(10 * var(--p)); right:calc(10 * var(--p)); top:calc(134.5 * var(--p)); bottom:calc(9.5 * var(--p)); border-radius:0 0 calc(14 * var(--p)) calc(14 * var(--p)); background:#fafafa; }
@@ -1357,6 +1415,7 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
 .home-manage__tabs { transform:translateY(calc(16 * var(--p))) scale(.75); transform-origin:calc(490 * var(--p)) calc(412 * var(--p)); }
 .home-manage__profile > *,
 .home-manage__tabs > * { pointer-events:auto; }
+/* What the creator gets on every sale, a gifted bonus counted in: in the right column, under Terminate Relationship (2026-11-20). */
 .home-manage__cut { color:var(--green); }
 .home-manage__platform { position:absolute; left:calc(708 * var(--p)); top:calc(226 * var(--p)); width:calc(52 * var(--p)); height:calc(36.8 * var(--p)); }
 .home-manage__platform svg { display:block; width:100%; height:100%; }
@@ -1841,6 +1900,8 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
 .home-history__text { margin:calc(13.8 * var(--p)) 0 0; color:#001407; font-size:calc(23.8 * var(--p)); font-weight:600; line-height:1.25; }
 .home-history__link { padding:0; border:0; background:none; color:inherit; cursor:pointer; font:inherit; text-decoration:underline; text-decoration-thickness:calc(1.6 * var(--p)); text-underline-offset:calc(4 * var(--p)); }
 .home-history__empty { margin:calc(56 * var(--p)) 0 0 calc(150.4 * var(--p)); color:#9ea8a3; font-size:calc(20 * var(--p)); }
+/* The Posts tab of a creator with nothing accepted yet: said where the first post would be, in the same quiet grey. */
+.home-posts__empty { position:absolute; left:calc(488.9 * var(--p)); top:calc(560 * var(--p)); margin:0; color:#9ea8a3; font-size:calc(20 * var(--p)); }
 
 /*
  * The Posts tab: three to a row across the bonus card's width, each picture
@@ -1953,6 +2014,10 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
   .home-perf__bar,
   .home__toggle img,
   .home-menu__close,
+  .home__bell svg,
+  .home__me .home__avatar,
+  .home-panel__close,
+  .home__bell-count,
   .home-legend__row,
   .home__list-actions { animation:none; }
 }
@@ -2487,6 +2552,7 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
   .home-history__date { position:static; flex-direction:row; gap:4px; margin-bottom:8px; }
   .home-history__event + .home-history__event .home-history__card::before { display:none; }
   .home-history__empty { margin-left:0; }
+  .home-posts__empty { position:static; font-size:16px; }
   .home-posts { position:relative; left:auto; top:auto; grid-template-columns:repeat(2, minmax(0, 1fr)); column-gap:16px; row-gap:28px; width:100%; padding:0; }
   .home-manage__panel,
   .home-manage__track { position:static; width:auto; height:auto; overflow:visible; }
@@ -2495,6 +2561,8 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
   .home-extras { --p:calc((100vw - 32px) / 1075); position:relative; left:auto; top:auto; margin-top:24px; }
   .home-manage__money { transform-origin:0 50%; }
   .home-manage__terminate { margin-top:8px; }
+  /* Under the button, with room between them. */
+  .home-manage__cut { margin-top:12px; }
   .home__head { display:flex; align-items:center; gap:12px; }
   .home__toggle { position:static; width:40px; height:36px; margin-right:auto; }
   .home__shop { position:static; width:auto; max-width:none; min-width:0; text-align:right; }

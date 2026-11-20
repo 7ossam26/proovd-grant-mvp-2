@@ -3,6 +3,7 @@ import { FounderHomeMenu, type HomePage } from './FounderHomeMenu.js';
 import { liveGsap } from './FounderHomeScreens.js';
 import { ShopEditPage, type ShopSection } from './FounderHomeShopEdits.js';
 import { useCampaignPageBridge, useFounderPageContent } from '../campaign-page/pageContent.js';
+import { useHomeKit } from './home-kit.js';
 import './founder-shop.css';
 import { PageRail } from './FounderHomePageRail.js';
 
@@ -21,6 +22,13 @@ const LOAD_TIMEOUT = 18000;
 /** How long the approval toast stays, unless closed. */
 const TOAST_HOLD = 9000;
 
+/**
+ * Where a demo keeps the Founder's own page in the browser (the page's files keep their edits and their copy of
+ * the content under the name they are opened with, `proovd-scope.js`): a name of its own, so that what is tried
+ * in a demo is neither the sample campaign's nor carried into the Founder's real Manage Shop.
+ */
+export const DEMO_PAGE_SCOPE = 'demo';
+
 const pendingKey = (campaignId: string) => `proovd:founder-home:${campaignId}:shop-pending`;
 const toastKey = (campaignId: string) => `proovd:founder-home:${campaignId}:approval-toast`;
 const read = (storage: () => Storage, key: string) => { try { return storage().getItem(key); } catch { return null; } };
@@ -35,10 +43,25 @@ export function FounderShopScreen({ campaignId, onPage }: {
   onPage: (page: HomePage) => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
-  // The page Proovd wrote from the Founder's setup, from approval for payment on.
-  const page = useFounderPageContent(campaignId);
-  const sendContent = useCampaignPageBridge(frame, page.content);
-  const notYet = page.approved === false;
+  // In a Founder's demo the homepage is on the sample campaign, and the page shown is still their own (home-kit, `pageOf`).
+  const theirs = useHomeKit().pageOf;
+  // The page Proovd wrote from the Founder's setup, from approval for payment on. A read that fails is asked again
+  // by itself before anything is said of it.
+  const page = useFounderPageContent(theirs ?? campaignId, { again: 2 });
+  // A real campaign's page opens only once it has been read. Until then, and if it could not be read, nothing
+  // stands in for it: never the sample's page (the owner, 2026-11-20: "the campaign page should be the actual
+  // campaign page the admin approved that is the founders not clipzy"). It used to open at once on whatever the
+  // browser had, which is the sample's page when the read is slow or fails.
+  const own = page.approved === true && page.content !== undefined;
+  // The sample campaign's page is the page's own example: nothing is read for it.
+  const example = page.approved === true && page.content === undefined;
+  // A demo for a Founder with no page of their own yet (not approved) shows the sample's instead of a wait: there
+  // is always a page to look round.
+  const borrowed = theirs !== undefined && page.approved === false;
+  const opened = own || example || borrowed;
+  const scope = theirs !== undefined && own ? DEMO_PAGE_SCOPE : campaignId;
+  const sendContent = useCampaignPageBridge(frame, own ? page.content : undefined);
+  const notYet = theirs === undefined && page.approved === false;
   const menuButton = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -89,10 +112,16 @@ export function FounderShopScreen({ campaignId, onPage }: {
   }, [ready, pending, view]);
 
   useEffect(() => {
-    if (ready) return;
+    if (ready || !opened) return;
     const timeout = window.setTimeout(() => setFailed(true), LOAD_TIMEOUT);
     return () => window.clearTimeout(timeout);
-  }, [ready, attempt]);
+  }, [ready, opened, attempt]);
+  // Could not be read, or could not be drawn: either way it says so, and Reload asks again for whichever it was.
+  const stuck = failed || page.failed;
+  const reload = () => {
+    setFailed(false);
+    if (page.failed) page.retry(); else setAttempt(value => value + 1);
+  };
 
   return <div className="home home--shop" data-view={view}>
     <PageRail />
@@ -105,20 +134,20 @@ export function FounderShopScreen({ campaignId, onPage }: {
         <h1>Your campaign page opens once you’re approved.</h1>
         <p>It opens here as soon as Proovd approves your application for payment.</p>
       </div> : null}
-      {!notYet && <iframe
-        key={attempt}
+      {opened && <iframe
+        key={`${scope}:${attempt}`}
         ref={frame}
         className="home-shop__frame"
         title="Your campaign page and editor"
         allow="fullscreen"
-        src={`/campaign-reference/editor.html?campaign=${encodeURIComponent(campaignId)}&host=home`}
+        src={`/campaign-reference/editor.html?campaign=${encodeURIComponent(scope)}&host=home`}
         onLoad={() => { frame.current?.contentWindow?.postMessage({ type: 'proovd:campaign:ping' }, window.location.origin); sendContent(); }}
       />}
       {!notYet && !ready && <div className="home-shop__loading" role="status">
         <img src="/assets/proovd-logo.svg" alt="Proovd" />
-        <h1>{failed ? 'Your shop couldn’t open.' : 'Opening your shop…'}</h1>
-        <p>{failed ? 'Try loading it again. Your saved edits stay on this device.' : 'Your campaign page is on its way.'}</p>
-        {failed && <button type="button" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>Reload</button>}
+        <h1>{stuck ? 'Your shop couldn’t open.' : 'Opening your shop…'}</h1>
+        <p>{stuck ? 'Try loading it again. Your saved edits stay on this device.' : 'Your campaign page is on its way.'}</p>
+        {stuck && <button type="button" onClick={reload}>Reload</button>}
       </div>}
     </div>
     {view === 'manage' && <ShopEditPage

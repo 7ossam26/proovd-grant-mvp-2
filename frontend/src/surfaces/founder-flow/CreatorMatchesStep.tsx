@@ -24,17 +24,25 @@
  *
  * The sample six are the pitch demo's, at the `reference` campaign only. A real
  * campaign never shows them, and nothing chosen on the sample is sent anywhere.
+ *
+ * ── Nothing twice, and the profile by itself (2026-11-20) ──────────────────
+ * A Founder was shown "Followers 61.9K" two times over: once from the
+ * affiliate's audience, and once from a number typed under that same word. The
+ * numbers are put together in one place now (`metricRows`), which says each
+ * once. The profile itself (`MatchProfile`: the numbers, the card and their
+ * words) is drawn apart from the screen's ways to answer, so Admin's picture of
+ * what a Founder sees (`AffiliatePreview`) is this same profile, not a copy.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { Dialog } from 'radix-ui';
-import { AFFILIATE_SUBTYPE_DEFINITIONS, COMMUNITY_NAMES, CREATOR_CHANNEL_TILES, SHOWCASE_LIMITS, compactAudience, hasShowcase, readVideoAddress, readingMinutes, type ChannelPlatform, type ShowcaseCommunity, type ShowcaseMessage, type ShowcasePost, type ShowcaseVideo } from '@proovd/shared';
+import { AFFILIATE_SUBTYPE_DEFINITIONS, CHANNEL_PLATFORMS, COMMUNITY_NAMES, CREATOR_CHANNEL_TILES, SHOWCASE_LIMITS, channelPlatformOf, compactAudience, hasShowcase, readVideoAddress, readingMinutes, type ChannelPlatform, type ShowcaseChannel, type ShowcaseCommunity, type ShowcaseMessage, type ShowcasePost, type ShowcaseVideo } from '@proovd/shared';
 import { PostBody } from '../../components/PostBody.js';
 import { motionLive } from '../../components/anim.js';
 import { decideMatch, fetchMatches, requestMeeting, type FounderMatch } from '../founder/api.js';
 import { OpenIcon } from '../founder/FounderHomeHead.js';
-import { PlayTriangle, PodcastControls } from '../founder/FounderHomeLivePosts.js';
+import { PlayTriangle, PodcastControls, playerAddress } from '../founder/FounderHomeLivePosts.js';
 import { FlowPage, useFlowNav } from './FlowPage.js';
 import { PITCH_DEMO } from './referenceWalkthrough.js';
 import { founderPracticePath } from '../tour/tours.js';
@@ -113,6 +121,105 @@ export function matchCreator(match: FounderMatch, index: number): CreatorMatch {
   };
 }
 
+/* ── Their numbers, each said once (2026-11-20) ───────────────────────────── */
+
+/** One number in the column beside the card, and what it counts. */
+export interface MetricRow { label: string; value: string }
+
+/** The general words for an audience, one of each. A number under one of them says their audience again. */
+const AUDIENCE_NOUNS = ['follower', 'subscriber', 'listener', 'reader', 'member', 'student'];
+const SHARE_LABEL = 'Their share';
+
+/** A label as it is compared: without the spaces around it, runs of them within it, or its capitals. */
+const plain = (label: string): string => label.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/**
+ * Whether a number's label is a general word for an audience: `Followers`, `subscribers`, `Total members`,
+ * `Follower count`. The first number a Founder reads is the affiliate's audience, under one of these words, so a
+ * second number under one of them says it again. Admin asks this of a label before it saves a number.
+ */
+export function repeatsAudience(label: string): boolean {
+  return AUDIENCE_NOUNS.includes(plain(label).replace(/^total /, '').replace(/ count$/, '').replace(/s$/, ''));
+}
+
+/** A link as it is compared: without `https://`, `www.`, a closing slash, what follows a `?` or a `#`, or its capitals. */
+const bareLink = (raw: string | null | undefined): string =>
+  (raw ?? '').trim().replace(/[?#].*$/, '').replace(/\/+$/, '').replace(/^https?:\/\/(www\.)?/i, '').toLowerCase();
+
+/** The platform their own channel is on: the one on record where that names a platform, else the one their link is on. */
+function ownPlatform(creator: CreatorMatch): ChannelPlatform | null {
+  const recorded = creator.profile?.platform;
+  if (recorded && (CHANNEL_PLATFORMS as readonly string[]).includes(recorded)) return recorded as ChannelPlatform;
+  return creator.profile?.url ? channelPlatformOf(creator.profile.url) : null;
+}
+
+/**
+ * The other platforms they are on, each once: never their own channel again (the same platform at the same link),
+ * and no link twice. Their marks under their name and their audiences there are both drawn from these.
+ */
+function otherChannels(creator: CreatorMatch): ShowcaseChannel[] {
+  const own = ownPlatform(creator);
+  const ownLink = bareLink(creator.profile?.url);
+  const seen = new Set<string>();
+  return (creator.showcase?.channels ?? []).filter(channel => {
+    const link = bareLink(channel.url);
+    if (!link || seen.has(link) || (link === ownLink && channel.platform === own)) return false;
+    seen.add(link);
+    return true;
+  });
+}
+
+/**
+ * Whether a number's label says their audience again: the word the first number is under, a general word for an
+ * audience, or one of those after the name of their own platform (`TikTok followers`, for a channel on TikTok).
+ */
+function namesAudience(label: string, word: string, own: ChannelPlatform | null): boolean {
+  if (plain(label) === plain(word) || repeatsAudience(label)) return true;
+  if (!own) return false;
+  const platform = `${PLATFORM_WORDS_OF[own].name.toLowerCase()} `;
+  const rest = plain(label).replace(/^total /, '');
+  return rest.startsWith(platform) && repeatsAudience(rest.slice(platform.length));
+}
+
+/**
+ * The numbers beside an affiliate's card, top to bottom: their audience, their audience on each other platform,
+ * what Admin recorded of them, and their share. Nothing is said twice (owner, 2026-11-20): a recorded number that
+ * names their audience again is left out, so is another platform that is their own channel again, and no two rows
+ * have the same label, where the first to say it keeps it. A sample profile keeps the reference's own three.
+ */
+export function metricRows(creator: CreatorMatch): MetricRow[] {
+  if (creator.share == null) return [
+    { label: 'Followers', value: compactAudience(creator.followers) || creator.followers },
+    { label: 'Reach', value: creator.reach },
+    { label: 'Engagement', value: creator.engagement },
+  ];
+  const word = creator.audienceWord ?? 'Followers';
+  const own = ownPlatform(creator);
+  // The first and the last rows are always there, so their labels are spoken for. A row with half of it empty is none.
+  const taken = new Set([plain(word), plain(SHARE_LABEL)]);
+  const once = (rows: MetricRow[]): MetricRow[] => rows.filter(row => {
+    const said = plain(row.label);
+    if (!said || !row.value || taken.has(said)) return false;
+    taken.add(said);
+    return true;
+  });
+  // Their audience on each of the other platforms they are on, where Admin recorded it.
+  const elsewhere = once(otherChannels(creator).map((channel): MetricRow => ({
+    label: `${PLATFORM_WORDS_OF[channel.platform].name} ${PLATFORM_WORDS_OF[channel.platform].audience}`,
+    value: compactAudience(channel.audience) || (channel.audience ?? '').trim(),
+  })));
+  // What Admin recorded of them: average views, engagement, how often they post, or a club's own numbers.
+  const recorded = once((creator.showcase?.stats ?? [])
+    .filter(stat => !namesAudience(stat.label, word, own))
+    .map((stat): MetricRow => ({ label: stat.label.trim(), value: stat.value.trim() })));
+  return [
+    { label: word, value: compactAudience(creator.followers) || creator.followers },
+    ...elsewhere,
+    ...recorded.slice(0, Math.max(0, Math.min(MOST_STATS, MOST_ROWS - 2 - elsewhere.length))),
+    { label: SHARE_LABEL, value: `${creator.share}%` },
+  ];
+}
+
 /* ── Their work, as the dashboard's Live Posts cards ──────────────────────── */
 
 type Slide =
@@ -120,6 +227,13 @@ type Slide =
   | { kind: 'post'; post: ShowcasePost; number: number }
   | { kind: 'message'; message: ShowcaseMessage; number: number }
   | { kind: 'picture'; src: string; caption: string; number: number };
+
+/**
+ * What tells one piece from another as the list of them changes: a video or a post by its address, a message or a
+ * picture by its place, since their words and the picture itself can change while they stand where they did.
+ */
+const pieceId = (slide: Slide): string =>
+  slide.kind === 'video' ? `video ${slide.video.url}` : slide.kind === 'post' ? `post ${slide.post.url}` : `${slide.kind} ${slide.number}`;
 
 /** `2026-06-23T15:00:00Z` → `Jun 23, 2026`, as the dashboard's post card dates one. */
 const postDate = (value: string | null): string | null => {
@@ -139,13 +253,6 @@ const SMALL_PHOTO = 240;
 const PIECE_MS = 6500;
 /** Where the lines standing for a post's text sit on its card, as the dashboard's post card draws them. */
 const POST_LINES = [385.5, 420.5, 456.5];
-
-/** The platform's own player for a video, started. */
-function playerAddress(embed: string, platform: string): string {
-  if (platform === 'youtube') return `${embed}?autoplay=1&rel=0&playsinline=1`;
-  if (platform === 'tiktok') return `${embed}?autoplay=1&rel=0`;
-  return embed;
-}
 
 const YOUTUBE_OWN_STILL = /^https:\/\/i\.ytimg\.com\/vi\/([\w-]{11})\//;
 
@@ -208,6 +315,18 @@ function ProfileMedia({ creator }: { creator: CreatorMatch }) {
   const [small, setSmall] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
   const came = useRef(0);
+  // The pieces themselves changed under it, as they do where Admin is setting them: it starts again from the first.
+  // A change within one (a message's words, what is written on a picture, anything else on the profile) leaves the
+  // piece that was showing where it is, playing or not.
+  const pieces = slides.map(pieceId).join('\n');
+  const [had, setHad] = useState(pieces);
+  if (had !== pieces) {
+    setHad(pieces);
+    setAt(0);
+    setPlaying(false);
+    setReading(null);
+    came.current = 0;
+  }
   const slide: Slide | undefined = slides[Math.min(at, slides.length - 1)];
   const many = (kind: Slide['kind']) => slides.filter(item => item.kind === kind).length;
   const videos = many('video');
@@ -269,9 +388,9 @@ function ProfileMedia({ creator }: { creator: CreatorMatch }) {
       window.clearInterval(timer);
       fill.cancel();
     };
-    // A new piece starts its own fill; `show` is this render's, for this piece.
+    // A new piece starts its own fill, and so does a new list of them; `show` is this render's, for this piece.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [at, canPlay]);
+  }, [at, canPlay, pieces]);
 
   // Nothing of theirs to show yet: their own picture stands in the card, in the same shape.
   if (!slide) {
@@ -294,8 +413,6 @@ function ProfileMedia({ creator }: { creator: CreatorMatch }) {
 
   let inside;
   let shape: string = slide.kind;
-  // What is said under the dots: a video's or an episode's own title where it has one, else which piece it is.
-  let caption = label(slide);
   if (slide.kind === 'picture') {
     inside = <div key={slide.src.slice(-48)} className="creator-matches__card home-live__media">
       <img className="creator-matches__fill" src={slide.src} alt={`${creator.name}, picture ${slide.number}`} draggable="false" />
@@ -339,7 +456,6 @@ function ProfileMedia({ creator }: { creator: CreatorMatch }) {
     const { video } = slide;
     const address = readVideoAddress(video.url);
     const name = video.title ?? `${PLATFORM_WORDS[video.platform] ?? ''} ${pieceWord(video.platform).toLowerCase()} ${slide.number}`.trim();
-    if (video.title) caption = video.title;
     const sources = stillsOf(video, address?.tall ?? false);
     const player = playing && address?.embed
       ? <iframe
@@ -421,8 +537,9 @@ function ProfileMedia({ creator }: { creator: CreatorMatch }) {
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={auto ? 'M6 4h4v16H6zm8 0h4v16h-4z' : 'M7 4v16l13-8z'} /></svg>
         </button> : null}
       </div>
-      {/* Said aloud only while it stands still: a piece every few seconds is not read out. */}
-      <p aria-live={canPlay && auto ? 'off' : 'polite'}>{caption}</p>
+      {/* Which piece is showing, for a screen reader alone: nothing is written under the dots (owner, 2026-11-20), and
+          a title is on its card already. Said aloud only while it stands still: a piece every few seconds is not read out. */}
+      <p className="sr-only" aria-live={canPlay && auto ? 'off' : 'polite'}>{label(slide)}</p>
     </div>}
     {/* A post, whole, to read and scroll through without leaving the page. */}
     <Dialog.Root open={reading !== null} onOpenChange={open => { if (!open) setReading(null); }}>
@@ -458,6 +575,60 @@ function ChannelLogo({ platform }: { platform: string | null }) {
   if (brand) return <span className="creator-matches__brand-mark" style={{ '--mark': `url(/assets/community/${platform}.svg)`, '--brand': brand } as CSSProperties} />;
   if (platform === 'podcast' || platform === 'podcast_host' || platform === 'spotify' || platform === 'apple') return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#8a4dff" strokeWidth="2" strokeLinecap="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>;
   return <img src="/assets/social-website.svg" alt="" />;
+}
+
+/**
+ * One affiliate as a Founder sees them: their numbers, their work one card at a time, and their name, where they
+ * are found and their words. The screen draws it with its ways to answer and to ask for a call. Admin's picture of
+ * what a Founder sees (`AffiliatePreview`) draws this same profile with neither, so what the screen shows and what
+ * Admin is shown of it cannot come apart.
+ */
+export function MatchProfile({ creator, nameAs: Name = 'h1', call, children }: {
+  creator: CreatorMatch;
+  /** What their name is set as: the page's heading on the screen, plain words where the profile is a picture of it. */
+  nameAs?: 'h1' | 'p';
+  /** The way to ask for a call, at the end of the row of their marks. */
+  call?: ReactNode;
+  /** What stands under their words: the two answers, and what is said under those. */
+  children?: ReactNode;
+}) {
+  const nameId = useId();
+  const metrics = metricRows(creator);
+  // Where they are found, as marks under their name.
+  const channels: { key: string; platform: string | null; url: string | null; label: string }[] = creator.profile
+    ? [
+        { key: 'own', platform: creator.profile.platform, url: creator.profile.url, label: `${creator.profile.handle} on ${creator.handle || 'their channel'}` },
+        // The other platforms Admin recorded for them, each by its own mark, and none of them twice.
+        ...otherChannels(creator).map(channel => ({ key: channel.url, platform: channel.platform as string, url: channel.url as string | null, label: `${creator.name} on ${PLATFORM_WORDS_OF[channel.platform].name}` })),
+      ]
+    : [];
+
+  return <div className="creator-matches__profile">
+    <dl className="creator-matches__metrics" data-rows={metrics.length > 3 ? metrics.length : undefined}>
+      {metrics.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd style={{ '--chars': Math.max(value.length, 4) } as CSSProperties}>{value}</dd></div>)}
+    </dl>
+    {/* What they have to show, one card at a time: a new affiliate opens on their first piece again. */}
+    <ProfileMedia key={creator.id} creator={creator} />
+    <article className="creator-matches__details" aria-labelledby={nameId}>
+      <Name id={nameId} className="creator-matches__name">{creator.name}</Name>
+      {/* A sample profile keeps its handle under its name; a real one's name is its handle already. */}
+      {creator.profile ? null : <p className="creator-matches__handle">{creator.handle}</p>}
+      <div className="creator-matches__links">
+        <div className="creator-matches__socials">
+          {creator.socials.map(social => <a href={social.url} key={social.platform} target="_blank" rel="noreferrer" aria-label={`${creator.name} on ${social.platform === 'instagram' ? 'Instagram' : 'TikTok'}`}>
+            <img src={social.platform === 'instagram' ? '/assets/social-instagram.svg' : '/assets/community/tiktok.svg'} className={social.platform === 'tiktok' ? 'creator-matches__tiktok' : undefined} alt="" />
+          </a>)}
+          {/* Where they are found: each channel's own mark and nothing more, opening their profile there (owner, 2026-11-19). */}
+          {channels.map(channel => channel.url
+            ? <a key={channel.key} href={channel.url} target="_blank" rel="noopener noreferrer" aria-label={`${channel.label}, opens in a new tab`}><ChannelLogo platform={channel.platform} /></a>
+            : <span key={channel.key} role="img" aria-label={channel.label}><ChannelLogo platform={channel.platform} /></span>)}
+        </div>
+        {call}
+      </div>
+      <p className="creator-matches__bio">{creator.bio}</p>
+      {children}
+    </article>
+  </div>;
 }
 
 export function CreatorMatchesStep() {
@@ -507,11 +678,13 @@ function Arrow({ direction }: { direction: 'left' | 'right' }) {
   return <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d={direction === 'left' ? 'M24 14H4m9-9-9 9 9 9' : 'M4 14h20m-9-9 9 9-9 9'} /></svg>;
 }
 
-/** What the affiliate has said, in a line under the Founder's own buttons. One who has not answered yet says nothing (owner, 2026-11-19). */
+/**
+ * What the affiliate has said that the Founder needs told, in a line under the Founder's own buttons: that they
+ * passed. One who has not answered yet says nothing (owner, 2026-11-19), and neither does one who accepted (owner,
+ * 2026-11-20).
+ */
 function theirAnswerLine(creator: CreatorMatch): string | null {
-  if (creator.theirAnswer === 'accept') return `${creator.name} has accepted your pitch.`;
-  if (creator.theirAnswer === 'pass') return `${creator.name} passed on this campaign.`;
-  return null;
+  return creator.theirAnswer === 'pass' ? `${creator.name} passed on this campaign.` : null;
 }
 
 export function CreatorMatchesScreen({ campaignId, creators, demo, onDecide, onFinalize, onBack }: {
@@ -537,20 +710,6 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onDecide, onF
   const decision = decisions[creator.id];
   const accepted = creators.filter(item => decisions[item.id] === 'accepted').length;
   const canDecide = demo || !!onDecide;
-  const others = creator.showcase?.channels ?? [];
-  const elsewhere = others
-    .filter(channel => channel.audience)
-    .map((channel): [string, string] => [`${PLATFORM_WORDS_OF[channel.platform].name} ${PLATFORM_WORDS_OF[channel.platform].audience}`, compactAudience(channel.audience) || channel.audience!]);
-  const metrics: [string, string][] = creator.share == null
-    ? [['Followers', compactAudience(creator.followers) || creator.followers], ['Reach', creator.reach], ['Engagement', creator.engagement]]
-    : [
-        [creator.audienceWord ?? 'Followers', compactAudience(creator.followers) || creator.followers],
-        // Their audience on each of the other platforms they are on, where Admin recorded it.
-        ...elsewhere,
-        // What Admin recorded of them: average views, engagement, how often they post, or a club's own numbers.
-        ...(creator.showcase?.stats ?? []).slice(0, Math.max(0, Math.min(MOST_STATS, MOST_ROWS - 2 - elsewhere.length))).map((stat): [string, string] => [stat.label, stat.value]),
-        ['Their share', `${creator.share}%`],
-      ];
 
   function select(next: number) {
     if (saving.current) return;
@@ -585,15 +744,6 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onDecide, onF
     finally { saving.current = false; setBusy(false); }
   }
 
-  // Where they are found, as marks under their name.
-  const channels: { key: string; platform: string | null; url: string | null; label: string }[] = creator.profile
-    ? [
-        { key: 'own', platform: creator.profile.platform, url: creator.profile.url, label: `${creator.profile.handle} on ${creator.handle || 'their channel'}` },
-        // The other platforms Admin recorded for them, each by its own mark.
-        ...others.map(channel => ({ key: channel.url, platform: channel.platform as string, url: channel.url as string | null, label: `${creator.name} on ${PLATFORM_WORDS_OF[channel.platform].name}` })),
-      ]
-    : [];
-
   return <section className="creator-matches" data-page-stage aria-label="Choose your creators">
     <div className="creator-matches__canvas">
       <header className="creator-matches__finish">
@@ -601,29 +751,10 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onDecide, onF
         <button type="button" disabled={busy} onClick={onFinalize}>Finalize</button>
       </header>
 
-      <div className="creator-matches__profile">
-      <dl className="creator-matches__metrics" data-rows={metrics.length > 3 ? metrics.length : undefined}>
-        {metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd style={{ '--chars': Math.max(value.length, 4) } as CSSProperties}>{value}</dd></div>)}
-      </dl>
-      {/* What they have to show, one card at a time: a new affiliate opens on their first piece again. */}
-      <ProfileMedia key={creator.id} creator={creator} />
-      <article className="creator-matches__details" aria-labelledby="creator-match-name">
-        <h1 id="creator-match-name">{creator.name}</h1>
-        {/* A sample profile keeps its handle under its name; a real one's name is its handle already. */}
-        {creator.profile ? null : <p className="creator-matches__handle">{creator.handle}</p>}
-        <div className="creator-matches__links">
-          <div className="creator-matches__socials">
-            {creator.socials.map(social => <a href={social.url} key={social.platform} target="_blank" rel="noreferrer" aria-label={`${creator.name} on ${social.platform === 'instagram' ? 'Instagram' : 'TikTok'}`}>
-              <img src={social.platform === 'instagram' ? '/assets/social-instagram.svg' : '/assets/community/tiktok.svg'} className={social.platform === 'tiktok' ? 'creator-matches__tiktok' : undefined} alt="" />
-            </a>)}
-            {/* Where they are found: each channel's own mark and nothing more, opening their profile there (owner, 2026-11-19). */}
-            {channels.map(channel => channel.url
-              ? <a key={channel.key} href={channel.url} target="_blank" rel="noopener noreferrer" aria-label={`${channel.label}, opens in a new tab`}><ChannelLogo platform={channel.platform} /></a>
-              : <span key={channel.key} role="img" aria-label={channel.label}><ChannelLogo platform={channel.platform} /></span>)}
-          </div>
-          <button type="button" className="creator-matches__call" onClick={() => { setDialog('call'); setError(''); }} disabled={busy}>Schedule a call</button>
-        </div>
-        <p className="creator-matches__bio">{creator.bio}</p>
+      <MatchProfile
+        creator={creator}
+        call={<button type="button" className="creator-matches__call" onClick={() => { setDialog('call'); setError(''); }} disabled={busy}>Schedule a call</button>}
+      >
         <div className="creator-matches__actions">
           <button type="button" className="creator-matches__pass" disabled={busy || !canDecide} aria-pressed={decision === 'passed'} onClick={() => void decide('passed')}>{decision === 'passed' ? 'Passed' : 'Pass'}</button>
           <button type="button" className="creator-matches__accept" disabled={busy || !canDecide} aria-pressed={decision === 'accepted'} onClick={() => void decide('accepted')}>{decision === 'accepted' ? 'Accepted' : 'Accept'}</button>
@@ -633,8 +764,7 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onDecide, onF
           {error && !dialog && <p className="creator-matches__notice" role="alert">{error}</p>}
           {notice && <p className="creator-matches__notice" role="status">{notice}</p>}
         </div>
-      </article>
-      </div>
+      </MatchProfile>
       {/* The profiles to go through sit under the one showing; the count and Finalize above it (owner, 2026-11-19). */}
       <nav className="creator-matches__nav" aria-label="Creator profiles">
         <button className="creator-matches__previous" type="button" disabled={index === 0 || busy} onClick={() => select(index - 1)}><Arrow direction="left" />Previous</button>

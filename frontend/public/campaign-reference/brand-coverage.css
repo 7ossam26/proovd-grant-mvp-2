@@ -130,3 +130,33 @@ html[data-check-icon=dot] #campaign-page #feature-suggestions .feature-check svg
 
 /* Plan buttons: rounder corners (the corner script redraws them from this radius). */
 html body #campaign-page #rewards.compact-plans .plan-preorder{border-radius:16px}
+
+/* A gradient as the main colour (brand-theme.js, 2026-11-20). When the Founder's
+   primary is a gradient, the fills that take that colour paint the gradient
+   itself, at the Founder's angle, over the plain colour they already have (its
+   first stop, which stays underneath): the Preorder buttons, the funding
+   progress, the idea button, the interview's play button, the check boxes and
+   the inbox's marker. Only fills do: text, icons, borders, focus rings and the
+   tints mixed from the colour keep the plain colour. A colour picked for one
+   element in the editor still replaces it (content-overrides.js clears the
+   picture along with the colour it sets). <html> carries data-brand-gradient
+   only while the primary is a gradient, so a plain colour meets none of this. */
+html[data-brand-gradient] #campaign-page .campaign-primary,
+html[data-brand-gradient] #campaign-page #hero #hero-preorder-control .campaign-primary,
+html[data-brand-gradient] #campaign-page #rewards.compact-plans .plan-preorder.campaign-primary,
+html[data-brand-gradient] #campaign-page #maker .founder-play:not(:disabled),
+html[data-brand-gradient] #campaign-page #feature-suggestions .feature-suggestion-controls button,
+html[data-brand-gradient] #campaign-page #updates .ci-tab-indicator,
+html[data-brand-gradient] #campaign-page .funding-variant .fv-fill{background-image:var(--brand-solid-gradient) !important;background-origin:border-box !important}
+html[data-brand-gradient] #campaign-page .campaign-primary:hover,
+html[data-brand-gradient] #campaign-page #hero #hero-preorder-control .campaign-primary:hover,
+html[data-brand-gradient] #campaign-page #rewards.compact-plans .plan-preorder.campaign-primary:hover{background-image:var(--brand-hover-gradient) !important}
+@media(hover:hover){html[data-brand-gradient] #campaign-page #feature-suggestions .feature-suggestion-controls button:hover{background-image:var(--brand-hover-gradient) !important}}
+html[data-brand-gradient] #campaign-page #hero #hero-funding .funding-original-track > span,
+html[data-brand-gradient] #campaign-page #rewards .plans-progress .funding-original-track > span,
+html[data-brand-gradient] #campaign-page #rewards .plans-progress-track > span{background-image:var(--brand-graphic-gradient) !important}
+/* The check boxes follow the brand only until the page design gives them a colour of their own (page-design.js). */
+html[data-brand-gradient]:not([data-check-box]) #campaign-page #feature-suggestions:not([data-sequence]) .feature-check{background-image:var(--brand-solid-gradient);background-origin:border-box;border-color:transparent}
+html[data-brand-gradient]:not([data-check-box]) #campaign-page #feature-suggestions .fs-box-fill{background-image:var(--brand-solid-gradient)}
+/* The hero's media keeps its own neutral palette, gradient or not. */
+#hero-media{--brand-solid-gradient:none;--brand-hover-gradient:none;--brand-graphic-gradient:none}

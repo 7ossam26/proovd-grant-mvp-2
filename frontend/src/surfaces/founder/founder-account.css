@@ -1,0 +1,256 @@
+/*
+ * The Founder's notifications and settings (2026-11-19): a bell before the
+ * shop's name, the Founder's picture as a button, and the panel each opens.
+ *
+ * Built from the homepage's own parts rather than new ones:
+ *  · the panels are the side menu's sheet, its edge and its overlay
+ *    (founder-home.css, .home-menu / .home-menu__overlay), opening from the
+ *    right as the menu opens from the left, their title in the menu's type;
+ *  · the count on the bell is the menu's blue count (.home-menu__count);
+ *  · a notification is a backer's row from the Backers table
+ *    (founder-feedback.css, .home-fb-backer), under the pointer the white the
+ *    withdrawals list turns (founder-payouts.css);
+ *  · the settings' fields are the invite flow's birthdate field
+ *    (details.css, .ff-birthday__field), and the birthdate opens its wheels;
+ *    its checkboxes and its "Saved" are Manage Shop's (founder-shop.css).
+ * No drop shadows, and nothing moves that GSAP does not move (FounderHomePanel).
+ */
+
+/* ── The head ─────────────────────────────────────────────────────────────── */
+
+/* The bell: before the shop's name, level with the menu button and as tall, so the head reads menu, bell, shop, picture. */
+.home__bell {
+  position:absolute;
+  right:calc(100% + 30 * var(--p));
+  top:calc(-.1 * var(--p));
+  width:calc(36.1 * var(--p));
+  height:calc(39.2 * var(--p));
+  padding:0;
+  border:0;
+  background:none;
+  cursor:pointer;
+}
+.home__bell svg { display:block; width:100%; height:100%; overflow:visible; }
+/* What is new, counted in the menu's own blue circle, a little smaller, on the bell's shoulder. */
+.home__bell .home__bell-count {
+  --p:calc(var(--u) * 2.5 * .74);
+  position:absolute;
+  left:56%;
+  bottom:58%;
+  font-size:max(9.5px, calc(20 * var(--p)));
+  min-width:max(15px, calc(34 * var(--p)));
+  height:max(15px, calc(34 * var(--p)));
+  padding:0 max(4px, calc(9 * var(--p)));
+  pointer-events:none;
+  animation-delay:0s;
+}
+
+/* A finished demo's bar moves to the top of a desktop's window and reaches to within a bell's width of the
+   shop's name (tour.css, .tour-bar.is-top). While it is there a long name is cut short with an ellipsis sooner,
+   so neither it nor the bell before it ends up under the bar. */
+@media (min-width:901px) {
+  body:has(.tour-bar.is-top) .home__shop:has(.home__bell) { max-width:calc(176 * var(--p)); }
+}
+
+/* The Founder's picture is a button now; the picture itself stays as it was drawn. */
+.home__me {
+  position:absolute;
+  left:calc(1892 * var(--p));
+  top:calc(54.5 * var(--p));
+  width:calc(74 * var(--p));
+  height:calc(74 * var(--p));
+  padding:0;
+  border:0;
+  border-radius:50%;
+  background:none;
+  cursor:pointer;
+}
+.home__me .home__avatar { position:static; display:block; width:100%; height:100%; }
+
+/* ── The panel: the menu's sheet, from the right ──────────────────────────── */
+
+.home .home-panel {
+  left:auto;
+  /* Placed by its button (FounderHomePanel); these stand until it has been. */
+  right:calc(12.9 * var(--p));
+  display:flex;
+  flex-direction:column;
+  width:max(372px, calc(620 * var(--p)));
+  height:auto;
+  max-height:calc(100dvh - 2 * 31.2 * var(--p));
+  color:#012d10;
+  transform-origin:92% 6%;
+}
+/* The list keeps the menu's height, so the two open to the same sheet. */
+.home .home-panel--news { height:calc(715.5 * var(--p)); min-height:min(420px, calc(100dvh - 2 * 31.2 * var(--p))); }
+.home .home-panel__title {
+  flex:none;
+  margin:calc(34.3 * var(--p)) calc(140 * var(--p)) 0 calc(52 * var(--p));
+  font-size:max(24px, calc(39 * var(--p)));
+  line-height:max(32px, calc(52 * var(--p)));
+  height:auto;
+}
+/* What the head's button shows, exactly over it (placed by FounderHomePanel). */
+.home-panel__close { position:absolute; z-index:1; padding:0; border:0; border-radius:50%; background:none; cursor:pointer; }
+.home-panel__close svg,
+.home-panel__close img { display:block; width:100%; height:100%; }
+.home-panel__close svg { overflow:visible; }
+/* Clipped to its circle: a picture left to overflow is not rounded at all. */
+.home-panel__close img { border-radius:50%; object-fit:cover; overflow:hidden; }
+.home-panel__body {
+  flex:1;
+  min-height:0;
+  margin-top:calc(26 * var(--p));
+  padding:0 calc(28 * var(--p)) calc(28 * var(--p));
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:none;
+}
+.home-panel__body::-webkit-scrollbar { display:none; }
+.home-panel__foot {
+  flex:none;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  margin:0 calc(52 * var(--p));
+  padding:max(14px, calc(22 * var(--p))) 0 max(18px, calc(34 * var(--p)));
+  border-top:1px solid #e7e7e7;
+}
+
+/* ── Notifications ────────────────────────────────────────────────────────── */
+
+/* The list scrolls inside the sheet, and fades out at its foot so a longer one reads as going on. */
+.home-panel--news .home-panel__body {
+  padding-bottom:calc(60 * var(--p));
+  -webkit-mask-image:linear-gradient(#000 calc(100% - 56 * var(--p)), transparent);
+  mask-image:linear-gradient(#000 calc(100% - 56 * var(--p)), transparent);
+}
+.home-news__list { margin:0; padding:0; list-style:none; }
+.home-news__list li + li { border-top:1px solid #f2f2f2; }
+/*
+ * A row is the Backers table's row (.home-fb-backer): who, then what happened
+ * over a line about it. It gains a third column down its right, for when it
+ * happened and a dot while it is new; it is a little larger than in the table,
+ * its line may run to a second one, and it is pressed to open what it is about.
+ */
+.home-news__list .home-news__row {
+  --p:calc(var(--u) * 2.5 * 1.08);
+  grid-template-columns:max(30px, calc(42 * var(--p))) minmax(0, 1fr) auto;
+  align-items:start;
+  width:100%;
+  padding:max(11px, calc(16 * var(--p))) max(10px, calc(22 * var(--p)));
+  border:0;
+  border-radius:calc(24 * var(--p));
+  background:none;
+  color:inherit;
+  cursor:pointer;
+  font:inherit;
+  text-align:left;
+  transition:background-color .25s ease;
+}
+/* Under the pointer, the white the withdrawals list turns. */
+.home-news__list .home-news__row:hover,
+.home .home-news__list .home-news__row:focus-visible { background:#fff; outline:none; }
+.home-news__row .home-fb-backer__avatar { width:max(30px, calc(42 * var(--p))); height:max(30px, calc(42 * var(--p))); margin-top:calc(3 * var(--p)); font-size:max(11px, calc(17 * var(--p))); }
+.home-news__row .home-fb-backer__name { font-size:max(14px, calc(21.8 * var(--p))); font-weight:500; line-height:1.4; }
+.home-news__row[data-new] .home-fb-backer__name { font-weight:700; }
+.home-news__row .home-fb-backer__email { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; font-size:max(12px, calc(17.7 * var(--p))); line-height:1.5; white-space:normal; overflow-wrap:anywhere; }
+.home-news__row.is-one-line .home-fb-backer__name { grid-row:span 2; align-self:center; }
+.home-news__row .home-news__face { object-fit:cover; }
+/* One of Proovd's own stickers, drawn whole. */
+.home-news__row .home-news__sticker { object-fit:contain; border-radius:0; }
+.home-news__when { color:#8c8c8c; font-size:max(11px, calc(17 * var(--p))); line-height:calc(1.4 * max(14px, calc(21.8 * var(--p)))); white-space:nowrap; }
+/* New: the count's blue, as a dot under when it happened. */
+.home-news__dot {
+  grid-column:3;
+  justify-self:end;
+  align-self:center;
+  width:max(7px, calc(11 * var(--p)));
+  height:max(7px, calc(11 * var(--p)));
+  border-radius:50%;
+  background:#0a84ff;
+}
+.home-news__dot .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+/* Nothing yet: Proovd's mail sticker and two lines, in the grey the homepage's other empty lists use. */
+.home-news__none { display:grid; justify-items:center; padding:calc(70 * var(--p)) calc(24 * var(--p)) 0; text-align:center; }
+.home-news__none img { width:max(84px, calc(132 * var(--p))); margin-bottom:calc(10 * var(--p)); }
+.home-news__none p { max-width:none; margin:0; color:#9ea8a3; font-size:max(13px, calc(20 * var(--p))); line-height:1.5; }
+.home-news__none p:first-of-type { color:#012d10; font-size:max(15px, calc(24 * var(--p))); font-weight:500; }
+
+/* ── Settings ─────────────────────────────────────────────────────────────── */
+
+.home-set { display:grid; align-content:start; gap:max(14px, calc(22 * var(--p))); padding:0 calc(52 * var(--p)) max(18px, calc(30 * var(--p))); }
+.home-panel--me .home-panel__body { margin-top:calc(8 * var(--p)); }
+.home-set__who { display:grid; justify-items:start; gap:2px; }
+.home-set__name { max-width:none; margin:0; color:#5f6d65; font-size:max(14px, calc(21 * var(--p))); line-height:1.4; }
+/* Proovd's tertiary: bold dark green words, underlined. */
+.home-set__link {
+  padding:0;
+  border:0;
+  background:none;
+  color:#012d10;
+  cursor:pointer;
+  font:700 max(14px, calc(20 * var(--p)))/1.5 'Satoshi', sans-serif;
+  text-decoration:underline;
+  text-underline-offset:4px;
+  transition:color .2s ease;
+}
+.home-set__link:hover { color:#1fb873; }
+.home-set__field { display:grid; gap:6px; min-width:0; }
+.home-set__label { padding:0; color:#012d10; font-size:max(13px, calc(19 * var(--p))); font-weight:500; line-height:1.4; }
+/* The invite flow's field, typed into: its own border, fill and mint focus. */
+.home-set .home-set__input { cursor:text; }
+.home-set__input::placeholder { color:#65736b; }
+.home .home-set__input:focus-visible,
+.home .home-set .ff-birthday__field:focus-visible { outline:none; }
+.home-set__news { display:grid; gap:10px; min-width:0; margin:0; padding:0; border:0; }
+.home-set__news legend { margin-bottom:10px; }
+/* Manage Shop's checkbox, with what it switches said beside it. */
+.home-set .home-set__check { align-items:flex-start; color:#43634e; font-size:max(13px, calc(18 * var(--p))); line-height:1.4; }
+.home-set .home-set__check input { flex:none; margin:1px 0 0; }
+.home-set__check b { color:#012d10; font-weight:700; }
+/* Manage Shop's "Saved", said in words at every width (its own bar drops them on a phone, for room). */
+.home-panel .home-panel__foot .home-shop-bar__saved { display:inline-flex; gap:8px; min-height:18px; font-size:max(13px, calc(18 * var(--p))); }
+
+/* The birthdate's wheels open over everything the homepage keeps up, a demo's bar and offer included (tour.css),
+   so their Set is never under one. */
+body:has(.home-panel--me) .date-wheel__shade { z-index:1600; }
+body:has(.home-panel--me) .date-wheel,
+body:has(.home-panel--me) .date-wheel__ghost { z-index:1601; }
+
+/* ── Phones: the sheet fills the width, pinned to the window as the menu is ── */
+
+@media (max-width:900px) {
+  /* Room before the shop's name for the bell, which hangs off its left. */
+  /* The bell hangs off the left of the shop's name, with room kept for it however long the name is. The name is
+     made the bell's frame outright: left to itself it is one only while an entrance has left a transform on it. */
+  .home__shop:has(.home__bell) { position:relative; top:auto; right:auto; margin-left:45px; }
+  .home__bell { right:calc(100% + 12px); top:2px; width:33px; height:36px; }
+  .home__bell .home__bell-count { --p:.5px; }
+  .home__me { position:static; flex:none; width:48px; height:48px; }
+  .home .home-panel {
+    --p:.8px;
+    --edge-width:1.3px;
+    position:fixed;
+    right:8px;
+    top:8px;
+    width:calc(100vw - 16px);
+    max-height:calc(100dvh - 16px);
+  }
+  .home .home-panel--news { height:min(572px, calc(100dvh - 16px)); min-height:0; }
+  .home .home-panel__title { margin:14px 96px 0 22px; }
+  /* A phone's bell is mid-row, where the list's title is: the list shows its bell in its corner instead, and
+     the bell travels back onto the head's as the list folds away (FounderHomePanel). */
+  .home .home-panel--news .home-panel__close { right:18px; top:14px; width:33px; height:36px; }
+  .home-panel__body { margin-top:14px; padding:0 10px 16px; }
+  .home-panel__foot { margin:0 22px; }
+  .home-news__list .home-news__row { --p:.62px; padding:11px 12px; border-radius:16px; column-gap:10px; }
+  .home-panel--me .home-panel__body { margin-top:4px; }
+  .home-set { padding:0 22px 18px; }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .home-news__row,
+  .home-set__link { transition:none; }
+}

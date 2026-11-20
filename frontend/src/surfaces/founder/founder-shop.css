@@ -4,6 +4,11 @@
  * button over it is too: centred in either, in the room the editor leaves.
  */
 .home--shop { overflow:hidden; }
+/* A demo's bar hangs from the top of a wide window (tour.css, .is-top), which is where this page's own bar and its
+   buttons are. So while it is up the whole page starts under it (2026-11-20, the owner: "the go to dashboard thing
+   is hiding buttons"): TourLayer says how far down the bar reaches (--tour-head), and the page's fixed parts (the
+   Pricing, FAQs & more bar, its screens, the toast) are placed in the page's own box instead of the window's. */
+html.tour-head .home--shop { top:var(--tour-head, 0px); contain:layout; }
 .home-shop__frame { position:absolute; inset:0; display:block; width:100%; height:100%; border:0; background:#fafafa; }
 .home-shop__pins.home__pins { position:absolute; inset:0; height:auto; }
 /* Absolute even on a phone, where the homepage's own header puts its toggle back in the flow. */
@@ -52,9 +57,9 @@
 .home-shop-edit .plans-editor,
 .home-shop-edit .faqs-editor,
 .home-shop-edit .community { top:var(--shop-bar); }
-.home-shop-edit .plans-editor { --plan-unit:min(.048828125vw, calc((100svh - var(--shop-bar)) / 1265)); }
-.home-shop-edit .faqs-editor { --faq-unit:min(.048828125vw, calc((100svh - var(--shop-bar)) / 1265)); }
-.home-shop-edit .community { --community-unit:min(.048828125vw, calc((100svh - var(--shop-bar)) / 1265)); }
+.home-shop-edit .plans-editor { --plan-unit:min(.048828125vw, calc((100svh - var(--shop-bar) - var(--tour-head, 0px)) / 1265)); }
+.home-shop-edit .faqs-editor { --faq-unit:min(.048828125vw, calc((100svh - var(--shop-bar) - var(--tour-head, 0px)) / 1265)); }
+.home-shop-edit .community { --community-unit:min(.048828125vw, calc((100svh - var(--shop-bar) - var(--tour-head, 0px)) / 1265)); }
 /* No logo there either: the bar above says where you are. */
 .home-shop-edit :is(.plans-editor__header, .faqs-editor__header, .community__header) img { visibility:hidden; }
 

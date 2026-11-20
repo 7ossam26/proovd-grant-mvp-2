@@ -4,6 +4,7 @@ import { fetchFounderDetails, saveFounderDetails } from '../founder/api.js';
 import { stageRelayIn } from '../../components/anim.js';
 import { FlowPage, HelpDrawer, flowDirection, useFlowNav } from './FlowPage.js';
 import { isReferenceWalkthrough } from './referenceWalkthrough.js';
+import { squarePhoto } from './squarePhoto.js';
 import './profile-picture.css';
 
 /**
@@ -21,8 +22,6 @@ const AVATARS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '
 const avatarSrc = (n: string) => `/assets/avatars/avatar-${n}.webp`;
 /** How Admin's picture for the Founder is named to assistive technology. */
 const SUGGESTION_LABEL = 'The picture Proovd chose for you';
-/** Photos are cropped square and resized before they are saved. */
-const PHOTO_SIZE = 360;
 
 export function ProfilePictureStep() {
   const { campaignId = '' } = useParams();
@@ -202,17 +201,3 @@ function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
   </section>;
 }
 
-/** The photo cropped to a centred square and resized, as a small WebP (JPEG where WebP can't be written). */
-async function squarePhoto(chosen: File): Promise<string> {
-  const bitmap = await createImageBitmap(chosen);
-  const side = Math.min(bitmap.width, bitmap.height);
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = PHOTO_SIZE;
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('no canvas');
-  context.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
-  bitmap.close?.();
-  let url = canvas.toDataURL('image/webp', 0.86);
-  if (!url.startsWith('data:image/webp')) url = canvas.toDataURL('image/jpeg', 0.86);
-  return url;
-}

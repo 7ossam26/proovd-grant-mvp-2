@@ -1155,8 +1155,14 @@ export function readStatedAudience(html: string, address: string): string | null
 
 /* ── Reading one video from its address ───────────────────────────────────── */
 
-/** One video Admin pasted the address of: its plain address, and its title and still where its platform gives them. */
-export async function resolveVideo(raw: unknown, fetcher: PublicFetch = defaultFetch): Promise<{ ok: true; video: ShowcaseVideo; playable: boolean } | ShowcaseRefusal> {
+/**
+ * One video Admin pasted the address of: its plain address, and its title and still where its platform gives them.
+ *
+ * `most` is how large a still that is held as a data URL may be, in characters. A showcase holds its pictures in
+ * its own record, so by default it is what that record takes. A reader that keeps the still somewhere roomier (an
+ * accepted post's, `live/post-stills.ts`) says so: TikTok's own covers are often a little over a showcase's limit.
+ */
+export async function resolveVideo(raw: unknown, fetcher: PublicFetch = defaultFetch, most: number = SHOWCASE_LIMITS.picture): Promise<{ ok: true; video: ShowcaseVideo; playable: boolean } | ShowcaseRefusal> {
   const address = typeof raw === 'string' && raw.trim().length <= SHOWCASE_LIMITS.url ? readVideoAddress(raw) : null;
   if (!address) return refuse('invalid_value', 'That is not the address of a video.', 'Paste the address of the video itself, not of the channel.');
   const video: ShowcaseVideo = { url: address.url, platform: address.platform, title: null, thumbnail: null };
@@ -1176,7 +1182,19 @@ export async function resolveVideo(raw: unknown, fetcher: PublicFetch = defaultF
   } else if (address.platform === 'tiktok' && address.id) {
     const said = await facts(`https://www.tiktok.com/oembed?url=${encodeURIComponent(address.url)}`);
     video.title = words(said['title'], SHOWCASE_LIMITS.title);
-    video.thumbnail = await pictureFrom(said['thumbnail_url'], TIKTOK_PICTURES, fetcher);
+    video.thumbnail = await pictureFrom(said['thumbnail_url'], TIKTOK_PICTURES, fetcher, most);
+    // That answer no longer names a still, or a title, for many videos (seen 2026-11-20: only the player to
+    // embed). The creator's own embedded profile still lists their latest videos with a cover each, so a video
+    // that is among those takes its still and its words from there.
+    const who = /^https:\/\/www\.tiktok\.com\/(@[\w.]{1,32})\/video\//.exec(address.url)?.[1];
+    if (!video.thumbnail && who) {
+      const page = await reach(fetcher, `https://www.tiktok.com/embed/${who}`);
+      const listed = page ? readTiktokEmbed(await page.text().catch(() => ''))?.videos.find((entry) => entry.id === address.id) : undefined;
+      if (listed) {
+        video.thumbnail = await pictureFrom(listed.cover, TIKTOK_PICTURES, fetcher, most);
+        video.title ??= words(listed.text, SHOWCASE_LIMITS.title);
+      }
+    }
   } else if (address.platform === 'apple' && address.id) {
     // Its show's episodes in Apple's directory: the one with this id is this episode.
     const show = /\/id(\d{3,15})\?/.exec(address.url)?.[1];
@@ -1186,7 +1204,7 @@ export async function resolveVideo(raw: unknown, fetcher: PublicFetch = defaultF
   } else if (address.platform === 'spotify' && address.id) {
     const said = await facts(`https://open.spotify.com/oembed?url=${encodeURIComponent(address.url)}`);
     video.title = words(said['title'], SHOWCASE_LIMITS.title);
-    video.thumbnail = await pictureFrom(said['thumbnail_url'], SPOTIFY_PICTURES, fetcher);
+    video.thumbnail = await pictureFrom(said['thumbnail_url'], SPOTIFY_PICTURES, fetcher, most);
   }
   return { ok: true, video, playable: address.embed !== null };
 }

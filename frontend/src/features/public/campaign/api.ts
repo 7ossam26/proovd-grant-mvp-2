@@ -7,7 +7,7 @@
  * attribution cookie reaches the server (it is HttpOnly and read there).
  */
 
-import type { AttributionStatus } from '@proovd/shared';
+import type { AttributionStatus, CampaignPageContent } from '@proovd/shared';
 import type { EndedKind, CampaignUpdate } from './types.js';
 
 export interface PublicCampaignPayload {
@@ -19,6 +19,8 @@ export interface PublicCampaignPayload {
   opensAt: string | null;
   closesAt: string | null;
   rewards: Array<{
+    /** The reward package's own id: what the designed page's plan carries (`CampaignPageContent.plans[].id`). */
+    id: string;
     sku: string;
     title: string;
     priceCents: string;
@@ -95,4 +97,18 @@ export async function fetchLiveCampaign(campaignId: string): Promise<LiveCampaig
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`campaign_fetch_failed:${res.status}`);
   return (await res.json()) as LiveCampaignResponse;
+}
+
+/**
+ * The designed campaign page's content (2026-11-20): the saved page the Founder
+ * sees in Manage Shop and Admin approves, with every file at an address anyone
+ * can load. Null when there is no public page at this id (404).
+ */
+export async function fetchPublicPageContent(campaignId: string): Promise<CampaignPageContent | null> {
+  const res = await fetch(`/api/campaign/${encodeURIComponent(campaignId)}/page-content`, {
+    headers: { accept: 'application/json' },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`page_content_fetch_failed:${res.status}`);
+  return ((await res.json()) as { content: CampaignPageContent }).content;
 }

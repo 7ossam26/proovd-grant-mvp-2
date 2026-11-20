@@ -87,7 +87,8 @@
 .tour-hint__open:focus-visible { outline:2px solid #013f17; outline-offset:2px; }
 .tour-hint.is-window .tour-hint__words { padding:calc(24 * var(--p)) calc(28 * var(--p)) calc(26 * var(--p)); }
 
-/* The bar: a dock tab, risen from the foot of the window for as long as the run lasts. */
+/* The bar: a dock tab, risen from the foot of the window for as long as the run lasts (a demo's hangs from the
+   top of a wide window instead: `.is-top`, further down). */
 .tour-bar,
 .tour-offer {
   left:50%;
@@ -284,11 +285,13 @@ html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
 .tour-bar.is-done.is-compact .tour-bar__title { font-size:max(16px, calc(27 * var(--p))); }
 .tour-bar.is-done.is-compact .tour-bar__title + p { font-size:max(13px, calc(21 * var(--p))); }
 .tour-bar.is-done.is-compact .tour-offer__start { height:max(36px, calc(54 * var(--p))); }
-/* Done, on a wide window it is at the top of the page (the user, 2026-11-18: "move it to the top of the page so
-   its not in the way"): the same tab turned over, hung from the top edge as it rose from the foot, between the
-   menu and the shop's name. TourLayer sinks it out of the foot and lets it down from the top. On a phone the top
-   is the header's, so there it stays at the foot. */
-.tour-bar.is-top { top:calc(-18 * var(--p)); bottom:auto; }
+/* On a wide window a demo's bar is at the top of the page: the same tab turned over, hung from the top edge as a
+   practice run's rises from the foot, between the menu and the shop's name. Once done it was there first (the
+   user, 2026-11-18: "move it to the top of the page so its not in the way"); from its first step since
+   2026-11-20 (the user: "put this at the top of the screen instead of bottom"). TourLayer lets it down from the
+   top, and lifts it out and lets it down again to say the run is done. On a phone the top is the header's, so
+   there it stays at the foot. */
+.tour-bar.is-top { top:calc(-18 * var(--p)); bottom:auto; padding:calc(46 * var(--p)) calc(38 * var(--p)) calc(26 * var(--p)); }
 .tour-bar.is-done.is-top { padding:calc(46 * var(--p)) calc(34 * var(--p)) calc(26 * var(--p)); }
 .tour-bar.is-done.is-top.is-compact { padding:calc(40 * var(--p)) calc(30 * var(--p)) calc(20 * var(--p)); }
 .tour-again-group {

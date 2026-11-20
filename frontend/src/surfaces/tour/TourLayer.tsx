@@ -154,12 +154,14 @@ function enterBar(node: HTMLElement): void {
   if (!g || barsEntered.has(node)) return;
   barsEntered.add(node);
   const centred = window.innerWidth > NARROW;
+  // Hung from the top of the window (a demo's, on a wide one), it is let down from there, and its words come down after it.
+  const hung = node.classList.contains('is-top');
   const words = node.querySelectorAll('.tour-bar__words > b, .tour-bar__line');
   const steps = node.querySelectorAll('.tour-bar__steps li');
   const skip = node.querySelectorAll('.tour-bar__skip');
   g.timeline({ defaults: { ease: 'power3.out' } })
-    .fromTo(node, { xPercent: centred ? -50 : 0, x: 0, yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'back.out(1.25)', clearProps: 'transform' }, 0)
-    .fromTo(words, { autoAlpha: 0, y: 10 }, { autoAlpha: 1, y: 0, duration: 0.4, stagger: 0.06, clearProps: 'transform,opacity,visibility' }, 0.14)
+    .fromTo(node, { xPercent: centred ? -50 : 0, x: 0, yPercent: hung ? -110 : 110 }, { yPercent: 0, duration: 0.6, ease: 'back.out(1.25)', clearProps: 'transform' }, 0)
+    .fromTo(words, { autoAlpha: 0, y: hung ? -10 : 10 }, { autoAlpha: 1, y: 0, duration: 0.4, stagger: 0.06, clearProps: 'transform,opacity,visibility' }, 0.14)
     .fromTo(steps, { scaleX: 0, transformOrigin: '0% 50%' }, { scaleX: 1, duration: 0.35, stagger: 0.045, clearProps: 'transform' }, 0.2)
     .fromTo(skip, { autoAlpha: 0, x: 8 }, { autoAlpha: 1, x: 0, duration: 0.3, clearProps: 'transform,opacity,visibility' }, 0.32);
 }
@@ -172,6 +174,16 @@ function barBox(): DOMRect | null {
   return bar && bar.height > 0 && bar.top > window.innerHeight / 2 ? bar : null;
 }
 const barTop = (): number | null => barBox()?.top ?? null;
+/**
+ * The same bar hung from the top of the window (a demo's, on a wide one; tour.css, `.is-top`): where it rests,
+ * whatever is moving it just now. Across from its box, down from its layout, which a transform does not change.
+ */
+function barHead(): { left: number; right: number; top: number; bottom: number } | null {
+  const node = document.querySelector<HTMLElement>('.tour-bar.is-top');
+  const rect = node?.getBoundingClientRect();
+  if (!node || !rect || rect.height <= 0) return null;
+  return { left: rect.left, right: rect.right, top: node.offsetTop, bottom: node.offsetTop + node.offsetHeight };
+}
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 const same = (a: Box | null, b: Box | null) =>
   a === b || (!!a && !!b && Math.abs(a.left - b.left) < 0.5 && Math.abs(a.top - b.top) < 0.5 && Math.abs(a.width - b.width) < 0.5 && Math.abs(a.height - b.height) < 0.5);
@@ -294,8 +306,11 @@ export type HintSide = 'right' | 'left' | 'below' | 'above';
 export function placeHint(
   target: Box,
   card: { width: number; height: number },
-  /** The window, and how far down a hint may reach: the top of the bar, which is taller on a phone. */
-  view: { width: number; height: number; floor?: number },
+  /**
+   * The window, and how far down a hint may reach: the top of the bar, which is taller on a phone. With the bar
+   * hung from the top of the window instead, `ceiling` is how far up a hint may reach: the bar's lower edge.
+   */
+  view: { width: number; height: number; floor?: number; ceiling?: number },
   prefer?: TourSide,
   /** How far off it sits; by default, far enough for the arrow between them. */
   gap: number = clamp(view.width * 0.06, 56, 96),
@@ -304,9 +319,10 @@ export function placeHint(
 ): { left: number; top: number; side: HintSide } {
   const middle = centre(target);
   const floor = view.floor ?? view.height - BAR_ROOM;
+  const ceiling = view.ceiling ?? EDGE;
   // A spot may slide along the edge it sits on to stay on screen: only the way off the target has to fit.
   const slideX = (left: number) => clamp(left, EDGE, Math.max(EDGE, view.width - EDGE - card.width));
-  const slideY = (top: number) => clamp(top, EDGE, Math.max(EDGE, floor - card.height));
+  const slideY = (top: number) => clamp(top, ceiling, Math.max(ceiling, floor - card.height));
   const spots = {
     right: { left: target.left + target.width + gap, top: slideY(middle.y - card.height / 2) },
     left: { left: target.left - gap - card.width, top: slideY(middle.y - card.height / 2) },
@@ -317,7 +333,7 @@ export function placeHint(
     right: spots.right.left + card.width <= view.width - EDGE,
     left: spots.left.left >= EDGE,
     below: spots.below.top + card.height <= floor,
-    above: spots.above.top >= EDGE,
+    above: spots.above.top >= ceiling,
   };
   // Beside it first, on the side with more of the window; then under or over, under where it is a tie.
   const rightFirst = prefer === 'right' || (prefer !== 'left' && middle.x < view.width / 2);
@@ -326,7 +342,7 @@ export function placeHint(
   const down = under ? (['below', 'above'] as const) : (['above', 'below'] as const);
   const order = [across[0], down[0], across[1], down[1]];
   // With no side that fits (a small screen, a tall target), under or over it, whichever has more room: never beside, which would land on it.
-  const roomier = floor - (target.top + target.height) >= target.top ? 'below' : 'above';
+  const roomier = floor - (target.top + target.height) >= target.top - (view.ceiling ?? 0) ? 'below' : 'above';
   const side = (keep && fits[keep] ? keep : undefined) ?? order.find(name => fits[name]) ?? roomier;
   return { left: slideX(spots[side].left), top: slideY(spots[side].top), side };
 }
@@ -440,7 +456,10 @@ function useTarget(selectors: readonly string[], together = 1, bring = true): Fo
         // Behind the bar is not on screen: nobody can see it, or press it, there. Beside the bar (the
         // dashboard's own dock tab, at the foot of the window too) is, and so is under it once it has moved up.
         const bar = barBox();
-        const behindBar = !!bar && rect.left < bar.right && rect.right > bar.left && rect.top >= bar.top && rect.top < bar.bottom;
+        // Hung from the top of the window, the bar hides what ends behind it, as at the foot it hides what begins behind it.
+        const head = barHead();
+        const behindBar = (!!bar && rect.left < bar.right && rect.right > bar.left && rect.top >= bar.top && rect.top < bar.bottom)
+          || (!!head && rect.left < head.right && rect.right > head.left && rect.bottom > head.top && rect.bottom <= head.bottom);
         const onScreen = rect.width > 0 && rect.height > 0 && rect.bottom > 8 && rect.right > 8 && rect.top < window.innerHeight - 8 && rect.left < window.innerWidth - 8 && !behindBar;
         if (onScreen) box = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
         // Something pinned that is out of sight for a moment (the dock tab, dropping to change its label) comes back by itself.
@@ -588,7 +607,13 @@ function Hint({ view, ringOnly = false, onOver }: {
     // On a phone that would be a long way from the thing itself, so there the hint sits by what it points at.
     const area = step.clear && element && window.innerWidth > NARROW ? contentBox(element.closest<HTMLElement>(step.clear)) : null;
     const top = barTop();
-    const room = { width: window.innerWidth, height: window.innerHeight, ...(top !== null ? { floor: top - OFF_THE_BAR } : {}) };
+    // The bar hung from the top of the window: a hint keeps under it, and has the foot of the window to itself.
+    const head = top === null ? barHead() : null;
+    const room: { width: number; height: number; floor?: number; ceiling?: number } = {
+      width: window.innerWidth,
+      height: window.innerHeight,
+      ...(top !== null ? { floor: top - OFF_THE_BAR } : head ? { floor: window.innerHeight - EDGE, ceiling: head.bottom + OFF_THE_BAR } : {}),
+    };
     const spot = view.docked
       // On the bar: over its middle, a little off it, and kept on screen.
       ? { left: clamp(box.left + (box.width - size.width) / 2, EDGE, Math.max(EDGE, window.innerWidth - EDGE - size.width)), top: box.top - DOCK_GAP - size.height, side: 'above' as HintSide }
@@ -596,7 +621,8 @@ function Hint({ view, ringOnly = false, onOver }: {
     // Beside the area but level with the thing itself, when the step asks: its arrow then runs straight.
     if (area && step.level && !view.docked && (spot.side === 'left' || spot.side === 'right')) {
       const floor = room.floor ?? room.height - BAR_ROOM;
-      spot.top = clamp(centre(box).y - size.height / 2, EDGE, Math.max(EDGE, floor - size.height));
+      const ceiling = room.ceiling ?? EDGE;
+      spot.top = clamp(centre(box).y - size.height / 2, ceiling, Math.max(ceiling, floor - size.height));
     }
     const was = seen.current;
     const fresh = !was || was.element !== element || was.side !== spot.side;
@@ -899,6 +925,9 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
     const measure = () => {
       const node = bar.current;
       if (!node) return;
+      // Hung from the top of a wide window it has nothing pinned under it (the menu's button and the shop's name
+      // are either side of it), and what scrolls under it is brought out as anything out of sight is.
+      if (node.classList.contains('is-top')) { setLift(0); return; }
       // Where the bar rests, whatever it has been moved by: its place across from its box, its place down from its layout.
       const across = node.getBoundingClientRect();
       const restTop = node.offsetTop;
@@ -976,10 +1005,13 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
   // (the last press is seen first), it says so, and holds the way to their own dashboard.
   const afterDue = finished && !plan.outro && closing ? plan.after : undefined;
   // On a wide window it says so from the top of the page, out of the way of what they are about to look at (the
-  // user, 2026-11-18). It leaves the foot first, as it is, and only then turns into what it says next: `handed`
-  // is that having happened. On a phone the top is the header's, so it stays at the foot and changes where it is.
+  // user, 2026-11-18). It leaves first, as it is, and only then turns into what it says next: `handed` is that
+  // having happened. On a phone the top is the header's, so it stays at the foot and changes where it is.
   const [handed, setHanded] = useState(false);
   const toTop = window.innerWidth > NARROW;
+  // A demo's bar is at the top of a wide window from its first step (the user, 2026-11-20: "put this at the top
+  // of the screen instead of bottom"), so it leaves by the top as well. A practice run's stays at the foot.
+  const hung = toTop && demo;
   useEffect(() => {
     if (!afterDue) {
       setHanded(false);
@@ -992,13 +1024,40 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
       return;
     }
     let alive = true;
-    g.fromTo(node, { xPercent: -50, x: 0, yPercent: 0 }, { yPercent: 115, duration: 0.3, ease: 'power2.in', onComplete: () => { if (alive) setHanded(true); } });
+    g.fromTo(node, { xPercent: -50, x: 0, yPercent: 0 }, { yPercent: hung ? -115 : 115, duration: 0.3, ease: 'power2.in', onComplete: () => { if (alive) setHanded(true); } });
     return () => { alive = false; };
     // Only the run coming to its end starts this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!afterDue]);
   const after = handed ? afterDue : undefined;
   const atTop = !!after && toTop;
+  // Hung from the top, the bar says how far down the window it reaches (`--tour-head`), for a page with a bar and
+  // buttons of its own up there: Manage Shop starts under it, so the bar hides none of them (the owner,
+  // 2026-11-20: "the go to dashboard thing is hiding buttons"; founder-shop.css). Where it rests, whatever is
+  // moving it just now: a transform does not change its layout.
+  const headed = barUp && (hung || atTop);
+  const sayHead = useCallback(() => {
+    const node = bar.current;
+    if (node) document.documentElement.style.setProperty('--tour-head', `${Math.max(0, Math.round(node.offsetTop + node.offsetHeight))}px`);
+  }, []);
+  useLayoutEffect(() => {
+    const node = bar.current;
+    const root = document.documentElement;
+    if (!headed || !node) return;
+    sayHead();
+    root.classList.add('tour-head');
+    const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(sayHead);
+    sized?.observe(node);
+    window.addEventListener('resize', sayHead);
+    return () => {
+      sized?.disconnect();
+      window.removeEventListener('resize', sayHead);
+      root.classList.remove('tour-head');
+      root.style.removeProperty('--tour-head');
+    };
+  }, [headed, sayHead]);
+  // Its words change its height (a hint that runs to two lines); said again with each change, at once.
+  useLayoutEffect(() => { if (headed) sayHead(); });
   const lifted = !!step && lift > 0;
   // Read, and out of the page's way (`hush`): the ring stays, and the bar says it.
   const hushed = !!step?.hush?.(run.facts, shownAt?.step === run.step ? shownAt.facts : null);
@@ -1162,7 +1221,7 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
   // One landmark for the whole layer, so the hint's own button sits inside it as the bar's do.
   return createPortal(<div className="tour" role="region" aria-label={plan.words?.name ?? 'Practice run'} data-plan={plan.id}>
     {drawn && <Hint key={drawn.key} view={drawn} ringOnly={lifted || hushed || !!spoken} onOver={over => { overWhisper.current = over; }} />}
-    <div className={`tour-bar${lifted ? ' is-lifted' : ''}${after ? ' is-done' : ''}${atTop ? ' is-top' : ''}${here ? ' is-here' : ''}${after && compact ? ' is-compact' : ''}`} ref={barRef}>
+    <div className={`tour-bar${lifted ? ' is-lifted' : ''}${after ? ' is-done' : ''}${hung || atTop ? ' is-top' : ''}${here ? ' is-here' : ''}${after && compact ? ' is-compact' : ''}`} ref={barRef}>
       <div className="tour-bar__words">
         {/* Done, it says so in its heading alone, with nothing small over it unless the plan asks. */}
         {after ? after.kicker && <b>{after.kicker}</b> : <b>{plan.words?.bar ?? 'Practice run · sample data'}</b>}

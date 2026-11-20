@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Proovd campaign editor</title>
 <script src="./proovd-scope.js"></script>
-<script src="./brand-theme.js?v=20261105-tints"></script>
-<script src="./page-design.js?v=20261116-owner"></script>
+<script src="./brand-theme.js?v=20261120-gradient"></script>
+<script src="./page-design.js?v=20261120-gradient"></script>
 
 <style>
 :root[data-ui=dark]{color-scheme:dark!important;--chrome:#0C0C0D;--canvas:#000000;--raise:#161618;--hover:#1E1E21;--line:#232326;--line-2:#3B3B40;--text:#F7F7F8;--text-2:#A7A7AE;--text-3:#74747B;--inv:#0A0A0A;--primary:#F7F7F8;--primary-hover:#D9D9DD;--danger:#FF7B6F}
@@ -113,6 +113,9 @@ textarea.one{min-height:36px}
 input[type=color]{display:block;width:36px;height:36px;flex:none;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--raise);cursor:pointer}
 input[type=color]::-webkit-color-swatch-wrapper{padding:4px}
 input[type=color]::-webkit-color-swatch{border:0;border-radius:4px}
+/* a gradient palette entry (2026-11-20): the gradient painted over the picker's well; the picker underneath still opens, to replace it with a color */
+.color-pick{position:relative;display:block;flex:none}
+.color-pick.is-gradient::after{content:"";position:absolute;inset:5px;border-radius:4px;background:var(--gradient);pointer-events:none}
 .sws{display:grid;grid-template-columns:repeat(6,30px);justify-content:space-between;row-gap:12px}
 .sw{width:30px;height:30px;padding:0;border:1px solid var(--line-2);border-radius:50%}
 .sw[aria-pressed=true]{outline:2px solid var(--text);outline-offset:2px}
@@ -815,6 +818,10 @@ const paletteColors = $('#palette-colors'), addColor = $('#add-color'), paletteH
 const vibeSlider = $('#brand-vibe'), modeButtons = $$('[data-mode]');
 const roles = [['auto', 'Automatic'], ['primary', 'Primary'], ['dark', 'Dark anchor'], ['light', 'Light anchor'], ['secondary', 'Supporting accent']];
 let settings = brand.normalizeSettings(brand.readSettings());
+/* A palette entry can be a gradient the Founder set in the Color step (brand-theme.js, 2026-11-20). It stays one entry
+   and shows as one swatch: the picker's well is painted with the gradient and the code field says "Gradient", as the
+   Color step does. Picking or typing a colour for the entry replaces the gradient; its role works as any entry's. */
+const plainRow = row => { row.querySelector('.color-pick')?.classList.remove('is-gradient'); const f = row.querySelector('input[type=text]'); f.placeholder = ''; f.removeAttribute('title'); };
 function renderColors() {
  paletteColors.replaceChildren();
  settings.colors.forEach((entry, index) => {
@@ -823,9 +830,12 @@ function renderColors() {
   const label = document.createElement('label'); label.htmlFor = 'brand-picker-' + index; label.textContent = 'Color ' + (index + 1); heading.append(label);
   if (settings.colors.length > 1) { const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'remove-color'; rm.dataset.remove = index; rm.textContent = 'Remove'; rm.setAttribute('aria-label', 'Remove color ' + (index + 1)); heading.append(rm); }
   const colorRow = document.createElement('div'); colorRow.className = 'color-row';
-  const picker = document.createElement('input'); picker.type = 'color'; picker.id = label.htmlFor; picker.value = entry.color.toLowerCase(); picker.dataset.kind = 'picker';
-  const field = document.createElement('input'); field.type = 'text'; field.className = 'hex'; field.value = entry.color; field.spellcheck = false; field.autocomplete = 'off'; field.dataset.kind = 'hex'; field.setAttribute('aria-label', 'Color ' + (index + 1) + ' hex code');
-  colorRow.append(picker, field);
+  const isGradient = !!brand.gradient(entry.color);
+  const picker = document.createElement('input'); picker.type = 'color'; picker.id = label.htmlFor; picker.value = brand.solidOf(entry.color).toLowerCase(); picker.dataset.kind = 'picker';
+  const pick = document.createElement('span'); pick.className = 'color-pick'; pick.append(picker);
+  const field = document.createElement('input'); field.type = 'text'; field.className = 'hex'; field.value = isGradient ? '' : entry.color; field.spellcheck = false; field.autocomplete = 'off'; field.dataset.kind = 'hex'; field.setAttribute('aria-label', 'Color ' + (index + 1) + ' hex code');
+  if (isGradient) { pick.classList.add('is-gradient'); pick.style.setProperty('--gradient', entry.color); field.placeholder = 'Gradient'; field.title = entry.color; }
+  colorRow.append(pick, field);
   const roleRow = document.createElement('div'); roleRow.className = 'role-control';
   const roleLabel = document.createElement('label'); roleLabel.htmlFor = 'brand-role-' + index; roleLabel.textContent = 'Role';
   const select = document.createElement('select'); select.id = roleLabel.htmlFor; select.dataset.kind = 'role';
@@ -850,7 +860,7 @@ const updateModes = () => modeButtons.forEach(b => b.setAttribute('aria-pressed'
 const updateVibe = () => { vibeSlider.value = 100 - settings.vibe; vibeSlider.setAttribute('aria-valuetext', settings.vibe < 34 ? 'Calm & serious' : settings.vibe > 66 ? 'Fun & exciting' : 'Balanced'); };
 function swatches() {
  const p = brand.palette(settings.color, settings.mode, settings.vibe, settings.colors);
- $('#sw-surface').style.background = p.surface; $('#sw-ink').style.background = p.ink; $('#sw-solid').style.background = p.solid;
+ $('#sw-surface').style.background = p.surface; $('#sw-ink').style.background = p.ink; $('#sw-solid').style.background = p['solid-gradient'] || p.solid;   // a gradient brand shows as one
  dev.style.background = p.surface;
  loading.style.background = p.surface; loading.style.color = p.muted; loading.style.setProperty('--ink', p.ink);
 }
@@ -868,20 +878,21 @@ function updateBrand({ rebuild = false } = {}) {
    savingNote();
    parentPost({ type: 'proovd:campaign:brand', brand: {
     color: settings.color, mode: settings.mode, vibe: Math.round(Number(settings.vibe) || 0),
-    colors: (settings.colors || []).filter(c => c && normHex(c.color)).map(c => ({ color: normHex(c.color), role: c.role || 'auto' })),
+    // a gradient entry goes whole, in the one form the campaign's page design stores (backend page-design.ts)
+    colors: (settings.colors || []).filter(c => c && brand.swatch(c.color)).map(c => ({ color: brand.swatch(c.color), role: c.role || 'auto' })),
    } });
   }, 500);
  }
 }
 function editHex(field, commit) {
  const row = field.closest('.palette-color'), index = +row.dataset.index, v = normHex(field.value);
- if (v) { settings.colors[index].color = v; row.querySelector('input[type=color]').value = v.toLowerCase(); if (commit) field.value = v; field.removeAttribute('aria-invalid'); updateBrand(); }
+ if (v) { settings.colors[index].color = v; plainRow(row); row.querySelector('input[type=color]').value = v.toLowerCase(); if (commit) field.value = v; field.removeAttribute('aria-invalid'); updateBrand(); }
  else if (commit) { field.setAttribute('aria-invalid', 'true'); brandStatus.textContent = 'Enter a six-digit hex code, like #9147FF.'; }
 }
 paletteColors.addEventListener('input', e => {
  const input = e.target, row = input.closest('.palette-color'); if (!row) return;
  if (input.dataset.kind === 'hex') editHex(input, false);
- if (input.dataset.kind === 'picker') { settings.colors[+row.dataset.index].color = input.value.toUpperCase(); row.querySelector('input[type=text]').value = input.value.toUpperCase(); updateBrand(); }
+ if (input.dataset.kind === 'picker') { settings.colors[+row.dataset.index].color = input.value.toUpperCase(); plainRow(row); row.querySelector('input[type=text]').value = input.value.toUpperCase(); updateBrand(); }
 });
 paletteColors.addEventListener('change', e => {
  const input = e.target, row = input.closest('.palette-color'); if (!row) return;
@@ -920,7 +931,9 @@ const saveLater = (key, ms, fn) => { clearTimeout(waiting.get(key)?.t); waiting.
 const saveWaiting = () => { for (const [key, w] of waiting) { clearTimeout(w.t); waiting.delete(key); w.fn(); } };
 function shownChecks() {
  const p = brand.palette(settings.color, settings.mode, settings.vibe, settings.colors);
- return { box: checks.box || normHex(p.solid) || '#000000', tick: checks.tick || normHex(p['on-solid']) || '#FFFFFF' };
+ const box = checks.box || normHex(p.solid) || '#000000';
+ // `fill` is what the boxes are painted with: a gradient brand, while they have no color of their own.
+ return { box, tick: checks.tick || normHex(p['on-solid']) || '#FFFFFF', fill: checks.box || p['solid-gradient'] || box };
 }
 function renderChecks() {
  if (!checkIcons.children.length) Object.keys(designKit.ICONS).forEach(icon => {
@@ -930,7 +943,7 @@ function renderChecks() {
   checkIcons.append(b);
  });
  const shown = shownChecks();
- checkIcons.style.setProperty('--ck-box', shown.box); checkIcons.style.setProperty('--ck-tick', shown.tick);
+ checkIcons.style.setProperty('--ck-box', shown.fill); checkIcons.style.setProperty('--ck-tick', shown.tick);
  [...checkIcons.children].forEach(b => { const on = b.dataset.icon === checks.icon; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
  ['box', 'tick'].forEach(part => {                               // an empty field follows the brand; its placeholder says the colour
   const picker = $('#checks-' + part), field = $('#checks-' + part + '-hex');
@@ -1030,7 +1043,8 @@ const SETUP_DEFAULT_COLOR = '#000000', SETUP_MID_VIBE = 50;
 let adminBrandAdopted = false;
 function adoptSetupColors(content) {
  if (!content) return;
- const chosen = Array.isArray(content.colors) ? content.colors.map(normHex).filter(Boolean).slice(0, 4) : [];
+ // A gradient from setup stays one entry, whole (brand.swatch), as on the page (founder-content.js).
+ const chosen = Array.isArray(content.colors) ? content.colors.map(brand.swatch).filter(Boolean).slice(0, 4) : [];
  const colors = chosen.length ? chosen : [SETUP_DEFAULT_COLOR];
  // Admin's editor starts from the campaign's own brand, once; a Founder's own choice in this browser wins for them.
  if (inAdmin) { if (adminBrandAdopted) return; adminBrandAdopted = true; }
@@ -1043,7 +1057,7 @@ function adoptSetupColors(content) {
   brandStatus.textContent = inAdmin ? 'The campaign’s brand, as last saved.' : 'Using the brand Proovd set for your page.';
   return;
  }
- settings = brand.normalizeSettings({ ...settings, color: colors[0], vibe: SETUP_MID_VIBE, colors: colors.map((color, i) => ({ color, role: i === 0 ? 'primary' : 'auto' })) });
+ settings = brand.normalizeSettings({ ...settings, color: brand.solidOf(colors[0]), vibe: SETUP_MID_VIBE, colors: colors.map((color, i) => ({ color, role: i === 0 ? 'primary' : 'auto' })) });
  renderColors(); updateModes(); updateVibe(); swatches(); setUi(settings.mode); sendBrand(); renderChecks();
  brandStatus.textContent = chosen.length ? 'Using the colors from your campaign setup.' : 'No colour was chosen, so your page starts in black.';
 }

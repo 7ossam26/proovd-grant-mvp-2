@@ -1,0 +1,68 @@
+/* What a Founder sees of one affiliate, stood in a page of Admin's (2026-11-20).
+
+   Inside it are the Founder screen's own window and canvas (`.creator-matches`, `.creator-matches__canvas`) and its
+   profile, under that screen's own rules (creator-matches.css). Nothing of the profile is restated here. This sheet
+   only stands the window in a box instead of over the browser, and tells it how wide it is:
+
+   · A box under 540 wide is a narrow window. The screen's narrow arrangement shows, in its own pixels: the card,
+     the dots, the numbers in a row, then their name and their words. As tall as what is in it.
+   · From 540, the composition shows: the numbers, the card and their words side by side, scaled so the three fill
+     the box, and as tall as the card and its dots however much is written. 540 is where the composition is as large
+     as on the smallest window a Founder can have it on (761 wide, where one of its units is 0.37 of a pixel). Under
+     that it would only be a smaller picture than any Founder sees, too small to read.
+
+   Every rule is under `.affiliate-preview`, so the sheet changes nothing outside the box. What the screen takes from
+   its own page (the type it inherits) is set on the box, so the page it stands in cannot change it. */
+
+/* One unit of the composition, as a length. Registered, so it is worked out once, against the box's width, and
+   handed down as that length: the window inside is itself measured by its rules, and would otherwise be what `cqw`
+   meant to everything in it. */
+@property --affiliate-preview-unit { syntax:'<length>'; inherits:true; initial-value:1px; }
+
+.affiliate-preview {
+  /* The air kept around the composition, in its units: a number's label runs out to the left of its column where it
+     is long, and a ring of focus stands outside the card. */
+  --affiliate-preview-side:48; --affiliate-preview-head:28; --affiliate-preview-foot:28;
+  container:affiliate-preview / inline-size;
+  position:relative; box-sizing:border-box; width:100%; min-width:0; margin:0; padding:0; border:0;
+  /* The window inside is wider than the box while the composition shows, and the canvas is taller: neither is let out. */
+  overflow:hidden; overflow:clip; isolation:isolate;
+  border-radius:16px; background:#fafafa; color:#000;
+  /* What the Founder's page hands the screen. */
+  font:400 18px/1.6 'Satoshi',sans-serif; font-variant-numeric:normal; font-feature-settings:normal; letter-spacing:normal; word-spacing:normal;
+  text-align:left; text-transform:none; text-indent:0; text-shadow:none; white-space:normal; overflow-wrap:normal; word-break:normal; hyphens:manual; text-wrap:wrap;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* The window: in the page, not over it, and on the box's ground. */
+.affiliate-preview > .creator-matches { position:relative; inset:auto; z-index:auto; overflow:visible; background:none; }
+
+/* A link in the profile is one of their marks or a card, never words: the underline Admin's sheet draws under a
+   link (and the product's own does) has no place on either. */
+.affiliate-preview .creator-matches a::after { content:none; }
+
+/* Narrow: the screen's own narrow arrangement, less the room it keeps for the whole window (a window's height, and
+   the air above the count that is not drawn here). */
+@container affiliate-preview (max-width:539.98px) {
+  .affiliate-preview .creator-matches__canvas { min-height:0; padding-top:0; padding-bottom:26px; }
+}
+
+/* Wide: the composition. A unit is the box's width over the width of the three columns and the air beside them,
+   and never more than the pixel it is at full size. The window is kept as wide as the narrowest one that shows the
+   composition (761), centred on the box: the canvas centres itself on its window, and the profile on its canvas,
+   so the three columns come out centred on the box. */
+@container affiliate-preview (min-width:540px) {
+  .affiliate-preview > .creator-matches {
+    --affiliate-preview-unit:min(1px, calc(100cqw / (var(--match-numbers) + var(--match-card) + var(--match-words) + 2 * var(--match-between) + 2 * var(--affiliate-preview-side))));
+    --match-unit:var(--affiliate-preview-unit);
+    width:max(100%, 761px);
+    margin-left:min(0px, calc((100% - 761px) / 2));
+    /* The card, the space under it, and the dots at their tallest: kept whether or not there are dots, so the box
+       does not change height as their work is set. */
+    height:calc((var(--affiliate-preview-head) + var(--match-card-tall) + 10 + var(--affiliate-preview-foot)) * var(--affiliate-preview-unit) + 40px);
+  }
+  /* The canvas starts at the top of the window, and the profile a little under that: the room the screen keeps
+     above the profile is for its count and Finalize. */
+  .affiliate-preview .creator-matches__canvas { top:0; transform:translateX(-50%); }
+  .affiliate-preview .creator-matches__profile { top:calc(var(--affiliate-preview-head) * var(--match-unit)); }
+}

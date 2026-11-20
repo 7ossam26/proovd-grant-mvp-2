@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject, type SVGProps } from 'react';
+import { readVideoAddress } from '@proovd/shared';
 import { FounderHomeFilter, type FilterRow } from './FounderHomeFilter.js';
 import { Copy, liveGsap, type Timeline } from './FounderHomeScreens.js';
-import { LIVE_POST_RESULTS, formatTick, type Range } from './founder-home-data.js';
+import { formatTick, livePostAt, livePostResult, postOwner, type Range, type RealPost } from './founder-home-data.js';
+import { useHomeDay, useOwnCreators, useRealPosts } from './home-kit.js';
 
 const ASSETS = '/assets/founder-home';
 const POSTS_PER_ROW = 4;
@@ -42,6 +44,11 @@ function Photo({ src, width, height, x = 0, y = 0, mirrored = false }: { src: st
   return <img className={`home-live__crop${mirrored ? ' home-live__crop--mirrored' : ''}`} src={src} alt="" style={{ '--iw': width, '--ix': x, '--iy': y, height: height && `calc(${height} * var(--p))` } as CSSProperties} />;
 }
 
+/** A picture of any shape filling the card's media: one the design gave no crop for (a real campaign's own post). */
+function Cover({ src }: { src: string }) {
+  return <img className="home-live__crop home-live__crop--cover" src={src} alt="" />;
+}
+
 /** The play mark on a video’s still. The Founder’s matches page draws an affiliate’s videos with the same one. */
 export function PlayTriangle() {
   return <svg className="home-live__play" viewBox="0 0 70 78" aria-hidden="true"><path d="M0 9C0 2 7.5-2 13.5 1.5L65.5 31.5C71.5 35 71.5 43 65.5 46.5L13.5 76.5C7.5 80 0 76 0 69Z" /></svg>;
@@ -80,6 +87,68 @@ interface LivePost {
   mark?: ReactNode;
   outlined?: boolean;
   media: ReactNode;
+  /** Which of the design's posts its figures are, where it is not one of them (a real campaign's own post). */
+  figures?: string;
+  /** A real post can be played where it is, or opened where it was posted (`PostPlayer`); the sample's cannot. */
+  play?: PostPlay;
+}
+
+/** The platform's own player for a video, started. The Founder's matches page plays an affiliate's videos with the same. */
+export function playerAddress(embed: string, platform: string): string {
+  if (platform === 'youtube') return `${embed}?autoplay=1&rel=0&playsinline=1`;
+  if (platform === 'tiktok') return `${embed}?autoplay=1&rel=0`;
+  return embed;
+}
+
+/** What it takes to play a post in place: its platform's player where it has one, and always its own address. */
+export interface PostPlay { url: string; embed: string | null; platform: string }
+export function postPlay(url: string): PostPlay {
+  const address = readVideoAddress(url);
+  return { url, embed: address?.embed ?? null, platform: address?.platform ?? 'other' };
+}
+
+/**
+ * A real post, played where it is drawn (2026-11-20, the owner: "posts should be playable here as well", as an
+ * affiliate's videos are on the Founder's matches page). Pressed, its platform's own player fills the frame and
+ * starts; a post whose platform gives no player to put in a page opens where it was posted, in a tab of its own.
+ * `children` is how the post is drawn until then: its still, and the play mark.
+ */
+export function PostPlayer({ play, label, className, children }: { play: PostPlay; label: string; className: string; children: ReactNode }) {
+  const [playing, setPlaying] = useState(false);
+  if (playing && play.embed) {
+    return <iframe
+      className={`${className} is-playing`}
+      src={playerAddress(play.embed, play.platform)}
+      title={label}
+      allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+      allowFullScreen
+      referrerPolicy="strict-origin-when-cross-origin"
+    />;
+  }
+  return play.embed
+    ? <button type="button" className={className} aria-label={`Play ${label}`} onClick={() => setPlaying(true)}>{children}</button>
+    : <a className={className} href={play.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${label}, in a new tab`}>{children}</a>;
+}
+
+/**
+ * A real campaign's accepted post in the same card (2026-11-20): drawn with its own still, or a plain frame
+ * while there is none, with the play mark where it is a video, and it has the figures of the design's post in
+ * its place.
+ */
+function realLivePost(post: RealPost, place: number): LivePost {
+  const marks: Partial<Record<string, { mark: ReactNode; x: number }>> = { TikTok: { mark: <TikTokMark />, x: 32 }, YouTube: { mark: <YouTubeMark />, x: 36 } };
+  const marked = marks[post.where];
+  return {
+    id: post.id,
+    label: `${post.handle}’s ${post.kind}`,
+    platform: post.where,
+    platformX: marked?.x ?? 3,
+    creator: post.handle,
+    ...(marked ? { mark: marked.mark } : {}),
+    media: <>{post.still ? <Cover src={post.still} /> : <span className="home-live__blank" />}{post.video && <PlayTriangle />}</>,
+    figures: livePostAt(place),
+    play: postPlay(post.url),
+  };
 }
 
 const LIVE_POSTS: readonly LivePost[] = [
@@ -183,8 +252,10 @@ const LIVE_POSTS: readonly LivePost[] = [
   },
 ];
 
-const statColumns = (range: Range, id: string) => {
-  const { views, clicks, ctr } = LIVE_POST_RESULTS[id]![range];
+const figuresOf = (post: LivePost) => post.figures ?? post.id;
+
+const statColumns = (range: Range, id: string, day: number | undefined) => {
+  const { views, clicks, ctr } = livePostResult(id, range, day);
   return [
     { center: 32, value: formatTick(views), word: 'Views' },
     { center: 186, value: formatTick(clicks), word: 'Clicks' },
@@ -204,6 +275,8 @@ function slotStyle(slot: number, hasMoreRows: boolean) {
 }
 
 function LiveCard({ post, range, slot, hasMoreRows }: { post: LivePost; range: Range; slot: number; hasMoreRows: boolean }) {
+  // Each post's figures are for the day the campaign's sim is on, where it has one (founder-home-data).
+  const day = useHomeDay();
   return <article
     className="home-live__card"
     aria-label={post.label}
@@ -211,8 +284,10 @@ function LiveCard({ post, range, slot, hasMoreRows }: { post: LivePost; range: R
     hidden={slot < 0}
     style={slotStyle(Math.max(slot, 0), hasMoreRows)}
   >
-    <div className={`home-live__media${post.outlined ? ' home-live__media--outlined' : ''}${post.id === 'discord' ? ' home-live__media--discord' : ''}`}>{post.media}</div>
-    {statColumns(range, post.id).map(stat => <div key={stat.word} className="home-live__stat" style={{ '--c': stat.center } as CSSProperties}>
+    <div className={`home-live__media${post.outlined ? ' home-live__media--outlined' : ''}${post.id === 'discord' ? ' home-live__media--discord' : ''}`}>
+      {post.play ? <PostPlayer play={post.play} label={post.label} className="home-live__playable">{post.media}</PostPlayer> : post.media}
+    </div>
+    {statColumns(range, figuresOf(post), day).map(stat => <div key={stat.word} className="home-live__stat" style={{ '--c': stat.center } as CSSProperties}>
       <Copy base={606.5} size={24.6} center className="home-live__value">{stat.value}</Copy>
       <Copy base={636.5} size={21.9} weight={500} center className="home-live__word">{stat.word}</Copy>
     </div>)}
@@ -246,10 +321,10 @@ function menuRows(allLabel: string, pill: string, options: readonly string[]): F
 const unique = (values: readonly string[]) => [...new Set(values)];
 
 /** Best performer first, and the design's own order when every post has the same figures. */
-function postsFor(range: Range, platform: string, creator: string, lowestFirst: boolean): readonly LivePost[] {
-  const best = LIVE_POSTS
+function postsFor(posts: readonly LivePost[], range: Range, platform: string, creator: string, lowestFirst: boolean): readonly LivePost[] {
+  const best = posts
     .filter(post => (platform === ANY || post.platform === platform) && (creator === ANY || post.creator === creator))
-    .sort((a, b) => LIVE_POST_RESULTS[b.id]![range].views - LIVE_POST_RESULTS[a.id]![range].views);
+    .sort((a, b) => livePostResult(figuresOf(b), range).views - livePostResult(figuresOf(a), range).views);
   return lowestFirst ? best.reverse() : best;
 }
 
@@ -265,12 +340,26 @@ export function LivePosts({ sectionRef, listRef, onRows }: {
   const [lowestFirst, setLowestFirst] = useState(false);
   const [platform, setPlatform] = useState(ANY);
   const [creator, setCreator] = useState(ANY);
-  const wanted = useMemo(() => postsFor(range, platform, creator, lowestFirst), [range, platform, creator, lowestFirst]);
+  // In a Founder's preview the posts that are one person's are their own affiliates' (founder-home-data,
+  // `postOwner`): the name is theirs, the artwork stays the sample's.
+  const own = useOwnCreators();
+  // A real campaign's own homepage shows its accepted posts and none of the sample's (home-kit, `real`).
+  const real = useRealPosts();
+  const posts = useMemo(() => (real ? real.map(realLivePost) : own.length === 0 ? LIVE_POSTS : LIVE_POSTS.map(post => {
+    const who = postOwner(own, post.id);
+    return who ? { ...post, creator: who.handle } : post;
+  })), [own, real]);
+  const wanted = useMemo(() => postsFor(posts, range, platform, creator, lowestFirst), [posts, range, platform, creator, lowestFirst]);
   const [shown, setShown] = useState(wanted);
 
   // Each menu offers only what still has posts given the other, so the list can't come up empty.
-  const platformRows = useMemo(() => menuRows('All platforms', 'Platform', unique(LIVE_POSTS.filter(post => creator === ANY || post.creator === creator).map(post => post.platform))), [creator]);
-  const creatorRows = useMemo(() => menuRows('All creators', 'Creator', unique(LIVE_POSTS.filter(post => platform === ANY || post.platform === platform).map(post => post.creator))), [platform]);
+  const platformRows = useMemo(() => menuRows('All platforms', 'Platform', unique(posts.filter(post => creator === ANY || post.creator === creator).map(post => post.platform))), [posts, creator]);
+  const creatorRows = useMemo(() => {
+    const names = unique(posts.filter(post => platform === ANY || post.platform === platform).map(post => post.creator));
+    // Their own first, in their own order, then the sample's as they come.
+    const theirs = own.map(person => person.handle).filter(handle => names.includes(handle));
+    return menuRows('All creators', 'Creator', unique([...theirs, ...names]));
+  }, [posts, own, platform]);
 
   const visibleCards = () => Array.from(listRef.current?.querySelectorAll<HTMLElement>('.home-live__card:not([hidden])') ?? []);
 
@@ -346,7 +435,7 @@ export function LivePosts({ sectionRef, listRef, onRows }: {
   const rowCount = Math.ceil(shown.length / POSTS_PER_ROW);
   useLayoutEffect(() => onRows(rowCount), [rowCount, onRows]);
   // By id: a list kept in state across a hot reload holds the posts from before it.
-  const notShown = LIVE_POSTS.filter(post => !shown.some(item => item.id === post.id));
+  const notShown = posts.filter(post => !shown.some(item => item.id === post.id));
   return <section className="home-live" ref={sectionRef} aria-label="Live posts">
     {/* The time range and title, then the filters beside them on the same line. */}
     <div className="home-live__bar">

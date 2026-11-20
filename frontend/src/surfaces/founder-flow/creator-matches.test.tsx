@@ -1,6 +1,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { AffiliateShowcase } from '@proovd/shared';
 import { CreatorMatchesScreen, matchCreator } from './CreatorMatchesStep.js';
 import { paradeLines } from './AffiliatesParadeStep.js';
 import { REFERENCE_CREATOR_MATCHES, readCreatorDecisions } from './creator-matches-reference.js';
@@ -114,12 +115,14 @@ describe('creator matches', () => {
     expect(sessionStorage.getItem('proovd:creator-matches:real')).toBeNull();
   });
 
-  it('lets a Founder change an answer, and says when the affiliate has already accepted', async () => {
+  it('lets a Founder change an answer, and says nothing of an affiliate who has accepted', async () => {
     const user = userEvent.setup();
     const onDecide = vi.fn().mockResolvedValue(undefined);
     const creators = [matchCreator(match({ decision: 'accept', affiliateDecision: 'accept', state: 'matched' }), 0)];
     render(<CreatorMatchesScreen campaignId="real" creators={creators} demo={false} onDecide={onDecide} onFinalize={vi.fn()} />);
-    expect(screen.getByText('@mayaspeaks has accepted your pitch.')).toBeVisible();
+    // That they accepted is not said under the buttons (owner, 2026-11-20).
+    expect(screen.queryByText(/accepted your pitch/)).toBeNull();
+    expect(document.querySelector('.creator-matches__notice')).toBeNull();
     expect(screen.getByRole('button', { name: 'Accepted' })).toHaveAttribute('aria-pressed', 'true');
     // Accepting again is nothing to save.
     await user.click(screen.getByRole('button', { name: 'Accepted' }));
@@ -130,6 +133,13 @@ describe('creator matches', () => {
     await waitFor(() => expect(onDecide).toHaveBeenCalledWith(creators[0], 'passed'));
     expect(screen.getByRole('button', { name: 'Passed' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('0 / 1 Creators Accepted')).toBeVisible();
+  });
+
+  it('still says when an affiliate has passed: that is news the Founder needs', () => {
+    const creators = [matchCreator(match({ affiliateDecision: 'pass', state: 'passed' }), 0), matchCreator(match({ associationId: 'assoc-2', handle: '@waiting' }), 1)];
+    render(<CreatorMatchesScreen campaignId="real" creators={creators} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
+    expect(screen.getByText('@mayaspeaks passed on this campaign.')).toBeVisible();
+    expect(screen.queryByText(/accepted your pitch/)).toBeNull();
   });
 
   it('keeps independent decisions while browsing all six profiles and revisiting the screen', async () => {
@@ -230,9 +240,14 @@ describe('creator matches: their work and their numbers', () => {
     // Where nothing moves by itself (reduced motion, or no motion engine), it does not play, and offers no pause.
     expect(within(dots).queryByRole('button', { name: /slideshow/ })).toBeNull();
 
-    // It opens on the first video: its still under the play mark until it is played, its title said under the dots.
+    // It opens on the first video: its still under the play mark until it is played.
     expect(within(dots).getByRole('button', { name: 'Show video 1 of 3' }).getAttribute('aria-current')).toBe('true');
-    expect(within(dots).getByText('How I budget')).toBeTruthy();
+    // Nothing is written under the dots (owner, 2026-11-20): not the video's title, which its card carries already.
+    // Which piece is showing is said to a screen reader alone, by a line kept out of sight.
+    expect(within(dots).queryByText('How I budget')).toBeNull();
+    const said = within(dots).getByText('Video 1 of 3');
+    expect([said.tagName, said.className, said.getAttribute('aria-live')]).toEqual(['P', 'sr-only', 'polite']);
+    expect(dots.querySelectorAll('p')).toHaveLength(1);
     expect(document.querySelector('iframe')).toBeNull();
     const first = screen.getByRole('button', { name: 'Play How I budget' });
     // Every piece is the dashboard's Live Posts card, drawn with that card's own parts.
@@ -302,8 +317,9 @@ describe('creator matches: their work and their numbers', () => {
     render(<CreatorMatchesScreen campaignId="real" creators={[matchCreator(match({ platform: 'podcast', audience: '12K listeners', showcase: podcast }), 0)]} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
     const dots = screen.getByRole('group', { name: '@mayaspeaks’s work' });
     expect(within(dots).getAllByRole('button').map(dot => dot.getAttribute('aria-label'))).toEqual(['Show the one before', 'Show episode 1 of 2', 'Show episode 2 of 2', 'Show the next one']);
-    // It opens on the first episode: its art over the player's controls, its title said under the dots.
-    expect(within(dots).getByText('#12 Budgeting on a student loan')).toBeTruthy();
+    // It opens on the first episode: its art over the player's controls. Its title is not written under the dots.
+    expect(within(dots).queryByText('#12 Budgeting on a student loan')).toBeNull();
+    expect(within(dots).getByText('Episode 1 of 2').className).toBe('sr-only');
     const card = screen.getByRole('button', { name: 'Play #12 Budgeting on a student loan' });
     expect(card.classList.contains('home-live__media--outlined')).toBe(true);
     expect(card.querySelector('.home-live__cover img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
@@ -401,6 +417,46 @@ describe('creator matches: their work and their numbers', () => {
     // Their audience on another platform joins the numbers, after their own.
     expect(screen.getAllByRole('term').map(term => [term.textContent, term.nextElementSibling?.textContent]))
       .toEqual([['Subscribers', '250K'], ['TikTok followers', '1.2M'], ['Average views', '320K'], ['Their share', '30%']]);
+  });
+
+  it('says each of their numbers once, and draws each place they are found once (owner, 2026-11-20)', () => {
+    const errors = vi.spyOn(console, 'error');
+    const rows = () => screen.getAllByRole('term').map(term => [term.textContent, term.nextElementSibling?.textContent]);
+    const onTikTok = { platform: 'tiktok', audience: '61.9K followers', profileUrl: 'https://www.tiktok.com/@mayaspeaks' };
+    const draw = (over: Partial<AffiliateShowcase>) => {
+      cleanup();
+      render(<CreatorMatchesScreen campaignId="real" creators={[matchCreator(match({ ...onTikTok, showcase: { ...showcase, ...over } }), 0)]} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
+    };
+
+    // What the Founder was shown: their audience, and under it a number somebody typed with the word Followers.
+    draw({ stats: [{ label: 'Followers', value: '61.9K' }, { label: 'Average views', value: '320K' }] });
+    expect(rows()).toEqual([['Followers', '61.9K'], ['Average views', '320K'], ['Their share', '30%']]);
+
+    // Their own channel again among their other platforms, however its link is written: not a second row, and not a
+    // second mark under their name. Another platform beside it keeps both.
+    draw({
+      channels: [
+        { platform: 'tiktok' as const, url: 'http://tiktok.com/@MayaSpeaks/?lang=en', handle: null, audience: '61.9K followers' },
+        { platform: 'youtube' as const, url: 'https://www.youtube.com/@mayaspeaks', handle: null, audience: '12K subscribers' },
+      ],
+    });
+    expect(rows()).toEqual([['Followers', '61.9K'], ['YouTube subscribers', '12K'], ['Average views', '320K'], ['Engagement rate', '4.1%'], ['Their share', '30%']]);
+    expect(screen.getAllByRole('link', { name: '@mayaspeaks on TikTok, opens in a new tab' })).toHaveLength(1);
+    expect(screen.getAllByRole('link', { name: '@mayaspeaks on YouTube, opens in a new tab' })).toHaveLength(1);
+
+    // No label twice, whatever was typed: the first to say it keeps it, and their share is always the last row's.
+    draw({
+      stats: [{ label: 'Average views', value: '320K' }, { label: ' average  views', value: '1' }, { label: 'Their share', value: '99%' }, { label: 'TikTok followers', value: '61.9K' }],
+      channels: [
+        { platform: 'youtube' as const, url: 'https://www.youtube.com/@mayaspeaks', handle: null, audience: '12K subscribers' },
+        { platform: 'youtube' as const, url: 'https://www.youtube.com/@mayaspeaks/', handle: null, audience: '12K subscribers' },
+      ],
+    });
+    expect(rows()).toEqual([['Followers', '61.9K'], ['YouTube subscribers', '12K'], ['Average views', '320K'], ['Their share', '30%']]);
+    expect(screen.getAllByRole('link', { name: '@mayaspeaks on YouTube, opens in a new tab' })).toHaveLength(1);
+    // So no two of them share a key.
+    expect(errors.mock.calls.filter(call => String(call[0]).includes('same key'))).toEqual([]);
+    errors.mockRestore();
   });
 
   it('opens each affiliate on their first piece again, whatever the last one was showing', async () => {

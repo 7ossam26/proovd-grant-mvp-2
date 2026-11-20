@@ -115,9 +115,11 @@ export interface CampaignPageSocial {
 export interface CampaignPageDesign {
   v: 1;
   brand: {
+    /** The main colour, always `#RRGGBB` (a gradient primary's first stop). */
     color: string;
     mode: 'light' | 'dark';
     vibe: number;
+    /** The palette: each `color` is `#RRGGBB` or a gradient, as in `CampaignPageContent.colors`. */
     colors: Array<{ color: string; role: string }>;
   } | null;
   items: Record<string, { text?: string[]; suppressBreaks?: boolean; color?: string; fill?: string }>;
@@ -148,7 +150,11 @@ export interface CampaignPageContent {
   name: string | null;
   /** The most recently uploaded logo the Founder approved for the page. */
   logo: { src: string; alt: string } | null;
-  /** Up to four `#RRGGBB` colours from the Founder's palette, in their order. */
+  /**
+   * Up to four swatches from the Founder's palette, in their order. Each is a
+   * colour, `#RRGGBB`, or a gradient kept whole (2026-11-20):
+   * `linear-gradient(<0–360>deg, #RRGGBB, #RRGGBB)`. See `pagePalette`.
+   */
   colors: string[];
   headline: string | null;
   description: string | null;
@@ -246,14 +252,59 @@ const text = (value: string | null | undefined): string | null => {
   return trimmed ? trimmed : null;
 };
 
+const SWATCHES = /linear-gradient\([^)]*\)|#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3})\b/gi;
+/** The Color step's gradient: an angle in whole degrees and two hex stops. */
+const TWO_STOP_GRADIENT =
+  /^linear-gradient\(\s*(\d{1,3})deg\s*,\s*#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3})\s*,\s*#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3})\s*\)$/i;
+
+/** `RGB`, `RRGGBB` or `RRGGBBAA` as `#RRGGBB`: short form widened, alpha dropped. */
+const sixDigitHex = (digits: string): string => {
+  const full = digits.length === 3 ? digits.split('').map((c) => c + c).join('') : digits;
+  return `#${full.slice(0, 6).toUpperCase()}`;
+};
+
 /**
- * The Founder's palette as page colours.
+ * The Founder's palette as the page is given it: each swatch whole.
  *
  * The Color step stores one swatch per line, each either a hex colour
- * (`#RGB`, `#RRGGBB` or `#RRGGBBAA`) or a `linear-gradient(…)`; older values
- * and Admin edits may list several on one line. The page's theme takes plain
- * six-digit hex, so a gradient contributes its first stop and an alpha channel
- * is dropped.
+ * (`#RGB`, `#RRGGBB` or `#RRGGBBAA`) or a two-stop
+ * `linear-gradient(<angle>deg, <hex>, <hex>)`; older values and Admin edits
+ * may list several on one line. Each comes out in the one form the page's
+ * theme reads (`brand-theme.js`): `#RRGGBB`, or
+ * `linear-gradient(<0–360>deg, #RRGGBB, #RRGGBB)`.
+ *
+ * A gradient stays one entry (2026-11-20). It used to be cut down to its
+ * first stop, so the page never showed the gradient the Founder set. An alpha
+ * channel is dropped, a gradient between two equal stops is that colour, and a
+ * gradient written any other way (more stops, a direction in words, an angle
+ * past 360) still gives its first stop, as before.
+ */
+export function pagePalette(raw: string | null | undefined, limit = 4): string[] {
+  if (!raw) return [];
+  const out: string[] = [];
+  for (const swatch of raw.match(SWATCHES) ?? []) {
+    const gradient = swatch.match(TWO_STOP_GRADIENT);
+    let value: string | null = null;
+    if (gradient && Number(gradient[1]) <= 360) {
+      const from = sixDigitHex(gradient[2]!);
+      const to = sixDigitHex(gradient[3]!);
+      value = from === to ? from : `linear-gradient(${Number(gradient[1])}deg, ${from}, ${to})`;
+    } else {
+      const first = swatch.match(/#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3})\b/i);
+      if (first) value = sixDigitHex(first[1]!);
+    }
+    if (!value) continue;
+    if (!out.includes(value)) out.push(value);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/**
+ * The Founder's palette as plain colours, for a reader that cannot paint a
+ * gradient (the affiliate's pitch, `affiliates/matches.ts`): six-digit hex
+ * only, so a gradient contributes its first stop and an alpha channel is
+ * dropped. The campaign page itself takes `pagePalette`.
  */
 export function paletteHexes(raw: string | null | undefined, limit = 4): string[] {
   if (!raw) return [];
@@ -269,6 +320,35 @@ export function paletteHexes(raw: string | null | undefined, limit = 4): string[
     if (out.length >= limit) break;
   }
   return out;
+}
+
+/**
+ * The page's saved design, with a gradient the Founder set put back where an
+ * older save lost it (2026-11-20).
+ *
+ * Until that day the page was given a gradient as its first stop only, so a
+ * brand saved in the page editor before it holds that stop as a plain colour,
+ * and the gradient is nowhere in it. Such an entry is the gradient again: a
+ * colour of the brand that is exactly the first stop of a gradient in the
+ * Founder's palette. A brand that already holds a gradient was saved since,
+ * with every swatch whole, and is left exactly as it is. The brand's main
+ * colour stays the plain one it was.
+ */
+export function designWithGradients(design: CampaignPageDesign | null, palette: readonly string[]): CampaignPageDesign | null {
+  const brand = design?.brand;
+  const isGradient = (swatch: string) => swatch.startsWith('linear-gradient(');
+  if (!design || !brand || brand.colors.some((entry) => isGradient(entry.color))) return design;
+  const gradients = palette.filter(isGradient);
+  if (gradients.length === 0) return design;
+  const firstStop = (gradient: string) => gradient.match(/#[0-9a-f]{6}/i)?.[0].toUpperCase();
+  let restored = false;
+  const colors = brand.colors.map((entry) => {
+    const whole = gradients.find((gradient) => firstStop(gradient) === entry.color.toUpperCase());
+    if (!whole) return entry;
+    restored = true;
+    return { ...entry, color: whole };
+  });
+  return restored ? { ...design, brand: { ...brand, colors } } : design;
 }
 
 /**
@@ -371,11 +451,13 @@ export function buildCampaignPageContent(
     };
   });
 
+  const colors = pagePalette(sources.workspace?.brandColors);
+
   return {
     campaignId: sources.campaignId,
     name,
     logo: latestLogo ? { src: assetUrl(latestLogo.id), alt: `${label} logo` } : null,
-    colors: paletteHexes(sources.workspace?.brandColors),
+    colors,
     headline: text(build?.heroHeadline),
     description: text(build?.heroSubheadline),
     story: text(build?.publicStory),
@@ -397,7 +479,7 @@ export function buildCampaignPageContent(
     orderThreshold: build?.orderThreshold ?? null,
     backers: Number.isFinite(sources.backers) && sources.backers > 0 ? Math.trunc(sources.backers) : 0,
     ...campaignDates(sources),
-    design: sources.design ?? null,
+    design: designWithGradients(sources.design ?? null, colors),
   };
 }
 

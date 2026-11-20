@@ -3318,6 +3318,14 @@ describe('how Creators are paid (18)', () => {
 
     expect(screen.queryByText('Choose your creator payment structure')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'I understand' })).toBeInTheDocument();
+    // The three shares, biggest first, each percent said whole where there is no motion to count it up (it counts
+    // up to `data-to` as its cake lands, as on the dashboard's Payouts page).
+    const shares = Array.from(document.querySelectorAll('.ff-payment-split__shares figure'));
+    expect(shares.map(share => [share.querySelector('strong')?.textContent, share.querySelector('strong')?.getAttribute('data-to'), share.querySelector('figcaption span')?.textContent])).toEqual([
+      ['57%', '57', 'You keep'],
+      ['35%', '35', 'Creators'],
+      ['8%', '8', 'Proovd'],
+    ]);
   });
 });
 

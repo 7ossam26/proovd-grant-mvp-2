@@ -25,6 +25,13 @@
  * Verification is a conditional UPDATE from `submitted`; a second verify of an
  * already-decided submission matches nothing and returns `already_verified`,
  * so no second transition, no second pause, and no second message.
+ *
+ * ── A pass starts the campaign's sim (2026-11-19) ───────────────────────────
+ * The first post Admin passes for a campaign starts its sim at day 1
+ * (`campaign/sim.ts`), in the same transaction, so a post is never passed
+ * without it. That is one number for the dashboards to draw from. It is not a
+ * lifecycle change: `campaigns.status` and the launch are still never touched.
+ * A later pass leaves the day where Admin moved it.
  */
 
 import { and, desc, eq, isNull } from 'drizzle-orm';
@@ -35,6 +42,8 @@ import { creatorPostSubmissions, type CreatorPostSubmission } from '../db/schema
 import type { AuditWriter } from '../auth/audit.js';
 import { transitionAssociation } from '../affiliates/recruitment.js';
 import { OUTCOME_EFFECTS, checklistComplete, failedChecks, type PostOutcome } from './logic.js';
+import { startSim } from '../campaign/sim.js';
+import { affiliateHandleOf, tellFounder } from '../founder-notifications/feed.js';
 
 type Executor = Pick<Database, 'select' | 'insert' | 'update'>;
 
@@ -109,6 +118,13 @@ export async function submitPost(
       internalReason: `first-post URL submitted for §17 verification`,
       newValue: { submissionId: inserted.id, postUrl: input.postUrl },
       actorId: input.submittedBy.replace(/^user:/, ''),
+    });
+    // The Founder's own list (2026-11-19): a post is in, and Proovd is checking it.
+    await tellFounder(db, {
+      campaignId: association.campaignId,
+      kind: 'post_submitted',
+      dedupeKey: `post_submitted:${inserted.id}`,
+      detail: { who: await affiliateHandleOf(db, input.associationId), associationId: input.associationId },
     });
     return { status: 'submitted', submission: inserted, alreadyExisted: false };
   }
@@ -204,6 +220,11 @@ export async function verifyPost(
       .where(and(eq(creatorPostSubmissions.id, submission.id), eq(creatorPostSubmissions.status, 'submitted')))
       .returning();
 
+    // The first post accepted for a campaign starts its sim at day 1; a later
+    // one changes nothing. Before the link below, the order the launch takes
+    // the two in (campaign, then links).
+    const simStarted = input.outcome === 'passed' ? await startSim(tx, submission.campaignId) : false;
+
     let linkPaused = false;
     let associationPaused = false;
     let associationResumed = false;
@@ -260,6 +281,7 @@ export async function verifyPost(
         linkPaused,
         associationPaused,
         associationResumed,
+        ...(simStarted ? { simStarted: true, simDay: 1 } : {}),
       },
       actorId: input.actor.replace(/^admin:|^user:/, '') || null,
     });
@@ -273,6 +295,19 @@ export async function verifyPost(
       associationResumed,
     };
   });
+
+  // The Founder's own list (2026-11-19): told when Proovd approves a post, which is when it starts to count for them.
+  if (result.status === 'verified' && result.outcome === 'passed') {
+    await tellFounder(db, {
+      campaignId: result.submission.campaignId,
+      kind: 'post_approved',
+      dedupeKey: `post_approved:${result.submission.id}`,
+      detail: {
+        who: await affiliateHandleOf(db, result.submission.associationId),
+        associationId: result.submission.associationId,
+      },
+    });
+  }
 
   return result;
 }

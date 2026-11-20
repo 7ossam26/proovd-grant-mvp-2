@@ -9,7 +9,7 @@ import { RaisedChart, RaisedLinks, buildRaisedReveal } from './FounderHomeRaised
 import { Copy, settleOnto } from './FounderHomeScreens.js';
 import { MoneyTasks, buildTasksReveal } from './FounderHomeTasks.js';
 import { PROGRESS_STATES, dollarsAndCents, type MoneyShareId, type ProgressState } from './founder-home-data.js';
-import { useHomeKit } from './home-kit.js';
+import { shareWords, useHomeKit } from './home-kit.js';
 import { PageRail } from './FounderHomePageRail.js';
 
 /*
@@ -373,6 +373,7 @@ function enterMoney(root: HTMLElement): { play: () => unknown; kill: () => void 
     .fromTo(all('.home-money__seg'), { scaleX: 0 }, { scaleX: 1, duration: 0.75, stagger: 0.16, ease: 'power3.inOut' }, 0.92);
 
   all('.home-money__count').forEach((node, index) => countUp(node, index === 0 ? 0.05 : 0.5, index === 0 ? 1.2 : 1.4, value => dollarsAndCents(value).dollars));
-  all('.home-money__pct').forEach(node => countUp(node, 0.92, 1.1, value => `${Math.round(value)}%`));
+  // A share a gifted bonus has moved can end on a decimal ("55.4%").
+  all('.home-money__pct').forEach(node => countUp(node, 0.92, 1.1, value => shareWords(value, Number(node.dataset.to))));
   return timeline;
 }

@@ -98,6 +98,16 @@ describe('the campaign page mapping matches @proovd/shared', () => {
   it('agrees on every helper', () => {
     const palettes = ['#abc - ', 'linear-gradient(1deg, #0a0b0c, #fff) - \n#FFFFFF - ', '#0e7c66, #f4b942, #1b2a41', '', 'not a colour'];
     for (const raw of palettes) expect(backend.paletteHexes(raw)).toEqual(shared.paletteHexes(raw));
+    // The page's own palette, where a gradient stays whole (2026-11-20): every form the two must read alike.
+    const swatches = [
+      ...palettes,
+      '#F9EDDF - \n#000000 - \nlinear-gradient(180deg, #FE5E9B, #FFC43C) - ',
+      'linear-gradient( 45deg ,#fe5e9b80 , #fc3 ) - \nlinear-gradient(90deg, #abcdef, #ABCDEF) - ',
+      'linear-gradient(to right, #ff0000, #00ff00), linear-gradient(361deg, #ff0000, #00ff00), linear-gradient(90deg, red, blue)',
+      'linear-gradient(0deg, #000000, #ffffff) - \n#111 - \n#222 - \n#333 - \n#444 - ',
+    ];
+    for (const raw of swatches) expect(backend.pagePalette(raw)).toEqual(shared.pagePalette(raw));
+    expect(backend.pagePalette(null)).toEqual(shared.pagePalette(null));
     const answers = ['One. Two.', `${'word '.repeat(40)}end.`, '   ', 'No full stop here'];
     for (const answer of answers) expect(backend.headlineFrom(answer)).toEqual(shared.headlineFrom(answer));
     const avatars = ['preset:12', 'data:image/png;base64,AA', 'https://example.com/a.png', ''];
@@ -112,5 +122,41 @@ describe('the campaign page mapping matches @proovd/shared', () => {
       ['v2', 'video'],
     ]);
     expect(content.logo?.src).toBe('/files/logo-new');
+  });
+
+  it('puts a gradient back into a brand that was saved while the page was given only its first colour', () => {
+    const palette = ['#F9EDDF', '#000000', 'linear-gradient(180deg, #FE5E9B, #FFC43C)'];
+    const saved = {
+      v: 1 as const,
+      brand: { color: '#000000', mode: 'light' as const, vibe: 50, colors: [{ color: '#F9EDDF', role: 'light' }, { color: '#000000', role: 'primary' }, { color: '#fe5e9b', role: 'secondary' }] },
+      items: {},
+    };
+    const restored = backend.designWithGradients(saved, palette);
+    // The entry that was the gradient's first stop is the gradient again, in its place and its role.
+    expect(restored?.brand?.colors).toEqual([{ color: '#F9EDDF', role: 'light' }, { color: '#000000', role: 'primary' }, { color: 'linear-gradient(180deg, #FE5E9B, #FFC43C)', role: 'secondary' }]);
+    expect(restored?.brand?.color).toBe('#000000');
+    expect(restored).toEqual(shared.designWithGradients(saved, palette));
+    // Through the page's own read, from the Founder's stored swatches.
+    const sources = { ...fixtures[1]!, workspace: { brandColors: '#F9EDDF - \n#000000 - \nlinear-gradient(180deg, #FE5E9B, #FFC43C) - ' }, design: saved };
+    expect(backend.buildCampaignPageContent(sources, url).design?.brand?.colors[2]?.color).toBe('linear-gradient(180deg, #FE5E9B, #FFC43C)');
+    expect(backend.buildCampaignPageContent(sources, url)).toEqual(shared.buildCampaignPageContent(sources, url));
+
+    // Left exactly as saved: a brand that already holds a gradient, one with nothing of the palette's gradient in
+    // it, a palette with no gradient, a design with no brand, and no design at all.
+    const since = { ...saved, brand: { ...saved.brand, colors: [{ color: 'linear-gradient(90deg, #111111, #222222)', role: 'primary' }, { color: '#FE5E9B', role: 'auto' }] } };
+    expect(backend.designWithGradients(since, palette)).toBe(since);
+    const other = { ...saved, brand: { ...saved.brand, colors: [{ color: '#123456', role: 'primary' }] } };
+    expect(backend.designWithGradients(other, palette)).toBe(other);
+    expect(backend.designWithGradients(saved, ['#FE5E9B', '#000000'])).toBe(saved);
+    const plain = { v: 1 as const, brand: null, items: {} };
+    expect(backend.designWithGradients(plain, palette)).toBe(plain);
+    expect(backend.designWithGradients(null, palette)).toBeNull();
+  });
+
+  it('gives the page a gradient the Founder set as one swatch, not as its first colour', () => {
+    const content = backend.buildCampaignPageContent(fixtures[1]!, url);
+    expect(content.colors).toEqual(['#AABBCC', 'linear-gradient(90deg, #FF0000, #00FF00)', '#112233', '#123456']);
+    // A reader that takes plain colours only (the affiliate's pitch) still gets the first stop.
+    expect(backend.paletteHexes(content.colors.join('\n'))).toEqual(['#AABBCC', '#FF0000', '#112233', '#123456']);
   });
 });

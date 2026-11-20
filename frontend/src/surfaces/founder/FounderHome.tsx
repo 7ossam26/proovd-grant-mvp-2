@@ -1,13 +1,18 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type UIEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type UIEvent } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { avatarSource, founderDashboardPath } from '@proovd/shared';
 import { motionLive } from '../../components/anim.js';
 import { SurfaceLoading } from '../../features/public/states.js';
+import { invalidateSession } from '../../lib/session.js';
+import { signOut } from '../auth/api.js';
 import { PITCH_DEMO } from '../founder-flow/referenceWalkthrough.js';
-import { fetchBuild, fetchCreatorPosts, fetchFounderDetails, fetchMatches, fetchWorkspace, type FounderMatch } from './api.js';
+import { fetchBuild, fetchCreatorPosts, fetchFounderDetails, fetchMatches, fetchWorkspace, listCampaigns, type CreatorPostView, type FounderMatch } from './api.js';
 import { anyProductFeedback } from './founder-feedback-data.js';
-import { FOUNDER_KIT, HomeKitProvider, useHomeKit, type HomeKit } from './home-kit.js';
+import { FOUNDER_KIT, HomeGiftsProvider, HomeKitProvider, kitOnDay, useHomeDay, useHomeKit, useOwnCreators, useRealPosts, type HomeKit } from './home-kit.js';
+import { HomeAccountProvider, useFounderAccount, useSampleAccount } from './home-account.js';
+import { HomePageNav } from './FounderHomeNotifications.js';
 import { PreviewMoment } from './FounderPreviewMoment.js';
+import type { PreviewRecap } from './FounderPreviewRecap.js';
 import { HomeWaiting, type WaitingGroup, type WaitingTone } from './FounderHomeWaiting.js';
 import { FounderDashboard } from './FounderDashboard.js';
 import { AddChartMenu, ChartTabMenu, PinMark } from './FounderHomeAddChart.js';
@@ -19,7 +24,7 @@ import { FounderFeedbackScreen } from './FounderHomeFeedback.js';
 import { FounderHomeMenu, HOME_PAGES, type HomePage } from './FounderHomeMenu.js';
 import { FounderMoneyScreen, type ReachSection } from './FounderHomeMoney.js';
 import { FounderPayoutsScreen } from './FounderHomePayouts.js';
-import { FounderShopScreen } from './FounderHomeShop.js';
+import { DEMO_PAGE_SCOPE, FounderShopScreen } from './FounderHomeShop.js';
 import { DiscordMark, LivePosts, buildLiveReveal } from './FounderHomeLivePosts.js';
 import { QuickFacts, buildQuickFactsReveal } from './FounderHomeQuickFacts.js';
 import { watchScreens } from './FounderHomeScreens.js';
@@ -30,7 +35,9 @@ import {
   HOME_CREATORS,
   HOME_POSTS,
   HOME_POST_SOURCES,
+  LEADERBOARD,
   METRIC_LABEL,
+  PREVIEW_RECAP,
   TAB_SLOTS,
   chartLabel,
   RANGE_LABEL,
@@ -45,7 +52,14 @@ import {
   labelColor,
   layoutTabs,
   partsFor,
+  postName,
+  placeShare,
+  postOwner,
   seriesFor,
+  SOURCE_COLORS,
+  wholePartsFor,
+  type CreatorPlatform,
+  type HomeChannel,
   type HomeListSource,
   type HomePart,
   type HomePostId,
@@ -53,7 +67,9 @@ import {
   type HomeSource,
   type HomeTab,
   type Metric,
+  type OwnCreator,
   type Range,
+  type RealPost,
   type TabRow,
 } from './founder-home-data.js';
 import { BAR_HEAD_START_S, TourLayer, TourOffer } from '../tour/TourLayer.js';
@@ -95,13 +111,54 @@ export function waitingGroups(matches: readonly FounderMatch[]): WaitingGroup[] 
   return groups.length ? groups : ACTIVITIES.slice(0, 2).map(({ word, tone }) => ({ word, tone, photos: [] }));
 }
 
+/** Signs the Founder out and takes them to the sign-in page, whether or not Proovd could be reached to say so. */
+function useSignOut(): () => void {
+  const navigate = useNavigate();
+  return useCallback(() => {
+    void signOut().catch(() => undefined).finally(() => {
+      invalidateSession();
+      void navigate('/signin', { replace: true });
+    });
+  }, [navigate]);
+}
+
+/** How often an open homepage asks whether a post has been accepted or the sim's day moved. */
+const SIM_ASK_AGAIN_MS = 8000;
+
+/** The posts Proovd has accepted, oldest first as they were handed in. */
+const acceptedOf = (posts: readonly CreatorPostView[]): AcceptedPost[] => posts
+  .filter(post => post.status === 'passed')
+  .map(post => ({ id: post.submissionId, associationId: post.associationId, handle: post.publicHandle?.trim() || null, channel: post.channel, url: post.postUrl, still: post.still ?? null }));
+/** What an open page compares to tell whether its posts have changed: which they are, and which have their still. */
+const postsMark = (posts: readonly AcceptedPost[]): string => posts.map(post => `${post.id}:${post.still ?? ''}`).join();
+
+/** Each affiliate's picture by their match, for the notifications that are about them. */
+const facesOf = (matches: readonly FounderMatch[]): Record<string, string> =>
+  Object.fromEntries(matches.filter(match => match.photo).map(match => [match.associationId, match.photo!]));
+
 function FounderHomeLoader({ campaignId }: { campaignId: string }) {
   const navigate = useNavigate();
   const sample = campaignId === 'reference';
   const [company, setCompany] = useState<string | null>(sample ? 'Data link' : null);
   const [avatar, setAvatar] = useState<string | null>(null);
+  // Their first name: whose part of the money is theirs, where the sample says its own founder's.
+  const [firstName, setFirstName] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<readonly WaitingGroup[] | null>(null);
+  // The day the campaign's sim is on: Proovd starts it at 1 by accepting a post, and Admin moves it (2026-11-19).
+  const [simDay, setSimDay] = useState<number | null>(null);
+  // Their affiliates still at work, in their order, and the posts Proovd has accepted: the only creators and posts
+  // their own homepage shows (`realKit`).
+  const [affiliates, setAffiliates] = useState<readonly HomeAffiliate[]>([]);
+  const [accepted, setAccepted] = useState<readonly AcceptedPost[]>([]);
+  // Whether the campaign is live: its page is then at its public address, for anybody.
+  const [live, setLive] = useState(false);
+  const [faces, setFaces] = useState<Record<string, string>>({});
   const [loaded, setLoaded] = useState(sample);
+  // The bell and the settings behind their picture (2026-11-19): a Founder's own from Proovd, the sample campaign's
+  // made up and kept for the visit.
+  const onSignOut = useSignOut();
+  const own = useFounderAccount(campaignId, { enabled: !sample, faces, onAvatar: useCallback((source: string | null) => setAvatar(source ?? '/assets/avatar.webp'), []), onSignOut });
+  const example = useSampleAccount(campaignId, { enabled: sample, onAvatar: setAvatar, onSignOut });
 
   useEffect(() => {
     if (sample) return;
@@ -109,27 +166,78 @@ function FounderHomeLoader({ campaignId }: { campaignId: string }) {
     void Promise.all([
       fetchWorkspace(campaignId).then(({ workspace }) => workspace.businessName?.trim() || null, () => null),
       // Their own picture beside their shop's name, never the sample's (2026-11-17).
-      fetchFounderDetails(campaignId).then(({ details }) => avatarSource(details.avatar), () => null),
+      fetchFounderDetails(campaignId).then(({ details }) => ({ picture: avatarSource(details.avatar), firstName: details.name?.trim().split(/\s+/)[0] || null }), () => ({ picture: null, firstName: null })),
       // Nothing to count until Proovd has approved an affiliate's first post (owner, 2026-11-19; a post handed in is
       // still Proovd's to check). Until then the pages that count things say who is at work, and what opens them.
-      fetchCreatorPosts(campaignId).then(({ posts }) => posts.filter(post => post.status === 'passed').length, () => null),
+      fetchCreatorPosts(campaignId).then(({ posts, simDay: day }) => ({ passed: acceptedOf(posts), day: day ?? null }), () => null),
       fetchMatches(campaignId).then(({ matches }) => matches, () => [] as FounderMatch[]),
-    ]).then(([name, picture, posts, matches]) => {
+      listCampaigns().then(({ campaigns }) => campaigns.find(campaign => campaign.campaignId === campaignId)?.status === 'live', () => false),
+    ]).then(([name, founder, posts, matches, isLive]) => {
       if (cancelled) return;
       setCompany(name);
-      setAvatar(picture ?? '/assets/avatar.webp');
-      setWaiting(posts === 0 ? waitingGroups(matches) : null);
+      setLive(isLive);
+      setAvatar(founder.picture ?? '/assets/avatar.webp');
+      setFirstName(founder.firstName);
+      setWaiting(posts?.passed.length === 0 ? waitingGroups(matches) : null);
+      setSimDay(posts?.day ?? null);
+      setAccepted(posts?.passed ?? []);
+      setAffiliates(matches.filter(match => match.state !== 'ended').map(match => ({ id: match.associationId, handle: match.handle?.trim() || null, photo: match.photo || null, platform: match.platform, percent: match.percent })));
+      setFaces(facesOf(matches));
     }).finally(() => { if (!cancelled) setLoaded(true); });
     return () => { cancelled = true; };
   }, [campaignId, sample]);
 
-  const kit = useMemo(() => (avatar ? { ...FOUNDER_KIT, avatar, money: { ...FOUNDER_KIT.money, founderFace: avatar } } : FOUNDER_KIT), [avatar]);
+  // Admin accepts posts and moves the sim's day while this page may be open, so it asks again every few seconds
+  // while it is being looked at: an accepted post ends the waiting, and a moved day shows, without a reload.
+  useEffect(() => {
+    if (sample || !loaded) return;
+    const again = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      void fetchCreatorPosts(campaignId).then(({ posts, simDay: day }) => {
+        const passed = acceptedOf(posts);
+        if (passed.length > 0) setWaiting(null);
+        setSimDay(day ?? null);
+        // A post accepted since joins the page, and a still read since shows; the same again changes nothing (the
+        // page is not redrawn).
+        setAccepted(current => (postsMark(current) === postsMark(passed) ? current : passed));
+      }, () => undefined);
+    }, SIM_ASK_AGAIN_MS);
+    return () => window.clearInterval(again);
+  }, [campaignId, sample, loaded]);
+
+  const kit = useMemo(() => {
+    const pictured = avatar ? { ...FOUNDER_KIT, avatar, money: { ...FOUNDER_KIT.money, founderFace: avatar } } : FOUNDER_KIT;
+    // The Founder's part of the money is said to be theirs, by their own name or their company's: on a real
+    // campaign's homepage the sample founder's name is nobody's (their preview says it the same way, `previewKit`).
+    const whose = sample ? null : firstName ?? company;
+    const theirs = whose ? { ...pictured, money: { ...pictured.money, shares: pictured.money.shares.map(share => (share.id === 'founder' ? { ...share, label: whose } : share)) } } : pictured;
+    // Their own creators and accepted posts, and nobody else's. On a day of the sim every figure is that day's
+    // (home-kit, founder-home-data); with no sim they are the sample's as drawn.
+    const real = sample ? theirs : realKit(theirs, affiliates, accepted);
+    // Live, its page is at the address any backer opens, and the link under the shop's name opens that.
+    const addressed = live ? { ...real, publicPage: `/campaign/${encodeURIComponent(campaignId)}` } : real;
+    return simDay === null ? addressed : kitOnDay(addressed, simDay);
+  }, [avatar, firstName, company, simDay, affiliates, accepted, sample, live, campaignId]);
   if (!loaded) return <SurfaceLoading subject="your homepage" reference="Your campaign" />;
   return <HomeKitProvider value={kit}>
-    <FounderHomePages campaignId={campaignId} shopName={company ? `${company}’s Shop` : 'Your Shop'} waiting={waiting} />
+    <HomeAccountProvider value={sample ? example : own}>
+      {/* A new day is a new page: its screens come in again on that day's figures, on the section they were left on. */}
+      <FounderHomePages key={simDay ?? 'drawn'} campaignId={campaignId} shopName={company ? `${company}’s Shop` : 'Your Shop'} waiting={waiting} />
+    </HomeAccountProvider>
     {/* The demo: offered once; skipped, it stays as a small tab that can be removed; watched, it is gone. */}
     <TourOffer plan={FOUNDER_DEMO} who={campaignId} onStart={() => void navigate(founderPracticePath(campaignId))} />
   </HomeKitProvider>;
+}
+
+/** Clears a demo's own copy of the Founder's campaign page and anything edited on it (FounderHomeShop, DEMO_PAGE_SCOPE). */
+function forgetDemoPage() {
+  const prefix = `proovd:campaign-reference:${DEMO_PAGE_SCOPE}:`;
+  for (const storage of [() => window.sessionStorage, () => window.localStorage]) {
+    try {
+      const kept = storage();
+      Object.keys(kept).filter(key => key.startsWith(prefix)).forEach(key => kept.removeItem(key));
+    } catch { /* storage switched off: nothing was kept */ }
+  }
 }
 
 /** The sample campaign a practice run happens on: the homepage's own sample data, apart from anything real. */
@@ -143,8 +251,8 @@ export interface PreviewCast {
   firstName: string | null;
   company: string | null;
   avatar: string | null;
-  /** Their affiliates still at work, as the homepage itself counts them (`waitingGroups`). */
-  creators: readonly { handle: string | null; photo: string | null }[];
+  /** Their affiliates still at work, as the homepage itself counts them (`waitingGroups`); `platform` is where each posts. */
+  creators: readonly { handle: string | null; photo: string | null; platform?: string | null }[];
   /** Their own FAQ, which is what backers go on to ask (Backers Feedback). */
   faqs: readonly { question: string; answer: string }[];
   /** The reference campaign's own preview: the sample is its, as it stands (a budgeting app's backers and all). */
@@ -171,7 +279,7 @@ function usePreviewCast(campaignId: string, wanted: boolean): PreviewCast | null
     void Promise.all([
       fetchWorkspace(campaignId).then(({ workspace }) => workspace.businessName?.trim() || null, () => null),
       fetchFounderDetails(campaignId).then(({ details }) => ({ firstName: details.name?.trim().split(/\s+/)[0] || null, avatar: avatarSource(details.avatar) }), () => ({ firstName: null, avatar: null })),
-      fetchMatches(campaignId).then(({ matches }) => matches.filter(match => match.state !== 'ended').map(match => ({ handle: match.handle?.trim() || null, photo: match.photo || null })), () => []),
+      fetchMatches(campaignId).then(({ matches }) => matches.filter(match => match.state !== 'ended').map(match => ({ handle: match.handle?.trim() || null, photo: match.photo || null, platform: match.platform })), () => []),
       fetchBuild(campaignId).then(({ faqs }) => faqs.map(faq => ({ question: faq.question, answer: faq.answer })), () => []),
     ]).then(([company, founder, creators, faqs]) => settle({ company, ...founder, creators, faqs }), () => settle(NOBODY));
     return () => {
@@ -182,23 +290,125 @@ function usePreviewCast(campaignId: string, wanted: boolean): PreviewCast | null
   return cast;
 }
 
-/** The sample homepage as this Founder's own: their picture, their name on the money, their creators in the list. */
+/**
+ * What an affiliate is called by where they post, in the invitation's own words (creator-invite/invite.ts,
+ * INVITE_PLATFORMS); what a post's foot calls the place; and which of Creator Management's four marks is its.
+ */
+/**
+ * …and, for a real campaign's own homepage: which of Reach's channels that is (`group`, one of HOME_CHANNELS'
+ * ids), what a post made there is called after its maker's name (`post`), and whether it is a video.
+ */
+interface Role { word: string; where: string; mark: CreatorPlatform | null; channels: readonly string[]; group: string; post: string; video: boolean }
+const ROLES: readonly Role[] = [
+  { word: 'Youtuber', where: 'YouTube', mark: 'youtube', channels: ['youtube'], group: 'social', post: 'Video', video: true },
+  { word: 'TikToker', where: 'TikTok', mark: 'tiktok', channels: ['tiktok'], group: 'social', post: 'Tiktok', video: true },
+  { word: 'Instagrammer', where: 'Instagram', mark: null, channels: ['instagram'], group: 'social', post: 'Post', video: true },
+  { word: 'Writer', where: 'Newsletter', mark: 'blog', channels: ['newsletter', 'newsletter_blog_operator'], group: 'blogs', post: 'Newsletter', video: false },
+  { word: 'Podcaster', where: 'Podcast', mark: 'podcast', channels: ['podcast', 'podcast_host'], group: 'podcasts', post: 'Episode', video: false },
+  { word: 'Community host', where: 'Community', mark: null, channels: ['community', 'community_owner'], group: 'communities', post: 'Message', video: false },
+  { word: 'Course creator', where: 'Course', mark: null, channels: ['course', 'course_instructor'], group: 'courses', post: 'Course', video: false },
+  { word: 'Student creator', where: 'Social', mark: null, channels: ['student', 'student_affiliate'], group: 'promoters', post: 'Post', video: false },
+  { word: 'Niche marketer', where: 'Social', mark: null, channels: ['niche_marketer'], group: 'social', post: 'Post', video: false },
+];
+/** Somewhere Proovd has no word for. */
+const ANY_ROLE: Role = { word: 'Creator', where: 'Social', mark: null, channels: [], group: 'social', post: 'Post', video: false };
+const roleOf = (platform: string | null | undefined): Role => ROLES.find(entry => entry.channels.includes(platform ?? '')) ?? ANY_ROLE;
+
+/**
+ * The Founder's own affiliates as their preview shows them, in their order: by handle and their own profile
+ * picture (the user, 2026-11-19: "the affiliates own profile pic"), with where they post. No more of them than
+ * the sample's longest list has places for.
+ */
+export function ownCreators(cast: PreviewCast, limit: number = LEADERBOARD.length): OwnCreator[] {
+  return cast.creators.slice(0, limit).map((creator, index) => {
+    const role = roleOf(creator.platform);
+    return { handle: creator.handle ?? `Creator ${index + 1}`, image: creator.photo ?? NO_PHOTO, role: role.word, where: role.where, mark: role.mark, channel: role.group };
+  });
+}
+
+/** One of a campaign's affiliates still at work, as its own homepage needs them. */
+export interface HomeAffiliate { id: string; handle: string | null; photo: string | null; platform: string | null; percent: number }
+/** One of a campaign's posts that Proovd has accepted. */
+export interface AcceptedPost { id: string; associationId: string; handle: string | null; channel: string | null; url: string; still: string | null }
+
+/**
+ * A real campaign's own homepage: only who and what is real (2026-11-20, the owner: "In the actual dashboard sim
+ * you should only have creators and posts that are real"). Its creators are the Founder's own affiliates and
+ * nobody else, its posts the ones Proovd has accepted, its channels the ones those are on; none of the sample's
+ * creators or posts fills the rest of a list, as they do in a demo. The figures are the sim's: each creator has
+ * their place's, as their own homepage shows them (creator-invite, `simRunning`). Nothing else of the kit changes.
+ *
+ * A campaign with no affiliate left at work has nobody to show, and keeps the sample as it is.
+ */
+export function realKit(kit: HomeKit, creators: readonly HomeAffiliate[], accepted: readonly AcceptedPost[]): HomeKit {
+  if (creators.length === 0) return kit;
+  const own = ownCreators({ ...NOBODY, creators }, creators.length).map((creator, place) => ({
+    ...creator,
+    cut: creators[place]!.percent,
+    posts: accepted.filter(post => post.associationId === creators[place]!.id).length,
+  }));
+  const listed: HomeListSource[] = own.map((theirs, place) => ({
+    id: HOME_CREATORS[place]?.id ?? `creator-${place + 1}`,
+    color: HOME_CREATORS[place]?.color ?? SOURCE_COLORS[place % SOURCE_COLORS.length]!,
+    name: theirs.handle,
+    image: theirs.image,
+    share: placeShare(place),
+  }));
+  const posts: RealPost[] = accepted.map(post => {
+    const place = creators.findIndex(creator => creator.id === post.associationId);
+    const who = own[place];
+    // Where the post itself went out, which need not be where its maker mostly posts.
+    const role = roleOf(post.channel ?? creators[place]?.platform);
+    return {
+      id: post.id,
+      place: place < 0 ? null : place,
+      handle: who?.handle ?? post.handle ?? 'A creator',
+      still: post.still,
+      where: role.where,
+      kind: role.post,
+      video: role.video,
+      mark: role.mark,
+      channel: role.group,
+      url: post.url,
+    };
+  });
+  const faces = [...new Set(creators.map(creator => creator.photo).filter((photo): photo is string => !!photo))].slice(0, 3);
+  return {
+    ...kit,
+    own,
+    real: { posts },
+    reach: { ...kit.reach, creators: listed },
+    money: { ...kit.money, creatorFaces: faces.length > 0 ? faces : [NO_PHOTO] },
+  };
+}
+
+/**
+ * The sample homepage as this Founder's own: their picture, their name on the money, and their affiliates
+ * wherever it shows creators (2026-11-19, the user: "during the demo you should use affiliates that the user
+ * has"). Theirs take the first places and the sample's keep the rest, so every list stays as full as it is
+ * drawn (their choice: "Theirs first, then samples"). A Founder with nobody yet sees the sample as it stands.
+ */
 export function previewKit(cast: PreviewCast): HomeKit {
-  // Two or more of their own, or the comparing has nobody to compare; fewer keeps the sample's.
-  const own = cast.creators.length >= 2
-    ? cast.creators.slice(0, HOME_CREATORS.length).map((creator, index) => ({ ...HOME_CREATORS[index]!, name: creator.handle ?? `Creator ${index + 1}`, image: creator.photo ?? NO_PHOTO }))
+  const own = ownCreators(cast);
+  const listed = own.length > 0
+    ? HOME_CREATORS.map((sample, place) => {
+      const theirs = own[place];
+      return theirs ? { ...sample, name: theirs.handle, image: theirs.image } : sample;
+    })
     : null;
-  const faces = [...new Set(cast.creators.map(creator => creator.photo).filter((photo): photo is string => !!photo))].slice(0, 3);
+  const faces = [...new Set(cast.creators.map(creator => creator.photo).filter((photo): photo is string => !!photo))];
   const whose = cast.firstName ?? cast.company;
   return {
     ...FOUNDER_KIT,
     ...(cast.avatar ? { avatar: cast.avatar } : {}),
+    ...(own.length > 0 ? { own } : {}),
     // It opens on what a Founder asks first: who is selling.
-    reach: { view: 'creators', metric: 'sales', ...(own ? { creators: own } : {}) },
+    reach: { view: 'creators', metric: 'sales', ...(listed ? { creators: listed } : {}) },
     money: {
       ...FOUNDER_KIT.money,
       ...(cast.avatar ? { founderFace: cast.avatar } : {}),
-      ...(faces.length > 0 ? { creatorFaces: faces } : {}),
+      // Their affiliates' faces first, and the sample's after them where they have fewer than the three it shows.
+      ...(faces.length > 0 ? { creatorFaces: [...new Set([...faces, ...FOUNDER_KIT.money.creatorFaces])].slice(0, 3) } : {}),
       shares: whose ? FOUNDER_KIT.money.shares.map(share => (share.id === 'founder' ? { ...share, label: whose } : share)) : FOUNDER_KIT.money.shares,
     },
     // What backers say cannot be theirs yet, and the page's own example is about somebody else's product: so
@@ -220,11 +430,24 @@ export function previewKit(cast: PreviewCast): HomeKit {
 const introOf = (cast: PreviewCast): string => `This demo shows how ${cast.company ?? 'your campaign'} could look in two weeks and helps you get comfortable using Proovd.`;
 
 /**
+ * What the intro's recap shows (2026-11-19): the sample's day, and who did best in it. That one is always the
+ * sample's own best seller, by the sample's handle and picture, for every Founder (the user, 2026-11-20: "make
+ * sure this affiliate is a sample affiliate not a real one"). It first showed the Founder's own first affiliate
+ * with their real picture, which put made-up views, clicks and money beside a real person's name and face.
+ */
+export function recapOf(): PreviewRecap {
+  const sample = LEADERBOARD[0]!;
+  const who = { handle: sample.handle, role: sample.role, photo: sample.image };
+  return { day: PREVIEW_RECAP.day, clicks: PREVIEW_RECAP.clicks, revenue: PREVIEW_RECAP.revenue, views: PREVIEW_RECAP.views, best: { ...who, ...PREVIEW_RECAP.best } };
+}
+
+/**
  * `/campaigns/:id/home/practice` — the Founder's preview (2026-11-18; a
  * practice run before that, 2026-11-16).
  *
  * Their own campaign as it could look two weeks in. It opens on an intro that
- * "loads" the demo and says so in their company's name (FounderPreviewMoment); then the homepage
+ * "loads" the demo and says so in their company's name, then recaps what happened "while you were gone"
+ * with a sample affiliate as the best performer (FounderPreviewMoment, FounderPreviewRecap); then the homepage
  * itself, on its sample campaign, with their picture, their name and their
  * creators in it (`previewKit`) and four things to do (`surfaces/tour`);
  * then it is theirs to look round. Leaving, or skipping at any point, goes
@@ -242,8 +465,12 @@ export function FounderHomePractice() {
   const navigate = useNavigate();
   const cast = usePreviewCast(campaignId, PITCH_DEMO);
   const [opened, setOpened] = useState(false);
-  const kit = useMemo(() => (cast ? previewKit(cast) : FOUNDER_KIT), [cast]);
-  const plan = useMemo(() => founderPreview({ own: !!kit.reach?.creators, ...(kit.feedback?.note ? { feedbackNote: kit.feedback.note } : {}) }), [kit]);
+  // Their own affiliates, picture and name in the sample's places, and their own campaign page in Manage Shop.
+  const kit = useMemo(() => (cast ? { ...previewKit(cast), ...(campaignId !== PRACTICE_CAMPAIGN ? { pageOf: campaignId } : {}) } : FOUNDER_KIT), [cast, campaignId]);
+  // The first hint rings the list's first two: it calls them theirs only when both are (one of their own beside
+  // one of the sample's is not "your creators").
+  const plan = useMemo(() => founderPreview({ own: (kit.own?.length ?? 0) >= 2, ...(kit.feedback?.note ? { feedbackNote: kit.feedback.note } : {}) }), [kit]);
+  const recap = useMemo(() => recapOf(), []);
   // The designed homepage is the pitch build's; anywhere else the Founder has the working dashboard.
   if (!PITCH_DEMO) return <Navigate to={founderDashboardPath(campaignId)} replace />;
   if (!cast) return null;
@@ -251,18 +478,43 @@ export function FounderHomePractice() {
     return <PreviewMoment
       label="Your campaign, two weeks from now"
       sentence={introOf(cast)}
+      recap={recap}
       onGone={() => {
         // Before the homepage mounts and starts saying what is on its screen.
         clearKept(`proovd:founder-home:${PRACTICE_CAMPAIGN}:`);
+        // …and what an earlier run tried on their own campaign page, which a demo keeps under a name of its own.
+        forgetDemoPage();
         beginPractice(plan);
         setOpened(true);
       }}
     />;
   }
   // The preview's bar arrives first, with a moment to itself before the page comes in behind it.
-  return <HomeKitProvider value={kit}>
-    <FounderHomePages campaignId={PRACTICE_CAMPAIGN} shopName={cast.company ? `${cast.company}’s Shop` : 'Your Shop'} enterAfter={BAR_HEAD_START_S} />
+  return <PreviewHome kit={kit} cast={cast}>
     <TourLayer plan={plan} who={campaignId} onLeave={() => void navigate(founderDashboardPath(campaignId), { replace: true })} />
+  </PreviewHome>;
+}
+
+/**
+ * The preview's homepage, once its intro has gone: the sample campaign with the Founder's own in it, and the
+ * sample's notifications and settings (2026-11-19) said of their own creators. Mounted only then, so what an
+ * earlier run kept has already been cleared by the time it is read.
+ */
+function PreviewHome({ kit, cast, children }: { kit: HomeKit; cast: PreviewCast; children: React.ReactNode }) {
+  const [picture, setPicture] = useState<string | null>(null);
+  const account = useSampleAccount(PRACTICE_CAMPAIGN, {
+    enabled: true,
+    cast: { creators: kit.reach?.creators, firstName: cast.firstName },
+    onAvatar: setPicture,
+    onSignOut: useSignOut(),
+  });
+  // A picture changed in the demo's settings shows for the rest of the demo, and goes no further.
+  const shown = useMemo(() => (picture ? { ...kit, avatar: picture, money: { ...kit.money, founderFace: picture } } : kit), [kit, picture]);
+  return <HomeKitProvider value={shown}>
+    <HomeAccountProvider value={account}>
+      <FounderHomePages campaignId={PRACTICE_CAMPAIGN} shopName={cast.company ? `${cast.company}’s Shop` : 'Your Shop'} enterAfter={BAR_HEAD_START_S} />
+    </HomeAccountProvider>
+    {children}
   </HomeKitProvider>;
 }
 
@@ -314,13 +566,19 @@ export function FounderHomePages({ campaignId, shopName, waiting = null, enterAf
     setPage(next);
     rememberPage(campaignId, next);
   };
-  if (page === 'shop') return <FounderShopScreen campaignId={campaignId} onPage={pick} />;
-  if (page === 'payouts') return <FounderPayoutsScreen campaignId={campaignId} shopName={shopName} onPage={pick} onBack={() => pick(before.current === 'payouts' ? 'reach' : before.current)} />;
-  // Keyed by page, so each one's sentence arrives afresh.
-  if (waiting) return <FounderWaitingScreen key={page} campaignId={campaignId} shopName={shopName} page={page} groups={waiting} onPage={pick} />;
-  if (page === 'money') return <FounderMoneyScreen campaignId={campaignId} shopName={shopName} onPage={pick} />;
-  if (page === 'feedback') return <FounderFeedbackScreen campaignId={campaignId} shopName={shopName} onPage={pick} />;
-  return <FounderHomeScreen campaignId={campaignId} shopName={shopName} onPage={pick} enterAfter={firstEnterAfter.current} />;
+  // A notification opens the page it is about, the same way the menu opens one. Bonuses gifted on Reach are kept
+  // above the pages, so Money Raised and Payouts count them (home-kit, `HomeGiftsProvider`).
+  return <HomeGiftsProvider homeId={campaignId}><HomePageNav.Provider value={pick}>{screen()}</HomePageNav.Provider></HomeGiftsProvider>;
+
+  function screen() {
+    if (page === 'shop') return <FounderShopScreen campaignId={campaignId} onPage={pick} />;
+    if (page === 'payouts') return <FounderPayoutsScreen campaignId={campaignId} shopName={shopName} onPage={pick} onBack={() => pick(before.current === 'payouts' ? 'reach' : before.current)} />;
+    // Keyed by page, so each one's sentence arrives afresh.
+    if (waiting) return <FounderWaitingScreen key={page} campaignId={campaignId} shopName={shopName} page={page} groups={waiting} onPage={pick} />;
+    if (page === 'money') return <FounderMoneyScreen campaignId={campaignId} shopName={shopName} onPage={pick} />;
+    if (page === 'feedback') return <FounderFeedbackScreen campaignId={campaignId} shopName={shopName} onPage={pick} />;
+    return <FounderHomeScreen campaignId={campaignId} shopName={shopName} onPage={pick} enterAfter={firstEnterAfter.current} />;
+  }
 }
 
 /**
@@ -471,9 +729,9 @@ interface ListProps {
   onScroll: (event: UIEvent<HTMLDivElement>) => void;
 }
 
-function ChannelList({ selected, onToggle, onScroll }: ListProps) {
+function ChannelList({ channels, selected, onToggle, onScroll }: ListProps & { channels: readonly HomeChannel[] }) {
   return <div className="home__list home__list--channels" onScroll={onScroll}>
-    {HOME_CHANNELS.map(channel => <button
+    {channels.map(channel => <button
       key={channel.id}
       type="button"
       className="home-channel"
@@ -598,6 +856,22 @@ export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0
   // A Founder's preview opens Reach its own way (home-kit): their creators in the list, the list and the chart it starts on.
   const reach = useHomeKit().reach;
   const creators = reach?.creators ?? HOME_CREATORS;
+  // …and the posts that are one person's are their affiliates', by name (founder-home-data, `postOwner`).
+  const own = useOwnCreators();
+  // A real campaign's own homepage lists only what is real (home-kit, `real`): its accepted posts, its own creators
+  // (the list above is already only theirs), and the channels those are on. Between them each list is then all
+  // there is, so its slices make up the whole of every bar.
+  const realPosts = useRealPosts();
+  const realSources = useMemo(() => {
+    if (!realPosts) return null;
+    const posts: HomeListSource[] = realPosts.map((post, place) => ({ id: post.id, color: SOURCE_COLORS[place % SOURCE_COLORS.length]!, name: `${post.handle}’s ${post.kind}`, image: post.still ?? '', share: placeShare(place) }));
+    // A channel counts for as much as is on it: its creators, and the posts that went out there.
+    const on = (id: string) => own.filter(creator => creator.channel === id).length + realPosts.filter(post => post.channel === id).length;
+    const channels: HomeChannel[] = HOME_CHANNELS.filter(channel => on(channel.id) > 0).map(channel => ({ ...channel, share: on(channel.id) }));
+    return { posts, creators, channel: channels };
+  }, [realPosts, own, creators]);
+  const sources: Record<PostsView, readonly HomeSource[]> = realSources ?? VIEW_SOURCES;
+  const channels = realSources?.channel ?? HOME_CHANNELS;
   // The page opens on the chart of the first tab in the row.
   const [metric, setMetric] = useState<Metric>(() => reach?.metric ?? tabs[0]?.metric ?? 'views');
   const [range, setRange] = useState<Range>(() => tabs[0]?.range ?? 'week');
@@ -610,12 +884,17 @@ export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0
   const selected = selections[postsView];
   const toggleSelected = (id: string) => setSelections(current => ({ ...current, [postsView]: toggled(current[postsView], id) }));
   const clearSelected = () => setSelections(current => ({ ...current, [postsView]: new Set() }));
-  const series = useMemo(() => seriesFor(metric, range), [metric, range]);
+  // The chart and its slices are for the day the campaign's sim is on, where it has one (founder-home-data, "The sim").
+  const day = useHomeDay();
+  const series = useMemo(() => seriesFor(metric, range, day), [metric, range, day]);
   const parts = useMemo(() => {
-    const drawn = VIEW_PARTS[postsView](metric, range, selected);
-    // A creator's slice is named as the list names them: the Founder's own, in their preview.
-    return postsView === 'creators' ? drawn.map(part => ({ ...part, name: creators.find(creator => creator.id === part.id)?.name ?? part.name })) : drawn;
-  }, [postsView, metric, range, selected, creators]);
+    if (realSources) return wholePartsFor(realSources[postsView], metric, range, selected, day);
+    const drawn = VIEW_PARTS[postsView](metric, range, selected, day);
+    // A creator's slice is named as the list names them: the Founder's own, in their preview. So is a post's.
+    if (postsView === 'creators') return drawn.map(part => ({ ...part, name: creators.find(creator => creator.id === part.id)?.name ?? part.name }));
+    if (postsView === 'posts' && own.length > 0) return drawn.map(part => ({ ...part, name: postName(own, part.id as HomePostId) }));
+    return drawn;
+  }, [postsView, metric, range, selected, creators, own, day, realSources]);
   // What a practice run waits on: the chart's metric and time range, how the list is split, and whether a creator or a post is picked.
   useEffect(() => tourNote('metric', metric), [metric]);
   useEffect(() => tourNote('range', range), [range]);
@@ -846,15 +1125,25 @@ export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0
     const travel = rail.clientHeight - thumb.current.offsetHeight - 2 * thumb.current.offsetTop;
     thumb.current.style.transform = `translateY(${room > 0 ? (list.scrollTop / room) * travel : 0}px)`;
   };
-  const postProps = (id: HomePostId) => ({
+  // Whose a person's post is, on its card: one of the Founder's own in their preview, by handle (a long one cut
+  // short behind the design's own fade, as it cuts @Markovitch), or the sample's.
+  const whose = (post: HomePostId, sample: React.ReactNode, room: number): React.ReactNode => {
+    const who = postOwner(own, post);
+    if (!who) return sample;
+    return who.handle.length > room ? <span className="home-post__view-fade">{who.handle.slice(0, room)}</span> : who.handle;
+  };
+  const tileProps = (id: string, color: string) => ({
     'aria-pressed': selected.has(id),
     'data-post': id,
     onClick: () => toggleSelected(id),
     onPointerEnter: hoverPost,
     onPointerLeave: unhoverPost,
-    style: { '--post': HOME_POSTS[id].color, '--post-ink': inkOn(HOME_POSTS[id].color) } as React.CSSProperties,
+    style: { '--post': color, '--post-ink': inkOn(color) } as React.CSSProperties,
     type: 'button' as const,
   });
+  const postProps = (id: HomePostId) => tileProps(id, HOME_POSTS[id].color);
+  // A handle too long for the label under a tile fades out, as the sample's own long one does.
+  const fitted = (handle: string, room: number): React.ReactNode => (handle.length > room ? <span className="home-post__view-fade">{handle.slice(0, room)}</span> : handle);
 
   return <div className="home" ref={root}>
     <PageRail />
@@ -873,15 +1162,23 @@ export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0
         <FounderHomeFilter kind="posts" pillClass="home__posts-menu" label="Posts view" value={postsView} rows={POSTS_VIEW_ROWS} onPick={setPostsView} />
         <p className="home__hint">{VIEW_HINT[postsView]}</p>
         {postsView === 'creators' && <CreatorList creators={creators} selected={selected} onToggle={toggleSelected} onScroll={onPostsScroll} />}
-        {postsView === 'channel' && <ChannelList selected={selected} onToggle={toggleSelected} onScroll={onPostsScroll} />}
-        {postsView === 'posts' && <div className="home__list" onScroll={onPostsScroll}>
+        {postsView === 'channel' && <ChannelList channels={channels} selected={selected} onToggle={toggleSelected} onScroll={onPostsScroll} />}
+        {/* A real campaign's accepted posts, each drawn with its own still: the picture its platform shows for it,
+            or a plain frame while there is none (founder-home-data, `RealPost`). */}
+        {postsView === 'posts' && realPosts && realSources && <div className="home__list" onScroll={onPostsScroll}>
+          {realPosts.map((post, place) => <button key={post.id} className="home-post home-post--tall home-post--real" aria-label={`${post.handle}’s ${post.kind}`} {...tileProps(post.id, realSources.posts[place]!.color)}>
+            <span className="home-post__inner">{post.still ? <img src={post.still} alt="" /> : <span className="home-post__blank" />}</span>
+            <PostView>View {fitted(post.handle, 7)}’s {post.kind}</PostView>
+          </button>)}
+        </div>}
+        {postsView === 'posts' && !realPosts && <div className="home__list" onScroll={onPostsScroll}>
           <button className="home-post home-post--tall" aria-label="Wallet video" {...postProps('wallet')}>
             <span className="home-post__inner"><img src="/assets/founder-home/post-wallet.webp" alt="" /></span>
-            <PostView>View @Alans’s Tiktok</PostView>
+            <PostView>View {whose('wallet', '@Alans', 7)}’s Tiktok</PostView>
           </button>
           <button className="home-post home-post--tall" aria-label="Consulting checklist video" {...postProps('consulting')}>
             <span className="home-post__inner"><img src="/assets/founder-home/post-consulting.webp" alt="" /></span>
-            <PostView>View <span className="home-post__view-fade">@Markov</span>’s Tiktok</PostView>
+            <PostView>View {whose('consulting', <span className="home-post__view-fade">@Markov</span>, 7)}’s Tiktok</PostView>
           </button>
           <button className="home-post home-post--full home-post--discord" aria-label="Discord announcement" {...postProps('discord')}>
             <span className="home-post__inner">
@@ -891,7 +1188,7 @@ export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0
             </span>
             <span className="home-post__quote">“@all new finance tool just released and ya’ll have an exclusive disc…”</span>
             </span>
-            <PostView>View Theanine’s Message</PostView>
+            <PostView>View {whose('discord', 'Theanine', 14)}’s Message</PostView>
           </button>
           <button className="home-post home-post--full home-post--club" aria-label="NYU Finance Club first meeting" {...postProps('club')}>
             <span className="home-post__inner">
@@ -913,13 +1210,13 @@ export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0
             </span></span>
             <PostView>View NYIM’s Course</PostView>
           </button>
-          <button className="home-post home-post--full home-post--thread" aria-label="Ksenia Moskalenko’s thread" {...postProps('thread')}>
+          <button className="home-post home-post--full home-post--thread" aria-label={`${postOwner(own, 'thread')?.handle ?? 'Ksenia Moskalenko'}’s thread`} {...postProps('thread')}>
             <span className="home-post__inner"><span className="home-post__fit">
               <img className="home-post__thread-head" src="/assets/founder-home/post-thread-header.png" alt="" />
               <span className="home-post__thread-tag">Thread</span>
               <span className="home-post__thread-body">One tool helped me stick to my budget this month, so I deleted all other finance apps</span>
             </span></span>
-            <PostView>View @Ksenia’s Thread</PostView>
+            <PostView>View {whose('thread', '@Ksenia', 14)}’s Thread</PostView>
           </button>
           <button className="home-post home-post--full home-post--article" aria-label="What You Need to Know About the Fed article" {...postProps('article')}>
             <span className="home-post__inner"><span className="home-post__fit">
@@ -995,7 +1292,7 @@ export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0
                 style={{ '--x': left } as React.CSSProperties}
                 onPointerEnter={() => enterBar(slot)}
                 onPointerLeave={leaveBar}
-              ><span className="home-bar__fill" /><BarParts slot={slot} series={series} sources={VIEW_SOURCES[postsView]} parts={parts} onEnterPart={enterPart} onLeavePart={leavePart} /></span>)}
+              ><span className="home-bar__fill" /><BarParts slot={slot} series={series} sources={sources[postsView]} parts={parts} onEnterPart={enterPart} onLeavePart={leavePart} /></span>)}
               {X_LABEL_CENTER.map(center => <span key={center} className="home-chart__x" data-x style={{ '--x': center } as React.CSSProperties} />)}
               <span className="home-tip">
                 <span className="home-tip__date" />

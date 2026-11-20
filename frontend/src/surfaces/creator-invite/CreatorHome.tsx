@@ -90,7 +90,7 @@ function CreatorHome({ invite, asked, campaignId }: { invite: Invite; asked: Cre
   let content: ReactNode;
   if (page === 'money') {
     content = earning
-      ? <FounderMoneyScreen campaignId={homeId} shopName={kit.head?.title ?? ''} onPage={next => go(next)} />
+      ? <FounderMoneyScreen campaignId={homeId} shopName="" onPage={next => go(next)} />
       : <CreatorFrame page="money" onPage={go}><Empty
           title="Money made"
           line="Nothing made yet. Accept a pitch, post, and what you earn shows up here."
@@ -98,7 +98,7 @@ function CreatorHome({ invite, asked, campaignId }: { invite: Invite; asked: Cre
           to={homePath(invite.token, 'pitches')}
         /></CreatorFrame>;
   } else if (page === 'payouts') {
-    const payouts = <FounderPayoutsScreen campaignId={homeId} shopName={kit.head?.title ?? ''} onPage={next => go(next)} onBack={() => go('management')} />;
+    const payouts = <FounderPayoutsScreen campaignId={homeId} shopName="" onPage={next => go(next)} onBack={() => go('management')} />;
     // An account's payouts are its own Stripe's: the page opens once Stripe says they're set up.
     content = invite.account
       ? <AccountPayoutsGate onPage={go} setUp={<HomeKitProvider value={{ ...kit, payouts: { ...kit.payouts, alreadySetUp: true } }}>{payouts}</HomeKitProvider>} />

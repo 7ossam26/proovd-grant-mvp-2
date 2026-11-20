@@ -58,6 +58,7 @@ import type {
   CreatorSettingsView,
 } from '../../surfaces/creator/api.js';
 import type { BackerPageData, BackerSupportView, CommentThread } from '../public/backer/api.js';
+import type { CampaignPageContent } from '@proovd/shared';
 import type { LiveCampaignResponse } from '../public/campaign/api.js';
 import type { Quote, PreorderSuccess } from '../public/checkout/api.js';
 import type { DigestPreferenceView } from '../../surfaces/notifications/DigestPreference.js';
@@ -79,6 +80,8 @@ export const QA = {
   title: 'The Bench Lamp',
   founderLegalName: 'Harlow Instruments LLC',
   founderDisplayName: 'Rae Harlow',
+  /** The reward package's own id: what the designed page's plan carries, and the checkout opens for. */
+  rewardId: 'reward-qa-1',
   rewardSku: 'BENCH-1',
   rewardTitle: 'Founding Edition — Walnut',
   rewardSubtotal: '120.00',
@@ -1686,6 +1689,7 @@ const liveCampaign: LiveCampaignResponse = {
     closesAt: QA.closesAt,
     rewards: [
       {
+        id: QA.rewardId,
         sku: QA.rewardSku,
         title: QA.rewardTitle,
         priceCents: '12000',
@@ -1755,6 +1759,41 @@ const liveCampaign: LiveCampaignResponse = {
   indexable: true,
   attribution: { handle: '@solderandsawdust', status: 'verified' },
   updates: [],
+};
+
+/**
+ * The same campaign's designed page (2026-11-20): what a live campaign's
+ * address frames and feeds. Its one plan is the reward above, by id.
+ */
+const livePageContent: CampaignPageContent = {
+  campaignId: QA.campaignId,
+  name: QA.title,
+  logo: null,
+  colors: ['#1B2A41'],
+  headline: 'A lamp that holds its position.',
+  description: 'A bench lamp that holds its position.',
+  story: 'We built the first one for our own bench.',
+  visuals: [],
+  founder: { name: QA.founderDisplayName, avatar: null },
+  plans: [
+    {
+      id: QA.rewardId,
+      title: QA.rewardTitle,
+      priceCents: '12000',
+      afterLaunchPriceCents: null,
+      features: ['One lamp', 'One clamp base', 'One spare bulb'],
+      description: null,
+    },
+  ],
+  faqs: [{ id: 'faq-qa-1', question: 'When will I get it?', answer: `We commit to ${QA.delivery}.` }],
+  communityUrl: null,
+  socials: [],
+  interview: { audio: null, transcript: null },
+  orderThreshold: 40,
+  backers: 1,
+  opensAt: '2026-08-20T15:00:00.000Z',
+  closesAt: QA.closesAt,
+  design: null,
 };
 
 export const QA_QUOTE: Quote = {
@@ -2093,6 +2132,7 @@ export const QA_ROUTES: StubRoute[] = [
   /* Public campaign, checkout, and the magic link (§18, §19, §20) */
   { match: /\/api\/campaign\/[^/]+\/checkout\/quote$/, body: QA_QUOTE },
   { match: /\/api\/campaign\/[^/]+\/preorder$/, body: QA_PREORDER_SUCCESS },
+  { match: /\/api\/campaign\/[^/]+\/page-content$/, body: { content: livePageContent } },
   { match: /\/api\/campaign\/[^/?]+(\?.*)?$/, body: liveCampaign },
   { match: /\/api\/link\/[^/]+\/page$/, body: backerPage },
   { match: /\/api\/link\/[^/]+\/comments/, body: { thread: commentThread } },

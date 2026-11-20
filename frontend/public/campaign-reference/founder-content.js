@@ -61,10 +61,15 @@
       brand.apply(designed.color, designed.mode, designed.vibe, Array.isArray(designed.colors) && designed.colors.length ? designed.colors : undefined);
       return;
     }
-    // …then the colours from setup, at the middle of the Vibe slider.
-    const chosen = Array.isArray(content.colors) ? content.colors.filter(hex).slice(0, 4) : [];
+    // …then the colours from setup, at the middle of the Vibe slider. A gradient
+    // the Founder set stays one entry, whole (2026-11-20; `brand.swatch`), and the
+    // page's main colour is the first entry's own colour (a gradient's first stop).
+    // (A browser still holding the older theme script has neither helper: plain colours only, as before.)
+    const swatch = brand.swatch || (value => (hex(value) ? value : null));
+    const solidOf = brand.solidOf || (value => value);
+    const chosen = Array.isArray(content.colors) ? content.colors.map(swatch).filter(Boolean).slice(0, 4) : [];
     const colors = chosen.length ? chosen : [DEFAULT_COLOR];
-    brand.apply(colors[0], 'light', MID_VIBE, colors.map((color, i) => ({ color, role: i === 0 ? 'primary' : 'auto' })));
+    brand.apply(solidOf(colors[0]), 'light', MID_VIBE, colors.map((color, i) => ({ color, role: i === 0 ? 'primary' : 'auto' })));
   }
 
   /*
@@ -98,8 +103,12 @@
     set(next);
   }
 
+  // Whether what is held came from the host on this load, and not from this tab's cached copy.
+  let given = false;
+
   function set(content) {
     current = content && typeof content === 'object' ? content : null;
+    given = true;
     try {
       if (current) sessionStorage.setItem(KEY, JSON.stringify(current));
       else sessionStorage.removeItem(KEY);
@@ -119,9 +128,15 @@
     if (content && typeof content.name === 'string' && content.name.trim()) document.title = content.name.trim();
   };
 
-  // The cached copy's title and colours, as early as the theme script allows.
-  // (Not in Admin's editor, which starts from the campaign's own brand, freshly read.)
-  if (current) document.addEventListener('DOMContentLoaded', () => { retitle(current); if (!ADMIN) applyColors(current); }, { once: true });
+  // The title and colours of what is held once the document is ready, which is as early as the theme script
+  // allows: the cached copy's, or content the host sent before that script had loaded (it answers the page's
+  // hello at once, and the colours could not be applied then; 2026-11-20). Admin's editor starts from the
+  // campaign's own brand, freshly read, so there only what the host gave on this load counts, never the cache.
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!current) return;
+    retitle(current);
+    if (given || !ADMIN) applyColors(current);
+  }, { once: true });
 
   if (window.parent !== window) {
     addEventListener('message', event => {

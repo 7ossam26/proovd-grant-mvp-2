@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { liveGsap, useScrollThumb, type Timeline } from './FounderHomeScreens.js';
 import { PODIUM, formatTick, leaderboardFor, type ArtCrop, type LeaderboardCreator, type LeaderboardView } from './founder-home-data.js';
+import { useLeaderboard } from './home-kit.js';
 
 const ASSETS = '/assets/founder-home';
 
@@ -183,7 +184,7 @@ export function Podium({ creators = PODIUM }: { creators?: readonly LeaderboardC
           >
             <span className={`home-board__photo${creator.crop ? ' is-art' : ''}`} style={cropStyle(creator.crop?.podium)}><img src={creator.image} alt="" /></span>
           </span>
-          <p className="home-board__handle" style={{ '--x': place.handleX, '--b': place.handleBase } as CSSProperties} aria-hidden="true">{creator.handle}</p>
+          <p className={`home-board__handle${creator.own ? ' is-own' : ''}`} style={{ '--x': place.handleX, '--b': place.handleBase } as CSSProperties} aria-hidden="true">{creator.handle}</p>
           <p
             className="home-board__pill"
             {...glintData(pill.stops)}
@@ -243,7 +244,7 @@ function Row({ creator, place }: { creator: LeaderboardCreator; place: number })
   >
     <span className={`home-board__avatar${creator.crop ? ' is-art' : ''}`} style={cropStyle(creator.crop?.row)}><img src={creator.image} alt="" /></span>
     <span className="home-board__role">{creator.role}</span>
-    <span className="home-board__name">{creator.handle}</span>
+    <span className={`home-board__name${creator.own ? ' is-own' : ''}`}>{creator.handle}</span>
     {COLUMNS.map(column => <span key={column.label} className="home-board__figure" style={{ '--c': column.center } as CSSProperties}>
       <span className="home-board__figure-label">{`${column.label} `}</span>{column.value(creator)}
     </span>)}
@@ -252,7 +253,10 @@ function Row({ creator, place }: { creator: LeaderboardCreator; place: number })
 
 export function Leaderboard({ sectionRef }: { sectionRef: RefObject<HTMLElement | null> }) {
   const [view, setView] = useState<LeaderboardView>('top');
-  const creators = useMemo(() => leaderboardFor(view), [view]);
+  // The sample's creators, with a Founder's own affiliates in the top places in their preview (home-kit).
+  const board = useLeaderboard().creators;
+  const creators = useMemo(() => leaderboardFor(view, board), [view, board]);
+  const podium = useMemo(() => board.slice(0, PLACES.length), [board]);
   const rows = useRef<HTMLOListElement>(null);
   const thumb = useRef<HTMLSpanElement>(null);
   // The bar only shows when there are more rows than fit, as under All.
@@ -269,7 +273,7 @@ export function Leaderboard({ sectionRef }: { sectionRef: RefObject<HTMLElement 
   }, [view, placeThumb]);
 
   return <section className="home-board" ref={sectionRef} aria-label="Creator leaderboard">
-    <Podium />
+    <Podium creators={podium} />
 
     <div className="home-board__list">
       <div className="home-board__views" role="tablist" aria-label="Leaderboard">

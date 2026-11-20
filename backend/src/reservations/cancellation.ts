@@ -37,6 +37,7 @@ import type { StripeGateway } from '../payments/stripe-client.js';
 import type { AuditWriter } from '../auth/audit.js';
 import type { Notifier } from '../notifications/send.js';
 import { sendCancellationConfirmation } from '../notifications/backer.js';
+import { tellFounder } from '../founder-notifications/feed.js';
 import { formatUtcInstant } from './consent.js';
 
 export interface CancelReservationDeps {
@@ -196,6 +197,14 @@ export async function cancelReservation(
       `. SetupIntent ${existing.setupIntentId ?? 'n/a'} preserved as history.`,
     actorId: input.actor,
     newValue: { referenceSafeDetach: safeToDetach, detached },
+  });
+
+  // The Founder's own list (2026-11-19): a backer they were told about has gone.
+  await tellFounder(db, {
+    campaignId: existing.campaignId,
+    kind: 'backer_canceled',
+    dedupeKey: `backer_canceled:${input.reservationId}`,
+    detail: { who: existing.backerEmail, plan: existing.rewardTitle },
   });
 
   // §27.5 / Appendix B.4: `Canceled — you were not charged`. Keyed on the

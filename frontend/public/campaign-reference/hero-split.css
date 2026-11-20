@@ -1,17 +1,35 @@
-/* Desktop hero: the visual owns the left half of the screen, top to bottom, and
-   the logo, nav, headline and offer share one left edge in the right half.
-   Below 901px the page keeps its stacked layout. */
+/* Desktop hero: the visual owns the left of the screen, top to bottom, and the
+   logo, nav, headline and offer share one left edge in the rest of it. The visual
+   has about a third (`--split-media`) and the words the rest: it was half and half,
+   and the owner asked for the visual's side thinner, "more 35/65" (2026-11-20).
+   In a window under 1280px it stops thinning at 448px, what its dock needs to hold
+   "Placeholder content" clear of the slide dots, so there it has more than its 35%.
+   Below 901px the page keeps its stacked layout.
+
+   With the wider side theirs, the words and the logo grew to suit it (the owner, the
+   same day: "make these bigger ... the logo and the content so they don't look
+   awkward"; at 620px wide in a column of 1076 they sat small in one corner of it):
+   - the words run the width of their column, edge to edge with the nav above them,
+     and everything in the column is a quarter bigger (`--hero-unit`, which sizes all
+     of it). That keeps the measure the hero was drawn with, about 587 units a line.
+     Under 1280px, where the column is narrower than its 65%, the extra eases off, and
+     by 1000px there is none.
+   - the logo is a quarter bigger as words and half as tall again as a picture
+     (`--split-logo`): a square mark was 35px high beside a 57px headline. */
 @media (min-width: 901px) {
   html body #campaign-page {
     position: relative;
+    --split-media: max(35%, 448px);
     --split-inner: clamp(40px, 5.5vw, 104px);
     --split-dock: 64px;
+    --split-top: clamp(24px, 5dvh, 44px);
+    --split-logo: calc(40 * var(--hero-unit));
   }
 
   html body #campaign-page > header {
     position: absolute !important;
     top: 0;
-    left: 50%;
+    left: var(--split-media);
     right: 0;
     z-index: 2;
     box-sizing: border-box !important;
@@ -19,9 +37,16 @@
     max-width: none !important;
     height: auto !important;
     margin: 0 !important;
-    padding: clamp(24px, 5dvh, 44px) var(--split-inner) 0 !important;
+    padding: var(--split-top) var(--split-inner) 0 !important;
   }
   html body #campaign-page > header::before { display: none; }
+  html body #campaign-page > header #campaign-logo { font-size: calc(32.5 * var(--hero-unit)) !important; }
+  /* A picture logo (content-overrides.js) is given a height in pixels, once, from the words' size. Here it
+     follows the window like the rest of the header; a wide wordmark is held to its width instead. */
+  html body #campaign-page > header #campaign-logo img.cz-logo {
+    height: var(--split-logo) !important;
+    max-width: calc(3.75 * var(--split-logo)) !important;
+  }
 
   html body #campaign-page #hero {
     width: 100%;
@@ -29,7 +54,7 @@
     min-height: 100dvh;
     margin: 0;
     padding: 0;
-    grid-template-columns: 50% 50%;
+    grid-template-columns: var(--split-media) calc(100% - var(--split-media));
     align-content: stretch;
     align-items: stretch;
     gap: 0;
@@ -37,12 +62,16 @@
   html body #campaign-page #hero::before { left: 0; width: 100%; }
 
   html body #campaign-page #hero #hero-action {
+    --hero-unit: calc(var(--hero-layout-unit) + clamp(0px, (100vw - 1000px) * .00087, var(--hero-layout-unit) * .25));
     box-sizing: border-box;
     justify-content: center;
     height: auto;
-    padding: 96px var(--split-inner) 48px;
+    /* Clear of the logo above it, however tall that is. */
+    padding: calc(var(--split-top) + var(--split-logo) + 28px) var(--split-inner) 48px;
   }
-  html body #campaign-page #hero #hero-action > * { width: 100%; max-width: 620px; }
+  /* The column's own width, in practice; the limit is for a window wide enough to pull a line too long
+     (past 2560px or so; about 40 of the paragraph's ems). */
+  html body #campaign-page #hero #hero-action > * { width: 100%; max-width: calc(760 * var(--hero-unit)); }
   html body #campaign-page #hero #campaign-heading { text-wrap: balance; }
   html body #campaign-page #hero #campaign-heading br { display: none; }
 

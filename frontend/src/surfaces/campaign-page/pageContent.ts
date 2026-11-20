@@ -16,6 +16,8 @@ import type { CampaignPageContent } from '@proovd/shared';
 import { fetchPageContent, fetchPageStatus } from '../founder/api.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** How long after a read fails it is asked again, where a page asks for that. */
+const ASK_AGAIN_MS = 900;
 
 /**
  * The signed-in Founder's campaign page, once Admin has approved it.
@@ -33,28 +35,48 @@ export interface FounderPage {
   retry: () => void;
 }
 
-export function useFounderPageContent(campaignId: string): FounderPage {
+export function useFounderPageContent(campaignId: string, { again = 0 }: {
+  /**
+   * How many times a read that failed is asked again by itself before `failed` says so (2026-11-20). A page that
+   * shows the Founder's own campaign page waits on this rather than showing anything in its place: one missed
+   * answer (the server restarting, a dropped connection) is not a reason to give up on it.
+   */
+  again?: number;
+} = {}): FounderPage {
   const sample = !UUID.test(campaignId);
   const [content, setContent] = useState<CampaignPageContent | undefined>(undefined);
   const [approved, setApproved] = useState<boolean | undefined>(sample ? true : undefined);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // How many times this campaign's read has been asked again by itself since it last answered, or was asked by hand.
+  const asked = useRef({ campaignId, times: 0 });
+  if (asked.current.campaignId !== campaignId) asked.current = { campaignId, times: 0 };
   useEffect(() => {
     setContent(undefined);
     setFailed(false);
     setApproved(sample ? true : undefined);
     if (sample) return;
     let cancelled = false;
+    let timer = 0;
     fetchPageContent(campaignId)
       .then((result) => {
         if (cancelled) return;
+        asked.current.times = 0;
         setApproved(result.approved);
         setContent(result.content ?? undefined);
       })
-      .catch(() => { if (!cancelled) setFailed(true); });
-    return () => { cancelled = true; };
+      .catch(() => {
+        if (cancelled) return;
+        if (asked.current.times < again) {
+          asked.current.times += 1;
+          timer = window.setTimeout(() => setAttempt((n) => n + 1), ASK_AGAIN_MS);
+        } else setFailed(true);
+      });
+    return () => { cancelled = true; window.clearTimeout(timer); };
+    // `again` is how the page was asked for, not a reason to ask again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaignId, sample, attempt]);
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  const retry = useCallback(() => { asked.current.times = 0; setAttempt((n) => n + 1); }, []);
   return { content, approved, failed, retry };
 }
 

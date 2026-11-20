@@ -61,6 +61,7 @@ import { readSettingValue } from '../settings/service.js';
 import { campaignEnforcementHold } from '../support/enforcement-hold.js';
 import { day14PaymentBlock } from '../fulfillment/payment-block.js';
 import { dayAfterClose } from './creator-close.js';
+import { tellFounder } from '../founder-notifications/feed.js';
 import {
   canMoveW9State,
   W9_STATE_LINES,
@@ -323,6 +324,13 @@ export async function requestFounderW9(
       '§22.3: W-9 requested immediately after close. A missing or unverified W-9 blocks every Founder payment (§33.8.9).',
     newValue: { w9RecordId: inserted.record.id },
     actorId: input.actor,
+  });
+
+  // The Founder's own list (2026-11-19): the first step of being paid is theirs.
+  await tellFounder(deps.db, {
+    campaignId: input.campaignId,
+    kind: 'w9_requested',
+    dedupeKey: `w9_requested:${inserted.record.id}`,
   });
 
   if (deps.notifier && deps.context) {
@@ -1048,6 +1056,14 @@ export async function createFounderPayment(
     actorId: input.actor,
   });
 
+  // The Founder's own list (2026-11-19): a payment is approved, and when it is due.
+  await tellFounder(deps.db, {
+    campaignId: input.campaignId,
+    kind: 'payment_ready',
+    dedupeKey: `payment_ready:${inserted.id}`,
+    detail: { amountCents: inserted.amountCents.toString(), dueAt: inserted.dueAt.toISOString() },
+  });
+
   return { status: 'created', payment: inserted };
 }
 
@@ -1166,6 +1182,14 @@ export async function releaseFounderPayment(
       `Campaign moved to ${transition.to}. Under the approved direct-charge configuration the funds already settled to the Founder's account; this is the recorded release decision.`,
     newValue: { paymentId: payment.id, kind: input.kind },
     actorId: input.actor,
+  });
+
+  // The Founder's own list (2026-11-19): the payment is released.
+  await tellFounder(deps.db, {
+    campaignId: input.campaignId,
+    kind: 'payment_released',
+    dedupeKey: `payment_released:${released.id}`,
+    detail: { amountCents: released.amountCents.toString() },
   });
 
   if (deps.notifier && deps.context) {

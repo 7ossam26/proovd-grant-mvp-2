@@ -1,20 +1,30 @@
 /*
- * The intro a Founder's preview opens on (2026-11-18): the demo "loading", to
- * the user's design. Positions and sizes are the design's own pixels, drawn
- * 2000 × 1239 and scaled to the window as the dashboards are (--p), measured
- * from the window's middle so it holds its place on any shape of screen:
+ * The intro a Founder's preview opens on: the demo "loading" (2026-11-18),
+ * and then the recap of what happened "while you were gone" (2026-11-19),
+ * both to the user's design. Positions and sizes are the design's own pixels,
+ * drawn 2000 × 1239 and scaled to the window as the dashboards are (--p),
+ * measured from the window's middle so it holds its place on any shape of
+ * screen:
  *
- *  · the invitation's sky (creator-invite.css, .ci-intro__sky), clear through
- *    the middle, over the page's #fafafa;
- *  · the loader: a sticker 432 across, and 82 under it "Loading Demo" with its
- *    count 402 along, the two together 486 across and centred. It is this that
- *    steps 521 to the left (FounderPreviewMoment moves it);
+ *  · the night the demo loads in (#000a04: the user first gave #001407, then
+ *    asked for "a bit of a darker black"), a field of its own that lifts
+ *    away, with whatever is left on it, when the loading is done;
+ *  · on it the loader: a sticker 432 across, and 82 under it "Loading Demo"
+ *    with its count 402 along, the two together 486 across and centred. It is
+ *    this that steps 521 to the left (FounderPreviewMoment moves it);
  *  · the sentence it makes room for: white, Satoshi 500 at 55, on lines of 75,
  *    905 across from 135 left of the middle, its own middle on the window's.
- *    Each word rises through its own line, as the invitation's hello does.
+ *    Each word rises through its own line, as the invitation's hello does;
+ *  · under the night, the invitation's sky (creator-invite.css,
+ *    .ci-intro__sky), clear through the middle, over the page's #fafafa, and
+ *    on it the recap (FounderPreviewRecap): a line, the day's three figures on
+ *    their cards, and who did best.
+ *
+ * Type is Satoshi throughout. The big figures are Satoshi stretched tall, as
+ * the design has them: a plain scaleY on the figure, about its baseline.
  *
  * All the motion is GSAP's; this sheet only says where things stand. No
- * shadows, no card: the sky, the sticker and the words are the intro.
+ * shadows: the sky, the sticker, the cards and the words are the intro.
  */
 
 .fp-moment {
@@ -35,8 +45,11 @@
 .fp-moment *::before,
 .fp-moment *::after { box-sizing:border-box; }
 
-.fp-moment__sky { position:absolute; inset:0; background:#5aaff9; }
-.fp-moment__sky img { display:block; width:100%; height:100%; object-fit:cover; }
+.fp-moment__sky { position:absolute; inset:0; background:#5aaff9; will-change:transform, opacity; }
+.fp-moment__sky img { display:block; width:100%; height:100%; max-width:none; object-fit:cover; }
+
+/* The night the demo loads in. The loader and its sentence stand on it, and leave with it. */
+.fp-moment__night { position:absolute; inset:0; background:#000a04; will-change:transform; }
 
 /* The loader: the sticker, and under it what it is doing and how far along. */
 .fp-load { position:absolute; left:50%; top:50%; width:calc(486 * var(--p)); margin:calc(-206 * var(--p)) 0 0 calc(-243 * var(--p)); will-change:transform; }
@@ -61,6 +74,92 @@
 .fp-moment__next { position:absolute; right:4.25%; bottom:6%; padding:0; border:0; background:none; color:#fafafa; font:700 clamp(14px, 1.1vw, 20px)/1.2 'Satoshi',sans-serif; text-decoration:underline; text-underline-offset:4px; cursor:pointer; opacity:0; }
 .fp-moment__next:focus-visible { opacity:1; outline:2px solid #fafafa; outline-offset:4px; }
 
+/* ── The recap (2026-11-19): on the sky, under the night ───────────────────── */
+
+/* Once the loading is done a click no longer moves anything on: the recap has its own way past. */
+.fp-moment[data-phase="recap"] { cursor:default; }
+.fp-moment[data-phase="recap"] .fp-moment__next { visibility:hidden; }
+.fp-moment[data-phase="load"] .fp-skip { visibility:hidden; }
+
+.fp-recap { position:absolute; inset:0; color:#fafafa; will-change:transform, opacity; }
+.fp-recap__beat { position:absolute; inset:0; }
+.fp-recap p,
+.fp-recap h2,
+.fp-recap h3,
+.fp-recap ul { max-width:none; margin:0; padding:0; letter-spacing:0; }
+
+/* A · the line: Satoshi 700 at 125, its baseline 31 under the window's middle. */
+.fp-recap__head { position:absolute; left:0; right:0; top:calc(50% - 79.3 * var(--p)); color:#fafafa; font-size:calc(125.2 * var(--p)); font-weight:700; line-height:1; text-align:center; white-space:nowrap; }
+/* Bold at this size hangs lower than the sentence's words do. */
+.fp-recap__head .fp-w { padding-bottom:.2em; margin-bottom:-.2em; }
+
+/*
+ * B · a figure's card. Each is laid out where the design first shows it, at the largest it is ever shown:
+ * Clicks in the middle (624 × 548), Revenue right of the middle (771 × 677), Views at the right (361 × 317).
+ * Where Clicks and Revenue go from there is FounderPreviewRecap's to say (POSES); a card is one piece, so its
+ * label and figure shrink with it.
+ */
+.fp-card { position:absolute; left:calc(50% + var(--x) * var(--p)); top:calc(50% + var(--y) * var(--p)); width:calc(var(--w) * var(--p)); height:calc(var(--h) * var(--p)); border-radius:calc(var(--r) * var(--p)); background:#fafafa; color:#000; will-change:transform, opacity; }
+.fp-card--clicks { --x:-311.5; --y:-213; --w:624; --h:548; --r:30; --label:67.8; --label-top:61; --num:208.8; --num-top:296.7; --num-x:-3.4; --stretch:1.87; --ink:#0088ff; }
+.fp-card--revenue { --x:-172.5; --y:-289; --w:771; --h:677; --r:36; --label:80.3; --label-top:65.4; --label-weight:500; --num:220.3; --num-top:402.5; --stretch:2.13; --ink:#fafafa; background:#41ed98; color:#fafafa; }
+.fp-card--views { --x:434.75; --y:-109; --w:361.5; --h:317; --r:17.4; --label:39.2; --label-top:35; --num:120.3; --num-top:180.9; --num-x:-1.5; --stretch:2.03; --ink:#0088ff; }
+.fp-card__label { position:absolute; left:0; right:0; top:calc(var(--label-top) * var(--p)); font-size:calc(var(--label) * var(--p)); font-weight:var(--label-weight, 400); line-height:1; text-align:center; white-space:nowrap; }
+.fp-card__figure { position:absolute; left:0; right:0; top:calc(var(--num-top) * var(--p)); translate:calc(var(--num-x, 0) * var(--p)) 0; color:var(--ink); font-size:calc(var(--num) * var(--p)); font-weight:500; line-height:1; text-align:center; white-space:nowrap; }
+/* Stretched tall about its baseline, which on a line as tall as its type is 88.5% of the way down. */
+.fp-card__num { display:inline-block; transform:scaleY(var(--stretch)); transform-origin:50% 88.5%; }
+/*
+ * A figure's column: as wide as the digit it lands on (__size, never seen), with the digits it rolls through
+ * stacked in it (__strip) and resting on the last. It is cut top and bottom only, to the height of a digit
+ * and no more, so the digits passing through never show over the card's label; and not at its sides, so a
+ * wider digit passing through is not shaved.
+ */
+.fp-d { display:inline-block; position:relative; height:1em; vertical-align:top; clip-path:inset(.11em -.35em .08em); }
+.fp-d--plain { clip-path:none; }
+.fp-d__size { visibility:hidden; }
+.fp-d__strip { position:absolute; left:50%; top:0; transform:translate(-50%, calc(-100% + 1em)); will-change:transform; }
+.fp-d__strip > span { display:block; height:1em; text-align:center; }
+
+/* C · who did best: their picture over their kind and handle, 614 × 779, left of the middle. */
+.fp-aff { position:absolute; left:calc(50% - 754.5 * var(--p)); top:calc(50% - 360 * var(--p)); width:calc(614 * var(--p)); height:calc(779 * var(--p)); border-radius:calc(46 * var(--p)); background:#fafafa; color:#0088ff; will-change:transform, opacity; }
+.fp-aff__photo { position:absolute; left:0; top:0; width:100%; height:calc(599 * var(--p)); border-radius:calc(46 * var(--p)); overflow:hidden; background:#ebf0f1; }
+.fp-aff__photo img { display:block; width:100%; height:100%; max-width:none; object-fit:cover; will-change:transform; }
+.fp-aff__role { position:absolute; left:0; right:0; top:calc(639.6 * var(--p)); font-size:calc(31 * var(--p)); font-weight:400; line-height:1; text-align:center; white-space:nowrap; }
+/* A handle longer than the card is cut short rather than spilling out of it. */
+.fp-aff__handle { position:absolute; left:calc(30 * var(--p)); right:calc(30 * var(--p)); top:calc(683.8 * var(--p)); overflow:hidden; font-size:calc(50.4 * var(--p)); font-weight:400; line-height:1.3; text-align:center; text-overflow:ellipsis; white-space:nowrap; }
+
+/* What they brought: the line, and the three chips, in the homepage's own Quick Facts colours. */
+.fp-best { position:absolute; left:calc(50% - 13.4 * var(--p)); top:calc(50% - 264 * var(--p)); width:calc(784 * var(--p)); height:calc(512.3 * var(--p)); }
+.fp-best__head { width:calc(560 * var(--p)); color:#fafafa; font-size:calc(67.6 * var(--p)); font-weight:400; line-height:1.4645; }
+.fp-best__chips { list-style:none; }
+/*
+ * A chip is wiped in from the left: its colour (__in) slides in from that side, and its words (__hold) are
+ * held where they stand by sliding as far the other way, so the colour's leading edge is what uncovers them.
+ */
+.fp-chip { position:absolute; left:calc(249.9 * var(--p)); top:calc(var(--t) * var(--p)); height:calc(106.5 * var(--p)); overflow:hidden; }
+.fp-chip--views { --t:111; }
+.fp-chip--clicks { --t:264; }
+.fp-chip--revenue { --t:405; }
+.fp-chip__in { display:block; height:100%; overflow:hidden; will-change:transform; }
+.fp-chip__hold { display:block; height:100%; padding:calc(17.5 * var(--p)) calc(25 * var(--p)) 0 calc(19 * var(--p)); font-size:calc(67.75 * var(--p)); font-weight:400; line-height:1; white-space:nowrap; will-change:transform; }
+.fp-chip--views .fp-chip__in { background:#fee7a6; color:#ff8d28; }
+.fp-chip--clicks .fp-chip__in { background:#defafc; color:#0088ff; }
+.fp-chip--revenue .fp-chip__in { background:#41ed98; color:#fafafa; }
+
+/* The way past the recap, in its corner: sized by its own type, so it keeps its shape at any size. */
+.fp-skip { position:absolute; right:calc(69 * var(--p)); bottom:calc(54.5 * var(--p)); display:flex; align-items:flex-end; gap:.78em; padding:0 0 .53em; border:0; background:none; color:#fafafa; font:700 max(16px, calc(50.5 * var(--p)))/1 'Satoshi',sans-serif; letter-spacing:0; white-space:nowrap; cursor:pointer; }
+.fp-skip svg { display:block; width:.97em; height:.95em; max-width:none; overflow:visible; }
+.fp-skip__line { position:absolute; left:0; right:0; bottom:0; height:max(2px, .06em); background:currentColor; transform-origin:0 50%; }
+.fp-skip:focus-visible { outline:2px solid #fafafa; outline-offset:6px; }
+
+/* Nothing moves: the recap's parts stand in turn (FounderPreviewRecap, stillRecap), each as it ends up. */
+.fp-moment.is-still[data-phase="recap"] .fp-moment__night { visibility:hidden; }
+.fp-moment.is-still .fp-recap__beat { visibility:hidden; }
+.fp-moment.is-still[data-beat="a"] .fp-recap__beat--a,
+.fp-moment.is-still[data-beat="b"] .fp-recap__beat--b,
+.fp-moment.is-still[data-beat="c"] .fp-recap__beat--c { visibility:visible; }
+.fp-moment.is-still .fp-card--clicks { transform:translate(calc(-616.5 * var(--p)), calc(-11.5 * var(--p))) scale(.5785); }
+.fp-moment.is-still .fp-card--revenue { transform:translate(calc(-213.5 * var(--p)), calc(-.5 * var(--p))) scale(.9546); }
+
 /* Phones and small tablets: the two stack. The loader starts in the middle and steps up; the sentence comes in under it. */
 @media (max-width:700px) {
   .fp-load { width:232px; margin:-128px 0 0 -116px; }
@@ -69,4 +168,19 @@
   .fp-load__count { left:auto; right:0; }
   .fp-moment__say { left:28px; right:28px; top:calc(50% + 40px); width:auto; transform:none; font-size:24px; line-height:1.32; }
   .fp-moment.is-still .fp-load { transform:translateY(-13dvh); }
+
+  /*
+   * The recap's pieces are the same, drawn larger for the width and stacked: Clicks steps up rather than aside,
+   * Revenue keeps the middle and Views comes in under it; who did best stands over what they brought.
+   */
+  .fp-recap { --p:min(calc(100vw / 915), calc(100dvh / 1900)); }
+  .fp-recap__head { left:24px; right:24px; top:50%; transform:translateY(-50%); font-size:calc(104 * var(--p)); line-height:1.12; white-space:normal; }
+  .fp-card--clicks { --x:-312; --y:-274; }
+  .fp-card--revenue { --x:-385.5; --y:-338.5; }
+  .fp-card--views { --x:-180.75; --y:383; }
+  .fp-moment.is-still .fp-card--clicks { transform:translate(0, calc(-541.5 * var(--p))) scale(.5785); }
+  .fp-moment.is-still .fp-card--revenue { transform:scale(.9546); }
+  .fp-aff { left:calc(50% - 307 * var(--p)); top:calc(50% - 685.5 * var(--p)); }
+  .fp-best { left:calc(50% - 392 * var(--p)); top:calc(50% + 173.5 * var(--p)); }
+  .fp-skip { right:24px; bottom:calc(22px + env(safe-area-inset-bottom)); font-size:18px; }
 }

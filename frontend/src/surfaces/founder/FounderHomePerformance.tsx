@@ -13,6 +13,7 @@ import {
   type Metric,
   type Range,
 } from './founder-home-data.js';
+import { useHomeDay } from './home-kit.js';
 
 /*
  * The Performance tab: the homepage's chart card for one creator. Positions
@@ -35,10 +36,12 @@ const DRAWN_CREATOR = LEADERBOARD.find(creator => creator.id === 'charles')!;
  * The design draws Charles's chart with the campaign's own figures. The other
  * creators keep its shape, scaled by how they compare with him on the leaderboard.
  */
-export function creatorSeries(creator: LeaderboardCreator, metric: Metric, range: Range): HomeSeries {
-  const drawn = seriesFor(metric, range);
+export function creatorSeries(creator: LeaderboardCreator, metric: Metric, range: Range, day?: number): HomeSeries {
+  const drawn = seriesFor(metric, range, day);
   const figure = FIGURE[metric];
-  const scale = creator[figure] / DRAWN_CREATOR[figure];
+  // How they compare over the whole campaign: on a sim's day the chart is already that day's, and so is their row.
+  const place = LEADERBOARD.find(other => other.id === creator.id) ?? creator;
+  const scale = place[figure] / DRAWN_CREATOR[figure];
   if (scale === 1) return drawn;
   const values = drawn.values.map(value => Math.round(value * scale));
   return { ...drawn, values, tips: values, total: values.reduce((sum, value) => sum + value, 0), step: axisStep(Math.max(...values)) };
@@ -47,7 +50,7 @@ export function creatorSeries(creator: LeaderboardCreator, metric: Metric, range
 export function CreatorPerformance({ creator }: { creator: LeaderboardCreator }) {
   const [metric, setMetric] = useState<Metric>('views');
   const [range, setRange] = useState<Range>('week');
-  const series = creatorSeries(creator, metric, range);
+  const series = creatorSeries(creator, metric, range, useHomeDay());
   const total = formatTotal(series.total);
 
   return <section className="home-perf home-manage__swap" aria-label="Creator performance">

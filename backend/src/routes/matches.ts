@@ -5,6 +5,8 @@
  *
  *  · Admin   sets and removes a Founder's affiliates (Application review),
  *            adds an affiliate to the list, and makes an invitation link.
+ *            Reads a post an affiliate handed in and accepts it or asks for a
+ *            change, and moves the campaign's sim day (2026-11-19).
  *  · Founder sees their matches and accepts or passes on each.
  *  · The affiliate sees every Founder pitch they are set for, answers it, and
  *            ends a partnership they had accepted.
@@ -23,6 +25,7 @@ import express from 'express';
 import { and, eq } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
 import type { Auth } from '../auth/auth.js';
+import type { AuditWriter } from '../auth/audit.js';
 import type { TokenService } from '../auth/token-service.js';
 import { requireAdmin, requireFreshSession, requireRole } from '../auth/guards.js';
 import { readAdminReauthWindowSeconds } from '../settings/service.js';
@@ -31,11 +34,15 @@ import { campaigns } from '../db/schema/domain.js';
 import { founderClaimProfiles } from '../db/schema/vetting.js';
 import type { PanelActor } from '../founders/panel/service.js';
 import type { Notifier } from '../notifications/send.js';
-import type { LaunchNotificationContext } from '../launch/notifications.js';
+import { notifyPostVerification, type LaunchNotificationContext } from '../launch/notifications.js';
 import { notifyPostVerificationDue } from '../notifications/internal-queue.js';
+import { setSimDay } from '../campaign/sim.js';
+import logger from '../lib/logger.js';
+import { keepPostStill, type PostStills } from '../live/post-stills.js';
 import {
   affiliateAsset,
   createAffiliate,
+  decideMatchPost,
   endAffiliateMatch,
   issueInvitationLink,
   listAffiliateDirectory,
@@ -59,11 +66,16 @@ import { readPost } from '../affiliates/blog.js';
 export interface MatchesRouterDeps {
   db: Database;
   auth: Auth;
+  /** §17's check writes its own audit event, so deciding a post needs the writer every other decision uses. */
+  audit: AuditWriter;
   tokens: TokenService;
   storage: ObjectStorage;
   /** Where invitation and tracking links point. */
   appBaseUrl: string;
-  /** §27.6: a post handed in tells Admin, as the launched Creator's do. Absent → it is still in the Admin panel. */
+  /**
+   * §27.6: a post handed in tells Admin, as the launched Creator's do. Absent → it is still in the Admin panel.
+   * §27.4: a post Admin decides tells the affiliate, with the same message the launch panel's check sends.
+   */
   notifier?: Notifier | undefined;
   context?: LaunchNotificationContext | undefined;
   internalRecipient?: string | undefined;
@@ -73,6 +85,12 @@ export interface MatchesRouterDeps {
   publicWeb?: WebGet | undefined;
   /** Spotify's Web API with Proovd's own key, for a show's whole list of episodes. Absent → a Spotify show is listed the keyless way. */
   spotify?: SpotifyApi | null | undefined;
+  /**
+   * How an accepted post's still is read from its platform (2026-11-20,
+   * `live/post-stills.ts`). Null or absent: none is read when a post is
+   * accepted (the test harness, which must not reach the network).
+   */
+  postStills?: PostStills | undefined;
 }
 
 function whoOf(req: Request): PanelActor {
@@ -87,7 +105,14 @@ function whoOf(req: Request): PanelActor {
 /** §27.1's shape, so each client can say what happened in the surface that asked. */
 function sendRefusal(res: Response, refusal: MatchRefusal, title = 'That could not be saved'): void {
   const status =
-    refusal.code === 'not_found' ? 404 : refusal.code === 'invalid_value' || refusal.code === 'out_of_range' ? 400 : 422;
+    refusal.code === 'not_found'
+      ? 404
+      : refusal.code === 'invalid_value' || refusal.code === 'out_of_range'
+        ? 400
+        : // Decided already: the request is fine, the post has moved on.
+          refusal.code === 'already_decided'
+          ? 409
+          : 422;
   res.status(status).json({ error: refusal.code, title, whatHappened: refusal.message, next: refusal.next });
 }
 
@@ -95,7 +120,7 @@ const param = (req: Request, name: string): string => String(req.params[name] ??
 const bodyOf = (req: Request): Record<string, unknown> =>
   req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? (req.body as Record<string, unknown>) : {};
 
-export function createMatchesRouter({ db, auth, tokens, storage, appBaseUrl, notifier, context, internalRecipient, publicFetch, publicWeb, spotify }: MatchesRouterDeps): Router {
+export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseUrl, notifier, context, internalRecipient, publicFetch, publicWeb, spotify, postStills }: MatchesRouterDeps): Router {
   const router = Router();
   const admin = requireAdmin(auth);
   const fresh = requireFreshSession(auth, () => readAdminReauthWindowSeconds(db));
@@ -149,6 +174,81 @@ export function createMatchesRouter({ db, auth, tokens, storage, appBaseUrl, not
       return;
     }
     await sendCampaignMatches(res, campaignId);
+  });
+
+  /**
+   * Admin decides a post an affiliate handed in, after reading it (2026-11-19):
+   * `{ outcome: 'accept' }`, or `{ outcome: 'ask_for_change', detail }` with
+   * what needs to change. §17's own check underneath (`decideMatchPost`), so
+   * the first accepted post starts the campaign's sim at day 1. Answers with
+   * the post as it now stands and the campaign's sim day.
+   *
+   * Beside the launch panel's `/verify`, which takes the seven checks one by
+   * one; this is the same decision made from the Affiliates tab.
+   */
+  router.post('/api/admin/post-submissions/:submissionId/decide', admin, fresh, json, async (req, res) => {
+    const body = bodyOf(req);
+    const submissionId = param(req, 'submissionId');
+    const result = await decideMatchPost(
+      db,
+      { audit },
+      {
+        submissionId,
+        outcome: body['outcome'],
+        detail: body['detail'],
+        // `admin:`, as `/verify` records who checked a post.
+        actor: `admin:${req.authUser?.id ?? ''}`,
+      },
+    );
+    if (!result.ok) {
+      sendRefusal(
+        res,
+        result,
+        result.code === 'not_found'
+          ? 'Post not found'
+          : result.code === 'already_decided'
+            ? 'This post is already decided'
+            : 'Your decision was not saved',
+      );
+      return;
+    }
+    // §27.4: the affiliate is told, with the message `/verify` sends. The
+    // decision has committed, so a message that fails is logged, not answered
+    // as a decision that failed.
+    if (notifier && context) {
+      try {
+        await notifyPostVerification(db, notifier, context, { submissionId });
+      } catch (error) {
+        logger.warn({ err: error, submissionId }, 'post decision message not sent');
+      }
+    }
+    res.json({ post: result.post, simDay: result.simDay });
+    // An accepted post's still is read now, for the Founder's homepage to draw it with, apart from this answer:
+    // a platform that is slow or down never holds up a decision.
+    if (postStills && result.post.status === 'passed') {
+      void keepPostStill(db, submissionId, postStills.fetch).catch((error: unknown) => {
+        logger.warn({ err: error, submissionId }, 'post still not read');
+      });
+    }
+  });
+
+  /**
+   * Admin moves a campaign's sim to a day, 1 to 14, forward or back
+   * (2026-11-19). The day moves only here: nothing advances it by itself. The
+   * Founder's and the affiliate's dashboards both follow it. Refused until a
+   * post has been accepted for the campaign, which is what starts the sim.
+   */
+  router.post('/api/admin/campaigns/:campaignId/sim-day', admin, fresh, json, async (req, res) => {
+    const result = await setSimDay(db, whoOf(req), { campaignId: param(req, 'campaignId'), day: bodyOf(req)['day'] });
+    if (!result.ok) {
+      sendRefusal(
+        res,
+        result,
+        result.code === 'not_found' ? 'Campaign not found' : result.code === 'not_started' ? 'The dashboards have not started' : 'The day was not moved',
+      );
+      return;
+    }
+    res.json({ simDay: result.simDay, previous: result.previous });
   });
 
   /** A new affiliate on Proovd's list, with no campaign yet. The directory itself is `GET /api/admin/creators`. */

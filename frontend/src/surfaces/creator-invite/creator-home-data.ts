@@ -104,17 +104,6 @@ function tasksFor(scope: string, picked: readonly Pitch[], resources: string): {
   };
 }
 
-/** The Creator's own channel, for the link under their name at the top of the homepage. */
-function channelLink(handle: string, platform: string | null): { href: string; text: string; label: string } | null {
-  const name = handle.replace(/^@/, '').trim();
-  if (!name) return null;
-  const href = platform === 'youtube' ? `https://youtube.com/@${name}`
-    : platform === 'tiktok' ? `https://tiktok.com/@${name}`
-    : platform === 'instagram' ? `https://instagram.com/${name}`
-    : null;
-  return href ? { href, text: `@${name}`, label: `Open your channel, @${name}` } : null;
-}
-
 /**
  * The Creator's own link for a campaign: what they share, and what their clicks
  * and sales are counted through. An account's is the one Proovd made when both
@@ -170,7 +159,8 @@ export function creatorKit(invite: Invite, active: readonly Pitch[], campaign: s
   const faces = [...new Set(picked.map(pitch => pitch.founderPhoto ?? '/assets/founder-home/founder-avatar.webp'))];
   return {
     menu: CREATOR_MENU,
-    head: { title: invite.profile.firstName || invite.profile.handle, avatar: invite.profile.photo ?? '/assets/avatar.webp', link: channelLink(invite.profile.handle, invite.profile.platform) },
+    // Their picture alone at the top: no name and no link beside it (2026-11-20).
+    head: { avatar: invite.profile.photo ?? '/assets/avatar.webp' },
     money: {
       ...FOUNDER_KIT.money,
       totalLabel: 'Sales through your link',

@@ -92,6 +92,8 @@
   if (c !== lastChecks) {
    const root = document.documentElement;
    if (checks.box) root.style.setProperty('--check-box', checks.box); else root.style.removeProperty('--check-box');
+   // Marked too, so a gradient brand colour knows the boxes have a colour of their own (brand-coverage.css).
+   if (checks.box) root.dataset.checkBox = 'own'; else delete root.dataset.checkBox;
    if (checks.tick) root.style.setProperty('--check-tick', checks.tick); else root.style.removeProperty('--check-tick');
    root.dataset.checkIcon = checks.icon;
   }

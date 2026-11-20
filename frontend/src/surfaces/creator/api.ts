@@ -897,6 +897,12 @@ export interface AccountPitch {
   link: { url: string; active: boolean } | null;
   /** Set while the campaign is live. */
   running: { day: number; days: number; raised: number; clicks: number; sales: number; orders: number; rank: null } | null;
+  /**
+   * The campaign's sim, once Proovd has accepted a post for it (2026-11-19): the day Admin has it on, of how
+   * many, and this account's place among the campaign's affiliates (0 first). The figures for that day and place
+   * are worked out here, from the same sample the Founder's homepage shows. Null, or absent, with no sim.
+   */
+  sim?: { day: number; days: number; place: number } | null;
   /** The posts this account handed in for it, newest first. */
   posts: AccountPost[];
 }

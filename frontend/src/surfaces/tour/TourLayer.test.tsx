@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
-import { TourLayer, TourOffer } from './TourLayer.js';
+import { TourLayer, TourOffer, placeHint } from './TourLayer.js';
 import { beginPractice, endPractice, practiceSeen, practiceState, startPractice, tourNote, type TourPlan } from './tour.js';
 
 const PLAN: TourPlan = {
@@ -390,6 +390,42 @@ describe('a practice run on screen', () => {
     // And what the page says while nothing is running goes nowhere.
     fireEvent.click(screen.getByRole('button', { name: 'Press' }));
     expect(practiceState()).toMatchObject({ plan: null, facts: {} });
+  });
+
+  it('hangs a demo’s bar from the top of a wide window from its first step; a practice run’s, and a phone’s, stay at the foot', () => {
+    const { outro: _outro, intro: _intro, ...rest } = PLAN;
+    const demo: TourPlan = { ...rest, id: 'demo-top', kind: 'demo', steps: [PLAN.steps[0]!], after: { title: 'Now look around.', line: 'It is all yours.', leave: 'Go to my dashboard' } };
+    const barOf = (plan: TourPlan) => {
+      beginPractice(plan);
+      if (plan.intro) startPractice();
+      const { unmount } = render(<main><button type="button" id="press">Press</button><TourLayer plan={plan} who="me" onLeave={() => undefined} /></main>);
+      const bar = document.querySelector('.tour-bar');
+      const said = { classes: bar?.className ?? null, step: bar?.querySelector('.tour-bar__steps')?.getAttribute('aria-label') ?? null };
+      unmount();
+      endPractice();
+      return said;
+    };
+    // The user, 2026-11-20: "put this at the top of the screen instead of bottom".
+    expect(barOf(demo)).toEqual({ classes: 'tour-bar is-top', step: 'Step 1 of 1' });
+    expect(barOf(PLAN)).toEqual({ classes: 'tour-bar', step: 'Step 1 of 2' });
+    // On a phone the top is the header's.
+    const width = window.innerWidth;
+    window.innerWidth = 375;
+    try {
+      expect(barOf(demo)).toEqual({ classes: 'tour-bar', step: 'Step 1 of 1' });
+    } finally {
+      window.innerWidth = width;
+    }
+  });
+
+  it('keeps a hint under a bar hung from the top of the window', () => {
+    // Beside the menu's button, in the window's top corner, a hint would sit level with it, where the bar now is.
+    const button = { left: 30, top: 40, width: 30, height: 30 };
+    const card = { width: 300, height: 100 };
+    expect(placeHint(button, card, { width: 1280, height: 800 })).toMatchObject({ side: 'right', top: 16 });
+    // With the bar's lower edge as its ceiling it sits under that, still beside the button, and may use the foot of the window.
+    expect(placeHint(button, card, { width: 1280, height: 800, floor: 784, ceiling: 88 })).toMatchObject({ side: 'right', top: 88 });
+    expect(placeHint({ left: 600, top: 760, width: 120, height: 30 }, card, { width: 1280, height: 800, floor: 784, ceiling: 88 }, 'left').top).toBe(684);
   });
 });
 

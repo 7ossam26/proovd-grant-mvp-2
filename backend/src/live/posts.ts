@@ -33,6 +33,7 @@ import { campaigns, campaignAffiliateAssociations } from '../db/schema/domain.js
 import { affiliateProspects } from '../db/schema/affiliates.js';
 import { founderClaimProfiles } from '../db/schema/vetting.js';
 import { creatorPostSubmissions } from '../db/schema/launch.js';
+import { postStillAddress } from './post-stills.js';
 import {
   founderPostAcknowledgements,
   type FounderPostAcknowledgement,
@@ -51,6 +52,13 @@ export interface CreatorPostView {
   status: string;
   /** Deviation 2: whether THIS Founder has acknowledged it. */
   acknowledgedAt: string | null;
+  /**
+   * Where the picture its platform shows for it loads from (2026-11-20,
+   * `post-stills.ts`): the platform's own address, or this campaign's route
+   * for one Proovd holds. Null until one has been read, and for a post whose
+   * platform gives none.
+   */
+  still: string | null;
   /**
    * §17's `correction_needed` and `rejected` are outcomes Proovd found a problem
    * with; an acknowledgement then would tell the Creator their Founder liked
@@ -85,6 +93,7 @@ export async function listCreatorPosts(
       channel: creatorPostSubmissions.channel,
       submittedAt: creatorPostSubmissions.submittedAt,
       status: creatorPostSubmissions.status,
+      still: creatorPostSubmissions.still,
     })
     .from(creatorPostSubmissions)
     .innerJoin(
@@ -127,6 +136,8 @@ export async function listCreatorPosts(
     status: row.status,
     acknowledgedAt: acknowledged.get(row.submissionId) ?? null,
     acknowledgeable: !UNDER_CORRECTION.has(row.status),
+    // Where its still loads from, never the picture itself: the list is read every few seconds.
+    still: postStillAddress(input.campaignId, row.submissionId, row.still),
   }));
 }
 

@@ -7357,6 +7357,24 @@ html.no-motion .live-kpis article.primary:hover {
   color: var(--ink-50);
 }
 
+/* A pasted picture the panel could not place (features/admin/pastedPictures): it needs the person to point at a
+   field, so it takes the accent kept for "needs attention", and the other foot of the window from the
+   confirmations above so the two never sit on each other. */
+.toast--attention {
+  inset-inline-end: auto;
+  inset-inline-start: var(--gutter-x);
+  /* The product's own sheet centres anything called `.toast` by moving it half its width to the left, which
+     from this foot of the window is off the screen. */
+  transform: none;
+  background: var(--accent-yellow);
+}
+
+/* Where a pasted picture went, for a moment: the brand's ring on the field that took it. No shadow (§1). */
+[data-pasted-here] {
+  outline: var(--bw) solid var(--brand);
+  outline-offset: 4px;
+}
+
 
 /* ══════════════════════════════════ RESPONSIVE — §8, §8.0A, §8.1, §8.3
 
@@ -8336,8 +8354,6 @@ textarea.inline-input { resize: vertical; }
 
 /* Add affiliate: the same sheet as Create Founder, with its own field spans. */
 .add-affiliate-form .form-grid > label:has([name="handle"])   { grid-column: span 5; }
-.add-affiliate-form .form-grid > label:has([name="platform"]) { grid-column: span 7; }
-.add-affiliate-form .form-grid > label:has([name="audience"]) { grid-column: span 5; }
 .add-affiliate-form .form-grid > label:has([name="niche"])    { grid-column: span 7; }
 .add-affiliate-form textarea {
   width: 100%;
@@ -8448,6 +8464,78 @@ textarea.inline-input { resize: vertical; }
   .creator-record:has(> .match-posts) > .creator-main { grid-row: 1; }
   .affiliate-photo { align-items: flex-start; }
   .affiliate-face--large { width: 4.5rem; height: 4.5rem; font-size: 1.75rem; }
+}
+
+/* ── Checking a post, and the dashboard sim's day (2026-11-19) ────────────────
+   A post still waiting on Admin leads with its link, ringed in the brand so it
+   is the thing to open first; Accept and Ask for a change follow it as the
+   record's own quiet buttons. Asking opens a field in the row, under the brand
+   rule an action row carries: never a dialog. Under the posts is the day that
+   Founder's dashboard sim is on, with the buttons that move it. No shadow (§1). */
+.match-posts li[data-waiting] { align-items: center; row-gap: var(--sp-8); }
+.match-posts li[data-waiting] > a {
+  display: inline-flex;
+  align-items: center;
+  gap: .4em;
+  min-height: var(--ctl-h-sm);
+  padding: 0 var(--sp-16);
+  border: var(--bw-btn) solid var(--brand);
+  border-radius: var(--radius);
+  background: var(--brand-5);
+  font-size: 1.05rem;
+  line-height: 1.1;
+  text-decoration: none;
+}
+/* The mark that it leaves the panel, set after the words (`::after` is every link's sliding underline, which a
+   ringed link has no use for). Where a browser can, the mark is kept out of what a screen reader says. */
+.match-posts li[data-waiting] > a::before { content: "\2197"; content: "\2197" / ""; order: 1; font-weight: 800; }
+.match-posts li[data-waiting] > a::after { content: none; }
+.match-posts li[data-waiting] > a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* A button that is waiting on a write, or has nowhere to go, stays where it is and goes quiet. */
+.match-posts button:disabled,
+.sim-day button:disabled { opacity: .45; cursor: default; }
+.match-posts .inline-actions button:not(.primary):disabled:hover,
+.sim-day .inline-actions button:not(.primary):disabled:hover {
+  background-color: var(--grey-light);
+  border-color: transparent;
+  color: var(--ink);
+}
+
+/* What to change, typed in the post's own row. */
+.match-posts .post-ask {
+  flex: 1 0 100%;
+  display: grid;
+  gap: var(--sp-8);
+  max-width: 40rem;
+  min-width: 0;
+  padding-left: calc(var(--sp-16) - var(--bw));
+  border-left: var(--bw) solid var(--brand);
+}
+.match-posts .post-ask label { color: var(--ink); font-size: .95rem; font-weight: 700; line-height: 1.4; }
+.match-posts .post-ask textarea { min-height: 5.5rem; }
+
+/* The sim's day: under one Founder's posts, or once over a Founder's affiliates. */
+.sim-day { display: grid; gap: var(--sp-8); min-width: 0; }
+.match-posts > .sim-day { margin-top: var(--sp-4); }
+.creator-records > .sim-day { margin-bottom: var(--sp-16); }
+/* Before a post is accepted there is no sim: one quiet line says when it starts. */
+.sim-day.sim-day--waiting { display: block; }
+.sim-day--waiting,
+.sim-day > p { color: var(--muted); font-size: .95rem; line-height: 1.45; }
+.sim-day strong { color: var(--ink); font-size: 1.05rem; font-weight: 800; letter-spacing: -.005em; }
+.sim-day small { color: var(--muted); font-size: .88rem; font-weight: 500; line-height: 1.45; }
+.sim-day__moves { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-24); min-width: 0; }
+.sim-day .sim-day__jump { gap: var(--sp-4) var(--sp-8); }
+.sim-day__jump label { color: var(--muted); font-size: .88rem; font-weight: 700; white-space: nowrap; }
+/* The size of a day's number, not of a sentence. */
+.sim-day__jump .inline-input { width: 6.5rem; }
+
+@media (max-width: 600px) {
+  /* The link to open takes the row, so the two answers sit under it and nothing is pushed off the edge. */
+  .match-posts li[data-waiting] > a { flex: 1 0 100%; justify-content: space-between; }
+  .match-posts .post-ask { max-width: none; }
+  .sim-day__moves { gap: var(--sp-8) var(--sp-16); }
 }
 
 /* ── The page's reviews and founder interview (pageExtras.tsx, 2026-11-16) ───
@@ -8754,13 +8842,12 @@ textarea.inline-input { resize: vertical; }
   .showcase-stats li button { grid-column: 1 / -1; justify-self: start; }
 }
 
-/* Add affiliate is longer than its sheet (2026-11-19). The fields and what a Founder sees scroll together as one
-   body: the field grid is no longer the scroll region by itself, where the block under it squeezed it to nothing,
-   and the sheet's note and actions stay on its bottom edge. */
+/* Add affiliate is longer than its sheet (2026-11-19). Everything asked scrolls together as one body: the field
+   grid is not the scroll region by itself, where the blocks around it squeezed it to nothing, and the sheet's note
+   and actions stay on its bottom edge. Its two steps are laid out further down (2026-11-20). */
 /* Positioned, so the labels only a screen reader hears stay inside it and do not stretch the sheet behind it. */
 .add-affiliate-body { position: relative; flex: 1 1 auto; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; padding-inline: var(--sp-4); }
-.add-affiliate-form .add-affiliate-body > .form-grid { flex: none; min-height: auto; overflow: visible; padding-inline: 0; }
-.add-affiliate-body > .showcase-block { margin-bottom: var(--sp-8); }
+.add-affiliate-form .form-grid { flex: none; min-height: auto; overflow: visible; margin-block-start: 0; padding-inline: 0; }
 
 /* A channel's own picture, read with its videos (2026-11-19): offered as the affiliate's profile picture. */
 .showcase-photo { display: flex; align-items: center; gap: var(--sp-16); padding: var(--sp-12) var(--sp-16); border-radius: var(--radius); background: var(--stat-bg); }
@@ -8779,36 +8866,6 @@ textarea.inline-input { resize: vertical; }
 .showcase-grid--site .showcase-pick[aria-pressed='true'] small { color: var(--stat-text); }
 .showcase-editor .showcase-as-photo { justify-self: start; padding: 0 var(--sp-8); border: 0; background: none; color: var(--muted); font-size: .84rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .showcase-editor .showcase-as-photo:hover:not(:disabled) { color: var(--ink); }
-
-/* Add affiliate opens with the link the rest is read from (2026-11-19), set apart on the panel's pale green, and
-   says on its bottom edge when what a Founder sees of them is still out of sight below. */
-.add-affiliate-start { gap: var(--sp-12); margin-top: var(--block-gap-y); padding: var(--sp-16); border-radius: var(--radius); background: var(--stat-bg); }
-.add-affiliate-start .showcase-part__head h3 { color: var(--ink); }
-.add-affiliate-start .showcase-part__head p { color: var(--body); }
-.add-affiliate-start .showcase-find > button { background: var(--pure); }
-.add-affiliate-form .add-affiliate-body > .form-grid { margin-block-start: var(--sp-24); }
-.add-affiliate-more {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  display: block;
-  width: 100%;
-  min-height: var(--ctl-h-sm);
-  margin-top: var(--sp-8);
-  padding: var(--sp-8) var(--sp-16);
-  border: 0;
-  border-top: var(--hair) solid var(--brand);
-  border-radius: 0;
-  background: var(--mint);
-  color: var(--ink);
-  font-size: .95rem;
-  font-weight: 700;
-  text-align: center;
-  cursor: pointer;
-}
-.add-affiliate-more::after { content: ' \2193'; }
-.add-affiliate-more:hover { background: var(--leaf); }
-.add-affiliate-more:focus-visible { outline: var(--bw) solid var(--brand); outline-offset: -2px; }
 
 /* A podcast's long list of episodes, searched by title, and a blog's posts (2026-11-19): chosen as videos are,
    each read whole as plain text, which Admin can read as a Founder will. */
@@ -8883,3 +8940,229 @@ textarea.inline-input { resize: vertical; }
 .showcase-pictures label { display: block; min-width: 0; }
 .showcase-pictures label input { width: 100%; min-width: 0; }
 .showcase-caption { color: var(--ink); font-size: .92rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+
+/* ═══════════════════════════════════════ Add affiliate in two steps (2026-11-20)
+   Step 1 asks where they post: nine tiles, several ticked, one of them their
+   main one. Step 2 asks only what those places need, and stands the Founder's
+   own view of them beside it: beside the form on a wide sheet, under it on a
+   narrow one. Built from the panel's own parts: the brand ring a chosen thing
+   gets, its pale tints, its hairlines and its quiet underlined controls. No
+   shadow anywhere (§1). */
+
+/* A step out of view is out of the page, whatever its own layout says. */
+.add-affiliate-body[hidden] { display: none; }
+.add-affiliate-body { margin-block-start: var(--block-gap-y); }
+
+/* ── Step 1: the nine places ── */
+.add-affiliate-types { display: grid; gap: var(--sp-16); min-width: 0; }
+.add-affiliate-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-12); margin: 0; padding: 3px; list-style: none; }
+.add-affiliate-tiles li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  min-width: 0;
+  min-height: 4.25rem;
+  padding-inline-end: var(--sp-12);
+  border: var(--bw) solid var(--grey-light);
+  border-radius: var(--radius);
+  background: var(--pure);
+}
+.add-affiliate-tiles li:hover { border-color: var(--grey); }
+/* A ticked place carries the ring a chosen thing gets everywhere in the panel. */
+.add-affiliate-tiles li[data-on] { border-color: var(--brand); background: var(--brand-5); }
+.add-affiliate-tiles li:has(input:focus-visible) { outline: var(--bw) solid var(--brand); outline-offset: 2px; }
+.add-affiliate-tiles li:has(input:disabled) { opacity: .5; }
+.add-affiliate-form .add-affiliate-tiles label {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--sp-12);
+  min-width: 0;
+  padding: var(--sp-12) 0 var(--sp-12) var(--sp-16);
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.add-affiliate-tiles li:has(input:disabled) label { cursor: default; }
+/* The form's field rule styles every input as a full-width box; a check box is not one. */
+.add-affiliate-form .add-affiliate-tiles input[type='checkbox'] {
+  flex: none;
+  width: 1.15rem;
+  min-width: 0;
+  height: 1.15rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  appearance: auto;
+  -webkit-appearance: auto;
+  accent-color: var(--brand);
+  cursor: pointer;
+}
+/* "Main": which of the ticked places a Founder sees first. A mark, not a control. */
+.add-affiliate-main {
+  flex: none;
+  padding: .2rem .5rem;
+  border-radius: var(--radius);
+  background: var(--leaf);
+  color: var(--ink);
+  font-size: .77rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+/* "Make main": quiet beside the tile it belongs to. */
+.add-affiliate-make-main {
+  flex: none;
+  min-height: var(--ctl-h-sm);
+  padding: 0 var(--sp-4);
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: .88rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.add-affiliate-make-main:hover { color: var(--ink); }
+.add-affiliate-make-main:focus-visible { outline: var(--bw) solid var(--brand); outline-offset: 2px; }
+
+/* ── Step 2: what is asked, and the Founder's view of it ── */
+.add-affiliate-fill { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-32); align-content: start; }
+.add-affiliate-asked { min-width: 0; }
+.add-affiliate-asked > .showcase-block:last-child { margin-bottom: var(--sp-8); }
+
+/* One block for each place they post. Their main one carries the brand ring; the rest a quiet one. */
+.add-affiliate-places { display: grid; gap: var(--sp-16); min-width: 0; }
+.add-affiliate-place {
+  gap: var(--sp-12);
+  padding: var(--sp-16);
+  border: var(--bw) solid var(--grey-light);
+  border-radius: var(--radius);
+}
+.add-affiliate-place[data-main] { border-color: var(--brand); }
+.add-affiliate-place h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-8) var(--sp-12);
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -.01em;
+  line-height: 1.25;
+}
+.add-affiliate-form .add-affiliate-audience { max-width: 24rem; }
+.add-affiliate-audience > span { font-size: .95rem; font-weight: 600; color: var(--ink); }
+
+/* "Add something else": the parts their places did not call for, one press away. */
+.add-affiliate-else { display: grid; gap: var(--sp-12); justify-items: start; }
+.add-affiliate-else__open {
+  min-height: var(--ctl-h-sm);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: .95rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.add-affiliate-else__open::before { content: '+ '; }
+.add-affiliate-else__open:hover:not(:disabled) { color: var(--ink); }
+.add-affiliate-else__open:focus-visible { outline: var(--bw) solid var(--brand); outline-offset: 2px; }
+.add-affiliate-else__open:disabled { opacity: .5; cursor: default; }
+.add-affiliate-else .inline-actions { justify-content: flex-start; }
+
+/* The note at the foot of what is asked, and what is in the way, said at the sheet's foot beside the buttons: in
+   ink, so it is read, and close to them. */
+.add-affiliate-after { margin-block: var(--sp-24) var(--sp-8); }
+.add-affiliate-form .add-affiliate-problem { margin-block-start: var(--sp-16); color: var(--ink); font-size: .95rem; }
+.add-affiliate-form .add-affiliate-problem + .dialog-actions { margin-block-start: var(--sp-16); }
+
+/* ── The Founder's own view, in Admin: ringed in the brand, on the Founder's page colour ── */
+/* Each row as tall as what is in it: where the view scrolls in a column of its own, it is scrolled, never squeezed. */
+.founder-view { display: grid; grid-auto-rows: max-content; gap: var(--sp-12); align-content: start; min-width: 0; }
+.founder-view__head h3 { margin: 0; font-size: 1.15rem; font-weight: 800; letter-spacing: -.01em; color: var(--ink); }
+.founder-view__head p { margin: var(--sp-4) 0 0; max-width: 60ch; color: var(--muted); font-size: .95rem; line-height: 1.45; }
+/* The view takes the arrangement the width it is given calls for (affiliate-preview.css): under 540 wide, the
+   Founder's phone, which is tall; from there, the Founder's whole composition, the numbers beside the card and their
+   words, which is read at a glance. Never wider than that composition needs to be read. */
+.founder-view__frame {
+  width: 100%;
+  max-width: 44rem;
+  min-width: 0;
+  padding: var(--sp-12);
+  border: var(--bw) solid var(--brand);
+  border-radius: var(--radius);
+  background: var(--page);
+}
+/* Under the form on a narrow sheet: set off as the form's own blocks are. */
+.add-affiliate-fill > .founder-view { padding-top: var(--sp-24); border-top: var(--hair) solid var(--grey-light); margin-bottom: var(--sp-8); }
+
+/* A wide sheet: the form and the Founder's view side by side, each scrolling by itself so the view stays in sight
+   while the form is filled. The sheet takes the whole height it is allowed, which gives the two columns a height to
+   scroll within; should that not reach them, the body scrolls as one instead. */
+@media (min-width: 1180px) {
+  .dialog:has(.add-affiliate-form[data-step='2']) { --dlg-w: 86rem; height: 100%; }
+  /* Beside the form there is room for the Founder's phone: the view scrolls in its own column. */
+  .add-affiliate-fill {
+    grid-template-columns: minmax(0, 1fr) 25rem;
+    grid-template-rows: minmax(0, 1fr);
+    column-gap: var(--col-gap);
+  }
+  .add-affiliate-fill > .add-affiliate-asked,
+  .add-affiliate-fill > .founder-view {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 3px var(--sp-4);
+  }
+  .add-affiliate-fill > .founder-view { padding-top: 3px; border-top: 0; margin-bottom: 0; }
+}
+/* A wider window still: room beside the form for the Founder's whole composition, all of it in sight at once. */
+@media (min-width: 1440px) {
+  .dialog:has(.add-affiliate-form[data-step='2']) { --dlg-w: 100rem; }
+  .add-affiliate-fill { grid-template-columns: minmax(0, 1fr) 42rem; }
+}
+
+/* On an affiliate's record: what is set on the left, the Founder's view of it on the right, staying in sight
+   while a long edit is scrolled; under it on a narrow window. The same two widths as in the sheet. */
+.affiliate-showcase__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-24); min-width: 0; }
+.affiliate-showcase__set { display: grid; gap: var(--sp-16); align-content: start; min-width: 0; }
+@media (min-width: 1280px) {
+  .affiliate-showcase__body { grid-template-columns: minmax(0, 1fr) 25rem; column-gap: var(--col-gap); align-items: start; }
+  .affiliate-showcase__body > .founder-view { position: sticky; top: var(--sp-16); max-height: calc(100svh - var(--sp-32)); overflow-y: auto; overscroll-behavior: contain; }
+}
+@media (min-width: 1500px) {
+  .affiliate-showcase__body { grid-template-columns: minmax(0, 1fr) 42rem; }
+}
+
+/* ── Nothing twice (2026-11-20) ── A number that says their audience again, or a link given twice, is refused
+   where it is typed: the panel's one warm colour, with a dark edge so it does not rest on colour alone. */
+.showcase-repeat {
+  max-width: 64ch;
+  padding: var(--sp-8) var(--sp-12);
+  border-inline-start: var(--bw) solid var(--darker);
+  border-radius: var(--radius);
+  background: var(--accent-yellow);
+  color: var(--darker);
+  font-weight: 700;
+}
+.showcase-stats li > .showcase-repeat { grid-column: 1 / -1; }
+.showcase-editor input[aria-invalid='true']:not(:focus) { border-color: var(--darker); }
+
+@media (max-width: 720px) {
+  .add-affiliate-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .add-affiliate-tiles { grid-template-columns: minmax(0, 1fr); }
+}

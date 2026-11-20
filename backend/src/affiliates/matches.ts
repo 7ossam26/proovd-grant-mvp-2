@@ -36,6 +36,13 @@
  * campaign. It goes in the record the launched Creator's posts already use
  * (`creator_post_submissions`, §17), so Admin sees every post beside the match
  * and checks it the same way.
+ *
+ * ── Admin decides a post, and the sim day (2026-11-19) ─────────────────────
+ * Admin reads a handed-in post and accepts it or asks for a change
+ * (`decideMatchPost`): §17's own check (`verifyPost`), reached from the match
+ * instead of the launch panel. The first accepted post starts the campaign's
+ * sim at day 1 (`campaign/sim.ts`), and every read here carries that day:
+ * Admin's rows as `simDay`, the affiliate's pitch as `sim`.
  */
 
 import { randomBytes } from 'node:crypto';
@@ -56,7 +63,12 @@ import { auditEvents } from '../db/schema/integrity.js';
 import { creatorPostSubmissions } from '../db/schema/launch.js';
 import { inspectMedia } from '../storage/media.js';
 import type { TokenService } from '../auth/token-service.js';
-import { readCampaignPageContent } from '../campaign/page-content.js';
+import type { AuditWriter } from '../auth/audit.js';
+import { paletteHexes, readCampaignPageContent } from '../campaign/page-content.js';
+import { CAMPAIGN_RUN_DAYS } from '../campaign/logic.js';
+import { readSimDay } from '../campaign/sim.js';
+import { FIRST_POST_CHECK_KEYS } from '../launch/logic.js';
+import { verifyPost } from '../launch/post-verification.js';
 import { recordAdminOffer, withdrawAdminOffer, type PanelActor } from '../founders/panel/service.js';
 import { assignProspectToCampaign } from './workspace/mutations.js';
 import { transitionAssociation } from './recruitment.js';
@@ -64,6 +76,7 @@ import { AFFILIATE_CLAIM_PATH } from './invitation.js';
 import { channelTileOf } from './signup.js';
 import { EMPTY_SHOWCASE, type AffiliateShowcase } from './showcase-shape.js';
 import { readShowcase, readShowcases } from './showcase.js';
+import { tellFounder } from '../founder-notifications/feed.js';
 
 type Executor = Pick<Database, 'select' | 'insert' | 'update' | 'delete'>;
 
@@ -289,6 +302,8 @@ export interface AdminMatch {
   photo: string | null;
   /** The posts they handed in for this Founder, newest first. */
   posts: MatchPost[];
+  /** The campaign's sim day, 1 to 14: null until Admin accepts its first post. The same on every row of one campaign. */
+  simDay: number | null;
 }
 
 export interface PoolAffiliate {
@@ -308,7 +323,11 @@ export interface CampaignMatches {
 
 export async function listCampaignMatches(db: Database, campaignId: string): Promise<CampaignMatches | null> {
   if (!isId(campaignId)) return null;
-  const [campaign] = await db.select({ id: campaigns.id }).from(campaigns).where(eq(campaigns.id, campaignId)).limit(1);
+  const [campaign] = await db
+    .select({ id: campaigns.id, simDay: campaigns.simDay })
+    .from(campaigns)
+    .where(eq(campaigns.id, campaignId))
+    .limit(1);
   if (!campaign) return null;
 
   const rows = await matchRows(db, eq(campaignAffiliateAssociations.campaignId, campaignId));
@@ -342,6 +361,7 @@ export async function listCampaignMatches(db: Database, campaignId: string): Pro
         addedAt: row.addedAt.toISOString(),
         photo: who?.photo ?? null,
         posts: posts.get(row.associationId) ?? [],
+        simDay: campaign.simDay,
       };
     }),
     pool: everyone
@@ -583,6 +603,8 @@ export interface AffiliateCampaign {
   addedAt: string;
   /** The posts they handed in for this Founder, newest first. */
   posts: MatchPost[];
+  /** This campaign's sim day, 1 to 14: null until Admin accepts its first post. */
+  simDay: number | null;
 }
 
 export interface AffiliateRecord {
@@ -622,6 +644,7 @@ export async function readAffiliateRecord(db: Database, prospectId: string): Pro
       .select({
         campaignId: campaigns.id,
         archivedAt: campaigns.archivedAt,
+        simDay: campaigns.simDay,
         title: campaignBuild.title,
         product: founderProspects.productName,
         founderName: founderProspects.legalName,
@@ -668,6 +691,7 @@ export async function readAffiliateRecord(db: Database, prospectId: string): Pro
         state: stateOf(row),
         addedAt: row.addedAt.toISOString(),
         posts: posts.get(row.associationId) ?? [],
+        simDay: campaign?.simDay ?? null,
       };
     }),
     open: campaignRows
@@ -1041,8 +1065,10 @@ export async function recordFounderDecision(
   if (match.endedAt) return refuse('ended', 'This partnership has ended.');
   await recordDecision(db, 'founder', match, input.decision);
   const [after] = await matchRows(db, eq(campaignAffiliateAssociations.id, input.associationId));
-  const facts = await affiliateFacts(db, [match.prospectId]);
-  return { ok: true, match: founderMatch(after ?? match, facts.get(match.prospectId)) };
+  // The answer comes back as the list gives the match, with what they have to show: the screen puts it in the
+  // profile's place, and one sent back without it would empty the card and the numbers until a reload.
+  const [facts, showcases] = await Promise.all([affiliateFacts(db, [match.prospectId]), readShowcases(db, [match.prospectId])]);
+  return { ok: true, match: founderMatch(after ?? match, facts.get(match.prospectId), showcases.get(match.prospectId)) };
 }
 
 /* ── The affiliate's side ─────────────────────────────────────────────────── */
@@ -1085,6 +1111,14 @@ export interface AffiliatePitch {
   link: { url: string; active: boolean } | null;
   /** Present once the campaign is live and the partnership is on. */
   running: { day: number; days: number; raised: number; clicks: number; sales: number; orders: number; rank: null } | null;
+  /**
+   * The campaign's sim (2026-11-19), once it has started and both sides
+   * accepted: the day Admin has it on, how many days it has (always 14), and
+   * this affiliate's place among the campaign's matches that have not ended,
+   * counted from 0 in the order the Founder's own list has them. Their
+   * dashboard works its numbers out from these. Apart from `running`.
+   */
+  sim: { day: number; days: number; place: number } | null;
   /** The posts they handed in for it, newest first. */
   posts: MatchPost[];
 }
@@ -1123,6 +1157,25 @@ function socialsOf(urls: readonly string[]): AffiliatePitch['socials'] {
 const DAY = 86_400_000;
 
 /**
+ * Each match's place among its campaign's matches that have not ended, counted
+ * from 0. The order is `matchRows`' own, which is the order the Founder's list
+ * (`listFounderMatches`) returns them in, so both dashboards count alike.
+ */
+async function placesOf(db: Executor, campaignIds: readonly string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (campaignIds.length === 0) return out;
+  const rows = await matchRows(db, inArray(campaignAffiliateAssociations.campaignId, [...new Set(campaignIds)]));
+  const next = new Map<string, number>();
+  for (const row of rows) {
+    if (stateOf(row) === 'ended') continue;
+    const place = next.get(row.campaignId) ?? 0;
+    out.set(row.associationId, place);
+    next.set(row.campaignId, place + 1);
+  }
+  return out;
+}
+
+/**
  * Everything the affiliate's flow and homepage draw: who they are, and every
  * Founder pitch they have been set for — waiting, answered, or running.
  */
@@ -1158,6 +1211,7 @@ export async function readAffiliateMatches(
         status: sql<string>`${campaigns.status}::text`,
         liveAt: campaigns.campaignLiveAt,
         closeAt: campaigns.campaignCloseAt,
+        simDay: campaigns.simDay,
       })
       .from(campaigns)
       .where(inArray(campaigns.id, campaignIds)),
@@ -1210,6 +1264,11 @@ export async function readAffiliateMatches(
   const clicksOf = new Map(clickRows.map((row) => [row.associationId, Number(row.clicks)]));
   const ordersOf = new Map(orderRows.map((row) => [row.associationId, row]));
   const posts = await postsOf(db, associationIds);
+  // Only for a campaign whose sim has started: where each of its matches stands.
+  const placeOf = await placesOf(
+    db,
+    campaignRows.filter((row) => row.simDay !== null).map((row) => row.id),
+  );
 
   const pitches: AffiliatePitch[] = [];
   for (const row of rows) {
@@ -1239,7 +1298,8 @@ export async function readAffiliateMatches(
       commission: percentOf(row.offerBasisPoints),
       shots: content.visuals.filter((visual) => visual.kind === 'image').map((visual) => visual.src),
       logo: content.logo?.src ?? null,
-      colors: content.colors,
+      // The pitch's screens take plain colours only, so a gradient in the page's palette gives its first stop here.
+      colors: paletteHexes(content.colors.join('\n')),
       // The Voice step stores the chosen words on its first line.
       tones: (buildOf.get(row.campaignId)?.brandVoice ?? '')
         .split('\n')[0]!
@@ -1263,6 +1323,10 @@ export async function readAffiliateMatches(
               orders: Number(orders?.orders ?? 0),
               rank: null,
             }
+          : null,
+      sim:
+        state === 'matched' && campaign != null && campaign.simDay !== null
+          ? { day: campaign.simDay, days: CAMPAIGN_RUN_DAYS, place: placeOf.get(row.associationId) ?? 0 }
           : null,
       posts: posts.get(row.associationId) ?? [],
     });
@@ -1293,6 +1357,16 @@ export async function recordAffiliateDecision(
   if (!match) return NOT_YOURS();
   if (match.endedAt) return refuse('ended', 'This partnership has ended.');
   await recordDecision(db, 'affiliate', match, input.decision);
+  // The Founder's own list (2026-11-19): told when the answer is new or has changed, never for the same one given twice.
+  if (match.affiliateDecision !== input.decision) {
+    const who = (await affiliateFacts(db, [match.prospectId]).catch(() => null))?.get(match.prospectId)?.handle ?? null;
+    await tellFounder(db, {
+      campaignId: match.campaignId,
+      kind: input.decision === 'accept' ? 'affiliate_accepted' : 'affiliate_passed',
+      dedupeKey: `affiliate_answer:${match.associationId}:${input.decision}:${Date.now()}`,
+      detail: { who, associationId: match.associationId },
+    });
+  }
   const after = await ownMatch(db, input.userId, input.associationId);
   return { ok: true, state: stateOf(after ?? match) };
 }
@@ -1372,6 +1446,14 @@ export async function submitMatchPost(
       priorValue: null,
       newValue: { submissionId: inserted.id, postUrl: url },
     });
+    // The Founder's own list (2026-11-19): a post is in, and Proovd is checking it.
+    const who = (await affiliateFacts(db, [match.prospectId]).catch(() => null))?.get(match.prospectId)?.handle ?? null;
+    await tellFounder(db, {
+      campaignId: match.campaignId,
+      kind: 'post_submitted',
+      dedupeKey: `post_submitted:${inserted.id}`,
+      detail: { who, associationId: match.associationId },
+    });
   }
   const [row] = inserted
     ? [inserted]
@@ -1385,6 +1467,90 @@ export async function submitMatchPost(
     campaignId: match.campaignId,
     alreadyHandedIn: !inserted,
     post: { id: row!.id, url: row!.postUrl, channel: row!.channel, submittedAt: row!.submittedAt.toISOString(), status: row!.status },
+  };
+}
+
+/* ── Admin decides a post ─────────────────────────────────────────────────── */
+
+/** The longest note Admin can send with "ask for a change". */
+export const POST_CHANGE_DETAIL_MAX = 600;
+
+/** How a post that was already decided is described back to Admin. */
+const DECIDED_AS: Record<string, string> = {
+  passed: 'accepted',
+  correction_needed: 'sent back for a change',
+  rejected: 'rejected',
+};
+
+/**
+ * Admin's decision on a post an affiliate handed in, after reading it: accept
+ * it, or ask for a change and say what.
+ *
+ * Both are §17's own check (`verifyPost`), so everything that follows a check
+ * follows these. Accept records every one of the seven checks as true, starts
+ * the campaign's sim at day 1 if it has not started, and tells the Founder. Ask
+ * for a change records what Admin wrote and pauses the affiliate's link, as a
+ * correction always has. A post is decided once: a second decision is refused
+ * and changes nothing.
+ *
+ * It answers with the campaign's sim day as it stands after the decision.
+ */
+export async function decideMatchPost(
+  db: Database,
+  deps: { audit: AuditWriter },
+  input: { submissionId: string; outcome: unknown; detail: unknown; actor: string },
+): Promise<{ ok: true; post: MatchPost; campaignId: string; associationId: string; simDay: number | null } | MatchRefusal> {
+  if (input.outcome !== 'accept' && input.outcome !== 'ask_for_change') {
+    return refuse('invalid_value', 'The decision is to accept the post or to ask for a change.', 'Nothing has changed. Choose one and try again.');
+  }
+  let detail: string | undefined;
+  if (input.outcome === 'ask_for_change') {
+    const written = typeof input.detail === 'string' ? input.detail.trim() : '';
+    if (!written) {
+      return refuse('invalid_value', 'Say what needs to change. The affiliate is sent what you write.', 'Nothing has changed. Write the change and try again.');
+    }
+    if (written.length > POST_CHANGE_DETAIL_MAX) {
+      return refuse(
+        'invalid_value',
+        `Keep what needs to change to ${POST_CHANGE_DETAIL_MAX} characters or fewer. Yours is ${written.length}.`,
+        'Nothing has changed. Shorten it and try again.',
+      );
+    }
+    detail = written;
+  }
+  const NO_POST = () => refuse('not_found', 'There is no post at that address.', 'Reload the affiliate to see the posts they handed in. Nothing has changed.');
+  if (!isId(input.submissionId)) return NO_POST();
+
+  const result = await verifyPost(db, deps, {
+    submissionId: input.submissionId,
+    outcome: input.outcome === 'accept' ? 'passed' : 'correction_needed',
+    // Accepting is passing all seven of §17's checks. Asking for a change records
+    // none of them: the reason is what Admin wrote, not a ticked list.
+    checklist: input.outcome === 'accept' ? Object.fromEntries(FIRST_POST_CHECK_KEYS.map((key) => [key, true])) : {},
+    correctionDetail: detail,
+    actor: input.actor,
+  });
+
+  if (result.status === 'not_found') return NO_POST();
+  if (result.status === 'already_verified') {
+    return refuse(
+      'already_decided',
+      `This post has already been decided: it was ${DECIDED_AS[result.submission.status] ?? 'decided'}.`,
+      'Reload the affiliate to see where it stands. Nothing has changed.',
+    );
+  }
+  if (result.status !== 'verified') {
+    // Unreachable from here: an accept sends every check as true. Refused by name all the same.
+    return refuse('invalid_value', 'The post could not be accepted, because not every check was recorded.', 'Nothing has changed. Try again.');
+  }
+
+  const row = result.submission;
+  return {
+    ok: true,
+    campaignId: row.campaignId,
+    associationId: row.associationId,
+    simDay: await readSimDay(db, row.campaignId),
+    post: { id: row.id, url: row.postUrl, channel: row.channel, submittedAt: row.submittedAt.toISOString(), status: row.status },
   };
 }
 

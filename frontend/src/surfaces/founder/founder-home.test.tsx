@@ -1260,6 +1260,8 @@ describe('founder home screen', () => {
       fireEvent.click(within(manage()).getByRole('button', { name: 'Gift Bonus' }));
       fireEvent.click(within(manage()).getByRole('button', { name: 'Gift Charles 6%' }));
       expect(within(manage()).getByRole('status')).toHaveTextContent('6% bonus gifted to Charles');
+      // What he gets on every sale now has it in it.
+      expect(manage().textContent).toContain('Creator cut is currently 36%');
       expect(slider()).toBeDisabled();
       expect(manage().textContent).toContain('Charles gets an extra 6% on every sale');
 
@@ -1269,6 +1271,7 @@ describe('founder home screen', () => {
       fireEvent.click(cards().find(card => card.textContent?.includes('@that-boy-charles'))!);
       fireEvent.click(within(manage()).getByRole('button', { name: 'Undo' }));
       expect(within(manage()).getByRole('button', { name: 'Gift Bonus' })).toBeTruthy();
+      expect(manage().textContent).toContain('Creator cut is currently 30%');
       expect(slider()).not.toBeDisabled();
     });
 

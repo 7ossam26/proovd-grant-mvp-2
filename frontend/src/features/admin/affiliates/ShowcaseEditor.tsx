@@ -40,6 +40,13 @@
  * since what counts for a club is the club's own. Followers are not here: they
  * are the audience size the record already holds.
  *
+ * ── Only some parts, and nothing twice (2026-11-20) ────────────────────────
+ * "Add affiliate" asks first where they post, and then draws only the parts
+ * those places call for (`parts`): a YouTuber's videos and numbers, a writer's
+ * posts. Their record draws every part, as it always did. A number headed by
+ * an audience word, and a link given twice among their other platforms, say so
+ * under themselves (`showcaseRepeats.ts`); the parent holds the save on them.
+ *
  * It holds what is being edited and nothing else. Saving is its parent's.
  */
 
@@ -60,8 +67,14 @@ import { AdminRequestError } from '../api.js';
 import { photoDataUrl, showcasePictureDataUrl } from '../photo.js';
 import { lookupChannel, readPost, resolveVideo, sitePictureUrl, type ChannelLookup, type ListedPost, type ListedVideo } from './api.js';
 import { ChannelsPart, MessagesPart } from './ShowcaseExtras.js';
+import { audienceRepeat } from './showcaseRepeats.js';
 
-const SOCIAL = new Set(['youtube', 'tiktok', 'instagram']);
+/** The parts of what a Founder sees, in the order they are drawn. */
+export type ShowcasePartName = 'videos' | 'posts' | 'messages' | 'pictures' | 'numbers' | 'channels';
+export const SHOWCASE_PARTS: readonly ShowcasePartName[] = ['videos', 'posts', 'messages', 'pictures', 'numbers', 'channels'];
+
+/** The places whose numbers start as the four a Founder asks of a social channel. */
+export const SOCIAL: ReadonlySet<string> = new Set(['youtube', 'tiktok', 'instagram']);
 const PLATFORM_WORDS: Record<string, string> = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', spotify: 'Spotify', apple: 'Apple Podcasts', other: 'Link' };
 const HEARD = new Set(['spotify', 'apple']);
 /** A list longer than this can be searched by title. */
@@ -78,10 +91,13 @@ function samePost(a: string, b: string): boolean {
 /** A picture on a site smaller than this each way is an icon or a spacer, not a picture of anything. */
 const SMALL_SITE_PICTURE = 200;
 
-/** What the button beside the link will look for, from the link itself: a podcast's episodes, a site's pictures, or videos. */
-function findWords(link: string): string {
+/**
+ * What the button beside the link will look for, from the link itself: a podcast's episodes, a site's pictures, or
+ * videos. With no link typed yet it says `empty`, which is what the place the link is for would be read for.
+ */
+function findWords(link: string, empty = 'Find their videos'): string {
   const typed = link.trim().toLowerCase();
-  if (!typed) return 'Find their videos';
+  if (!typed) return empty;
   if (/(^|[/.])(spotify\.com|podcasts\.apple\.com)\//.test(typed)) return 'Find their episodes';
   if (/(^|[/.])(youtube\.com|youtu\.be|tiktok\.com|instagram\.com)([/?#]|$)/.test(typed)) return 'Find their videos';
   return 'Read their site';
@@ -115,7 +131,7 @@ export function trimmedShowcase(showcase: AffiliateShowcase): AffiliateShowcase 
 export const halfFilledStat = (showcase: AffiliateShowcase): boolean =>
   showcase.stats.some((stat) => Boolean(stat.label.trim()) !== Boolean(stat.value.trim()) && Boolean(stat.value.trim()));
 
-const refusalWords = (caught: unknown): string => {
+export const refusalWords = (caught: unknown): string => {
   if (!(caught instanceof AdminRequestError)) return 'That could not be read. Check your connection and try again.';
   const { whatHappened, title, next } = caught.detail;
   return [whatHappened ?? title, next].filter(Boolean).join(' ');
@@ -149,9 +165,9 @@ export interface ChannelReading {
 }
 
 /**
- * Reads a channel, a podcast or a website from its link. Its own hook so the
- * link can stand apart from what it finds: "Add affiliate" opens with it, and
- * shows what it found further down.
+ * Reads a channel, a podcast or a website from its link: the one link an
+ * affiliate's record reads from. "Add affiliate" has a link for each place they
+ * post, so it holds its own reading and hands it in as `lookup`.
  */
 export function useChannelReading(channel: string, onFound?: (found: ChannelLookup) => void): ChannelReading {
   const [reading, setReading] = useState(false);
@@ -175,13 +191,20 @@ export function useChannelReading(channel: string, onFound?: (found: ChannelLook
   return { reading, found, problem, find };
 }
 
-/** The link and the button that reads it. */
-export function ChannelFind({ lookup, channel, onChannel, label = 'Channel link', disabled = false }: {
+/**
+ * The link and the button that reads it. Where there are several, one for each place they post, each says what its
+ * own place is read for while it is empty (`emptyWords`), and waits while another is being read (`waiting`).
+ */
+export function ChannelFind({ lookup, channel, onChannel, label = 'Channel link', disabled = false, placeholder = 'https://youtube.com/@mayaspeaks', emptyWords, waiting = false, invalid = false }: {
   lookup: ChannelReading;
   channel: string;
   onChannel: (next: string) => void;
   label?: string;
   disabled?: boolean;
+  placeholder?: string;
+  emptyWords?: string;
+  waiting?: boolean;
+  invalid?: boolean;
 }) {
   return (
     <>
@@ -189,25 +212,44 @@ export function ChannelFind({ lookup, channel, onChannel, label = 'Channel link'
         <label>
           <span>{label}</span>
           <input
-            placeholder="https://youtube.com/@mayaspeaks"
+            placeholder={placeholder}
             name="channel"
             autoComplete="off"
             value={channel}
             disabled={disabled}
+            aria-invalid={invalid ? true : undefined}
             onChange={(event) => onChannel(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
                 event.preventDefault();
-                void lookup.find();
+                if (!waiting) void lookup.find();
               }
             }}
           />
         </label>
-        <button type="button" disabled={disabled || lookup.reading || !channel.trim()} onClick={() => void lookup.find()}>
-          {lookup.reading ? 'Reading their link…' : findWords(channel)}
+        <button type="button" disabled={disabled || waiting || lookup.reading || !channel.trim()} onClick={() => void lookup.find()}>
+          {lookup.reading ? 'Reading their link…' : findWords(channel, emptyWords)}
         </button>
       </div>
       {lookup.problem ? <p className="showcase-note" role="alert">{lookup.problem}</p> : null}
+    </>
+  );
+}
+
+/**
+ * What a reading says that is not a list to choose from: why nothing could be listed, and that a site's pictures
+ * were found. Drawn under the link that was read.
+ */
+export function ReadingNotes({ found }: { found: ChannelLookup | null }) {
+  if (!found) return null;
+  return (
+    <>
+      {!found.listed && found.note ? <p className="showcase-note" role="status">{found.note}</p> : null}
+      {found.sitePictures.length > 0 ? (
+        <p className="showcase-note" role="status">
+          {found.profile.name ? `${found.profile.name}: pictures` : 'Pictures'} found on their site. Choose from them under Pictures below.
+        </p>
+      ) : null}
     </>
   );
 }
@@ -225,14 +267,24 @@ interface Props {
   channelLabel?: string;
   /** One of their site's pictures, chosen as their profile picture: cropped and shrunk, for the parent to keep. */
   onPhoto?: (photo: string) => void;
-  /** The reading of their link, where the parent holds it and draws the link itself; absent → this draws the link too. */
+  /**
+   * The reading of their link, where the parent holds it and draws the link itself, with what the reading says
+   * under it (`ReadingNotes`); absent → this draws the link and those lines too.
+   */
   lookup?: ChannelReading;
+  /** The parts to draw, where only some are called for. Absent → every part, as on an affiliate's record. */
+  parts?: readonly ShowcasePartName[];
+  /** The link a Founder already has as their main one, so it is not given again among their other platforms. */
+  mainLink?: string | null;
 }
 
-export function ShowcaseEditor({ value, onChange: emit, channel, onChannel, onFound, onPhoto, lookup: held, disabled = false, channelLabel = 'Channel link' }: Props) {
+export function ShowcaseEditor({ value, onChange: emit, channel, onChannel, onFound, onPhoto, lookup: held, parts, mainLink = null, disabled = false, channelLabel = 'Channel link' }: Props) {
   const own = useChannelReading(channel, onFound);
   const lookup = held ?? own;
   const { found } = lookup;
+  const shows = (part: ShowcasePartName): boolean => !parts || parts.includes(part);
+  // What the channel's videos add up to, less anything that only says their audience again.
+  const suggested = (found?.suggested ?? []).filter((stat) => !audienceRepeat(stat.label));
   const [link, setLink] = useState('');
   const [adding, setAdding] = useState(false);
   const [linkProblem, setLinkProblem] = useState<string | null>(null);
@@ -442,41 +494,44 @@ export function ShowcaseEditor({ value, onChange: emit, channel, onChannel, onFo
   const setStat = (at: number, part: Partial<ShowcaseStat>) =>
     onChange({ ...value, stats: value.stats.map((stat, index) => (index === at ? { ...stat, ...part } : stat)) });
 
-  /** The numbers the channel's videos add up to, written over the rows that count the same thing. */
+  /**
+   * The numbers the channel's videos add up to, written over the rows that count the same thing. Never their
+   * audience: that is the audience size, and a number that says it again is one a Founder would see twice.
+   */
   function fillSuggested() {
     if (!found) return;
     const next = value.stats.map((stat) => ({ ...stat }));
-    const offered = new Set(found.suggested.map((stat) => stat.label.toLowerCase()));
-    for (const suggested of found.suggested) {
-      const at = next.findIndex((stat) => stat.label.trim().toLowerCase() === suggested.label.toLowerCase());
+    const offered = new Set(suggested.map((stat) => stat.label.toLowerCase()));
+    for (const one of suggested) {
+      const at = next.findIndex((stat) => stat.label.trim().toLowerCase() === one.label.toLowerCase());
       if (at >= 0) {
-        next[at]!.value = suggested.value;
+        next[at]!.value = one.value;
         continue;
       }
       // No row counts this yet (TikTok's likes in all, where a row asks for average likes): it takes the first
       // row left empty that the channel has nothing for, else a row of its own while there is room.
       const free = next.findIndex((stat) => !stat.value.trim() && !offered.has(stat.label.trim().toLowerCase()));
-      if (free >= 0) next[free] = { ...suggested };
-      else if (next.length < SHOWCASE_LIMITS.stats) next.push({ ...suggested });
+      if (free >= 0) next[free] = { ...one };
+      else if (next.length < SHOWCASE_LIMITS.stats) next.push({ ...one });
     }
     onChange({ ...value, stats: next });
   }
 
   return (
     <div className="showcase-editor">
+      {shows('videos') ? (
       <section className="showcase-part" aria-labelledby="showcase-videos-title">
         <div className="showcase-part__head">
           <h3 id="showcase-videos-title">Their videos or episodes</h3>
           <p>Choose up to three. A Founder watches or hears them while accepting or passing.</p>
         </div>
 
-        {held ? null : <ChannelFind lookup={lookup} channel={channel} onChannel={onChannel} label={channelLabel} disabled={disabled} />}
-        {found && !found.listed && found.note ? <p className="showcase-note" role="status">{found.note}</p> : null}
-        {found && found.sitePictures.length > 0 ? (
-          <p className="showcase-note" role="status">
-            {found.profile.name ? `${found.profile.name}: pictures` : 'Pictures'} found on their site. Choose from them under Pictures below.
-          </p>
-        ) : null}
+        {held ? null : (
+          <>
+            <ChannelFind lookup={lookup} channel={channel} onChannel={onChannel} label={channelLabel} disabled={disabled} />
+            <ReadingNotes found={found} />
+          </>
+        )}
 
         {found?.listed ? (() => {
           // Where the list is from: an episode list from Apple, for a show linked on Spotify.
@@ -574,7 +629,9 @@ export function ShowcaseEditor({ value, onChange: emit, channel, onChannel, onFo
           </ol>
         ) : null}
       </section>
+      ) : null}
 
+      {shows('posts') ? (
       <section className="showcase-part" aria-labelledby="showcase-posts-title">
         <div className="showcase-part__head">
           <h3 id="showcase-posts-title">Their posts</h3>
@@ -664,9 +721,11 @@ export function ShowcaseEditor({ value, onChange: emit, channel, onChannel, onFo
           </ol>
         ) : null}
       </section>
+      ) : null}
 
-      <MessagesPart value={value} onChange={onChange} disabled={disabled} />
+      {shows('messages') ? <MessagesPart value={value} onChange={onChange} disabled={disabled} /> : null}
 
+      {shows('pictures') ? (
       <section className="showcase-part" aria-labelledby="showcase-pictures-title">
         <div className="showcase-part__head">
           <h3 id="showcase-pictures-title">Pictures</h3>
@@ -754,37 +813,51 @@ export function ShowcaseEditor({ value, onChange: emit, channel, onChannel, onFo
         ) : null}
         {pictureProblem ? <p className="showcase-note" role="alert">{pictureProblem}</p> : null}
       </section>
+      ) : null}
 
+      {shows('numbers') ? (
       <section className="showcase-part" aria-labelledby="showcase-numbers-title">
         <div className="showcase-part__head">
           <h3 id="showcase-numbers-title">Their numbers</h3>
-          <p>Up to four, shown to a Founder beside their audience size. Leave a row empty to leave it out.</p>
+          <p>Up to four, shown to a Founder beside their audience size, so not their followers or subscribers again. Leave a row empty to leave it out.</p>
         </div>
-        {found && found.suggested.length > 0 ? (
+        {found && suggested.length > 0 ? (
           <div className="showcase-suggested">
             {/* What the channel itself says, with its followers first: they go in the audience size, the rest here. */}
             <p>
-              Read from their channel: {[found.audience, ...found.suggested.map((stat) => `${stat.label.toLowerCase()} ${stat.value}`)].filter(Boolean).join(', ')}.
+              Read from their channel: {[found.audience, ...suggested.map((stat) => `${stat.label.toLowerCase()} ${stat.value}`)].filter(Boolean).join(', ')}.
             </p>
             <button type="button" disabled={disabled} onClick={fillSuggested}>Use these numbers</button>
           </div>
         ) : null}
         <ul className="showcase-stats">
-          {value.stats.map((stat, at) => (
-            <li key={at}>
-              <label>
-                <span className="sr-only">What number {at + 1} counts</span>
-                <input placeholder="Members" maxLength={SHOWCASE_LIMITS.label} autoComplete="off" value={stat.label} disabled={disabled} onChange={(event) => setStat(at, { label: event.target.value })} />
-              </label>
-              <label>
-                <span className="sr-only">{stat.label.trim() || `Number ${at + 1}`}</span>
-                <input placeholder="240" maxLength={SHOWCASE_LIMITS.value} autoComplete="off" value={stat.value} disabled={disabled} onChange={(event) => setStat(at, { value: event.target.value })} />
-              </label>
-              <button type="button" disabled={disabled || value.stats.length === 1} aria-label={`Remove number ${at + 1}`} onClick={() => onChange({ ...value, stats: value.stats.filter((_, index) => index !== at) })}>
-                Remove
-              </button>
-            </li>
-          ))}
+          {value.stats.map((stat, at) => {
+            const repeat = audienceRepeat(stat.label);
+            // The only row is cleared rather than taken away, so there is always a row to type in.
+            const only = value.stats.length === 1;
+            return (
+              <li key={at}>
+                <label>
+                  <span className="sr-only">What number {at + 1} counts</span>
+                  <input placeholder="Events a year" maxLength={SHOWCASE_LIMITS.label} autoComplete="off" value={stat.label} disabled={disabled} aria-invalid={repeat ? true : undefined} onChange={(event) => setStat(at, { label: event.target.value })} />
+                </label>
+                <label>
+                  <span className="sr-only">{stat.label.trim() || `Number ${at + 1}`}</span>
+                  <input placeholder="12" maxLength={SHOWCASE_LIMITS.value} autoComplete="off" value={stat.value} disabled={disabled} onChange={(event) => setStat(at, { value: event.target.value })} />
+                </label>
+                <button
+                  type="button"
+                  disabled={disabled || (only && !stat.label && !stat.value)}
+                  aria-label={`Remove number ${at + 1}`}
+                  onClick={() => onChange({ ...value, stats: only ? [{ label: '', value: '' }] : value.stats.filter((_, index) => index !== at) })}
+                >
+                  Remove
+                </button>
+                {/* Their audience again: a Founder would see it twice, so it is refused here, where it is typed. */}
+                {repeat ? <p className="showcase-note showcase-repeat" role="alert">{repeat}</p> : null}
+              </li>
+            );
+          })}
         </ul>
         {value.stats.length < SHOWCASE_LIMITS.stats ? (
           <div className="inline-actions">
@@ -794,8 +867,9 @@ export function ShowcaseEditor({ value, onChange: emit, channel, onChannel, onFo
           </div>
         ) : null}
       </section>
+      ) : null}
 
-      <ChannelsPart value={value} onChange={onChange} disabled={disabled} />
+      {shows('channels') ? <ChannelsPart value={value} onChange={onChange} disabled={disabled} mainLink={mainLink} /> : null}
     </div>
   );
 }

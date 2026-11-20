@@ -651,7 +651,42 @@ describe('reading one video from its address', () => {
     // A still said to be somewhere else is never fetched.
     const elsewhere = platforms({ [oembed]: JSON.stringify({ title: 'A dance', thumbnail_url: 'https://internal.example/still.jpeg' }), 'https://internal.example/still.jpeg': still });
     expect(await resolveVideo(address, elsewhere.fetch)).toMatchObject({ ok: true, video: { title: 'A dance', thumbnail: null } });
-    expect(elsewhere.asked).toEqual([oembed]);
+    // With no still from that answer, the creator's embedded profile is asked (below); the picture elsewhere never is.
+    expect(elsewhere.asked).toEqual([oembed, 'https://www.tiktok.com/embed/@maya']);
+  });
+
+  it('takes a TikTok still from the creator’s embedded profile when the video’s own answer names none', async () => {
+    // Seen 2026-11-20: TikTok's answer for a video is only the player to embed, with no still and no title.
+    const id = '7137423965982592302';
+    const address = `https://www.tiktok.com/@maya.speaks/video/${id}`;
+    const oembed = `https://www.tiktok.com/oembed?url=${encodeURIComponent(address)}`;
+    const profile = 'https://www.tiktok.com/embed/@maya.speaks';
+    const cover = 'https://p16-common-sign.tiktokcdn.com/obj/cover~tplv-tiktokx-origin.image?x-signature=abc';
+    const still = Buffer.from(PNG.split(',')[1]!, 'base64');
+    const kept = `data:image/png;base64,${still.toString('base64')}`;
+    const page = (videos: unknown[]) => `<html><body><script id="__FRONTITY_CONNECT_STATE__" type="application/json">${JSON.stringify({
+      source: { data: { '/embed/@maya.speaks': { userInfo: { uniqueId: 'maya.speaks' }, videoList: videos } } },
+    })}</script></body></html>`;
+    const bare = JSON.stringify({ version: '1.0', type: 'video', html: '<iframe></iframe>' });
+
+    const listed = platforms({ [oembed]: bare, [profile]: page([{ id: '7000000000000000001', desc: 'Another', originCoverUrl: 'https://p16-common-sign.tiktokcdn.com/obj/other' }, { id, desc: 'A dance', originCoverUrl: cover }]), [cover]: still });
+    expect(await resolveVideo(`${address}?is_from_webapp=1`, listed.fetch)).toEqual({ ok: true, playable: true, video: { url: address, platform: 'tiktok', title: 'A dance', thumbnail: kept } });
+    // Its own cover, and nobody else's.
+    expect(listed.asked).toEqual([oembed, profile, cover]);
+
+    // Not among their latest videos, or a profile that does not answer: no still, and nothing made up.
+    const older = platforms({ [oembed]: bare, [profile]: page([{ id: '7000000000000000001', desc: 'Another', originCoverUrl: cover }]), [cover]: still });
+    expect(await resolveVideo(address, older.fetch)).toMatchObject({ ok: true, video: { title: null, thumbnail: null } });
+    expect(older.asked).toEqual([oembed, profile]);
+    expect(await resolveVideo(address, platforms({ [oembed]: bare }).fetch)).toMatchObject({ ok: true, video: { thumbnail: null } });
+
+    // A still held somewhere roomier may be larger than a showcase's own (an accepted post's, `live/post-stills.ts`).
+    const large = Buffer.concat([still, Buffer.alloc(restated.SHOWCASE_LIMITS.picture)]);
+    const roomy = platforms({ [oembed]: bare, [profile]: page([{ id, desc: 'A dance', originCoverUrl: cover }]), [cover]: large });
+    expect(await resolveVideo(address, roomy.fetch)).toMatchObject({ ok: true, video: { thumbnail: null } });
+    const held = await resolveVideo(address, roomy.fetch, 1_000_000);
+    expect(held).toMatchObject({ ok: true });
+    expect(held.ok && held.video.thumbnail?.startsWith('data:image/png;base64,')).toBe(true);
   });
 
   it('takes a reel or any other link as it is, and refuses what is not a video', async () => {

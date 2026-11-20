@@ -17,6 +17,13 @@
   border-radius:16px;
   background:color-mix(in srgb,var(--brand-solid,#121212) 6%,var(--brand-surface,#ffffff));
 }
+/* The frame follows the video's real size once it has loaded (2026-11-20, product-gallery.js: --natural-w,
+   --natural-h and data-natural-shape on the figure). A video's size is never on file, so a Founder's video was
+   always drawn as 16 by 9 with the video small inside it; now a phone video stands tall and a square one is square.
+   A wide frame stops at 720px tall, so a nearly square video does not outgrow the window. */
+#story .story-video[data-natural-shape=wide] { width:100%; max-width:min(880px,calc(720px * var(--natural-w) / var(--natural-h))); }
+#story .story-video[data-natural-shape=tall] { width:91%; max-width:382px; }
+#story .story-video[data-natural-shape] .story-aperture { aspect-ratio:var(--natural-w) / var(--natural-h); }
 #story .story-video-media { position:absolute; inset:0; }
 #story .story-video-media video { display:block; width:100%; height:100%; object-fit:contain; background:transparent; }
 #story .story-video-media video:focus-visible { outline:none; }

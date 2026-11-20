@@ -2,23 +2,40 @@
  * The live campaign page — Spec §18, §33.6 (Phase 14b).
  *
  * `/campaign/:campaignId` for an approved, live (or ended) campaign. It fetches
- * the Backer-facing view from the public endpoint, assembles the same
- * `CampaignView` the samples render, and hands it to the one `CampaignPage`
- * component — so a real campaign and a sample render through identical code, and
- * the attribution banner, the ended state, and the noindex switch ride along on
- * the view.
+ * the Backer-facing view from the public endpoint and decides what the address
+ * shows.
+ *
+ * ── A live campaign is the designed page (2026-11-20) ───────────────────────
+ * The owner: what a backer sees "must be the designed campaign page, the same
+ * one the Founder sees in Manage Shop and Admin approves". So a live campaign
+ * is `DesignedCampaignPage`, filling the window with no site shell round it,
+ * under the same quiet cover from the first moment — while this read is still
+ * out, and then until the page has drawn.
+ *
+ * DELIBERATELY CHANGED: until 2026-11-20 a live campaign rendered the older
+ * `CampaignPage` below, inside the public site's header and footer, behind the
+ * `PageLoading` panel.
+ *
+ * ── An ended campaign keeps the older page ──────────────────────────────────
+ * It assembles the same `CampaignView` the samples render and hands it to the
+ * one `CampaignPage` component, inside the public shell, so the
+ * outcome-specific ended copy, the closed pre-order and the lost-link form
+ * stay exactly as they were. An address with no public page keeps the
+ * not-found surface, in that same shell.
  *
  * A visitor arriving through a Creator's link was redirected here by `/c/:code`
  * *after* the winner cookie was set, so the fetch below already carries it and
  * the endpoint resolves "You came through [handle]".
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { CampaignPage } from './CampaignPage.js';
+import { DesignedCampaignPage } from './DesignedCampaignPage.js';
 import { MagicLinkRequest } from './MagicLinkRequest.js';
 import { Section, Measure } from '../../../components/index.js';
-import { NotFoundSurface, PageLoading } from '../states.js';
+import { PublicLayout } from '../PublicLayout.js';
+import { NotFoundSurface } from '../states.js';
 import { fetchLiveCampaign, type LiveCampaignResponse } from './api.js';
 import type { CampaignView } from './types.js';
 
@@ -123,20 +140,27 @@ export function LiveCampaignPage() {
   const [state, setState] = useState<
     | { status: 'loading' }
     | { status: 'not_found' }
-    | { status: 'ready'; view: CampaignView }
+    | { status: 'live'; campaign: LiveCampaignResponse }
+    | { status: 'ended'; view: CampaignView }
   >({ status: 'loading' });
+  // The designed page's own read found no page here: that answer stands, whichever read comes back first.
+  const noPage = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
+    noPage.current = false;
     setState({ status: 'loading' });
     void (async () => {
       try {
         const res = await fetchLiveCampaign(campaignId);
-        if (cancelled) return;
+        if (cancelled || noPage.current) return;
+        // A campaign with no dates or no reward has no coherent page, designed or not.
         const view = res ? toCampaignView(res) : null;
-        setState(view ? { status: 'ready', view } : { status: 'not_found' });
+        if (!res || !view) setState({ status: 'not_found' });
+        else if (res.ended) setState({ status: 'ended', view });
+        else setState({ status: 'live', campaign: res });
       } catch {
-        if (cancelled) return;
+        if (cancelled || noPage.current) return;
         setState({ status: 'not_found' });
       }
     })();
@@ -145,24 +169,46 @@ export function LiveCampaignPage() {
     };
   }, [campaignId]);
 
-  if (state.status === 'loading') return <PageLoading />;
-  if (state.status === 'not_found') return <NotFoundSurface />;
-  // §19: a real live campaign gets the pre-order checkout. Samples never do.
+  const pageMissing = useCallback(() => {
+    noPage.current = true;
+    setState({ status: 'not_found' });
+  }, []);
+
+  // The designed page, from the first moment: its cover stands in while the read above is out, so a live
+  // campaign never flashes the public shell before it. §19's checkout opens from the page's own buttons.
+  if (state.status === 'loading' || state.status === 'live') {
+    return (
+      <DesignedCampaignPage
+        key={campaignId}
+        campaignId={campaignId}
+        campaign={state.status === 'live' ? state.campaign : null}
+        onMissing={pageMissing}
+      />
+    );
+  }
+
   return (
-    <>
-      <CampaignPage campaign={state.view} checkout={{ campaignId }} />
-      {/*
-        §5.5 (Phase 22b). The recovery path for a Backer whose magic link
-        expired — on the campaign page because the campaign is the one thing
-        they can always find again, and because `/link-unavailable` is shared
-        by every token kind and deliberately varies on nothing. Present on an
-        ended campaign too: a Backer whose charge failed needs it most there.
-      */}
-      <Section breathe>
-        <Measure>
-          <MagicLinkRequest campaignId={campaignId} />
-        </Measure>
-      </Section>
-    </>
+    <PublicLayout>
+      {state.status === 'not_found' ? (
+        <NotFoundSurface />
+      ) : (
+        <>
+          {/* Ended: the checkout never opens (`CampaignPage` closes it), and the page says why. */}
+          <CampaignPage campaign={state.view} checkout={{ campaignId }} />
+          {/*
+            §5.5 (Phase 22b). The recovery path for a Backer whose magic link
+            expired — on the campaign page because the campaign is the one thing
+            they can always find again, and because `/link-unavailable` is shared
+            by every token kind and deliberately varies on nothing. A Backer
+            whose charge failed needs it most on an ended campaign.
+          */}
+          <Section breathe>
+            <Measure>
+              <MagicLinkRequest campaignId={campaignId} />
+            </Measure>
+          </Section>
+        </>
+      )}
+    </PublicLayout>
   );
 }

@@ -199,3 +199,6 @@ export * from './backer-data.js';
 export * from './admin-founder-panel.js';
 export * from './setup-change-requests.js';
 export * from './draft-credentials.js';
+// The Founder's notifications (migration 0093, 2026-11-19): the list a Founder
+// opens on their homepage, and which kinds of news they want in it.
+export * from './founder-notifications.js';
