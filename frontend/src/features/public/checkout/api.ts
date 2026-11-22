@@ -6,7 +6,12 @@
  * on SetupIntent success, creates the reservation. Card data never passes
  * through here — the browser tokenizes it with Stripe.js and this sends only a
  * PaymentMethod id (§28.3).
+ *
+ * A third (2026-11-20): `form` reads the checkout form as this campaign asks
+ * it, which the checkout shows before either of the others is called.
  */
+
+import type { CheckoutAnswersInput, CheckoutFormView } from '@proovd/shared';
 
 export interface QuoteRequest {
   rewardSku: string;
@@ -36,10 +41,12 @@ export interface Quote {
 
 export interface PreorderRequest {
   rewardSku: string;
-  contact: { email: string; phone: string };
+  /** Who the backer is. The phone number is theirs to leave out. */
+  contact: { name: string; email: string; phone?: string };
   billing: { country: string; postalCode: string; state?: string; city?: string; line1?: string };
   ageConfirmed: boolean;
-  survey: { why: string; recommend: number };
+  /** Their answers to the checkout form's questions. */
+  form: CheckoutAnswersInput;
   operationalSharingAck: boolean;
   founderMarketingConsent: boolean;
   newsletterConsent: boolean;
@@ -74,6 +81,17 @@ export interface PreorderError {
 
 export type QuoteResult = { ok: true; quote: Quote } | { ok: false; error: PreorderError };
 export type SubmitResult = { ok: true; success: PreorderSuccess } | { ok: false; error: PreorderError };
+
+export type FormResult = { ok: true; form: CheckoutFormView } | { ok: false };
+
+/** The checkout form as this campaign asks it. Public: it holds nothing of any backer's. */
+export async function fetchCheckoutForm(campaignId: string): Promise<FormResult> {
+  const res = await fetch(`/api/campaign/${encodeURIComponent(campaignId)}/checkout/form`, {
+    headers: { accept: 'application/json' },
+  });
+  if (!res.ok) return { ok: false };
+  return { ok: true, form: ((await res.json()) as { form: CheckoutFormView }).form };
+}
 
 export async function fetchQuote(campaignId: string, input: QuoteRequest): Promise<QuoteResult> {
   const res = await fetch(`/api/campaign/${campaignId}/checkout/quote`, {

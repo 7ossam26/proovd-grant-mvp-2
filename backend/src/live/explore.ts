@@ -27,7 +27,7 @@
  * downloaded, exactly as 16a's ledger export does.
  */
 
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
 import { campaigns, campaignAffiliateAssociations, reservations } from '../db/schema/domain.js';
 import { trackingLinkClicks } from '../db/schema/attribution.js';
@@ -177,7 +177,11 @@ export async function readExplore(
     .leftJoin(trackingLinks, eq(trackingLinks.associationId, campaignAffiliateAssociations.id))
     .leftJoin(
       creatorPostSubmissions,
-      eq(creatorPostSubmissions.associationId, campaignAffiliateAssociations.id),
+      and(
+        eq(creatorPostSubmissions.associationId, campaignAffiliateAssociations.id),
+        // A post Admin removed after accepting it is not the Founder's to see (2026-11-20).
+        ne(creatorPostSubmissions.status, 'removed'),
+      ),
     )
     .where(eq(campaignAffiliateAssociations.campaignId, input.campaignId))
     /*

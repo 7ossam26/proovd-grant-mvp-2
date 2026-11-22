@@ -19,8 +19,9 @@ export function OpenIcon() {
  *
  * Where the homepage is somebody's own (a Founder's, `home-account`), a bell sits before the shop's name with what
  * is new counted on it, and the picture is a button: the bell opens their notifications, the picture their settings
- * (2026-11-19). A homepage with no account (the Creator's) keeps the plain picture and no bell; it is no shop's
- * either, so it has no name and no link, only the picture (2026-11-20).
+ * (2026-11-19). A homepage with no account (the Creator's) has no bell; it is no shop's either, so it has no name
+ * and no link, only the picture (2026-11-20). That picture opens their own settings, which its kit draws
+ * (`head.settings`, creator-invite/CreatorHomeSettings): the way to change what is on file, and to sign out.
  */
 export function HomeHead({ campaignId, shopName, menuButton, menuOpen, onOpenMenu, note }: {
   campaignId: string;
@@ -33,6 +34,8 @@ export function HomeHead({ campaignId, shopName, menuButton, menuOpen, onOpenMen
   const kit = useHomeKit();
   const own = kit.head;
   const account = useHomeAccount();
+  // The Creator's settings, where the homepage is theirs; a Founder's come from their account.
+  const settings = account ? undefined : own?.settings;
   const bell = useRef<HTMLButtonElement>(null);
   const me = useRef<HTMLButtonElement>(null);
   const [panel, setPanel] = useState<'news' | 'me' | null>(null);
@@ -50,7 +53,7 @@ export function HomeHead({ campaignId, shopName, menuButton, menuOpen, onOpenMen
           <OpenIcon />
         </a>
       </div>}
-      {account
+      {account || settings
         ? <button type="button" className="home__me" ref={me} aria-label="Settings" aria-haspopup="dialog" aria-expanded={panel === 'me'} onClick={() => setPanel('me')}>
             <img className="home__avatar" src={picture} alt="" />
           </button>
@@ -59,5 +62,6 @@ export function HomeHead({ campaignId, shopName, menuButton, menuOpen, onOpenMen
     </header>
     {account && <HomeNotifications open={panel === 'news'} onClosed={() => setPanel(null)} anchor={bell} />}
     {account && <HomeSettings open={panel === 'me'} onClosed={() => setPanel(null)} anchor={me} picture={picture} />}
+    {settings?.({ open: panel === 'me', onClosed: () => setPanel(null), anchor: me, picture })}
   </>;
 }

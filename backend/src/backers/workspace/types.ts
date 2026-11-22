@@ -92,8 +92,9 @@ export interface BackerRow {
   /** §18's per-campaign number where the Backer has one, else null. */
   backerNumber: number | null;
   /**
-   * The identity line. There is NO Backer name in this product (§5.4, §28.1,
-   * §19) — the email is the identity, and nothing here derives a name from it.
+   * The identity line. The email is the identity (§5.4, §28.1, §19), and
+   * nothing here derives a name from it. The name a backer gives at the
+   * checkout (2026-11-20) is kept with their answers and is not shown here.
    */
   email: string;
   campaignId: string;

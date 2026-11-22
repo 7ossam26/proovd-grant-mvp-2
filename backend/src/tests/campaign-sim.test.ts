@@ -8,6 +8,14 @@
  *    nowhere outside 1 to 14. Each move is in the audit trail.
  *  - Asking for a change needs saying what, and starts nothing.
  *  - A post is decided once.
+ *  - An accepted post can be removed (2026-11-20): it leaves the Founder's list
+ *    and every count of accepted posts, stays in sight for Admin and the
+ *    affiliate as removed, and leaves a trail. The sim day does not move, also
+ *    when it was the campaign's only accepted post.
+ *  - Admin slides an accepted post's picture left or right (2026-11-20): one
+ *    number from 0 to 100, or none for the centre. Admin's rows carry the
+ *    picture and the number, the Founder's list follows, and each move is in
+ *    the audit trail.
  *  - Every read carries the day: Admin's two match reads, the Founder's posts
  *    read, and the affiliate's own, with their place among the campaign's
  *    matches in the order the Founder's list has them.
@@ -19,6 +27,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { campaigns } from '../db/schema/domain.js';
 import { creatorPostSubmissions } from '../db/schema/launch.js';
+import { trackingLinks } from '../db/schema/decisions.js';
 import { auditEvents } from '../db/schema/integrity.js';
 import { CAMPAIGN_RUN_DAYS } from '../campaign/logic.js';
 import { SIM_DAYS } from '../campaign/sim.js';
@@ -26,7 +35,8 @@ import { FIRST_POST_CHECK_KEYS } from '../launch/logic.js';
 import { POST_CHANGE_DETAIL_MAX } from '../affiliates/matches.js';
 import { seedAdminReauthWindow } from '../settings/service.js';
 import type { PublicFetch } from '../affiliates/showcase.js';
-import { POST_STILL_ASK_AGAIN_MS, keepMissingStills, postStillAddress } from '../live/post-stills.js';
+import type { WebGet } from '../affiliates/public-web.js';
+import { POST_STILL_ASK_AGAIN_MS, adminPostStillAddress, isStillPosition, keepMissingStills, postStillAddress } from '../live/post-stills.js';
 import { startHarness, type Harness } from './app-harness.js';
 import { cookiesOf, createAdmin, signInPlain, TEST_PASSWORD, type AdminSession } from './admin-session.js';
 
@@ -59,8 +69,23 @@ const platforms: PublicFetch = async (url) => {
   };
 };
 
+/** The open web, standing in: one blog post, with the picture it chose to be shown by. */
+const BLOG_POST = 'https://club.example.org/week-zero.html';
+const BLOG_SAID = 'The title honors one of the goals of the fund: to bring the number of children who die of causes that can be prevented down to zero, one week at a time, with everyone on campus taking a part in it.';
+const webPages: WebGet = async (url) => {
+  const pages: Record<string, { type: string; body: string | Buffer }> = {
+    [BLOG_POST]: {
+      type: 'text/html',
+      body: `<html><head><title>Week Zero</title><meta property="og:image" content="https://club.example.org/uploads/week-zero.png"></head><body><article><h1>Week Zero</h1><p>${BLOG_SAID}</p><p>${BLOG_SAID}</p></article></body></html>`,
+    },
+    'https://club.example.org/uploads/week-zero.png': { type: 'image/png', body: STILL },
+  };
+  const page = pages[url];
+  return page ? { url, type: page.type, bytes: Buffer.isBuffer(page.body) ? page.body : Buffer.from(page.body) } : null;
+};
+
 beforeAll(async () => {
-  h = await startHarness({ postStillFetch: platforms }, 'campaign-sim');
+  h = await startHarness({ postStillFetch: platforms, postStillWeb: webPages }, 'campaign-sim');
   admin = await createAdmin(h, 'campaign-sim');
   await seedAdminReauthWindow(h.db, 3600);
 }, 180_000);
@@ -479,6 +504,217 @@ describe('a post is decided once', () => {
   });
 });
 
+/* ── Admin removes a post it had accepted (2026-11-20) ─────────────────────── */
+
+const removePath = (submissionId: string) => `/api/admin/post-submissions/${submissionId}/remove`;
+const remove = (submissionId: string, cookie = admin.cookie) =>
+  request(h.app).post(removePath(submissionId)).set('cookie', cookie).send({});
+const acknowledge = (campaignId: string, submissionId: string, cookie: string) =>
+  request(h.app).post(`/api/founder/campaigns/${campaignId}/home/posts/${submissionId}/acknowledge`).set('cookie', cookie).send({});
+const storedLink = async (associationId: string) =>
+  (await h.db.select().from(trackingLinks).where(eq(trackingLinks.associationId, associationId)))[0]!;
+type ListedPost = { id: string; status: string };
+
+describe('Admin removes a post it had accepted', () => {
+  it('takes it off the Founder’s list and the count of posts, keeps it in sight for Admin and the affiliate, and leaves a trail', async () => {
+    const { campaignId, founderCookie, affiliate } = await partnership('sim-remove');
+    const kept = await handIn(affiliate, 'https://www.youtube.com/watch?v=sim-remove-1');
+    const gone = await handIn(affiliate, 'https://www.youtube.com/watch?v=sim-remove-2');
+    await decide(kept, { outcome: 'accept' }).expect(200);
+    await decide(gone, { outcome: 'accept' }).expect(200);
+    await moveTo(campaignId, 5).expect(200);
+
+    // Accepted, both are the Founder's to see and both are counted.
+    expect(((await founderPosts(campaignId, founderCookie).expect(200)).body.posts as Array<{ submissionId: string }>).map((post) => post.submissionId).sort()).toEqual([kept, gone].sort());
+    const directoryRow = async () =>
+      ((await request(h.app).get('/api/admin/affiliate-directory').set('cookie', admin.cookie).expect(200)).body.affiliates as Array<{ prospectId: string; posts: number }>).find(
+        (row) => row.prospectId === affiliate.prospectId,
+      )!;
+    expect((await directoryRow()).posts).toBe(2);
+
+    const accepted = await storedPost(gone);
+    const linkBefore = await storedLink(affiliate.associationId);
+    const emailsBefore = h.sentEmails.messages.length;
+
+    /* ── Remove one ────────────────────────────────────────────────────────── */
+    const removed = await remove(gone).expect(200);
+    expect(removed.body).toEqual({
+      post: {
+        id: gone,
+        url: 'https://www.youtube.com/watch?v=sim-remove-2',
+        channel: 'youtube',
+        submittedAt: expect.any(String),
+        status: 'removed',
+      },
+      // The day is where Admin moved it.
+      simDay: 5,
+    });
+
+    // The post says who decided last and when; what the affiliate handed in, and the checks, are as they were.
+    const row = await storedPost(gone);
+    expect(row.status).toBe('removed');
+    expect(row.verifiedBy).toBe(`admin:${admin.id}`);
+    expect(row.verifiedAt!.getTime()).toBeGreaterThanOrEqual(accepted.verifiedAt!.getTime());
+    expect(row.checklist).toEqual(accepted.checklist);
+    expect([row.postUrl, row.submittedBy, row.submittedAt.toISOString()]).toEqual([accepted.postUrl, accepted.submittedBy, accepted.submittedAt.toISOString()]);
+    expect((await storedPost(kept)).status).toBe('passed');
+
+    // The trail: who, what it was before, and what was left.
+    const trail = await auditOf(affiliate.associationId, 'creator_post.removed');
+    expect(trail).toHaveLength(1);
+    expect(trail[0]!.actor).toBe(`user:${admin.id}`);
+    expect(trail[0]!.targetType).toBe('campaign_affiliate_association');
+    expect(trail[0]!.internalReason.trim().length).toBeGreaterThan(0);
+    expect(trail[0]!.priorValue).toEqual({ status: 'passed', verifiedAt: accepted.verifiedAt!.toISOString(), verifiedBy: `admin:${admin.id}` });
+    expect(trail[0]!.newValue).toEqual({
+      submissionId: gone,
+      outcome: 'removed',
+      postUrl: 'https://www.youtube.com/watch?v=sim-remove-2',
+      acceptedPostsLeft: 1,
+      simDay: 5,
+    });
+    // The acceptance is still on record beside it.
+    expect(await auditOf(affiliate.associationId, 'creator_post.passed')).toHaveLength(2);
+
+    /* ── The Founder no longer has it ──────────────────────────────────────── */
+    const theirs = await founderPosts(campaignId, founderCookie).expect(200);
+    expect((theirs.body.posts as Array<{ submissionId: string; status: string }>).map((post) => [post.submissionId, post.status])).toEqual([[kept, 'passed']]);
+    expect(theirs.body.simDay).toBe(5);
+    expect(JSON.stringify(theirs.body)).not.toContain('sim-remove-2');
+
+    /* ── Admin still sees it, as removed, and no longer counts it ──────────── */
+    const forCampaign = ((await adminMatches(campaignId).expect(200)).body.matches as Array<{ posts: ListedPost[]; simDay: number | null }>)[0]!;
+    expect(forCampaign.posts.map((post) => [post.id, post.status])).toEqual([[gone, 'removed'], [kept, 'passed']]);
+    expect(forCampaign.simDay).toBe(5);
+    const record = ((await adminRecord(affiliate.prospectId).expect(200)).body.campaigns as Array<{ posts: ListedPost[] }>)[0]!;
+    expect(record.posts.map((post) => [post.id, post.status])).toEqual([[gone, 'removed'], [kept, 'passed']]);
+    expect((await directoryRow()).posts).toBe(1);
+
+    /* ── The affiliate sees where it stands ────────────────────────────────── */
+    const pitch = ((await affiliateMatches(affiliate.cookie).expect(200)).body.pitches as Array<Pitch & { posts: ListedPost[] }>)[0]!;
+    expect(pitch.posts.map((post) => [post.id, post.status])).toEqual([[gone, 'removed'], [kept, 'passed']]);
+    expect(pitch.state).toBe('matched');
+    expect(pitch.sim).toEqual({ day: 5, days: 14, place: 0 });
+    // Nothing else about them changed: their link is as it was, and nobody was written to.
+    expect(await storedLink(affiliate.associationId)).toEqual(linkBefore);
+    expect(h.sentEmails.messages.slice(emailsBefore)).toEqual([]);
+
+    // The Founder can tell the affiliate they saw the post that is left, and not the one that is gone.
+    await acknowledge(campaignId, kept, founderCookie).expect(200);
+    const refused = await acknowledge(campaignId, gone, founderCookie).expect(404);
+    expect(refused.body.error).toBe('not_found');
+  });
+
+  it('leaves the sim on its day when it was the campaign’s only accepted post, and a later accept does not restart it', async () => {
+    const { campaignId, founderCookie, affiliate } = await partnership('sim-remove-only');
+    const only = await handIn(affiliate, 'https://www.youtube.com/watch?v=sim-remove-only-1');
+    await decide(only, { outcome: 'accept' }).expect(200);
+    await moveTo(campaignId, 6).expect(200);
+
+    expect((await remove(only).expect(200)).body).toMatchObject({ post: { id: only, status: 'removed' }, simDay: 6 });
+    expect(await storedSimDay(campaignId)).toBe(6);
+    expect((await auditOf(affiliate.associationId, 'creator_post.removed'))[0]!.newValue).toMatchObject({ acceptedPostsLeft: 0, simDay: 6 });
+    // The only move on record is Admin's own.
+    expect(await auditOf(campaignId, 'campaign.sim_day_set')).toHaveLength(1);
+
+    // The Founder has no post to see, and every read still carries the day.
+    expect((await founderPosts(campaignId, founderCookie).expect(200)).body).toEqual({ posts: [], simDay: 6 });
+    expect((await adminMatches(campaignId).expect(200)).body.matches[0].simDay).toBe(6);
+    expect(((await affiliateMatches(affiliate.cookie).expect(200)).body.pitches as Pitch[])[0]!.sim).toEqual({ day: 6, days: 14, place: 0 });
+    // It is still Admin's to move, back to the first day too.
+    expect((await moveTo(campaignId, 2).expect(200)).body).toEqual({ simDay: 2, previous: 6 });
+
+    // The same link is not handed in a second time: the affiliate is told it was removed.
+    const again = await request(h.app)
+      .post(`/api/creator/matches/${affiliate.associationId}/posts`)
+      .set('cookie', affiliate.cookie)
+      .send({ url: 'https://www.youtube.com/watch?v=sim-remove-only-1', channel: 'youtube' })
+      .expect(422);
+    expectExplained(again.body, 'removed');
+    expect((await storedPost(only)).status).toBe('removed');
+
+    // Another post, accepted: the day is where Admin left it, not back at 1.
+    const next = await handIn(affiliate, 'https://www.youtube.com/watch?v=sim-remove-only-2');
+    expect((await decide(next, { outcome: 'accept' }).expect(200)).body.simDay).toBe(2);
+    expect(await storedSimDay(campaignId)).toBe(2);
+    expect((await auditOf(affiliate.associationId, 'creator_post.passed'))[1]!.newValue).not.toHaveProperty('simStarted');
+    expect(((await founderPosts(campaignId, founderCookie).expect(200)).body.posts as Array<{ submissionId: string }>).map((post) => post.submissionId)).toEqual([next]);
+  });
+
+  it('removes only an accepted post, and only once', async () => {
+    const { campaignId, founderCookie, affiliate } = await partnership('sim-remove-refused');
+    const waiting = await handIn(affiliate, 'https://www.youtube.com/watch?v=sim-remove-refused-1');
+    const sentBack = await handIn(affiliate, 'https://www.youtube.com/watch?v=sim-remove-refused-2');
+    const rejected = await handIn(affiliate, 'https://www.youtube.com/watch?v=sim-remove-refused-3');
+    const accepted = await handIn(affiliate, 'https://www.youtube.com/watch?v=sim-remove-refused-4');
+    await decide(sentBack, { outcome: 'ask_for_change', detail: 'Name the product.' }).expect(200);
+    await request(h.app)
+      .post(`/api/admin/post-submissions/${rejected}/verify`)
+      .set('cookie', admin.cookie)
+      .send({ outcome: 'rejected', checklist: {}, enforcementReason: 'A claim the product does not make.' })
+      .expect(200);
+    await decide(accepted, { outcome: 'accept' }).expect(200);
+
+    // One that was never accepted has nothing to remove, and says why.
+    for (const [submissionId, words] of [
+      [waiting, /not been checked/],
+      [sentBack, /sent back for a change/],
+      [rejected, /rejected/],
+    ] as const) {
+      const refused = await remove(submissionId).expect(422);
+      expectExplained(refused.body, 'not_accepted');
+      expect(refused.body.whatHappened).toMatch(words);
+    }
+    expect([(await storedPost(waiting)).status, (await storedPost(sentBack)).status, (await storedPost(rejected)).status]).toEqual(['submitted', 'correction_needed', 'rejected']);
+    expect(await auditOf(affiliate.associationId, 'creator_post.removed')).toEqual([]);
+
+    // Removed once; a second time changes nothing and records nothing.
+    await remove(accepted).expect(200);
+    const first = await storedPost(accepted);
+    const twice = await remove(accepted).expect(409);
+    expectExplained(twice.body, 'already_removed');
+    expect((await storedPost(accepted)).verifiedAt).toEqual(first.verifiedAt);
+    expect(await auditOf(affiliate.associationId, 'creator_post.removed')).toHaveLength(1);
+
+    // A removed post is not decided again, from either of Admin's two checks.
+    const late = await decide(accepted, { outcome: 'accept' }).expect(409);
+    expectExplained(late.body, 'already_decided');
+    expect(late.body.whatHappened).toContain('removed');
+    const verified = await request(h.app)
+      .post(`/api/admin/post-submissions/${accepted}/verify`)
+      .set('cookie', admin.cookie)
+      .send({ outcome: 'passed', checklist: Object.fromEntries(FIRST_POST_CHECK_KEYS.map((key) => [key, true])) })
+      .expect(200);
+    expect(verified.body.verification).toEqual({ outcome: 'removed', alreadyVerified: true });
+    expect((await storedPost(accepted)).status).toBe('removed');
+    expect((await founderPosts(campaignId, founderCookie).expect(200)).body.posts.map((post: { submissionId: string }) => post.submissionId)).not.toContain(accepted);
+
+    // A post that is not there, by an id and by something that is not one.
+    expectExplained((await remove(randomUUID()).expect(404)).body, 'not_found');
+    expectExplained((await remove('reference').expect(404)).body, 'not_found');
+  });
+
+  it('is Admin’s alone, and a fresh-session write', async () => {
+    const { campaignId, founderCookie, affiliate } = await partnership('sim-remove-who');
+    const post = await handIn(affiliate, 'https://www.youtube.com/watch?v=sim-remove-who-1');
+    await decide(post, { outcome: 'accept' }).expect(200);
+
+    // Not signed out, not the Founder whose dashboard it is on, not the affiliate whose post it is.
+    await request(h.app).post(removePath(post)).send({}).expect(401);
+    await remove(post, founderCookie).expect(403);
+    await remove(post, affiliate.cookie).expect(403);
+    // And not an Admin whose sign-in is older than the reauthentication window.
+    const stale = await createAdmin(h, 'campaign-sim-remove-stale');
+    await h.pool.query(`UPDATE session SET created_at = now() - interval '2 days' WHERE user_id = $1`, [stale.id]);
+    expect((await remove(post, stale.cookie).expect(403)).body.error).toBe('reauthentication_required');
+
+    expect((await storedPost(post)).status).toBe('passed');
+    expect(await auditOf(affiliate.associationId, 'creator_post.removed')).toEqual([]);
+    expect((await founderPosts(campaignId, founderCookie).expect(200)).body.posts).toHaveLength(1);
+    expect(await storedSimDay(campaignId)).toBe(1);
+  });
+});
+
 describe('both writes are fresh-session writes', () => {
   it('refuses an Admin whose sign-in is older than the reauthentication window, and changes nothing', async () => {
     const { campaignId, affiliate } = await partnership('sim-stale');
@@ -669,6 +905,41 @@ describe('an accepted post keeps its still', () => {
     expect((await founderPosts(campaignId, founderCookie).expect(200)).body.posts[0].still).toBe(stillRoute(campaignId, post));
   });
 
+  it('keeps a blog post’s writing, says so in the list, and gives the Founder its words to read', async () => {
+    const { campaignId, founderCookie, affiliate } = await partnership('sim-article');
+    const post = await handIn(affiliate, BLOG_POST, 'other');
+    const video = await handIn(affiliate, 'https://youtu.be/dQw4w9WgXcQ?si=abc');
+    const articleRoute = (campaign: string, submission: string) => `/api/founder/campaigns/${campaign}/home/posts/${submission}/article`;
+
+    // Handed in and not yet accepted: nothing is read, and there is nothing to read from Proovd.
+    await request(h.app).get(articleRoute(campaignId, post)).set('cookie', founderCookie).expect(404);
+
+    await decide(post, { outcome: 'accept' }).expect(200);
+    await decide(video, { outcome: 'accept' }).expect(200);
+    const row = await eventually(() => storedPost(post), (stored) => stored.articleCheckedAt !== null);
+    // Only words are kept, and the picture the page chose to be shown by is its still.
+    expect(row.article).toEqual({ title: 'Week Zero', site: null, publishedAt: null, cut: false, body: [{ kind: 'paragraph', text: BLOG_SAID }, { kind: 'paragraph', text: BLOG_SAID }] });
+    expect(row.still).toBe(`data:image/png;base64,${STILL.toString('base64')}`);
+    await eventually(() => storedPost(video), (stored) => stored.articleCheckedAt !== null);
+
+    // The list a homepage reads every few seconds carries the card's words, never the writing itself.
+    const listed = (await founderPosts(campaignId, founderCookie).expect(200)).body.posts as Array<Record<string, unknown>>;
+    expect(listed.find((item) => item['submissionId'] === post)?.['article']).toEqual({ title: 'Week Zero', site: null, publishedAt: null, minutes: 1 });
+    expect(listed.find((item) => item['submissionId'] === video)?.['article']).toBeNull();
+    expect(JSON.stringify(listed)).not.toContain('one week at a time');
+
+    const read = await request(h.app).get(articleRoute(campaignId, post)).set('cookie', founderCookie).expect(200);
+    expect(read.body.article).toEqual({ url: BLOG_POST, title: 'Week Zero', site: null, publishedAt: null, cut: false, body: [{ kind: 'paragraph', text: BLOG_SAID }, { kind: 'paragraph', text: BLOG_SAID }] });
+
+    // A video has no writing; and a post's words are only for the Founder whose campaign it is.
+    await request(h.app).get(articleRoute(campaignId, video)).set('cookie', founderCookie).expect(404);
+    const elsewhere = await founderCampaign();
+    await request(h.app).get(articleRoute(campaignId, post)).set('cookie', elsewhere.founderCookie).expect(404);
+    await request(h.app).get(articleRoute(elsewhere.campaignId, post)).set('cookie', elsewhere.founderCookie).expect(404);
+    await request(h.app).get(articleRoute(campaignId, 'not-a-post')).set('cookie', founderCookie).expect(404);
+    expect((await request(h.app).get(articleRoute(campaignId, post))).status).toBe(401);
+  });
+
   it('gives a YouTube still as its own address, and a post asked to change gets none', async () => {
     const { campaignId, founderCookie, affiliate } = await partnership('sim-still-yt');
     const video = await handIn(affiliate, 'https://youtu.be/dQw4w9WgXcQ?si=abc');
@@ -691,5 +962,217 @@ describe('an accepted post keeps its still', () => {
     expect(postStillAddress('c-1', 'p-1', '')).toBeNull();
     expect(postStillAddress('c-1', 'p-1', 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg')).toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
     expect(postStillAddress('c 1', 'p/1', 'data:image/jpeg;base64,AAAA')).toBe('/api/founder/campaigns/c%201/home/posts/p%2F1/still');
+  });
+});
+
+/* ── Admin moves an accepted post's picture (2026-11-20) ─────────────────────
+   A dashboard draws a still in a tall frame, cut around the picture's centre. Admin slides it left or right: one
+   number, 0 the picture's left edge to 100 its right, none meaning the centre. */
+
+const YOUTUBE_STILL = 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg';
+const stillPositionPath = (submissionId: string) => `/api/admin/post-submissions/${submissionId}/still-position`;
+const slide = (submissionId: string, body: unknown, cookie = admin.cookie) =>
+  request(h.app).put(stillPositionPath(submissionId)).set('cookie', cookie).send(body as object);
+const adminStillRoute = (submissionId: string) => `/api/admin/post-submissions/${submissionId}/still`;
+type AdminPost = { id: string; status: string; still: string | null; stillX: number | null };
+/** One post as each of Admin's two reads has it: the campaign's matches, and the affiliate's own record. */
+async function adminPost(campaignId: string, prospectId: string, submissionId: string): Promise<[AdminPost, AdminPost]> {
+  const forCampaign = ((await adminMatches(campaignId).expect(200)).body.matches as Array<{ posts: AdminPost[] }>).flatMap((match) => match.posts);
+  const onRecord = ((await adminRecord(prospectId).expect(200)).body.campaigns as Array<{ posts: AdminPost[] }>).flatMap((campaign) => campaign.posts);
+  return [forCampaign.find((post) => post.id === submissionId)!, onRecord.find((post) => post.id === submissionId)!];
+}
+type FounderPost = { submissionId: string; still: string | null; stillX: number | null };
+const founderPost = async (campaignId: string, cookie: string, submissionId: string) =>
+  ((await founderPosts(campaignId, cookie).expect(200)).body.posts as FounderPost[]).find((post) => post.submissionId === submissionId)!;
+
+describe('Admin moves an accepted post’s picture', () => {
+  it('slides it left or right, the Founder’s list follows, and each move is in the trail', async () => {
+    const { campaignId, founderCookie, affiliate } = await partnership('sim-slide');
+    const video = await handIn(affiliate, 'https://youtu.be/dQw4w9WgXcQ?si=abc');
+    await decide(video, { outcome: 'accept' }).expect(200);
+    const accepted = await eventually(() => storedPost(video), (stored) => stored.still !== null);
+
+    // Until Admin moves it there is no setting, which is the centre, on every read.
+    expect(accepted.stillX).toBeNull();
+    expect(await founderPost(campaignId, founderCookie, video)).toMatchObject({ still: YOUTUBE_STILL, stillX: null });
+    // Admin's own rows carry the picture and where the frame looks, so Admin sees what they are moving.
+    for (const row of await adminPost(campaignId, affiliate.prospectId, video)) {
+      expect(row).toMatchObject({ status: 'passed', still: YOUTUBE_STILL, stillX: null });
+    }
+
+    /* ── Towards the left ──────────────────────────────────────────────────── */
+    expect((await slide(video, { position: 20 }).expect(200)).body).toEqual({ stillX: 20 });
+    expect((await storedPost(video)).stillX).toBe(20);
+    expect(await founderPost(campaignId, founderCookie, video)).toMatchObject({ still: YOUTUBE_STILL, stillX: 20 });
+    for (const row of await adminPost(campaignId, affiliate.prospectId, video)) expect(row.stillX).toBe(20);
+
+    // Where it already is: answered, and nothing new recorded.
+    expect((await slide(video, { position: 20 }).expect(200)).body).toEqual({ stillX: 20 });
+    // Both edges, then back to the centre, which is no setting at all.
+    expect((await slide(video, { position: 0 }).expect(200)).body).toEqual({ stillX: 0 });
+    expect((await founderPost(campaignId, founderCookie, video)).stillX).toBe(0);
+    expect((await slide(video, { position: 100 }).expect(200)).body).toEqual({ stillX: 100 });
+    expect((await slide(video, { position: null }).expect(200)).body).toEqual({ stillX: null });
+    expect((await storedPost(video)).stillX).toBeNull();
+    expect((await founderPost(campaignId, founderCookie, video)).stillX).toBeNull();
+    expect((await slide(video, { position: null }).expect(200)).body).toEqual({ stillX: null });
+
+    const moves = await auditOf(affiliate.associationId, 'creator_post.still_moved');
+    expect(moves.map((event) => [event.priorValue, event.newValue])).toEqual([
+      [{ stillX: null }, { submissionId: video, stillX: 20 }],
+      [{ stillX: 20 }, { submissionId: video, stillX: 0 }],
+      [{ stillX: 0 }, { submissionId: video, stillX: 100 }],
+      [{ stillX: 100 }, { submissionId: video, stillX: null }],
+    ]);
+    for (const event of moves) {
+      expect(event.actor).toBe(`user:${admin.id}`);
+      expect(event.targetType).toBe('campaign_affiliate_association');
+      expect(event.internalReason.trim().length).toBeGreaterThan(0);
+    }
+
+    // Only how the picture is drawn changed: the post's check and its still are as they were.
+    const after = await storedPost(video);
+    expect([after.status, after.still, after.verifiedBy, after.verifiedAt, after.checklist]).toEqual([
+      'passed', YOUTUBE_STILL, accepted.verifiedBy, accepted.verifiedAt, accepted.checklist,
+    ]);
+    // And the affiliate's own list carries nothing of Admin's: no picture, and no position.
+    const theirs = ((await affiliateMatches(affiliate.cookie).expect(200)).body.pitches as Array<{ posts: Array<Record<string, unknown>> }>)[0]!.posts[0]!;
+    expect(Object.keys(theirs).sort()).toEqual(['channel', 'id', 'status', 'submittedAt', 'url']);
+  });
+
+  it('takes only a whole number from 0 to 100, or nothing for the centre', async () => {
+    const { affiliate } = await partnership('sim-slide-range');
+    const video = await handIn(affiliate, 'https://youtu.be/dQw4w9WgXcQ?si=range');
+    await decide(video, { outcome: 'accept' }).expect(200);
+    await eventually(() => storedPost(video), (stored) => stored.still !== null);
+    await slide(video, { position: 35 }).expect(200);
+
+    for (const position of [-1, 101, 20.5, '20', 'left', true, [20], { x: 20 }]) {
+      const refused = await slide(video, { position }).expect(400);
+      expectExplained(refused.body, 'invalid_value');
+    }
+    // No position at all is not the centre: that is said with null.
+    expectExplained((await slide(video, {}).expect(400)).body, 'invalid_value');
+    expectExplained((await slide(video, [20]).expect(400)).body, 'invalid_value');
+    expectExplained((await slide(video, { x: 20 }).expect(400)).body, 'invalid_value');
+    expect((await storedPost(video)).stillX).toBe(35);
+    expect(await auditOf(affiliate.associationId, 'creator_post.still_moved')).toHaveLength(1);
+
+    expect(isStillPosition(0) && isStillPosition(100) && isStillPosition(50)).toBe(true);
+    expect([-1, 101, 0.5, '5', null, undefined, Number.NaN].some((value) => isStillPosition(value))).toBe(false);
+    // The database holds the same line, whoever writes.
+    await expect(h.db.update(creatorPostSubmissions).set({ stillX: 101 }).where(eq(creatorPostSubmissions.id, video))).rejects.toThrow();
+    await expect(h.db.update(creatorPostSubmissions).set({ stillX: -1 }).where(eq(creatorPostSubmissions.id, video))).rejects.toThrow();
+    expect((await storedPost(video)).stillX).toBe(35);
+  });
+
+  it('moves only an accepted post’s picture, and only where there is one', async () => {
+    const { campaignId, founderCookie, affiliate } = await partnership('sim-slide-refused');
+    const waiting = await handIn(affiliate, 'https://youtu.be/dQw4w9WgXcQ?si=waiting');
+    const removed = await handIn(affiliate, 'https://youtu.be/dQw4w9WgXcQ?si=removed');
+    const bare = await handIn(affiliate, `https://www.tiktok.com/@simstill/video/${TIKTOK_VIDEO}?bare=1`, 'tiktok');
+
+    await decide(removed, { outcome: 'accept' }).expect(200);
+    await eventually(() => storedPost(removed), (stored) => stored.still !== null);
+    await slide(removed, { position: 70 }).expect(200);
+    await remove(removed).expect(200);
+    // Accepted while its platform does not answer: it has no picture.
+    platformsUp = false;
+    try {
+      await decide(bare, { outcome: 'accept' }).expect(200);
+      await eventually(() => storedPost(bare), (stored) => stored.stillCheckedAt !== null);
+    } finally {
+      platformsUp = true;
+    }
+    expect((await storedPost(bare)).still).toBeNull();
+
+    for (const submissionId of [waiting, removed]) {
+      const refused = await slide(submissionId, { position: 10 }).expect(422);
+      expectExplained(refused.body, 'not_accepted');
+    }
+    expectExplained((await slide(bare, { position: 10 }).expect(422)).body, 'no_picture');
+    expect([(await storedPost(waiting)).stillX, (await storedPost(removed)).stillX, (await storedPost(bare)).stillX]).toEqual([null, 70, null]);
+    expect(await auditOf(affiliate.associationId, 'creator_post.still_moved')).toHaveLength(1);
+
+    // Admin is shown a picture only on an accepted post: not on one waiting, removed, or with none.
+    const forCampaign = ((await adminMatches(campaignId).expect(200)).body.matches as Array<{ posts: AdminPost[] }>)[0]!.posts;
+    expect(Object.fromEntries(forCampaign.map((post) => [post.id, [post.still, post.stillX]]))).toEqual({
+      [waiting]: [null, null],
+      [removed]: [null, null],
+      [bare]: [null, null],
+    });
+    // The one with no picture is still the Founder's to see, with nothing set.
+    expect(await founderPost(campaignId, founderCookie, bare)).toMatchObject({ still: null, stillX: null });
+
+    // A post that is not there, by an id and by something that is not one.
+    expectExplained((await slide(randomUUID(), { position: 10 }).expect(404)).body, 'not_found');
+    expectExplained((await slide('reference', { position: 10 }).expect(404)).body, 'not_found');
+  });
+
+  it('is Admin’s alone, and a fresh-session write', async () => {
+    const { affiliate, founderCookie } = await partnership('sim-slide-who');
+    const video = await handIn(affiliate, 'https://youtu.be/dQw4w9WgXcQ?si=who');
+    await decide(video, { outcome: 'accept' }).expect(200);
+    await eventually(() => storedPost(video), (stored) => stored.still !== null);
+
+    await request(h.app).put(stillPositionPath(video)).send({ position: 10 }).expect(401);
+    await slide(video, { position: 10 }, founderCookie).expect(403);
+    await slide(video, { position: 10 }, affiliate.cookie).expect(403);
+    const stale = await createAdmin(h, 'campaign-sim-slide-stale');
+    await h.pool.query(`UPDATE session SET created_at = now() - interval '2 days' WHERE user_id = $1`, [stale.id]);
+    expect((await slide(video, { position: 10 }, stale.cookie).expect(403)).body.error).toBe('reauthentication_required');
+
+    expect((await storedPost(video)).stillX).toBeNull();
+    expect(await auditOf(affiliate.associationId, 'creator_post.still_moved')).toEqual([]);
+    // Reading is not a write: the same Admin still sees the picture.
+    const seen = ((await request(h.app).get(`/api/admin/creators/${affiliate.prospectId}/matches`).set('cookie', stale.cookie).expect(200)).body.campaigns as Array<{ posts: AdminPost[] }>)[0]!.posts[0]!;
+    expect(seen).toMatchObject({ id: video, still: YOUTUBE_STILL, stillX: null });
+  });
+
+  it('gives Admin a picture Proovd holds from Admin’s own route, and only an accepted post’s', async () => {
+    const { campaignId, founderCookie, affiliate } = await partnership('sim-slide-held');
+    const held = await handIn(affiliate, `https://www.tiktok.com/@simstill/video/${TIKTOK_VIDEO}?held=1`, 'tiktok');
+    const video = await handIn(affiliate, 'https://youtu.be/dQw4w9WgXcQ?si=held');
+    // Not accepted yet: nothing to serve.
+    await request(h.app).get(adminStillRoute(held)).set('cookie', admin.cookie).expect(404);
+    await decide(held, { outcome: 'accept' }).expect(200);
+    await decide(video, { outcome: 'accept' }).expect(200);
+    await eventually(() => storedPost(held), (stored) => stored.still !== null);
+    await eventually(() => storedPost(video), (stored) => stored.still !== null);
+
+    // Admin's rows say where it loads from, never the picture itself.
+    const [forCampaign, onRecord] = await adminPost(campaignId, affiliate.prospectId, held);
+    expect(forCampaign.still).toBe(adminStillRoute(held));
+    expect(onRecord.still).toBe(adminStillRoute(held));
+    expect(JSON.stringify((await adminMatches(campaignId).expect(200)).body)).not.toContain('base64');
+
+    const picture = await request(h.app).get(adminStillRoute(held)).set('cookie', admin.cookie).expect(200);
+    expect(picture.headers['content-type']).toBe('image/png');
+    expect(picture.headers['x-content-type-options']).toBe('nosniff');
+    expect(picture.headers['cache-control']).toBe('private, max-age=86400');
+    expect(Buffer.compare(picture.body as Buffer, STILL)).toBe(0);
+    // A held picture is moved like any other.
+    expect((await slide(held, { position: 80 }).expect(200)).body).toEqual({ stillX: 80 });
+    expect(await founderPost(campaignId, founderCookie, held)).toMatchObject({ still: stillRoute(campaignId, held), stillX: 80 });
+
+    // Admin only; YouTube's is not one Proovd holds; and a post that is not there has none.
+    expect((await request(h.app).get(adminStillRoute(held))).status).toBe(401);
+    await request(h.app).get(adminStillRoute(held)).set('cookie', founderCookie).expect(403);
+    await request(h.app).get(adminStillRoute(held)).set('cookie', affiliate.cookie).expect(403);
+    await request(h.app).get(adminStillRoute(video)).set('cookie', admin.cookie).expect(404);
+    await request(h.app).get(adminStillRoute(randomUUID())).set('cookie', admin.cookie).expect(404);
+    await request(h.app).get(adminStillRoute('not-a-post')).set('cookie', admin.cookie).expect(404);
+    // Removed, it is no longer drawn anywhere, so it is no longer served.
+    await remove(held).expect(200);
+    await request(h.app).get(adminStillRoute(held)).set('cookie', admin.cookie).expect(404);
+  });
+
+  it('says where Admin loads a still from', () => {
+    expect(adminPostStillAddress('p-1', null)).toBeNull();
+    expect(adminPostStillAddress('p-1', '')).toBeNull();
+    expect(adminPostStillAddress('p-1', YOUTUBE_STILL)).toBe(YOUTUBE_STILL);
+    // A held one is only ever marked as held in a list, and either way it loads from Admin's route.
+    expect(adminPostStillAddress('p/1', 'data:')).toBe('/api/admin/post-submissions/p%2F1/still');
+    expect(adminPostStillAddress('p/1', 'data:image/jpeg;base64,AAAA')).toBe('/api/admin/post-submissions/p%2F1/still');
   });
 });

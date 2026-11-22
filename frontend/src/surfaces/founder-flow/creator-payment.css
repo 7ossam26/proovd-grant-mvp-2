@@ -35,7 +35,9 @@
  .ff-payment-split__stage { position:relative; inset:auto; width:100%; height:auto; min-height:100svh; transform:none !important; box-sizing:border-box; display:flex; flex-direction:column; justify-content:center; padding:96px 22px; }
  .ff-payment-split__top { top:28px; left:24px; right:24px; align-items:center; }
  .ff-payment-split__top img { width:108px; height:auto; }
- .ff-payment-split__help { font-size:15px; }
+ /* Thumbs (2026-11-20): the same word in the same place, with a 44px touch
+    area (it was 39 by 30). */
+ .ff-payment-split__help { font-size:15px; padding:11px 8px; margin:-11px -8px; }
  .ff-payment-split__content { position:static; width:100%; }
  .ff-payment-split__content h1 { margin-top:22px; font-size:19px; }
  .ff-payment-split__shares { margin-top:60px; gap:10px; }

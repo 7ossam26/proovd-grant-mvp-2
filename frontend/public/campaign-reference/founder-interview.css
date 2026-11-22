@@ -83,3 +83,37 @@
 #maker .founder-line[aria-current=true] .founder-line-time{color:var(--brand-on-tint,var(--brand-solid,#9147ff));font-weight:500}
 @media(max-width:500px){#maker .founder-wave-fill{gap:3px}#maker .founder-wave-fill-bar:nth-child(4n){display:none}#maker .founder-live-line{font-size:14px}}
 @media(prefers-reduced-motion:reduce){#maker .founder-live-line.is-new{animation:none}}
+
+/* ---- The player's motion (2026-11-20; the owner: "the animation for this is so stale and boring and lifeless") ----
+   The bars themselves are moved by founder-interview.js, each on a spring of its own: they jump with the voice at
+   the playhead, ring on behind it, hop as it crosses them, and a wave runs out across them when it starts, stops or
+   is moved. What is here is the rest of the player answering the same voice: --voice (0 to 1) is how loud it is
+   this frame, set by that script. */
+/* The button swells a touch with the voice, and two rings of its own colour open out from it while there is sound.
+   Its two marks trade places with a turn and a little overshoot, where one used to replace the other at once. */
+#campaign-page #maker .founder-player-live .founder-play{position:relative;transform:scale(calc(1 + var(--voice,0) * .045));transition:filter 200ms ease}
+#maker .founder-player-live .founder-play::before,
+#maker .founder-player-live .founder-play::after{content:"";position:absolute;inset:0;border:2px solid var(--brand-solid,#29252e);border-radius:50%;pointer-events:none;opacity:calc(var(--voice,0) * .5);transform:scale(calc(1 + var(--voice,0) * .3))}
+#maker .founder-player-live .founder-play::after{border-width:1.5px;opacity:calc(var(--voice,0) * .24);transform:scale(calc(1 + var(--voice,0) * .62))}
+#maker .founder-player-live .founder-play:disabled::before,
+#maker .founder-player-live .founder-play:disabled::after{display:none}
+#maker .founder-player-live .founder-play svg{position:absolute;inset:0;display:block;margin:auto;transition:opacity 180ms ease,scale 460ms cubic-bezier(.34,1.56,.64,1),rotate 460ms cubic-bezier(.34,1.56,.64,1)}
+#maker .founder-player-live .founder-play .founder-icon-pause{opacity:0;scale:.3;rotate:-90deg}
+#maker .founder-player-live[data-playing=true] .founder-play .founder-icon-play{display:block;opacity:0;scale:.3;rotate:90deg}
+#maker .founder-player-live[data-playing=true] .founder-play .founder-icon-pause{display:block;opacity:1;scale:1;rotate:0deg}
+#maker .founder-player-live .founder-play:active svg{scale:.78}
+@media(hover:hover){#maker .founder-player-live .founder-play:not(:disabled):hover{filter:brightness(1.08)}}
+/* The playhead: the played bars' own colour, a line with a bead on top that grows while it is being dragged. */
+#maker .founder-player-live .founder-wave-head{left:-1.5px;top:-5px;bottom:-5px;width:3px;border-radius:3px;background:var(--brand-solid,#9147ff)}
+#maker .founder-player-live .founder-wave-head::before{content:"";position:absolute;left:50%;top:-4px;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:inherit;transition:scale 320ms cubic-bezier(.34,1.56,.64,1)}
+#maker .founder-player-live[data-started=true] .founder-wave-head{opacity:1}
+#maker .founder-player-live[data-scrubbing=true] .founder-wave-head::before{scale:1.7}
+/* A new line under the bars comes up into focus. */
+#maker .founder-player-live .founder-live-line.is-new{animation:founder-line-rise 560ms cubic-bezier(.16,1,.3,1) both}
+@keyframes founder-line-rise{from{opacity:0;transform:translateY(10px);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+@media(prefers-reduced-motion:reduce){
+ #campaign-page #maker .founder-player-live .founder-play{transform:none}
+ #maker .founder-player-live .founder-play::before,#maker .founder-player-live .founder-play::after{display:none}
+ #maker .founder-player-live .founder-play svg,#maker .founder-player-live .founder-wave-head::before{transition:none}
+ #maker .founder-player-live .founder-live-line.is-new{animation:none}
+}

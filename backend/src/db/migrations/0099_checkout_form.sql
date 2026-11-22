@@ -1,0 +1,34 @@
+-- What a backer says at the checkout (2026-11-20, `reservations/checkout-form.ts`).
+--
+-- The checkout used to ask two fixed questions: why the backer wants the
+-- product, and how likely they are to recommend it, from 1 to 10. It now asks
+-- what the owner wrote for it: the backer's name, then what they mostly use
+-- today, how they would feel without the product, what they want it to help
+-- them do, which kind of person they are, and anything they want to ask the
+-- Founder. The job the first question asks about, the alternatives it names
+-- and the kinds of people the fourth offers are set by Admin for each campaign,
+-- in the page design (`campaign_build.page_design`, 0083), so they need no
+-- column here.
+--
+-- `backer_name` is the name the backer gave. Their email and phone number
+-- already have columns (0023); the phone number is now theirs to leave out, so
+-- `backer_phone` is NULL where they gave none.
+--
+-- `checkout_answers` is everything they answered, as one document: the words
+-- they chose or wrote for each question, and the words of the questions that
+-- change by campaign as they stood that day, so an answer still reads true
+-- after Admin changes a list. It is NULL on a preorder made before the form
+-- existed, which is not the same as a backer who was asked and said nothing:
+-- the form does not let a preorder through without its four answers.
+--
+-- Both are the backer's personal data, like the email beside them. They are
+-- written once, with the preorder, and nothing copies them into the audit
+-- trail or a log. `survey_why` and `survey_recommend` (0023) stay for the
+-- preorders that answered the old questions; a new preorder leaves them NULL.
+--
+-- Neither is one of the facts `enforce_reservation_authorization_immutable`
+-- (0023) guards, and `proovd_app` already holds INSERT and UPDATE on the whole
+-- table.
+ALTER TABLE "reservations" ADD COLUMN "backer_name" text;
+--> statement-breakpoint
+ALTER TABLE "reservations" ADD COLUMN "checkout_answers" jsonb;

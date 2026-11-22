@@ -579,11 +579,11 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
                   </label>
                   <label>
                     <span>Email</span>
-                    <input required placeholder="maya@example.com" type="email" name="email" autoComplete="off" value={about.email} disabled={busy} onChange={(event) => setAbout((now) => ({ ...now, email: event.target.value }))} />
+                    <input required placeholder="maya@example.com" type="email" name="email" autoComplete="off" inputMode="email" autoCapitalize="none" spellCheck={false} value={about.email} disabled={busy} onChange={(event) => setAbout((now) => ({ ...now, email: event.target.value }))} />
                   </label>
                   <label>
                     <span>Handle</span>
-                    <input required placeholder="@mayaspeaks" name="handle" autoComplete="off" value={about.handle} disabled={busy} onChange={(event) => setAbout((now) => ({ ...now, handle: event.target.value }))} />
+                    <input required placeholder="@mayaspeaks" name="handle" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={about.handle} disabled={busy} onChange={(event) => setAbout((now) => ({ ...now, handle: event.target.value }))} />
                   </label>
                   <label>
                     <span>Audience niche</span>

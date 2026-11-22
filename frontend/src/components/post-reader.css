@@ -1,0 +1,33 @@
+/* A blog post to read (PostReader, 2026-11-20): the sheet the Founder's matches screen reads an affiliate's post in
+   (founder-flow/creator-matches.css, `.creator-matches-reader`), as a part of its own so a homepage can open it too.
+   The same paper, type and measures. It stands over everything a homepage keeps up, a demo's bar included. */
+.post-reader__overlay { position:fixed; inset:0; z-index:1700; background:rgb(0 0 0 / .35); }
+.post-reader { position:fixed; z-index:1701; top:50%; left:50%; transform:translate(-50%,-50%); box-sizing:border-box; width:min(760px, calc(100vw - 40px)); max-height:88svh; overflow-y:auto; overscroll-behavior:contain; padding:28px 56px 44px; background:#fafafa; color:#013f17; border-radius:24px; font-family:'Satoshi',sans-serif; text-align:left; -webkit-font-smoothing:antialiased; }
+.post-reader:focus { outline:none; }
+.post-reader__top { position:sticky; top:-28px; z-index:1; display:flex; align-items:center; justify-content:space-between; gap:16px; margin:-28px -56px 0; padding:22px 56px 14px; background:#fafafa; }
+.post-reader__top p { max-width:none; margin:0; font-size:14px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#4f7d5f; }
+.post-reader__close { flex:none; padding:10px 18px; border:0; border-radius:999px; background:#e9f0eb; color:#013f17; font:600 16px/1 'Satoshi',sans-serif; cursor:pointer; }
+.post-reader__close:hover { background:#dfe8e2; }
+.post-reader__close:focus-visible { outline:2px solid #013f17; outline-offset:3px; }
+.post-reader__title { max-width:none; margin:14px 0 10px; color:inherit; font-size:clamp(28px, 4vw, 40px); font-weight:800; line-height:1.15; letter-spacing:-.02em; }
+.post-reader__by { max-width:none; margin:0 0 26px; font-size:17px; color:#4f7d5f; }
+.post-reader__cover { display:block; width:100%; max-height:380px; margin:0 0 30px; border-radius:16px; object-fit:cover; }
+.post-reader__body { font-size:19px; line-height:1.7; color:#0f3a20; }
+.post-reader__body p,
+.post-reader__body h3 { max-width:none; color:inherit; }
+/* Said where the words will be, while they are on their way or where they could not be brought. */
+.post-reader__wait { max-width:none; margin:0 0 1em; font-size:19px; line-height:1.7; color:#4f7d5f; }
+.post-reader__open { display:inline-flex; align-items:center; gap:8px; margin-top:14px; color:#013f17; font-size:17px; font-weight:700; text-decoration:underline; text-decoration-color:#41ed98; text-decoration-thickness:3px; text-underline-offset:6px; }
+.post-reader__open svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+@media (max-width:700px) {
+  .post-reader { inset:auto 0 0; top:auto; left:0; transform:none; width:100%; max-height:92svh; padding:20px 22px 36px; border-radius:24px 24px 0 0; }
+  .post-reader__top { top:-20px; margin:-20px -22px 0; padding:16px 22px 10px; }
+  .post-reader__top p { font-size:12px; }
+  .post-reader__body,
+  .post-reader__wait { font-size:17px; }
+  /* A thumb's sizes (2026-11-20): Close and the way to their site each 44px, clear of the phone's home bar. */
+  .post-reader { padding-bottom:calc(36px + env(safe-area-inset-bottom, 0px)); }
+  .post-reader__top p { font-size:13px; }
+  .post-reader__close { padding:14px 20px; }
+  .post-reader__open { margin-top:2px; padding:12px 0; }
+}

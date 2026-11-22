@@ -49,16 +49,24 @@ import {
 } from '../storage/media.js';
 import type { EvidenceRejection } from './registry.js';
 
-/** `interview_audio` (2026-11-16): the founder interview's recording, which Admin uploads. */
-export type AssetPurpose = 'visual' | 'logo' | 'interview_audio';
+/**
+ * `interview_audio` (2026-11-16): the founder interview's recording, which Admin uploads.
+ * `workflow_shot` (2026-11-20): the picture Admin puts in the page's "Keep the
+ * moment" section, in place of the Founder's first product picture.
+ */
+export type AssetPurpose = 'visual' | 'logo' | 'interview_audio' | 'workflow_shot';
 
-/** Logos may intentionally be compact; only campaign visuals use the 320px floor. */
+/**
+ * Logos may intentionally be compact; a campaign visual has the 320px floor,
+ * and so has the picture that stands where one would in "Keep the moment".
+ */
 export function imageIsPlaceholder(
   purpose: AssetPurpose,
   width: number,
   height: number,
 ): boolean {
-  return width < 1 || height < 1 || (purpose === 'visual' && Math.max(width, height) < MIN_VISUAL_EDGE_PX);
+  const shownLarge = purpose === 'visual' || purpose === 'workflow_shot';
+  return width < 1 || height < 1 || (shownLarge && Math.max(width, height) < MIN_VISUAL_EDGE_PX);
 }
 
 export interface RequestUploadInput {
@@ -115,7 +123,9 @@ export async function requestUpload(
 
   // A recording is stored under one name for its format, whatever the browser called it.
   const contentType = input.purpose === 'interview_audio' ? audioType(input.contentType) : input.contentType;
-  const allowed = input.purpose === 'logo' ? ALLOWED_LOGO_TYPES : input.purpose === 'interview_audio' ? null : ALLOWED_CONTENT_TYPES;
+  // The "Keep the moment" picture sits in a picture frame, so it is an image, as a logo is; a video is not taken.
+  const imageOnly = input.purpose === 'logo' || input.purpose === 'workflow_shot';
+  const allowed = imageOnly ? ALLOWED_LOGO_TYPES : input.purpose === 'interview_audio' ? null : ALLOWED_CONTENT_TYPES;
   if (!contentType || (allowed && !allowed.includes(contentType))) {
     return {
       ok: false,

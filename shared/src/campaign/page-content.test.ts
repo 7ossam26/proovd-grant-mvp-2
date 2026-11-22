@@ -104,6 +104,26 @@ describe('the rest of the page', () => {
     expect(content.logo).toEqual({ src: '/files/new', alt: 'Maya Labs logo' });
   });
 
+  // 2026-11-20: Admin can put its own picture in "Keep the moment", where the page otherwise shows the Founder's
+  // first product picture. It is its own kind of upload: the latest one, with its size, and never a card.
+  it('gives the picture Admin put in “Keep the moment”, and none until there is one', () => {
+    expect(buildCampaignPageContent(sources({ assets: [visual('a')] }), url).workflowShot).toBeNull();
+    const content = buildCampaignPageContent(
+      sources({
+        assets: [
+          visual('a'),
+          { ...visual('first'), purpose: 'workflow_shot' },
+          { ...visual('second', { width: 900, height: 1600 }), purpose: 'workflow_shot' },
+          { ...visual('unapproved'), purpose: 'workflow_shot', approved: false },
+          { ...visual('clip', { contentType: 'video/mp4' }), purpose: 'workflow_shot' },
+        ],
+      }),
+      url,
+    );
+    expect(content.workflowShot).toEqual({ id: 'second', src: '/files/second', alt: 'Maya Labs, product shot', width: 900, height: 1600 });
+    expect(content.visuals.map((v) => v.id)).toEqual(['a']);
+  });
+
   // DELIBERATELY UPDATED (2026-11-15): the page used the Founder's solution as
   // its headline, their problem under it and their setup story as the story
   // until Admin wrote copy. The copy is now Proovd's to write from those

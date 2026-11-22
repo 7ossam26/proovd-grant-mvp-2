@@ -397,3 +397,41 @@ a.ci-manage__schedule { display:grid; place-items:center; text-decoration:none; 
   .ci-manage .ci-manage__link-note { padding-left:6px; font-size:13px; }
   .ci-manage__send-post { height:44px; margin-top:12px; padding:0 18px; border-radius:12px; font-size:15px; }
 }
+
+/*
+ * Phones, for a thumb in a browser (2026-11-20). The page is the screen less
+ * the frame's 16px each side now (creator-home.css), so the dash's pieces are
+ * drawn to that width; everything pressed is 44px tall at least, and what must
+ * be read is 12px or more.
+ */
+@media (max-width:900px) {
+  .ci-manage .ci-manage__podium .home-board__card { --k:calc((100vw - 32px) / 2000); }
+  .ci-manage__raised { --p:calc((100vw - 32px) / 1474.5); --u:calc(var(--p) * .4); }
+  .ci-manage .home-chart { --p:calc((100vw - 64px) / 940); --u:calc(var(--p) * .4); }
+  /* The chart's days and its scale, at the size the Founder's are read at on a phone (they were 7px, scaled with the bars). */
+  .ci-manage .home-chart__x, .ci-manage .home-chart__y { font-size:12px; }
+  /* Total raised is the founder dash's chart, scaled whole to the phone, its range pill with it (14px tall): a thumb near it still opens it. */
+  .ci-manage__raised .home-raised__pill::after { content:''; position:absolute; inset:-16px -18px; }
+
+  /* Back to Management: the same words, a thumb tall. */
+  .ci-manage .ci-manage__back { min-height:44px; margin:-10px 0; padding:0 12px 0 0; }
+  .ci-manage__time { height:44px; }
+  .ci-manage__keep, .ci-manage__terminate { height:46px; }
+  .ci-manage__booked button { min-height:44px; margin:0 0 -8px; }
+  .ci-manage .ci-manage__report { display:inline-flex; align-items:center; min-height:44px; margin-top:2px; }
+  .ci-manage__app { font-size:13px; }
+
+  .ci-manage__role, .ci-manage__sold span { font-size:12px; }
+  .ci-manage__ranks-more { min-height:44px; margin-top:0; padding:0 20px; font-size:14px; }
+
+  /* Your posts: a wider still, so what the founder said beside it runs to fewer, longer lines. */
+  .ci-manage__post { grid-template-columns:116px minmax(0, 1fr); }
+  .ci-manage__post-figures dt { font-size:10px; }
+  .ci-manage__post-wait { font-size:11px; }
+  .ci-manage .ci-manage__post-link { min-height:44px; margin:-10px 0; }
+  .ci-manage__post-date { font-size:13px; }
+  .ci-manage .ci-manage__note-who { font-size:12px; }
+  .ci-manage .ci-manage__no-notes { font-size:13px; }
+
+  .ci-manage .ci-manage__zip-go { display:inline-flex; align-items:center; min-height:44px; margin-top:6px; }
+}

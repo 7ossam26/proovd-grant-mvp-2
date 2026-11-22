@@ -248,6 +248,26 @@ body:has(.home-panel--me) .date-wheel__ghost { z-index:1601; }
   .home-news__list .home-news__row { --p:.62px; padding:11px 12px; border-radius:16px; column-gap:10px; }
   .home-panel--me .home-panel__body { margin-top:4px; }
   .home-set { padding:0 22px 18px; }
+
+  /*
+   * A thumb's sizes (2026-11-20; founder-home.css says the same of the rest of the page). The Founder's own
+   * homepage only: the affiliate's settings open from the same sheet and keep their own sizes.
+   */
+  /* The bell takes a thumb's 44px round the mark it draws, which stays where it was; so does its twin in the list. */
+  .home:not(.ci-home, [data-kit='creator']) .home__bell { right:calc(100% + 6.5px); top:-2px; width:44px; height:44px; padding:4px 5.5px; }
+  .home:not(.ci-home, [data-kit='creator']) .home__bell .home__bell-count { left:24px; bottom:25px; }
+  .home:not(.ci-home, [data-kit='creator']) .home-panel--news .home-panel__close { right:12.5px; top:10px; width:44px; height:44px; padding:4px 5.5px; }
+  /* Both sheets fill the phone's height, as the side menu does, so the settings' way out is under the thumb. */
+  .home:not(.ci-home, [data-kit='creator']) .home-panel,
+  .home:not(.ci-home, [data-kit='creator']) .home-panel--news { height:calc(100dvh - 16px - env(safe-area-inset-bottom, 0px)); max-height:none; }
+  /* What a notification says is read, not glanced at. */
+  .home:not(.ci-home, [data-kit='creator']) .home-news__row .home-fb-backer__email,
+  .home:not(.ci-home, [data-kit='creator']) .home-news__when { font-size:13px; }
+  .home:not(.ci-home, [data-kit='creator']) .home-news__list .home-news__row { min-height:56px; }
+  /* The settings' links and ticks: a thumb's height each, the words where they were. */
+  .home:not(.ci-home, [data-kit='creator']) .home-set__link { margin:-10px 0; padding:10px 0; }
+  .home:not(.ci-home, [data-kit='creator']) .home-set .home-set__check { min-height:44px; font-size:14px; }
+  .home:not(.ci-home, [data-kit='creator']) .home-panel__foot { padding-bottom:max(18px, env(safe-area-inset-bottom, 0px)); }
 }
 
 @media (prefers-reduced-motion:reduce) {

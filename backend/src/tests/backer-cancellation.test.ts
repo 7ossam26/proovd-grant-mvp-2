@@ -30,6 +30,7 @@ import { cancelReservation } from '../reservations/cancellation.js';
 import { sweepPrechargeReminders } from '../reservations/reminder.js';
 import { decideDeduplicationCase } from '../reservations/dedup-admin.js';
 import { TOKEN_REJECTION_STATUS } from '../auth/token-rejection.js';
+import { TEST_BACKER_NAME, TEST_CHECKOUT_FORM } from './checkout-form-fixture.js';
 
 const gateway: MemoryStripeGateway = createMemoryStripeGateway({
   mode: 'test',
@@ -141,7 +142,7 @@ async function seedLiveCampaign(
 let n = 0;
 function contact() {
   n += 1;
-  return { email: `cancel${n}-${randomUUID().slice(0, 6)}@example.com`, phone: `41555520${String(n).padStart(2, '0')}` };
+  return { name: TEST_BACKER_NAME, email: `cancel${n}-${randomUUID().slice(0, 6)}@example.com`, phone: `41555520${String(n).padStart(2, '0')}` };
 }
 
 function preorderBody(over: Record<string, unknown> = {}) {
@@ -151,6 +152,7 @@ function preorderBody(over: Record<string, unknown> = {}) {
     billing: { country: 'US', postalCode: '10001', state: 'NY' },
     ageConfirmed: true,
     survey: { why: 'want it', recommend: 7 },
+    form: TEST_CHECKOUT_FORM,
     operationalSharingAck: true,
     founderMarketingConsent: false,
     newsletterConsent: false,
@@ -380,7 +382,7 @@ describe('the deduplication Admin decision (§4.1)', () => {
   it('records a merge decision and refuses a second decision', async () => {
     const c = await seedLiveCampaign('dedup', { type: 'pre_build', orderThreshold: 100 });
     const a = contact();
-    const b = { email: a.email, phone: '4155559999' }; // soft email match
+    const b = { name: TEST_BACKER_NAME, email: a.email, phone: '4155559999' }; // soft email match
     await placePreorder(c.campaignId, preorderBody({ contact: a }));
     await placePreorder(c.campaignId, preorderBody({ contact: b }));
 

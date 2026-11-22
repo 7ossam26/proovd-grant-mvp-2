@@ -164,6 +164,25 @@ beforeEach(() => {
       }
       return respond(200, { post: marked(post({ id: decided[1]! })), simDay });
     }
+    // An accepted post Admin removes. It stays in the list as removed, and the sim's day does not move.
+    const takenOff = /^\/api\/admin\/post-submissions\/([^/]+)\/remove$/.exec(url);
+    if (takenOff && method === 'POST') {
+      const isIt = (one: MatchPost) => one.id === takenOff[1];
+      const marked = (one: MatchPost): MatchPost => (isIt(one) ? { ...one, status: 'removed' } : one);
+      const simDay = view.matches.find(row => row.posts.some(isIt))?.simDay ?? record?.campaigns.find(row => row.posts.some(isIt))?.simDay ?? null;
+      view = { ...view, matches: view.matches.map(row => ({ ...row, posts: row.posts.map(marked) })) };
+      if (record) record = { ...record, campaigns: record.campaigns.map(row => ({ ...row, posts: row.posts.map(marked) })) };
+      return respond(200, { post: marked(post({ id: takenOff[1]! })), simDay });
+    }
+    // Where a dashboard's frame looks across an accepted post's picture: kept on the post, wherever it is listed.
+    const slid = /^\/api\/admin\/post-submissions\/([^/]+)\/still-position$/.exec(url);
+    if (slid && method === 'PUT' && body) {
+      const position = body['position'] as number | null;
+      const moved = (one: MatchPost): MatchPost => (one.id === slid[1] ? { ...one, stillX: position } : one);
+      view = { ...view, matches: view.matches.map(row => ({ ...row, posts: row.posts.map(moved) })) };
+      if (record) record = { ...record, campaigns: record.campaigns.map(row => ({ ...row, posts: row.posts.map(moved) })) };
+      return respond(200, { stillX: position });
+    }
     // The day one campaign's dashboard sim is on, moved by Admin alone.
     const simMoved = /^\/api\/admin\/campaigns\/([^/]+)\/sim-day$/.exec(url);
     if (simMoved && method === 'POST' && body) {
@@ -372,8 +391,8 @@ describe('the affiliates set for a Founder', () => {
 
     expect(await within(posts).findByText('Accepted')).toBeTruthy();
     expect(writes()).toEqual([['POST', '/api/admin/post-submissions/s-1/decide', { outcome: 'accept' }]]);
-    // Decided, it only reads.
-    expect(within(posts).queryByRole('button')).toBeNull();
+    // Decided, there is nothing more to answer: an accepted post can only be removed.
+    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['Remove post']);
     expect(screen.queryByText('Open a post to check it, then accept it or ask for a change.')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('Maya’s TikTok post is accepted.');
     const sim = screen.getByRole('group', { name: 'Dashboard sim' });
@@ -439,23 +458,283 @@ describe('the affiliates set for a Founder', () => {
     await user.click(within(posts).getByRole('button', { name: 'Accept' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('That post was already decided — It was accepted a moment ago. — Nothing more is needed.'));
     expect(await within(posts).findByText('Accepted')).toBeTruthy();
-    expect(within(posts).queryByRole('button')).toBeNull();
+    expect(within(posts).queryByRole('button', { name: 'Accept' })).toBeNull();
+    expect(within(posts).queryByRole('button', { name: 'Ask for a change' })).toBeNull();
     expect(within(screen.getByRole('group', { name: 'Dashboard sim' })).getByText('Dashboard sim: Day 3 of 14')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain('That post was already decided');
   });
 
-  it('gives a post that is already decided nothing to press', async () => {
+  it('gives a decided post nothing to answer, and only an accepted one a way to remove it', async () => {
     view = {
-      matches: [partnership({ simDay: 2, posts: [post({ status: 'passed' }), post({ id: 's-2', status: 'correction_needed' }), post({ id: 's-3', status: 'rejected' })] })],
+      matches: [partnership({
+        simDay: 2,
+        posts: [post({ status: 'passed' }), post({ id: 's-2', status: 'correction_needed' }), post({ id: 's-3', status: 'rejected' }), post({ id: 's-4', status: 'removed' })],
+      })],
       pool: [],
     };
     renderBlock();
     const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
-    expect(within(posts).getAllByRole('listitem').map(item => item.querySelector('[data-status]')?.textContent)).toEqual(['Accepted', 'Needs a correction', 'Rejected']);
-    expect(within(posts).queryByRole('button')).toBeNull();
+    const rows = within(posts).getAllByRole('listitem');
+    expect(rows.map(item => item.querySelector('[data-status]')?.textContent)).toEqual(['Accepted', 'Needs a correction', 'Rejected', 'Removed']);
+    // The accepted one can be removed; one sent back, rejected or removed already only reads.
+    expect(rows.map(item => within(item).queryAllByRole('button').map(button => button.textContent))).toEqual([['Remove post'], [], [], []]);
     expect(screen.queryByText('Open a post to check it, then accept it or ask for a change.')).toBeNull();
     // Each still opens where it went up.
-    expect(within(posts).getAllByRole('link', { name: 'TikTok post (opens in a new tab)' })).toHaveLength(3);
+    expect(within(posts).getAllByRole('link', { name: 'TikTok post (opens in a new tab)' })).toHaveLength(4);
+  });
+
+  /* ── Removing an accepted post (2026-11-20) ───────────────────────────────── */
+
+  it('removes an accepted post from its row, after saying what that does, and leaves the sim on its day', async () => {
+    const user = userEvent.setup();
+    view = { matches: [partnership({ simDay: 4, posts: [post({ status: 'passed' })] })], pool: [] };
+    renderBlock();
+    const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
+
+    // The button sends nothing: it opens what removing does, in the row, with the cursor on the answer that keeps it.
+    await user.click(within(posts).getByRole('button', { name: 'Remove post' }));
+    expect(writes()).toEqual([]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const question = within(posts).getByRole('group', { name: 'Remove this post?' });
+    expect(question.querySelector('p')?.textContent?.replace(/\s+/g, ' ')).toBe(
+      'It comes off the Founder’s dashboard and stops counting as an accepted post. The affiliate sees that Proovd removed it. The dashboard sim stays on the day it is on. A removed post cannot be put back.',
+    );
+    expect(within(posts).queryByRole('button', { name: 'Remove post' })).toBeNull();
+    expect(document.activeElement).toBe(within(question).getByRole('button', { name: 'Keep it' }));
+
+    // Keeping it sends nothing, and hands the cursor back to the button that opened the question.
+    await user.click(within(question).getByRole('button', { name: 'Keep it' }));
+    expect(within(posts).queryByRole('group', { name: 'Remove this post?' })).toBeNull();
+    expect(document.activeElement).toBe(within(posts).getByRole('button', { name: 'Remove post' }));
+    // So does Escape.
+    await user.click(within(posts).getByRole('button', { name: 'Remove post' }));
+    await user.keyboard('{Escape}');
+    expect(within(posts).queryByRole('group', { name: 'Remove this post?' })).toBeNull();
+    expect(writes()).toEqual([]);
+    expect(within(posts).getByText('Accepted')).toBeTruthy();
+
+    // Yes removes it. While it is being sent, neither answer can be pressed again.
+    await user.click(within(posts).getByRole('button', { name: 'Remove post' }));
+    let send = () => {};
+    hold = new Promise<void>((resolve) => { send = resolve; });
+    await user.click(within(posts).getByRole('button', { name: 'Yes, remove this post' }));
+    expect(within(posts).getByRole('button', { name: 'Yes, remove this post' })).toBeDisabled();
+    expect(within(posts).getByRole('button', { name: 'Keep it' })).toBeDisabled();
+    send();
+
+    expect(await within(posts).findByText('Removed')).toBeTruthy();
+    expect(writes()).toEqual([['POST', '/api/admin/post-submissions/s-1/remove', {}]]);
+    // Removed, it stays in the list and only reads.
+    expect(within(posts).queryByRole('button')).toBeNull();
+    expect(within(posts).queryByRole('group', { name: 'Remove this post?' })).toBeNull();
+    expect(within(posts).getByRole('link', { name: 'TikTok post (opens in a new tab)' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Maya’s TikTok post is removed. It no longer shows on Mohab’s dashboard.');
+    // The sim is where it was, and still Admin's to move.
+    const sim = screen.getByRole('group', { name: 'Dashboard sim' });
+    expect(within(sim).getByText('Dashboard sim: Day 4 of 14')).toBeTruthy();
+    expect(within(sim).getByRole('button', { name: 'Back a day' })).toBeEnabled();
+  });
+
+  it('says a refused removal in the server’s words, keeps the question open, and catches the row up', async () => {
+    const user = userEvent.setup();
+    view = { matches: [partnership({ simDay: 1, posts: [post({ status: 'passed' })] })], pool: [] };
+    renderBlock();
+    const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
+
+    // Refused for a reason that leaves the post accepted: the question is still there to answer again.
+    refusal = { status: 403, body: { error: 'reauthentication_required', title: 'Sign in again', whatHappened: 'This change needs a recent sign-in.', next: 'Sign in again, then remove the post.' } };
+    await user.click(within(posts).getByRole('button', { name: 'Remove post' }));
+    await user.click(within(posts).getByRole('button', { name: 'Yes, remove this post' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Sign in again — This change needs a recent sign-in. — Sign in again, then remove the post.');
+    expect(within(posts).getByRole('group', { name: 'Remove this post?' })).toBeTruthy();
+    expect(within(posts).getByText('Accepted')).toBeTruthy();
+
+    // Somebody else removed it meanwhile: the server says so, and the row is read again under its words.
+    view = { matches: [partnership({ simDay: 1, posts: [post({ status: 'removed' })] })], pool: [] };
+    refusal = { status: 409, body: { error: 'already_removed', title: 'This post is already removed', whatHappened: 'This post has already been removed.', next: 'Reload the affiliate to see where it stands. Nothing has changed.' } };
+    await user.click(within(posts).getByRole('button', { name: 'Yes, remove this post' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('This post is already removed — This post has already been removed. — Reload the affiliate to see where it stands. Nothing has changed.'));
+    expect(await within(posts).findByText('Removed')).toBeTruthy();
+    expect(within(posts).queryByRole('button')).toBeNull();
+    expect(writes()).toEqual([
+      ['POST', '/api/admin/post-submissions/s-1/remove', {}],
+      ['POST', '/api/admin/post-submissions/s-1/remove', {}],
+    ]);
+  });
+
+  /* ── Moving an accepted post's picture (2026-11-20) ───────────────────────── */
+
+  const STILL = 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg';
+  const POSITION = '/api/admin/post-submissions/s-1/still-position';
+  /** An accepted post with its picture, as Admin's rows carry it. */
+  const pictured = (over: Partial<MatchPost> = {}): MatchPost => post({ status: 'passed', still: STILL, stillX: null, ...over });
+  /** The slider being dragged: every movement on the way, before it is let go. */
+  const drag = (slider: HTMLElement, to: number) => fireEvent.input(slider, { target: { value: String(to) } });
+  /** The slider let go where it is, which is also what a step from the keyboard ends with. */
+  const letGo = (slider: HTMLElement) => fireEvent.change(slider, { target: { value: (slider as HTMLInputElement).value } });
+
+  it('shows an accepted post’s picture as the dashboard frames it, and keeps where it is slid to when it is let go', async () => {
+    const user = userEvent.setup();
+    view = { matches: [partnership({ simDay: 2, posts: [pictured()] })], pool: [] };
+    renderBlock();
+    const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
+    const picture = within(posts).getByRole('group', { name: 'TikTok post as the Founder’s dashboard shows it' });
+    expect(within(picture).getByText('On the Founder’s dashboard')).toBeTruthy();
+    const frame = picture.querySelector('.post-still__frame img') as HTMLImageElement;
+    expect(frame.getAttribute('src')).toBe(STILL);
+    // Nothing set: the frame is on the picture's centre, and there is nothing to take off.
+    expect(frame.style.objectPosition).toBe('50% 50%');
+    const slider = within(picture).getByRole('slider', { name: 'Slide to show more of the left or the right' }) as HTMLInputElement;
+    expect([slider.type, slider.min, slider.max, slider.step, slider.value]).toEqual(['range', '0', '100', '1', '50']);
+    expect(slider.getAttribute('aria-valuetext')).toBe('The middle of the picture');
+    expect(within(picture).getByRole('button', { name: 'Centre it' })).toBeDisabled();
+    // It sits in the same row as Remove post.
+    expect(within(picture.closest('li') as HTMLElement).getByRole('button', { name: 'Remove post' })).toBeTruthy();
+
+    // On its way the frame follows it, and nothing is sent.
+    drag(slider, 30);
+    expect(frame.style.objectPosition).toBe('30% 50%');
+    drag(slider, 18);
+    expect(frame.style.objectPosition).toBe('18% 50%');
+    expect(slider.getAttribute('aria-valuetext')).toBe('18 of 100 across the picture');
+    expect(writes()).toEqual([]);
+    expect(within(picture).queryByRole('status')).toBeNull();
+
+    // Let go, it is kept, and one quiet word says so beside it: not in the screen's own line.
+    letGo(slider);
+    expect((await within(picture).findByRole('status')).textContent).toBe('Saved');
+    expect(writes()).toEqual([['PUT', POSITION, { position: 18 }]]);
+    expect(document.querySelector('.match-line')).toBeNull();
+    // The list was not read again for it, and nothing else on the screen was held.
+    expect(requests.filter(request => request.method === 'GET')).toHaveLength(1);
+    expect(within(picture).getByRole('button', { name: 'Centre it' })).toBeEnabled();
+
+    // Moved again, the word goes until it is kept again. Let go where it already is, nothing is sent.
+    drag(slider, 19);
+    expect(within(picture).queryByRole('status')).toBeNull();
+    letGo(slider);
+    await waitFor(() => expect(writes()).toHaveLength(2));
+    expect(writes()[1]).toEqual(['PUT', POSITION, { position: 19 }]);
+    expect((await within(picture).findByRole('status')).textContent).toBe('Saved');
+    letGo(slider);
+    // Both edges are places it can be.
+    drag(slider, 0);
+    expect(slider.getAttribute('aria-valuetext')).toBe('The picture’s left edge');
+    drag(slider, 100);
+    expect(slider.getAttribute('aria-valuetext')).toBe('The picture’s right edge');
+    letGo(slider);
+    await waitFor(() => expect(writes()).toHaveLength(3));
+    expect(writes()[2]).toEqual(['PUT', POSITION, { position: 100 }]);
+
+    // Centre it takes the setting off: back to the middle, with nothing set.
+    await waitFor(() => expect(within(picture).getByRole('status').textContent).toBe('Saved'));
+    await user.click(within(picture).getByRole('button', { name: 'Centre it' }));
+    await waitFor(() => expect(writes()).toHaveLength(4));
+    expect(writes()[3]).toEqual(['PUT', POSITION, { position: null }]);
+    expect(frame.style.objectPosition).toBe('50% 50%');
+    expect(slider.value).toBe('50');
+    await waitFor(() => expect(within(picture).getByRole('button', { name: 'Centre it' })).toBeDisabled());
+    expect(within(picture).getByRole('status').textContent).toBe('Saved');
+  });
+
+  it('opens a picture that was already slid where it was left, and sends only the latest of steps taken in a row', async () => {
+    view = { matches: [partnership({ simDay: 2, posts: [pictured({ stillX: 72, still: '/api/admin/post-submissions/s-1/still' })] })], pool: [] };
+    renderBlock();
+    const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
+    const picture = within(posts).getByRole('group', { name: 'TikTok post as the Founder’s dashboard shows it' });
+    const frame = picture.querySelector('.post-still__frame img') as HTMLImageElement;
+    // One Proovd holds loads from Admin's own route.
+    expect(frame.getAttribute('src')).toBe('/api/admin/post-submissions/s-1/still');
+    expect(frame.style.objectPosition).toBe('72% 50%');
+    const slider = within(picture).getByRole('slider') as HTMLInputElement;
+    expect(slider.value).toBe('72');
+    expect(within(picture).getByRole('button', { name: 'Centre it' })).toBeEnabled();
+
+    // Three steps from the keyboard while the first is still being sent: the first, then only the last.
+    let send = () => {};
+    hold = new Promise<void>((resolve) => { send = resolve; });
+    for (const step of [73, 74, 75]) {
+      drag(slider, step);
+      letGo(slider);
+    }
+    expect(frame.style.objectPosition).toBe('75% 50%');
+    send();
+    await waitFor(() => expect(writes()).toEqual([['PUT', POSITION, { position: 73 }], ['PUT', POSITION, { position: 75 }]]));
+    expect((await within(picture).findByRole('status')).textContent).toBe('Saved');
+    expect(slider.value).toBe('75');
+  });
+
+  it('says a move that was not kept in the server’s words, and puts the frame back where it is kept', async () => {
+    const user = userEvent.setup();
+    view = { matches: [partnership({ simDay: 2, posts: [pictured({ stillX: 40 })] })], pool: [] };
+    renderBlock();
+    const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
+    const picture = within(posts).getByRole('group', { name: 'TikTok post as the Founder’s dashboard shows it' });
+    const frame = picture.querySelector('.post-still__frame img') as HTMLImageElement;
+    const slider = within(picture).getByRole('slider') as HTMLInputElement;
+
+    refusal = { status: 403, body: { error: 'reauthentication_required', title: 'Sign in again', whatHappened: 'This change needs a recent sign-in.', next: 'Sign in again, then slide it.' } };
+    drag(slider, 85);
+    letGo(slider);
+    expect((await within(picture).findByRole('alert')).textContent).toBe('Sign in again — This change needs a recent sign-in. — Sign in again, then slide it.');
+    expect(writes()).toEqual([['PUT', POSITION, { position: 85 }]]);
+    // What is drawn here is what the dashboard draws: it was not kept, so it is back at 40.
+    expect(frame.style.objectPosition).toBe('40% 50%');
+    expect(slider.value).toBe('40');
+    expect(within(picture).queryByRole('status')).toBeNull();
+
+    // Kept the next time.
+    refusal = null;
+    drag(slider, 85);
+    letGo(slider);
+    expect((await within(picture).findByRole('status')).textContent).toBe('Saved');
+    expect(within(picture).queryByRole('alert')).toBeNull();
+
+    // While another write is being sent the slider waits with every other control; removed, the picture goes.
+    let send = () => {};
+    hold = new Promise<void>((resolve) => { send = resolve; });
+    await user.click(within(posts).getByRole('button', { name: 'Remove post' }));
+    await user.click(within(posts).getByRole('button', { name: 'Yes, remove this post' }));
+    expect(slider).toBeDisabled();
+    expect(within(picture).getByRole('button', { name: 'Centre it' })).toBeDisabled();
+    send();
+    expect(await within(posts).findByText('Removed')).toBeTruthy();
+    expect(within(posts).queryByRole('slider')).toBeNull();
+    expect(document.querySelector('.post-still')).toBeNull();
+  });
+
+  it('shows nothing new for a post with no picture, or one that is not accepted', async () => {
+    view = {
+      matches: [partnership({
+        simDay: 2,
+        posts: [
+          post({ status: 'passed', still: null, stillX: null }),
+          // An older reply carries neither.
+          post({ id: 's-2', status: 'passed' }),
+          post({ id: 's-3', status: 'submitted', still: null, stillX: null }),
+          post({ id: 's-4', status: 'removed', still: null, stillX: null }),
+        ],
+      })],
+      pool: [],
+    };
+    renderBlock();
+    const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
+    expect(within(posts).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(posts).queryByRole('slider')).toBeNull();
+    expect(within(posts).queryByRole('button', { name: 'Centre it' })).toBeNull();
+    expect(document.querySelector('.post-still')).toBeNull();
+    expect(posts.querySelector('img')).toBeNull();
+  });
+
+  it('takes the picture away again when it does not load', async () => {
+    view = { matches: [partnership({ simDay: 2, posts: [pictured()] })], pool: [] };
+    renderBlock();
+    const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
+    fireEvent.error(posts.querySelector('.post-still__frame img') as HTMLImageElement);
+    expect(within(posts).queryByRole('slider')).toBeNull();
+    expect(document.querySelector('.post-still')).toBeNull();
+    // The post itself is as it was.
+    expect(within(posts).getByRole('button', { name: 'Remove post' })).toBeTruthy();
   });
 
   it('moves the dashboard sim back a day, forward a day and straight to a day, from 1 to 14', async () => {
@@ -790,9 +1069,9 @@ describe('the Affiliates tab', () => {
     };
     renderPanel('/admin/creators/p-1');
     const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
-    // The one accepted only reads; the one not checked yet carries its two answers.
+    // The one accepted can only be removed; the one not checked yet carries its two answers.
     expect(within(posts).getAllByRole('listitem').map(item => item.textContent?.replace(/\s+/g, ' ').replace(/Handed in .*? ago|Handed in .*?(?=Accepted|Not checked)/, 'Handed in when'))).toEqual([
-      'Instagram post (opens in a new tab)Handed in whenAccepted',
+      'Instagram post (opens in a new tab)Handed in whenAcceptedRemove post',
       'TikTok post (opens in a new tab)Handed in whenNot checked yetAcceptAsk for a change',
     ]);
     expect(within(posts).getByRole('link', { name: 'TikTok post (opens in a new tab)' }).getAttribute('href')).toBe('https://www.tiktok.com/@mayaspeaks/video/1');
@@ -888,6 +1167,75 @@ describe('the Affiliates tab', () => {
     expect(within(posts).queryByRole('button')).toBeNull();
     expect((await screen.findByRole('status')).textContent).toBe('Maya was asked to change their TikTok post for Mohab.');
     expect(screen.getByText('The dashboard sim starts at Day 1 when a post is accepted.')).toBeTruthy();
+  });
+
+  // 2026-11-20: an accepted post is removed from the affiliate's own record too, for the Founder it was handed in for.
+  it('removes an accepted post from the affiliate’s own record, and leaves that Founder’s sim on its day', async () => {
+    const user = userEvent.setup();
+    const campaign = (over: Partial<AffiliateCampaign> = {}): AffiliateCampaign => ({
+      associationId: 'a-1', campaignId: 'c-1', campaignName: 'Datalink', founderName: 'Mohab Ali', founderProspectId: 'f-1', percent: 35,
+      founderDecision: 'accept', affiliateDecision: 'accept', state: 'matched', addedAt: '2026-11-16T10:00:00.000Z', posts: [post({ status: 'passed' })], simDay: 3, ...over,
+    });
+    record = {
+      prospectId: 'p-1', name: 'Maya Lin', handle: '@mayaspeaks', email: 'maya@example.com', platform: 'youtube', audience: '250K subscribers',
+      niche: 'Finance for students', bio: null, hasAccount: true, photo: null,
+      campaigns: [
+        campaign(),
+        campaign({ associationId: 'a-2', campaignId: 'c-2', campaignName: 'Benchkit', founderName: 'Ada Reyes', founderProspectId: 'f-2', posts: [post({ id: 's-9', status: 'passed' })], simDay: 5 }),
+      ],
+      open: [],
+    };
+    renderPanel('/admin/creators/p-1');
+    const datalink = (await screen.findByRole('heading', { level: 3, name: 'Datalink' })).closest('article') as HTMLElement;
+    const benchkit = screen.getByRole('heading', { level: 3, name: 'Benchkit' }).closest('article') as HTMLElement;
+
+    await user.click(within(datalink).getByRole('button', { name: 'Remove post' }));
+    expect(writes()).toEqual([]);
+    await user.click(within(within(datalink).getByRole('group', { name: 'Remove this post?' })).getByRole('button', { name: 'Yes, remove this post' }));
+    expect(await within(within(datalink).getByRole('list', { name: 'Maya’s posts' })).findByText('Removed')).toBeTruthy();
+    expect(writes()).toEqual([['POST', '/api/admin/post-submissions/s-1/remove', {}]]);
+    expect(within(datalink).queryByRole('button', { name: 'Remove post' })).toBeNull();
+    expect((await screen.findByRole('status')).textContent).toBe('Maya’s TikTok post for Mohab is removed. It no longer shows on Mohab’s dashboard.');
+    // Mohab's sim stays on its day, and Ada's post is untouched.
+    expect(within(screen.getByRole('group', { name: 'Dashboard sim for Datalink' })).getByText('Dashboard sim: Day 3 of 14')).toBeTruthy();
+    expect(within(within(benchkit).getByRole('list', { name: 'Maya’s posts' })).getByText('Accepted')).toBeTruthy();
+    expect(within(benchkit).getByRole('button', { name: 'Remove post' })).toBeEnabled();
+  });
+
+  // 2026-11-20: an accepted post's picture is slid left or right from the affiliate's own record too.
+  it('slides an accepted post’s picture from the affiliate’s own record, for the Founder it was handed in for', async () => {
+    const pictured = (id: string, stillX: number | null) => post({ id, status: 'passed', still: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, stillX });
+    const campaign = (over: Partial<AffiliateCampaign> = {}): AffiliateCampaign => ({
+      associationId: 'a-1', campaignId: 'c-1', campaignName: 'Datalink', founderName: 'Mohab Ali', founderProspectId: 'f-1', percent: 35,
+      founderDecision: 'accept', affiliateDecision: 'accept', state: 'matched', addedAt: '2026-11-16T10:00:00.000Z', posts: [pictured('s-1', 10)], simDay: 3, ...over,
+    });
+    record = {
+      prospectId: 'p-1', name: 'Maya Lin', handle: '@mayaspeaks', email: 'maya@example.com', platform: 'youtube', audience: '250K subscribers',
+      niche: 'Finance for students', bio: null, hasAccount: true, photo: null,
+      campaigns: [
+        campaign(),
+        campaign({ associationId: 'a-2', campaignId: 'c-2', campaignName: 'Benchkit', founderName: 'Ada Reyes', founderProspectId: 'f-2', posts: [pictured('s-9', null)], simDay: 5 }),
+      ],
+      open: [],
+    };
+    renderPanel('/admin/creators/p-1');
+    const datalink = (await screen.findByRole('heading', { level: 3, name: 'Datalink' })).closest('article') as HTMLElement;
+    const benchkit = screen.getByRole('heading', { level: 3, name: 'Benchkit' }).closest('article') as HTMLElement;
+    const picture = within(datalink).getByRole('group', { name: 'TikTok post as the Founder’s dashboard shows it' });
+    const frame = picture.querySelector('.post-still__frame img') as HTMLImageElement;
+    const slider = within(picture).getByRole('slider') as HTMLInputElement;
+    // Each Founder's post has its own picture, where it was left.
+    expect([frame.getAttribute('src'), frame.style.objectPosition, slider.value]).toEqual(['https://i.ytimg.com/vi/s-1/hqdefault.jpg', '10% 50%', '10']);
+    expect((benchkit.querySelector('.post-still__frame img') as HTMLImageElement).style.objectPosition).toBe('50% 50%');
+
+    fireEvent.input(slider, { target: { value: '64' } });
+    expect(frame.style.objectPosition).toBe('64% 50%');
+    expect(writes()).toEqual([]);
+    fireEvent.change(slider, { target: { value: '64' } });
+    expect((await within(picture).findByRole('status')).textContent).toBe('Saved');
+    expect(writes()).toEqual([['PUT', '/api/admin/post-submissions/s-1/still-position', { position: 64 }]]);
+    // Ada's is untouched.
+    expect((within(benchkit).getByRole('slider') as HTMLInputElement).value).toBe('50');
   });
 
   it('says so when there is no affiliate at the address', async () => {
@@ -1768,9 +2116,17 @@ describe('an affiliate’s posts, where nothing can be decided', () => {
     expect(within(posts).getAllByRole('link', { name: 'TikTok post (opens in a new tab)' })).toHaveLength(2);
     expect(within(posts).getByText('Not checked yet')).toBeTruthy();
     expect(within(posts).getByText('Accepted')).toBeTruthy();
+    // Passed no way to decide or to remove, neither is offered: not even on the accepted one.
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByText(/dashboard sim/i)).toBeNull();
     expect(screen.queryByText('Open a post to check it, then accept it or ask for a change.')).toBeNull();
+  });
+
+  it('shows no picture to slide when it is passed no way to keep where it is slid to', () => {
+    render(<MatchPosts posts={[post({ status: 'passed', still: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg', stillX: 20 })]} who="Maya" state="matched" />);
+    expect(within(screen.getByRole('list', { name: 'Maya’s posts' })).getByText('Accepted')).toBeTruthy();
+    expect(screen.queryByRole('slider')).toBeNull();
+    expect(document.querySelector('.post-still')).toBeNull();
   });
 
   it('shows a sim’s day with nothing to press when it is passed no way to move it', () => {

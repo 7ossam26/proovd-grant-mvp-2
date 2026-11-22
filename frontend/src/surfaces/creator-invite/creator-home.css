@@ -133,3 +133,66 @@ a.ci-card__go { text-decoration:none; }
 @media (max-width: 600px) {
   .ci-home .ci-home__problem { margin-top:14px; font-size:15px; }
 }
+
+/* Their settings, behind their picture (CreatorHomeSettings): the Founder's panel and its fields (founder-account.css),
+   with a taller one for their bio, which runs to a few lines. */
+.home-set .ci-set__bio { display:block; height:auto; min-height:112px; padding:13px 14px; line-height:1.45; resize:vertical; }
+
+/*
+ * Phones, for a thumb in a browser (2026-11-20).
+ *
+ * The page's cards run to the frame's own 16px margin, in line with the menu
+ * button and the picture above them. They sat 18px further in on each side,
+ * which came out of every card's width (a tenth of a phone's). The pieces
+ * sized from the screen's width (campaign-manage.css, creator-resources.css)
+ * follow. The foot clears the home indicator.
+ */
+@media (max-width:900px) {
+  .ci-home__body { padding:88px 0 60px; }
+  /*
+   * The head, the side menu, the settings sheet and the foot are the founder
+   * homepage's own parts. Its thumb sizes (founder-home.css and
+   * founder-account.css, "A thumb's sizes", 2026-11-20) are said of the
+   * Founder's homepage only, so they are said again here for the Creator's,
+   * value for value: the two homepages answer a thumb the same way. Keep them
+   * in step with those.
+   */
+  /* The menu button takes a thumb's 44px round the mark it draws, which stays where it was. */
+  :is(.ci-home, .home[data-kit='creator']) .home__toggle { width:44px; height:44px; margin:-4px auto -4px -2px; padding:4px 2px; }
+  /* The side menu: a sheet the width and the height of the phone, each section a row a thumb can press. */
+  :is(.ci-home, .home[data-kit='creator']) .home-menu { right:8px; bottom:calc(8px + env(safe-area-inset-bottom, 0px)); width:auto; height:auto; }
+  :is(.ci-home, .home[data-kit='creator']) .home-menu__close { left:6px; top:10px; width:44px; height:44px; padding:4px 2px; }
+  :is(.ci-home, .home[data-kit='creator']) .home-menu__list { right:calc(52 * var(--p)); top:calc(148.6 * var(--p)); }
+  :is(.ci-home, .home[data-kit='creator']) .home-menu__item { width:100%; height:calc(104 * var(--p)); padding:calc(26 * var(--p)) 0; }
+  /* Their settings fill the phone's height, so Sign out is under the thumb; its links are a thumb tall, the words where they were. */
+  :is(.ci-home, .home[data-kit='creator']) .home-panel { height:calc(100dvh - 16px - env(safe-area-inset-bottom, 0px)); max-height:none; }
+  :is(.ci-home, .home[data-kit='creator']) .home-set__link { margin:-10px 0; padding:10px 0; }
+  /* The sheet's foot stands clear of the practice run's tab, which rises over the corner where Sign out is (surfaces/tour, 38px of it showing). */
+  :is(.ci-home, .home[data-kit='creator']) .home-panel__foot { padding-bottom:calc(52px + env(safe-area-inset-bottom, 0px)); }
+  /* The charts' days and scale, at the size the Founder's are read at. */
+  .home[data-kit='creator'] :is(.home-chart__x, .home-chart__y) { font-size:12px; }
+  /* The foot: the help tab tall enough to press, clear of the window's edge and of the home bar under it. (Money made keeps its own foot, where its tab's menu opens from; there the help tab answers a thumb near it.) */
+  .ci-home .home__stage { padding-bottom:calc(84px + env(safe-area-inset-bottom, 0px)); }
+  .ci-home .home__dock { height:calc(52px + env(safe-area-inset-bottom, 0px)); }
+  .ci-home .home__help { right:12px; top:4px; width:44px; height:calc(68px + env(safe-area-inset-bottom, 0px)); padding-top:10px; }
+  /* (::before on the link: the site draws every link's underline with its ::after.) */
+  .home--money[data-kit='creator'] .home__help::before { content:''; position:absolute; inset:-8px -6px 0; }
+  /* Which campaign a page covers: a pill a thumb can press, with the room above the card and Progress made for it. */
+  .home-pick__pill { height:44px; padding:0 16px 0 38px; border-radius:10px; font-size:15px; }
+  .home-pick__pill svg { left:14px; }
+  .home--money[data-kit='creator'] .home-money--made { margin-top:64px; }
+  .home-pick--made { top:calc(172 * var(--p) - 54px); }
+  .home--money[data-kit='creator'] .home-money--progress { margin-top:84px; }
+  /*
+   * Money made is the founder homepage's own screen, drawn at its own sizes
+   * (founder-home.css). On the Creator's, the things pressed on it answer a
+   * thumb near them: Withdraw (11px tall as drawn), a task's ring and its
+   * link, and More Tasks. Nothing is drawn differently.
+   */
+  /* Its frames keep the design's full width off to the right (2000 reference pixels), which let the whole page be dragged sideways. */
+  .home--money[data-kit='creator'] { overflow-x:hidden; }
+  .home--money[data-kit='creator'] .home-money__withdraw::before { content:''; position:absolute; inset:-18px -12px; }
+  .home--money[data-kit='creator'] .home-tasks__check::after { content:''; position:absolute; inset:-6px; }
+  .home--money[data-kit='creator'] .home-tasks__go::before { content:''; position:absolute; inset:-15px -8px; }
+  .home--money[data-kit='creator'] .home-tasks__more::after { content:''; position:absolute; inset:-14px -10px; }
+}

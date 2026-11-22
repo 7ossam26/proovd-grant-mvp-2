@@ -100,6 +100,8 @@
   .ci-pcard .ci-pcard__about { font-size:16px; }
   .ci-pcard__go { height:50px; border-radius:14px; font-size:17px; }
   .ci-pcard__go svg { width:18px; height:13px; }
+  /* The first pitch starts just under the head (2026-11-20): a blank band stood over it. */
+  .ci-pitches { margin-top:8px; }
 }
 
 @media (prefers-reduced-motion:reduce) {

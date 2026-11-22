@@ -68,8 +68,15 @@
    tapping the cover still opens it. Scoped to the flow's own shelf (a direct
    child of the page), not the FAQ page's inline guide. */
 @media(max-width:600px) {
+  /* Thumbs (2026-11-20): the guide's height follows the screen's (100svh, so
+     it holds still as a browser's bars slide away). It is 88px on a tall
+     screen as before and comes down to 64px in a browser with its bars
+     showing, where the page has about 180px less to work with. Still wider
+     than 44px, so it stays easy to tap. The pages that keep clear of it read
+     the same number (--ph-shelf). */
+  .ff { --ph-shelf:clamp(64px,11svh,88px); }
   .ff > .support-shelf,.ff > .support-shelf[data-first] {
-    --shelf-height:88px; --cover-height:88px; --rise:0px;
+    --shelf-height:var(--ph-shelf); --cover-height:var(--ph-shelf); --rise:0px;
     position:fixed; right:max(20px, env(safe-area-inset-right)); bottom:calc(20px + env(safe-area-inset-bottom)); left:auto; top:auto;
     width:var(--cover-width); margin:0; transition:none;
   }
@@ -92,11 +99,11 @@
   .ff > .support-shelf .support-shelf__scrim[hidden] { display:block; }
   .ff > .support-shelf .support-shelf__bar { transition:opacity .2s; }
   .ff > .support-shelf[data-spread] .support-shelf__bar { opacity:0; }
-  /* The book is twice Back's height, so the pages it stands on keep their
-     last control (Next) 16px clear of it: 20px inset + 88px book + 16px. On a
+  /* The book is taller than Back, so the pages it stands on keep their last
+     control (Next) 16px clear of it: 20px inset + the book + 16px. On a
      short phone, where the page scrolls, that holds at the end of the scroll. */
   .ff[data-flow-page]:has(> .support-shelf) :is(.ff-position__stage,.ff-product__stage,.ff-colors,.ff-story-v2__stage) {
-    padding-bottom:calc(124px + env(safe-area-inset-bottom,0px));
+    padding-bottom:calc(36px + var(--ph-shelf) + env(safe-area-inset-bottom,0px));
   }
 }
 

@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import { PostPlayer, postPlay } from './FounderHomeLivePosts.js';
-import { formatTick, type LeaderboardCreator } from './founder-home-data.js';
+import { PostArticleButton, PostPlayer, postPlay } from './FounderHomeLivePosts.js';
+import { formatTick, stillLook, type LeaderboardCreator, type RealArticle } from './founder-home-data.js';
 
 /*
  * The Posts tab: the creator's posts, three to a row, each with its figures
@@ -8,15 +8,19 @@ import { formatTick, type LeaderboardCreator } from './founder-home-data.js';
  * creators show as many posts as they have live, with their own picture.
  */
 
-/** One of a real campaign's creator's accepted posts, as their Posts tab needs it. */
-export interface OwnPost { still: string | null; url: string }
+/** One of a real campaign's creator's accepted posts, as their Posts tab needs it. `stillX` is where Proovd slid its picture to (`stillLook`). */
+export interface OwnPost { still: string | null; stillX?: number | null; url: string; article?: RealArticle | null }
 
 export interface CreatorPost {
   id: string;
   /** Its picture; null for a real post with no still to show, which has a plain frame. */
   image: string | null;
+  /** How far across a real post's picture its frame looks, where Proovd set that; absent is the centre. */
+  imageX?: number;
   /** A real post's own address: it plays where it is drawn, or opens where it was posted. */
   url?: string;
+  /** A real post that is writing (a blog post) opens to be read instead. */
+  article?: RealArticle;
   /** A video gets the play mark over its picture. */
   video: boolean;
   views: number;
@@ -50,7 +54,8 @@ export function creatorPosts(creator: LeaderboardCreator, postsLive: number, vid
   return Array.from({ length: stills?.length ?? postsLive }, (_, index) => ({
     id: `post-${index + 1}`,
     image: stills ? stills[index] ?? null : creator.image,
-    ...(own?.[index] ? { url: own[index]!.url } : {}),
+    ...(typeof own?.[index]?.stillX === 'number' ? { imageX: own[index]!.stillX! } : {}),
+    ...(own?.[index] ? { url: own[index]!.url, ...(own[index]!.article ? { article: own[index]!.article! } : {}) } : {}),
     video,
     views: Math.round(creator.views / (stills?.length ?? postsLive)),
     clicks: Math.round(creator.clicks / (stills?.length ?? postsLive)),
@@ -105,10 +110,15 @@ export function CreatorPosts({ creator, name, postsLive, platform, mark, video, 
       return <li key={post.id} className="home-posts__post" style={{ '--i': index } as CSSProperties}>
         <article aria-label={label}>
           <span className={`home-posts__thumb${creator.crop && !drawn ? ' is-art' : ''}`}>
-            {/* A real post plays where it is, as it does in Live Posts. */}
-            {post.url
+            {/* A real post plays where it is, as it does in Live Posts; one that is writing opens to be read. Its
+                picture is cut to this frame from where Proovd slid it to; the reader's own cover is shown whole. */}
+            {post.url && post.article
+              ? <PostArticleButton article={post.article} url={post.url} by={name} cover={post.image} label={`${name}’s ${label}`} className="home-posts__playable">
+                  {post.image && <img src={post.image} alt="" loading="lazy" style={stillLook(post.imageX, post.image)} />}
+                </PostArticleButton>
+              : post.url
               ? <PostPlayer play={postPlay(post.url)} label={`${name}’s ${label}`} className="home-posts__playable">
-                  {post.image && <img src={post.image} alt="" loading="lazy" />}
+                  {post.image && <img src={post.image} alt="" loading="lazy" style={stillLook(post.imageX, post.image)} />}
                   {post.video && <PlayMark />}
                 </PostPlayer>
               : <>

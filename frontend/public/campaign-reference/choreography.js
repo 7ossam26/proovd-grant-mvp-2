@@ -108,6 +108,7 @@
     this.frames.forEach(cancelAnimationFrame); this.frames.clear();
     if (this.io) this.io.disconnect();
     if (this.scrubIO) this.scrubIO.disconnect();
+    if (this.storyWords) this.storyWords.disconnect();
     if (this.marqueeIO) this.marqueeIO.disconnect();
     if (this.ideaIO) this.ideaIO.disconnect();
     (this.marquees || []).forEach(function (m) { m.anim.cancel(); m.el.style.animation = ''; });
@@ -357,14 +358,61 @@
     if (aperture) {
       // The video frame (2026-11-16): its picture layer settles, never the play button over it.
       var media = aperture.querySelector('.story-video-media');
+      var story = aperture.closest('#story');
+      var stage = story && story.querySelector('.story-stage');
+      /* The stage is sized to the window and held while the frame opens (2026-11-20, story-video.css). Two things are
+         measured for it, from where things are laid out: what the stage holds besides the video (--story-rest, which
+         the video is sized against), and the stage's own height (--story-stage-height, which the hold is added to).
+         It is held only where it fits the window: a story long enough to outgrow it scrolls as any section does. */
+      var size = function () {
+        if (!stage) return;
+        var parts = Array.prototype.filter.call(stage.children, function (el) { return el.offsetHeight > 0; });
+        if (!parts.length) return;
+        var style = getComputedStyle(stage);
+        var first = parts[0], last = parts[parts.length - 1];
+        var content = last.offsetTop + last.offsetHeight - first.offsetTop + (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+        var rest = Math.max(0, Math.round(content - aperture.offsetHeight)) + 'px';
+        if (story.style.getPropertyValue('--story-rest') !== rest) story.style.setProperty('--story-rest', rest);
+        var height = stage.offsetHeight;
+        var pin = height <= innerHeight * 1.08 && innerHeight >= 420 ? 'on' : 'off';
+        if (story.dataset.pin !== pin) story.dataset.pin = pin;
+        if (story.style.getPropertyValue('--story-stage-height') !== height + 'px') story.style.setProperty('--story-stage-height', height + 'px');
+      };
+      if (stage) {
+        size();
+        this.on(window, 'resize', function () { size(); }, { passive: true });
+        // The video's real shape arrives with its file, and the words around it can be edited: both move the measure.
+        this.on(aperture, 'loadedmetadata', function () { self.frame(function () { size(); self.requestScrub(); }); }, true);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { size(); self.requestScrub(); });
+        if ('ResizeObserver' in window) {
+          var words = new ResizeObserver(function () { size(); self.requestScrub(); });
+          Array.prototype.forEach.call(stage.children, function (el) { if (!el.contains(aperture)) words.observe(el); });
+          this.storyWords = words;
+        }
+      }
       this.scrubbers.push({
         el: aperture,
         update: function (p) {
-          // Opens over the first half of its pass: the moment "deserves another view".
-          var k = smooth(.04, .5, p), ki = 1 - k;
-          aperture.style.clipPath = 'inset(' + (9 * ki).toFixed(2) + '% ' + (13 * ki).toFixed(2) + '% round ' + (16 + 12 * ki).toFixed(1) + 'px)';
+          var k, settle;
+          if (stage && story.dataset.pin === 'on') {
+            /* Held: it opens a little as the stage arrives, so it is not still while it comes in, and the rest of
+               the way across the stretch it is held for, ending a beat before the page moves on. */
+            var hold = story.offsetHeight - stage.offsetHeight;
+            var top = story.getBoundingClientRect().top;
+            var stick = Math.min(0, innerHeight - stage.offsetHeight);
+            var held = hold > 0 ? clamp((stick - top) / hold, 0, 1) : 1;
+            var coming = smooth(innerHeight * .45, 0, top - stick);
+            k = .16 * coming + .84 * smooth(0, .88, held);
+            settle = .2 * (1 - (.2 * coming + .8 * smooth(0, .94, held)));
+          } else {
+            // Not held: it opens over the first half of its pass, as it always did.
+            k = smooth(.04, .5, p);
+            settle = .2 * (1 - smooth(0, .62, p));
+          }
+          var ki = 1 - k;
+          aperture.style.clipPath = 'inset(' + (15 * ki).toFixed(2) + '% ' + (19 * ki).toFixed(2) + '% round ' + (16 + 18 * ki).toFixed(1) + 'px)';
           // A video someone is watching is left at its own size.
-          if (media) media.style.scale = aperture.dataset.playing === 'true' ? '' : (1 + .14 * (1 - smooth(0, .62, p))).toFixed(4);
+          if (media) media.style.scale = aperture.dataset.playing === 'true' ? '' : (1 + settle).toFixed(4);
         }
       });
     }
@@ -581,6 +629,13 @@
       if (Math.abs(e.clientX - ax) + Math.abs(e.clientY - ay) > STILL) arm(e.clientX, e.clientY);
     });
     this.on(rows, 'pointerleave', function (e) { if (e.pointerType === 'mouse') disarm(); });
+    /* A finger has no pointer to rest on a quote (2026-11-20): one held on the rows stops them, and they go on when
+       it lifts. A finger that sets off down the page instead is let go by the browser at once (pointercancel), so
+       scrolling past never stops them for more than a moment. */
+    var finger = function (e) { if (e.pointerType !== 'mouse') hold(e.type === 'pointerdown'); };
+    this.on(rows, 'pointerdown', finger);
+    this.on(rows, 'pointerup', finger);
+    this.on(rows, 'pointercancel', finger);
     this.on(window, 'wheel', function () { if (dwell) arm(ax, ay); }, { passive: true });
     this.on(window, 'scroll', function () { if (dwell) arm(ax, ay); }, { passive: true });
     this.on(rows, 'focusin', function () { hold(true); });
@@ -683,9 +738,17 @@
      Switching threads turns the page: the new letter drifts in from the
      direction of the thread you picked. */
   P.turnPage = function (direction) {
-    if (this.reduced) return;
     var pane = this.page.querySelector('.mailbox-reading-pane');
     if (!pane) return;
+    /* On a phone the letter is under the list, not beside it (2026-11-20): a tapped update opened below the foot of
+       the window and the tap seemed to do nothing. When less than a third of the window is left for it, the page
+       brings the letter up to where it can be read, with the foot of the list still in sight above it. It is the
+       reader's own tap that moves it, and a touch stops it (glide). */
+    if (matchMedia('(max-width:600px)').matches) {
+      var top = pane.getBoundingClientRect().top;
+      if (top > innerHeight * .66 || top < 0) this.glide(scrollY + top - 96, noop);
+    }
+    if (this.reduced) return;
     Array.prototype.forEach.call(pane.children, function (el, i) {
       el.animate({ opacity: [0, 1], translate: ['0 ' + (8 * direction) + 'px', '0 0'] }, {
         duration: 460, delay: i * 45, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards'

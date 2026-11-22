@@ -101,19 +101,36 @@ export function CreateFounderDialog({ onSubmit, onClose, onRefuse }: Props) {
         <div className="form-grid">
           <label>
             <span>Founder name</span>
-            <input required placeholder="Maya Hassan" name="name" />
+            {/* Somebody else's details: a phone must not offer the Admin's own, and each field asks for
+                the keyboard that suits it. */}
+            <input
+              required
+              placeholder="Maya Hassan"
+              name="name"
+              autoComplete="off"
+              autoCapitalize="words"
+            />
           </label>
           <label>
             <span>Email</span>
-            <input required placeholder="maya@example.com" type="email" name="email" />
+            <input
+              required
+              placeholder="maya@example.com"
+              type="email"
+              name="email"
+              inputMode="email"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+            />
           </label>
           <label>
             <span>Business</span>
-            <input required placeholder="Maya Labs" name="company" />
+            <input required placeholder="Maya Labs" name="company" autoComplete="off" />
           </label>
           <label>
             <span>Phone</span>
-            <input placeholder="+1 212 555 0148" name="phone" />
+            <input placeholder="+1 212 555 0148" name="phone" inputMode="tel" autoComplete="off" />
           </label>
           <label>
             <span>Location</span>

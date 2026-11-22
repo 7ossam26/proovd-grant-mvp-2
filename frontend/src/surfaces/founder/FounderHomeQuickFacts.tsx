@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 import { Copy, liveGsap, type Timeline } from './FounderHomeScreens.js';
-import { HOME_CHANNELS, formatMoney, postOwner, quickFactsAt } from './founder-home-data.js';
+import { HOME_CHANNELS, formatMoney, postOwner, quickFactsAt, stillLook } from './founder-home-data.js';
 import { useHomeDay, useOwnCreators, useRealPosts } from './home-kit.js';
 
 /* The dial, in the campaign card's reference pixels, as measured from the design. */
@@ -84,7 +84,7 @@ export function QuickFacts({ sectionRef }: { sectionRef: RefObject<HTMLElement |
       <Copy x={25.5} base={419.4} size={96.3} weight={500} className="home-quick__count" countTo={post.sales}>{formatMoney(post.sales)}</Copy>
       {/* A real post's own still, or a plain frame while it has none; the sample's picture only for the sample. */}
       <span className={`home-quick__photo home-quick__photo--post${bestPost ? ' is-own' : ''}${bestPost && !bestPost.still ? ' is-blank' : ''}`} data-tilt="-13.6">
-        {(!bestPost || bestPost.still) && <img src={bestPost?.still ?? '/assets/founder-home/post-consulting.webp'} alt="" />}
+        {(!bestPost || bestPost.still) && <img src={bestPost?.still ?? '/assets/founder-home/post-consulting.webp'} alt="" style={stillLook(bestPost?.stillX, bestPost?.still)} />}
       </span>
     </article>
   </section>;

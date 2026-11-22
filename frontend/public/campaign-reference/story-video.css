@@ -5,13 +5,46 @@
    placeholder content. The frame keeps the section's scroll-linked aperture (choreography.js): it opens from a
    smaller window as it is reached, while the picture inside settles from a slight zoom. No shadows: a hairline in
    the brand tint holds the frame. */
-#story .story-video { box-sizing:border-box; width:100%; max-width:880px; margin:56px auto 0; }
-/* A phone video stands as the story photo did: a column a little under 400px wide. */
-#story .story-video[data-shape=tall] { width:91%; max-width:382px; }
+/* As big as the window lets it be, and held while it opens (2026-11-20; the owner: "make the video and text bigger
+   but not to the point where it's off screen, and don't let the user scroll until the animation of the video opening
+   out is done").
+
+   The stage (the heading, the video and the line under it) is a window tall with its three parts centred in it. The
+   video takes whatever height the other two leave: its frame is its own shape (--w / --h: --story-w / --story-h as
+   the page knows it, then --natural-w / --natural-h once the file has loaded, product-gallery.js), as wide as that
+   height allows, and never wider than the stage or than --story-most. choreography.js measures what the other two
+   take (--story-rest), so a longer line under the video makes the video smaller, not the stage taller than the
+   window; until it has measured, a fair guess stands. A phone video used to be a column 382px wide whatever the
+   window; in a window 1020px tall it is now about 470px wide.
+
+   Held: while the page's motion is on (html.cz-armed) and the stage fits the window (data-pin=on, set by
+   choreography.js), the section is taller than its stage by --story-hold and the stage sticks to the top of the
+   window for that stretch of scrolling. The video's frame opens across it (choreography.js), so the page does not
+   move on until the video is fully open. It is the reader's own scrolling that opens it; nothing takes the wheel
+   away from them, and a reader who asked for less motion gets the plain section. */
+#story { --story-pad:clamp(28px,4.7svh,64px); --story-gap:clamp(22px,3.4svh,40px); }
+#story .story-stage { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100svh; padding-block:var(--story-pad) !important; }
+#campaign-page #story .story-heading { font-size:clamp(38px,min(4.6vw,6.6svh),76px) !important; }
+#campaign-page #story .story-copy { max-width:640px !important; margin-top:clamp(18px,2.6svh,32px) !important; font-size:clamp(17px,min(1.3vw,2.05svh),21px) !important; line-height:1.6 !important; }
+#story .story-video {
+  --w:var(--natural-w,var(--story-w,16));
+  --h:var(--natural-h,var(--story-h,9));
+  --story-most:1120px;
+  box-sizing:border-box;
+  flex:none;
+  width:min(100%,var(--story-most),max(calc(260px * var(--w) / var(--h)),calc((100svh - var(--story-rest,340px)) * var(--w) / var(--h))));
+  max-width:none;
+  margin:var(--story-gap) auto 0;
+}
+/* A phone video: a column, up to 560px wide where the window is tall enough for it. */
+#story .story-video[data-shape=tall]:not([data-natural-shape=wide]),
+#story .story-video[data-natural-shape=tall] { --story-most:560px; }
+html.cz-armed #story[data-pin=on] { height:calc(var(--story-stage-height,100svh) + var(--story-hold,70svh)); }
+html.cz-armed #story[data-pin=on] .story-stage { position:sticky; top:min(0px,calc(100svh - var(--story-stage-height,100svh))); }
 #story .story-aperture {
   position:relative;
   box-sizing:border-box;
-  aspect-ratio:var(--story-ratio,16 / 9);
+  aspect-ratio:var(--w) / var(--h);
   overflow:hidden;
   border:1px solid color-mix(in srgb,var(--brand-solid,#121212) 12%,transparent);
   border-radius:16px;
@@ -19,11 +52,7 @@
 }
 /* The frame follows the video's real size once it has loaded (2026-11-20, product-gallery.js: --natural-w,
    --natural-h and data-natural-shape on the figure). A video's size is never on file, so a Founder's video was
-   always drawn as 16 by 9 with the video small inside it; now a phone video stands tall and a square one is square.
-   A wide frame stops at 720px tall, so a nearly square video does not outgrow the window. */
-#story .story-video[data-natural-shape=wide] { width:100%; max-width:min(880px,calc(720px * var(--natural-w) / var(--natural-h))); }
-#story .story-video[data-natural-shape=tall] { width:91%; max-width:382px; }
-#story .story-video[data-natural-shape] .story-aperture { aspect-ratio:var(--natural-w) / var(--natural-h); }
+   always drawn as 16 by 9 with the video small inside it; now a phone video stands tall and a square one is square. */
 #story .story-video-media { position:absolute; inset:0; }
 #story .story-video-media video { display:block; width:100%; height:100%; object-fit:contain; background:transparent; }
 #story .story-video-media video:focus-visible { outline:none; }
@@ -62,7 +91,6 @@
 #story button.story-play:focus-visible { outline:2px solid #ffffff; outline-offset:6px; border-radius:12px; }
 #story .story-aperture[data-playing=true] .story-play { opacity:0; pointer-events:none; }
 
-@media (max-width:600px) { #story .story-video { margin-top:40px; } }
 @media (prefers-reduced-motion:reduce) { #story .story-play { transition:none; } }
 @media (forced-colors:active) {
   #story .story-aperture { border-color:CanvasText; }

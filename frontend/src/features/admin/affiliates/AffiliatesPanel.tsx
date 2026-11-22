@@ -11,7 +11,9 @@
  *    posts they handed in, a way to set them for another Founder, and their
  *    invitation link. A post not checked yet is accepted, or sent back with
  *    what to change, from its row; under each Founder's posts is the day that
- *    Founder's dashboard sim is on, moved from there (2026-11-19).
+ *    Founder's dashboard sim is on, moved from there (2026-11-19). An accepted
+ *    post can be removed from its row, and its picture slid left or right for
+ *    the Founder's dashboard (2026-11-20).
  *
  * Everything here reads and writes the same records the Founder's Application
  * review does (`CampaignMatches`), so setting an affiliate from either side is
@@ -46,7 +48,7 @@ import { showcaseRepeat } from './showcaseRepeats.js';
 import { FounderView } from './FounderView.js';
 import { AddAffiliateDialog } from './AddAffiliateDialog.js';
 import { AffiliateFace, MatchPosts, postName } from './AffiliateParts.js';
-import { FixedShare, InvitationLinkLine, refusal, useInvitationLinks } from './CampaignMatches.js';
+import { FixedShare, InvitationLinkLine, keepPostStill, refusal, useInvitationLinks } from './CampaignMatches.js';
 import {
   AFFILIATE_SHARE_PERCENT,
   MATCH_STATE_LABELS,
@@ -58,6 +60,7 @@ import {
   listAffiliates,
   percentLabel,
   removeCampaignMatch,
+  removePost,
   setAffiliatePhoto,
   setAffiliateShowcase,
   setCampaignMatch,
@@ -394,9 +397,10 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
   }
 
   /**
-   * A decision on a post, or a move of a dashboard sim's day (2026-11-19): one write, said in place like the rest.
-   * Resolves to true once it went through. A refusal can mean this screen is behind (somebody else decided the
-   * post, or the sim has not started), so the record is read again under the server's words.
+   * A decision on a post, the removal of an accepted one, or a move of a dashboard sim's day (2026-11-19): one
+   * write, said in place like the rest. Resolves to true once it went through. A refusal can mean this screen is
+   * behind (somebody else decided or removed the post, or the sim has not started), so the record is read again
+   * under the server's words.
    */
   async function settle(work: () => Promise<unknown>, done: string): Promise<boolean> {
     const failed = await write(work, done);
@@ -900,6 +904,13 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                               : `${first} was asked to change their ${postName(post)} for ${founder}.`,
                           )
                         }
+                        onRemove={(post) =>
+                          settle(
+                            () => removePost(post.id),
+                            `${first}’s ${postName(post)} for ${founder} is removed. It no longer shows on ${founder}’s dashboard.`,
+                          )
+                        }
+                        onMoveStill={keepPostStill}
                         sim={{
                           // One day for the whole campaign: it starts at Day 1 with the first post accepted.
                           day: row.simDay ?? null,

@@ -16,7 +16,7 @@
  * "the person pressed outside the sheet".
  */
 
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 
 interface Props {
   /** The accessible name — the sheet's own h2, said again for the dialog. */
@@ -25,9 +25,55 @@ interface Props {
   children: ReactNode;
 }
 
+/**
+ * Phones: how much of the screen's foot the on-screen keyboard covers, kept on the scrim as `--kb`.
+ *
+ * A sheet is anchored to the bottom of the screen, which is exactly where a keyboard comes up, so a reason was
+ * typed with its "Save" underneath the keys. The stylesheet's phone rules lift the sheet by `--kb`, which puts
+ * its last line (the buttons) on top of the keyboard, and the sheet scrolls inside what is left.
+ *
+ * Only a keyboard counts: a browser's own bars sliding in and out move the viewport by far less than 120px.
+ * Where there is no keyboard (any desktop) the value stays `0px` and nothing reads it.
+ */
+function useKeyboardInset(scrim: RefObject<HTMLDivElement | null>): void {
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const el = scrim.current;
+    if (!viewport || !el) return;
+    let seen = '';
+    const place = () => {
+      // A page pinched larger also has a smaller visible part; that is not a keyboard.
+      const pinched = Math.abs((viewport.scale ?? 1) - 1) > 0.01;
+      const covered = pinched ? 0 : window.innerHeight - viewport.height - viewport.offsetTop;
+      const next = covered > 120 ? `${Math.round(covered)}px` : '0px';
+      if (next === seen) return;
+      seen = next;
+      el.style.setProperty('--kb', next);
+      // While it is up the scrim says so, and the sheet's buttons hold to its last line as the rest scrolls.
+      if (next === '0px') el.removeAttribute('data-keyboard');
+      else el.setAttribute('data-keyboard', 'up');
+      // The field being typed in stays in sight inside the shorter sheet.
+      const typing = document.activeElement;
+      if (next !== '0px' && typing instanceof HTMLElement && el.contains(typing)) {
+        typing.scrollIntoView?.({ block: 'nearest' });
+      }
+    };
+    place();
+    viewport.addEventListener('resize', place);
+    viewport.addEventListener('scroll', place);
+    return () => {
+      viewport.removeEventListener('resize', place);
+      viewport.removeEventListener('scroll', place);
+    };
+  }, [scrim]);
+}
+
 export function Overlay({ label, onClose, children }: Props) {
+  const scrim = useRef<HTMLDivElement>(null);
+  useKeyboardInset(scrim);
+
   return (
-    <div className="overlay" onMouseDown={onClose}>
+    <div className="overlay" ref={scrim} onMouseDown={onClose}>
       <section
         className="dialog"
         role="dialog"

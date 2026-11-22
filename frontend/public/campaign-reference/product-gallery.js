@@ -41,10 +41,51 @@
     if (!frame) return;
     frame.style.setProperty('--natural-w', width);
     frame.style.setProperty('--natural-h', height);
+    // A product card's picture runs its card's width unless it is taller than it is wide (product-gallery.css).
+    if (frame.matches('.product-bento-founder')) frame.dataset.shape = height > width ? 'tall' : 'wide';
     // The story's frame also stands narrow or wide by its video's shape (story-video.css).
     if (frame.matches('.story-video')) frame.dataset.naturalShape = height > width ? 'tall' : 'wide';
   }
   const heard = event => { const el = event.target; if (el && (el.tagName === 'IMG' || el.tagName === 'VIDEO')) keepShape(el); };
   document.addEventListener('load', heard, true);
   document.addEventListener('loadedmetadata', heard, true);
+})();
+
+/* The product cards stand midway between the hero above them and the first words of the section below (2026-11-20,
+   product-gallery.css). That section centres its words in a window's height, so how far down they start changes with
+   the window and with what the section holds: it is measured here, from where things are laid out (never from where
+   an entrance has moved them for the moment), and given to the cards as the room above them. */
+(() => {
+  'use strict';
+  const LEAST = 48, MOST = 280;
+  const laidTop = el => { let y = 0; for (let n = el; n; n = n.offsetParent) y += n.offsetTop; return y; };
+  let queued = 0;
+  function centre() {
+    queued = 0;
+    const product = document.getElementById('product');
+    const inner = product && product.querySelector('.product-bento-inner');
+    if (!inner) return;
+    const next = product.nextElementSibling;
+    const first = next && next.querySelector('h1, h2, h3, p, figure, img');
+    const room = first ? laidTop(first) - laidTop(next) : 0;
+    if (!first || !(room > 0)) {
+      inner.style.removeProperty('--product-lead');
+      inner.style.removeProperty('--product-trail');
+      return;
+    }
+    const lead = Math.round(Math.min(MOST, Math.max(LEAST, room))) + 'px';
+    if (inner.style.getPropertyValue('--product-lead') !== lead) inner.style.setProperty('--product-lead', lead);
+    if (inner.style.getPropertyValue('--product-trail') !== '0px') inner.style.setProperty('--product-trail', '0px');
+  }
+  const ask = () => { if (!queued) queued = requestAnimationFrame(centre); };
+  addEventListener('resize', ask, { passive: true });
+  addEventListener('load', ask);
+  document.fonts && document.fonts.ready.then(ask);
+  // The page is drawn again whenever its content arrives or changes: the cards and their neighbours are new elements.
+  const watch = () => {
+    const page = document.getElementById('campaign-page') || document.body;
+    new MutationObserver(ask).observe(page, { childList: true, subtree: true });
+    ask();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
 })();

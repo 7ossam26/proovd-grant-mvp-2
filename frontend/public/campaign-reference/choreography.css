@@ -154,8 +154,8 @@ html.cz-armed #product .product-bento-tile.cz-in:not(.cz-settled) p {
    Scroll-linked images (driven by choreography.js; these are the resting
    states before the first frame so nothing pops on load)
    -------------------------------------------------------------------------- */
-html.cz-armed .story-aperture { clip-path: inset(9% 13% round 28px); }
-html.cz-armed .story-aperture > .story-video-media { scale: 1.14; }
+html.cz-armed .story-aperture { clip-path: inset(15% 19% round 34px); }
+html.cz-armed .story-aperture > .story-video-media { scale: 1.2; }
 .story-aperture { will-change: clip-path; }
 
 /* --------------------------------------------------------------------------

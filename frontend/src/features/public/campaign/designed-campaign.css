@@ -59,3 +59,14 @@
 @media (max-width:700px) {
   .campaign-host__notes { bottom:70px; }
 }
+/* Phones (2026-11-20). That button now reaches the screen's edge with the home indicator's room inside it
+   (campaign-reference/phone-thumb.css), so the notes stand that much higher, and keep clear of a notch at the
+   sides. The cover's line is two short lines at 32px on a phone: 26px keeps it to what it says. */
+@media (max-width:600px) {
+  .campaign-host__notes {
+    left:max(16px, env(safe-area-inset-left, 0px));
+    right:max(16px, env(safe-area-inset-right, 0px));
+    bottom:calc(70px + env(safe-area-inset-bottom, 0px));
+  }
+  .campaign-host__loading h1 { font-size:26px; }
+}

@@ -26,9 +26,17 @@
  *   proovd:page:recover   "Already preordered?" in its footer was pressed.
  *
  * ── Nothing reaches a card except through the checkout ──────────────────────
- * The page holds no payment field. A press opens the one `CheckoutDrawer`, for
- * the reward whose id the plan carries, and that drawer is where the seller,
- * the exact total and the consent are read before any card is entered (§19).
+ * The page holds no payment field. A press opens the one `CheckoutPage`, for
+ * the reward whose id the plan carries, and that is where the seller, the
+ * exact total and the consent are read before any card is entered (§19).
+ *
+ * ── The checkout is the page's next page (2026-11-20) ───────────────────────
+ * It takes the whole window over and wears this page's own brand, read off
+ * the frame once the page has drawn (`pageBrand.ts`), with the Founder's logo
+ * at its top. It is open while the browser's history says so
+ * (`useCheckoutEntry`), so the browser's Back button returns here; and what a
+ * backer typed in it is kept while this page stays open, so coming back to it
+ * loses nothing.
  *
  * ── What the older page said that this one does not draw ────────────────────
  * "You came through [handle]" (§18) is a small note at the window's foot, and
@@ -41,7 +49,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { attributionMayEarn, type CampaignPageContent } from '@proovd/shared';
 import { Drawer } from '../../../components/index.js';
 import { useCampaignPageBridge } from '../../../surfaces/campaign-page/pageContent.js';
-import { CheckoutDrawer, type CheckoutReward } from '../checkout/CheckoutDrawer.js';
+import { usePageBrand } from '../../../surfaces/campaign-page/pageBrand.js';
+import { CheckoutPage, useCheckoutEntry } from '../checkout/CheckoutPage.js';
+import type { CheckoutDraft } from '../checkout/CheckoutSteps.js';
 import { MAGIC_LINK_QUESTION, MagicLinkRequest } from './MagicLinkRequest.js';
 import { fetchPublicPageContent, type LiveCampaignResponse } from './api.js';
 import type { AttributionBanner } from './types.js';
@@ -108,7 +118,11 @@ export function DesignedCampaignPage({
   const [attempt, setAttempt] = useState(0);
   const [drawn, setDrawn] = useState(false);
   const [stuck, setStuck] = useState(false);
-  const [checkout, setCheckout] = useState<{ reward: CheckoutReward; press: number } | null>(null);
+  // The checkout is open for the plan the browser's history entry names, and for no other reason.
+  const checkout = useCheckoutEntry();
+  const openCheckout = checkout.open;
+  // What a backer has typed in it, kept for as long as this page is open.
+  const draft = useRef<CheckoutDraft>({});
   const [recovering, setRecovering] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const missing = useRef(onMissing);
@@ -154,20 +168,9 @@ export function DesignedCampaignPage({
         return;
       }
       setNotice(null);
-      setCheckout(
-        (open) =>
-          open ?? {
-            reward: {
-              sku: reward.sku,
-              title: reward.title,
-              priceCents: BigInt(reward.priceCents),
-              delivery: reward.delivery,
-            },
-            press: Date.now(),
-          },
-      );
+      openCheckout(reward.id);
     },
-    [campaign],
+    [campaign, openCheckout],
   );
 
   useEffect(() => {
@@ -214,6 +217,11 @@ export function DesignedCampaignPage({
   };
   const failed = page.status === 'failed' || stuck;
 
+  // The plan the checkout is open for, once the page under it has drawn; and the brand it wears, read off the
+  // page each time it opens, so a colour that came with the page's content is the one worn.
+  const reserving = drawn && campaign && checkout.at ? (campaign.campaign.rewards.find((entry) => entry.id === checkout.at) ?? null) : null;
+  const brand = usePageBrand(frame, drawn, checkout.at);
+
   return (
     <div className="campaign-host">
       {/* §18 discovery: Days 1–7 are excluded from indexing. React 19 hoists this. */}
@@ -256,15 +264,21 @@ export function DesignedCampaignPage({
       ) : null}
 
       {/* §19: the real pre-order checkout, mounted when a plan's button is pressed. The only way to a card. */}
-      {campaign && checkout ? (
-        <CheckoutDrawer
-          key={checkout.press}
+      {campaign && reserving ? (
+        <CheckoutPage
           campaignId={campaignId}
-          reward={checkout.reward}
+          reward={{
+            sku: reserving.sku,
+            title: reserving.title,
+            priceCents: BigInt(reserving.priceCents),
+            delivery: reserving.delivery,
+          }}
           model={campaign.campaign.model}
-          founderLegalName={campaign.campaign.founder.legalName}
-          openNow
-          onClosed={() => setCheckout(null)}
+          product={name || campaign.campaign.title}
+          logo={content?.logo ?? null}
+          brand={brand}
+          draft={draft.current}
+          onClose={checkout.close}
         />
       ) : null}
 

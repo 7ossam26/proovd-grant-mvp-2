@@ -159,4 +159,16 @@
   .campaign-ready__card .campaign-ready__signature { font-size:calc(25 * var(--fit)); line-height:1.25; }
   .campaign-ready__card .campaign-ready__role { margin-top:0; font-size:calc(14 * var(--fit)); }
   .campaign-ready__begin { height:calc(66 * var(--fit)); margin-top:calc(18 * var(--fit)); border-radius:16px; font-size:22px; }
+  /* Thumbs (2026-11-20). The letter shrinks with the screen's height so it
+     and the button share one screen. In a browser with its bars showing
+     (about 635-665px) that took the letter down to 10.7px and the three
+     addresses to 10px, 17px tall: too small to read or to tap. The shrink now
+     stops at nine tenths, which keeps the letter at 13px; at 375pt it still
+     fits one screen, and a longer letter scrolls rather than shrinking
+     further. Unchanged at 774px and taller. Each address answers a touch
+     over about 40px. */
+  .campaign-ready { --fit:clamp(.9px, calc(100svh / 860), 1px); }
+  .campaign-ready__stage { padding-block:max(clamp(12px, calc(4.52svh - 16.7px), 20px), env(safe-area-inset-top)) max(clamp(12px, calc(4.52svh - 16.7px), 20px), env(safe-area-inset-bottom)); }
+  .campaign-ready__card .campaign-ready__emails { gap:6px 16px; }
+  .campaign-ready__email::before { content:''; position:absolute; inset:-10px -4px; }
 }

@@ -247,4 +247,17 @@
   .home-paid__help { left:auto; right:16px; top:30px; font-size:14px; }
   .home-paid__title { top:30%; padding:0 16px; font-size:30px; line-height:1.2; white-space:normal; }
   .home-paid__piggy { left:calc(50% - min(35vw, 150px)); top:calc(30% + 110px); width:min(70vw, 300px); }
+
+  /*
+   * A thumb's sizes (2026-11-20; founder-home.css says the same of the rest of the homepage). The Founder's own
+   * Payouts only: the affiliate's, which is this page with their figures, keeps its own sizes.
+   */
+  .home--payouts:not([data-kit='creator']) .home-pay__stripe { height:44px; }
+  .home--payouts:not([data-kit='creator']) .home-pay__history-all { margin-top:-6px; padding:16px 6px; }
+  .home--payouts:not([data-kit='creator']) .home-pay .home-pay__caption,
+  .home--payouts:not([data-kit='creator']) .home-pay .home-pay__foot,
+  .home--payouts:not([data-kit='creator']) .home-pay__withdrawal-bank { font-size:13px; }
+  .home--payouts:not([data-kit='creator']) .home-pay__status { font-size:12px; }
+  .home--payouts:not([data-kit='creator']) .home-setup__note { font-size:13px; }
+  .home--payouts:not([data-kit='creator']) .home-setup__back { min-height:44px; padding:0 18px; }
 }

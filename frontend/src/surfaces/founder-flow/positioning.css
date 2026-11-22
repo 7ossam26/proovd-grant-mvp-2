@@ -101,6 +101,38 @@
  .ff[data-input-active='true'] .ff-position__stage { align-items:flex-start; padding-top:calc(76px + env(safe-area-inset-top,0px)); }
  .ff[data-input-active='true'] .ff-position__panel { height:clamp(150px,calc(100svh - var(--kb-height,334.5px) - 285px - env(safe-area-inset-top,0px)),300px); }
 }
+/* Thumbs (2026-11-20). In a browser with its bars showing the screen is about
+   635-665px tall and this page was 743: Next sat under Back and the guide
+   until the page was scrolled. Every size that eats height now follows the
+   screen's own height (100svh, steady while a browser's bars slide away): on
+   a tall screen they are what they were, and on a short one the paddings, the
+   title, the box and Next come down together until the whole page, Next
+   included, is in sight above Back and the guide. Next stops at 52px, the box
+   at 240px.
+   Recording: the box takes the room the screen has between the title and the
+   guide (Next is away while it records), so it no longer runs under the
+   guide's corner or makes the page scroll.
+   Typing on a short screen (under 770px): there is not room above the
+   keyboard for the title, the box and Next, and the group used to ride up
+   until the title sat on top of the logo. The title now steps aside while the
+   keyboard is up, as the password screen's does, and comes back when it goes
+   down; the box gets the height that frees. The two clamps with "* 9999" are
+   that switch on the screen's height. */
+@media(max-width:600px) {
+ .ff-position__stage { padding-top:clamp(84px,13.55svh,110px); padding-bottom:calc(clamp(72px,13.55svh,110px) + env(safe-area-inset-bottom,0px)); }
+ .ff-position__head { font-size:clamp(26px,3.95svh,32px); }
+ .ff-position__panel { margin-top:clamp(18px,3.95svh,32px); height:clamp(240px,calc(47.12svh - 17.2px),440px); }
+ .ff-position__panel:is([data-rec='on'],[data-rec='arming']) { height:clamp(330px,calc(64.4svh - 54px),620px); }
+ .ff-position__help { padding-inline:8px; margin-inline:-8px; }
+ .ff-position__row { margin-top:clamp(14px,2.5svh,20px); }
+ .ff-position__next { height:clamp(52px,7.4svh,60px); font-size:clamp(20px,2.96svh,24px); }
+ .ff[data-input-active='true'] .ff-position__stage { padding-top:calc(76px + env(safe-area-inset-top,0px)); }
+ .ff[data-input-active='true'] .ff-position__head { max-height:clamp(0px,calc((100svh - 769px) * 9999),12em); overflow:hidden; }
+ .ff[data-input-active='true'] .ff-position__panel {
+  margin-top:clamp(0px,calc((100svh - 769px) * 9999),clamp(18px,3.95svh,32px));
+  height:clamp(150px,calc(100svh - var(--kb-height,334.5px) - clamp(166px,calc((100svh - 769px) * 9999),285px) - env(safe-area-inset-top,0px)),300px);
+ }
+}
 @media(prefers-reduced-motion:reduce) { .ff-position__panel { transition:none; } }
 @media(max-height:500px) and (min-width:601px) {
  .ff-position__stage { padding-block:110px; }

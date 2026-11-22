@@ -90,7 +90,7 @@ export function CreatorManagement({ sectionRef, brand }: { sectionRef: RefObject
   const rank = everyone.indexOf(creator) + 1;
   // On a real campaign's own homepage the Posts tab shows this creator's accepted posts, each with its own still.
   const realPosts = useRealPosts();
-  const ownPosts = useMemo(() => realPosts?.filter(post => post.place === rank - 1).map(post => ({ still: post.still, url: post.url })), [realPosts, rank]);
+  const ownPosts = useMemo(() => realPosts?.filter(post => post.place === rank - 1).map(post => ({ still: post.still, stillX: post.stillX ?? null, url: post.url, article: post.article ?? null })), [realPosts, rank]);
   // Where they post: one of the four the design has a mark for, or, for one of a Founder's own who posts
   // somewhere else, the place by name and no mark.
   const mark = detail.platform ? PLATFORM_MARKS[detail.platform] : null;

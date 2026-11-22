@@ -133,6 +133,13 @@ beforeEach(() => {
       const row = account.pitches.find(item => item.id === id)!;
       return respond(200, act === 'end' ? { ended: true } : { state: row.state });
     }
+    // Their settings: what they change is kept on their profile, and comes back as who they now are.
+    if (url === '/api/creator/details' && account && method === 'PUT') {
+      if (refusal) return respond(refusal.status, refusal.body);
+      account = { ...account, profile: { ...account.profile, ...(body as Partial<AccountMatches['profile']>) } };
+      return respond(200, { profile: account.profile });
+    }
+    if (url === '/api/auth/sign-out') { account = null; return respond(200, {}); }
     if (url === '/api/creator/payouts') return respond(200, { payouts });
     if (url === '/api/creator/payouts/link') {
       return respond(503, { error: 'unavailable', title: 'Payout setup could not be opened', whatHappened: 'Payout setup is not switched on in this environment.', next: 'Contact Proovd and a person will help.' });
@@ -407,6 +414,70 @@ describe('the creator’s homepage', () => {
     expect(SAMPLE_PITCHES.every(pitch => pitch.founderPhoto)).toBe(true);
   });
 
+  it('opens their settings from their picture, keeps what they change there, and signs them out', async () => {
+    const user = userEvent.setup();
+    const router = renderAt('/creator-invitation/me/home');
+    await user.click(await screen.findByRole('button', { name: 'Settings' }));
+    const panel = await screen.findByRole('dialog', { name: 'Settings' });
+    // Who they are, and what a Founder reads about them, as it is on file.
+    expect(within(panel).getByText('Wren')).toBeTruthy();
+    expect(within(panel).getByText('wren@example.com')).toBeTruthy();
+    const handle = within(panel).getByLabelText('Handle') as HTMLInputElement;
+    expect(handle.value).toBe('@solderandsawdust');
+    expect((within(panel).getByLabelText('Subscribers') as HTMLInputElement).value).toBe('48K');
+    const bio = within(panel).getByLabelText('Bio') as HTMLTextAreaElement;
+    expect(bio.value).toBe('Weekly bench-build videos.');
+    const kept = () => requests.filter(request => request.url === '/api/creator/details');
+
+    // Kept as it is changed: leaving the field saves it, and only it.
+    await user.clear(handle);
+    await user.type(handle, '@wrenbuilds');
+    await user.tab();
+    expect(await within(panel).findByText('Saved')).toBeTruthy();
+    expect(kept()).toEqual([{ url: '/api/creator/details', method: 'PUT', body: { handle: '@wrenbuilds' } }]);
+    expect(handle.value).toBe('@wrenbuilds');
+
+    // The audience is kept as the invitation keeps it: the figure, then what the platform calls them.
+    const audience = within(panel).getByLabelText('Subscribers') as HTMLInputElement;
+    await user.clear(audience);
+    await user.type(audience, '52K');
+    await user.tab();
+    await waitFor(() => expect(kept().at(-1)?.body).toEqual({ audience: '52K subscribers' }));
+    await waitFor(() => expect(audience.value).toBe('52K'));
+
+    // Nothing a Founder reads is left blank: the field goes back to what is on file, and says why.
+    await user.clear(bio);
+    await user.tab();
+    expect(within(panel).getByRole('alert').textContent).toBe('Your bio can’t be left empty.');
+    expect(bio.value).toBe('Weekly bench-build videos.');
+    expect(kept()).toHaveLength(2);
+
+    // What Proovd refuses is said in its own words.
+    refusal = { status: 400, body: { error: 'invalid_value', title: 'Your details were not saved', whatHappened: 'Your handle can be 64 characters at most.', next: 'Nothing has changed.' } };
+    await user.clear(handle);
+    await user.type(handle, '@another');
+    await user.tab();
+    expect(await within(panel).findByText('Your handle can be 64 characters at most. Nothing has changed.')).toBeTruthy();
+    refusal = null;
+
+    await user.click(within(panel).getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/signin'));
+    expect(requests.some(request => request.url === '/api/auth/sign-out' && request.method === 'POST')).toBe(true);
+  });
+
+  it('has the settings on every page of the homepage, with the picture they show', async () => {
+    const user = userEvent.setup();
+    account = { ...signedIn(pitch()), profile: { ...signedIn().profile, photo: 'data:image/png;base64,AAAA' } };
+    renderAt('/creator-invitation/me/home/resources');
+    const picture = await screen.findByRole('button', { name: 'Settings' });
+    expect(picture.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
+    await user.click(picture);
+    const panel = await screen.findByRole('dialog', { name: 'Settings' });
+    // The same picture again on the panel, over the button it opened from.
+    expect(within(panel).getByRole('button', { name: 'Close settings' }).querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
+    expect(within(panel).queryByText('Example details')).toBeNull();
+  });
+
   it('says on Management that nothing is running yet, and to look at the pitches', async () => {
     renderAt(`/creator-invitation/me/home/management`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Management' })).toBeTruthy();
@@ -524,6 +595,26 @@ describe('a campaign’s own page', () => {
     expect(posts.children).toHaveLength(1);
     expect(posts.children[0]!.textContent).toContain('TikTok post');
     expect(posts.children[0]!.textContent).toContain('Proovd will check it soon');
+  });
+
+  // 2026-11-20: Admin can remove a post it had accepted. It does not vanish from their list: it says where it stands.
+  it('keeps a post Proovd removed in their list, and says it was removed', async () => {
+    account = signedIn({
+      ...matched(),
+      posts: [
+        { id: 's-2', url: 'https://www.tiktok.com/@solderandsawdust/video/9', channel: 'tiktok', submittedAt: '2026-11-17T12:00:00.000Z', status: 'removed' },
+        { id: 's-1', url: 'https://www.youtube.com/watch?v=bench-1', channel: 'youtube', submittedAt: '2026-11-16T12:00:00.000Z', status: 'passed' },
+      ],
+    });
+    renderAt('/creator-invitation/me/home/management/assoc-1');
+    const posts = await screen.findByRole('list', { name: 'Posts you’ve handed in' });
+    expect(posts.children).toHaveLength(2);
+    expect(posts.children[0]!.textContent).toContain('TikTok post');
+    expect(posts.children[0]!.textContent).toContain('Removed by Proovd');
+    expect(posts.children[1]!.textContent).toContain('YouTube post');
+    expect(posts.children[1]!.textContent).toContain('Checked by Proovd');
+    // It still opens where it went up.
+    expect(within(posts.children[0] as HTMLElement).getByRole('link', { name: /TikTok post/ }).getAttribute('href')).toBe('https://www.tiktok.com/@solderandsawdust/video/9');
   });
 
   it('says why a post was not handed in, and keeps the link to try again', async () => {

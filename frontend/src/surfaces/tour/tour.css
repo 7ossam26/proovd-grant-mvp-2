@@ -168,6 +168,8 @@ html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
   -webkit-backdrop-filter:blur(5px);
   backdrop-filter:blur(5px);
 }
+/* With no page behind it: the dark field the demo loads on (founder-preview.css), so the loader follows on it. */
+.tour-veil.is-night { background:#000a04; -webkit-backdrop-filter:none; backdrop-filter:none; }
 /* It rises out of the dock, where the bar and the offer live, rather than fading in from nowhere (TourLayer). */
 .tour-card { display:grid; justify-items:center; gap:calc(30 * var(--p)); width:min(calc(1020 * var(--p)), 100%); transform-origin:50% 100%; }
 .tour-card__paper {
@@ -326,4 +328,25 @@ html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
   .tour-bar.is-done.is-compact .tour-bar__title { font-size:15px; }
   .tour-bar.is-done.is-compact .tour-bar__title + p { font-size:15px; }
   .tour-bar.is-done.is-compact .tour-offer__start { height:40px; border-radius:12px; font-size:15px; }
+
+  /*
+   * A thumb's sizes (2026-11-20): everything pressed here takes at least 44px, drawn as it was. Start is a little
+   * taller; the worded ways out ("Not now", "Skip to my dashboard") keep their size and take the room round them;
+   * the small tab stands 44px clear of the foot, and its cross is pressed over a wider circle than it draws.
+   * Where a phone keeps a home bar at its foot, what is pressed stands above it.
+   */
+  .tour-offer__start,
+  .tour-bar.is-done.is-compact .tour-offer__start { height:44px; }
+  .tour-bar__skip,
+  .tour-offer__close { margin:-9px -8px; padding:13px 8px; }
+  .tour-bar,
+  .tour-offer { padding-bottom:calc(26px + env(safe-area-inset-bottom, 0px)); }
+  .tour-bar { padding-bottom:calc(28px + env(safe-area-inset-bottom, 0px)); }
+  .tour-bar.is-lifted { padding-bottom:12px; }
+  .tour-bar.is-done { padding-bottom:calc(28px + env(safe-area-inset-bottom, 0px)); }
+  .tour-bar.is-done.is-compact { padding-bottom:calc(26px + env(safe-area-inset-bottom, 0px)); }
+  .tour-again { height:calc(66px + env(safe-area-inset-bottom, 0px)); padding-bottom:calc(22px + env(safe-area-inset-bottom, 0px)); }
+  .tour-again-group { gap:10px; }
+  .tour-again__remove { position:relative; margin-top:9px; }
+  .tour-again__remove::before { content:''; position:absolute; inset:-9px; border-radius:50%; }
 }

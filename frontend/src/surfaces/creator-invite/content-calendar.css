@@ -142,4 +142,24 @@
   .ci-sheet__acts { margin:0 0 0 auto; }
   .ci-sheet__cancel, .ci-sheet__buttons .ci-sheet__add { height:48px; }
   .ci-choice__option span { height:36px; padding:0 13px; font-size:13px; }
+
+  /* For a thumb in a browser (2026-11-20): everything pressed is 44px tall, and the small labels can be read. */
+  .ci-mcal__plan { height:44px; padding:0 18px; font-size:15px; }
+  .ci-mcal__week { font-size:11px; }
+  .ci-mcal__date { font-size:13px; }
+  /* Undo, in its line: the room a thumb needs is round the word, without moving the line. */
+  .ci-mcal__note button { margin:-14px -8px -14px 2px; padding:14px 8px; }
+  /*
+   * The day's sheet: its foot clears the home indicator, a pull past its end
+   * stays in it, and it lies over the practice run's tab at the foot of the
+   * screen (which sat on the corner of Add to the calendar) but under a
+   * practice run's own hints.
+   */
+  .ci-sheet__scrim { z-index:1450; }
+  .ci-sheet { z-index:1451; padding-bottom:calc(22px + env(safe-area-inset-bottom, 0px)); overscroll-behavior:contain; }
+  .ci-sheet__close { width:44px; height:44px; }
+  .ci-sheet__acts button { min-height:44px; padding:0 12px; }
+  .ci-choice__option span { height:44px; padding:0 15px; font-size:14px; }
+  /* 16px in a field: under that an iPhone zooms the page in when the field is tapped, and leaves it zoomed. */
+  .ci-field :is(input, textarea) { font-size:16px; }
 }

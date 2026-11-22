@@ -271,8 +271,10 @@ export function createAdminFounderPanelRouter(deps: AdminFounderPanelDeps): Rout
         )
         .limit(1);
 
-      // The interview's recording plays on the page through this address too (2026-11-16).
-      if (!asset || (asset.purpose !== 'logo' && asset.purpose !== 'visual' && asset.purpose !== 'interview_audio')) {
+      // The interview's recording plays on the page through this address too (2026-11-16), and the picture Admin
+      // put in "Keep the moment" shows through it (2026-11-20).
+      const shown: readonly string[] = ['logo', 'visual', 'interview_audio', 'workflow_shot'];
+      if (!asset || !shown.includes(asset.purpose)) {
         notFound(res, 'There is no downloadable Founder image at that address.');
         return;
       }
@@ -951,8 +953,9 @@ export function createAdminFounderPanelRouter(deps: AdminFounderPanelDeps): Rout
    * box's lines, the reviews section and the interview transcript
    * (`founders/panel/page-design.ts`). Copy goes through
    * `PATCH …/setup/:fieldKey`. Any of `items`, `brand`, `checks`, `ideas`,
-   * `reviews`, `interview`; FRESH, before launch only — the reviews alone may
-   * change once live, with a reason — and recorded in History as "Page
+   * `reviews`, `interview`, `updates`, `checkout`; FRESH, before launch only —
+   * the reviews and the checkout form's questions alone may change once live,
+   * with a reason — and recorded in History as "Page
    * design". Its own parser: a page's worth of changes can pass the panel's 128 kB.
    */
   const designJson: RequestHandler = express.json({ limit: '256kb' });
@@ -967,6 +970,7 @@ export function createAdminFounderPanelRouter(deps: AdminFounderPanelDeps): Rout
       ...('reviews' in body ? { reviews: body['reviews'] } : {}),
       ...('interview' in body ? { interview: body['interview'] } : {}),
       ...('updates' in body ? { updates: body['updates'] } : {}),
+      ...('checkout' in body ? { checkout: body['checkout'] } : {}),
       internalReason: str(body, 'internalReason'),
     });
     if (!result.ok) {

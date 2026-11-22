@@ -12,6 +12,9 @@
  * `public_handle` alone, the same seven-column boundary
  * `listFounderVisibleRoster` has held since Phase 08a.
  *
+ * A post Admin removed after accepting it (`removed`, 2026-11-20) is left out of
+ * the read altogether, and cannot be acknowledged.
+ *
  * ── The acknowledgement is a RECORDED DEVIATION ─────────────────────────────
  * See `db/schema/posts.ts` for the full statement. The short version: the
  * reference's `Like it` toasts "creator will see it", which makes it a message,
@@ -26,14 +29,14 @@
  *     outcomes are Admin's and stay Admin's.
  */
 
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
 import type { AuditWriter } from '../auth/audit.js';
 import { campaigns, campaignAffiliateAssociations } from '../db/schema/domain.js';
 import { affiliateProspects } from '../db/schema/affiliates.js';
 import { founderClaimProfiles } from '../db/schema/vetting.js';
 import { creatorPostSubmissions } from '../db/schema/launch.js';
-import { postStillAddress } from './post-stills.js';
+import { articleSummary, postStillAddress, stillForList, type ArticleSummary } from './post-stills.js';
 import {
   founderPostAcknowledgements,
   type FounderPostAcknowledgement,
@@ -59,6 +62,17 @@ export interface CreatorPostView {
    * platform gives none.
    */
   still: string | null;
+  /**
+   * How far across its still a tall frame looks (2026-11-20, 0100): 0 the picture's left edge, 100 its right. Null
+   * is the centre, where it is until Admin slides it. A dashboard draws the still from there.
+   */
+  stillX: number | null;
+  /**
+   * Where the post is a page of writing (a blog post, 2026-11-20): its title, where it is from and how long it
+   * takes to read, for its card. The words themselves are read from the post's own route when it is opened. Null
+   * for a post with no writing; left out altogether until the post has been looked at for any.
+   */
+  article?: ArticleSummary | null;
   /**
    * §17's `correction_needed` and `rejected` are outcomes Proovd found a problem
    * with; an acknowledgement then would tell the Creator their Founder liked
@@ -93,7 +107,12 @@ export async function listCreatorPosts(
       channel: creatorPostSubmissions.channel,
       submittedAt: creatorPostSubmissions.submittedAt,
       status: creatorPostSubmissions.status,
-      still: creatorPostSubmissions.still,
+      // An open dashboard asks for this list every few seconds: a picture Proovd holds is said to be held, never
+      // read out of the database to work out its address (`postStillAddress` needs no more than that).
+      still: stillForList,
+      stillX: creatorPostSubmissions.stillX,
+      article: creatorPostSubmissions.article,
+      articleCheckedAt: creatorPostSubmissions.articleCheckedAt,
     })
     .from(creatorPostSubmissions)
     .innerJoin(
@@ -104,7 +123,8 @@ export async function listCreatorPosts(
       affiliateProspects,
       eq(affiliateProspects.id, campaignAffiliateAssociations.prospectId),
     )
-    .where(eq(creatorPostSubmissions.campaignId, input.campaignId))
+    // A post Admin removed after accepting it (2026-11-20) is not the Founder's to see, in any state.
+    .where(and(eq(creatorPostSubmissions.campaignId, input.campaignId), ne(creatorPostSubmissions.status, 'removed')))
     .orderBy(desc(creatorPostSubmissions.submittedAt));
 
   if (rows.length === 0) return [];
@@ -138,6 +158,8 @@ export async function listCreatorPosts(
     acknowledgeable: !UNDER_CORRECTION.has(row.status),
     // Where its still loads from, never the picture itself: the list is read every few seconds.
     still: postStillAddress(input.campaignId, row.submissionId, row.still),
+    stillX: row.stillX,
+    ...(row.articleCheckedAt ? { article: articleSummary(row.article) } : {}),
   }));
 }
 
@@ -178,6 +200,8 @@ export async function acknowledgeCreatorPost(
           eq(creatorPostSubmissions.id, input.submissionId),
           eq(creatorPostSubmissions.campaignId, input.campaignId),
           eq(founderClaimProfiles.claimedUserId, input.founderUserId),
+          // A removed post is no longer on the Founder's list, so there is nothing of it to acknowledge.
+          ne(creatorPostSubmissions.status, 'removed'),
         ),
       )
       .limit(1);

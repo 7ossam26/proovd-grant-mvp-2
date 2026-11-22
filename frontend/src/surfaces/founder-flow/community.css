@@ -82,6 +82,42 @@
     margins it would shrink to nothing; it keeps its full (max 480px) width. */
  .community__field { flex:none; width:100%; }
 }
+/* Thumbs (2026-11-20). In a browser with its bars showing the screen is about
+   635-665px tall and this page was 757: Skip, the way forward, was cut off at
+   the bottom edge with Back lying across it. The field of bubbles could not
+   go under 420px, so everything below it was pushed off. The field, the
+   bubbles in it (they are placed by percentages, so they keep their pattern)
+   and the gaps follow the screen's own height (100svh, steady while a
+   browser's bars slide away): unchanged at 812px and taller, and at 635px
+   the whole page is in sight with Skip above Back. The smallest bubble is
+   still 65px across. Skip, HELP and the open bubble's close answer a touch
+   over 44px. */
+@media(max-width:600px) {
+ .community { --bu:clamp(.48px,calc(.0452svh + .193px),.56px); }
+ .community__canvas { padding-block:clamp(64px,calc(9.04svh + 6.6px),80px); }
+ .community__header button { padding:14px 8px; margin:-14px -8px; }
+ .community h1 { font-size:clamp(26px,calc(3.39svh + 4.5px),32px); }
+ .community__field { height:clamp(360px,max(calc(57.6svh - 5.8px),calc(100svh - 350px)),560px); margin-top:clamp(16px,calc(9.04svh - 41.4px),32px); }
+ .community__bubble { left:calc(var(--narrow-x) - var(--bubble-size) * var(--bu) / 2); top:calc(var(--narrow-y) - var(--bubble-size) * var(--bu) / 2); width:calc(var(--bubble-size) * var(--bu)); height:calc(var(--bubble-size) * var(--bu)); }
+ .community__bubble[data-active='true'] { left:0; top:210px; width:100%; height:72px; }
+ .community__bubble[data-done='true'] { left:calc(50% - 36px); width:72px; }
+ .community__continue { margin-top:clamp(8px,calc(11.3svh - 63.8px),28px); padding-block:8px; font-size:clamp(20px,calc(2.26svh + 5.65px),24px); }
+ .community__close { position:relative; }
+ .community__close::after { content:''; position:absolute; inset:-4px; }
+ .community__input-help button { position:relative; }
+ .community__input-help button::after { content:''; position:absolute; inset:-9px -8px; }
+ /* Typing the link. The open bubble's field sits 210px down the field of
+    bubbles, which is under the keyboard on a phone: nothing on this page
+    moved it. While the keyboard is up (keyboardLift.ts sets the attribute and
+    the keyboard's height on the page) the title steps aside, the field rides
+    20px above the keyboard, and "Change community" and any error show above
+    it instead of under the keys. */
+ .ff[data-input-active='true'] .community__canvas { justify-content:flex-start; }
+ .ff[data-input-active='true'] .community h1 { position:absolute; visibility:hidden; }
+ .ff[data-input-active='true'] .community__field { margin-top:0; --row-top:calc(100svh - var(--kb-height,334.5px) - 92px - clamp(64px,calc(9.04svh + 6.6px),80px)); }
+ .ff[data-input-active='true'] .community__bubble[data-active='true'] { top:var(--row-top); }
+ .ff[data-input-active='true'] .community__input-help { top:auto; bottom:calc(100% - var(--row-top) + 12px); }
+}
 @media(prefers-reduced-motion:reduce) {
  .community__bubble, .community__big { transition:none; }
  .community__input-row, .community__bubble[data-done='true'] .community__confirmation { animation:none; opacity:1; }

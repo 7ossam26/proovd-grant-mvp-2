@@ -37,7 +37,7 @@ body:has(.plans-preview) .plans-guide-shelf { visibility:hidden; }
  .plans-guide__hint { order:4; margin-top:14px; font-size:16px; }
  /* After it closes, the guide rests in the bottom-right corner face-out, the
     same as every other step's guide on a phone (support-book-motion.ts). */
- .plans-guide-shelf .support-shelf { --shelf-height:88px; --cover-height:88px; --rise:0px; --book-rest:cover; width:var(--cover-width); right:max(20px, env(safe-area-inset-right)); bottom:calc(20px + env(safe-area-inset-bottom)); }
+ .plans-guide-shelf .support-shelf { --shelf-height:var(--ph-shelf,88px); --cover-height:var(--ph-shelf,88px); --rise:0px; --book-rest:cover; width:var(--cover-width); right:max(20px, env(safe-area-inset-right)); bottom:calc(20px + env(safe-area-inset-bottom)); }
  /* Its flight passes the middle of the screen at full size, as every other step's guide does. */
  .plans-guide-shelf .support-shelf__anchor,.plans-guide-shelf .support-shelf__cover-hit {
   position:fixed; left:50%; top:50%; right:auto; bottom:auto;

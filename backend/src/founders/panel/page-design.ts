@@ -36,7 +36,15 @@
  *    each update's title, day, lead line and body, in order. Absent, the page
  *    shows its sample updates; an empty list shows none. Before launch only;
  *    a live campaign's real updates are §18's (`campaign_updates`).
+ *  · `checkout` (2026-11-20) — what Admin sets for the checkout form a backer
+ *    fills in when they preorder: the job its first question asks about, the
+ *    alternatives the Founder named, and the kinds of people its last question
+ *    offers (`reservations/checkout-form.ts`). It is not drawn on the page; it
+ *    is kept here because this is where Admin sets the campaign page up. It
+ *    can change once the campaign is live, with a reason, like the reviews.
  */
+
+import { normalizeCheckoutSettings, type CheckoutFormSettings } from '../../reservations/checkout-form.js';
 
 /** The icons a check mark can show; `tick` is the page's own. */
 export const CHECK_ICONS = ['tick', 'plus', 'star', 'arrow', 'dot'] as const;
@@ -118,6 +126,7 @@ export interface PageDesign {
   reviews?: PageDesignReviews;
   interview?: { transcript: string };
   updates?: PageDesignUpdates;
+  checkout?: CheckoutFormSettings;
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -344,8 +353,9 @@ export function pageDesignOf(parts: {
   reviews?: PageDesignReviews | null;
   interview?: { transcript: string } | null;
   updates?: PageDesignUpdates | null;
+  checkout?: CheckoutFormSettings | null;
 }): PageDesign {
-  const { brand, items, checks, ideas, reviews, interview, updates } = parts;
+  const { brand, items, checks, ideas, reviews, interview, updates, checkout } = parts;
   return {
     v: 1,
     brand,
@@ -356,6 +366,7 @@ export function pageDesignOf(parts: {
     ...(interview ? { interview } : {}),
     // An empty list is a choice (no updates), so it is kept; only null drops it.
     ...(updates ? { updates } : {}),
+    ...(checkout ? { checkout } : {}),
   };
 }
 
@@ -375,6 +386,7 @@ export function readPageDesign(raw: unknown): PageDesign | null {
     reviews: read('reviews', normalizeReviews, null),
     interview: read('interview', normalizeInterview, null),
     updates: read('updates', normalizeUpdates, null),
+    checkout: read('checkout', normalizeCheckoutSettings, null),
   });
 }
 
@@ -400,6 +412,12 @@ export function describePageDesign(design: PageDesign | null): string | null {
   if (design.updates) {
     const n = design.updates.items.length;
     parts.push(`${n} update${n === 1 ? '' : 's'} in the inbox`);
+  }
+  if (design.checkout) {
+    const { job, alternatives, segments } = design.checkout;
+    parts.push(
+      `checkout questions: ${job ? 'job written' : 'no job'}, ${alternatives.length} alternative${alternatives.length === 1 ? '' : 's'}, ${segments.length} segment${segments.length === 1 ? '' : 's'}`,
+    );
   }
   return parts.join('; ');
 }

@@ -1205,6 +1205,7 @@ const POST_STATUS_LABELS: Record<string, string> = {
   passed: 'Post approved',
   correction_needed: 'Post edits requested',
   rejected: 'Post rejected',
+  removed: 'Post removed after it was approved',
 };
 
 const MONEY_STATE_LABELS: Record<string, string> = {

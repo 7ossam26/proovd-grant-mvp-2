@@ -27,7 +27,7 @@
  * ── No payment field, anywhere in this file ────────────────────────────────
  * §18: "Neither accepts real card data." §34 gates live mode on proving it.
  * "Disabled" is not "absent": there is no Stripe mount, no `<form>`, and no
- * `<input>` here. The only thing that can reach a card is `CheckoutDrawer`,
+ * `<input>` here. The only thing that can reach a card is `CheckoutPage`,
  * which renders ONLY for a real live campaign — never for a sample, never for
  * the Founder preview, and never once the campaign has ended.
  *
@@ -46,7 +46,7 @@ import { Accordion, Button, Dock, Mode, Progress, Section, Tag } from '../../../
 import { animateDemoMessage, fillOnScroll, reduced } from '../../../components/anim.js';
 import { EmptyPanel, supportMailto } from '../states.js';
 import { SUPPORT_EMAIL } from '../site.js';
-import { CheckoutDrawer } from '../checkout/CheckoutDrawer.js';
+import { CheckoutPageButton } from '../checkout/CheckoutPage.js';
 import { FollowBuild } from './FollowBuild.js';
 import { formatLocalInstant, formatUtcInstant, formatCalendarDate } from './format.js';
 import { SAMPLE_BANNER, chargeRule, consentPreview, expandedMorBlock } from './consent.js';
@@ -1072,14 +1072,18 @@ export function CampaignPage({
             at checkout and the exact total is shown before you authorize anything.
           </p>
           {liveCheckout && canCheckOut ? (
-            // §19: the real pre-order checkout opens in a Drawer. A card field
-            // is mounted only here, for a live campaign — never on a sample.
-            <CheckoutDrawer
+            // §19: the real pre-order checkout opens as a page of its own. A card
+            // field is mounted only there, for a live campaign — never on a sample.
+            <CheckoutPageButton
               campaignId={liveCheckout.campaignId}
               reward={checkoutReward}
               model={campaign.model}
-              founderLegalName={campaign.founder.legalName}
-              triggerLabel={`Reserve ${selected.title}`}
+              product={campaign.title}
+              trigger={(open) => (
+                <Button tier="primary" onClick={open}>
+                  Reserve {selected.title}
+                </Button>
+              )}
             />
           ) : (
             <Button tier="primary" disabled aria-describedby="campaign-preorder-note">
@@ -1236,12 +1240,16 @@ export function CampaignPage({
             <span>{selected.title}</span>
             <strong>{formatUsd(selected.priceCents)} later</strong>
           </div>
-          <CheckoutDrawer
+          <CheckoutPageButton
             campaignId={liveCheckout.campaignId}
             reward={checkoutReward}
             model={campaign.model}
-            founderLegalName={campaign.founder.legalName}
-            triggerLabel="Reserve"
+            product={campaign.title}
+            trigger={(open) => (
+              <Button tier="primary" onClick={open}>
+                Reserve
+              </Button>
+            )}
           />
         </Dock>
       ) : null}

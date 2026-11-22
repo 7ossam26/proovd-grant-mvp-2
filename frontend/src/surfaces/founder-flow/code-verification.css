@@ -154,6 +154,16 @@
   .ff-otp__note { margin-top: 28px; font-size: 17px; line-height: 1.6; }
   .ff-otp__destination, .ff-otp__destination strong, .ff-otp__retry { display: block; }
   .ff-otp__alert { margin-top: 16px; }
+  /* Thumbs (2026-11-20): the address is a step smaller than its sentence, so
+     an ordinary one stays on a single line at 375pt. At 17px it broke with
+     one letter left over, which pushed "resend" under the number pad. */
+  .ff-otp__destination strong { font-size: 15.5px; letter-spacing: -.015em; }
+  /* While the code is typed the column closes up a little, so "resend" stays
+     in sight above the number pad on a short screen (a browser with its bars
+     showing). */
+  .ff[data-input-active='true'] .ff-otp__stage { padding-top: calc(40px + env(safe-area-inset-top, 0px)); }
+  .ff[data-input-active='true'] .ff-otp__boxes { margin-top: 28px; }
+  .ff[data-input-active='true'] .ff-otp__note { margin-top: 20px; }
 }
 @media (max-width: 360px) {
   .ff-otp__stage { padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); }

@@ -78,3 +78,23 @@
  .ff[data-input-active='true'] .ff-socials__stage { justify-content:flex-start; }
  .ff[data-input-active='true'] .ff-socials__discount { display:none; }
 }
+
+/* Thumbs (2026-11-20). In a browser with its bars showing the screen is about
+   635-665px tall and this page was 683: Next sat at the very bottom edge with
+   Back under it. The paddings and gaps follow the screen's own height
+   (100svh, steady while a browser's bars slide away): unchanged at 812px,
+   and at 635px the whole page is in sight with Back clear below Next. The
+   four cards keep their size.
+   Typing a link on a short screen (under 770px): the title steps aside while
+   the keyboard is up, as on the other typing pages, so it no longer rides up
+   over the logo. The card's close button answers a touch over 44px. */
+@media(max-width:600px) {
+ .ff-socials__stage { padding-top:clamp(116px,calc(7.91svh + 65.8px),130px); padding-bottom:calc(clamp(76px,calc(13.56svh - 10.1px),100px) + env(safe-area-inset-bottom,0px)); }
+ .ff-socials__help { padding-inline:8px; margin-inline:-8px; }
+ .ff-socials__discount { bottom:calc(100% + clamp(14px,calc(3.39svh - 7.5px),20px)); }
+ .ff-socials__grid { margin-top:clamp(24px,calc(9.04svh - 33.4px),40px); }
+ .ff-socials__next { height:clamp(52px,calc(2.26svh + 37.65px),56px); margin-top:clamp(16px,calc(4.52svh - 12.7px),24px); font-size:clamp(22px,calc(2.26svh + 7.65px),26px); }
+ .ff-socials__cancel { position:relative; }
+ .ff-socials__cancel::after { content:''; position:absolute; inset:0 -8px; }
+ .ff[data-input-active='true'] .ff-socials h1 { max-height:clamp(0px,calc((100svh - 769px) * 9999),12em); overflow:hidden; }
+}

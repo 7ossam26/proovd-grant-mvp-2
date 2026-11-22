@@ -403,9 +403,9 @@ describe('the page editor saves the page’s design to the campaign (2026-11-16)
   });
 });
 
-/** Uploads a PNG through Admin's routes, as the logo test does, and returns its id. */
-async function uploadPng(campaignId: string, purpose: 'visual' | 'logo', filename: string, shade: number): Promise<string> {
-  const bytes = png(shade, purpose === 'visual' ? 320 : 2);
+/** Uploads a PNG through Admin's routes, as the logo test does, and returns its id. Only a logo may be tiny. */
+async function uploadPng(campaignId: string, purpose: 'visual' | 'logo' | 'workflow_shot', filename: string, shade: number): Promise<string> {
+  const bytes = png(shade, purpose === 'logo' ? 2 : 320);
   const grant = await request(h.app)
     .post(`${setup(campaignId)}/uploads`)
     .set('cookie', admin.cookie)
@@ -770,5 +770,114 @@ describe('the page design keeps the check marks, idea lines, reviews and intervi
 
     const added = (await trail(campaignId)).find((r) => r.fieldKey === `asset.${grant.body.assetId}`);
     expect(added?.newValue).toBe('Interview audio: interview.wav');
+  });
+});
+
+// The owner's ask of 2026-11-20: "from admin you should be able to replace this pic" — the picture in the page's
+// "Keep the moment" section, which was always the Founder's first product picture.
+describe('Admin replaces the picture in “Keep the moment” (2026-11-20)', () => {
+  const pageOf = async (campaignId: string) =>
+    (await request(h.app).get(`/api/admin/founder-panel/${await prospectOf(campaignId)}`).set('cookie', admin.cookie).expect(200)).body.setup.page
+      .content;
+  const assetOf = async (id: string) => (await h.db.select().from(campaignAssets).where(eq(campaignAssets.id, id)))[0]!;
+
+  it('puts Admin’s picture there as its own upload, replaces it, and takes it off again to go back to the default', async () => {
+    const { campaignId, founderCookie } = await claimed();
+    const visualId = await uploadPng(campaignId, 'visual', 'card.png', 40);
+
+    // With none set, the page is left to its default: the field says nothing.
+    expect((await pageOf(campaignId)).workflowShot).toBeNull();
+
+    const firstId = await uploadPng(campaignId, 'workflow_shot', 'moment.png', 41);
+    const first = await assetOf(firstId);
+    expect(first).toMatchObject({ purpose: 'workflow_shot', state: 'stored', contentType: 'image/png', width: 320, height: 320 });
+    expect(first.approvedAt).not.toBeNull();
+    expect(first.storageKey).toMatch(/\/workflow_shot\/[0-9a-f-]+\.png$/);
+
+    // On the page as its own field, with the size the frame is drawn from, and never as a product card.
+    let content = await pageOf(campaignId);
+    expect(content.workflowShot).toEqual({
+      id: firstId,
+      src: expect.stringMatching(/\/download$/),
+      alt: `${content.name}, product shot`,
+      width: 320,
+      height: 320,
+    });
+    expect(content.visuals.map((v: { id: string }) => v.id)).toEqual([visualId]);
+    const shown = await request(h.app).get(content.workflowShot.src).set('cookie', admin.cookie).expect(200);
+    expect(shown.headers['content-type']).toMatch(/^image\/png/);
+
+    // The Founder sees the same picture on their own page, through their own session.
+    await h.db.update(campaigns).set({ status: 'listing_fee_pending' }).where(eq(campaigns.id, campaignId));
+    const founders = await request(h.app).get(`/api/founder/campaigns/${campaignId}/page-content`).set('cookie', founderCookie).expect(200);
+    expect(founders.body.content.workflowShot).toMatchObject({ id: firstId, src: expect.stringMatching(new RegExp(`/uploads/${firstId}/view$`)) });
+    await request(h.app).get(founders.body.content.workflowShot.src).set('cookie', founderCookie).expect(200);
+    // It is Admin's upload for the page, not one of the Founder's own visuals or logos.
+    const workspace = await request(h.app).get(`/api/founder/campaigns/${campaignId}/workspace`).set('cookie', founderCookie).expect(200);
+    expect(JSON.stringify(workspace.body)).not.toContain(firstId);
+
+    // A second picture takes the first one's place: the first comes off the campaign, and History says what it replaced.
+    const secondId = await uploadPng(campaignId, 'workflow_shot', 'moment-2.png', 42);
+    content = await pageOf(campaignId);
+    expect(content.workflowShot.id).toBe(secondId);
+    const replaced = await assetOf(firstId);
+    expect(replaced.removedAt).not.toBeNull();
+    expect(replaced.approvedAt).toBeNull();
+    const rows = await trail(campaignId);
+    expect(rows.find((r) => r.fieldKey === `asset.${firstId}`)).toMatchObject({ priorValue: null, newValue: 'How it works picture: moment.png' });
+    expect(rows.find((r) => r.fieldKey === `asset.${secondId}`)).toMatchObject({
+      priorValue: 'How it works picture: moment.png',
+      newValue: 'How it works picture: moment-2.png',
+    });
+
+    // Taken off, the page goes back to its default, not to the picture that was replaced.
+    const before = await draftVersion(campaignId);
+    await request(h.app).delete(`${setup(campaignId)}/uploads/${secondId}`).set('cookie', admin.cookie).send({}).expect(200);
+    content = await pageOf(campaignId);
+    expect(content.workflowShot).toBeNull();
+    expect(content.visuals.map((v: { id: string }) => v.id)).toEqual([visualId]);
+    expect(await draftVersion(campaignId)).toBe(before + 1);
+    const removal = (await trail(campaignId)).filter((r) => r.fieldKey === `asset.${secondId}`);
+    expect(removal.map((r) => r.newValue)).toContain(null);
+    // A file that has come off can go up again: it is a correction, not a duplicate.
+    expect((await pageOf(campaignId)).workflowShot).toBeNull();
+    const again = await uploadPng(campaignId, 'workflow_shot', 'moment.png', 41);
+    expect((await pageOf(campaignId)).workflowShot.id).toBe(again);
+  });
+
+  it('takes only a real picture, and nothing once the campaign is live', async () => {
+    const campaignId = await claimedCampaign();
+    const grantFor = (bytes: Buffer, contentType: string) =>
+      request(h.app)
+        .post(`${setup(campaignId)}/uploads`)
+        .set('cookie', admin.cookie)
+        .send({ purpose: 'workflow_shot', contentType, byteSize: bytes.byteLength, checksumSha256: createHash('sha256').update(bytes).digest('hex'), filename: 'moment' });
+
+    // The frame holds a picture: a video is refused before anything is uploaded.
+    expect((await grantFor(png(50, 320), 'video/mp4').expect(422)).body.error).toBe('file_type_unsupported');
+
+    // A picture too small to fill the narrowest screen is a placeholder here, as it is for a product visual.
+    const tiny = png(51, 2);
+    const small = await grantFor(tiny, 'image/png').expect(200);
+    storage.put(String(small.body.url).replace(`memory://${storage.bucket}/`, ''), 'image/png', tiny);
+    const refused = await request(h.app).post(`${setup(campaignId)}/uploads/${small.body.assetId}/verify`).set('cookie', admin.cookie).send({}).expect(422);
+    expect(refused.body.error).toBe('file_rejected');
+    expect((await pageOf(campaignId)).workflowShot).toBeNull();
+
+    // A picture that failed its checks does not take the place of the one that is there.
+    const keptId = await uploadPng(campaignId, 'workflow_shot', 'kept.png', 52);
+    const bad = png(53, 2);
+    const badGrant = await grantFor(bad, 'image/png').expect(200);
+    storage.put(String(badGrant.body.url).replace(`memory://${storage.bucket}/`, ''), 'image/png', bad);
+    await request(h.app).post(`${setup(campaignId)}/uploads/${badGrant.body.assetId}/verify`).set('cookie', admin.cookie).send({}).expect(422);
+    expect((await pageOf(campaignId)).workflowShot.id).toBe(keptId);
+
+    // Before launch only, like every upload: a live page keeps the picture it launched with.
+    await h.db.execute(sql`UPDATE campaigns SET campaign_live_at = now() WHERE id = ${campaignId}`);
+    expect((await grantFor(png(54, 320), 'image/png').expect(422)).body.error).toBe('live_edit_refused');
+    expect((await request(h.app).delete(`${setup(campaignId)}/uploads/${keptId}`).set('cookie', admin.cookie).send(why()).expect(422)).body.error).toBe(
+      'live_edit_refused',
+    );
+    expect((await pageOf(campaignId)).workflowShot.id).toBe(keptId);
   });
 });

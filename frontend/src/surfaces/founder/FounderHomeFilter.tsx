@@ -137,6 +137,8 @@ export function FounderHomeFilter<T extends string>({ kind, pillClass = `home-pi
   const closing = useRef(false);
   const justPicked = useRef(false);
   const openedByPointer = useRef(false);
+  // A finger's press on the pill, which opens the menu as it lifts (see the pill).
+  const touchPress = useRef(false);
   const current = rows.find(row => row.value === value) ?? rows[0]!;
   const shownBaseline = useRef(current.baseline);
 
@@ -279,7 +281,27 @@ export function FounderHomeFilter<T extends string>({ kind, pillClass = `home-pi
 
   return <DropdownMenu.Root modal={false} open={open} onOpenChange={onOpenChange}>
     <DropdownMenu.Trigger asChild>
-      <button ref={pill} type="button" className={pillClass} data-filter={kind} onPointerDown={() => { openedByPointer.current = true; }} onKeyDown={() => { openedByPointer.current = false; }}><Chevron /><span>{current.pill ?? current.label}</span></button>
+      {/* The menu opens over its own pill. Under a mouse it opens as the button goes down and the release is ignored
+          (the rows below). Under a finger that would open it and, as the finger lifts, press the row now beneath it,
+          which shuts it again: a tap did nothing (2026-11-20). So a finger's press is held back here, and the menu
+          opens on the tap itself. A finger dragging the page from a pill no longer opens its menu either. */}
+      <button
+        ref={pill}
+        type="button"
+        className={pillClass}
+        data-filter={kind}
+        onPointerDown={event => {
+          openedByPointer.current = true;
+          touchPress.current = event.pointerType === 'touch' || event.pointerType === 'pen';
+          if (touchPress.current) event.preventDefault();
+        }}
+        onClick={() => {
+          if (!touchPress.current) return;
+          touchPress.current = false;
+          if (!open) onOpenChange(true);
+        }}
+        onKeyDown={() => { openedByPointer.current = false; }}
+      ><Chevron /><span>{current.pill ?? current.label}</span></button>
     </DropdownMenu.Trigger>
     {/* Radix places this node; the visible panel is the inner div so the tweens never fight it.
         Force-mounted so the panel exists by the time the morph measures it. */}

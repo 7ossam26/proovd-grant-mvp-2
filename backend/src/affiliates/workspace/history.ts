@@ -319,9 +319,12 @@ export async function readCreatorHistory(
           at: post.verifiedAt,
           title: `First-post verification · ${post.status.replace(/_/g, ' ')}`,
           detail:
-            post.correctionDetail ??
-            post.enforcementReason ??
-            'The seven §17 checks were recorded. First-post review releases $0.',
+            // A removed post's own line: its verifier and time are the removal's (2026-11-20).
+            post.status === 'removed'
+              ? 'Admin removed this post after it had been approved. It no longer counts as an approved post.'
+              : (post.correctionDetail ??
+                post.enforcementReason ??
+                'The seven §17 checks were recorded. First-post review releases $0.'),
           actor: post.verifiedBy,
           source: 'creator_post_submissions',
           id: `${post.id}:verified`,

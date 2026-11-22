@@ -1,0 +1,24 @@
+-- A post that is a page of writing, kept as words to read (2026-11-20,
+-- `live/post-stills.ts`).
+--
+-- Not every post an affiliate hands in is a video: some are a blog post. The
+-- Founder's homepage shows such a post the way it shows an affiliate's blog
+-- posts before a match (the owner: "the blog should show a readable scrollable
+-- blog format"): its title on the post's card, and the whole of it to read and
+-- scroll through without leaving Proovd. So what is written on the page is read
+-- once, when Admin accepts the post, with the reader Admin's own showcase uses
+-- (`affiliates/blog.ts`), and kept here as headings, paragraphs, quotes, list
+-- items and code, each only words. Nothing of the page's markup is kept.
+--
+-- `article` is NULL for a post with no writing to show: a video, an episode, a
+-- channel, or a page the reader found nothing to read on. `article_checked_at`
+-- is when it was looked for, so each post is looked at once and not on every
+-- read of the campaign's posts.
+--
+-- Like the still (0095), neither is one of the submission's facts:
+-- `enforce_post_submission_identity` (0020) guards association_id, campaign_id,
+-- post_url, submitted_at, submitted_by and created_at and lets any other column
+-- change, and `proovd_app` holds UPDATE on the whole table.
+ALTER TABLE "creator_post_submissions" ADD COLUMN "article" jsonb;
+--> statement-breakpoint
+ALTER TABLE "creator_post_submissions" ADD COLUMN "article_checked_at" timestamp with time zone;

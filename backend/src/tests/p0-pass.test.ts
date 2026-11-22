@@ -68,6 +68,7 @@ import { campaignBuild, campaignRewardPackages } from '../db/schema/build.js';
 import { runCloseBatch } from '../close/close-batch.js';
 import { recordRefundCase, previewRefundExecution, executeRefund } from '../refunds/service.js';
 import { paymentDisputes } from '../db/schema/disputes.js';
+import { TEST_BACKER_NAME, TEST_CHECKOUT_FORM } from './checkout-form-fixture.js';
 
 /* ── §32.5's card numbers, and the only place they exist ───────────────────── */
 
@@ -240,12 +241,14 @@ function preorderBody(paymentMethodId?: string) {
   return {
     rewardSku: 'TIER-1',
     contact: {
+      name: TEST_BACKER_NAME,
       email: `p0-${contactCounter}-${randomUUID().slice(0, 6)}@example.com`,
       phone: `41777730${String(contactCounter).padStart(2, '0')}`,
     },
     billing: { country: 'US', postalCode: '10001', state: 'NY' },
     ageConfirmed: true,
     survey: { why: 'want it', recommend: 7 },
+    form: TEST_CHECKOUT_FORM,
     operationalSharingAck: true,
     founderMarketingConsent: false,
     newsletterConsent: false,

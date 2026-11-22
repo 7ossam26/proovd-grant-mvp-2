@@ -378,6 +378,10 @@ function Screen({
                 <input
                   id="ff-hl-username"
                   className="ff-hl__input"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="done"
                   value={username ?? ''}
                   placeholder={NAME_ABSENT}
                   onChange={(event) => setUsername(event.target.value)}

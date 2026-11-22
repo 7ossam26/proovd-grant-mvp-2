@@ -43,6 +43,10 @@ const fixtures: backend.CampaignPageSources[] = [
       { id: 'v2', purpose: 'visual', contentType: 'video/mp4', width: null, height: null, approved: true, cardTitle: null, cardBody: '  ' },
       { id: 'v3', purpose: 'visual', contentType: 'image/png', width: 1600, height: 900, approved: false, cardTitle: 'Hidden', cardBody: null },
       { id: 'logo-new', purpose: 'logo', contentType: 'image/png', width: 400, height: 120, approved: true, cardTitle: null, cardBody: null },
+      // Admin's picture for "Keep the moment" (2026-11-20): the latest one counts, and it is never a card.
+      { id: 'shot-old', purpose: 'workflow_shot', contentType: 'image/png', width: 800, height: 600, approved: true, cardTitle: null, cardBody: null },
+      { id: 'shot-new', purpose: 'workflow_shot', contentType: 'image/webp', width: 900, height: 1200, approved: true, cardTitle: null, cardBody: null },
+      { id: 'shot-off', purpose: 'workflow_shot', contentType: 'image/png', width: 640, height: 640, approved: false, cardTitle: null, cardBody: null },
     ],
     build: {
       title: null,
@@ -122,6 +126,16 @@ describe('the campaign page mapping matches @proovd/shared', () => {
       ['v2', 'video'],
     ]);
     expect(content.logo?.src).toBe('/files/logo-new');
+  });
+
+  it('gives Admin’s picture for “Keep the moment” as its own field, and nothing while Admin has set none', () => {
+    const content = backend.buildCampaignPageContent(fixtures[1]!, url);
+    expect(content.workflowShot).toEqual({ id: 'shot-new', src: '/files/shot-new', alt: `${content.name}, product shot`, width: 900, height: 1200 });
+    // The page's default — the Founder's first picture — is the page's to choose, from the cards it already has.
+    expect(backend.buildCampaignPageContent(fixtures[0]!, url).workflowShot).toBeNull();
+    const without = { ...fixtures[1]!, assets: fixtures[1]!.assets.filter((asset) => asset.purpose !== 'workflow_shot') };
+    expect(backend.buildCampaignPageContent(without, url).workflowShot).toBeNull();
+    expect(backend.buildCampaignPageContent(without, url).visuals).toEqual(content.visuals);
   });
 
   it('puts a gradient back into a brand that was saved while the page was given only its first colour', () => {

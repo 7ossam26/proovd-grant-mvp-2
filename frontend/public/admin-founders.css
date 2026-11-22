@@ -8502,8 +8502,11 @@ textarea.inline-input { resize: vertical; }
   color: var(--ink);
 }
 
-/* What to change, typed in the post's own row. */
-.match-posts .post-ask {
+/* What to change, typed in the post's own row. What removing an accepted post does is said the same way
+   (2026-11-20): in the row, under the same rule, with its two answers under the words. The answer that removes is
+   the panel's quiet destructive button (`data-danger`), never an invented red. */
+.match-posts .post-ask,
+.match-posts .post-remove {
   flex: 1 0 100%;
   display: grid;
   gap: var(--sp-8);
@@ -8512,8 +8515,42 @@ textarea.inline-input { resize: vertical; }
   padding-left: calc(var(--sp-16) - var(--bw));
   border-left: var(--bw) solid var(--brand);
 }
-.match-posts .post-ask label { color: var(--ink); font-size: .95rem; font-weight: 700; line-height: 1.4; }
+.match-posts .post-ask label,
+.match-posts .post-remove strong { color: var(--ink); font-size: .95rem; font-weight: 700; line-height: 1.4; }
 .match-posts .post-ask textarea { min-height: 5.5rem; }
+
+/* An accepted post's picture as a Founder's dashboard frames it (2026-11-20): in the post's own row, in a small
+   frame of the Active posts tile's own shape (379.83 by 681.19), with the slider that moves the frame across the
+   picture under it. The slider is the browser's own, as tall as every control here (44px) and left to a sideways
+   drag, so a thumb moves it as surely as a mouse does. No shadow (§1). */
+.match-posts .post-still { flex: 1 0 100%; display: grid; justify-items: start; gap: var(--sp-8); min-width: 0; margin-top: var(--sp-4); }
+.match-posts .post-still__frame {
+  display: block;
+  width: 7rem;
+  aspect-ratio: 379.83 / 681.19;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--grey-light);
+}
+.match-posts .post-still__frame img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.match-posts .post-still label { color: var(--ink); font-size: .95rem; font-weight: 700; line-height: 1.4; }
+.match-posts .post-still input[type='range'] {
+  display: block;
+  width: min(20rem, 100%);
+  height: var(--ctl-h-sm);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--brand);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.match-posts .post-still input[type='range']:disabled { opacity: .45; cursor: default; }
+/* A field's focus here is a border and a tint; a slider has no border, so it takes the ring a button does. */
+.match-posts .post-still input[type='range']:focus-visible { outline: var(--bw) solid var(--brand); outline-offset: 0; background-color: transparent; }
+/* A move that was not kept is said in the server's words, and reads as one. */
+.match-posts .post-still small[data-problem] { color: var(--ink); font-weight: 700; }
 
 /* The sim's day: under one Founder's posts, or once over a Founder's affiliates. */
 .sim-day { display: grid; gap: var(--sp-8); min-width: 0; }
@@ -8534,7 +8571,11 @@ textarea.inline-input { resize: vertical; }
 @media (max-width: 600px) {
   /* The link to open takes the row, so the two answers sit under it and nothing is pushed off the edge. */
   .match-posts li[data-waiting] > a { flex: 1 0 100%; justify-content: space-between; }
-  .match-posts .post-ask { max-width: none; }
+  .match-posts .post-ask,
+  .match-posts .post-remove { max-width: none; }
+  /* The slider takes the row: the longer it is, the finer a thumb can place it. */
+  .match-posts .post-still { justify-items: stretch; }
+  .match-posts .post-still input[type='range'] { width: 100%; }
   .sim-day__moves { gap: var(--sp-8) var(--sp-16); }
 }
 
@@ -9165,4 +9206,221 @@ textarea.inline-input { resize: vertical; }
 }
 @media (max-width: 480px) {
   .add-affiliate-tiles { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ══════════════════════════════════════ PHONES: A THUMB IN A BROWSER (2026-11-22)
+   One pass over every Admin screen and sheet at 375 to 412 wide. Nothing here changes a look or a word. A row
+   that was squeezed stacks, a target under 44px grows to it, two targets that touched get 8px between them, a
+   sheet that hid its button scrolls to it, and nothing makes the page pan sideways. Everything is inside this one
+   block, so a wider window is exactly as it was. */
+@media (max-width: 600px) {
+
+  /* ── Every screen ─────────────────────────────────────────────────────────── */
+
+  /* The page never pans sideways. A section's qualifier ("WHAT THE FOUNDER SUPPLIED, AS THE PAGE SHOWS IT") was
+     held on one line and widened the whole page with it, which shrank every screen it sat on and pushed the
+     docked button off the edge. Here it wraps under its heading. */
+  .record-group > header > span,
+  .creator-records > header > span,
+  .request-center > header > span,
+  .payout-path > header > span,
+  .campaign-timeline > header > span,
+  .campaign-archive > header > span,
+  .creator-post-section > header > span,
+  .recap-group > header > span,
+  .prefill-heading > span,
+  .settings-groups header span {
+    min-width: 0;
+    white-space: normal;
+  }
+
+  /* A row of buttons that wraps keeps 8px between its lines: "Download" sat flush under "Edit". */
+  .record-tools,
+  .row-actions,
+  .record-row .row-actions,
+  .inline-actions,
+  .creator-records .inline-actions,
+  .action-buttons,
+  .dialog-actions,
+  .founder-bulk-actions {
+    row-gap: var(--sp-8);
+  }
+
+  /* ── The two lists ────────────────────────────────────────────────────────── */
+
+  /* The tick beside a row answers to the whole strip beside the row, not to an 18px box. */
+  .directory .founder-select {
+    align-self: stretch;
+    align-items: start;
+    min-height: var(--touch);
+  }
+  .founder-select-all { min-height: var(--touch); padding-inline-end: var(--sp-12); }
+
+  /* "Clear" and the delete beside it: each a full target, at the bar's two ends, so a thumb reaching for one
+     cannot land on the other. */
+  .founder-bulk-actions { flex: 1 1 100%; justify-content: space-between; align-items: center; }
+  .founder-bulk-actions > button:not(.primary) {
+    min-width: var(--touch);
+    min-height: var(--touch);
+    padding-inline: var(--sp-12);
+  }
+
+  /* ── Sheets ───────────────────────────────────────────────────────────────── */
+
+  /* A sheet may use a little more of the screen; the page behind still shows above it. With the keyboard up
+     (`--kb`, set by Overlay.tsx and 0 otherwise) the sheet stands on top of the keys and is as tall as what is
+     left, so the buttons on its last line are never underneath them. */
+  .overlay { padding-bottom: var(--kb, 0px); }
+  .dialog { max-height: min(92svh, 100%); }
+  /* While the keyboard is up, the buttons hold to the sheet's last line and what is typed scrolls under them. */
+  .overlay[data-keyboard] .dialog { padding-bottom: 0; scroll-padding-block-end: 5rem; }
+  .overlay[data-keyboard] .decision-form textarea { min-height: 7rem; }
+  .overlay[data-keyboard] .dialog-actions {
+    position: sticky;
+    z-index: 1;
+    inset-block-end: 0;
+    padding-block: var(--sp-12);
+    background: var(--pure);
+  }
+
+  /* The sheets that edit one of the page's parts: their pieces stood flush against each other ("Remove" on
+     top of "Add colour"), and the photo's own file button was 29px tall and wider than the sheet. */
+  .dialog .swatch-editor,
+  .dialog .avatar-picker { margin-block-start: var(--sp-16); }
+  .dialog .swatch-editor__add,
+  .dialog .avatar-picker__own { margin-block-start: var(--sp-12); }
+  .avatar-picker__own label { display: grid; gap: var(--sp-8); min-width: 0; max-width: 100%; }
+  .avatar-picker__own input[type='file'] { max-width: 100%; min-height: var(--touch); font-size: 1rem; }
+  .avatar-picker__own input[type='file']::file-selector-button {
+    min-height: var(--touch);
+    margin-inline-end: var(--sp-12);
+    padding: 0 var(--sp-16);
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--grey-light);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+  }
+
+  /* Create Founder: one field to a row. The rule that says so already exists for narrow windows, but each
+     field's own span outranks it, so two fields shared 343px and cut their own placeholders. */
+  .create-founder-form .form-grid > label { grid-column: span 12 !important; }
+
+  /* The stage list scrolls inside the sheet. Without this its rows fell back to their 44px floor and cut the
+     second line of every stage ("Available", "Currently open"). */
+  .stage-menu-list { grid-auto-rows: max-content; }
+
+  /* A form the sheet cannot hold keeps its own height and the sheet scrolls, so the names being deleted and
+     the button that deletes them are both reached by a swipe. Before, the list of names was squeezed to a
+     sliver to make room. */
+  .dialog > form.hard-delete-form,
+  .dialog > form.deletion-request-form,
+  .dialog > form.support-case-form {
+    flex: none;
+  }
+  .bulk-delete-list { min-height: 4.5rem; max-height: 9.5rem; }
+
+  /* The plain fields in the sheets that had no field of their own (the typed confirmation, how a request was
+     received, a support case's topic and owner): the panel's field, at a size a thumb can land on. */
+  .hard-delete-form input,
+  .deletion-request-form input,
+  .support-case-form select {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--field-h);
+    padding: .6rem var(--sp-16);
+    background: var(--pure);
+    border: var(--bw) solid var(--grey);
+    border-radius: var(--radius);
+    color: var(--body);
+    font-size: 1.05rem;
+    font-weight: 500;
+  }
+  .hard-delete-form input:focus,
+  .deletion-request-form input:focus,
+  .support-case-form select:focus {
+    outline: none;
+    border-color: var(--brand);
+    background-color: var(--brand-5);
+  }
+  .support-case-form { gap: var(--sp-12); margin-block-start: var(--block-gap-y); }
+  .support-case-form label { display: grid; gap: var(--sp-8); min-width: 0; }
+  /* The cases above that form keep room to be read: at least one case, or the line that says there are none. */
+  .dialog .support-list { min-height: 5.5rem; }
+  .dialog .support-list:has(> .empty) { flex: none; }
+  .dialog .support-list > .empty { padding-block: var(--sp-24); }
+
+  /* ── A Founder's record ───────────────────────────────────────────────────── */
+
+  /* In two columns a Founder's email was cut after seventeen letters, with nowhere on the screen to read the
+     rest. Here a long value takes a second line instead. */
+  .founder-glance strong { white-space: normal; overflow-wrap: anywhere; }
+
+  /* Invite: "Copy link" and the button that replaces the link were two bare words stacked 8px apart, and the
+     second acts at once. Each is the panel's quiet button at a full target's height, at the row's two ends. */
+  .invite-link-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: var(--sp-12); }
+  .invite-link-row input { grid-column: 1 / -1; min-height: var(--field-h); }
+  .invite-link-row button {
+    justify-self: start;
+    min-height: var(--ctl-h-sm);
+    padding: 0 var(--sp-16);
+    border-radius: var(--radius);
+    background: var(--grey-light);
+    color: var(--ink);
+    font-size: 1.05rem;
+    font-weight: 600;
+  }
+  .invite-link-row button + button { justify-self: end; }
+  .invite-link-row button:disabled { opacity: .45; }
+
+  /* The campaign page's reviews and updates: "Up", "Down" and "Remove" were 32px tall and 8px apart. Full
+     targets here, with the one that removes set a little apart from the two that only move. */
+  .page-extras__review-head { flex-wrap: wrap; }
+  .page-extras__review-actions button { min-width: var(--touch); min-height: var(--touch); font-size: .875rem; }
+  .page-extras__review-actions button:last-child:not(:first-child) { margin-inline-start: var(--sp-8); }
+
+  /* An upload's own controls: "Remove" on its tile and the "Download" under it. */
+  .content-media__tile-actions button { min-height: var(--touch); }
+  .content-media__visuals a { display: inline-flex; align-items: center; min-height: var(--touch); }
+
+  /* Live: the campaign's controls wrap onto three lines, which sat 4px apart. */
+  .live-controls > div:last-child { row-gap: var(--sp-12); }
+
+  /* The page's own window scrolls inside itself. It leaves enough of the panel above and below it for a thumb
+     to take hold of the panel again, and is measured against the screen with the browser's bars showing. */
+  .content-preview__frame { height: 64svh; }
+
+  /* ── Affiliates for a Founder ─────────────────────────────────────────────── */
+
+  /* The chooser and the share each take the band's whole width, one under the other. The share had been placed
+     in a second column the phone layout does not have, which left the list of names 116px to stand in. */
+  .matching-add-form .matching-pick { grid-column: 1; grid-row: 2; max-width: none; }
+  .matching-add-form .matching-share { grid-column: 1; grid-row: 3; }
+  .matching-add-form > button { grid-row: 4; max-width: none; }
+  /* A name's row is a full target, and "Tick all" beside the count is one too. */
+  .matching-add-form .matching-pick__row { min-height: 3.25rem; }
+  .matching-pick__tools { min-height: var(--touch); }
+  .matching-pick__tools button { min-height: var(--touch); padding-inline: var(--sp-12); margin-inline-end: calc(-1 * var(--sp-12)); }
+
+  /* A post's link is a full target, and the button under it keeps 8px from it. */
+  .match-posts li { row-gap: var(--sp-8); }
+  .match-posts li > a { display: inline-flex; align-items: center; min-height: var(--touch); }
+
+  /* "Remove" turns into its two answers where it stood. On a phone wide enough to hold them on one line, the
+     answer that removes landed exactly under the thumb that had just pressed "Remove", so a double tap removed
+     the match. Here the answer that changes nothing stands there, and the one that removes comes after it. */
+  .creator-record > .inline-actions > button[data-danger]:has(+ button) { order: 1; }
+
+  /* A chosen video's link, in the editor: 23px tall. Its target reaches up over the title it belongs to,
+     away from the "Take off" under it. */
+  .showcase-chosen a { padding-block-start: 1.35rem; margin-block-start: -1.35rem; }
+
+  /* ── Add affiliate ────────────────────────────────────────────────────────── */
+
+  /* Its second step is a long form: the sheet takes the whole screen, so the form has more than half of it
+     to scroll in, and its three buttons share one line under it. */
+  .dialog:has(.add-affiliate-form[data-step='2']) { height: 100%; max-height: 100%; }
+  .add-affiliate-form .dialog-actions { column-gap: var(--sp-8); }
+  .add-affiliate-form .dialog-actions .primary { padding-inline: var(--sp-16); }
 }

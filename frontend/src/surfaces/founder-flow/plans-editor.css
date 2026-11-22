@@ -189,3 +189,32 @@
 @media(min-width:761px) and (prefers-reduced-motion:reduce) {
  .plans-editor__board, .plans-editor__next, .plans-editor__preview { transition:none; }
 }
+
+/* Thumbs (2026-11-20).
+   - Next and the guide. After its prompt is closed the guide rests in the
+     bottom-right corner over the page (plans-guide.css). On a phone whose
+     screen is shorter than the form, the form's last control, Next, ended
+     under it: its right end was covered and a tap there opened the guide.
+     The page now ends with room for the guide below Next (20px inset + the
+     guide + 16px, the rule the other steps follow), so at the end of the
+     scroll Next is whole.
+   - The features list no longer scrolls inside the card. It was capped at
+     about two and a half rows, a small scroll area inside the page's own
+     scroll; on a phone the card simply grows.
+   - A feature's arrow and its remove cross were 15px and 18px wide. Each is
+     wider now and answers a touch over 44px. "+ Add a perk" and HELP too. */
+@media(max-width:600px) {
+ .plans-editor__stage { padding-bottom:calc(36px + var(--ph-shelf,88px) + env(safe-area-inset-bottom,0px)); }
+ .plans-editor__header button { padding:14px 8px; margin:-14px -8px; }
+ .plans-editor__perks { max-height:none; overflow:visible; }
+ .plans-editor__perks > div,.plans-editor__perks > .plans-editor__perk { grid-template-columns:28px minmax(0,1fr) 32px; gap:8px; }
+ .plans-editor__perks > div > button { position:relative; height:44px; }
+ .plans-editor__perks > div > button::after { content:''; position:absolute; inset:0 -8px; }
+ .plans-editor__add-perk { position:relative; margin-left:36px; }
+ .plans-editor__add-perk::after { content:''; position:absolute; inset:-10px -12px; }
+ /* The Preview Live switch was pinned to the screen, so once the form
+    scrolled (a second plan, or any screen shorter than the form) it floated
+    over the plan's fields. On phones it scrolls away with the page it sits on
+    top of. Preview mode has its own layout and is untouched. */
+ .plans-editor:not([data-preview='true']) .plans-editor__preview { position:absolute; }
+}

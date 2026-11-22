@@ -615,6 +615,69 @@ describe('The page settings Admin sets for the campaign (2026-11-16)', () => {
     expect(fetch).toHaveBeenCalledTimes(3);
   });
 
+  // The owner's ask of 2026-11-20: Admin replaces the picture in "Keep the moment". A click on it in the page
+  // editor picks a file there, and the editor hands that file to this page to upload.
+  it('uploads the picture picked on the page for “Keep the moment” as the campaign’s own, and answers the editor', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(response({ assetId: 'shot1', url: 'https://storage.example/put', requiredHeaders: { 'content-type': 'image/png' }, expiresAt: '2026-11-21T00:00:00Z' }, 200))
+      .mockResolvedValueOnce(response({}, 200))
+      .mockResolvedValue(response({ ok: true }, 201));
+    vi.stubGlobal('fetch', fetch);
+    const props = stage();
+    render(<PageCopySection {...props} />);
+    const frame = screen.getByTitle('Campaign page editor') as HTMLIFrameElement;
+    const replies = vi.spyOn(frame.contentWindow!, 'postMessage');
+    const fromEditor = (data: unknown, origin = window.location.origin) =>
+      window.dispatchEvent(new MessageEvent('message', { data, origin, source: frame.contentWindow }));
+
+    // A file the campaign cannot take as a picture is said in the editor, and nothing is sent.
+    fromEditor({ type: 'proovd:campaign:shot', file: new File(['x'], 'demo.mp4', { type: 'video/mp4' }) });
+    fromEditor({ type: 'proovd:campaign:shot', file: 'not a file' });
+    expect(replies).toHaveBeenCalledWith(
+      { type: 'proovd:campaign:saved', ok: false, what: 'shot', message: 'demo.mp4 is not a PNG, JPEG, WebP or GIF.' },
+      window.location.origin,
+    );
+    expect(replies).toHaveBeenCalledWith(
+      { type: 'proovd:campaign:saved', ok: false, what: 'shot', message: 'That file couldn’t be read as a picture.' },
+      window.location.origin,
+    );
+    // Nor is a file from anywhere but the editor.
+    fromEditor({ type: 'proovd:campaign:shot', file: new File(['x'], 'other.png', { type: 'image/png' }) }, 'https://untrusted.example');
+    expect(fetch).not.toHaveBeenCalled();
+
+    fromEditor({ type: 'proovd:campaign:shot', file: new File(['png!'], 'hero.png', { type: 'image/png' }) });
+    await waitFor(() => expect(props.onSaved).toHaveBeenCalledTimes(1));
+    expect(fetch.mock.calls[0]![0]).toBe(`/api/admin/campaigns/${campaignId}/setup/uploads`);
+    expect(bodyOf(fetch, 0)).toEqual({
+      purpose: 'workflow_shot',
+      contentType: 'image/png',
+      byteSize: 4,
+      checksumSha256: 'a'.repeat(64),
+      filename: 'hero.png',
+    });
+    expect(fetch.mock.calls[1]![0]).toBe('https://storage.example/put');
+    expect(fetch.mock.calls[2]![0]).toBe(`/api/admin/campaigns/${campaignId}/setup/uploads/shot1/verify`);
+    expect(replies).toHaveBeenCalledWith({ type: 'proovd:campaign:saved', ok: true, what: 'shot' }, window.location.origin);
+  });
+
+  it('shows Admin’s picture for “Keep the moment” on Campaign setup too, and takes it off as an upload', async () => {
+    const fetch = vi.fn().mockResolvedValue(response({ ok: true }, 200));
+    vi.stubGlobal('fetch', fetch);
+    const user = userEvent.setup();
+    const props = stage({ content: { workflowShot: { id: 'shot1', src: file('shot1'), alt: 'Maya Labs, product shot', width: 900, height: 1200 } } });
+    render(<CampaignSetupStage {...props} />);
+    const section = within(screen.getByRole('heading', { name: 'How it works picture', level: 2 }).closest('section') as HTMLElement);
+    expect(section.getByText('Replaced with your picture')).toBeInTheDocument();
+    expect(section.getByAltText('The picture in “Keep the moment” now')).toHaveAttribute('src', file('shot1'));
+
+    await user.click(section.getByRole('button', { name: 'Use the default again' }));
+    await waitFor(() => expect(props.onSaved).toHaveBeenCalledTimes(1));
+    expect(fetch.mock.calls[0]![0]).toBe(`/api/admin/campaigns/${campaignId}/setup/uploads/shot1`);
+    expect(fetch.mock.calls[0]![1].method).toBe('DELETE');
+    expect(JSON.parse(fetch.mock.calls[0]![1].body)).toEqual({ internalReason: '' });
+  });
+
   it('keeps the reviews section off until there is a review, then saves the reviews in the order set', async () => {
     const fetch = vi.fn().mockResolvedValue(response({ ok: true }, 200));
     vi.stubGlobal('fetch', fetch);

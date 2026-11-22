@@ -37,6 +37,7 @@ import {
   pgEnum,
   uuid,
   integer,
+  smallint,
   text,
   jsonb,
   timestamp,
@@ -52,12 +53,17 @@ import { listingFeeRefunds } from './listing.js';
  * §17's first-post lifecycle. `submitted` is the Creator's act; the three
  * verification outcomes are the Admin's. Mirrors shared `POST_VERIFICATION_OUTCOMES`
  * plus the pre-verification `submitted`; drift-tested in `launch/logic.ts`.
+ *
+ * `removed` (2026-11-20, 0098) is not one of §17's outcomes: it is an accepted
+ * post Admin took off afterwards (`removeAcceptedPost`). It stops counting as
+ * accepted everywhere, and nothing else about the affiliate changes.
  */
 export const postVerificationStatus = pgEnum('post_verification_status', [
   'submitted',
   'passed',
   'correction_needed',
   'rejected',
+  'removed',
 ]);
 
 /** §29.6's replacement window outcome. */
@@ -138,6 +144,19 @@ export const creatorPostSubmissions = pgTable(
     still: text('still'),
     /** When the still was last asked for; a post with none is asked for again after a while. */
     stillCheckedAt: timestamp('still_checked_at', { withTimezone: true }),
+    /**
+     * How far across its still the dashboard's frame looks (2026-11-20, 0100): 0 the picture's left edge, 100 its
+     * right. Null is the centre, where every post is until Admin slides it (`setPostStillPosition`).
+     */
+    stillX: smallint('still_x'),
+    /**
+     * A post that is a page of writing (a blog post), as words to read (2026-11-20, 0097): its title, where it is
+     * from, and its headings, paragraphs, quotes, list items and code. Read once when Admin accepts the post
+     * (`live/post-stills.ts`); null for a post with no writing to show. No part of the §17 record.
+     */
+    article: jsonb('article'),
+    /** When the writing was looked for: each post is looked at once. */
+    articleCheckedAt: timestamp('article_checked_at', { withTimezone: true }),
 
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

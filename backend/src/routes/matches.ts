@@ -6,7 +6,9 @@
  *  · Admin   sets and removes a Founder's affiliates (Application review),
  *            adds an affiliate to the list, and makes an invitation link.
  *            Reads a post an affiliate handed in and accepts it or asks for a
- *            change, and moves the campaign's sim day (2026-11-19).
+ *            change, and moves the campaign's sim day (2026-11-19). Removes a
+ *            post it had accepted, and slides an accepted post's picture left
+ *            or right for the Founder's dashboard (2026-11-20).
  *  · Founder sees their matches and accepts or passes on each.
  *  · The affiliate sees every Founder pitch they are set for, answers it, and
  *            ends a partnership they had accepted.
@@ -38,7 +40,7 @@ import { notifyPostVerification, type LaunchNotificationContext } from '../launc
 import { notifyPostVerificationDue } from '../notifications/internal-queue.js';
 import { setSimDay } from '../campaign/sim.js';
 import logger from '../lib/logger.js';
-import { keepPostStill, type PostStills } from '../live/post-stills.js';
+import { keepPostStill, readKeptStillForAdmin, type PostStills } from '../live/post-stills.js';
 import {
   affiliateAsset,
   createAffiliate,
@@ -48,11 +50,14 @@ import {
   listAffiliateDirectory,
   listCampaignMatches,
   listFounderMatches,
+  moveMatchPostStill,
   readAffiliateMatches,
   readAffiliateRecord,
   recordAffiliateDecision,
   recordFounderDecision,
   removeCampaignMatch,
+  removeMatchPost,
+  saveOwnAffiliateDetails,
   setAffiliatePhoto,
   setCampaignMatch,
   submitMatchPost,
@@ -109,8 +114,8 @@ function sendRefusal(res: Response, refusal: MatchRefusal, title = 'That could n
       ? 404
       : refusal.code === 'invalid_value' || refusal.code === 'out_of_range'
         ? 400
-        : // Decided already: the request is fine, the post has moved on.
-          refusal.code === 'already_decided'
+        : // Decided or removed already: the request is fine, the post has moved on.
+          refusal.code === 'already_decided' || refusal.code === 'already_removed'
           ? 409
           : 422;
   res.status(status).json({ error: refusal.code, title, whatHappened: refusal.message, next: refusal.next });
@@ -226,10 +231,90 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
     // An accepted post's still is read now, for the Founder's homepage to draw it with, apart from this answer:
     // a platform that is slow or down never holds up a decision.
     if (postStills && result.post.status === 'passed') {
-      void keepPostStill(db, submissionId, postStills.fetch).catch((error: unknown) => {
+      void keepPostStill(db, submissionId, postStills.fetch, postStills.web).catch((error: unknown) => {
         logger.warn({ err: error, submissionId }, 'post still not read');
       });
     }
+  });
+
+  /**
+   * Admin removes a post it had accepted (2026-11-20). The post stops showing
+   * on the Founder's dashboard and stops counting as accepted; the affiliate's
+   * own list says Proovd removed it. Only an accepted post can be removed: one
+   * still waiting, sent back or rejected is refused, and so is a second removal.
+   *
+   * The campaign's sim day does not move, also when this was its only accepted
+   * post. Nothing is sent to the affiliate or the Founder. Answers with the post
+   * as it now stands and the sim day, as `/decide` does. The body is not read.
+   */
+  router.post('/api/admin/post-submissions/:submissionId/remove', admin, fresh, json, async (req, res) => {
+    const result = await removeMatchPost(
+      db,
+      { audit },
+      {
+        submissionId: param(req, 'submissionId'),
+        // `admin:`, as `/decide` and `/verify` record who decided a post.
+        actor: `admin:${req.authUser?.id ?? ''}`,
+      },
+    );
+    if (!result.ok) {
+      sendRefusal(
+        res,
+        result,
+        result.code === 'not_found'
+          ? 'Post not found'
+          : result.code === 'already_removed'
+            ? 'This post is already removed'
+            : 'The post was not removed',
+      );
+      return;
+    }
+    res.json({ post: result.post, simDay: result.simDay });
+  });
+
+  /**
+   * An accepted post's still, where Proovd holds the picture itself, for Admin's
+   * panel to draw beside the post (2026-11-20). The Founder's own route for it
+   * is their campaign's; this is Admin's, for any campaign's accepted post. The
+   * picture never changes once kept, so the browser may hold on to it. A still
+   * that is an address on its platform's picture host is loaded from there, and
+   * never comes through here.
+   */
+  router.get('/api/admin/post-submissions/:submissionId/still', admin, async (req, res) => {
+    const still = await readKeptStillForAdmin(db, param(req, 'submissionId'));
+    if (!still) {
+      res.status(404).json({ error: 'not_found' });
+      return;
+    }
+    res.setHeader('Content-Type', still.type);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    res.send(still.bytes);
+  });
+
+  /**
+   * Admin slides an accepted post's picture left or right (2026-11-20):
+   * `{ position }`, a whole number from 0 (the picture's left edge) to 100 (its
+   * right), or null to put it back on the centre. The Founder's dashboard draws
+   * the post from there. Only for an accepted post that has a picture. Answers
+   * with where the frame now looks.
+   */
+  router.put('/api/admin/post-submissions/:submissionId/still-position', admin, fresh, json, async (req, res) => {
+    const result = await moveMatchPostStill(
+      db,
+      { audit },
+      {
+        submissionId: param(req, 'submissionId'),
+        position: bodyOf(req)['position'],
+        // `admin:`, as the other post writes record who made them.
+        actor: `admin:${req.authUser?.id ?? ''}`,
+      },
+    );
+    if (!result.ok) {
+      sendRefusal(res, result, result.code === 'not_found' ? 'Post not found' : 'The picture was not moved');
+      return;
+    }
+    res.json({ stillX: result.stillX });
   });
 
   /**
@@ -481,6 +566,20 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
       return;
     }
     res.json(view);
+  });
+
+  /**
+   * What they change about themselves in their homepage's settings (2026-11-20): their handle, audience and bio,
+   * and their picture. Whose record it is comes from the session, never from the body.
+   */
+  router.put('/api/creator/details', affiliate, photoJson, async (req, res) => {
+    const result = await saveOwnAffiliateDetails(db, req.authUser?.id ?? '', bodyOf(req));
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (!result.ok) {
+      sendRefusal(res, result, 'Your details were not saved');
+      return;
+    }
+    res.json({ profile: result.profile });
   });
 
   router.post('/api/creator/matches/:associationId/decision', affiliate, json, async (req, res) => {

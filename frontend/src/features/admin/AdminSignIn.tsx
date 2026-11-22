@@ -50,6 +50,8 @@ import { fetchAccount, signInWithPassword } from '../../surfaces/auth/api.js';
 import { authPageIn, authShellIn } from '../../components/anim.js';
 import { keyboardLift } from '../../surfaces/founder-flow/keyboardLift.js';
 import '../../surfaces/auth/sign-in.css';
+// Phone-width corrections for the Admin door only (the `admin-signin` class below is what they hang on).
+import './admin-phone.css';
 
 export function AdminSignIn() {
   const navigate = useNavigate();
@@ -109,7 +111,7 @@ export function AdminSignIn() {
   }
 
   return (
-    <div className="signin-shell" ref={shellRef} data-auth-shell>
+    <div className="signin-shell admin-signin" ref={shellRef} data-auth-shell>
       {/* No bar at all: the Proovd logo is in the title, as on `/signin`.
           Deliberately nothing else either — no section tabs, no Explore
           control, no environment chip. Those belong to the authenticated

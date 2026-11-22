@@ -1,0 +1,24 @@
+-- A post Admin removed after accepting it (2026-11-20).
+--
+-- Admin accepts a post an affiliate handed in, and from then it shows on the
+-- Founder's dashboard and counts as an accepted post. The owner: "I need to be
+-- able to remove posts from admin after accepting them". A submission is never
+-- deleted (0020 revokes DELETE, and its facts are the affiliate's statement),
+-- so a removed post is a state of its own.
+--
+-- It is not one of §17's three outcomes. `correction_needed` asks the affiliate
+-- to fix the post and pauses their link until they do; `rejected` is a serious
+-- breach, with an enforcement review. A removal is neither: the post simply
+-- stops counting, and nothing else about the affiliate changes. The Founder's
+-- own list shows a post in either of those two states, and must not show a
+-- removed one, so it cannot borrow either name.
+--
+-- Only an accepted post is removed (`removeAcceptedPost`), and every reader
+-- that asks for accepted posts asks for `passed`, so a removed one drops out of
+-- each of them with no change there.
+--
+-- `status` is not one of the submission's facts:
+-- `enforce_post_submission_identity` (0020) guards association_id, campaign_id,
+-- post_url, submitted_at, submitted_by and created_at and lets any other column
+-- change.
+ALTER TYPE "post_verification_status" ADD VALUE 'removed';

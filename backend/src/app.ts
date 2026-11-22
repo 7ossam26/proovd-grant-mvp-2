@@ -37,6 +37,7 @@ import { unconfiguredScheduler, type Scheduler } from './interviews/calcom.js';
 import type { Transcription } from './transcription/index.js';
 import type { SpotifyApi } from './affiliates/spotify-api.js';
 import type { PublicFetch } from './affiliates/showcase.js';
+import type { WebGet } from './affiliates/public-web.js';
 import type { PostStills } from './live/post-stills.js';
 import { createCalcomWebhookRouter } from './routes/calcom-webhook.js';
 import { createStripeWebhookRouter } from './routes/stripe-webhooks.js';
@@ -212,6 +213,12 @@ export interface AppConfig {
    * test that wants stills gives the platforms' stand-in here.
    */
   postStillFetch?: PublicFetch;
+  /**
+   * The same for a post that is a page on the web, whose picture is read through the guarded reader
+   * (`affiliates/public-web.ts`): a test's stand-in for it. With `postStillFetch` given and this left out, no page
+   * is read, so a test never reaches the network by handing in a blog post.
+   */
+  postStillWeb?: WebGet;
 }
 
 export interface ProovdApp {
@@ -223,7 +230,9 @@ export interface ProovdApp {
 
 export function createApp(db: Database, config: AppConfig): ProovdApp {
   // Read through the stand-in a test gives, not at all under test without one, and from the network anywhere else.
-  const postStills: PostStills = config.postStillFetch ? { fetch: config.postStillFetch } : config.nodeEnv === 'test' ? null : {};
+  const postStills: PostStills = config.postStillFetch
+    ? { fetch: config.postStillFetch, web: config.postStillWeb ?? (async () => null) }
+    : config.nodeEnv === 'test' ? null : {};
   const app = express();
 
   // ── Proxy trust (§28.1) ────────────────────────────────────────────────────

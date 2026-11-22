@@ -166,7 +166,7 @@ export function CommunityScreen({ campaignId, initialUrl, locked, save, onBack, 
             {active && <>
               <form className="community__input-row" onSubmit={event => { event.preventDefault(); void submit(); }} noValidate>
                 <Mark community={community} className="community__avatar" />
-                <input ref={input} type="url" inputMode="url" autoComplete="off" placeholder="Clip link" aria-label={`Community link for ${community.name}`} value={value} readOnly={locked} disabled={phase !== 'editing'} aria-invalid={!!error} aria-describedby={error ? 'community-error' : undefined} onChange={event => { setValue(event.target.value); setError(''); }} />
+                <input ref={input} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" placeholder="Clip link" aria-label={`Community link for ${community.name}`} value={value} readOnly={locked} disabled={phase !== 'editing'} aria-invalid={!!error} aria-describedby={error ? 'community-error' : undefined} onChange={event => { setValue(event.target.value); setError(''); }} />
                 <button className="community__send" type="submit" aria-label="Save community link" disabled={locked || phase !== 'editing'}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 18.5V5.5M6.5 11 12 5.5l5.5 5.5" /></svg>
                 </button>

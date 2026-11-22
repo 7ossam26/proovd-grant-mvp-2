@@ -1,8 +1,8 @@
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { FounderHomeFilter, RANGE_ROWS } from './FounderHomeFilter.js';
 import { Copy, liveGsap, type Timeline } from './FounderHomeScreens.js';
 import { useHomeKit, useOwnCreators, useRealPosts } from './home-kit.js';
-import { HOME_CHANNELS, MONEY_QUICK_LINKS, QUICK_FACTS, RAISED_POINTS, formatTick, postOwner, raisedPointTime, type QuickLinkId, type Range } from './founder-home-data.js';
+import { HOME_CHANNELS, MONEY_QUICK_LINKS, QUICK_FACTS, RAISED_POINTS, formatTick, postOwner, raisedPointTime, stillLook, type QuickLinkId, type Range } from './founder-home-data.js';
 
 /*
  * Money Raised's chart screen: money raised over the range picked, as a green
@@ -107,6 +107,15 @@ export function RaisedChart() {
   const at = points(series.values, series.step);
   const card = useRef<HTMLDivElement>(null);
   const plot = useRef<SVGSVGElement>(null);
+  // On a touch screen the point shown stays until a tap that is not on the chart.
+  useEffect(() => {
+    const putAway = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse' || plot.current?.contains(event.target as Node)) return;
+      setHovered(null);
+    };
+    document.addEventListener('pointerdown', putAway);
+    return () => document.removeEventListener('pointerdown', putAway);
+  }, []);
   const shown = useRef({ range, line, area, total: series.total });
   // Ids for the area's clip and glow, safe to use inside url().
   const id = `raised${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -162,8 +171,11 @@ export function RaisedChart() {
         ref={plot}
         viewBox={`0 0 ${CARD_SIZE.width} ${CARD_SIZE.height}`}
         aria-hidden="true"
+        // A finger does not hover: a tap shows the point under it, and it stays (a lifted finger "leaves" at once)
+        // until a tap somewhere else puts it away (the effect above, 2026-11-20).
+        onPointerDown={event => { if (event.pointerType !== 'mouse') setHovered(pointAt(event.clientX)); }}
         onPointerMove={event => setHovered(pointAt(event.clientX))}
-        onPointerLeave={() => setHovered(null)}
+        onPointerLeave={event => { if (event.pointerType === 'mouse' || !event.pointerType) setHovered(null); }}
       >
         <defs>
           <clipPath id={`${id}-area`}><path className="home-raised__shape" d={area} /></clipPath>
@@ -266,7 +278,7 @@ export function RaisedLinks({ onLink }: { onLink: (section: (typeof MONEY_QUICK_
           data-tilt={PHOTO_TILT[link.id]}
           style={{ '--tilt': `${PHOTO_TILT[link.id]}deg` } as CSSProperties}
         >
-          {(link.id === 'creator' || !bestPost || bestPost.still) && <img src={link.id === 'creator' ? best?.image ?? `${ART}/creator-night.webp` : bestPost?.still ?? `${ART}/post-consulting.webp`} alt="" />}
+          {(link.id === 'creator' || !bestPost || bestPost.still) && <img src={link.id === 'creator' ? best?.image ?? `${ART}/creator-night.webp` : bestPost?.still ?? `${ART}/post-consulting.webp`} alt="" style={link.id === 'post' ? stillLook(bestPost?.stillX, bestPost?.still) : undefined} />}
         </span>}
     </button>)}
   </div>;

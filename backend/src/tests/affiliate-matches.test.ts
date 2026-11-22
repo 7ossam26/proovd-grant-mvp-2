@@ -498,6 +498,56 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
     await request(h.app).put(photoOf(randomUUID())).set('cookie', admin.cookie).send({ photo }).expect(404);
   });
 
+  it('lets an affiliate change their own handle, audience, bio and picture, and shows the Founder', async () => {
+    const { campaignId, founderCookie } = await founderCampaign();
+    const maya = await addAffiliate('maya-settings');
+    await setMatch(campaignId, maya.prospectId, 35).expect(201);
+    const affiliate = await onboard(maya.prospectId, maya.email);
+    const put = (body: Record<string, unknown>) => request(h.app).put('/api/creator/details').set('cookie', affiliate.cookie).send(body);
+    const photo = `data:image/png;base64,${png(60).toString('base64')}`;
+
+    const saved = await put({ handle: '@mayatalks', audience: '310K subscribers', bio: 'Money for students, said plainly.', photo }).expect(200);
+    expect(saved.body.profile).toMatchObject({ firstName: 'Maya', handle: '@mayatalks', audience: '310K subscribers', bio: 'Money for students, said plainly.', photo, email: maya.email });
+    // Their own screens read it back, and the Founder sees it on the match.
+    expect((await request(h.app).get('/api/creator/matches').set('cookie', affiliate.cookie).expect(200)).body.profile).toMatchObject({ handle: '@mayatalks', photo });
+    const theirs = await request(h.app).get(`/api/founder/campaigns/${campaignId}/matches`).set('cookie', founderCookie).expect(200);
+    expect(theirs.body.matches[0]).toMatchObject({ handle: '@mayatalks', photo });
+
+    // Each word keeps its trail: who changed it, from what, and that it was changed here. The picture's says only that one was set.
+    const trail = await h.db.select().from(auditEvents).where(eq(auditEvents.actor, affiliate.userId));
+    const corrected = trail.filter((row) => row.action === 'creator.profile_corrected');
+    expect(corrected).toHaveLength(3);
+    expect(corrected.find((row) => 'public_handle' in (row.newValue as Record<string, unknown>))).toMatchObject({
+      priorValue: { public_handle: '@maya-settings' },
+      newValue: { public_handle: '@mayatalks' },
+      internalReason: 'Changed by the affiliate in their homepage settings.',
+    });
+    const [pictured] = await h.db
+      .select()
+      .from(auditEvents)
+      .where(and(eq(auditEvents.targetId, maya.prospectId), eq(auditEvents.action, 'affiliate.photo_set')));
+    expect(pictured).toMatchObject({ actor: `user:${affiliate.userId}`, newValue: { photo: 'uploaded photo' } });
+    expect(JSON.stringify(pictured)).not.toContain(photo.slice(30, 60));
+
+    // The same again changes nothing and records nothing.
+    await put({ handle: '@mayatalks', photo }).expect(200);
+    expect((await h.db.select().from(auditEvents).where(eq(auditEvents.actor, affiliate.userId))).filter((row) => row.action === 'creator.profile_corrected')).toHaveLength(3);
+
+    // A word cannot be emptied or run on, a picture must be a small real one, and a refusal keeps nothing of what came with it.
+    expect((await put({ handle: '   ' }).expect(400)).body).toMatchObject({ error: 'invalid_value', title: 'Your details were not saved' });
+    expect((await put({ bio: 'x'.repeat(601) }).expect(400)).body.error).toBe('invalid_value');
+    expect((await put({ bio: 'Kept only if the picture is good.', photo: 'https://example.com/me.png' }).expect(400)).body.error).toBe('invalid_value');
+    expect((await put({ photo: `data:image/jpeg;base64,${png().toString('base64')}` }).expect(400)).body.error).toBe('invalid_value');
+    expect((await request(h.app).get('/api/creator/matches').set('cookie', affiliate.cookie).expect(200)).body.profile).toMatchObject({ handle: '@mayatalks', bio: 'Money for students, said plainly.', photo });
+
+    // They may take their picture off.
+    expect((await put({ photo: null }).expect(200)).body.profile.photo).toBeNull();
+
+    // Theirs alone: nobody signed out, and no Founder.
+    await request(h.app).put('/api/creator/details').send({ handle: '@x' }).expect(401);
+    await request(h.app).put('/api/creator/details').set('cookie', founderCookie).send({ handle: '@x' }).expect(403);
+  });
+
   it('takes what an affiliate has to show from Admin, and gives it to the Founder with the match', async () => {
     const { campaignId, founderCookie } = await founderCampaign();
     const maya = await addAffiliate('maya-shows');

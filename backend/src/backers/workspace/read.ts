@@ -49,6 +49,7 @@ import { affiliateProspects } from '../../db/schema/affiliates.js';
 import { campaignBackerNumbers } from '../../db/schema/live-editing.js';
 import { formatUsdCents } from '../../payments/listing-notifications.js';
 import { formatDay } from '../../founders/format.js';
+import { checkoutAnswersAsAsked, storedCheckoutAnswers } from '../../reservations/backer-answers.js';
 import {
   BACKER_PAGE_SIZE,
   COUNTED_BACKER_STATUSES,
@@ -468,6 +469,7 @@ async function readBackerPage(
       reservedAt: reservations.reservedAt,
       surveyWhy: reservations.surveyWhy,
       surveyRecommend: reservations.surveyRecommend,
+      checkoutAnswers: reservations.checkoutAnswers,
       marketingConsent: reservations.founderMarketingConsent,
       associationId: reservations.attributionAssociationId,
       attributionStatus: reservations.attributionStatus,
@@ -507,9 +509,22 @@ async function readBackerPage(
     const campaignName = nameOf(r.campaignId);
     const granted = r.marketingConsent === true;
 
-    /* §19's two questions. An unanswered one renders as unanswered — never a
-       substituted default, which is what the reference did for both. */
-    const answers: BackerAnswer[] = [
+    /* What this backer was asked. A pre-order made since the checkout form
+       (2026-11-20) holds that form's answers, and they are shown as its own
+       questions: saying "Not answered" to the two older questions would be
+       untrue of somebody who was never asked them. An older pre-order shows
+       §19's two questions, as before. An unanswered one renders as
+       unanswered — never a substituted default, which is what the reference
+       did for both. */
+    const form = storedCheckoutAnswers(r.checkoutAnswers);
+    const asked: BackerAnswer[] | null = form
+      ? checkoutAnswersAsAsked(form).map((entry) => ({
+          question: entry.question,
+          answer: entry.answer ?? 'Not answered',
+          answered: entry.answer !== null,
+        }))
+      : null;
+    const answers: BackerAnswer[] = asked ?? [
       {
         question: SURVEY_WHY_QUESTION,
         answer: r.surveyWhy?.trim() || 'Not answered',

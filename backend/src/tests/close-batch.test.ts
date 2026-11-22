@@ -74,6 +74,7 @@ import {
   resolveFailedPaymentCopy as sharedResolveB5,
   computeWaterfall,
 } from '@proovd/shared';
+import { TEST_BACKER_NAME, TEST_CHECKOUT_FORM } from './checkout-form-fixture.js';
 
 const PLATFORM_SECRET = 'whsec_platform_for_close_suite';
 const CONNECT_SECRET = 'whsec_connect_for_close_suite';
@@ -207,7 +208,7 @@ async function seedLiveCampaign(
 let n = 0;
 function contact() {
   n += 1;
-  return { email: `close${n}-${randomUUID().slice(0, 6)}@example.com`, phone: `41777720${String(n).padStart(2, '0')}` };
+  return { name: TEST_BACKER_NAME, email: `close${n}-${randomUUID().slice(0, 6)}@example.com`, phone: `41777720${String(n).padStart(2, '0')}` };
 }
 
 function preorderBody(over: Record<string, unknown> = {}) {
@@ -217,6 +218,7 @@ function preorderBody(over: Record<string, unknown> = {}) {
     billing: { country: 'US', postalCode: '10001', state: 'NY' },
     ageConfirmed: true,
     survey: { why: 'want it', recommend: 7 },
+    form: TEST_CHECKOUT_FORM,
     operationalSharingAck: true,
     founderMarketingConsent: false,
     newsletterConsent: false,

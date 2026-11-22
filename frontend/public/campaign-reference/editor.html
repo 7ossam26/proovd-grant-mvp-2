@@ -571,6 +571,8 @@ addEventListener('message', e => {
  if (m.type === 'proovd:page:hello') sendPageContent();
  if (inAdmin && m.type === 'clipzy:edit:field' && typeof m.key === 'string') { savingNote(); parentPost({ type: 'proovd:campaign:field', key: m.key, value: m.value }); }
  if (inAdmin && m.type === 'clipzy:edit:design') { savingNote(); parentPost({ type: 'proovd:campaign:design', items: m.items }); }
+ // The file Admin picked for the picture in "Keep the moment" (2026-11-20): the Admin page uploads it to the campaign.
+ if (inAdmin && m.type === 'clipzy:edit:shot' && m.file) { savingNote(); parentPost({ type: 'proovd:campaign:shot', file: m.file }); }
  if (m.type === 'clipzy:edit:panel') showPanelGroup(m.group);
  if (m.type === 'clipzy:edit:pageReady') { hideLoading(); pageLoaded = true; savedState({ ok: true, readiness: true, count: m.count || 0 }); parentPost({ type: 'proovd:campaign:ready', count: m.count || 0 }); }
  if (m.type === 'clipzy:edit:ready') {

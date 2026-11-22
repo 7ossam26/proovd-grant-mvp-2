@@ -237,3 +237,30 @@
   .ff[data-input-active='true'] :is(.faqs-editor__guide, .faqs-editor__back) { visibility: hidden; }
   .ff[data-input-active='true'] .faqs-editor:not([data-preview='true']) .faqs-editor__content { margin-top: 0; }
 }
+
+/* Thumbs (2026-11-20). This page is laid out as one screen with the questions
+   scrolling in their own window between the fixed parts. In a browser with
+   its bars showing (about 635px) that window was left only 111px tall, half a
+   question card. The fixed parts (paddings, title, gaps, Add a question,
+   Next, the corner guide) follow the screen's own height (100svh, steady
+   while a browser's bars slide away): unchanged at 812px, and at 635px they
+   give up about 85px, so the window shows a whole card (question and answer).
+   HELP and the Preview Live switch answer a touch over 44px. */
+@media (max-width: 600px) {
+  .faqs-editor:not([data-preview='true']) .faqs-editor__canvas {
+    padding-top: clamp(64px, calc(6.78svh + 20.9px), 76px);
+    padding-bottom: calc(clamp(68px, calc(9.04svh + 10.6px), 84px) + env(safe-area-inset-bottom));
+  }
+  .faqs-editor__header button { padding: 14px 8px; margin: -14px -8px; }
+  .faqs-editor:not([data-preview='true']) h1 { font-size: clamp(26px, calc(3.39svh + 4.5px), 32px); }
+  .faqs-editor:not([data-preview='true']) .faqs-editor__toggle { position: relative; margin-top: clamp(8px, calc(3.39svh - 13.5px), 14px); }
+  .faqs-editor:not([data-preview='true']) .faqs-editor__toggle::after { content: ''; position: absolute; inset: -6px 0; }
+  .faqs-editor__suggestions { margin-top: clamp(12px, calc(4.52svh - 16.7px), 20px); }
+  .faqs-editor .faqs-editor__suggestions p { margin-bottom: clamp(6px, calc(2.26svh - 8.35px), 10px); }
+  .faqs-editor:not([data-preview='true']) .faqs-editor__content { margin-top: clamp(12px, calc(4.52svh - 16.7px), 20px); }
+  .faqs-editor__add { height: clamp(44px, calc(4.52svh + 15.3px), 52px); margin-top: clamp(10px, calc(2.26svh - 4.35px), 14px); }
+  .faqs-editor__next { height: clamp(52px, calc(3.39svh + 30.5px), 58px); margin-top: clamp(10px, calc(3.39svh - 11.5px), 16px); }
+  .faqs-editor__guide .support-shelf { --shelf-height: var(--ph-shelf, 88px); --cover-height: var(--ph-shelf, 88px); --cover-width: calc(var(--ph-shelf, 88px) * .6974); }
+  .ff[data-input-active='true'] .faqs-editor:not([data-preview='true']) .faqs-editor__canvas { padding-bottom: 20px; }
+  .ff[data-input-active='true'] .faqs-editor:not([data-preview='true']) .faqs-editor__content { margin-top: 0; }
+}

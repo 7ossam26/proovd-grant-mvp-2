@@ -110,6 +110,28 @@
  .ff[data-input-active='true'] :is(.ff-hl__row--phone, .ff-hl__row--dob, .ff-hl__cta) { margin-top:18px; }
 }
 
+/* Thumbs (2026-11-20). In a browser with its bars showing the screen is about
+   635-665px tall and this form was 772: Match me was cut off at the bottom
+   edge with Back lying across it. The photo, the gaps and Match me follow the
+   screen's own height (100svh, steady while a browser's bars slide away):
+   unchanged at 812px, and at 635px the whole form, Match me included, is in
+   sight above Back. The three fields stay 52px tall; the photo comes down
+   from 150px to 100px. */
+@media(max-width:600px) {
+ .ff-hl { padding-bottom:calc(clamp(68px,calc(9.04svh + 10.6px),84px) + env(safe-area-inset-bottom,0px)); }
+ .ff-hl__top { padding-block:clamp(16px,calc(4.52svh - 12.7px),24px); }
+ .ff-hl__help { padding-inline:8px; margin-inline:-8px; }
+ .ff-hl__grid { gap:clamp(18px,calc(3.39svh - 3.5px),24px); }
+ .ff-hl__art { height:clamp(100px,calc(28.25svh - 79.4px),150px); }
+ .ff-hl__greet { font-size:clamp(22px,calc(1.13svh + 14.8px),24px); }
+ .ff-hl__row--name,.ff-hl__row--phone,.ff-hl__row--dob { margin-top:clamp(12px,calc(4.52svh - 16.7px),20px); }
+ .ff-hl__input,.ff-hl__phone-field { margin-top:clamp(6px,calc(1.13svh - 1.2px),8px); }
+ .ff-hl__row--dob { gap:clamp(6px,calc(1.13svh - 1.2px),8px); }
+ .ff-hl__cta { height:clamp(52px,calc(4.52svh + 23.3px),60px); min-height:52px; margin-top:clamp(16px,calc(4.52svh - 12.7px),24px); font-size:clamp(22px,calc(2.26svh + 7.65px),26px); }
+ .ff[data-input-active='true'] .ff-hl__row--name { margin-top:clamp(12px,calc(4.52svh - 16.7px),16px); }
+ .ff[data-input-active='true'] :is(.ff-hl__row--phone, .ff-hl__row--dob, .ff-hl__cta) { margin-top:clamp(12px,calc(4.52svh - 16.7px),18px); }
+}
+
 /* The profile picture in the page's picture frame (DetailsStep's
    `profileArt`): a chosen avatar's cut-out rises from the bottom edge of the
    avatars' cyan like a bust, its base cropped by the frame rather than

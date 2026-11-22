@@ -57,6 +57,7 @@ import {
   type FounderDetailsPatch,
 } from '../vetting/details.js';
 import { campaignAccepted, pageApproved, readCampaignPageContent } from '../campaign/page-content.js';
+import { buildCheckoutForm, readCheckoutFormFacts } from '../reservations/checkout-form.js';
 import type { ObjectStorage } from '../storage/object-storage.js';
 import type { Scheduler } from '../interviews/calcom.js';
 import { interviewReference } from '../interviews/reference.js';
@@ -499,6 +500,32 @@ export function createFounderRouter(config: FounderRouterConfig): Router {
     const campaign = await findFounderCampaign(db, { campaignId, founderUserId: req.authUser?.id ?? '' });
     res.setHeader('Cache-Control', 'private, no-store');
     res.json({ approved: pageApproved(campaign?.status), accepted: campaignAccepted(campaign?.status) });
+  });
+
+  /**
+   * The checkout form a backer of this campaign will fill in (2026-11-20), for
+   * the Founder to walk through from their own page before the campaign is
+   * live: the same form the public address gives a backer
+   * (`GET /api/campaign/:id/checkout/form`, which answers only for a campaign
+   * with a public page), built from the same campaign and whatever Admin has
+   * set for its questions. It is a read and nothing else: the preview it feeds
+   * saves nothing and asks for no total and no card.
+   *
+   * For the Founder's own campaign only, and only once their page is theirs to
+   * see (`pageApproved`): the questions are part of the page Proovd writes, so
+   * before that the answer is the same as for a campaign that is not theirs.
+   */
+  router.get(`${FOUNDER_PATH}/campaigns/:campaignId/checkout-form`, founder, async (req, res) => {
+    const campaignId = await resolve(req, res);
+    if (!campaignId) return;
+    const campaign = await findFounderCampaign(db, { campaignId, founderUserId: req.authUser?.id ?? '' });
+    const facts = pageApproved(campaign?.status) ? await readCheckoutFormFacts(db, campaignId) : null;
+    if (!facts) {
+      notFound(res);
+      return;
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ form: buildCheckoutForm(facts) });
   });
 
   /**

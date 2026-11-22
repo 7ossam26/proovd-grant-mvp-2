@@ -337,4 +337,36 @@ html.is-grabbing * { cursor:grabbing !important; }
   .home-fb-table__page.is-step.is-next { margin-left:6px; }
   .home-fb-table.is-expanded { inset:8px; padding:8px 12px 0; }
   .home-fb-table.is-expanded .home-fb-table__grid { width:calc(1870 * var(--p)); }
+
+  /*
+   * A thumb's sizes (2026-11-20; founder-home.css says the same of the rest of the homepage): everything pressed
+   * is at least 44px, what is read is 13px or close to it, and a field typed into is 16px, which a phone does not
+   * zoom in on.
+   */
+  .home--feedback .home-fb-screen > .home-fb-kicker { font-size:12px; }
+  .home--feedback .home-fb-screen > .home-fb-total { font-size:13px; }
+  .home--feedback .home-feedback__share { font-size:13px; }
+  .home--feedback .home-fb-occupation__num { font-size:12px; }
+  .home--feedback .home-fb-age__label { font-size:13px; }
+  /* The notes: who said it, read. */
+  .home--feedback .home-fb-note__num { font-size:11px; }
+  .home--feedback .home-fb-note__name { font-size:13px; }
+  .home--feedback .home-fb-note__role { font-size:10.5px; }
+  .home--feedback .home-fb-note__age { height:22px; margin-top:-4px; padding:0 9px; font-size:11px; line-height:19px; }
+  /* The questions: Answer a thumb's height, and the way to Discord under it with room to press. */
+  .home--feedback .home-fb-question__button { height:44px; font-size:14px; }
+  .home--feedback .home-fb-question__discord { margin-top:-6px; padding:8px 0 24px; font-size:13px; }
+  /* The table's controls. */
+  .home--feedback .home-fb-table__tabs { height:44px; }
+  .home--feedback .home-fb-table__search { height:44px; }
+  .home--feedback .home-fb-table__search input { font-size:16px; }
+  .home--feedback .home-fb-table__action { height:44px; }
+  .home--feedback .home-fb-table__page { min-width:44px; height:44px; font-size:14px; }
+  .home--feedback .home-fb-table__foot { gap:4px; }
+  /* The table itself: a size that is read, swiped sideways inside its frame; its rows run down the page, where
+     they were a 440px box scrolling inside it. Opened to the whole window, it scrolls both ways as before. */
+  .home--feedback .home-fb-table__scroll { --p:.68px; }
+  .home--feedback .home-fb-table:not(.is-expanded) .home-fb-table__scroll { height:auto; overflow:auto hidden; overscroll-behavior-x:contain; }
+  /* Opened, the sheet stands inside the window: the pull-up it has in the page had its top 16px off the screen. */
+  .home--feedback .home-fb-table.is-expanded { margin-top:0; }
 }

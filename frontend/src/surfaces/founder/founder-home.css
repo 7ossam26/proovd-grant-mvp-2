@@ -381,9 +381,10 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
 .home-post--wide { --foot:calc(42 * var(--p)); }
 .home-post--tall img { object-position:50% 0; }
 /* A real campaign's own post, drawn with its own still (the picture its platform shows for it), kept centred.
-   One with no still to show has a plain frame, in the grey a creator's Posts tab leaves under a picture. */
+   One with no still to show has a plain frame, in the grey a creator's Posts tab leaves under a picture, that says
+   where the post is (its site), so it is never an empty box. */
 .home-post--real img { object-position:50% 50%; }
-.home-post__blank { position:absolute; inset:0; background:#eef0ef; }
+.home-post__blank { position:absolute; inset:0; display:grid; place-items:center; padding:0 9%; background:#eef0ef; color:#7d8a82; font-size:max(11px, calc(33 * var(--u))); font-weight:500; line-height:1.3; text-align:center; overflow-wrap:anywhere; }
 .home-post--tall { width:calc(379.83 * var(--u)); height:calc(681.19 * var(--u)); border-radius:calc(28 * var(--u)); }
 /* Everything under the two portrait videos takes the sidebar's full width. */
 .home-post--full { grid-column:1 / -1; width:100%; height:calc(442 * var(--u)); border-radius:calc(38 * var(--u)); }
@@ -1146,7 +1147,16 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
 /* A picture the design gave no crop for (a real campaign's own post, drawn with its own still): it fills the
    media. One with no still to show has a plain frame. */
 .home-live__crop--cover { left:0; top:0; width:100%; height:100%; object-fit:cover; }
-.home-live__blank { position:absolute; inset:0; background:#eef0ef; }
+/* A real post that is writing (a blog post, FounderHomeLivePosts `articleFace`): the design's article card with
+   the post's own title, as the matches screen draws an affiliate's post (creator-matches.css): the title large over
+   up to four lines, when it was written, lines standing for its text, and the way in. Pressed, it opens to read. */
+.home-live__post-head { position:absolute; left:calc(24 * var(--p)); right:calc(24 * var(--p)); top:calc(28.7 * var(--p)); display:flex; flex-direction:column; align-items:flex-start; color:#012d10; text-align:left; }
+.home-live__post-title { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; line-clamp:4; overflow:hidden; font-size:calc(44 * var(--p)); font-weight:500; line-height:calc(60 * var(--p)); overflow-wrap:break-word; }
+.home-live__post-date { margin-top:calc(57.8 * var(--p)); max-width:100%; overflow:hidden; font-size:calc(24.4 * var(--p)); font-weight:500; line-height:1.1; text-overflow:ellipsis; white-space:nowrap; }
+.home-live__post-read { position:absolute; left:calc(24 * var(--p)); top:calc(485.6 * var(--p)); color:#013f17; font-size:calc(22 * var(--p)); font-weight:700; line-height:1; white-space:nowrap; text-decoration:underline; text-decoration-color:#34eb98; text-decoration-thickness:max(2px, calc(3 * var(--p))); text-underline-offset:calc(7 * var(--p)); transition:text-decoration-color .2s ease; }
+.home-live__playable:hover .home-live__post-read,
+.home-live__playable:focus-visible .home-live__post-read { text-decoration-color:#013f17; }
+.home-live__blank { position:absolute; inset:0; display:grid; place-items:center; padding:0 10%; background:#eef0ef; color:#7d8a82; font-size:max(12px, calc(20 * var(--p))); font-weight:500; line-height:1.3; text-align:center; overflow-wrap:anywhere; }
 /* A real post is pressed to play where it is (FounderHomeLivePosts, `PostPlayer`): what it is drawn with is the
    button, and its platform's own player then fills the same frame. One with no player opens where it was posted. */
 .home-live__playable,
@@ -2682,4 +2692,156 @@ iframe.home-posts__playable { background:#000; cursor:auto; }
   /* The chart's pill scales with the chart, not at the phone's pill size. */
   .home .home-raised__pill { height:calc(61 * var(--p)); padding:0 calc(20 * var(--p)) 0 calc(57 * var(--p)); border-radius:calc(10 * var(--p)); font-size:calc(29.7 * var(--p)); }
   .home .home-raised__pill svg { left:calc(18 * var(--p)); width:calc(24 * var(--p)); height:calc(18 * var(--p)); margin-top:calc(-8 * var(--p)); }
+
+  /*
+   * A thumb's sizes (2026-11-20). The rules above make the page fit a phone; these make it one that is used with
+   * a thumb: everything pressed is at least 44px, nothing read is under 13px, and nothing sits under the phone's
+   * home bar. Said of the Founder's own homepage only (`:not(.ci-home, [data-kit='creator'])`): the affiliate's, which shares these
+   * parts, keeps its own sizes.
+   */
+  /* The head: each button takes a thumb's 44px round the mark it draws, which stays where it was. */
+  .home:not(.ci-home, [data-kit='creator']) .home__toggle { width:44px; height:44px; margin:-4px auto -4px -2px; padding:4px 2px; }
+  .home:not(.ci-home, [data-kit='creator']) .home__shop-link { margin:-12px 0 -12px auto; padding:12px 0; }
+  /* The foot: tall enough to press, its words clear of the window's edge and of the home bar under it. */
+  .home:not(.ci-home, [data-kit='creator']) .home__stage { padding-bottom:calc(84px + env(safe-area-inset-bottom, 0px)); }
+  .home:not(.ci-home, [data-kit='creator']) .home__dock { height:calc(52px + env(safe-area-inset-bottom, 0px)); }
+  .home:not(.ci-home, [data-kit='creator']) .home__dock-tab { right:64px; top:0; min-width:44px; height:calc(72px + env(safe-area-inset-bottom, 0px)); padding:0 12px calc(28px + env(safe-area-inset-bottom, 0px)); }
+  .home:not(.ci-home, [data-kit='creator']) .home__help { right:12px; top:4px; width:44px; height:calc(68px + env(safe-area-inset-bottom, 0px)); padding-top:10px; }
+  /* Its menu opens over the tab and ends a little above the window's foot, whole. */
+  .home:not(.ci-home, [data-kit='creator']) .home-filter-anchor--dock { --pill:calc(72px + env(safe-area-inset-bottom, 0px)); --y:-915; }
+  .home--feedback:not(.ci-home, [data-kit='creator']) .home-filter-anchor--dock { --y:-1239; }
+  .home--money:not(.ci-home, [data-kit='creator']) .home-filter-anchor--dock { --y:-431; }
+  /* The side menu: a sheet the width and the height of the phone, each section a row a thumb can press. */
+  .home:not(.ci-home, [data-kit='creator']) .home-menu { right:8px; bottom:calc(8px + env(safe-area-inset-bottom, 0px)); width:auto; height:auto; }
+  .home:not(.ci-home, [data-kit='creator']) .home-menu__close { left:6px; top:10px; width:44px; height:44px; padding:4px 2px; }
+  .home:not(.ci-home, [data-kit='creator']) .home-menu__list { right:calc(52 * var(--p)); top:calc(148.6 * var(--p)); }
+  .home:not(.ci-home, [data-kit='creator']) .home-menu__item { width:100%; height:calc(104 * var(--p)); padding:calc(26 * var(--p)) 0; }
+
+  /*
+   * Reach's list of posts, creators or channels: a row swiped sideways, the next one showing at the window's
+   * edge. It was a 460px box that scrolled up and down inside a page that scrolls up and down, the width of the
+   * phone, so a thumb moving down the page was caught in it. Same tiles, same order, same sizes.
+   */
+  .home:not(.ci-home, [data-kit='creator']) .home__list {
+    display:flex;
+    align-items:center;
+    gap:calc(11 * var(--p));
+    width:auto;
+    height:auto;
+    margin:12px -16px 0;
+    padding:8px 16px;
+    overflow:auto hidden;
+    overscroll-behavior-x:contain;
+    scroll-snap-type:x proximity;
+    scroll-padding-inline:16px;
+    -webkit-mask-image:none;
+    mask-image:none;
+  }
+  .home:not(.ci-home, [data-kit='creator']) .home__list > * { flex:none; scroll-snap-align:start; }
+  .home:not(.ci-home, [data-kit='creator']) .home__list .home-post--full { width:calc(812 * var(--u)); }
+  /* Creators: a little smaller than the box drew them, so a third shows there is more; room under each for its name. */
+  .home:not(.ci-home, [data-kit='creator']) .home__list--creators { --d:140; padding:calc(10 * var(--p)) 16px calc(54 * var(--p)); }
+  .home:not(.ci-home, [data-kit='creator']) .home__list--creators .home-creator { width:calc(var(--d) * var(--p)); height:calc(var(--d) * var(--p)); }
+  .home:not(.ci-home, [data-kit='creator']) .home-creator__view { font-size:15px; line-height:20px; }
+  .home:not(.ci-home, [data-kit='creator']) .home__list--channels { --p:calc((100vw - 32px) / 420); gap:16px; padding:8px 16px; }
+  .home:not(.ci-home, [data-kit='creator']) .home__list--channels .home-channel { width:calc(327 * var(--p)); height:calc(206 * var(--p)); }
+  .home:not(.ci-home, [data-kit='creator']) .home__list-actions { gap:0; margin-top:4px; }
+  .home:not(.ci-home, [data-kit='creator']) .home__list-actions button { min-height:44px; padding:10px 12px; }
+  /* The chart: its axes at a size that is read, and the figures over a split bar with them. */
+  .home:not(.ci-home, [data-kit='creator']) .home-chart { margin-top:calc(var(--n, 0) * 15px); }
+  .home:not(.ci-home, [data-kit='creator']) .home-chart__y,
+  .home:not(.ci-home, [data-kit='creator']) .home-chart__x { font-size:12px; }
+  .home:not(.ci-home, [data-kit='creator']) .home-bar__values { font-size:12px; line-height:15px; }
+  .home:not(.ci-home, [data-kit='creator']) .home-tip { --p:.78px; }
+  .home:not(.ci-home, [data-kit='creator']) .home-tabbar__button { width:44px; height:44px; }
+
+  /* Quick Facts: the link on a card is read at the card's own size, which a phone draws small. */
+  .home:not(.ci-home, [data-kit='creator']) .home-quick__link { font-size:13px; }
+  /* Live Posts: its pills a thumb's height, and the rows of the platform and creator menus with them. */
+  .home:not(.ci-home, [data-kit='creator']) .home-live__today,
+  .home:not(.ci-home, [data-kit='creator']) .home-live__filter { height:44px; }
+  .home:not(.ci-home, [data-kit='creator']) .home-filter-anchor--live-range { --pill:44px; }
+  .home:not(.ci-home, [data-kit='creator']) .home-filter-anchor--live-platform,
+  .home:not(.ci-home, [data-kit='creator']) .home-filter-anchor--live-creator { --u:.4px; --pill:44px; }
+
+  /*
+   * Creator Leaderboard. The podium's names are read; and the table, five columns drawn 972 wide, is no longer
+   * shrunk to the phone (its words were 7 to 10px): it stands at a size that is read and is swiped sideways inside
+   * its own frame, fading at the edge it runs on past. A longer list (All) runs down the page, not inside a box.
+   */
+  .home:not(.ci-home, [data-kit='creator']) .home-board__handle { font-size:12px; }
+  .home:not(.ci-home, [data-kit='creator']) .home-board__list {
+    --p:.6px;
+    width:auto;
+    height:auto;
+    margin-right:-16px;
+    padding-top:calc(75.5 * var(--p));
+    overflow:auto hidden;
+    overscroll-behavior-x:contain;
+    scrollbar-width:none;
+    -webkit-mask-image:linear-gradient(90deg, #000 calc(100% - 40px), transparent);
+    mask-image:linear-gradient(90deg, #000 calc(100% - 40px), transparent);
+  }
+  .home:not(.ci-home, [data-kit='creator']) .home-board__list::-webkit-scrollbar { display:none; }
+  .home:not(.ci-home, [data-kit='creator']) .home-board__view { box-sizing:content-box; margin:-15px -8px; padding:15px 8px; }
+  .home:not(.ci-home, [data-kit='creator']) .home-board__table { position:relative; top:auto; width:calc(972 * var(--p)); height:auto; margin-right:16px; }
+  .home:not(.ci-home, [data-kit='creator']) .home-board__head { font-size:12px; }
+  .home:not(.ci-home, [data-kit='creator']) .home-board__rows { position:relative; inset:auto; padding-top:calc(63 * var(--p)); overflow:visible; }
+  .home:not(.ci-home, [data-kit='creator']) .home-board__role { font-size:12px; }
+  .home:not(.ci-home, [data-kit='creator']) .home-board__rail { display:none; }
+
+  /*
+   * Creator Management: its creators a row swiped sideways, as Reach's list is (they were a 360px box scrolling
+   * inside the page); the search typed into at 16px, which a phone does not zoom in on; its tabs a thumb's height.
+   */
+  .home:not(.ci-home, [data-kit='creator']) .home-manage__search input { font-size:16px; }
+  .home:not(.ci-home, [data-kit='creator']) .home-manage__list {
+    flex-direction:row;
+    gap:10px;
+    width:auto;
+    max-height:none;
+    margin:0 -16px;
+    padding:2px 16px;
+    align-self:stretch;
+    overflow:auto hidden;
+    overscroll-behavior-x:contain;
+    scroll-snap-type:x proximity;
+    scroll-padding-inline:16px;
+  }
+  .home:not(.ci-home, [data-kit='creator']) .home-manage__list > li { scroll-snap-align:start; }
+  .home:not(.ci-home, [data-kit='creator']) .home-manage__card { width:calc(262 * var(--p)); }
+  .home:not(.ci-home, [data-kit='creator']) .home-manage__tab { padding:11px 0 12px; }
+  .home:not(.ci-home, [data-kit='creator']) .home-manage__badge { width:auto; height:auto; padding:3px 7px; font-size:12px; line-height:1.2; vertical-align:middle; }
+  .home:not(.ci-home, [data-kit='creator']) .home-manage__terminate { width:auto; height:44px; padding:0 16px; font-size:13px; }
+
+  /*
+   * Money Raised. Its first screen is the design's own, drawn at the phone's width, so its small words came out
+   * at 8 to 11px: they are set at a size that is read, where they stand. The frame it is drawn in is the design's
+   * full width, which let the page be pushed sideways: it is cut at the page's edge.
+   */
+  .home--money:not(.ci-home, [data-kit='creator']) .home__stage { overflow-x:clip; }
+  .home--money:not(.ci-home, [data-kit='creator']) .home-money__raised-label { margin-top:-6px; font-size:12px; }
+  .home--money:not(.ci-home, [data-kit='creator']) .home-money__day { margin-top:-2px; font-size:13px; }
+  .home--money:not(.ci-home, [data-kit='creator']) .home-money__cut-label { font-size:12px; }
+  /* Withdraw: read, and a thumb's height round its words and their dots, which stay where they were. */
+  .home--money:not(.ci-home, [data-kit='creator']) .home-money__withdraw { margin:-18px 0 0 0; padding:15px 0 15px 14px; font-size:14px; }
+  .home--money:not(.ci-home, [data-kit='creator']) .home-money__withdraw svg { width:12px; height:10px; margin-top:3px; }
+  .home.home--money:not(.ci-home, [data-kit='creator']) .home-money__withdraw::after { left:14px; top:calc(15px + .881 * 14px + 4px); height:1.5px; background-size:3px 100%; }
+  .home--money:not(.ci-home, [data-kit='creator']) .home-money__share:not(.home-money__share--founder) .home-money__who { margin-top:-4px; font-size:12px; }
+  .home--money:not(.ci-home, [data-kit='creator']) .home-money__share:not(.home-money__share--founder) .home-money__pct { font-size:13px; }
+  .home--money:not(.ci-home, [data-kit='creator']) .home-progress__note,
+  .home--money:not(.ci-home, [data-kit='creator']) .home-progress__avg { font-size:12px; }
+  /* The tasks: the ring, the way to each and More Tasks, each a thumb's height where it stands. */
+  .home--money:not(.ci-home, [data-kit='creator']) .home-tasks__check { box-sizing:content-box; margin:-6px; padding:6px; }
+  .home--money:not(.ci-home, [data-kit='creator']) .home-tasks__go { margin:-15px 0; padding:15px 0; }
+  .home--money:not(.ci-home, [data-kit='creator']) .home-tasks__dots { top:calc(100% - 12px); }
+  .home--money:not(.ci-home, [data-kit='creator']) .home-tasks__more { margin-top:0; padding:14px 0; }
+  /* The chart: its axes at a size that is read, and its range a pill a thumb can press, clear of the total under it. */
+  .home--money:not(.ci-home, [data-kit='creator']) .home-raised__tick-label { margin-top:-2px; font-size:10px; }
+  .home--money:not(.ci-home, [data-kit='creator']) .home-raised__date { margin-left:-6px; font-size:9px; }
+  .home.home--money:not(.ci-home, [data-kit='creator']) .home-raised__pill { height:30px; margin-top:-20px; padding:0 9px 0 27px; border-radius:7px; font-size:13px; }
+  .home.home--money:not(.ci-home, [data-kit='creator']) .home-raised__pill svg { left:9px; width:12px; height:9px; margin-top:-4px; }
+  .home.home--money:not(.ci-home, [data-kit='creator']) .home-raised__pill::before { content:''; position:absolute; inset:-7px 0; }
+  .home--money:not(.ci-home, [data-kit='creator']) .home-filter-anchor--range { --pill:30px; }
+  .home--money:not(.ci-home, [data-kit='creator']) .home-raised__tip span { font-size:12px; }
 }

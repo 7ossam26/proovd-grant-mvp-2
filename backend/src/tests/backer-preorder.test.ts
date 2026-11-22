@@ -50,6 +50,7 @@ import {
   normalizeDedupInputs as sharedNormalize,
   validateSurvey as sharedSurvey,
 } from '@proovd/shared';
+import { TEST_BACKER_NAME, TEST_CHECKOUT_FORM } from './checkout-form-fixture.js';
 
 const gateway: MemoryStripeGateway = createMemoryStripeGateway({
   mode: 'test',
@@ -194,9 +195,10 @@ async function seedLiveCampaign(
 }
 
 let backerCounter = 0;
-function freshContact(): { email: string; phone: string } {
+function freshContact(): { name: string; email: string; phone: string } {
   backerCounter += 1;
   return {
+    name: TEST_BACKER_NAME,
     email: `backer${backerCounter}-${randomUUID().slice(0, 6)}@example.com`,
     phone: `41555501${String(backerCounter).padStart(2, '0')}`,
   };
@@ -209,6 +211,7 @@ function validBody(overrides: Record<string, unknown> = {}): Record<string, unkn
     billing: { country: 'US', postalCode: '10001', state: 'NY' },
     ageConfirmed: true,
     survey: { why: 'I want this product.', recommend: 8 },
+    form: TEST_CHECKOUT_FORM,
     operationalSharingAck: true,
     founderMarketingConsent: false,
     newsletterConsent: false,
@@ -394,7 +397,7 @@ describe('§33.5.7 — one active Idea pre-order per Backer, and dedup rules', (
       rewards: [{ sku: 'TIER-1', priceCents: 2_500n }],
     });
     const a = freshContact();
-    const b = { email: a.email, phone: '4155559999' }; // same email, different phone → soft match
+    const b = { name: TEST_BACKER_NAME, email: a.email, phone: '4155559999' }; // same email, different phone → soft match
     await post(c.campaignId, validBody({ contact: a }));
     await post(c.campaignId, validBody({ contact: b }));
     const cases = await h.db

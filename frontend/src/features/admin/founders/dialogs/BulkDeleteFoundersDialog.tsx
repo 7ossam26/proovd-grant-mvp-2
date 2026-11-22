@@ -234,6 +234,10 @@ export function BulkDeleteFoundersDialog({
           <input
             autoFocus
             autoComplete="off"
+            // A phone must not "correct" the phrase being typed, or capitalise it.
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             value={typed}
             disabled={running}
             onChange={(event) => setTyped(event.target.value)}

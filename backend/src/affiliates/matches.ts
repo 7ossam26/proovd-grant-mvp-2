@@ -43,6 +43,20 @@
  * instead of the launch panel. The first accepted post starts the campaign's
  * sim at day 1 (`campaign/sim.ts`), and every read here carries that day:
  * Admin's rows as `simDay`, the affiliate's pitch as `sim`.
+ *
+ * ── Admin removes an accepted post (2026-11-20) ────────────────────────────
+ * An accepted post can be taken off afterwards (`removeMatchPost`): it becomes
+ * `removed`, which every reader of accepted posts leaves out, the Founder's
+ * own list among them. Admin's rows and the affiliate's own still carry it,
+ * with that state, so neither loses sight of it; the list's count of posts
+ * leaves it out. The affiliate's link and the campaign's sim day stay as they
+ * were (`launch/post-verification.ts` says why).
+ *
+ * ── Admin moves an accepted post's picture (2026-11-20) ────────────────────
+ * Admin's rows carry each accepted post's picture and where the dashboard's
+ * frame looks across it, and Admin can slide it left or right
+ * (`moveMatchPostStill`, `live/post-stills.ts`). The affiliate's own list
+ * carries neither.
  */
 
 import { randomBytes } from 'node:crypto';
@@ -68,12 +82,14 @@ import { paletteHexes, readCampaignPageContent } from '../campaign/page-content.
 import { CAMPAIGN_RUN_DAYS } from '../campaign/logic.js';
 import { readSimDay } from '../campaign/sim.js';
 import { FIRST_POST_CHECK_KEYS } from '../launch/logic.js';
-import { verifyPost } from '../launch/post-verification.js';
+import { removeAcceptedPost, verifyPost } from '../launch/post-verification.js';
+import { adminPostStillAddress, isStillPosition, setPostStillPosition, stillForList } from '../live/post-stills.js';
 import { recordAdminOffer, withdrawAdminOffer, type PanelActor } from '../founders/panel/service.js';
 import { assignProspectToCampaign } from './workspace/mutations.js';
 import { transitionAssociation } from './recruitment.js';
 import { AFFILIATE_CLAIM_PATH } from './invitation.js';
 import { channelTileOf } from './signup.js';
+import { correctOwnProfileField } from './creator-settings.js';
 import { EMPTY_SHOWCASE, type AffiliateShowcase } from './showcase-shape.js';
 import { readShowcase, readShowcases } from './showcase.js';
 import { tellFounder } from '../founder-notifications/feed.js';
@@ -253,13 +269,35 @@ export interface MatchPost {
   /** Where it went up, as the affiliate said: `tiktok`, `instagram`, `youtube` or `other`; null when not said. */
   channel: string | null;
   submittedAt: string;
-  /** §17: `submitted` until Admin checks it, then `passed`, `correction_needed` or `rejected`. */
+  /**
+   * §17: `submitted` until Admin checks it, then `passed`, `correction_needed` or `rejected`.
+   * `removed` is an accepted post Admin took off afterwards (2026-11-20).
+   */
   status: string;
 }
 
+/**
+ * A post as Admin's own lists carry it (2026-11-20): with the picture a dashboard draws an accepted post by, so
+ * Admin can see it and slide it left or right (`moveMatchPostStill`). The affiliate's own list has neither.
+ */
+export interface AdminMatchPost extends MatchPost {
+  /**
+   * Where an accepted post's still loads from in Admin's panel: its platform's own address, or Admin's route for
+   * one Proovd holds. Null for a post with no picture, and for one that is not accepted.
+   */
+  still: string | null;
+  /** How far across the still the dashboard's frame looks: 0 its left edge, 100 its right. Null is the centre. */
+  stillX: number | null;
+}
+
+/** An accepted post Admin took off afterwards: it is listed with that state and counts nowhere. */
+const REMOVED = 'removed';
+/** The only posts a dashboard draws, and so the only ones whose picture Admin is shown. */
+const ACCEPTED = 'passed';
+
 /** Every post handed in for these matches, newest first. */
-async function postsOf(db: Executor, associationIds: readonly string[]): Promise<Map<string, MatchPost[]>> {
-  const out = new Map<string, MatchPost[]>();
+async function postsOf(db: Executor, associationIds: readonly string[]): Promise<Map<string, AdminMatchPost[]>> {
+  const out = new Map<string, AdminMatchPost[]>();
   if (associationIds.length === 0) return out;
   const rows = await db
     .select({
@@ -269,17 +307,32 @@ async function postsOf(db: Executor, associationIds: readonly string[]): Promise
       channel: creatorPostSubmissions.channel,
       submittedAt: creatorPostSubmissions.submittedAt,
       status: sql<string>`${creatorPostSubmissions.status}::text`,
+      // Where the still is, never the picture itself: a held one can be most of a megabyte.
+      still: stillForList,
+      stillX: creatorPostSubmissions.stillX,
     })
     .from(creatorPostSubmissions)
     .where(inArray(creatorPostSubmissions.associationId, [...new Set(associationIds)]))
     .orderBy(desc(creatorPostSubmissions.submittedAt), desc(creatorPostSubmissions.id));
   for (const row of rows) {
     const list = out.get(row.associationId) ?? [];
-    list.push({ id: row.id, url: row.url, channel: row.channel, submittedAt: row.submittedAt.toISOString(), status: row.status });
+    const accepted = row.status === ACCEPTED;
+    list.push({
+      id: row.id,
+      url: row.url,
+      channel: row.channel,
+      submittedAt: row.submittedAt.toISOString(),
+      status: row.status,
+      still: accepted ? adminPostStillAddress(row.id, row.still) : null,
+      stillX: accepted ? row.stillX : null,
+    });
     out.set(row.associationId, list);
   }
   return out;
 }
+
+/** A post as the affiliate's own list carries it: what they handed in and where its check stands, and nothing of Admin's. */
+const ownPost = (post: AdminMatchPost): MatchPost => ({ id: post.id, url: post.url, channel: post.channel, submittedAt: post.submittedAt, status: post.status });
 
 /* ── Admin: the affiliates set for one Founder ────────────────────────────── */
 
@@ -301,7 +354,7 @@ export interface AdminMatch {
   addedAt: string;
   photo: string | null;
   /** The posts they handed in for this Founder, newest first. */
-  posts: MatchPost[];
+  posts: AdminMatchPost[];
   /** The campaign's sim day, 1 to 14: null until Admin accepts its first post. The same on every row of one campaign. */
   simDay: number | null;
 }
@@ -538,7 +591,7 @@ export interface AffiliateListRow {
   founders: number;
   /** How many of those both sides have accepted. */
   partnerships: number;
-  /** How many posts they have handed in, for every Founder together. */
+  /** How many posts they have handed in, for every Founder together, leaving out any Admin removed. */
   posts: number;
   addedAt: string;
   photo: string | null;
@@ -563,7 +616,7 @@ export async function listAffiliateDirectory(db: Database): Promise<AffiliateLis
     const tally = set.get(row.prospectId) ?? { founders: 0, partnerships: 0, posts: 0 };
     tally.founders += 1;
     if (stateOf(row) === 'matched') tally.partnerships += 1;
-    tally.posts += posts.get(row.associationId)?.length ?? 0;
+    tally.posts += (posts.get(row.associationId) ?? []).filter((post) => post.status !== REMOVED).length;
     set.set(row.prospectId, tally);
   }
   return everyone.map((row) => {
@@ -602,7 +655,7 @@ export interface AffiliateCampaign {
   state: MatchState;
   addedAt: string;
   /** The posts they handed in for this Founder, newest first. */
-  posts: MatchPost[];
+  posts: AdminMatchPost[];
   /** This campaign's sim day, 1 to 14: null until Admin accepts its first post. */
   simDay: number | null;
 }
@@ -1176,6 +1229,98 @@ async function placesOf(db: Executor, campaignIds: readonly string[]): Promise<M
 }
 
 /**
+ * Who they are, as their own screens draw it.
+ */
+function profileFrom(facts: AffiliateFacts | undefined): AffiliateProfile {
+  return {
+    firstName: firstWord(facts?.name ?? null) ?? (facts?.handle ?? '').replace(/^@/, ''),
+    handle: facts?.handle ?? '',
+    platform: facts?.platform ?? null,
+    audience: facts?.audience ?? '',
+    bio: facts?.bio ?? '',
+    email: facts?.email ?? '',
+    photo: facts?.photo ?? null,
+  };
+}
+
+/* ── The affiliate's own details (2026-11-20) ─────────────────────────────── */
+
+/** The words an affiliate may change from their homepage's settings: each one a field `creator-settings.ts` names. */
+const OWN_DETAILS = [
+  { key: 'handle', fieldId: 'public_handle', label: 'Your handle', most: 64 },
+  { key: 'audience', fieldId: 'audience_size', label: 'Your audience', most: 60 },
+  { key: 'bio', fieldId: 'bio', label: 'Your bio', most: 600 },
+] as const;
+const OWN_DETAILS_REASON = 'Changed by the affiliate in their homepage settings.';
+
+/**
+ * What an affiliate changes about themselves in their homepage's settings
+ * (2026-11-20; the owner: "make sure the affiliate can sign out and has
+ * settings as well"): the handle, audience and bio a Founder reads, and their
+ * profile picture.
+ *
+ * The words go through `correctOwnProfileField`, the one writer a claimed
+ * profile has, so each change keeps its prior value, a correction row and an
+ * audit event. That writer asks why; this screen keeps a thing as it is
+ * changed and asks nothing, so the reason says where the change was made. A
+ * word cannot be emptied here (that writer refuses it). The picture is the
+ * one Admin can set (`setAffiliatePhoto`), held to the same limits, and they
+ * may take it off. Whose record it is comes from the session alone.
+ */
+export async function saveOwnAffiliateDetails(
+  db: Database,
+  userId: string,
+  input: Record<string, unknown>,
+): Promise<{ ok: true; profile: AffiliateProfile } | MatchRefusal> {
+  const prospectId = await prospectOf(db, userId);
+  if (!prospectId) {
+    return refuse('not_found', 'This account is not linked to an affiliate record.', 'Contact support and a person will check.');
+  }
+  const before = (await affiliateFacts(db, [prospectId])).get(prospectId);
+
+  // Everything asked for is checked before anything is kept, so a refusal leaves the record as it was.
+  const words: { fieldId: string; value: string }[] = [];
+  for (const detail of OWN_DETAILS) {
+    const given = input[detail.key];
+    if (given === undefined) continue;
+    const value = typeof given === 'string' ? given.trim() : '';
+    if (!value) return refuse('invalid_value', `${detail.label} cannot be left empty.`);
+    if (value.length > detail.most) return refuse('invalid_value', `${detail.label} can be ${detail.most} characters at most.`);
+    if (value !== (before?.[detail.key] ?? null)) words.push({ fieldId: detail.fieldId, value });
+  }
+  let photo: string | null | undefined;
+  if (input['photo'] !== undefined) {
+    const given = input['photo'];
+    photo = given === null || given === '' ? null : typeof given === 'string' ? given.trim() : undefined;
+    if (photo === undefined || (photo !== null && !isAffiliatePhoto(photo))) return BAD_PHOTO();
+  }
+
+  for (const word of words) {
+    const saved = await correctOwnProfileField(db, { userId, fieldId: word.fieldId, newValue: word.value, reason: OWN_DETAILS_REASON });
+    if (!saved.ok) return refuse(saved.code === 'not_found' ? 'not_found' : 'invalid_value', saved.message);
+  }
+  if (photo !== undefined && photo !== (before?.photo ?? null)) {
+    const next = photo;
+    await db.transaction(async (tx) => {
+      await tx.update(affiliateProspects).set({ photo: next, updatedAt: new Date() }).where(eq(affiliateProspects.id, prospectId));
+      // As Admin's own change of it is recorded: that a picture was set or taken off, never the picture.
+      await tx.insert(auditEvents).values({
+        actor: `user:${userId}`,
+        mfaContext: 'password_session_affiliate_role_verified',
+        reauthContext: 'not_required_own_record',
+        targetType: 'affiliate_prospect',
+        targetId: prospectId,
+        action: next ? 'affiliate.photo_set' : 'affiliate.photo_removed',
+        internalReason: next ? 'The affiliate set their own profile picture.' : 'The affiliate took their own profile picture off.',
+        priorValue: before?.photo ? { photo: 'uploaded photo' } : null,
+        newValue: next ? { photo: 'uploaded photo' } : null,
+      });
+    });
+  }
+  return { ok: true, profile: profileFrom((await affiliateFacts(db, [prospectId])).get(prospectId)) };
+}
+
+/**
  * Everything the affiliate's flow and homepage draw: who they are, and every
  * Founder pitch they have been set for — waiting, answered, or running.
  */
@@ -1188,16 +1333,7 @@ export async function readAffiliateMatches(
   if (!prospectId) return null;
   const now = options.now ?? new Date();
 
-  const facts = (await affiliateFacts(db, [prospectId])).get(prospectId);
-  const profile: AffiliateProfile = {
-    firstName: firstWord(facts?.name ?? null) ?? (facts?.handle ?? '').replace(/^@/, ''),
-    handle: facts?.handle ?? '',
-    platform: facts?.platform ?? null,
-    audience: facts?.audience ?? '',
-    bio: facts?.bio ?? '',
-    email: facts?.email ?? '',
-    photo: facts?.photo ?? null,
-  };
+  const profile = profileFrom((await affiliateFacts(db, [prospectId])).get(prospectId));
 
   const rows = await matchRows(db, eq(campaignAffiliateAssociations.prospectId, prospectId));
   if (rows.length === 0) return { profile, pitches: [] };
@@ -1328,7 +1464,7 @@ export async function readAffiliateMatches(
         state === 'matched' && campaign != null && campaign.simDay !== null
           ? { day: campaign.simDay, days: CAMPAIGN_RUN_DAYS, place: placeOf.get(row.associationId) ?? 0 }
           : null,
-      posts: posts.get(row.associationId) ?? [],
+      posts: (posts.get(row.associationId) ?? []).map(ownPost),
     });
   }
   return { profile, pitches };
@@ -1462,6 +1598,15 @@ export async function submitMatchPost(
         .from(creatorPostSubmissions)
         .where(and(eq(creatorPostSubmissions.associationId, match.associationId), eq(creatorPostSubmissions.postUrl, url)))
         .limit(1);
+  // The same link as a post Admin removed (2026-11-20): answering "handed in" would say it is being checked again,
+  // and it is not. Said plainly instead.
+  if (!inserted && row?.status === REMOVED) {
+    return refuse(
+      'removed',
+      'Proovd removed this post, so the same link cannot be handed in again.',
+      'Nothing was handed in. Hand in a different post, or contact support and a person will check.',
+    );
+  }
   return {
     ok: true,
     campaignId: match.campaignId,
@@ -1480,6 +1625,7 @@ const DECIDED_AS: Record<string, string> = {
   passed: 'accepted',
   correction_needed: 'sent back for a change',
   rejected: 'rejected',
+  removed: 'accepted and then removed',
 };
 
 /**
@@ -1491,7 +1637,8 @@ const DECIDED_AS: Record<string, string> = {
  * the campaign's sim at day 1 if it has not started, and tells the Founder. Ask
  * for a change records what Admin wrote and pauses the affiliate's link, as a
  * correction always has. A post is decided once: a second decision is refused
- * and changes nothing.
+ * and changes nothing. An accepted post can still be removed
+ * (`removeMatchPost`).
  *
  * It answers with the campaign's sim day as it stands after the decision.
  */
@@ -1552,6 +1699,102 @@ export async function decideMatchPost(
     simDay: await readSimDay(db, row.campaignId),
     post: { id: row.id, url: row.postUrl, channel: row.channel, submittedAt: row.submittedAt.toISOString(), status: row.status },
   };
+}
+
+/* ── Admin removes an accepted post (2026-11-20) ──────────────────────────── */
+
+/** Why a post that is not accepted cannot be removed, by where it stands. */
+const NOT_REMOVABLE: Record<string, string> = {
+  submitted: 'This post has not been checked yet, so there is nothing accepted to remove.',
+  correction_needed: 'This post was sent back for a change and was never accepted, so there is nothing to remove.',
+  rejected: 'This post was rejected and was never accepted, so there is nothing to remove.',
+};
+
+/**
+ * Admin removes a post it had accepted (the owner: "I need to be able to
+ * remove posts from admin after accepting them").
+ *
+ * The post becomes `removed` (`removeAcceptedPost`, beside §17's check). From
+ * then the Founder's dashboard does not list it, nothing counts it as an
+ * accepted post, and the affiliate's own list says Proovd removed it. Who
+ * removed it and when are on the post and in the audit trail. Nothing is asked
+ * of Admin but the confirmation, so there is no reason to keep.
+ *
+ * Only an accepted post can be removed. One that was already removed is
+ * answered as that, and nothing changes.
+ *
+ * The campaign's sim day is left where it is, also when this was its only
+ * accepted post: the day moves only when Admin moves it. It answers with that
+ * day, as a decision does.
+ */
+export async function removeMatchPost(
+  db: Database,
+  deps: { audit: AuditWriter },
+  input: { submissionId: string; actor: string },
+): Promise<{ ok: true; post: MatchPost; campaignId: string; associationId: string; simDay: number | null } | MatchRefusal> {
+  const NO_POST = () => refuse('not_found', 'There is no post at that address.', 'Reload the affiliate to see the posts they handed in. Nothing has changed.');
+  if (!isId(input.submissionId)) return NO_POST();
+
+  const result = await removeAcceptedPost(db, deps, { submissionId: input.submissionId, actor: input.actor });
+  if (result.status === 'not_found') return NO_POST();
+  if (result.status === 'not_accepted') {
+    return result.submission.status === REMOVED
+      ? refuse('already_removed', 'This post has already been removed.', 'Reload the affiliate to see where it stands. Nothing has changed.')
+      : refuse(
+          'not_accepted',
+          NOT_REMOVABLE[result.submission.status] ?? 'Only an accepted post can be removed.',
+          'Nothing has changed.',
+        );
+  }
+
+  const row = result.submission;
+  return {
+    ok: true,
+    campaignId: row.campaignId,
+    associationId: row.associationId,
+    simDay: await readSimDay(db, row.campaignId),
+    post: { id: row.id, url: row.postUrl, channel: row.channel, submittedAt: row.submittedAt.toISOString(), status: row.status },
+  };
+}
+
+/* ── Admin moves an accepted post's picture (2026-11-20) ──────────────────── */
+
+/**
+ * Admin slides an accepted post's picture left or right, for the Founder's dashboard to draw it from there (the
+ * owner: "sometimes it doesn't get the face so I wanna move it left or right"). `position` is how far across the
+ * picture the frame looks, a whole number from 0 (its left edge) to 100 (its right), or null to put it back on the
+ * centre.
+ *
+ * Only an accepted post's, since only those are drawn, and only where there is a picture. The move is in the audit
+ * trail with where it was and where it went (`setPostStillPosition`). It answers with where the frame now looks.
+ */
+export async function moveMatchPostStill(
+  db: Database,
+  deps: { audit: AuditWriter },
+  input: { submissionId: string; position: unknown; actor: string },
+): Promise<{ ok: true; stillX: number | null } | MatchRefusal> {
+  if (input.position !== null && !isStillPosition(input.position)) {
+    return refuse(
+      'invalid_value',
+      'Where the picture sits is a whole number from 0, its left edge, to 100, its right edge, or nothing at all for the centre.',
+      'Nothing has changed. Slide it again.',
+    );
+  }
+  const result = await setPostStillPosition(db, deps, { submissionId: input.submissionId, position: input.position, actor: input.actor });
+  if (result.status === 'not_found') {
+    return refuse('not_found', 'There is no post at that address.', 'Reload the affiliate to see the posts they handed in. Nothing has changed.');
+  }
+  if (result.status === 'not_accepted') {
+    return refuse(
+      'not_accepted',
+      'Only an accepted post is shown on a dashboard, so only an accepted post’s picture can be moved.',
+      'Reload the affiliate to see where this post stands. Nothing has changed.',
+    );
+  }
+  if (result.status === 'no_picture') {
+    return refuse('no_picture', 'This post has no picture to move.', 'Nothing has changed.');
+  }
+  return { ok: true, stillX: result.position };
 }
 
 /** A campaign visual or logo an affiliate may load: one of their own matches' campaigns, stored and not removed. */

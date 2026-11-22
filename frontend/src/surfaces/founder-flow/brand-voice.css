@@ -126,3 +126,28 @@
  .ff-vc__chip { font-size:clamp(20px, 5.6vw, 25px); }
  .ff-vc__panel { min-height:168px; align-content:center; }
 }
+
+/* Thumbs (2026-11-20).
+   - "Add more" opens a sheet that was 752px tall on a 375pt phone: in a
+     browser with its bars showing (about 635px) Confirm sat below the fold.
+     The sheet's paddings, the gaps between the words, the words' own padding,
+     the "Tell us more" box and Confirm follow the screen's height (100svh):
+     unchanged at 812px, and at 635px the whole sheet, Confirm included, is
+     on the screen. The words stay 44px tall.
+   - Its title was laid out as three narrow columns ("Your / brand", "is /
+     also:", "Select one or / multiple"). On phones it reads as a sentence
+     with the hint on the line under it.
+   - Next takes the flow's phone size. HELP answers a touch over 44px. */
+@media(max-width:600px) {
+ .ff-vc__help { padding-inline:8px; margin-inline:-8px; }
+ .ff-vc__cta { height:clamp(52px,7.4svh,60px); font-size:clamp(20px,3.1svh,25px); border-radius:14px; }
+ .ff-vc__sheet--add .ff-vc__card { padding:clamp(16px,calc(3.39svh - 5.5px),22px); }
+ .ff-vc__sheet-title--row { display:block; }
+ .ff-vc__sheet-title--row .ff-vc__sheet-hint { display:block; margin-top:4px; }
+ .ff-vc__sheet--add .ff-vc__opts { gap:clamp(8px,calc(2.26svh - 6.35px),12px); margin-top:clamp(16px,calc(6.78svh - 27px),28px); }
+ .ff-vc__sheet--add .ff-vc__opt { padding:clamp(8px,calc(1.13svh + .8px),10px) clamp(13px,calc(1.7svh + 2.2px),16px); }
+ .ff-vc__sheet--add .ff-vc__more-label { margin-top:clamp(14px,calc(5.65svh - 21.9px),24px); }
+ .ff-vc__sheet--add .ff-vc__more-row { gap:clamp(12px,calc(2.26svh - 2.35px),16px); }
+ .ff-vc__sheet--add .ff-vc__more { height:clamp(84px,calc(20.3svh - 45px),120px); }
+ .ff-vc__sheet--add :is(.ff-vc__done,.ff-vc__done--sm) { height:clamp(52px,calc(4.52svh + 23.3px),60px); }
+}

@@ -43,13 +43,14 @@ import {
   readFounderWrap,
   requestBackerData,
 } from '../founder-dashboard/wrap.js';
+import { readBackerAnswers } from '../reservations/backer-answers.js';
 import { readCampaignHome } from '../live/home.js';
 import { readFounderResults } from '../close/results.js';
 import { readFounderPaymentStatus, requestEarlyRemaining } from '../close/founder-payments.js';
 import { readExplore } from '../live/explore.js';
 import { acknowledgeDelivery } from '../live/glance.js';
 import { acknowledgeCreatorPost, listCreatorPosts } from '../live/posts.js';
-import { keepMissingStills, readKeptStill, type PostStills } from '../live/post-stills.js';
+import { keepMissingStills, readKeptArticle, readKeptStill, type PostStills } from '../live/post-stills.js';
 import logger from '../lib/logger.js';
 import { readSimDay } from '../campaign/sim.js';
 import { notifyPostAcknowledged } from '../live/post-notifications.js';
@@ -434,10 +435,10 @@ export function createFounderHomeRouter(deps: FounderHomeRouterDeps): Router {
       readSimDay(db, campaignId),
     ]);
     res.json({ posts, simDay });
-    // An accepted post with no still yet (one accepted before stills were read) is read now, apart from this
-    // answer: the page asks again every few seconds and shows it once it is kept.
-    if (deps.postStills && posts.some((post) => post.status === 'passed' && !post.still)) {
-      void keepMissingStills(db, campaignId, deps.postStills.fetch).catch((error: unknown) => {
+    // An accepted post with no still yet (one accepted before stills were read), or one not yet looked at for
+    // writing, is read now, apart from this answer: the page asks again every few seconds and shows it once kept.
+    if (deps.postStills && posts.some((post) => post.status === 'passed' && (!post.still || post.article === undefined))) {
+      void keepMissingStills(db, campaignId, deps.postStills.fetch, undefined, deps.postStills.web).catch((error: unknown) => {
         logger.warn({ err: error, campaignId }, 'post stills not read');
       });
     }
@@ -461,6 +462,22 @@ export function createFounderHomeRouter(deps: FounderHomeRouterDeps): Router {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'private, max-age=86400');
     res.send(still.bytes);
+  });
+
+  /**
+   * A post's writing, where the post is a blog post (2026-11-20): what the Founder reads when they open it on
+   * their homepage. Only for an accepted post of the Founder's own campaign, and only words.
+   */
+  router.get(`${FOUNDER_HOME_PATH}/campaigns/:campaignId/home/posts/:submissionId/article`, founder, async (req, res) => {
+    const campaignId = await resolve(req, res);
+    if (!campaignId) return;
+    const article = await readKeptArticle(db, { campaignId, submissionId: String(req.params['submissionId'] ?? '') });
+    if (!article) {
+      res.status(404).json({ error: 'not_found' });
+      return;
+    }
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.json({ article });
   });
 
   /**
@@ -602,6 +619,22 @@ export function createFounderHomeRouter(deps: FounderHomeRouterDeps): Router {
       res.send(file.csv);
     },
   );
+
+  /**
+   * What the campaign's backers answered at the checkout (2026-11-20): how
+   * many need it, think it nice to have or backed it to show support, what
+   * they use today, who they are, and what each of them wrote. A backer's
+   * name and email come with their answers only where they allowed it; the
+   * rule is in `reservations/backer-answers.ts`. Only for the Founder's own
+   * campaign, like every route here.
+   */
+  router.get(`${FOUNDER_HOME_PATH}/campaigns/:campaignId/backer-answers`, founder, async (req, res) => {
+    const campaignId = await resolve(req, res);
+    if (!campaignId) return;
+    // A backer's words are not something a browser or anything between should keep a copy of.
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ answers: await readBackerAnswers(db, campaignId) });
+  });
 
   /**
    * F4. §25.7's ask. Ungated: it records what a Founder needs and grants

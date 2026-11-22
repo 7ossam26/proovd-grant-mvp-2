@@ -789,7 +789,7 @@ function useHandoff(
 
 /* ── The cards that open and close a run ──────────────────────────────────── */
 
-function Card({ art, kicker, title, body, primary, onPrimary, secondary, onSecondary }: {
+export function Card({ art, kicker, title, body, primary, onPrimary, secondary, onSecondary, night = false }: {
   art: string;
   kicker: string;
   title: string;
@@ -798,6 +798,8 @@ function Card({ art, kicker, title, body, primary, onPrimary, secondary, onSecon
   onPrimary: () => void;
   secondary?: string;
   onSecondary?: () => void;
+  /** With no page behind it to dim: it stands on the dark field the demo loads on. */
+  night?: boolean;
 }) {
   const id = useId();
   const go = useRef<HTMLButtonElement>(null);
@@ -825,7 +827,7 @@ function Card({ art, kicker, title, body, primary, onPrimary, secondary, onSecon
     }
   };
   // The letter's layout: the words on a card, and the mint button under it, as wide.
-  return <div className="tour-veil" ref={veil} onKeyDown={onKeyDown}>
+  return <div className={`tour-veil${night ? ' is-night' : ''}`} ref={veil} onKeyDown={onKeyDown}>
     <section className="tour-card" ref={card} role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-body`}>
       <div className="tour-card__paper">
         <img className="tour-card__art" src={art} alt="" />

@@ -111,6 +111,7 @@ const CONTENT_LINES: Record<string, string> = {
   correction_needed:
     'Content verification: a correction was requested on your first post and is still open.',
   rejected: 'Content verification: your first post was rejected. Support can walk you through it.',
+  removed: 'Content verification: Proovd removed your post after accepting it. Support can walk you through it.',
 };
 
 export type CreatorCloseResult =

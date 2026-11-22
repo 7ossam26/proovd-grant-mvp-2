@@ -22,6 +22,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { appRoutes } from '../../routes.js';
 import { RESET_ACKNOWLEDGEMENT } from './SignIn.js';
 import { roleHome } from './api.js';
+import { rememberPlace } from '../../lib/lastPlace.js';
 
 /**
  * The real route table in a memory router — `appRoutes`' own `Root` supplies
@@ -94,7 +95,26 @@ function signsInAs(role: 'founder' | 'affiliate' | 'admin'): Reply2 {
 
 beforeEach(() => {
   vi.unstubAllGlobals();
+  // The page each account was last on is kept in the browser: one test's must not be the next one's.
+  window.localStorage.clear();
 });
+
+/**
+ * As `stub`, for a case that ends on a page whose own reads are not its
+ * subject: anything unnamed answers 503, which every page has a state for.
+ */
+function stubThrough(replies: Record<string, Reply2>) {
+  stub(replies);
+  const named = vi.mocked(fetch);
+  const answer = named.getMockImplementation()!;
+  named.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+    try {
+      return await answer(input, init);
+    } catch {
+      return { ok: false, status: 503, json: async () => ({}) } as Response;
+    }
+  });
+}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -326,6 +346,76 @@ describe('§5.1–§5.3 — the role decides where you land, and is never render
     });
   });
 
+  it('opens the page the account was last on, rather than its front door', async () => {
+    // Kept as they used the product (`RequireRole` records each page it shows).
+    rememberPlace('someone@example.com', '/campaigns/c-9/setup/review');
+    stubThrough({
+      '/api/auth/sign-in/email': { status: 200, body: {} },
+      '/api/account/me': signsInAs('founder'),
+    });
+
+    const user = userEvent.setup();
+    const { router } = renderAt('/signin');
+    await user.type(await screen.findByLabelText(/email address/i), 'someone@example.com');
+    await user.type(screen.getByLabelText(/^password$/i), 'a-real-password');
+    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/campaigns/c-9/setup/review');
+    });
+  });
+
+  it('keeps one account’s last page from the next person to sign in on that browser', async () => {
+    rememberPlace('somebody-else@example.com', '/campaigns/c-9/setup/review');
+    stubThrough({
+      '/api/auth/sign-in/email': { status: 200, body: {} },
+      '/api/account/me': signsInAs('founder'),
+      '/api/founder/campaigns': { status: 200, body: { campaigns: [] } },
+    });
+
+    const user = userEvent.setup();
+    const { router } = renderAt('/signin');
+    await user.type(await screen.findByLabelText(/email address/i), 'someone@example.com');
+    await user.type(screen.getByLabelText(/^password$/i), 'a-real-password');
+    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/campaigns');
+    });
+  });
+
+  it('shows no page between the password and the product', async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    stubThrough({
+      '/api/auth/sign-in/email': { status: 200, body: {} },
+      '/api/account/me': signsInAs('founder'),
+      '/api/founder/campaigns': { status: 200, body: { campaigns: [] } },
+    });
+    // The read that says who signed in is held open, so what shows meanwhile can be looked at.
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    let signedIn = false;
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/auth/sign-in/email') signedIn = true;
+      else if (url === '/api/account/me' && signedIn) await held;
+      return answer(input, init);
+    });
+
+    const user = userEvent.setup();
+    const { router } = renderAt('/signin');
+    await user.type(await screen.findByLabelText(/email address/i), 'someone@example.com');
+    await user.type(screen.getByLabelText(/^password$/i), 'a-real-password');
+    await user.click(screen.getByRole('button', { name: /^sign in$/i }));
+
+    expect(await screen.findByRole('button', { name: /signing in/i })).toBeTruthy();
+    expect(screen.queryByText(/opening your account/i)).toBeNull();
+    release();
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/campaigns');
+    });
+  });
+
   it('never prints the internal role name (§3.1)', async () => {
     stub({
       '/api/auth/sign-in/email': { status: 200, body: {} },
@@ -554,37 +644,49 @@ describe('§1.1 — a signed-in Founder has somewhere to be', () => {
     body: { account: { role: 'founder', email: 'f@example.com', name: 'F' } },
   };
 
-  it('lists their campaigns with one destination each (§33.11.4)', async () => {
-    stub({
+  const campaign = (campaignId: string, status: string) => ({ campaignId, status, type: 'pre_build', listingPaid: true, highEffort: false });
+
+  /**
+   * There was a page here that listed the campaigns and waited for one to be
+   * picked (and offered sign-out). The owner had it removed on 2026-11-20: a
+   * Founder goes straight into their campaign, on the page its state calls for.
+   */
+  it('opens their campaign straight away, with no page to pick it on', async () => {
+    stubThrough({
       '/api/account/me': SIGNED_IN_FOUNDER,
-      '/api/founder/campaigns': {
-        status: 200,
-        body: {
-          campaigns: [
-            {
-              campaignId: 'c-1',
-              status: 'live',
-              type: 'pre_build',
-              listingPaid: true,
-              highEffort: false,
-            },
-          ],
-        },
-      },
+      '/api/founder/campaigns': { status: 200, body: { campaigns: [campaign('c-1', 'live')] } },
     });
 
-    const { container } = renderAt('/campaigns');
-    await screen.findByRole('heading', { level: 1, name: /your campaigns/i });
+    const { router } = renderAt('/campaigns');
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/campaigns/c-1/home');
+    });
+    expect(screen.queryByRole('heading', { level: 1, name: /your campaigns/i })).toBeNull();
+  });
 
-    const open = screen.getByRole('link', { name: /open the campaign home/i });
-    expect(open.getAttribute('href')).toBe('/campaigns/c-1/home');
+  it('opens the page each campaign state calls for', async () => {
+    stubThrough({
+      '/api/account/me': SIGNED_IN_FOUNDER,
+      '/api/founder/campaigns': { status: 200, body: { campaigns: [campaign('c-1', 'listing_fee_pending')] } },
+    });
 
-    // §3.1: the customer-facing model name, never the internal one.
-    const text = container.textContent ?? '';
-    expect(text).toContain('Idea Campaign');
-    expect(text).not.toMatch(/pre[_-]build|pre[_-]launch/i);
-    // …and no internal lifecycle word either.
-    expect(text).not.toMatch(/\blive\b.*\bstatus\b|affiliate_response_and_build/i);
+    const { router } = renderAt('/campaigns');
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/campaigns/c-1/setup/fee');
+    });
+  });
+
+  it('with more than one campaign, opens the one they were last in', async () => {
+    rememberPlace('f@example.com', '/campaigns/c-2/build');
+    stubThrough({
+      '/api/account/me': SIGNED_IN_FOUNDER,
+      '/api/founder/campaigns': { status: 200, body: { campaigns: [campaign('c-1', 'live'), campaign('c-2', 'live')] } },
+    });
+
+    const { router } = renderAt('/campaigns');
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/campaigns/c-2/home');
+    });
   });
 
   it('answers an empty account with a named state, not a blank page (§27.1)', async () => {

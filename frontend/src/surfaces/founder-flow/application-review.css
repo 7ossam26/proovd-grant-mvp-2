@@ -21,7 +21,9 @@
  .ff-application-review__stage { position:relative; inset:auto; width:100%; height:auto; min-height:100svh; box-sizing:border-box; display:flex; flex-direction:column; justify-content:center; padding:136px 24px 56px; transform:none !important; }
  .ff-application-review__top { top:28px; left:24px; right:24px; align-items:center; }
  .ff-application-review__logo { width:108px; height:auto; }
- .ff-application-review__help { font-size:15px; }
+ /* Thumbs (2026-11-20): the same word in the same place, with a 44px touch
+    area (it was 39 by 30). */
+ .ff-application-review__help { font-size:15px; padding:11px 8px; margin:-11px -8px; }
  .ff-application-review__lockup { position:static; width:100%; }
  .ff-application-review__art { width:100%; height:auto; }
  .ff-application-review__head { margin-top:42px; font-size:38px; line-height:1.15; }

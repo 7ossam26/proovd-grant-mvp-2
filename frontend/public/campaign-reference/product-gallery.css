@@ -1,7 +1,12 @@
 /* Three product cards: the top half is one picture, a phone rising from its
    bottom edge; the bottom half holds the caption on a single, unwrapped line. */
 #product.product-bento-gallery{--product-ink:#19181b;--product-body:#444248;--product-lead-tint:color-mix(in srgb,var(--brand-solid) 6%,white);--product-edit-tint:color-mix(in srgb,var(--brand-solid) 10%,white);--product-caption-tint:color-mix(in srgb,var(--brand-solid) 16%,white);position:relative;color:var(--product-ink)}
-#product .product-bento-inner{box-sizing:border-box;width:calc(100% - 48px);max-width:1280px;margin-inline:auto;padding-block:80px}
+/* The cards stand midway between what is above them and what is below (2026-11-20, the owner: "center this between
+   them"). With 80px above and below, they sat close under the hero with a long empty stretch after them, because the
+   section that follows is a full window tall with its own words centred in it. product-gallery.js measures how far
+   down that section its first words start, and gives the cards the same room above (--product-lead) and none of their
+   own below (--product-trail); with nothing measured, the 80px stand. */
+#product .product-bento-inner{box-sizing:border-box;width:calc(100% - 48px);max-width:1280px;margin-inline:auto;padding-block:var(--product-lead,80px) var(--product-trail,80px)}
 #product .product-bento-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:stretch}
 #product .product-bento-tile{box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;min-width:0;margin:0;padding:0;border:0;border-radius:28px;box-shadow:none;overflow:hidden}
 #product .product-bento-lead{background:var(--product-lead-tint)}
@@ -19,7 +24,7 @@ html.cz-armed #product .product-bento-tile.cz-in:not(.cz-settled):not(.product-b
 @keyframes pg-phone-rise{from{transform:translateY(42%)}to{transform:none}}
 @media(prefers-reduced-motion:reduce){#product .product-bento-media img{animation:none !important;transform:none !important}}
 @media(max-width:760px){
- #product .product-bento-inner{width:calc(100% - 40px);max-width:460px;padding-block:64px}
+ #product .product-bento-inner{width:calc(100% - 40px);max-width:460px;padding-block:var(--product-lead,64px) var(--product-trail,64px)}
  #product .product-bento-grid{grid-template-columns:minmax(0,1fr);gap:24px}
  #product .product-bento-media{height:340px}
  #product .product-bento-media img{width:min(64%,260px)}
@@ -31,29 +36,40 @@ html.cz-armed #product .product-bento-tile.cz-in:not(.cz-settled):not(.product-b
    card, two or four sit in pairs, and three or more fill rows of three.
    Each shot keeps its own shape (2026-11-20; a photo used to be cut to cover
    its card and a tall screenshot ran off the card's foot): the whole picture
-   or video, never cropped and never stretched. It is sized from its width and
+   or video, never cropped and never stretched. Its shape is its width and
    height — --shot-w / --shot-h as recorded for the upload (Main.dc.html), then
-   --natural-w / --natural-h once the file has loaded (product-gallery.js) — as
-   large as the card's width and a height limit allow, and sits centred on the
-   card's own tint, set in from the card's edges in line with the caption under
-   it. The cards of a row share the tallest one's height, so a row of mixed
-   shapes still reads as one row; any room left over is the card's tint. */
+   --natural-w / --natural-h once the file has loaded (product-gallery.js).
+
+   The picture is the top of its card (the owner, the same day: "the pics should
+   fill, no borders around them, and the cards are underneath them, rounded,
+   connected to them"): it runs the card's full width, edge to edge, as tall as
+   its shape makes it, under the card's own rounded corners, and the card's tint
+   carries on beneath it with the caption. It first stood inside the tint with
+   a margin all round, which read as a picture in a frame. The cards of a row
+   still share the tallest one's height; a shorter picture's caption follows
+   straight under it, and the room left over is at the card's foot.
+
+   A shot taller than it is wide (data-shape=tall: a phone screenshot) cannot
+   run the width of a card without being cut or standing far too tall, so that
+   one keeps the earlier arrangement: whole, up to a height limit, centred on
+   the tint and set in from the card's edges. */
 #product .product-bento-grid[data-count="1"]{grid-template-columns:minmax(0,1fr);max-width:880px;margin-inline:auto}
 #product .product-bento-grid[data-count="2"],
 #product .product-bento-grid[data-count="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}
 #product .product-bento-founder{background:var(--product-lead-tint);--w:var(--natural-w,var(--shot-w,4));--h:var(--natural-h,var(--shot-h,3));--shot-limit:clamp(300px,28vw,420px);--shot-inset:clamp(24px,2.6vw,36px)}
 #product .product-bento-grid[data-count="2"] .product-bento-founder,
 #product .product-bento-grid[data-count="4"] .product-bento-founder{--shot-limit:clamp(320px,34vw,480px)}
-/* A single shot's card is as wide as its picture needs, so a tall one does not stand alone in a wide empty card. */
-#product .product-bento-grid[data-count="1"] .product-bento-founder{--shot-limit:clamp(340px,42vw,560px);justify-self:center;width:min(100%,max(440px,calc(var(--shot-limit) * var(--w) / var(--h) + 2 * var(--shot-inset))))}
-#product .product-bento-founder .product-bento-media{flex:1 1 auto;align-items:center;height:auto;padding:var(--shot-inset) var(--shot-inset) 0;overflow:visible}
-#product .product-bento-founder .product-bento-media :is(img,video){display:block;flex:none;width:min(100%,calc(var(--shot-limit) * var(--w) / var(--h)));max-width:100%;height:auto;aspect-ratio:var(--w) / var(--h);object-fit:contain;border-radius:14px;box-shadow:none;background:none}
-/* The picture and the caption of every card in a row share the row's two lines (subgrid), so the pictures are
-   centred in equal spaces and the headings start on one line however long each caption runs. Without subgrid the
-   cards still share a height; only the headings may start a little apart. */
-@supports (grid-template-rows:subgrid){
- #product .product-bento-founder{display:grid;grid-template-rows:subgrid;grid-row:span 2;row-gap:0}
-}
+/* A single shot's card is as wide as its picture: a wide one up to the grid's own width, at the height limit. */
+#product .product-bento-grid[data-count="1"] .product-bento-founder{--shot-limit:clamp(340px,42vw,560px);justify-self:center;width:min(100%,max(440px,calc(var(--shot-limit) * var(--w) / var(--h))))}
+#product .product-bento-founder .product-bento-media{display:block;flex:none;height:auto;padding:0;overflow:hidden}
+#product .product-bento-founder .product-bento-media :is(img,video){display:block;width:100%;max-width:none;height:auto;aspect-ratio:var(--w) / var(--h);object-fit:cover;border-radius:0;box-shadow:none;background:none}
+/* The caption takes what is left of the card, so the tint under a shorter picture is all the caption's. */
+#product .product-bento-founder figcaption{flex:1 1 auto}
+/* A tall shot: whole, on the tint, set in from the card's edges, as wide as the height limit lets it be. */
+#product .product-bento-grid[data-count="1"] .product-bento-founder[data-shape=tall]{width:min(100%,max(440px,calc(var(--shot-limit) * var(--w) / var(--h) + 2 * var(--shot-inset))))}
+#product .product-bento-founder[data-shape=tall] .product-bento-media{display:flex;justify-content:center;align-items:center;flex:1 1 auto;padding:var(--shot-inset) var(--shot-inset) 0;overflow:visible}
+#product .product-bento-founder[data-shape=tall] .product-bento-media :is(img,video){flex:none;width:min(100%,calc(var(--shot-limit) * var(--w) / var(--h)));max-width:100%;object-fit:contain;border-radius:14px}
+#product .product-bento-founder[data-shape=tall] figcaption{flex:none}
 @media(max-width:760px){
  #product .product-bento-grid[data-count]{grid-template-columns:minmax(0,1fr)}
  /* Phones: one card to a row, so a tall shot may stand taller than a desktop row lets it. */

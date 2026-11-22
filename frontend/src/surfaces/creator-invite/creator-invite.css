@@ -117,4 +117,37 @@
   .ci-profile[data-input-active='true'] .ci-profile__photo { display:none; }
   .ci-profile[data-input-active='true'] .ci-profile__field--bio { height:104px; }
 }
+
+/*
+ * Phones, for a thumb in a browser (2026-11-20). The screen a phone's browser
+ * really shows is shorter than the phone (its bars take about a fifth), so the
+ * sizes that decide whether the way on is in view follow the small viewport
+ * height (svh): at a tall screen they are what they were, on a short one they
+ * give way. Everything pressed is at least 44px.
+ */
+@media (max-width:700px) {
+  /* HELP: the same word, with a thumb's room round it. */
+  .ci-head__help { margin:-8px -10px; padding:14px 10px; }
+  /* The opening's second line: its note sat 8px under the heading (2.2vw of a phone). */
+  .ci-intro__setup p { margin-top:16px; }
+
+  /* How we have you on file: the photo gives way on a short screen, so Confirm is in view without scrolling. */
+  .ci-profile { padding-top:min(96px, 13.4svh); }
+  .ci-profile__photo { width:min(62vw, 260px, calc(36.6svh - 65px)); }
+  .ci-profile__edit { height:44px; border-radius:22px; }
+  .ci-profile__select { height:44px; }
+  /* The whole pill opens the list, not only the word in it: the list's own box is stretched over the pill. */
+  .ci-profile__select select { margin:-13px -12px -13px -64px; padding:13px 12px 13px 64px; }
+  /*
+   * Fixing what we got wrong: the photo folds away for as long as the fields
+   * are open (it used to come and go with the keyboard, moving every field
+   * each time), so the fields and Done sit whole on the screen.
+   */
+  .ci-profile[data-editing] .ci-profile__photo { display:none; }
+  .ci-profile[data-editing] .ci-profile__field--bio { height:104px; }
+  /* While typing: the fields and Done fit above the keyboard on a tall phone, and on a short one the page scrolls to them. */
+  .ci-profile[data-input-active='true'] { padding-bottom:calc(var(--kb-height, 0px) + 24px); }
+  .ci-profile[data-input-active='true'] .ci-profile__field--bio { height:88px; }
+  .ci-profile[data-input-active='true'] .ci-profile__done { margin-top:16px; }
+}
 .ci-match__next { position:fixed; z-index:6; background:#013f17; }

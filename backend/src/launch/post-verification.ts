@@ -32,9 +32,21 @@
  * without it. That is one number for the dashboards to draw from. It is not a
  * lifecycle change: `campaigns.status` and the launch are still never touched.
  * A later pass leaves the day where Admin moved it.
+ *
+ * ── An accepted post can be removed (2026-11-20) ────────────────────────────
+ * Admin may take a passed post off afterwards (`removeAcceptedPost`). It is
+ * the one change a decided post can still take, and it is not a fourth §17
+ * outcome: the post becomes `removed`, so it stops counting as accepted
+ * everywhere, and nothing else follows. The affiliate's link and association
+ * stay as they were, no enforcement opens, and no money moves.
+ *
+ * The sim day stays where it is, even when the post was the campaign's only
+ * accepted one. The day moves only when Admin moves it; a removal that reset it
+ * would throw away the day Admin had walked the campaign to, and would restart
+ * it at day 1 on the next accept. Admin can move it back by hand.
  */
 
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
 import { campaignAffiliateAssociations } from '../db/schema/domain.js';
 import { trackingLinks } from '../db/schema/decisions.js';
@@ -42,7 +54,7 @@ import { creatorPostSubmissions, type CreatorPostSubmission } from '../db/schema
 import type { AuditWriter } from '../auth/audit.js';
 import { transitionAssociation } from '../affiliates/recruitment.js';
 import { OUTCOME_EFFECTS, checklistComplete, failedChecks, type PostOutcome } from './logic.js';
-import { startSim } from '../campaign/sim.js';
+import { readSimDay, startSim } from '../campaign/sim.js';
 import { affiliateHandleOf, tellFounder } from '../founder-notifications/feed.js';
 
 type Executor = Pick<Database, 'select' | 'insert' | 'update'>;
@@ -310,6 +322,87 @@ export async function verifyPost(
   }
 
   return result;
+}
+
+/* ── Remove an accepted post (2026-11-20) ──────────────────────────────────── */
+
+export type RemoveOutcome =
+  | { status: 'removed'; submission: CreatorPostSubmission }
+  /** Not an accepted post: still waiting, sent back, rejected, or removed already. Nothing changed. */
+  | { status: 'not_accepted'; submission: CreatorPostSubmission }
+  | { status: 'not_found' };
+
+/**
+ * Admin removes a post it had accepted. Only a `passed` post can be removed;
+ * anything else is answered as it stands and changes nothing, so a second
+ * removal is a no-op.
+ *
+ * The row keeps who decided last and when, as every decision does: `verifiedBy`
+ * and `verifiedAt` become the Admin who removed it and the moment they did. Who
+ * accepted it, and when, goes into the audit event as its prior value, beside
+ * the `creator_post.passed` event the acceptance wrote. The seven checks stay
+ * on the row as they were recorded.
+ *
+ * Nothing else is touched: not the affiliate's link or association, not the
+ * campaign, and not its sim day (see the head of this file).
+ */
+export async function removeAcceptedPost(
+  db: Database,
+  deps: PostVerificationDeps,
+  input: { submissionId: string; actor: string; now?: Date },
+): Promise<RemoveOutcome> {
+  const now = input.now ?? new Date();
+
+  return db.transaction(async (tx): Promise<RemoveOutcome> => {
+    const [submission] = await tx
+      .select()
+      .from(creatorPostSubmissions)
+      .where(eq(creatorPostSubmissions.id, input.submissionId))
+      .for('update')
+      .limit(1);
+    if (!submission) return { status: 'not_found' };
+    if (submission.status !== 'passed') return { status: 'not_accepted', submission };
+
+    const [updated] = await tx
+      .update(creatorPostSubmissions)
+      .set({ status: 'removed', verifiedAt: now, verifiedBy: input.actor, updatedAt: now })
+      .where(and(eq(creatorPostSubmissions.id, submission.id), eq(creatorPostSubmissions.status, 'passed')))
+      .returning();
+
+    // For the trail: how many accepted posts the campaign has left, and the day its sim was left on.
+    const [left] = await tx
+      .select({ accepted: sql<number>`count(*)::int` })
+      .from(creatorPostSubmissions)
+      .where(and(eq(creatorPostSubmissions.campaignId, submission.campaignId), eq(creatorPostSubmissions.status, 'passed')));
+    const simDay = await readSimDay(tx, submission.campaignId);
+
+    await deps.audit(
+      {
+        action: 'creator_post.removed',
+        targetType: 'campaign_affiliate_association',
+        targetId: submission.associationId,
+        internalReason:
+          'Admin removed a post it had accepted. It no longer counts as an accepted post and is not shown to the Founder. ' +
+          'The affiliate, their link and the campaign’s sim day are left as they were; no money moves (§33.4.7).',
+        priorValue: {
+          status: 'passed',
+          verifiedAt: submission.verifiedAt?.toISOString() ?? null,
+          verifiedBy: submission.verifiedBy,
+        },
+        newValue: {
+          submissionId: submission.id,
+          outcome: 'removed',
+          postUrl: submission.postUrl,
+          acceptedPostsLeft: left?.accepted ?? 0,
+          simDay,
+        },
+        actorId: input.actor.replace(/^admin:|^user:/, '') || null,
+      },
+      tx,
+    );
+
+    return { status: 'removed', submission: updated ?? submission };
+  });
 }
 
 /* ── Reads ─────────────────────────────────────────────────────────────────── */

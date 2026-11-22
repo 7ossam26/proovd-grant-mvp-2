@@ -913,7 +913,7 @@ export interface AccountPost {
   url: string;
   channel: string | null;
   submittedAt: string;
-  /** `submitted`, `passed`, `correction_needed` or `rejected`. */
+  /** `submitted`, `passed`, `correction_needed` or `rejected`; `removed` once Proovd took an accepted one off. */
   status: string;
 }
 
@@ -923,6 +923,15 @@ export interface AccountMatches {
 }
 
 export const fetchAccountMatches = (): Promise<AccountMatches> => sessionCall('/api/creator/matches');
+
+/**
+ * What an account changes about itself from its homepage's settings (2026-11-20): the handle, audience and bio a
+ * Founder reads, and its picture (`null` takes it off). Only what is named changes; who they now are comes back.
+ */
+export interface AccountDetailsPatch { handle?: string; audience?: string; bio?: string; photo?: string | null }
+
+export const saveAccountDetails = (patch: AccountDetailsPatch): Promise<{ profile: AccountMatches['profile'] }> =>
+  sessionCall('/api/creator/details', { method: 'PUT', body: JSON.stringify(patch) });
 
 export const answerMatch = (associationId: string, decision: MatchAnswer): Promise<{ state: AccountPitch['state'] }> =>
   sessionCall(`/api/creator/matches/${encodeURIComponent(associationId)}/decision`, {

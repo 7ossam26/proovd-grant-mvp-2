@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode, type RefObject } from 'react';
 import { founderDashboardPath } from '@proovd/shared';
 import { DATA_LINK_FEEDBACK, type FeedbackContent } from './founder-feedback-data.js';
 import {
@@ -60,8 +60,11 @@ export interface HomeKit {
    * A homepage that is somebody's own and no shop's (the Creator's): its head is their picture alone, with no
    * name and no link beside it (2026-11-20, the owner: "remove it and the name, keep just the profile pic").
    * Null keeps the founder's shop: its name, the link to its campaign page, and the Founder's picture.
+   *
+   * Its picture opens their settings where the kit draws some (`settings`, 2026-11-20): the picture is then a
+   * button, as the Founder's is. The Founder's own settings come from their account (`home-account`), not from here.
    */
-  head: { avatar: string } | null;
+  head: { avatar: string; settings?: (panel: HeadPanel) => ReactNode } | null;
   /** The Founder's own picture beside their shop's name (2026-11-17); absent on the sample, which keeps its own. */
   avatar?: string;
   /**
@@ -341,6 +344,14 @@ export function kitOnDay(kit: HomeKit, day: number): HomeKit {
     money: { ...kit.money, total: made.raised, cut: made.yourCut, dayLine: `Day ${made.day} of Campaign`, progress: moneyProgressAt(day), series: moneyRaisedAt(day) },
     payouts: { ...kit.payouts, balance, withdrawals: day >= CAMPAIGN_DAYS ? kit.payouts.withdrawals : [] },
   };
+}
+
+/** What a panel opened from the head's picture is given: whether it is open, the button it opens from, and the picture on it. */
+export interface HeadPanel {
+  open: boolean;
+  onClosed: () => void;
+  anchor: RefObject<HTMLButtonElement | null>;
+  picture: string;
 }
 
 export interface FeedbackKit {

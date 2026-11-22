@@ -25,8 +25,8 @@ import {
   type StageProps,
 } from './recordGroup.js';
 import { buildContentGroups, readSupplement, type SetupRow } from './setupFields.js';
-import { centsFromDollars, savePageDesign } from './contentEdits.js';
-import { PageExtras, ProductShotsEditor } from './pageExtras.js';
+import { centsFromDollars, savePageDesign, uploadFile } from './contentEdits.js';
+import { PageExtras, ProductShotsEditor, workflowShotProblem } from './pageExtras.js';
 
 const enc = encodeURIComponent;
 
@@ -173,7 +173,11 @@ const DESIGN_MESSAGES = new Map<unknown, 'design' | 'brand' | 'checks' | 'ideas'
  *  · everything else the editor changes — text in the page's own sections, text
  *    and background colours, the brand, the feature list's check marks, and the
  *    lines the idea box types out (which only Admin sets) — saves as the page's
- *    design.
+ *    design;
+ *  · the picture in "Keep the moment" (2026-11-20) — a click on it picks a
+ *    file, which goes up as the campaign's own (`workflow_shot`) and takes the
+ *    place of the Founder's first product shot there. Going back to the
+ *    default is under the page, in "How it works picture" (`pageExtras.tsx`).
  *
  * The editor says "Saving…" and "Saved to the campaign" from the replies this
  * sends back. A refused change is said in the editor, and the reload puts the
@@ -201,7 +205,7 @@ export function AdminPageEditor({
     const receive = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
       const data = event.data as
-        | { type?: unknown; key?: unknown; value?: unknown; items?: unknown; brand?: unknown; checks?: unknown; ideas?: unknown }
+        | { type?: unknown; key?: unknown; value?: unknown; items?: unknown; brand?: unknown; checks?: unknown; ideas?: unknown; file?: unknown }
         | null;
       const { campaignId: id, onSaved: saved } = latest.current;
       if (data?.type === 'proovd:campaign:ready') {
@@ -220,6 +224,22 @@ export function AdminPageEditor({
             saved();
           },
         );
+      }
+      if (data?.type === 'proovd:campaign:shot') {
+        // The file picked on the page for the picture in "Keep the moment": checked here as the section under
+        // the page checks it, then uploaded. The reload that follows gives the page its new picture.
+        const file = data.file instanceof File ? data.file : null;
+        const problem = file ? workflowShotProblem(file) : 'That file couldn’t be read as a picture.';
+        if (!file || problem) reply({ ok: false, what: 'shot', message: problem });
+        else {
+          void uploadFile(id, file, 'workflow_shot', '').then(
+            () => {
+              reply({ ok: true, what: 'shot' });
+              saved();
+            },
+            (e: unknown) => reply({ ok: false, what: 'shot', message: failed(e) }),
+          );
+        }
       }
       const what = DESIGN_MESSAGES.get(data?.type);
       if (data && what) {

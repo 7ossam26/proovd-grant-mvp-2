@@ -1,0 +1,163 @@
+/* The page under a thumb (2026-11-20). Phone-only adaptations, top of the page to its foot: nothing here applies
+   above 600px wide, so the desktop page is exactly as it was. Same sections, same copy, same look; what changes is
+   what a thumb in a phone browser trips over:
+   - anything pressed is at least 44px tall, with room between neighbours;
+   - nothing is sized past what a phone's window shows at once (the window's own height is 100svh here: the page
+     sits in a frame the height of what the browser shows, bars and all);
+   - text that has to be read is 13px or more;
+   - the "See what you get" tab stays at the window's foot the whole way down (campaign-chrome.js).
+   It is linked last, so it has the final word; rules are written to out-rank the page's own (`html body …`,
+   and `!important` only where the rule it answers has it). */
+@media (max-width:600px) {
+
+  /* ── Header ───────────────────────────────────────────────────────────────
+     The four links were 22px tall with 13px words. Each is now a 44px target; the row sits closer under the logo so
+     the header is no taller than it was. */
+  html body #campaign-page > header { margin-top:max(12px,env(safe-area-inset-top,0px)) !important; row-gap:4px !important; }
+  html body #campaign-page > header #campaign-logo { display:inline-flex; align-items:center; min-width:44px; min-height:44px; }
+  html body #campaign-page > header nav { gap:0 !important; font-size:14px !important; }
+  html body #campaign-page > header nav a { display:inline-flex; align-items:center; min-height:44px; padding-inline:10px; }
+  html body #campaign-page > header nav a:first-child { margin-left:-10px; }
+  html body #campaign-page > header nav a:last-child { margin-right:-10px; }
+
+  /* ── Hero ─────────────────────────────────────────────────────────────────
+     The picture was 450px tall whatever the window, so in a phone browser (about 640 to 700px of window once its
+     bars are counted) the first screen was the logo and the picture, with the headline out of sight. It now leaves
+     room for the first lines of the headline: it stops at the window's height less what stands around it, keeps its
+     own proportions (so every kind of card in it scales as one), and stands centred when that makes it narrower. */
+  html body #campaign-page #hero {
+    --phone-media-height:clamp(260px,calc(100svh - 300px),calc(min(352px,100vw - 40px) * .97 * 466 / 351.62));
+    padding:28px 0 56px;
+  }
+  html body #campaign-page #hero #hero-carousel { box-sizing:border-box; max-width:calc(var(--phone-media-height) * 351.62 / 466); padding-bottom:32px; }
+  html body #campaign-page #hero #hero-media { --hero-media-height:var(--phone-media-height); }
+  /* The slide dots were a 32px strip of 19px buttons with no room between them. The strip is 44px tall now, its
+     buttons as wide as the picture's width allows, and it stands centred under the picture. Swiping the picture
+     still changes the slide; the dots are the second way, as on a phone's own page controls. */
+  html body #campaign-page #hero #hero-media .cp-controls {
+    --pill-unit:1.1px;
+    inset:calc(100% + 6px) 0 auto 0 !important;
+    width:max-content;
+    max-width:100%;
+    margin-inline:auto !important;
+  }
+  html body #campaign-page #hero #hero-media .cp-controls .cp-dot { flex:1 1 calc(24 * var(--pill-unit)); min-width:14px; }
+  html body #campaign-page #hero #hero-media .cp-controls .cp-dot[aria-current=true] { flex:1.5 1 calc(36 * var(--pill-unit)); }
+  html body #campaign-page #hero #hero-media .cp-controls .cp-auto { flex:none; width:44px; }
+  /* The line that says when a backer is charged: 12px underlined, now 13px. */
+  html body #campaign-page #hero-action .hero-payment-footer > details { font-size:13px !important; }
+  html body #campaign-page #hero-action .hero-payment-footer > details > div { font-size:14px; }
+
+  /* ── "See what you get" ───────────────────────────────────────────────────
+     On a phone the tab is docked at the window's foot (campaign-chrome.js keeps it there the whole way down and
+     takes it away while a Preorder button is on screen). It reaches the very edge of the screen, with the home
+     indicator's room inside it, so nothing shows beneath it. */
+  .cp-perks-focus-wrap { right:calc(16px + env(safe-area-inset-right,0px)); bottom:0; }
+  .cp-perks-focus-wrap > .cp-perks-button { min-height:calc(56px + env(safe-area-inset-bottom,0px)); padding:14px 18px calc(14px + env(safe-area-inset-bottom,0px)); font-size:18px; }
+
+  /* ── Product cards ────────────────────────────────────────────────────────
+     A card's heading was 28px, as big as the page's headline (29px); it is 24px, with its line 16px, so a card and
+     its words are read in one look. A tall shot keeps the height it was given for phones (118vw), but never more
+     than the window can show with its caption: in a short window it used to run past the foot of the screen. */
+  html body #campaign-page #product .product-bento-grid { gap:20px; }
+  html body #campaign-page #product .product-bento-grid[data-count] .product-bento-founder { --shot-limit:max(260px,min(118vw,500px,100svh - 230px)); }
+  html body #campaign-page #product .product-bento-tile figcaption { padding:20px 22px 24px; }
+  html body #campaign-page #product .product-bento-tile h3 { font-size:24px; }
+  html body #campaign-page #product .product-bento-tile p { margin-top:8px; font-size:16px; }
+
+  /* ── The story's video ────────────────────────────────────────────────────
+     The page is still held while the video's frame opens (story-video.css), but for less scrolling: 70% of a
+     window was two or three swipes of a thumb with the page standing still, which read as stuck. A little under
+     half a window is one swipe, and a flick carries straight through it.
+     The heading no longer drops its last word onto a third line at 375px. */
+  html body #campaign-page #story { --story-hold:46svh; }
+  html body #campaign-page #story .story-heading { font-size:clamp(28px,8.6vw,38px) !important; }
+
+  /* ── Section headings ─────────────────────────────────────────────────────
+     One size for every section's heading, under the 38 to 40px they had: at 375px "Preorder now. Pay
+     less." is one line where it dropped its last word, and the others break into even lines. */
+  html body #campaign-page :is(#build-together-heading,#love-heading,#plans-heading,#founder-heading,#updates-heading,#workflow-heading,#questions > h2,#closing h2) { font-size:clamp(28px,8.6vw,38px) !important; text-wrap:balance; }
+
+  /* ── What people say ──────────────────────────────────────────────────────
+     Each review was a card 360px wide drifting across a window of 375 to 412: it was whole on screen for a quarter
+     of a second. A card is now four fifths of the window, so a review can be read as it passes; a finger held on
+     the rows stops them (choreography.js), as resting the pointer there does on a desktop. Less empty room above
+     and below. */
+  html body #campaign-page #love > div:first-child { padding-top:72px !important; }
+  html body #campaign-page #love .love-rows { gap:12px !important; margin-top:36px !important; padding-bottom:72px !important; }
+  html body #campaign-page #love .love-track { gap:12px !important; }
+  html body #campaign-page #love .love-track > figure { width:min(300px,80vw) !important; padding:18px 20px !important; }
+
+  /* ── Plans ────────────────────────────────────────────────────────────────
+     Three plans ran two and a half screens. The cards keep their look and their 59px buttons; the room inside
+     and between them is drawn in, so a plan and its button are seen together. */
+  html body #campaign-page #rewards.compact-plans .plans-inner { padding-block:56px; }
+  html body #campaign-page #rewards.compact-plans .plans-heading > p { margin-top:14px; font-size:17px; }
+  html body #campaign-page #rewards.compact-plans .plans-grid { gap:16px; margin-top:32px; }
+  html body #campaign-page #rewards.compact-plans .plan-card { padding:22px 20px 20px; }
+  html body #campaign-page #rewards.compact-plans .plan-price { margin:4px 0 10px; }
+  html body #campaign-page #rewards.compact-plans .plan-benefits { padding:10px 12px 4px; }
+  html body #campaign-page #rewards.compact-plans .plan-description { margin-top:12px; }
+  html body #campaign-page #rewards .plan-preorder-wrap { margin-top:20px; }
+  html body #campaign-page #rewards.compact-plans .plan-later-price { margin-top:10px; }
+  html body #campaign-page #rewards .plans-progress { margin-top:36px !important; }
+
+  /* ── The founder interview ────────────────────────────────────────────────
+     The line under the heading was set to the right, a desktop arrangement that on a phone left it hanging off
+     the far edge: it now sits under the heading, on its side. A finger on the bars can carry on down the page
+     (the bars took every touch, so a swipe that began there moved the recording and not the page); across them
+     it still drags the playhead, and a tap moves it (founder-interview.js). */
+  html body #campaign-page #maker .founder-interview-column { padding:64px 0; }
+  html body #campaign-page #maker .founder-interview-heading { gap:8px; margin-bottom:28px; }
+  html body #campaign-page #maker .founder-interview-intro { flex:1 1 100%; margin:0; text-align:left; }
+  html body #campaign-page #maker .founder-topic { text-align:left; }
+  html body #campaign-page #maker .founder-player-live .founder-waveform { touch-action:pan-y; }
+  html body #campaign-page #maker .founder-playback-caption { font-size:13px; }
+  html body #campaign-page #maker .founder-transcript-body { font-size:15px; }
+
+  /* ── Updates ──────────────────────────────────────────────────────────────
+     On a phone the letter is under the list, so a tapped update opened out of sight: the page now brings the
+     letter into view (choreography.js, turnPage). The join button runs the card's width, as its own rule meant it
+     to (its wrapper kept it to the width of its words). 120px above and below the section is 64. */
+  html body #campaign-page #updates { padding:64px 0 !important; }
+  html body #campaign-page #updates #updates-heading { margin-bottom:24px !important; }
+  html body #campaign-page #updates .mailbox-inbox-label > span { font-size:13px; }
+  html body #campaign-page #updates .mailbox-sender dl { font-size:13px; }
+  html body #campaign-page #updates .mailbox-reading-pane { scroll-margin-top:16px; }
+  html body #campaign-page #updates .mailbox-button-wrap { flex:1 1 100%; }
+
+  /* ── Keep the moment ──────────────────────────────────────────────────────
+     The caption under the picture is 13px. A tall picture keeps the height it was given for phones, but never
+     more than the window shows. The three cards' headings step down a size with the rest of the page. */
+  html body #campaign-page #workflow .workflow-inner { padding-block:64px; }
+  html body #campaign-page #workflow .workflow-portrait[data-shot=own] .workflow-shot { --shot-limit:max(260px,min(118vw,500px,100svh - 160px)); }
+  html body #campaign-page #workflow .workflow-portrait figcaption { font-size:13px; }
+  html body #campaign-page #workflow .workflow-tile { padding:22px; }
+  html body #campaign-page #workflow .workflow-tile h3 { font-size:26px; }
+  html body #campaign-page #workflow .workflow-finish h3 { font-size:30px; }
+
+  /* ── Questions ────────────────────────────────────────────────────────────
+     Each question is still one row to press, its full width and 64px or more tall; the rows are closer together
+     and the answers run the column's width. */
+  html body #campaign-page #questions { padding:64px 0 !important; gap:20px !important; }
+  html body #campaign-page #questions summary { gap:16px !important; padding:20px 0 !important; font-size:18px !important; }
+  html body #campaign-page #questions .faq-toggle { flex-basis:44px; width:44px; height:44px; }
+  html body #campaign-page #questions details > p { padding:0 0 20px !important; line-height:1.65 !important; }
+
+  /* ── Closing and footer ───────────────────────────────────────────────────
+     The two lines under the last Preorder button and the footer's note were 12px; they say when a backer pays,
+     so they are 13px. "Already preordered?" is 14px on its 44px row. The footer clears the home indicator. */
+  html body #campaign-page #closing { padding:56px 0 !important; }
+  html body #campaign-page #closing h2 { margin:8px 0 24px !important; }
+  html body #campaign-page #closing p { font-size:13px !important; }
+  html body #campaign-page > footer { padding-bottom:calc(28px + env(safe-area-inset-bottom,0px)) !important; }
+  html body #campaign-page > footer > a { display:inline-flex; align-items:center; min-height:44px; }
+  html body #campaign-page > footer > span { font-size:13px !important; }
+  html body #campaign-page > footer .footer-recover { font-size:14px !important; }
+}
+/* Narrow phones: the four header links still fit one row. */
+@media (max-width:350px) {
+  html body #campaign-page > header nav a { padding-inline:6px; }
+  html body #campaign-page > header nav a:first-child { margin-left:-6px; }
+  html body #campaign-page > header nav a:last-child { margin-right:-6px; }
+}

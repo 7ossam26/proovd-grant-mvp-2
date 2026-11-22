@@ -11,6 +11,8 @@
  * Only stored, not-removed uploads are read, oldest first: the mapping keeps
  * the ones the Founder approved for use on their campaign, gives each visual
  * its own card (with the text Admin wrote for it), and takes the latest logo.
+ * The picture Admin put in "Keep the moment" (2026-11-20) is read the same way,
+ * as its own field, and is never one of the cards.
  *
  * The page copy is Proovd's to write (2026-11-15): the headline, description
  * and story come only from what Admin writes. The Founder's problem, solution
@@ -142,6 +144,12 @@ export interface CampaignPageDesign {
    * lead line and body, in order. Absent: the page's sample updates; empty: none.
    */
   updates?: { items: Array<{ title: string; date: string; lead: string; body: string }> };
+  /**
+   * What Admin set for the checkout form a backer fills in (2026-11-20): the
+   * job its first question asks about, the alternatives the Founder named and
+   * the kinds of people its last question offers. Not drawn on the page.
+   */
+  checkout?: { job: string | null; alternatives: string[]; segments: string[] };
 }
 
 export interface CampaignPageContent {
@@ -161,6 +169,13 @@ export interface CampaignPageContent {
   story: string | null;
   /** Every approved product visual, in upload order: one card each. */
   visuals: CampaignPageVisual[];
+  /**
+   * The picture Admin put in the page's "Keep the moment" section (2026-11-20):
+   * the upload made for that place (`workflow_shot`), the latest one. Null while
+   * Admin has set none, and the page then shows its default there — the
+   * Founder's first product picture, else its own sample.
+   */
+  workflowShot: { id: string; src: string; alt: string; width: number | null; height: number | null } | null;
   founder: { name: string | null; avatar: string | null };
   plans: CampaignPagePlan[];
   faqs: CampaignPageFaq[];
@@ -194,7 +209,7 @@ export interface CampaignPageContent {
 
 export interface CampaignPageSourceAsset {
   id: string;
-  purpose: 'visual' | 'logo' | 'interview_audio';
+  purpose: 'visual' | 'logo' | 'interview_audio' | 'workflow_shot';
   contentType: string;
   width: number | null;
   height: number | null;
@@ -422,6 +437,9 @@ export function buildCampaignPageContent(
   const latestLogo = logos[logos.length - 1] ?? null;
   const recordings = usable.filter((asset) => asset.purpose === 'interview_audio');
   const latestRecording = recordings[recordings.length - 1] ?? null;
+  // Admin's own picture for "Keep the moment" (2026-11-20): an image, the latest one.
+  const workflowShots = usable.filter((asset) => asset.purpose === 'workflow_shot' && asset.contentType.startsWith('image/'));
+  const latestWorkflowShot = workflowShots[workflowShots.length - 1] ?? null;
 
   const visuals = usable
     .filter((asset) => asset.purpose === 'visual')
@@ -462,6 +480,15 @@ export function buildCampaignPageContent(
     description: text(build?.heroSubheadline),
     story: text(build?.publicStory),
     visuals,
+    workflowShot: latestWorkflowShot
+      ? {
+          id: latestWorkflowShot.id,
+          src: assetUrl(latestWorkflowShot.id),
+          alt: `${label}, product shot`,
+          width: latestWorkflowShot.width,
+          height: latestWorkflowShot.height,
+        }
+      : null,
     founder: {
       name: text(build?.founderDisplayName) ?? text(sources.founder?.name),
       avatar: avatarSource(sources.founder?.avatar),
@@ -531,7 +558,7 @@ export async function readCampaignPageSources(
             eq(campaignAssets.campaignId, campaignId),
             eq(campaignAssets.state, 'stored'),
             isNull(campaignAssets.removedAt),
-            inArray(campaignAssets.purpose, ['visual', 'logo', 'interview_audio']),
+            inArray(campaignAssets.purpose, ['visual', 'logo', 'interview_audio', 'workflow_shot']),
           ),
         )
         .orderBy(asc(campaignAssets.createdAt)),

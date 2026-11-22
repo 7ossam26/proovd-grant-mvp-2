@@ -14,6 +14,14 @@
  *    consumes it.
  *  - No reservation exists until SetupIntent succeeds (§33.5.4); a stored tax
  *    calculation and its total are what a later charge is bound to (§33.5.11).
+ *
+ * ── The checkout form (2026-11-20) ──────────────────────────────────────────
+ * `validate` now reads the form the owner wrote (`checkout-form.ts`): the
+ * backer's name and email, a phone number only if they gave one, and their
+ * answers to its four questions. It is read before any SetupIntent, like the
+ * rest of that step, so no card is saved for a form that is not filled in. The
+ * name and the answers are kept on the reservation and nowhere else: not in
+ * the audit event below, not in the Founder's notification, not in a log.
  */
 
 import { createHash } from 'node:crypto';
@@ -28,6 +36,12 @@ import type { AuditWriter } from '../auth/audit.js';
 import type { TokenService } from '../auth/token-service.js';
 import type { Notifier } from '../notifications/send.js';
 import { validateSurvey, formatCents } from './restated.js';
+import {
+  CHECKOUT_ANSWER_FIELDS,
+  readBackerContact,
+  readCheckoutAnswers,
+  readCheckoutFormFacts,
+} from './checkout-form.js';
 import { loadPreorderContext, findRewardPackage, type PreorderContext } from './context.js';
 import { buildConsent } from './consent.js';
 import { calculateReservationTax } from './tax.js';
@@ -52,7 +66,8 @@ import { tellFounder } from '../founder-notifications/feed.js';
 export interface CreatePreorderInput {
   campaignId: string;
   rewardSku: string;
-  contact: { email: string; phone: string };
+  /** Who the backer is: a name and an email, and a phone number only if they gave one. */
+  contact: { name?: unknown; email: string; phone?: string | undefined };
   billing: {
     country: string;
     postalCode: string;
@@ -61,7 +76,10 @@ export interface CreatePreorderInput {
     state?: string | undefined;
   };
   ageConfirmed: boolean;
-  survey: { why: unknown; recommend: unknown };
+  /** What the backer answered to the checkout form's questions, as the checkout sends it. */
+  form?: unknown;
+  /** §19's two older questions. The checkout no longer asks them; a caller that still sends them has them checked and kept. */
+  survey?: { why?: unknown; recommend?: unknown } | undefined;
   operationalSharingAck: boolean;
   founderMarketingConsent: boolean;
   newsletterConsent: boolean;
@@ -99,6 +117,10 @@ export type PreorderRefusalCode =
   | 'non_us_billing'
   | 'age_not_confirmed'
   | 'operational_ack_required'
+  /** The backer's name, email or phone number is missing or not one. */
+  | 'contact_invalid'
+  /** One of the checkout form's questions is not answered. */
+  | 'form_invalid'
   | 'survey_invalid'
   | 'payment_method_required'
   | 'tax_unavailable'
@@ -272,8 +294,25 @@ export async function createPreorder(
       { field: 'operationalSharingAck' },
     );
   }
-  const survey = validateSurvey(input.survey);
-  if (!survey.ok) return refuse('survey_invalid', survey.reason, { field: `survey.${survey.field}` });
+  // The checkout form: who the backer is, then their answers, read against
+  // the form as this campaign asks it today. The first thing missing is said,
+  // in the order the form asks, with the field it belongs to.
+  const who = readBackerContact(input.contact);
+  if (!who.ok) {
+    const field = (['name', 'email', 'phone'] as const).find((key) => who.errors[key])!;
+    return refuse('contact_invalid', who.errors[field]!, { field: `contact.${field}` });
+  }
+  const contact = who.value;
+  const formFacts = await readCheckoutFormFacts(db, input.campaignId);
+  if (!formFacts) return refuse('not_found', 'That campaign could not be found.');
+  const answers = readCheckoutAnswers(formFacts, input.form);
+  if (!answers.ok) {
+    const field = CHECKOUT_ANSWER_FIELDS.find((key) => answers.errors[key])!;
+    return refuse('form_invalid', answers.errors[field]!, { field: `form.${field}` });
+  }
+  const surveySent = input.survey?.why !== undefined || input.survey?.recommend !== undefined;
+  const survey = surveySent ? validateSurvey({ why: input.survey?.why, recommend: input.survey?.recommend }) : null;
+  if (survey && !survey.ok) return refuse('survey_invalid', survey.reason, { field: `survey.${survey.field}` });
   if (!input.paymentMethodId) {
     return refuse('payment_method_required', 'Enter your card to continue.', {
       field: 'paymentMethodId',
@@ -281,7 +320,10 @@ export async function createPreorder(
   }
 
   // 3.5 — the practical-unique Backer, and the Idea one-active rule (§4.1, §33.5.7).
-  const resolved = await findOrCreateBackerIdentity(db, deps.secret, input.campaignId, input.contact);
+  const resolved = await findOrCreateBackerIdentity(db, deps.secret, input.campaignId, {
+    email: contact.email,
+    phone: contact.phone,
+  });
   if (context.model === 'idea' && (await hasActiveReservation(db, resolved.identity.id))) {
     return refuse(
       'idea_already_active',
@@ -334,7 +376,7 @@ export async function createPreorder(
     let customerId = await findCustomerForIdentity(db, resolved.identity.id);
     if (!customerId) {
       customerId = await gateway.createCustomer({
-        email: input.contact.email,
+        email: contact.email,
         connectedAccountId: context.founder.connectedAccountId,
         metadata: {
           proovd_campaign_id: input.campaignId,
@@ -402,8 +444,10 @@ export async function createPreorder(
           // reservation exists (§33.5.4), which is why no row ever carries
           // `rejected_cap_exceeded`.
           capResult: 'within_cap',
-          backerEmail: input.contact.email,
-          backerPhone: input.contact.phone,
+          backerName: contact.name,
+          backerEmail: contact.email,
+          // No number given is no number kept, not an empty one.
+          backerPhone: contact.phone || null,
           billingCountry: input.billing.country,
           billingPostalCode: input.billing.postalCode,
           billingLine1: input.billing.line1 ?? null,
@@ -442,8 +486,9 @@ export async function createPreorder(
                 }
               : null,
           },
-          surveyWhy: survey.value.why,
-          surveyRecommend: survey.value.recommend,
+          checkoutAnswers: answers.value,
+          surveyWhy: survey?.ok ? survey.value.why : null,
+          surveyRecommend: survey?.ok ? survey.value.recommend : null,
           operationalSharingAck: true,
           operationalSharingAckVersion: consent.version,
           operationalSharingAckAt: now,
@@ -492,7 +537,7 @@ export async function createPreorder(
         reservationId: reservation!.id,
         campaignId: input.campaignId,
         founderUserId: `founder:${context.founder.userId}`,
-        backerEmail: input.contact.email,
+        backerEmail: contact.email,
         rewardSku: reward.sku,
         rewardTitle: reward.title,
         purchaseDetail: {
@@ -576,7 +621,7 @@ export async function createPreorder(
       campaignId: input.campaignId,
       kind: 'backer_new',
       dedupeKey: `backer_new:${created.reservation.id}`,
-      detail: { who: input.contact.email, plan: reward.title, amountCents: subtotalCents.toString() },
+      detail: { who: contact.email, plan: reward.title, amountCents: subtotalCents.toString() },
     });
 
     const success: PreorderSuccess = {
@@ -602,7 +647,7 @@ export async function createPreorder(
       await sendPreorderConfirmation(
         { notifier: deps.notifier, from: deps.emailFrom },
         {
-          to: input.contact.email,
+          to: contact.email,
           reservationId: created.reservation.id,
           lead: NOT_CHARGED_LEAD,
           success,
@@ -912,8 +957,10 @@ export async function replaceIdeaReward(
           rewardDelivery: reward.delivery,
           // §26.5, as above: the replacement reservation also passed the hold.
           capResult: 'within_cap',
+          // The same backer, saying nothing new: their name and answers come with them.
+          backerName: oldReservation.backerName,
           backerEmail: identity.email,
-          backerPhone: identity.phone,
+          backerPhone: identity.phone || null,
           billingCountry: input.billing.country,
           billingPostalCode: input.billing.postalCode,
           billingLine1: input.billing.line1 ?? null,
@@ -938,6 +985,7 @@ export async function replaceIdeaReward(
           consentVersion: consent.version,
           consentHash: consent.hash,
           consentText: consent.text,
+          checkoutAnswers: oldReservation.checkoutAnswers,
           surveyWhy: oldReservation.surveyWhy,
           surveyRecommend: oldReservation.surveyRecommend,
           operationalSharingAck: true,

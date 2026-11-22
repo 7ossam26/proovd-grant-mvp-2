@@ -215,6 +215,10 @@ export function ChannelFind({ lookup, channel, onChannel, label = 'Channel link'
             placeholder={placeholder}
             name="channel"
             autoComplete="off"
+            // A link: a phone shows its link keyboard and leaves the letters as they are typed.
+            inputMode="url"
+            autoCapitalize="none"
+            spellCheck={false}
             value={channel}
             disabled={disabled}
             aria-invalid={invalid ? true : undefined}
@@ -575,6 +579,9 @@ export function ShowcaseEditor({ value, onChange: emit, channel, onChannel, onFo
             <input
               placeholder="https://www.tiktok.com/@mayaspeaks/video/…"
               autoComplete="off"
+              inputMode="url"
+              autoCapitalize="none"
+              spellCheck={false}
               value={link}
               disabled={disabled}
               onChange={(event) => {
@@ -676,6 +683,9 @@ export function ShowcaseEditor({ value, onChange: emit, channel, onChannel, onFo
             <input
               placeholder="https://theirblog.com/one-of-their-posts"
               autoComplete="off"
+              inputMode="url"
+              autoCapitalize="none"
+              spellCheck={false}
               value={postLink}
               disabled={disabled}
               onChange={(event) => {

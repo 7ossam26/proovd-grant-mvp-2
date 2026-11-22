@@ -112,6 +112,8 @@ function PayoutsPage({ campaignId, shopName, onPage, ready, onSetUp, onBack }: {
   const [menuOpen, setMenuOpen] = useState(false);
   const [lit, setLit] = useState<MoneyShareId | null>(null);
   const { split: PAYOUT_SPLIT, fee: STRIPE_CARD_FEE, whenTitle, steps: PAYOUT_STEPS, stepNow: PAYOUT_STEP_NOW } = useHomeKit().payouts;
+  // Whose page this is, said on its root as Money Raised says it: the Founder's own phone sizes are theirs alone.
+  const creatorKit = !!useHomeKit().head;
 
   useEffect(() => {
     if (!root.current) return;
@@ -125,7 +127,7 @@ function PayoutsPage({ campaignId, shopName, onPage, ready, onSetUp, onBack }: {
     if (cake) gsapNow()?.fromTo(cake, { y: 0, rotation: 0 }, { keyframes: [{ y: -16, rotation: -4, duration: 0.16, ease: 'power2.out' }, { y: 0, rotation: 2, duration: 0.2, ease: 'power2.in' }, { rotation: 0, duration: 0.25, ease: 'back.out(3)' }] });
   };
 
-  return <div className="home home--payouts" ref={root}>
+  return <div className="home home--payouts" ref={root} data-kit={creatorKit ? 'creator' : undefined}>
     <PageRail />
     <div className="home__stage home__stage--payouts">
       <div className="home__pins">

@@ -1,0 +1,244 @@
+/*
+ * The checkout, as a page of its own (2026-11-20).
+ *
+ * The owner: "the checkout form should not be a drawer and this shouldn't look
+ * like proovd it should look simple and minimal and made by apple like the
+ * campaign page template and should work with the founders own", and "the
+ * checkout should have its full page".
+ *
+ * So Preorder takes the whole window over, and what it shows reads as the next
+ * page of the Founder's own site: their logo, their colours, the template's
+ * font, one quiet column. Nothing of Proovd's look is in it. Whitespace does
+ * the work: no shadows, no gradients but the Founder's own, no icons beyond
+ * the radio's mark.
+ *
+ * The colours are the campaign page's own brand, handed over as the page's
+ * `--brand-…` properties on `.co-page` (`pageBrand.ts`). Each is read here with
+ * the template's default beside it, so a page with no brand is near-black on
+ * white. Every rule is under `.co-page` or a `co-` class, and the few things
+ * the app's own stylesheet says of bare elements (headings, paragraphs, links)
+ * are put back first.
+ */
+
+/* The template's font, loaded as `Main.dc.html` loads it, in the document the checkout is drawn in. */
+@font-face { font-family:'DM Sans'; font-style:normal; font-weight:400; font-display:swap; src:url('/campaign-reference/assets/fonts/dm-sans-400.ttf') format('truetype'); }
+@font-face { font-family:'DM Sans'; font-style:normal; font-weight:500; font-display:swap; src:url('/campaign-reference/assets/fonts/dm-sans-500.ttf') format('truetype'); }
+@font-face { font-family:'DM Sans'; font-style:normal; font-weight:600; font-display:swap; src:url('/campaign-reference/assets/fonts/dm-sans-600.ttf') format('truetype'); }
+@font-face { font-family:'DM Sans'; font-style:normal; font-weight:700; font-display:swap; src:url('/campaign-reference/assets/fonts/dm-sans-700.ttf') format('truetype'); }
+
+/* ── The page ─────────────────────────────────────────────────────────────── */
+
+.co-page {
+  --co-surface:var(--brand-surface, #ffffff);
+  --co-ink:var(--brand-ink, #121212);
+  --co-body:var(--brand-body, #555555);
+  --co-muted:var(--brand-muted, #6b6b6b);
+  --co-line:var(--brand-border, #e3e3e3);
+  --co-control:var(--brand-control-border, #8c8c8c);
+  --co-solid:var(--brand-solid, #121212);
+  --co-on-solid:var(--brand-on-solid, #ffffff);
+  --co-hover:var(--brand-hover, #2a2a2a);
+  --co-on-hover:var(--brand-on-hover, var(--co-on-solid));
+  /* The brand where it has to read as a line or a mark on the page's ground. */
+  --co-accent:var(--brand-accent, var(--co-solid));
+  --co-focus:var(--brand-focus, var(--co-accent));
+  /* A very light wash of the brand, behind the answer that is chosen. */
+  --co-tint:color-mix(in oklab, var(--co-solid) 7%, var(--co-surface));
+  /* A restrained red that reads on a light ground; the dark ground has its own below. */
+  --co-error:#b3261e;
+  --co-gutter:20px;
+
+  position:fixed;
+  inset:0;
+  z-index:1000;
+  box-sizing:border-box;
+  overflow-x:hidden;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  background:var(--co-surface);
+  color:var(--co-body);
+  color-scheme:light;
+  font-family:var(--brand-font, 'DM Sans', Arial, sans-serif);
+  font-size:16px;
+  font-weight:400;
+  line-height:1.5;
+  letter-spacing:0;
+  -webkit-font-smoothing:antialiased;
+  outline:none;
+}
+.co-page[data-brand-mode='dark'] { color-scheme:dark; --co-error:#ffb4ab; }
+
+/* What the app's stylesheet says of bare elements, put back for this page. */
+.co-page *, .co-page *::before, .co-page *::after { box-sizing:border-box; }
+.co-page :where(h1, h2, h3, p, dl, dt, dd, ul, li, fieldset, legend) { margin:0; padding:0; max-width:none; font:inherit; color:inherit; letter-spacing:inherit; }
+.co-page fieldset { min-width:0; border:0; }
+.co-page ul { list-style:none; }
+.co-page a::after { content:none; }
+.co-page :where(button, input, textarea) { font:inherit; letter-spacing:inherit; color:inherit; }
+.co-page strong { color:var(--co-ink); font-weight:600; }
+.co-page small { display:block; color:var(--co-muted); font-size:14px; font-weight:400; }
+
+/* Kept for a screen reader, not drawn. */
+.co-sr { position:absolute !important; width:1px; height:1px; margin:-1px; padding:0; border:0; overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap; }
+
+/* ── The top: the Founder's mark, the way back, the progress ──────────────── */
+
+.co-top { width:min(1020px, calc(100% - 2 * var(--co-gutter))); margin:0 auto; padding-top:28px; }
+.co-top__inner { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:44px; }
+/* The mark as the template sets it: the logo picture at its height, or the name as its text logo. */
+.co-logo { display:block; flex:none; width:auto; max-width:min(200px, 50vw); height:34px; object-fit:contain; }
+.co-logo--text { height:auto; color:var(--co-ink); font-size:30px; font-weight:700; line-height:1; letter-spacing:-.07em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.co-top__back { flex:0 1 auto; min-width:0; min-height:44px; margin:0; padding:0; border:0; background:none; color:var(--co-body); font-size:15px; font-weight:400; text-align:right; cursor:pointer; }
+.co-top__back:hover { color:var(--co-ink); text-decoration:underline; text-underline-offset:3px; }
+/* Three parts, a hairline each; the part done is the brand's colour. */
+.co-progress { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-top:18px; }
+.co-progress > span { height:2px; border-radius:1px; background:var(--co-line); }
+.co-progress > span[data-done='true'] { background:var(--brand-graphic, var(--co-accent)); }
+
+/* ── One column ───────────────────────────────────────────────────────────── */
+
+.co-main { width:min(560px, calc(100% - 2 * var(--co-gutter))); margin:0 auto; padding:clamp(40px, 9vh, 92px) 0 56px; outline:none; }
+.co-steps, .co-step { display:flex; flex-direction:column; }
+/* A step arrives as a page does: a short fade, a small rise, nothing that bounces. */
+.co-step { animation:co-rise 220ms cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes co-rise { from { opacity:0; transform:translateY(11px); } }
+
+.co-stepline { color:var(--co-muted); font-size:14px; font-weight:500; outline:none; }
+.co-headline { margin-top:14px; color:var(--co-ink); font-size:clamp(28px, 2.2vw + 20px, 42px); font-weight:500; line-height:1.08; letter-spacing:-.04em; text-wrap:balance; outline:none; }
+.co-headline--step { font-size:clamp(26px, 1.2vw + 21px, 32px); }
+.co-lead { margin-top:16px; color:var(--co-body); font-size:17px; line-height:1.5; }
+.co-stepline + .co-lead { margin-top:14px; }
+.co-note { margin-top:16px; color:var(--co-muted); font-size:14px; line-height:1.5; }
+
+/* What went wrong for the whole step, in words, above it. */
+.co-alert { margin-top:20px; padding:14px 16px; border:1px solid var(--co-error); border-radius:14px; color:var(--co-error); font-size:15px; font-weight:500; line-height:1.45; }
+.co-steps > .co-alert:first-child { margin-top:0; }
+
+/* ── Fields ───────────────────────────────────────────────────────────────── */
+
+.co-group { display:flex; flex-direction:column; gap:22px; margin-top:36px; }
+.co-pair { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 168px); gap:22px 14px; align-items:start; }
+.co-field { display:flex; flex-direction:column; min-width:0; }
+.co-field__top { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:8px; }
+.co-label { color:var(--co-ink); font-size:15px; font-weight:500; line-height:1.35; }
+.co-optional { flex:none; color:var(--co-muted); font-size:14px; font-weight:400; }
+/* 17px, so a phone does not zoom in on the field it is given. */
+.co-input { display:block; width:100%; height:54px; margin:0; padding:0 16px; border:1px solid var(--co-line); border-radius:14px; background:var(--co-surface); color:var(--co-ink); font-size:17px; line-height:1.3; -webkit-appearance:none; appearance:none; }
+.co-input--box { height:auto; min-height:54px; padding:14px 16px; line-height:1.45; resize:vertical; }
+.co-input:hover { border-color:var(--co-control); }
+.co-input:focus-visible { border-color:var(--co-focus); outline:2px solid var(--co-focus); outline-offset:1px; }
+.co-field[data-invalid='true'] .co-input { border-color:var(--co-error); }
+.co-hint { margin-top:8px; color:var(--co-muted); font-size:14px; line-height:1.45; }
+.co-error { margin-top:8px; color:var(--co-error); font-size:14px; font-weight:500; line-height:1.45; }
+
+/* ── Questions ────────────────────────────────────────────────────────────── */
+
+.co-question { display:flex; flex-direction:column; margin-top:44px; }
+.co-stepline + .co-question, .co-alert + .co-question { margin-top:22px; }
+/* A question is a heading: a group's legend, or the label of a question that is a box to write in. */
+.co-question__title, .co-question--field > .co-field > .co-field__top > .co-label { color:var(--co-ink); font-size:22px; font-weight:500; line-height:1.25; letter-spacing:-.02em; }
+.co-question__title { display:block; width:100%; margin-bottom:16px; }
+.co-question--field > .co-field > .co-field__top { margin-bottom:16px; }
+.co-options { display:flex; flex-direction:column; gap:10px; }
+.co-option { position:relative; display:block; cursor:pointer; }
+/* The radio itself is the browser's, kept in place and not drawn: its row is drawn for it. */
+.co-option__input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+.co-option__row { display:flex; align-items:center; gap:14px; min-height:54px; padding:14px 16px; border:1px solid var(--co-line); border-radius:14px; background:var(--co-surface); color:var(--co-ink); font-size:17px; line-height:1.35; }
+.co-option__mark { position:relative; flex:none; width:20px; height:20px; border:1.5px solid var(--co-control); border-radius:50%; }
+.co-option:hover .co-option__row { border-color:var(--co-control); }
+.co-option__input:checked + .co-option__row { border-color:var(--co-accent); background:var(--co-tint); }
+.co-option__input:checked + .co-option__row .co-option__mark { border-color:var(--co-accent); }
+.co-option__input:checked + .co-option__row .co-option__mark::after { content:''; position:absolute; inset:3.5px; border-radius:50%; background:var(--co-accent); }
+.co-option__input:focus-visible + .co-option__row { outline:2px solid var(--co-focus); outline-offset:2px; }
+/* A question with no answer yet says so in words under its rows. The rows stay as they are: seven red boxes
+   would shout what one line says. */
+/* The line "Other" opens, under the rows. */
+.co-question > .co-options ~ .co-field { margin-top:16px; }
+.co-question > .co-error { margin-top:10px; }
+
+/* ── Buttons ──────────────────────────────────────────────────────────────── */
+
+/* One to a step: the brand's fill, and its gradient where the brand is one, as the page's own Preorder button. */
+.co-actions { margin-top:40px; }
+.co-button { display:flex; align-items:center; justify-content:center; width:100%; min-height:56px; margin:0; padding:14px 22px; border:1px solid var(--brand-button-border, transparent); border-radius:14px; background-color:var(--co-solid); color:var(--co-on-solid); font-size:17px; font-weight:500; line-height:1.2; text-align:center; text-decoration:none; cursor:pointer; }
+.co-button:hover { background-color:var(--co-hover); color:var(--co-on-hover); }
+.co-page[data-brand-gradient='true'] .co-button { background-image:var(--brand-solid-gradient); background-origin:border-box; }
+.co-page[data-brand-gradient='true'] .co-button:hover { background-image:var(--brand-hover-gradient, var(--brand-solid-gradient)); }
+.co-button:focus-visible { outline:2px solid var(--co-focus); outline-offset:3px; }
+.co-button:disabled { opacity:.45; cursor:default; }
+/* "Back" is a line of text under the button, never a second box. */
+.co-link { align-self:center; min-height:44px; margin:10px 0 0; padding:8px 12px; border:0; background:none; color:var(--co-body); font-size:16px; font-weight:400; line-height:1.4; text-align:center; text-decoration:none; cursor:pointer; }
+a.co-link { display:inline-flex; align-items:center; }
+.co-link:hover { color:var(--co-ink); text-decoration:underline; text-underline-offset:3px; }
+.co-link:focus-visible, .co-top__back:focus-visible { outline:2px solid var(--co-focus); outline-offset:2px; border-radius:6px; }
+.co-link:disabled { opacity:.45; cursor:default; }
+
+/* ── The payment step ─────────────────────────────────────────────────────── */
+
+/* Quiet rows, a hairline between each. */
+.co-rows { margin-top:28px; border-top:1px solid var(--co-line); border-bottom:1px solid var(--co-line); }
+.co-rows > div { display:flex; align-items:baseline; justify-content:space-between; gap:20px; padding:15px 0; }
+.co-rows > div + div { border-top:1px solid var(--co-line); }
+.co-rows dt { color:var(--co-body); font-size:15px; }
+.co-rows dd { color:var(--co-ink); font-size:16px; font-weight:500; text-align:right; font-variant-numeric:tabular-nums; }
+.co-rows__today dd, .co-rows__total dd { font-size:19px; font-weight:600; }
+.co-rows__total dt { color:var(--co-ink); font-weight:500; }
+.co-facts { display:flex; flex-direction:column; gap:6px; margin-top:20px; color:var(--co-muted); font-size:14px; line-height:1.5; }
+
+.co-consent { margin-top:28px; border-top:1px solid var(--co-line); border-bottom:1px solid var(--co-line); }
+.co-consent > summary { min-height:54px; padding:16px 0; color:var(--co-ink); font-size:15px; font-weight:500; cursor:pointer; }
+.co-consent > summary:focus-visible { outline:2px solid var(--co-focus); outline-offset:2px; border-radius:6px; }
+.co-consent__body { padding-bottom:18px; color:var(--co-body); font-size:14px; line-height:1.55; white-space:pre-line; }
+.co-sharing { margin-top:18px; color:var(--co-muted); font-size:14px; line-height:1.5; }
+
+/* The three consents: a row each, a hairline between, the brand's colour for on. */
+.co-switches { margin-top:24px; border-top:1px solid var(--co-line); border-bottom:1px solid var(--co-line); }
+.co-switch { position:relative; display:flex; align-items:center; justify-content:space-between; gap:20px; padding:16px 0; cursor:pointer; }
+.co-switch + .co-switch { border-top:1px solid var(--co-line); }
+.co-switch__words { display:flex; flex-direction:column; gap:4px; min-width:0; color:var(--co-ink); font-size:15px; line-height:1.45; }
+.co-switch__input { position:absolute; right:0; top:50%; width:48px; height:28px; margin:-14px 0 0; opacity:0; cursor:pointer; }
+.co-switch__track { position:relative; flex:none; width:48px; height:28px; border-radius:14px; background:color-mix(in oklab, var(--co-ink) 22%, var(--co-surface)); transition:background-color 160ms ease; }
+.co-switch__track::after { content:''; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#ffffff; transition:transform 160ms ease; }
+.co-switch__input:checked + .co-switch__track { background:var(--co-solid); }
+.co-switch__input:checked + .co-switch__track::after { transform:translateX(20px); background:var(--co-on-solid); }
+.co-switch__input:focus-visible + .co-switch__track { outline:2px solid var(--co-focus); outline-offset:3px; }
+
+/* Stripe's own field, in a box like the other inputs. */
+.co-switches + .co-field, .co-switches + .co-note { margin-top:28px; }
+.co-card { min-height:54px; padding:17px 16px; border:1px solid var(--co-line); border-radius:14px; background:var(--co-surface); }
+
+/* ── The foot ─────────────────────────────────────────────────────────────── */
+
+/* Proovd is named here and nowhere above it but where the law's words name it. */
+.co-foot { width:min(560px, calc(100% - 2 * var(--co-gutter))); margin:0 auto; padding:0 0 calc(40px + env(safe-area-inset-bottom)); color:var(--co-muted); font-size:13px; line-height:1.5; }
+
+/* ── A phone ──────────────────────────────────────────────────────────────── */
+
+@media (max-width:520px) {
+  .co-top { padding-top:18px; }
+  .co-logo { height:28px; }
+  .co-logo--text { height:auto; font-size:24px; }
+  .co-main { padding-top:36px; }
+  .co-pair { grid-template-columns:minmax(0, 1fr); }
+  .co-question { margin-top:38px; }
+  .co-question__title, .co-question--field > .co-field > .co-field__top > .co-label { font-size:20px; }
+  .co-actions { margin-top:32px; }
+  /*
+   * The thumb. On a phone the button of a step that is being filled in stays at the foot of the window, on the
+   * page's own ground with a hairline over it, so it is never hunted for under a long list of answers; pressing it
+   * early says what is missing and goes there. The last step's button is not held there: it comes straight after
+   * the card, which is where the hand already is, and after the consent, which is read first.
+   */
+  /* A field brought into view by the keyboard or by focus stops clear of that bar. */
+  .co-page { scroll-padding-bottom:104px; }
+  .co-actions--stick { position:sticky; bottom:0; z-index:2; margin-inline:calc(-1 * var(--co-gutter)); padding:12px var(--co-gutter) calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--co-line); background:var(--co-surface); }
+}
+
+/* ── Nothing moves for somebody who asked for that ────────────────────────── */
+
+@media (prefers-reduced-motion:reduce) {
+  .co-step { animation:none; }
+  .co-switch__track, .co-switch__track::after { transition:none; }
+}
+html.no-motion .co-step { animation:none; }
+html.no-motion .co-switch__track, html.no-motion .co-switch__track::after { transition:none; }

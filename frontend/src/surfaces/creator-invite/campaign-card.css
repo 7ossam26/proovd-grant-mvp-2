@@ -131,6 +131,19 @@
   .ci-ccard__cancel { width:46px; }
   .ci-ccard .ci-ccard__problem { font-size:13px; }
   .ci-ccard .ci-ccard__thanks { height:auto; min-height:50px; padding:10px 14px; border-radius:14px; font-size:15px; text-align:center; }
+
+  /* For a thumb in a browser (2026-11-20). The first campaign starts just under the head. */
+  .ci-campaigns { margin-top:8px; }
+  /* A long place on the leaderboard stays inside its card: it used to push the card wider than the one above it. */
+  .ci-ccard { grid-template-columns:minmax(0, 1fr); }
+  .ci-ccard__who > :last-child { min-width:0; }
+  .ci-ccard__state { min-width:0; }
+  .ci-ccard__rank { flex:0 1 auto; min-width:0; font-size:10.5px; letter-spacing:.04em; }
+  .ci-ccard__rank-ink { padding:6px 8px 5px; overflow:hidden; text-overflow:ellipsis; }
+  /* What must be read is 13px at least, and Copy is a thumb tall. */
+  .ci-ccard__stats dt, .ci-ccard__link-label { font-size:13px; }
+  .ci-ccard__link { padding:8px 8px 8px 16px; }
+  .ci-ccard__copy { height:44px; padding:0 16px; border-radius:12px; font-size:15px; }
 }
 
 @media (prefers-reduced-motion:reduce) {

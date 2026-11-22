@@ -6,6 +6,11 @@
  * requires — before any card is entered.
  * `POST /api/campaign/:id/preorder` runs the full §19 flow and, only on
  * SetupIntent success, creates the reservation.
+ * `GET /api/campaign/:id/checkout/form` (2026-11-20) returns the checkout
+ * form as this campaign asks it: the intro line, the four questions with
+ * their answers, and the last box (`reservations/checkout-form.ts`). The
+ * checkout reads it as it opens, and the pre-order checks what comes back
+ * against the same form.
  *
  * Both are public and session-less: a Backer has no account (§5.4). Card data
  * never reaches this server — the client tokenizes it with Stripe Elements and
@@ -21,6 +26,8 @@ import type { AuditWriter } from '../auth/audit.js';
 import type { TokenService } from '../auth/token-service.js';
 import type { Notifier } from '../notifications/send.js';
 import { createPreorder, quotePreorder, type PreorderRefusalCode } from '../reservations/preorder.js';
+import { buildCheckoutForm, readCheckoutFormFacts } from '../reservations/checkout-form.js';
+import { hasPublicPage } from '../campaign/public-page.js';
 import { evaluateAndNotifyThreshold } from '../live/thresholds.js';
 import type { LaunchNotificationContext } from '../launch/notifications.js';
 
@@ -39,6 +46,8 @@ export interface BackerPreorderRouterDeps {
 }
 
 const UUID = /^[0-9a-fA-F-]{36}$/;
+/** A real id, so a mistyped one answers as an unknown one and never reaches a uuid column. */
+const REAL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Refusals that are the caller's fault (400) vs a state/availability (409/404). */
 const STATUS_FOR: Record<PreorderRefusalCode, number> = {
@@ -55,6 +64,8 @@ const STATUS_FOR: Record<PreorderRefusalCode, number> = {
   non_us_billing: 422,
   age_not_confirmed: 422,
   operational_ack_required: 422,
+  contact_invalid: 422,
+  form_invalid: 422,
   survey_invalid: 422,
   payment_method_required: 422,
   tax_unavailable: 503,
@@ -108,6 +119,28 @@ export function createBackerPreorderRouter(deps: BackerPreorderRouterDeps): Rout
     res.json(result.quote);
   });
 
+  /**
+   * The checkout form, for the campaigns that have a public page and no
+   * others: every refusal is the same 404, as on the public campaign routes.
+   * It carries the Founder's name, the company and the product as the page
+   * already shows them, and what Admin set for the questions. Nothing of any
+   * backer's is in it.
+   */
+  router.get('/api/campaign/:campaignId/checkout/form', async (req, res) => {
+    const campaignId = req.params.campaignId;
+    const facts =
+      REAL_UUID.test(campaignId) && (await hasPublicPage(deps.db, campaignId))
+        ? await readCheckoutFormFacts(deps.db, campaignId)
+        : null;
+    if (!facts) {
+      res.status(404).json({ error: 'not_found' });
+      return;
+    }
+    // Checked with the server each time, so a change Admin saves shows the next time the checkout opens.
+    res.setHeader('Cache-Control', 'no-cache');
+    res.json({ form: buildCheckoutForm(facts) });
+  });
+
   router.post('/api/campaign/:campaignId/preorder', async (req, res) => {
     const campaignId = req.params.campaignId;
     if (!UUID.test(campaignId)) {
@@ -119,10 +152,10 @@ export function createBackerPreorderRouter(deps: BackerPreorderRouterDeps): Rout
     const billing = (b['billing'] ?? {}) as Record<string, unknown>;
     const survey = (b['survey'] ?? {}) as Record<string, unknown>;
 
+    // Who the backer is and what they answered are checked by the pre-order
+    // itself, which says in words what is missing and beside which field.
     if (
       typeof b['rewardSku'] !== 'string' ||
-      typeof contact['email'] !== 'string' ||
-      typeof contact['phone'] !== 'string' ||
       typeof billing['country'] !== 'string' ||
       typeof billing['postalCode'] !== 'string' ||
       typeof b['paymentMethodId'] !== 'string'
@@ -145,7 +178,11 @@ export function createBackerPreorderRouter(deps: BackerPreorderRouterDeps): Rout
       {
         campaignId,
         rewardSku: b['rewardSku'],
-        contact: { email: contact['email'] as string, phone: contact['phone'] as string },
+        contact: {
+          name: contact['name'],
+          email: typeof contact['email'] === 'string' ? contact['email'] : '',
+          ...(typeof contact['phone'] === 'string' ? { phone: contact['phone'] } : {}),
+        },
         billing: {
           country: billing['country'] as string,
           postalCode: billing['postalCode'] as string,
@@ -154,6 +191,7 @@ export function createBackerPreorderRouter(deps: BackerPreorderRouterDeps): Rout
           ...(str(billing['line1']) ? { line1: str(billing['line1']) } : {}),
         },
         ageConfirmed: b['ageConfirmed'] === true,
+        form: b['form'],
         survey: { why: survey['why'], recommend: survey['recommend'] },
         operationalSharingAck: b['operationalSharingAck'] === true,
         founderMarketingConsent: b['founderMarketingConsent'] === true,

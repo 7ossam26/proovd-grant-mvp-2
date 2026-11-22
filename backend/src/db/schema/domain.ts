@@ -502,9 +502,19 @@ export const reservations = pgTable(
     campaignDisclosureVersion: text('campaign_disclosure_version'),
     policyVersions: jsonb('policy_versions'),
 
-    /** The fixed demand survey (§19 step 2). */
+    /** The fixed demand survey (§19 step 2). Asked until 2026-11-20; null on every preorder since. */
     surveyWhy: text('survey_why'),
     surveyRecommend: integer('survey_recommend'),
+
+    /* ── The checkout form, added 2026-11-20 (migration 0099) ────────────────
+       The name the backer gave, and what they answered to the form's four
+       questions and its last box, as one document (`CheckoutAnswers`,
+       `reservations/checkout-form.ts`). Both are the backer's personal data,
+       like the email above: written once with the preorder, never logged and
+       never copied into the audit trail. `checkoutAnswers` is null on a
+       preorder made before the form existed. */
+    backerName: text('backer_name'),
+    checkoutAnswers: jsonb('checkout_answers'),
 
     /** §19 steps 6–8, §28.4: mandatory operational-sharing ack + two optional consents. */
     operationalSharingAck: boolean('operational_sharing_ack').notNull().default(false),

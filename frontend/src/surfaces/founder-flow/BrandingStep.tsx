@@ -223,7 +223,7 @@ function BrandLogoScreen({
                 <span className="ff-product__droptypes">PNG, JPG, SVG</span>
               </button>
               <div className="ff-product__linkrow">
-                <input className="ff-product__link" type="url" placeholder="paste your link" aria-label="Paste a link to your logo" value={linkDraft} disabled={locked || linkBusy} onChange={(event) => setLinkDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (URL_SHAPE.test(linkDraft.trim())) void saveLogoLink(linkDraft.trim()); } }} />
+                <input className="ff-product__link" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" placeholder="paste your link" aria-label="Paste a link to your logo" value={linkDraft} disabled={locked || linkBusy} onChange={(event) => setLinkDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (URL_SHAPE.test(linkDraft.trim())) void saveLogoLink(linkDraft.trim()); } }} />
                 <button className="ff-product__add" type="button" data-ready={!locked && !linkBusy && URL_SHAPE.test(linkDraft.trim())} disabled={locked || linkBusy || !URL_SHAPE.test(linkDraft.trim())} onClick={() => void saveLogoLink(linkDraft.trim())}>{linkBusy ? 'Adding.' : 'Add'}</button>
               </div>
             </div>

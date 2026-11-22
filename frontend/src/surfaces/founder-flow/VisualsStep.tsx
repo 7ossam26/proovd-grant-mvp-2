@@ -301,6 +301,11 @@ function VisualsScreen({
                   ref={linkInput}
                   className="ff-product__link"
                   type="url"
+                  inputMode="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="done"
                   placeholder="paste your link"
                   aria-label="Paste a link to your product"
                   value={linkDraft}

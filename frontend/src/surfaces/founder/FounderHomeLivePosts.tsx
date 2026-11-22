@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { readVideoAddress } from '@proovd/shared';
 import { FounderHomeFilter, type FilterRow } from './FounderHomeFilter.js';
 import { Copy, liveGsap, type Timeline } from './FounderHomeScreens.js';
-import { formatTick, livePostAt, livePostResult, postOwner, type Range, type RealPost } from './founder-home-data.js';
+import { PostReader, postDate } from '../../components/PostReader.js';
+import { fetchPostArticle, type PostArticle } from './api.js';
+import { formatTick, livePostAt, livePostResult, postOwner, siteOf, stillLook, type Range, type RealArticle, type RealPost } from './founder-home-data.js';
 import { useHomeDay, useOwnCreators, useRealPosts } from './home-kit.js';
 
 const ASSETS = '/assets/founder-home';
@@ -44,9 +46,12 @@ function Photo({ src, width, height, x = 0, y = 0, mirrored = false }: { src: st
   return <img className={`home-live__crop${mirrored ? ' home-live__crop--mirrored' : ''}`} src={src} alt="" style={{ '--iw': width, '--ix': x, '--iy': y, height: height && `calc(${height} * var(--p))` } as CSSProperties} />;
 }
 
-/** A picture of any shape filling the card's media: one the design gave no crop for (a real campaign's own post). */
-function Cover({ src }: { src: string }) {
-  return <img className="home-live__crop home-live__crop--cover" src={src} alt="" />;
+/**
+ * A picture of any shape filling the card's media: one the design gave no crop for (a real campaign's own post).
+ * `x` is where Proovd slid it to, left or right, so the card keeps the person in a wide picture (`stillLook`).
+ */
+function Cover({ src, x }: { src: string; x?: number | null | undefined }) {
+  return <img className="home-live__crop home-live__crop--cover" src={src} alt="" style={stillLook(x, src)} />;
 }
 
 /** The play mark on a video’s still. The Founder’s matches page draws an affiliate’s videos with the same one. */
@@ -91,6 +96,8 @@ interface LivePost {
   figures?: string;
   /** A real post can be played where it is, or opened where it was posted (`PostPlayer`); the sample's cannot. */
   play?: PostPlay;
+  /** A real post that is writing is opened and read where it is (`PostArticleButton`). */
+  read?: { article: RealArticle; url: string; by: string; cover: string | null };
 }
 
 /** The platform's own player for a video, started. The Founder's matches page plays an affiliate's videos with the same. */
@@ -131,9 +138,77 @@ export function PostPlayer({ play, label, className, children }: { play: PostPla
 }
 
 /**
+ * A real post that is writing: a blog post (2026-11-20, the owner: "the blog should show a readable scrollable blog
+ * format like we discussed"). Pressed, it opens whole to read and scroll through without leaving the page, in the
+ * sheet the matches screen reads an affiliate's post in (`PostReader`). Its words are asked for the first time it
+ * is opened; its title and where it is from are known already, so the sheet is never empty. `children` is how the
+ * post is drawn until then.
+ */
+export function PostArticleButton({ article, url, by, cover, label, className, children }: {
+  article: RealArticle;
+  url: string;
+  /** Who wrote it, as the homepage names them. */
+  by: string;
+  cover?: string | null;
+  label: string;
+  className: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [words, setWords] = useState<PostArticle | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const asked = useRef(false);
+  const read = () => {
+    setOpen(true);
+    if (asked.current) return;
+    asked.current = true;
+    setProblem(null);
+    fetchPostArticle(article.from).then(
+      ({ article: found }) => setWords(found),
+      // Asked again the next time it is opened.
+      () => { asked.current = false; setProblem('The post could not be opened here. It is still at its own address, below.'); },
+    );
+  };
+  return <>
+    <button type="button" className={className} aria-label={`Read ${label}`} onClick={read}>{children}</button>
+    <PostReader
+      post={open ? {
+        url,
+        title: words?.title ?? article.title,
+        site: words?.site ?? article.site,
+        publishedAt: words?.publishedAt ?? article.publishedAt,
+        minutes: article.minutes,
+        cover: cover ?? null,
+        body: words?.body ?? null,
+        cut: words?.cut ?? false,
+      } : null}
+      by={by}
+      problem={problem}
+      onClose={() => setOpen(false)}
+    />
+  </>;
+}
+
+/** Where the lines standing for an article's text go under its title, as on the matches screen's post card. */
+const ARTICLE_LINES = [385.5, 420.5, 456.5];
+
+/** An article's card: its title large, when it was written (else where), lines standing for its text, and the way in. */
+function articleFace(article: RealArticle): ReactNode {
+  const under = postDate(article.publishedAt) ?? article.site;
+  return <>
+    <span className="home-live__post-head">
+      <span className="home-live__post-title">{article.title}</span>
+      {under ? <span className="home-live__post-date">{under}</span> : null}
+    </span>
+    {ARTICLE_LINES.map(top => <span key={top} className="home-live__line" style={{ '--ly': top } as CSSProperties} />)}
+    <span className="home-live__post-read">Read the post · {article.minutes} min</span>
+  </>;
+}
+
+/**
  * A real campaign's accepted post in the same card (2026-11-20): drawn with its own still, or a plain frame
  * while there is none, with the play mark where it is a video, and it has the figures of the design's post in
- * its place.
+ * its place. One that is writing is the design's own article card, which opens to be read.
  */
 function realLivePost(post: RealPost, place: number): LivePost {
   const marks: Partial<Record<string, { mark: ReactNode; x: number }>> = { TikTok: { mark: <TikTokMark />, x: 32 }, YouTube: { mark: <YouTubeMark />, x: 36 } };
@@ -145,9 +220,13 @@ function realLivePost(post: RealPost, place: number): LivePost {
     platformX: marked?.x ?? 3,
     creator: post.handle,
     ...(marked ? { mark: marked.mark } : {}),
-    media: <>{post.still ? <Cover src={post.still} /> : <span className="home-live__blank" />}{post.video && <PlayTriangle />}</>,
+    ...(post.article
+      ? { outlined: true, media: articleFace(post.article), read: { article: post.article, url: post.url, by: post.handle, cover: post.still } }
+      : {
+          media: <>{post.still ? <Cover src={post.still} x={post.stillX} /> : <span className="home-live__blank">{siteOf(post.url)}</span>}{post.video && <PlayTriangle />}</>,
+          play: postPlay(post.url),
+        }),
     figures: livePostAt(place),
-    play: postPlay(post.url),
   };
 }
 
@@ -285,7 +364,9 @@ function LiveCard({ post, range, slot, hasMoreRows }: { post: LivePost; range: R
     style={slotStyle(Math.max(slot, 0), hasMoreRows)}
   >
     <div className={`home-live__media${post.outlined ? ' home-live__media--outlined' : ''}${post.id === 'discord' ? ' home-live__media--discord' : ''}`}>
-      {post.play ? <PostPlayer play={post.play} label={post.label} className="home-live__playable">{post.media}</PostPlayer> : post.media}
+      {post.read
+        ? <PostArticleButton {...post.read} label={post.label} className="home-live__playable">{post.media}</PostArticleButton>
+        : post.play ? <PostPlayer play={post.play} label={post.label} className="home-live__playable">{post.media}</PostPlayer> : post.media}
     </div>
     {statColumns(range, figuresOf(post), day).map(stat => <div key={stat.word} className="home-live__stat" style={{ '--c': stat.center } as CSSProperties}>
       <Copy base={606.5} size={24.6} center className="home-live__value">{stat.value}</Copy>

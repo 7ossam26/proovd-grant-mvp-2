@@ -1,18 +1,23 @@
 /**
  * The Founder's campaigns — Spec §1.1, §3.1, §23.1, DNA §5.12, §5.14.
  *
- * The address a Founder lands on after signing in. Until this existed, every
- * Founder surface in the product was `/campaigns/:campaignId/…` — so a session
- * was only useful to somebody who already had the campaign id in their
- * browser history. A signed-in Founder with a clean browser had a valid account
- * and nowhere to go.
+ * The address a Founder with no remembered page lands on after signing in.
+ * Until this existed, every Founder surface in the product was
+ * `/campaigns/:campaignId/…` — so a session was only useful to somebody who
+ * already had the campaign id in their browser history.
+ *
+ * ── A way through, not a page (2026-11-20) ─────────────────────────────────
+ * It used to list the campaigns, one button each, with sign-out under them.
+ * The owner had that removed ("an extra step screen where the founder chooses
+ * their campaign or signout I don't want that anymore"): it now reads the
+ * campaigns and goes straight into one, on the page that campaign's own state
+ * calls for. With more than one, that is the campaign this account was last
+ * in (`lib/lastPlace`), else the first listed. Sign-out lives in each
+ * surface's own settings. Only an account with no campaign at all still sees
+ * something here, since there is nowhere to send it.
  *
  * ── One destination per campaign, chosen by its own state ──────────────────
- * DNA §5.14 stages complexity rather than deleting it, and DNA §5.1 allows one
- * question per moment. Nine links per campaign is a wall; one link that opens
- * the surface the campaign is actually at is the Act. Every other surface for
- * that campaign is reachable from the one that opens — this page is wayfinding,
- * not a second navigation system.
+ * Every other surface for a campaign is reachable from the one that opens.
  *
  * `DESTINATION` is exhaustive over `CampaignStatus` by type, so a state added
  * to §23.1 fails to compile here rather than quietly falling through to a
@@ -32,11 +37,12 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { Link as RouterLink, useNavigate } from 'react-router';
+import { Link as RouterLink, Navigate, useNavigate } from 'react-router';
 import type { CampaignStatus } from '@proovd/shared';
+import { lastPlace } from '../../lib/lastPlace.js';
+import { useSession } from '../../lib/session.js';
 import {
   Button,
-  Card,
   Measure,
   Section,
   StatePanel,
@@ -112,12 +118,6 @@ const DESTINATION: Record<CampaignStatus, { path: string; label: string }> = {
   banned_founder: { path: 'results', label: 'See what happened to this campaign' },
 };
 
-/** §3.1's customer-facing campaign model names. Never the internal ones. */
-const MODEL_LABEL: Record<FounderCampaign['type'], string> = {
-  pre_build: 'Idea Campaign',
-  pre_launch: 'Product Campaign',
-};
-
 type View =
   | { status: 'loading' }
   | { status: 'signed_out' }
@@ -126,6 +126,7 @@ type View =
 
 export function FounderCampaigns() {
   const navigate = useNavigate();
+  const { session } = useSession();
   const [view, setView] = useState<View>({ status: 'loading' });
 
   const load = useCallback(async () => {
@@ -168,21 +169,24 @@ export function FounderCampaigns() {
     void load();
   }, [load]);
 
-  if (view.status === 'loading') {
+  // Nothing is shown while the campaigns are read: this address is a way
+  // through, and a status panel that flashes up before the campaign opens is
+  // the extra step it no longer is.
+  if (view.status === 'loading') return null;
+
+  // Straight into the campaign, on the page its own state calls for. With more
+  // than one, the campaign this account was last in, else the first listed.
+  if (view.status === 'ready' && view.campaigns.length > 0) {
+    const email = session.status === 'authenticated' ? session.account.email : null;
+    const lastId = email ? /^\/campaigns\/([^/?]+)/.exec(lastPlace(email) ?? '')?.[1] : undefined;
+    const campaign =
+      view.campaigns.find((one) => encodeURIComponent(one.campaignId) === lastId) ??
+      view.campaigns[0]!;
     return (
-      <Section>
-        <Measure>
-          <StatePanel
-            state="Loading your campaigns"
-            whatHappened="Proovd is reading the campaigns your account is on."
-            next="They appear as soon as that comes back."
-            owner="Proovd"
-            nextUpdate="Within a few seconds"
-            action="No action needed"
-            reference="Your campaigns"
-          />
-        </Measure>
-      </Section>
+      <Navigate
+        to={`/campaigns/${encodeURIComponent(campaign.campaignId)}/${DESTINATION[campaign.status].path}`}
+        replace
+      />
     );
   }
 
@@ -243,8 +247,7 @@ export function FounderCampaigns() {
           </p>
         </div>
 
-        {view.campaigns.length === 0 ? (
-          <StatePanel
+        <StatePanel
             state="No campaign is open on your account yet"
             whatHappened="Your account exists, and no campaign has been started on it. Campaigns are opened by invitation, one at a time."
             next="If you were expecting one, the invitation email carries the link that starts it."
@@ -254,35 +257,6 @@ export function FounderCampaigns() {
             reference="Your campaigns"
             getHelp={{ href: supportMailto('I was expecting a campaign on my account') }}
           />
-        ) : (
-          <ul className="campaign-list">
-            {view.campaigns.map((campaign) => {
-              const destination = DESTINATION[campaign.status];
-              return (
-                <li key={campaign.campaignId}>
-                  <Card>
-                    <div className="campaign-list__row">
-                      <div className="campaign-list__what">
-                        <h2>{MODEL_LABEL[campaign.type]}</h2>
-                        {/* The id is the Founder's own reference for support
-                            (§27.1's sixth question), not decoration. */}
-                        <p className="campaign-list__ref">
-                          Reference {campaign.campaignId}
-                        </p>
-                      </div>
-                      <Button
-                        tier="primary"
-                        href={`/campaigns/${encodeURIComponent(campaign.campaignId)}/${destination.path}`}
-                      >
-                        {destination.label}
-                      </Button>
-                    </div>
-                  </Card>
-                </li>
-              );
-            })}
-          </ul>
-        )}
 
         <div className="auth__aside">
           <p>

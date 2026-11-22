@@ -103,3 +103,31 @@
  .ff-story-v2__stage { box-sizing:border-box; min-height:100svh; display:flex; flex-direction:column; padding:max(112px,12.6svh) 24px max(100px,11.7svh); }
  .ff-story-v2__col { margin:auto; }
 }
+
+/* Thumbs (2026-11-20). In a browser with its bars showing the screen is about
+   635-665px tall and this page was 735: the guide sat on top of Next. Every
+   size that eats height follows the screen's own height (100svh, steady
+   while a browser's bars slide away): unchanged at 812px, and at 635px the
+   whole page, Next included, is in sight above Back and the guide. Each
+   formula is a straight line through the old size at 812px and the size that
+   fits at 635px.
+   Recording: the box takes the room between the title and the guide instead
+   of a fixed 440px, so its controls are on the screen.
+   Typing on a short screen (under 770px): the title steps aside while the
+   keyboard is up, as on the competitors page, so it no longer rides up over
+   the logo, and the box gets the height that frees. */
+@media(max-width:600px) {
+ .ff-story-v2__stage { padding-top:clamp(116px,calc(7.91svh + 65.8px),130px); }
+ .ff-story-v2__help { padding-inline:8px; margin-inline:-8px; }
+ .ff-story-v2 h1 { font-size:clamp(27px,calc(2.825svh + 9.06px),32px); }
+ .ff-story-v2__discount { bottom:calc(100% + clamp(14px,calc(3.39svh - 7.5px),20px)); }
+ .ff-story-v2__panel { margin-top:clamp(18px,calc(5.65svh - 17.9px),28px); height:clamp(240px,calc(37.23svh + 22.6px),400px); }
+ .ff-story-v2__next { height:clamp(52px,calc(2.26svh + 37.65px),56px); margin-top:clamp(14px,calc(3.39svh - 7.5px),20px); font-size:clamp(22px,calc(2.26svh + 7.65px),26px); }
+ .ff-story-v2__panel[data-rec='on'] { height:clamp(320px,calc(67.8svh - 110.5px),440px); }
+ .ff-story-v2__panel[data-rec='on'] .ff-story-v2__field { height:calc(100% - 210px); }
+ .ff[data-input-active='true'] .ff-story-v2 h1 { max-height:clamp(0px,calc((100svh - 769px) * 9999),12em); overflow:hidden; }
+ .ff[data-input-active='true'] .ff-story-v2__panel {
+  margin-top:clamp(0px,calc((100svh - 769px) * 9999),clamp(18px,calc(5.65svh - 17.9px),28px));
+  height:clamp(150px,calc(100svh - var(--kb-height,334.5px) - clamp(162px,calc((100svh - 769px) * 9999),278px) - env(safe-area-inset-top,0px)),280px);
+ }
+}

@@ -206,7 +206,7 @@ function ThresholdScreen({
           <h1 className="ff-threshold__note" data-stage-anim="note">{screen.heading}</h1>
           <span className="ff-threshold__sub" data-stage-anim="sub">{screen.unit}</span>
           <div ref={panel} className="ff-threshold__panel" data-stage-anim="panel" data-empty={empty ? 'true' : 'false'}>
-            <input id="thresholdInput" className="ff-threshold__input" inputMode="numeric"
+            <input id="thresholdInput" className="ff-threshold__input" inputMode="numeric" enterKeyHint="done"
               aria-label={screen.label}
               aria-invalid={limitError !== null}
               aria-describedby={limitError ? 'thresholdLimitError' : undefined}

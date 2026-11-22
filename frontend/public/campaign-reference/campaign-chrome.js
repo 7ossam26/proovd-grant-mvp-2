@@ -141,17 +141,41 @@
     });
 
     let frame = 0, lift = 0;
+    const setShown = shown => {
+      trigger.dataset.heroVisible = String(shown);
+      trigger.inert = !shown;
+      trigger.setAttribute('aria-hidden', String(!shown));
+      if (!shown && document.activeElement === trigger) trigger.blur();
+    };
+    /* Phones (2026-11-20, phone-thumb.css): the tab is docked at the window's foot and stays the whole way down the
+       page, so the way to the plans is always under the thumb. It used to show in the hero only, and there it was
+       lifted clear of the words, which on a phone put it in the middle of the picture. It is never lifted here.
+       It comes up once the hero's own Preorder button has gone off the top of the window (docked on the first
+       screen it lay over the headline, and until that button has been passed it is the next thing a thumb meets
+       anyway). After that it steps away only while a Preorder button is on screen (the plans themselves, the
+       closing one), at the page's foot, while the story's video is held (its last line stands at the window's foot
+       for that stretch and cannot be scrolled clear of the tab), and while something is being typed. */
+    const phone = matchMedia('(max-width:600px)');
+    const dock = () => {
+      if (lift) { lift = 0; focusWrap.style.setProperty('--cp-button-lift', '0px'); }
+      const height = document.documentElement.clientHeight;
+      const onScreen = node => { const r = node.getBoundingClientRect(); return r.height > 0 && r.bottom > 0 && r.top < height; };
+      const fills = (node, edge) => { const r = node && node.getBoundingClientRect(); return !!r && r.height > 0 && r.top < height - edge && r.bottom > edge; };
+      const story = document.getElementById('story');
+      const held = !!story && story.dataset.pin === 'on' && story.getBoundingClientRect().top <= 1 && story.getBoundingClientRect().bottom >= height - 1;
+      const typing = !!document.activeElement && document.activeElement.matches('input,textarea,select,[contenteditable="true"]');
+      const first = document.querySelector('#hero-preorder-control .campaign-primary') || document.getElementById('hero');
+      const before = first ? first.getBoundingClientRect().bottom > 0 : window.scrollY < 24;
+      const away = before || typing || held || fills(document.getElementById('rewards'), 96)
+        || [...document.querySelectorAll('#closing .campaign-primary, #campaign-page > footer')].some(onScreen);
+      setShown(!away);
+    };
     const update = () => {
       frame = 0;
+      if (phone.matches) { dock(); return; }
       const hero = document.getElementById('hero');
       const bounds = hero?.getBoundingClientRect();
       const visible = !!bounds && bounds.bottom > 80 && bounds.top < document.documentElement.clientHeight - 80;
-      const setShown = shown => {
-        trigger.dataset.heroVisible = String(shown);
-        trigger.inert = !shown;
-        trigger.setAttribute('aria-hidden', String(!shown));
-        if (!shown && document.activeElement === trigger) trigger.blur();
-      };
       if (!visible) {
         setShown(false);
         return;
@@ -198,6 +222,10 @@
     window.addEventListener('resize', schedule, {passive:true});
     window.visualViewport?.addEventListener('resize', schedule, {passive:true});
       document.addEventListener('toggle', schedule, true);
+    // A field taking or losing the keyboard, and the window crossing the phone width.
+    document.addEventListener('focusin', schedule);
+    document.addEventListener('focusout', schedule);
+    phone.addEventListener?.('change', schedule);
     const resize = new ResizeObserver(schedule);
     resize.observe(document.body);
     const changes = new MutationObserver(schedule);

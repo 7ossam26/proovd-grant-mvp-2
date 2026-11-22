@@ -1839,6 +1839,15 @@ html.no-motion [data-splash] { display: none !important; }
 }
 .checkout__section { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--sp-12); }
 .checkout__section legend { font-weight: 700; padding: 0; margin: 0 0 var(--sp-4); }
+/* On the darker drawer a field's own words are light. A label and an error are the drawer's own green everywhere
+   else (`.field-label`, `.field-error`), so on it they could not be read at all: seen 2026-11-20 with the checkout
+   form's fields, whose names (Name, Email, Phone number) were invisible above their boxes. */
+.mode-drawer .field-label { color: var(--white); }
+.mode-drawer .field-error { color: var(--mint); }
+/* The same for an answer to pick (`.option`) and for a plain-text button (Back): both are the drawer's green
+   elsewhere, so the checkout's questions showed only their empty circles. */
+.mode-drawer .option { color: var(--white); }
+.mode-drawer { --btn3-text: var(--white); }
 .checkout__amounts { margin: 0; display: flex; flex-direction: column; gap: var(--sp-4); }
 .checkout__amounts div { display: flex; justify-content: space-between; gap: var(--sp-16); }
 .checkout__amounts dt { color: var(--grey); }

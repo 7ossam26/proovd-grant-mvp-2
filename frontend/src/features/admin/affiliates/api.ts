@@ -24,8 +24,15 @@ export interface MatchPost {
   /** `tiktok`, `instagram`, `youtube` or `other`, as the affiliate said; null when they did not. */
   channel: string | null;
   submittedAt: string;
-  /** `submitted`, `passed`, `correction_needed` or `rejected`. */
+  /** `submitted`, `passed`, `correction_needed` or `rejected`; `removed` once Admin took an accepted one off. */
   status: string;
+  /**
+   * Where an accepted post's picture loads from (2026-11-20): the one a Founder's dashboard draws it by. Null for a
+   * post with no picture and for one that is not accepted; absent from an older reply.
+   */
+  still?: string | null;
+  /** How far across that picture the dashboard's frame looks: 0 its left edge, 100 its right. Null is the centre. */
+  stillX?: number | null;
 }
 
 /** One affiliate set for a Founder's campaign. */
@@ -113,6 +120,22 @@ export const decidePost = (
     method: 'POST',
     body: JSON.stringify(outcome === 'ask_for_change' ? { outcome, detail } : { outcome }),
   });
+
+/**
+ * Removes a post Admin had accepted (2026-11-20). It comes off the Founder's dashboard and stops counting as an
+ * accepted post, and the affiliate's own list says Proovd removed it. The dashboard sim's day does not move, so it
+ * comes back as it was. A post that is not accepted is refused, in the server's words.
+ */
+export const removePost = (submissionId: string): Promise<{ post: MatchPost; simDay: number | null }> =>
+  call(`/api/admin/post-submissions/${enc(submissionId)}/remove`, { method: 'POST', body: JSON.stringify({}) });
+
+/**
+ * Slides an accepted post's picture left or right (2026-11-20): `position` is how far across the picture the
+ * dashboard's tall frame looks, a whole number from 0 (its left edge) to 100 (its right), or null to put it back on
+ * the centre. The Founder's dashboard draws the post from there. It answers with where the frame now looks.
+ */
+export const movePostStill = (submissionId: string, position: number | null): Promise<{ stillX: number | null }> =>
+  call(`/api/admin/post-submissions/${enc(submissionId)}/still-position`, { method: 'PUT', body: JSON.stringify({ position }) });
 
 /** Puts a campaign's dashboard sim on a day, 1 to 14. It moves only when Admin moves it. */
 export const setSimDay = (campaignId: string, day: number): Promise<{ simDay: number; previous: number }> =>

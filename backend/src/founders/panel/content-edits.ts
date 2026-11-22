@@ -23,7 +23,7 @@
  * checks in `verifyUpload` are exactly the ones a Founder's upload passes.
  */
 
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import type { ObjectStorage } from '../../storage/object-storage.js';
 import { campaignBuild, campaignFaqs, campaignRewardPackages } from '../../db/schema/build.js';
@@ -66,6 +66,7 @@ import {
   type PageDesignReviews,
   type PageDesignUpdates,
 } from './page-design.js';
+import { normalizeCheckoutSettings, type CheckoutFormSettings } from '../../reservations/checkout-form.js';
 
 export interface ContentEditResult {
   ok: true;
@@ -370,7 +371,18 @@ export type UploadGrantResult =
 
 /** What an upload is, in History. */
 const uploadLabel = (purpose: string | undefined): string =>
-  purpose === 'logo' ? 'Logo' : purpose === 'interview_audio' ? 'Interview audio' : 'Product visual';
+  purpose === 'logo'
+    ? 'Logo'
+    : purpose === 'interview_audio'
+      ? 'Interview audio'
+      : purpose === 'workflow_shot'
+        ? 'How it works picture'
+        : 'Product visual';
+
+/** The purposes Admin may upload under; anything else is a product visual, as it always was. */
+const ADMIN_UPLOAD_PURPOSES = ['logo', 'interview_audio', 'workflow_shot'] as const;
+const uploadPurpose = (raw: unknown): (typeof ADMIN_UPLOAD_PURPOSES)[number] | 'visual' =>
+  (ADMIN_UPLOAD_PURPOSES as readonly unknown[]).includes(raw) ? (raw as (typeof ADMIN_UPLOAD_PURPOSES)[number]) : 'visual';
 
 /**
  * Step one of an Admin upload: the same one-object grant a Founder's upload
@@ -395,7 +407,7 @@ export async function requestCampaignUpload(
   if (closed) return closed;
   const result = await requestUpload(db, storage, {
     campaignId: input.campaignId,
-    purpose: input.purpose === 'logo' || input.purpose === 'interview_audio' ? input.purpose : 'visual',
+    purpose: uploadPurpose(input.purpose),
     contentType: text(input.contentType),
     byteSize: Number(input.byteSize ?? 0),
     checksumSha256: text(input.checksumSha256),
@@ -414,7 +426,15 @@ export async function requestCampaignUpload(
   };
 }
 
-/** Step two: checks the bytes that arrived, and puts the file on the campaign. */
+/**
+ * Step two: checks the bytes that arrived, and puts the file on the campaign.
+ *
+ * The picture in "Keep the moment" (`workflow_shot`, 2026-11-20) is one slot,
+ * so a new one takes the place of the one before: the earlier picture comes
+ * off the campaign in the same transaction, and History shows it as what was
+ * there. Taking Admin's picture off then goes back to the page's default — the
+ * Founder's first product picture — and never to an older replacement.
+ */
 export async function verifyCampaignUpload(
   db: Database,
   storage: ObjectStorage,
@@ -441,15 +461,37 @@ export async function verifyCampaignUpload(
 
   return db.transaction(async (tx) => {
     const [asset] = await tx.select().from(campaignAssets).where(eq(campaignAssets.id, input.assetId));
+    // Only a picture that is itself on the campaign takes another's place: one already taken off replaces nothing.
+    const replaced =
+      asset?.purpose === 'workflow_shot' && asset.removedAt === null
+        ? await tx
+            .update(campaignAssets)
+            .set({ removedAt: new Date(), removedBy: who.actor, approvedAt: null, approvedBy: null, updatedAt: new Date() })
+            .where(
+              and(
+                eq(campaignAssets.campaignId, input.campaignId),
+                eq(campaignAssets.purpose, 'workflow_shot'),
+                eq(campaignAssets.state, 'stored'),
+                isNull(campaignAssets.removedAt),
+                ne(campaignAssets.id, input.assetId),
+              ),
+            )
+            .returning({ id: campaignAssets.id, originalFilename: campaignAssets.originalFilename })
+        : [];
     const recorded = await record(tx, who, {
       campaignId: input.campaignId,
       fieldKey: `asset.${input.assetId}`,
-      prior: null,
+      prior: replaced.length ? `${uploadLabel(asset?.purpose)}: ${replaced.map((row) => row.originalFilename ?? 'file').join(', ')}` : null,
       next: `${uploadLabel(asset?.purpose)}: ${asset?.originalFilename ?? 'file'}`,
       internalReason: reason,
       materiality: 'non_material',
       action: 'campaign.admin_upload_added',
-      evidence: { table: 'campaign_assets', rowId: input.assetId, storageKey: asset?.storageKey ?? null },
+      evidence: {
+        table: 'campaign_assets',
+        rowId: input.assetId,
+        storageKey: asset?.storageKey ?? null,
+        ...(replaced.length ? { replaced: replaced.map((row) => row.id) } : {}),
+      },
     });
     return { ok: true as const, id: input.assetId, ...recorded };
   });
@@ -655,6 +697,11 @@ export async function removeCampaignSocial(
  * Admin switches the section on "when there are enough reviews", which is
  * after launch as often as not. A change to the reviews alone goes through on
  * a live campaign, and there, like any live change, it needs its reason.
+ *
+ * The checkout form's questions (2026-11-20) are the other exception, for the
+ * same kind of reason: they are not on the page a backer was shown, and a
+ * campaign that went live before anybody wrote them would otherwise keep a
+ * form with nothing of its Founder's in it for its whole run.
  */
 export async function savePageDesign(
   db: Database,
@@ -668,13 +715,14 @@ export async function savePageDesign(
     reviews?: unknown;
     interview?: unknown;
     updates?: unknown;
+    checkout?: unknown;
     internalReason: string;
   },
 ): Promise<{ ok: true; design: PageDesign; draftVersion: number; editId: string } | PanelRefusal> {
   if (!looksLikeId(input.campaignId)) return MISSING_CAMPAIGN();
-  const sent = (['items', 'brand', 'checks', 'ideas', 'reviews', 'interview', 'updates'] as const).filter((key) => input[key] !== undefined);
+  const sent = (['items', 'brand', 'checks', 'ideas', 'reviews', 'interview', 'updates', 'checkout'] as const).filter((key) => input[key] !== undefined);
   if (!sent.length) {
-    return refuse('invalid_value', 'Send something the page editor changed: the page, its brand, its check marks, idea lines, reviews, interview or updates.', NOTHING_CHANGED);
+    return refuse('invalid_value', 'Send something the page editor changed: the page, its brand, its check marks, idea lines, reviews, interview, updates or checkout questions.', NOTHING_CHANGED);
   }
   const items = input.items === undefined ? undefined : normalizeItems(input.items);
   const brand = input.brand === undefined ? undefined : normalizeBrand(input.brand);
@@ -683,22 +731,32 @@ export async function savePageDesign(
   const reviews = input.reviews === undefined ? undefined : normalizeReviews(input.reviews);
   const interview = input.interview === undefined ? undefined : normalizeInterview(input.interview);
   const updates = input.updates === undefined ? undefined : normalizeUpdates(input.updates);
+  const checkout = input.checkout === undefined ? undefined : normalizeCheckoutSettings(input.checkout);
+  if (checkout === 'invalid') {
+    return refuse(
+      'invalid_value',
+      'The checkout questions take a job of at most 120 characters, no alternatives or two to four of them, and at most eight segments, each name at most 60 characters.',
+      NOTHING_CHANGED,
+    );
+  }
   if ([items, brand, checks, ideas, reviews, interview, updates].includes('invalid')) {
     return refuse('invalid_value', 'That is not a design the page editor writes.', NOTHING_CHANGED);
   }
   const reason = reasonOf(input.internalReason);
   if (typeof reason !== 'string') return reason;
-  const reviewsOnly = sent.length === 1 && sent[0] === 'reviews';
+  // The reviews and the checkout questions may change on a live campaign; nothing sent beside them may.
+  const liveAllowed = sent.every((key) => key === 'reviews' || key === 'checkout');
+  const liveChange = sent.map((key) => (key === 'reviews' ? 'reviews' : 'checkout questions')).join(' and ');
 
   return db.transaction(async (tx) => {
-    if (reviewsOnly) {
+    if (liveAllowed) {
       const campaign = await lockCampaign(tx, input.campaignId);
       if (!campaign) return MISSING_CAMPAIGN();
       if (campaign.archivedAt !== null) {
         return refuse('archived', 'This campaign is archived, so its saved values are a historical record.', NOTHING_CHANGED);
       }
       if (campaign.campaignLiveAt !== null && !input.internalReason.trim()) {
-        return refuse('reason_required', 'The campaign is live, so a change to its reviews carries a reason.', 'Say why it changes now. Nothing has changed.');
+        return refuse('reason_required', `The campaign is live, so a change to its ${liveChange} carries a reason.`, 'Say why it changes now. Nothing has changed.');
       }
     } else {
       const closed = await openForEdit(tx, input.campaignId, 'the page design');
@@ -720,6 +778,7 @@ export async function savePageDesign(
       reviews: reviews === undefined ? (prior?.reviews ?? null) : (reviews as PageDesignReviews | null),
       interview: interview === undefined ? (prior?.interview ?? null) : (interview as { transcript: string } | null),
       updates: updates === undefined ? (prior?.updates ?? null) : (updates as PageDesignUpdates | null),
+      checkout: checkout === undefined ? (prior?.checkout ?? null) : (checkout as CheckoutFormSettings | null),
     });
     if (JSON.stringify(next).length > MAX_PAGE_DESIGN_BYTES) {
       return refuse('too_large', 'That is more change than one page holds.', NOTHING_CHANGED);

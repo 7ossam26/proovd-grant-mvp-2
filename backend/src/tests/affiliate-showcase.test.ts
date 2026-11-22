@@ -35,6 +35,7 @@ import {
   type PublicFetch,
 } from '../affiliates/showcase.js';
 import type { SpotifyAnswer, SpotifyApi, SpotifyShow } from '../affiliates/spotify-api.js';
+import { readPostArticle, readPostStill, tidyArticle } from '../live/post-stills.js';
 
 /** A 2×2 PNG, small enough to write out. */
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkYPjPwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==';
@@ -1014,5 +1015,108 @@ describe('community messages and other platforms', () => {
     // A writer who hid the number, and any other site that happens to use the word, say nothing.
     expect(readStatedAudience('<script src="https://substackcdn.com/x.js"></script><a>See subscribers</a>', 'https://www.astralcodexten.com/')).toBeNull();
     expect(readStatedAudience('<p>Over 9,000 subscribers</p>', 'https://mayaspeaks.example/')).toBeNull();
+  });
+});
+
+/* A post handed in is not always one video's address (2026-11-20, `live/post-stills.ts`): the owner's campaign had a
+   YouTube channel's address and a blog's page, and both drew as empty frames on the Founder's homepage. */
+describe('a post’s still, where the post is not one video', () => {
+  const picture = Buffer.from(PNG.split(',')[1]!, 'base64');
+  const animation = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+  const offline = platforms({}).fetch;
+
+  it('gives a channel’s own address its newest video’s picture, and none where the channel cannot be read', async () => {
+    const { fetch } = platforms({
+      'https://www.youtube.com/@veritasium': CHANNEL_PAGE,
+      [`https://www.youtube.com/feeds/videos.xml?channel_id=${CHANNEL_ID}`]: FEED,
+    });
+    expect(await readPostStill('https://www.youtube.com/@veritasium', fetch, nowhere)).toBe('https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg');
+    expect(await readPostStill('https://www.youtube.com/@nobody', offline, nowhere)).toBeNull();
+  });
+
+  it('gives a page on the web the picture it chose to be shown by, held as the picture itself', async () => {
+    const { web, asked } = sites({
+      'https://club.example.org/week-zero.html': {
+        type: 'text/html',
+        body: '<html><head><title>Week Zero</title><meta property="og:image" content="https://club.example.org/uploads/week-zero.png"></head><body><article><p>We raised money for a week.</p><img src="/uploads/second.png"></article></body></html>',
+      },
+      'https://club.example.org/uploads/week-zero.png': { type: 'image/png', body: picture },
+    });
+    expect(await readPostStill('https://club.example.org/week-zero.html', offline, web)).toBe(PNG);
+    // The page, then the one picture: nothing else on it is fetched once one is held.
+    expect(asked).toEqual(['https://club.example.org/week-zero.html', 'https://club.example.org/uploads/week-zero.png']);
+  });
+
+  it('passes over a picture it cannot hold for the next on the page, and keeps none where there is nothing to show', async () => {
+    const { web } = sites({
+      'https://club.example.org/moving.html': { type: 'text/html', body: '<html><body><img src="/uploads/spinner.gif"><img src="/uploads/gone.png"><img src="/uploads/photo.png"></body></html>' },
+      'https://club.example.org/uploads/spinner.gif': { type: 'image/gif', body: animation },
+      'https://club.example.org/uploads/photo.png': { type: 'image/png', body: picture },
+      'https://club.example.org/words.html': { type: 'text/html', body: '<html><body><article><p>Only words here.</p></article></body></html>' },
+      'https://club.example.org/file.pdf': { type: 'application/pdf', body: '%PDF-1.4' },
+    });
+    // An animation is not a still, and a picture that does not answer is not one either: the third is.
+    expect(await readPostStill('https://club.example.org/moving.html', offline, web)).toBe(PNG);
+    expect(await readPostStill('https://club.example.org/words.html', offline, web)).toBeNull();
+    expect(await readPostStill('https://club.example.org/file.pdf', offline, web)).toBeNull();
+    expect(await readPostStill('https://club.example.org/not-there.html', offline, web)).toBeNull();
+  });
+});
+
+/* A post that is a page of writing is kept as words to read (2026-11-20, `live/post-stills.ts`): the owner asked for
+   a blog post to be shown as a readable article. A page that names no place for its writing is read whole, menus
+   and all, as their own campaign's was. */
+describe('a post that is writing, kept as words to read', () => {
+  const said = 'The title honors one of the goals of the fund: to bring the number of children who die of causes that can be prevented down to zero, one week at a time, with everyone on campus taking a part in it.';
+  const menu = ['Who We Are', 'Executive Board', 'Fundraising and Advocacy', 'Upcoming Events', 'Contact Us'].map((text) => ({ kind: 'bullet' as const, text }));
+
+  it('drops a page’s menus and its repeated title, and keeps what there is to read', () => {
+    const kept = tidyArticle({
+      title: 'Week Zero',
+      site: 'Believe in Zero',
+      publishedAt: null,
+      cut: false,
+      body: [...menu, { kind: 'heading', text: 'week zero' }, { kind: 'heading', text: 'Week Zero' }, { kind: 'paragraph', text: said }, ...menu],
+    });
+    expect(kept).toEqual({ title: 'Week Zero', site: 'Believe in Zero', publishedAt: null, cut: false, body: [{ kind: 'paragraph', text: said }] });
+  });
+
+  it('takes a menu said once from the page’s head and foot, and leaves a list that is part of the writing', () => {
+    const list = [
+      { kind: 'bullet' as const, text: 'Bring a friend along on Monday, and tell them why it matters to you.' },
+      { kind: 'bullet' as const, text: 'Short one' },
+    ];
+    const kept = tidyArticle({
+      title: 'Week Zero',
+      site: null,
+      publishedAt: '2026-11-01T00:00:00.000Z',
+      cut: true,
+      body: [...menu.slice(0, 3), { kind: 'paragraph', text: said }, ...list, { kind: 'paragraph', text: 'See you there.' }, ...menu.slice(2)],
+    });
+    expect(kept?.body).toEqual([{ kind: 'paragraph', text: said }, ...list, { kind: 'paragraph', text: 'See you there.' }]);
+    expect(kept).toMatchObject({ publishedAt: '2026-11-01T00:00:00.000Z', cut: true });
+  });
+
+  it('keeps nothing where there is nothing to read', () => {
+    expect(tidyArticle({ title: 'Home', site: null, publishedAt: null, cut: false, body: [...menu, { kind: 'paragraph', text: 'Welcome.' }] })).toBeNull();
+    expect(tidyArticle({ title: 'Home', site: null, publishedAt: null, cut: false, body: menu })).toBeNull();
+    expect(tidyArticle({ title: 'Home', site: null, publishedAt: null, cut: false, body: [] })).toBeNull();
+  });
+
+  it('reads the writing only of a page on the web, never of a video or a channel', async () => {
+    const { web, asked } = sites({
+      'https://club.example.org/week-zero.html': {
+        type: 'text/html',
+        body: `<html><head><title>Week Zero</title></head><body><article><h1>Week Zero</h1><p>${said}</p><p>${said}</p></article></body></html>`,
+      },
+    });
+    const read = await readPostArticle('https://club.example.org/week-zero.html', web);
+    expect(read).toMatchObject({ title: 'Week Zero', cut: false, body: [{ kind: 'paragraph', text: said }, { kind: 'paragraph', text: said }] });
+    expect(await readPostArticle('https://youtu.be/dQw4w9WgXcQ', web)).toBeNull();
+    expect(await readPostArticle('https://www.youtube.com/@veritasium', web)).toBeNull();
+    expect(await readPostArticle('https://www.tiktok.com/@maya/video/7137423965982592302', web)).toBeNull();
+    // A page that does not answer has none; only pages were ever asked for.
+    expect(await readPostArticle('https://club.example.org/gone.html', web)).toBeNull();
+    expect(asked).toEqual(['https://club.example.org/week-zero.html', 'https://club.example.org/gone.html']);
   });
 });

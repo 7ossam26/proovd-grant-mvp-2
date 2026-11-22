@@ -63,6 +63,20 @@
       this.current = -1;
       this.raf = 0;
       this.last = 0;
+      /* How the bars move (2026-11-20; the owner: "the animation for this is so stale and boring and lifeless").
+         Each bar is on a spring of its own: `size` is how tall it stands (1 is its own height), `speed` how fast that
+         is changing, and every frame it is pulled toward where the voice wants it (`want`). So nothing snaps: a bar
+         overshoots a little and settles, and its neighbours arrive a moment apart. `kicks` are shoves waiting their
+         turn (a ripple runs outward bar by bar), `hover` is where a pointer is over them, and `passed` the last bar
+         the playhead crossed. */
+      this.count = this.bars.length;
+      this.own = this.bars.map(bar => clamp((parseFloat(bar.style.getPropertyValue('--bar-height')) || 50) / 100, .08, 1));
+      this.size = new Float32Array(this.count).fill(1);
+      this.speed = new Float32Array(this.count);
+      this.kicks = [];
+      this.hover = null;
+      this.passed = -1;
+      this.inView = false;
 
       this.build();
       this.listen(this.button, 'click', () => this.toggle());
@@ -75,6 +89,15 @@
       this.listen(this.audio, 'error', () => this.refresh());
       this.listen(this.audio, 'emptied', () => this.refresh());
       this.refresh();
+      // At rest the bars keep a slow swell, but only while somebody can see them.
+      if ('IntersectionObserver' in window) {
+        this.seen = new IntersectionObserver(entries => {
+          this.inView = entries.some(entry => entry.isIntersecting);
+          if (this.inView) this.loop();
+        }, { rootMargin: '40px 0px' });
+        this.seen.observe(this.player);
+        this.cleanups.push(() => this.seen.disconnect());
+      }
     }
 
     listen(node, event, handler, opts) {
@@ -130,6 +153,16 @@
       this.wave.setAttribute('aria-valuemin', '0');
       this.listen(this.wave, 'pointerdown', e => this.scrubStart(e));
       this.listen(this.wave, 'keydown', e => this.key(e));
+      // Under a mouse the bars lean up to meet it, so the waveform reads as something to press.
+      const lean = e => {
+        if (e.pointerType === 'touch') return;
+        const r = this.wave.getBoundingClientRect();
+        this.hover = r.width ? clamp((e.clientX - r.left) / r.width, 0, 1) : null;
+        this.loop();
+      };
+      this.listen(this.wave, 'pointermove', lean);
+      this.listen(this.wave, 'pointerenter', lean);
+      this.listen(this.wave, 'pointerleave', () => { this.hover = null; this.loop(); });
 
       // Live caption sits beside the time readout.
       this.caption = document.createElement('span');
@@ -180,7 +213,7 @@
         b.firstChild.textContent = stamp(line.t);
         b.lastChild.textContent = line.text;
         b.setAttribute('aria-label', 'Play from ' + stamp(line.t) + ': ' + line.text);
-        this.listen(b, 'click', () => { this.seek(line.t); if (!this.on) this.toggle(); });
+        this.listen(b, 'click', () => { this.seek(line.t, true); if (!this.on) this.toggle(); });
         li.appendChild(b);
         list.appendChild(li);
         return b;
@@ -225,33 +258,65 @@
       this.setPlaying(false);
       this.say('Play interview again');
     }
-    seek(s) {
+    /* `felt`: a jump somebody made (a line pressed, a key), which the bars answer where it lands. */
+    seek(s, felt = false) {
       s = clamp(s, 0, this.length());
       if (this.real()) this.audio.currentTime = s; else this.t = s;
-      this.paint(true);
+      // The playhead is somewhere new: the bars between are not ones it crossed.
+      this.passed = this.barAt(s / this.length());
+      if (felt) this.ripple(this.passed, 3.4, 7);
+      this.paint();
+      this.loop();
     }
     setPlaying(value) {
+      const was = this.on;
       this.on = value;
       this.player.dataset.playing = String(value);
       this.button.setAttribute('aria-pressed', String(value));
       this.button.setAttribute('aria-label', value ? 'Pause founder interview' : 'Play founder interview');
       this.say(value ? (this.real() ? 'Playing' : 'Playing sample') : 'Paused');
+      // Starting sends a wave out from the playhead across every bar; stopping lets them sink a little and come back.
+      if (value !== was) this.ripple(this.barAt(this.time() / this.length()), value ? 5.2 : -2.2, value ? 26 : 14, value ? .011 : .008);
+      this.loop();
+    }
+    barAt(part) { return clamp(Math.round(clamp(part, 0, 1) * (this.count - 1)), 0, this.count - 1); }
+    /* A shove that runs outward from one bar, weaker and later the further it goes. */
+    ripple(from, power, reach = 12, gap = .012) {
+      if (reduce.matches) return;
+      const now = performance.now() / 1000;
+      for (let i = 0; i < this.count; i++) {
+        const far = Math.abs(i - from);
+        const push = power * Math.exp(-far / reach);
+        if (Math.abs(push) > .12) this.kicks.push({ i, at: now + far * gap, push });
+      }
       this.loop();
     }
     say(text) { if (this.status.textContent !== text) this.status.textContent = text; }
 
     scrubStart(e) {
       if (e.button !== 0) return;
-      e.preventDefault();
+      /* A finger that lands on the bars may be on its way down the page (2026-11-20; on a phone the bars let the page
+         scroll, phone-thumb.css). So a touch moves the recording only once it is plainly meant to: when the finger
+         has gone sideways, or lifts where it landed (a tap). One that scrolls the page instead is taken back by the
+         browser (pointercancel) and nothing has moved. A mouse or a pen moves it from the first press, as before. */
+      const finger = e.pointerType === 'touch';
+      if (!finger) e.preventDefault();
       this.wave.setPointerCapture?.(e.pointerId);
-      this.player.dataset.scrubbing = 'true';
       const to = ev => {
         const r = this.wave.getBoundingClientRect();
         this.seek(((ev.clientX - r.left) / r.width) * this.length());
       };
-      to(e);
-      const move = ev => to(ev);
-      const up = () => {
+      let begun = false;
+      const begin = ev => {
+        begun = true;
+        this.player.dataset.scrubbing = 'true';
+        to(ev);
+        this.ripple(this.passed, 3.4, 7);
+      };
+      if (!finger) begin(e);
+      const move = ev => { if (begun) to(ev); else if (Math.abs(ev.clientX - e.clientX) > 6) begin(ev); };
+      const up = ev => {
+        if (!begun && ev.type === 'pointerup') begin(ev);
         this.wave.removeEventListener('pointermove', move);
         this.wave.removeEventListener('pointerup', up);
         this.wave.removeEventListener('pointercancel', up);
@@ -263,9 +328,9 @@
     }
     key(e) {
       const step = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 15, PageDown: -15 }[e.key];
-      if (step) { this.seek(this.time() + step); e.preventDefault(); }
-      else if (e.key === 'Home') { this.seek(0); e.preventDefault(); }
-      else if (e.key === 'End') { this.seek(this.length()); e.preventDefault(); }
+      if (step) { this.seek(this.time() + step, true); e.preventDefault(); }
+      else if (e.key === 'Home') { this.seek(0, true); e.preventDefault(); }
+      else if (e.key === 'End') { this.seek(this.length(), true); e.preventDefault(); }
       else if (e.key === ' ' || e.key === 'Enter') { this.toggle(); e.preventDefault(); }
     }
 
@@ -274,35 +339,103 @@
       if (this.raf) return;
       this.last = performance.now();
       const tick = now => {
-        const dt = Math.min((now - this.last) / 1000, .1);
+        const dt = Math.min((now - this.last) / 1000, .05);
         this.last = now;
         if (this.on && !this.real()) {
           this.t += dt;
           if (this.t >= SAMPLE_LENGTH) { this.t = SAMPLE_LENGTH; this.ended(); }
         }
-        // Voice energy eases up while playing and settles when paused.
+        // Voice energy rises fast when a phrase starts and lets go more slowly.
         const target = this.on ? this.voice(this.time()) : 0;
-        this.level += (target - this.level) * (1 - Math.exp(-dt * (this.on ? 14 : 7)));
-        this.paint(false, now / 1000);
-        if (this.on || this.level > .004) this.raf = requestAnimationFrame(tick);
-        else { this.raf = 0; this.level = 0; this.paint(true); }
+        this.level += (target - this.level) * (1 - Math.exp(-dt * (target > this.level ? 18 : 8)));
+        this.paint();
+        const moving = this.move(dt, now / 1000);
+        if (this.on || moving || this.level > .004) this.raf = requestAnimationFrame(tick);
+        else { this.raf = 0; this.level = 0; this.player.style.setProperty('--voice', '0'); }
       };
       this.raf = requestAnimationFrame(tick);
     }
 
-    /* A speech-like envelope: syllable flutter inside phrases, with short
-       breaths between transcript lines. */
+    /* A speech-like envelope: syllable flutter inside phrases, a stressed word now and then, and short breaths
+       between transcript lines. */
     voice(t) {
       const next = this.lines.find(l => l.t > t);
       const prev = [...this.lines].reverse().find(l => l.t <= t);
       const sinceStart = prev ? t - prev.t : t;
       const untilNext = next ? next.t - t : Infinity;
       const breath = clamp(sinceStart / .35, 0, 1) * clamp(untilNext / .5, 0, 1);
-      const syll = .62 + .22 * Math.sin(t * 9.1) + .16 * Math.sin(t * 3.7 + 1.3);
-      return clamp(syll, 0, 1) * breath;
+      const syll = .56 + .2 * Math.sin(t * 9.1) + .14 * Math.sin(t * 3.7 + 1.3);
+      const stress = .26 * Math.pow(Math.max(0, Math.sin(t * 1.9 + .6)), 3);
+      return clamp(syll + stress, 0, 1) * breath;
     }
 
-    paint(force, clock = 0) {
+    /* Where the voice wants one bar: how tall, as a share of its own height.
+       At the playhead the bars jump with the voice, a short one as far as a tall one, toward the waveform's full
+       height. What has just been played rings on for a moment behind it. What is still to come stands a little
+       lower and rolls slowly toward the playhead, so the eye is led to where the sound is. At rest the whole line
+       keeps a slow swell, and a pointer over it lifts the bars under it. */
+    want(i, p, level, clock) {
+      const x = this.count > 1 ? i / (this.count - 1) : 0;
+      const d = x - p;
+      const own = this.own[i];
+      const head = Math.exp(-(d * d) / .006);
+      const flutter = .5 + .5 * Math.sin(clock * (9.4 + (i % 5) * 2.1) + i * 2.3);
+      const tall = own + (1 - own) * level * head * (.28 + .72 * flutter) * .94;
+      const wake = d < 0 ? Math.exp(d * 4.5) : 0;
+      // Behind the playhead: a quick ring that dies away, over a slower pulse the whole played part keeps.
+      const ring = level * (wake * .25 * Math.sin(clock * 7.6 + i * .9) + (d < 0 ? .05 * Math.sin(clock * 3.4 - i * .5) : 0));
+      const waiting = d > 0 ? level * (1 - head) * (.11 - .045 * Math.sin(clock * 2.3 - i * .46)) : 0;
+      const swell = this.inView ? (1 - Math.min(1, level * 3)) * .045 * Math.sin(clock * 1.5 - i * .34) : 0;
+      let s = (tall / own) * (1 + ring) * (1 - waiting) * (1 + swell);
+      if (this.hover !== null) { const u = x - this.hover; s *= 1 + .22 * Math.exp(-(u * u) / .0018); }
+      // Never taller than the waveform itself, however short the bar's own height.
+      return Math.min(s, 1.04 / own);
+    }
+
+    /* One frame of the bars: the shoves whose turn has come, the playhead crossing a bar, then each bar's spring.
+       Says whether anything is still moving, so the loop can stop when it is not. */
+    move(dt, clock) {
+      const level = reduce.matches ? 0 : this.level;
+      this.player.style.setProperty('--voice', level.toFixed(3));
+      if (reduce.matches) {
+        for (let i = 0; i < this.count; i++) if (this.size[i] !== 1) { this.size[i] = 1; this.bars[i].style.transform = this.fillBars[i].style.transform = ''; }
+        this.kicks.length = 0;
+        return false;
+      }
+      const p = clamp(this.time() / this.length(), 0, 1);
+      if (this.kicks.length) {
+        this.kicks = this.kicks.filter(kick => {
+          if (kick.at > clock) return true;
+          this.speed[kick.i] += kick.push;
+          return false;
+        });
+      }
+      // Each bar hops as the playhead goes over it.
+      const at = this.barAt(p);
+      if (this.on && at > this.passed && at - this.passed <= 3) for (let i = this.passed + 1; i <= at; i++) this.speed[i] += 2.4;
+      this.passed = at;
+
+      const STIFF = 250, DAMP = 17;
+      const steps = dt > 1 / 55 ? 2 : 1, h = dt / steps;
+      let moving = this.kicks.length > 0 || this.hover !== null || (this.inView && !this.on);
+      for (let i = 0; i < this.count; i++) {
+        const to = this.want(i, p, level, clock);
+        let size = this.size[i], speed = this.speed[i];
+        for (let k = 0; k < steps; k++) {
+          speed += ((to - size) * STIFF - speed * DAMP) * h;
+          size += speed * h;
+        }
+        if (size < .25) { size = .25; speed = Math.max(0, speed); }
+        if (Math.abs(to - size) > .002 || Math.abs(speed) > .02) moving = true;
+        this.size[i] = size;
+        this.speed[i] = speed;
+        const v = 'scaleY(' + size.toFixed(3) + ')';
+        if (this.bars[i].style.transform !== v) this.bars[i].style.transform = this.fillBars[i].style.transform = v;
+      }
+      return moving;
+    }
+
+    paint() {
       const len = this.length();
       const t = this.time();
       const p = clamp(t / len, 0, 1);
@@ -313,23 +446,6 @@
       this.wave.setAttribute('aria-valuetext', stamp(t) + ' of ' + stamp(len));
       const readout = stamp(t) + ' / ' + stamp(len);
       if (this.duration.textContent !== readout) this.duration.textContent = readout;
-
-      // Bars breathe around the playhead; far bars barely move.
-      const n = this.bars.length;
-      const lvl = reduce.matches ? 0 : this.level;
-      for (let i = 0; i < n; i++) {
-        let s = 1;
-        if (lvl > 0) {
-          const near = Math.exp(-Math.pow((i / (n - 1) - p) * 5.5, 2));
-          const wob = .5 + .5 * Math.sin(clock * (6.3 + (i % 5) * 1.7) + i * 1.9);
-          s = 1 - lvl * (.08 + .14 * (1 - near)) + lvl * near * .32 * wob;
-        }
-        const v = 'scaleY(' + s.toFixed(3) + ')';
-        if (force || lvl > 0 || this.bars[i].style.transform !== v) {
-          this.bars[i].style.transform = v;
-          this.fillBars[i].style.transform = v;
-        }
-      }
 
       // Current line: live caption + transcript highlight.
       let idx = -1;

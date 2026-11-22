@@ -44,10 +44,11 @@ const json = (method: string, body: unknown): RequestInit => ({ method, body: JS
  * changes, its brand, the check marks, the idea box's lines, the reviews or
  * the interview transcript; any one alone (2026-11-16). An empty reason is a
  * direct edit before launch; the reviews alone may change once live, with a reason.
+ * So may `checkout` (2026-11-20): what Admin sets for the checkout form's questions.
  */
 export const savePageDesign = (
   campaignId: string,
-  body: { items?: unknown; brand?: unknown; checks?: unknown; ideas?: unknown; reviews?: unknown; interview?: unknown; updates?: unknown },
+  body: { items?: unknown; brand?: unknown; checks?: unknown; ideas?: unknown; reviews?: unknown; interview?: unknown; updates?: unknown; checkout?: unknown },
   internalReason = '',
 ): Promise<unknown> => call(`${setupPath(campaignId)}/page-design`, json('PUT', { ...body, internalReason }));
 
@@ -82,11 +83,13 @@ export const removeLink = (campaignId: string, list: LinkList, id: string, inter
 /**
  * One file, the way a Founder's upload goes: a one-object grant, the bytes to
  * storage, then the server checks what arrived and puts it on the campaign.
+ * `workflow_shot` (2026-11-20) is the picture in the page's "Keep the moment"
+ * section: a new one takes the place of the one Admin put there before.
  */
 export async function uploadFile(
   campaignId: string,
   file: File,
-  purpose: 'visual' | 'logo' | 'interview_audio',
+  purpose: 'visual' | 'logo' | 'interview_audio' | 'workflow_shot',
   internalReason: string,
 ): Promise<void> {
   const grant = await call<PresignedUpload>(

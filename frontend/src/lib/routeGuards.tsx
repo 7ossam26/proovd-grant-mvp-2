@@ -20,8 +20,9 @@
  * of those is true.
  */
 
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
+import { lastPlace, rememberPlace } from './lastPlace.js';
 import { Button, Measure, Section, StatePanel } from '../components/index.js';
 import { supportMailto } from '../features/public/states.js';
 import { useSession, roleHome, type AccountRole } from './session.js';
@@ -59,6 +60,17 @@ interface RequireRoleProps {
 export function RequireRole({ allow, signInPath, children }: RequireRoleProps) {
   const { session } = useSession();
   const location = useLocation();
+
+  // Every page somebody is shown inside a guarded area is where they "were":
+  // signing in again opens the last one (`lastPlace`).
+  const shownTo =
+    session.status === 'authenticated' && allow.includes(session.account.role)
+      ? session.account.email
+      : null;
+  const place = `${location.pathname}${location.search}`;
+  useEffect(() => {
+    if (shownTo) rememberPlace(shownTo, place);
+  }, [shownTo, place]);
 
   if (session.status === 'loading') {
     return (
@@ -215,7 +227,14 @@ export function RedirectIfAuthenticated({
     const validated = returnTo(location.search, home);
     const next = validated === home ? null : validated;
     return (
-      <Navigate to={destinationFor ? destinationFor(role, next) : (next ?? home)} replace />
+      <Navigate
+        to={
+          destinationFor
+            ? destinationFor(role, next)
+            : (next ?? lastPlace(session.account.email) ?? home)
+        }
+        replace
+      />
     );
   }
 

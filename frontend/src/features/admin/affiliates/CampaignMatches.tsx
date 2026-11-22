@@ -25,13 +25,17 @@
  * change, from their row. The first post accepted starts this Founder's
  * dashboard sim at Day 1; its day is shown once, over the affiliates, because
  * one campaign has one sim, and it moves only when Admin moves it there.
+ *
+ * An accepted post can be removed from the same row (2026-11-20). It comes off
+ * the Founder's dashboard, and the sim stays on its day. One with a picture
+ * shows it as the dashboard frames it, to slide left or right.
  */
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { AdminRequestError } from '../api.js';
 import { AddAffiliateDialog } from './AddAffiliateDialog.js';
-import { AffiliateFace, MatchPosts, SimDay, postName } from './AffiliateParts.js';
+import { AffiliateFace, MatchPosts, SimDay, postName, type MovePostStill } from './AffiliateParts.js';
 import {
   AFFILIATE_SHARE_PERCENT,
   MATCH_STATE_LABELS,
@@ -41,7 +45,9 @@ import {
   fetchCampaignMatches,
   issueInvitationLink,
   percentLabel,
+  movePostStill,
   removeCampaignMatch,
+  removePost,
   setCampaignMatch,
   setSimDay,
   type CampaignMatches,
@@ -62,6 +68,13 @@ export const refusal = (caught: unknown): string => {
   const { title, whatHappened, next } = caught.detail;
   return [title, whatHappened, next].filter(Boolean).join(' — ');
 };
+
+/**
+ * Keeps where a dashboard's frame looks across an accepted post's picture (2026-11-20). It answers null once kept,
+ * or the server's refusal in words: the picture's own row says which, so the screen's line and its list stay as
+ * they are while the slider is moved again and again.
+ */
+export const keepPostStill: MovePostStill = (post, position) => movePostStill(post.id, position).then(() => null, refusal);
 
 /** How a link's expiry reads beside it. */
 function expiryLine(expiresAt: string | null): string {
@@ -192,10 +205,10 @@ export function CampaignMatchesSection({ campaignId, founderName: givenName, onC
   }
 
   /**
-   * A decision on a post, or a move of the dashboard sim's day (2026-11-19). Neither answers with the list, so it
-   * is read again after the write. Resolves to true once it went through. A refusal can mean this screen is behind
-   * (somebody else decided the post, or the sim has not started), so the list is read again under the server's
-   * words.
+   * A decision on a post, the removal of an accepted one, or a move of the dashboard sim's day (2026-11-19). None
+   * answers with the list, so it is read again after the write. Resolves to true once it went through. A refusal
+   * can mean this screen is behind (somebody else decided or removed the post, or the sim has not started), so the
+   * list is read again under the server's words.
    */
   async function settle(work: () => Promise<unknown>, done: string): Promise<boolean> {
     if (!campaignId) return false;
@@ -441,6 +454,13 @@ export function CampaignMatchesSection({ campaignId, founderName: givenName, onC
                       : `${who} was asked to change their ${postName(post)}.`,
                   )
                 }
+                onRemove={(post) =>
+                  settle(
+                    () => removePost(post.id),
+                    `${who}’s ${postName(post)} is removed. It no longer shows on ${founderName}’s dashboard.`,
+                  )
+                }
+                onMoveStill={keepPostStill}
               />
               <div className="inline-actions">
                 {match.percent === AFFILIATE_SHARE_PERCENT ? null : (

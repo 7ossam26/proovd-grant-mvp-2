@@ -31,4 +31,7 @@
  .match-sequence__row h1 { font-size:48px; white-space:normal; }
  .match-sequence__types { font-size:18px; text-align:center; }
  .match-sequence__subtitle { font-size:23px; margin-top:28px; }
+ /* Thumbs (2026-11-20): HELP looks the same and sits where it sat, and
+    answers a touch over 44px (it was 36 by 33). */
+ .match-sequence__help { padding:14px 8px; margin:-6px -8px; }
 }

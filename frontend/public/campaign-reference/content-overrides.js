@@ -202,9 +202,12 @@
   return text;
  }
  /* Set in the editor's panel rather than on the page (2026-11-16): the feature list's check marks, and — for Admin —
-    the lines the idea box types out. Clicking one opens that part of the panel (page-design.js applies them). */
- const PANEL_PARTS = '#feature-suggestions .feature-check' + (ADMIN ? ', #feature-suggestions .idea-input-wrap' : '');
- const panelOf = el => { const p = el.closest(PANEL_PARTS); return p ? { el: p, group: p.matches('.feature-check') ? 'checks' : 'ideas' } : null; };
+    the lines the idea box types out. Clicking one opens that part of the panel (page-design.js applies them).
+    For Admin the picture in "Keep the moment" is found the same way (2026-11-20), though a click on it opens no
+    panel: it picks the file that replaces the picture (pickShot). */
+ const SHOT = '#workflow .workflow-shot img';
+ const PANEL_PARTS = '#feature-suggestions .feature-check' + (ADMIN ? ', #feature-suggestions .idea-input-wrap, ' + SHOT : '');
+ const panelOf = el => { const p = el.closest(PANEL_PARTS); return p ? { el: p, group: p.matches('.feature-check') ? 'checks' : p.matches(SHOT) ? 'shot' : 'ideas' } : null; };
 
  /* the thing under the pointer, in plain terms */
  function hit(node) {
@@ -225,7 +228,7 @@
   return null;
  }
  const textElOf = t => !t ? null : t.kind === 'text' ? t.el : t.kind === 'button' ? t.text : null;
- const nameOf = t => ({ text: 'Text', button: 'Button', image: 'Product shot', logo: 'Logo', card: 'Card', section: sectionName(t.el) + ' section', panel: t.group === 'checks' ? 'Check marks' : 'Idea box' })[t.kind];
+ const nameOf = t => ({ text: 'Text', button: 'Button', image: 'Product shot', logo: 'Logo', card: 'Card', section: sectionName(t.el) + ' section', panel: t.group === 'checks' ? 'Check marks' : t.group === 'shot' ? 'Picture' : 'Idea box' })[t.kind];
 
  /* ---------- colors */
  let probe = null, cx = null;
@@ -517,11 +520,20 @@
   if (!url.startsWith('data:' + type)) url = c.toDataURL('image/png');
   return url;
  }
+ let shotPick = false, pendingShot = null;
  function pick() {
   if (!sel || (sel.kind !== 'image' && sel.kind !== 'logo')) return;
   const f = $('.file');
   f.accept = sel.kind === 'logo' ? 'image/png,image/svg+xml,image/webp,image/jpeg' : 'image/png,image/jpeg,image/webp,image/avif,image/gif';
-  f.value = ''; f.click();
+  shotPick = false; f.value = ''; f.click();
+ }
+ /* Admin: the picture in "Keep the moment" (2026-11-20). It changes by upload, like every file of the campaign, so
+    the file picked here is not kept in this browser: it goes to the host as it is, which uploads it to the campaign,
+    and the saved content that follows shows it. Only the kinds of picture an upload takes are offered. */
+ function pickShot() {
+  const f = $('.file');
+  f.accept = 'image/png,image/jpeg,image/webp,image/gif';
+  shotPick = true; f.value = ''; f.click();
  }
 
  /* ---------- overlay UI (shadow DOM, so the page's styles never leak in or out) */
@@ -636,7 +648,9 @@
   hexIn.addEventListener('change', commitHex);
   hexIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); commitHex(); } });
   $('.file').addEventListener('change', async e => {
-   const f = e.target.files[0], t = sel; if (!f || !t) return;
+   const f = e.target.files[0];
+   if (shotPick) { shotPick = false; if (f) post({ type: 'clipzy:edit:shot', file: f }); return; }
+   const t = sel; if (!f || !t) return;
    try { const url = await shrink(f, t.kind === 'logo' ? 600 : 1400, t.kind === 'logo' ? 'image/png' : 'image/webp'); setProp(pathOf(t.el), t.kind === 'logo' ? 'logo' : 'src', url); }
    catch { post({ type: 'clipzy:edit:error', message: 'That file couldn’t be read as an image.' }); }
   });
@@ -741,7 +755,7 @@
   });
   return r;
  }
- const chipText = h => h.kind === 'panel' ? (h.group === 'checks' ? 'Check marks · click to style them' : 'Idea box · click to set its lines') : h.kind === 'text' ? (inlineOk(h.el) ? 'Text · click to type' : 'Text · click to edit') : h.kind === 'button' ? 'Button · click to edit' : h.kind === 'logo' ? 'Logo · click to replace' : h.kind === 'card' ? 'Card · click to change its color' : h.kind === 'section' ? sectionName(h.el) + ' · click to change the background' : '';
+ const chipText = h => h.kind === 'panel' ? (h.group === 'checks' ? 'Check marks · click to style them' : h.group === 'shot' ? 'Picture · click to replace it' : 'Idea box · click to set its lines') : h.kind === 'text' ? (inlineOk(h.el) ? 'Text · click to type' : 'Text · click to edit') : h.kind === 'button' ? 'Button · click to edit' : h.kind === 'logo' ? 'Logo · click to replace' : h.kind === 'card' ? 'Card · click to change its color' : h.kind === 'section' ? sectionName(h.el) + ' · click to change the background' : '';
  function placeToolbar(sr) {
   const tb = $('.tb'), pop = $('.pop');
   if (!sr || sr.bottom < 0 || sr.top > innerHeight) { tb.style.visibility = pop.style.visibility = 'hidden'; return; }
@@ -797,8 +811,10 @@
   if (inUI(e)) return;
   if (editing && editing.el.contains(e.target)) { e.stopPropagation(); return; }   // moving the caret inside the text
   e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+  pendingShot = null;
   if (e.button !== 0) return;
   const t = hit(e.target);
+  if (t && t.kind === 'panel' && t.group === 'shot') { select(null); pendingShot = t.el; return; }   // the click that follows picks the file
   if (t && t.kind === 'panel') { select(null); post({ type: 'clipzy:edit:panel', group: t.group }); return; }
   select(t);
   pendingPick =t && (t.kind === 'image' || t.kind === 'logo') ? t : null;
@@ -811,6 +827,8 @@
   e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
   if (pendingPick && sel && pendingPick.el === sel.el) pick();
   pendingPick = null;
+  if (pendingShot && pendingShot.contains(e.target)) pickShot();
+  pendingShot = null;
  }
  const swallow = e => { if (inUI(e)) return; if (editing && editing.el.contains(e.target) && e.type !== 'submit' && e.type !== 'dragstart') { e.stopPropagation(); return; } e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
  function onKey(e) {
@@ -950,7 +968,7 @@
   if (editing) commitInline();
   select(null);
   LISTENERS.forEach(([t, type, fn, cap]) => t.removeEventListener(type, fn, cap));
-  enabled = false; restoreKeyboardItems(); hover = null; pendingPick = null; clearInterval(hintTimer); $('.hints')?.replaceChildren();
+  enabled = false; restoreKeyboardItems(); hover = null; pendingPick = null; pendingShot = null; clearInterval(hintTimer); $('.hints')?.replaceChildren();
   const docEl = document.documentElement;
   docEl.classList.remove('cz-editing'); delete docEl.dataset.czCursor;
   host.style.display = 'none';

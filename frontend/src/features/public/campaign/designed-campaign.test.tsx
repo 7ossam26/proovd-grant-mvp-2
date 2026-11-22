@@ -9,7 +9,8 @@
  *  - the page is framed with no site shell, under a browser-storage name no
  *    editor writes to, and fed the public content;
  *  - it stays covered until the page says the campaign's content is on it;
- *  - the page's Preorder buttons open the real checkout, for the plan pressed;
+ *  - the page's Preorder buttons open the real checkout, for the plan pressed, as a page of its own in the
+ *    campaign page's brand, and the browser's Back button returns from it;
  *  - "You came through [handle]", the lost-link form and the noindex switch
  *    are still there;
  *  - an ended campaign keeps the older page, and an unknown address the
@@ -17,9 +18,9 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import type { CampaignPageContent } from '@proovd/shared';
+import { buildCheckoutForm, type CampaignPageContent } from '@proovd/shared';
 import { appRoutes } from '../../../routes.js';
 import { publicPageScope, publicPageSrc } from './DesignedCampaignPage.js';
 import type { LiveCampaignResponse } from './api.js';
@@ -93,6 +94,9 @@ const CONTENT = {
   ],
 } as unknown as CampaignPageContent;
 
+/** The checkout form, as the campaign's own address answers it (the checkout reads it as it opens). */
+const FORM = buildCheckoutForm({ model: 'product', product: 'Budget Buddy', company: 'Budget Buddy', founder: 'Dana', settings: null });
+
 const json = (status: number, body: unknown): Response =>
   ({ ok: status >= 200 && status < 300, status, json: async () => body, text: async () => JSON.stringify(body) }) as Response;
 
@@ -112,6 +116,7 @@ function serve(answers: { campaign: LiveCampaignResponse | number; content?: Cam
         ? json(answers.campaign, { error: 'not_found' })
         : json(200, answers.campaign);
     }
+    if (url === `/api/campaign/${ID}/checkout/form`) return json(200, { form: FORM });
     return json(404, { error: 'not_found' });
   });
   vi.stubGlobal('fetch', fetch);
@@ -120,7 +125,7 @@ function serve(answers: { campaign: LiveCampaignResponse | number; content?: Cam
 
 function open() {
   const router = createMemoryRouter(appRoutes, { initialEntries: [`/campaign/${ID}`] });
-  return render(<RouterProvider router={router} />);
+  return { ...render(<RouterProvider router={router} />), router };
 }
 
 const page = () => screen.findByTitle<HTMLIFrameElement>('Budget Buddy campaign page');
@@ -219,13 +224,71 @@ describe('the page’s Preorder buttons start the real preorder', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
 
     says(frame, { type: 'proovd:page:preorder', planId: SECOND });
-    const checkout = await screen.findByRole('dialog', { name: 'Reserve a pre-order' });
-    // The drawer is the existing checkout, opened for that plan: the consent and the seller are read in it
-    // before any card field exists.
-    expect(within(checkout).getByText('Team plan', { selector: 'strong' })).toBeTruthy();
-    expect(within(checkout).getByText('Step 1 of 2')).toBeTruthy();
+    const checkout = await screen.findByRole('dialog', { name: 'Preorder Team plan' });
+    // The checkout, opened for that plan: the consent and the seller are read in it before any card field exists.
+    expect(await within(checkout).findByText('Team plan', { selector: 'strong' })).toBeTruthy();
+    expect(within(checkout).getByText('Step 1 of 3')).toBeTruthy();
+    // It opens on the form the owner wrote, for this campaign.
+    expect(within(checkout).getByText('Help Dana out with building Budget Buddy the way you want it')).toBeTruthy();
     expect(within(checkout).queryByText('Solo plan')).toBeNull();
-    expect(checkout.querySelector('.checkout__card')).toBeNull();
+    expect(checkout.querySelector('.co-card')).toBeNull();
+    // A real preorder, not a preview of one.
+    expect(within(checkout).queryByText(/Preview/)).toBeNull();
+  });
+
+  it('opens it as a page of its own, in the campaign page’s brand with the Founder’s logo, and Back returns to the page', async () => {
+    const logo = { src: `/api/campaign/${ID}/page-files/logo`, alt: 'Budget Buddy logo' };
+    serve({ campaign: two(), content: { ...CONTENT, logo } as CampaignPageContent });
+    const { router } = open();
+    const frame = await page();
+    // The page works its brand out itself and sets it on its own root (`brand-theme.js`). Nothing loads the page
+    // in this test, so its document is given the root the real one has.
+    const framed = frame.contentDocument!;
+    const root = framed.documentElement ?? framed.appendChild(framed.createElement('html'));
+    root.style.setProperty('--brand-solid', '#0E7C66');
+    root.style.setProperty('--brand-surface', '#FFFFFF');
+    root.style.setProperty('--brand-ink', '#10231D');
+    root.dataset['brandTheme'] = 'true';
+    root.dataset['brandMode'] = 'light';
+    says(frame, { type: 'proovd:page:drawn' });
+
+    says(frame, { type: 'proovd:page:preorder', planId: FIRST });
+    const checkout = await screen.findByRole('dialog', { name: 'Preorder Solo plan' });
+    // The whole window, not a drawer at its edge, and nothing of Proovd's look.
+    expect(checkout).toHaveClass('co-page');
+    expect(document.querySelector('.drawer')).toBeNull();
+    // The page's own colours, by the page's own names, and its font.
+    expect(checkout.style.getPropertyValue('--brand-solid')).toBe('#0E7C66');
+    expect(checkout.style.getPropertyValue('--brand-ink')).toBe('#10231D');
+    expect(checkout.style.getPropertyValue('--brand-font')).not.toBe('');
+    // The Founder's own mark, and the way back named for their product.
+    expect(within(checkout).getByAltText('Budget Buddy logo')).toHaveAttribute('src', logo.src);
+    expect(within(checkout).getByRole('button', { name: 'Back to Budget Buddy' })).toBeTruthy();
+
+    // It is the page's next page: the browser's Back button returns to the campaign page, which is still there.
+    expect(router.state.historyAction).toBe('PUSH');
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(frame.isConnected).toBe(true);
+  });
+
+  it('waits for the page under it before it opens, and wears the template’s defaults when the page has no brand', async () => {
+    serve({ campaign: two() });
+    open();
+    const frame = await page();
+    // Pressed before the page has said it is drawn (a press cannot come from a page not there; the history can).
+    says(frame, { type: 'proovd:page:preorder', planId: SECOND });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    says(frame, { type: 'proovd:page:drawn' });
+    const checkout = await screen.findByRole('dialog', { name: 'Preorder Team plan' });
+    expect(checkout.style.getPropertyValue('--brand-ink')).toBe('#121212');
+    expect(checkout.style.getPropertyValue('--brand-surface')).toBe('#ffffff');
+    // No logo picture on this page: the product's name, as the template sets its text logo.
+    expect(checkout.querySelector('.co-logo--text')).toHaveTextContent('Budget Buddy');
   });
 
   it('opens nothing for a plan that is not this campaign’s, or for a window that is not the page', async () => {

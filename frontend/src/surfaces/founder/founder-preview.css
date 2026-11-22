@@ -48,6 +48,9 @@
 .fp-moment__sky { position:absolute; inset:0; background:#5aaff9; will-change:transform, opacity; }
 .fp-moment__sky img { display:block; width:100%; height:100%; max-width:none; object-fit:cover; }
 
+/* Between a phone's word about laptops and the loader, while the Founder's own details are still being read. */
+.fp-under { position:fixed; inset:0; z-index:2090; background:#000a04; }
+
 /* The night the demo loads in. The loader and its sentence stand on it, and leave with it. */
 .fp-moment__night { position:absolute; inset:0; background:#000a04; will-change:transform; }
 
@@ -183,4 +186,6 @@
   .fp-aff { left:calc(50% - 307 * var(--p)); top:calc(50% - 685.5 * var(--p)); }
   .fp-best { left:calc(50% - 392 * var(--p)); top:calc(50% + 173.5 * var(--p)); }
   .fp-skip { right:24px; bottom:calc(22px + env(safe-area-inset-bottom)); font-size:18px; }
+  /* Pressed over a thumb's 44px, drawn as it was (2026-11-20). */
+  .fp-skip::before { content:''; position:absolute; inset:-11px -12px -6px; }
 }

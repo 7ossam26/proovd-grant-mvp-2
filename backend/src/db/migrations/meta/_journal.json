@@ -673,6 +673,41 @@
       "when": 1794182400016,
       "tag": "0095_post_stills",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1794182400017,
+      "tag": "0096_workflow_shot",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1794182400018,
+      "tag": "0097_post_articles",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1794182400019,
+      "tag": "0098_post_removed",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1794182400020,
+      "tag": "0099_checkout_form",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1794182400021,
+      "tag": "0100_post_still_position",
+      "breakpoints": true
     }
   ]
 }

@@ -193,3 +193,44 @@
   .ci-app__pass { border-radius:14px; margin-top:12px; }
   .ci-app__decided { padding:16px 18px; border-radius:14px; }
 }
+
+/*
+ * Phones, for a thumb in a browser (2026-11-20). A phone's browser shows less
+ * than the phone is tall (its bars take about a fifth), so each beat is laid
+ * out to fit that, and one that still can't starts under the back button and
+ * scrolls instead of running off both ends of the screen.
+ */
+@media (max-width:900px) {
+  .ci-pitch__stage { padding:96px 22px 76px; justify-content:safe center; overflow-y:auto; }
+  .ci-pitch__hint { bottom:calc(28px + env(safe-area-inset-bottom, 0px)); }
+  /*
+   * The problem, and what the product does. The rule above that lets the
+   * beats flow also took the frame's own position away, so its white sheet
+   * and its sticker were placed against the whole screen: the sheet covered
+   * the heading and the frame, and the sticker sat on the hint. The frame
+   * holds them again.
+   */
+  .ci-pitch__stage .ci-pitch__card { position:relative !important; left:auto; top:auto; }
+  /* The head start: two assets side by side and the third across under them, as tall together as one used to be. */
+  .ci-pitch__assets { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px 10px; }
+  .ci-pitch__assets figure { width:auto; min-width:0; }
+  .ci-pitch__assets figure:last-child:nth-child(odd) { grid-column:1 / -1; }
+  .ci-pitch__asset { height:96px; border-radius:16px; }
+  .ci-pitch__interview { width:auto; max-width:calc(100% - 20px); height:72px; aspect-ratio:1715 / 1160; }
+  .ci-pitch__asset--shots { gap:5px; }
+  .ci-pitch__asset--shots img { height:68px; min-width:0; }
+  .ci-pitch__assets figcaption { font-size:14px; }
+
+  /* The application. Its sizes in vw came out a few pixels on a phone: the Discord button's padding and corners, the gaps between the links. */
+  .ci-app { padding-bottom:calc(60px + env(safe-area-inset-bottom, 0px)); }
+  /* The product shots run to the screen's edge, so the one cut off there says there are more to pull across. */
+  .ci-app__shots { margin-right:-20px; padding-right:20px; scrollbar-width:none; }
+  .ci-app__shots::-webkit-scrollbar { display:none; }
+  /* The logo and four colours on one line. */
+  .ci-app__brand { gap:8px; }
+  .ci-app__logo, .ci-app__swatch { width:56px; height:52px; }
+  .ci-app__socials { gap:10px; margin-top:32px; }
+  .ci-app__socials > a:not(.ci-app__discord) { width:44px; height:44px; }
+  .ci-app__discord { gap:8px; margin-left:2px; padding:0 16px; border-radius:12px; }
+  .ci-app__decided button { min-height:44px; margin-top:2px; padding:0; }
+}

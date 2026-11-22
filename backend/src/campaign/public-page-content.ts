@@ -47,6 +47,7 @@ export async function readPublicPageContent(
 /** Every upload a page's content points at, when each is addressed by its bare id. */
 export function pageFileIds(content: CampaignPageContent): Set<string> {
   const ids = new Set<string>(content.visuals.map((visual) => visual.src));
+  if (content.workflowShot) ids.add(content.workflowShot.src);
   if (content.logo) ids.add(content.logo.src);
   if (content.interview.audio) ids.add(content.interview.audio.src);
   return ids;

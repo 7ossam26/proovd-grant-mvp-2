@@ -177,4 +177,13 @@
   .ci-guide-reader { --page-width:min(calc(100vw - 32px), calc((100svh - 150px) * .66593)); }
   .ci-guide-reader .support-reader__page { font-size:14px; }
   .ci-guide-reader .support-reader__page h2 { font-size:24px; }
+
+  /* For a thumb in a browser (2026-11-20). The shelf runs to the screen's edges through the frame's 16px (the page's own 18px is gone, creator-home.css). */
+  .ci-shelf { margin:24px -16px 0; padding:14px 16px 8px; }
+  .ci-book { scroll-margin-left:16px; }
+  /* Download CSV, under each book: the same quiet words, a thumb tall. */
+  .ci-book__csv { min-height:44px; margin-top:10px; padding:0 12px 0 10px; }
+  /* The small labels, at a size that can be read. */
+  .ci-beat__time, .ci-say figcaption, .ci-ask__likes { font-size:12px; }
+  .ci-ask__who > .ci-ask__badge { font-size:11px; }
 }

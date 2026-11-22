@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-Command", "$env:PORT='3100'; $env:DEVELOPMENT_STORAGE_DIR=(Join-Path (Get-Location) '.claude\\dev-uploads'); npm run dev:backend"],
+      "port": 3100
+    },
+    {
+      "name": "frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--workspace=@proovd/frontend", "--", "--config", "../.claude/vite.local.config.ts"],
+      "port": 5173
+    }
+  ]
+}

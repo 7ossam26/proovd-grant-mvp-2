@@ -59,3 +59,21 @@
 .ff-threshold__input:focus { outline:none; box-shadow:none; }
 .ff-threshold__input:focus-visible { outline:2px solid #a2afa8; outline-offset:4px; border-radius:26px; }
 .ff[data-flow-page='threshold'] > .support-shelf { z-index:35; }
+
+/* Thumbs (2026-11-20). In a browser with its bars showing the screen is about
+   635-665px tall and this page was 673, so it scrolled by a sliver. The top
+   and bottom padding follow the guide, whose height follows the screen's
+   (support-bookshelf.css): unchanged at 812px, and at 635px the page is one
+   screen. The title's line was 56px tall for 28px letters, a leftover from
+   the desktop size; it is 1.25 now. Continue takes the flow's phone size,
+   HELP answers a touch over 44px, and the number pad's key says "done". */
+@media(max-width:600px) {
+ .ff-threshold__stage { padding-top:calc(36px + var(--ph-shelf,88px) + env(safe-area-inset-top)); padding-bottom:calc(36px + var(--ph-shelf,88px) + env(safe-area-inset-bottom)); }
+ .ff-threshold__note { line-height:1.25; }
+ .ff-threshold__continue { height:clamp(52px,7.4svh,60px); font-size:clamp(20px,3.1svh,25px); border-radius:14px; }
+ .ff-threshold__help { padding:8px; margin:-8px; }
+ /* While the number is typed on a short screen the box sits closer to its
+    title and is a little shorter, so the title stays clear of the logo bar
+    above the number pad. Unchanged at 812px. */
+ .ff[data-input-active='true'] .ff-threshold__panel,.ff[data-input-active='true'] .ff-threshold__panel[data-empty='true'] { margin-top:clamp(14px,calc(12.4svh - 64.9px),36px); height:clamp(116px,calc(19.2svh - 5.9px),150px); }
+}

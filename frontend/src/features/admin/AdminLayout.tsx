@@ -63,6 +63,8 @@ import {
   type AdminIdentity,
 } from './api.js';
 import { TasksPanel } from './tasks/TasksPanel.js';
+// Phone-width corrections for this frame, the Tasks panel and its questions. Nothing in it applies wider.
+import './admin-phone.css';
 
 type IdentityState =
   | { status: 'loading' }

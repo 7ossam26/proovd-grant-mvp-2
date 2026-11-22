@@ -82,6 +82,7 @@ import {
 import { CREDENTIAL_REFUSAL, refusalFor } from './refusal.js';
 import { returnTo } from '../../lib/routeGuards.js';
 import { invalidateSession } from '../../lib/session.js';
+import { lastPlace } from '../../lib/lastPlace.js';
 import { authPageIn } from '../../components/anim.js';
 
 export { CREDENTIAL_REFUSAL };
@@ -200,8 +201,10 @@ export function SignIn() {
    * The server says where this person belongs. Deliberately after the session
    * exists rather than from anything typed into the form.
    */
-  const land = useCallback(async () => {
-    setStep({ kind: 'resolving' });
+  const land = useCallback(async (quiet = false) => {
+    // Straight after the password, the form stays up with its button reading
+    // "Signing in…" until the page opens: no screen in between.
+    if (!quiet) setStep({ kind: 'resolving' });
     try {
       // The cached identity predates this sign-in. Clearing it first is what
       // stops the destination rendering against a stale "anonymous".
@@ -213,7 +216,13 @@ export function SignIn() {
       // returns somebody to where they were going. It is NOT trusted to be
       // reachable: if it belongs to another role, that route's own guard
       // refuses, which is the correct place for the decision.
-      navigate(returnTo(location.search, roleHome[account.role]), { replace: true });
+      //
+      // With no `next`, it is the page this account was last on in this
+      // browser, and only then the role's own front door.
+      navigate(
+        returnTo(location.search, lastPlace(account.email) ?? roleHome[account.role]),
+        { replace: true },
+      );
     } catch (caught) {
       const detail = caught instanceof AccountRequestError ? caught.detail : null;
       setStep({
@@ -253,7 +262,7 @@ export function SignIn() {
       // Drop the credential as soon as it has been sent rather than holding it
       // in component state through the next round trip.
       setPassword('');
-      await land();
+      await land(true);
     } catch (caught) {
       setError(refusalFor(caught));
     } finally {

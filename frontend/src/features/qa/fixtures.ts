@@ -58,7 +58,7 @@ import type {
   CreatorSettingsView,
 } from '../../surfaces/creator/api.js';
 import type { BackerPageData, BackerSupportView, CommentThread } from '../public/backer/api.js';
-import type { CampaignPageContent } from '@proovd/shared';
+import { buildCheckoutForm, type CampaignPageContent } from '@proovd/shared';
 import type { LiveCampaignResponse } from '../public/campaign/api.js';
 import type { Quote, PreorderSuccess } from '../public/checkout/api.js';
 import type { DigestPreferenceView } from '../../surfaces/notifications/DigestPreference.js';
@@ -1774,6 +1774,7 @@ const livePageContent: CampaignPageContent = {
   description: 'A bench lamp that holds its position.',
   story: 'We built the first one for our own bench.',
   visuals: [],
+  workflowShot: null,
   founder: { name: QA.founderDisplayName, avatar: null },
   plans: [
     {
@@ -1795,6 +1796,15 @@ const livePageContent: CampaignPageContent = {
   closesAt: QA.closesAt,
   design: null,
 };
+
+/** The checkout form the campaign's address answers: a Product campaign with nothing set by Admin yet. */
+export const QA_CHECKOUT_FORM = buildCheckoutForm({
+  model: 'product',
+  product: QA.title,
+  company: QA.title,
+  founder: QA.founderLegalName,
+  settings: null,
+});
 
 export const QA_QUOTE: Quote = {
   campaignTitle: QA.title,
@@ -2131,6 +2141,7 @@ export const QA_ROUTES: StubRoute[] = [
 
   /* Public campaign, checkout, and the magic link (§18, §19, §20) */
   { match: /\/api\/campaign\/[^/]+\/checkout\/quote$/, body: QA_QUOTE },
+  { match: /\/api\/campaign\/[^/]+\/checkout\/form$/, body: { form: QA_CHECKOUT_FORM } },
   { match: /\/api\/campaign\/[^/]+\/preorder$/, body: QA_PREORDER_SUCCESS },
   { match: /\/api\/campaign\/[^/]+\/page-content$/, body: { content: livePageContent } },
   { match: /\/api\/campaign\/[^/?]+(\?.*)?$/, body: liveCampaign },

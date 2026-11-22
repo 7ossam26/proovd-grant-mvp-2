@@ -594,6 +594,35 @@ export interface OwnCreator {
  * not the creators profile pic". A post with no still yet, or whose platform gives none, has a plain frame:
  * never somebody's face in its place.
  */
+/**
+ * Where a post is, as its frame says it while there is no picture of it to show: the site in its address, without
+ * the `www.` (`unicefpennstate.weebly.com`). Empty for an address that is not one.
+ */
+export function siteOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * How a real post's still sits in a frame that crops it (2026-11-20): where Proovd slid it to, left or right, and a
+ * YouTube still drawn clear of its own black bands. The rule is `lib/postStill`'s, which Admin's frame draws by too.
+ */
+export { stillLook } from '../../lib/postStill.js';
+
+/** A post that is writing (a blog post): what its card says, and where its words are read from. */
+export interface RealArticle {
+  title: string;
+  site: string | null;
+  publishedAt: string | null;
+  /** How long it takes to read, in minutes. */
+  minutes: number;
+  /** The address its words are read from when it is opened. */
+  from: string;
+}
+
 export interface RealPost {
   id: string;
   /** Whose it is, by their place among the Founder's own creators; null where that partnership has ended. */
@@ -601,6 +630,13 @@ export interface RealPost {
   handle: string;
   /** The post's own still, or null where there is none to show. */
   still: string | null;
+  /**
+   * How far across the still a frame that crops it looks: 0 its left edge, 100 its right, as Proovd set it for this
+   * post. Null or absent is the centre. Every frame that cuts the still draws it from here (`stillLook`).
+   */
+  stillX?: number | null;
+  /** Where the post is writing (a blog post), it is drawn as an article to open and read, not as a picture. */
+  article?: RealArticle | null;
   /** Where it went out, as a post's foot names it: "TikTok". */
   where: string;
   /** What a list calls it after its maker's name: "Tiktok", "Video", "Post". */

@@ -150,8 +150,8 @@
     (20px inset + 88px book + 16px) on a band of the page's own colour that
     runs to the bottom edge, and the list scrolls under it, fading at the
     band's top. Back and the guide float above the band. */
- .ff-product__footer { position:sticky; bottom:calc(124px + env(safe-area-inset-bottom,0px)); z-index:2; margin:12px -20px 0; padding:16px 20px 0; background:linear-gradient(rgb(250 250 250 / 0), #fafafa 16px); }
- .ff-product__footer::after { content:''; position:absolute; left:0; right:0; top:100%; height:calc(124px + env(safe-area-inset-bottom,0px)); background:#fafafa; pointer-events:none; }
+ .ff-product__footer { position:sticky; bottom:calc(36px + var(--ph-shelf,88px) + env(safe-area-inset-bottom,0px)); z-index:2; margin:12px -20px 0; padding:16px 20px 0; background:linear-gradient(rgb(250 250 250 / 0), #fafafa 16px); }
+ .ff-product__footer::after { content:''; position:absolute; left:0; right:0; top:100%; height:calc(36px + var(--ph-shelf,88px) + env(safe-area-inset-bottom,0px)); background:#fafafa; pointer-events:none; }
  .ff-product__footer .ff-product__cta,.ff-logo .ff-product__footer .ff-product__cta { margin-top:0; }
 }
 
@@ -166,4 +166,40 @@
  .ff[data-input-active='true'] .ff-product__drop { height:120px; padding:16px 20px; }
  .ff[data-input-active='true'] .ff-product__drop svg { width:40px; height:40px; }
  .ff[data-input-active='true'] .ff-product__droplabel { margin-top:8px; }
+}
+
+/* Thumbs (2026-11-20). In a browser with its bars showing the screen is about
+   635-665px tall and this page was 809: Next sat on top of the upload box,
+   with Back and the guide over the foot of the page. Every size that eats
+   height now follows the screen's own height (100svh, steady while a
+   browser's bars slide away): on a tall screen they are what they were, and
+   on a short one the top margin, the pill's gap, the title, the upload box
+   and Next come down together until the whole page is in sight above Back
+   and the guide. Each formula is a straight line through the old size at
+   812px and the size that fits at 635px. Shared by the visuals and logo
+   steps; the "something added" and "typing a link" boxes above are unchanged.
+   Also: the link field fills its row, so a tap anywhere on the row starts
+   typing (it was a 25px strip), and the small round remove buttons, View and
+   HELP answer a touch over 44px. */
+@media(max-width:600px) {
+ .ff-product__stage { padding-top:clamp(84px,calc(20svh - 42px),120px); }
+ .ff-product__help { padding-inline:8px; margin-inline:-8px; }
+ .ff-product__discount-slot { margin-bottom:clamp(12px,calc(5.6svh - 23.6px),22px); }
+ .ff-product__head { font-size:clamp(27px,calc(4svh + 1.6px),34px); margin-bottom:clamp(16px,calc(6.8svh - 27px),28px); }
+ .ff-product__drop { height:clamp(150px,calc(41.8svh - 99.4px),240px); padding-top:clamp(24px,calc(5.65svh - 9.9px),36px); padding-bottom:12px; }
+ .ff-product__drop svg { width:clamp(52px,calc(15.8svh - 48.4px),80px); height:clamp(52px,calc(15.8svh - 48.4px),80px); }
+ .ff-product__droplabel { margin-top:clamp(10px,calc(5.65svh - 25.9px),20px); }
+ .ff-product__droptypes { margin-top:clamp(6px,calc(3.4svh - 15.5px),12px); }
+ .ff-product__linkrow { height:clamp(52px,7.4svh,60px); }
+ .ff-product__linkrow .ff-product__link { align-self:stretch; }
+ .ff-product__cta { height:clamp(52px,7.4svh,60px); font-size:clamp(21px,3.2svh,26px); }
+ .ff-product__filex,.ff-logo .ff-brandlogo__file button,.ff-logo__link-card button { position:relative; }
+ :is(.ff-product__filex,.ff-logo .ff-brandlogo__file button,.ff-logo__link-card button)::after { content:''; position:absolute; inset:-6px; }
+ .ff-product__view { padding-block:10px; margin-block:2px -10px; }
+ /* Typing a link on a short screen (under 770px): there is not room above the
+    keyboard for the title, the box and the link row, and the column used to
+    ride up until the title sat on top of the logo. The title steps aside
+    while the keyboard is up and comes back when it goes down (the "* 9999"
+    clamps are that switch on the screen's height). */
+ .ff[data-input-active='true'] .ff-product__head { max-height:clamp(0px,calc((100svh - 769px) * 9999),12em); margin-bottom:clamp(0px,calc((100svh - 769px) * 9999),28px); overflow:hidden; }
 }

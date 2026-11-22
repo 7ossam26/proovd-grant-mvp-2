@@ -339,6 +339,10 @@ export function PostForm({ pitch, initial, opened = false, onCancel, onHandIn }:
         type="url"
         inputMode="url"
         autoComplete="off"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        enterKeyHint="send"
         placeholder="Paste the link to your post"
         value={link}
         onChange={event => change(event.target.value)}

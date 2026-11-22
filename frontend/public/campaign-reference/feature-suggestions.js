@@ -42,7 +42,10 @@
         if (this.destroyed) return;
         this.build(); this.tl.progress(0).pause();
         // Starts as soon as a third of the section is on screen, from either direction.
-        this.observer = new IntersectionObserver(entries => entries.forEach(entry => { if (entry.intersectionRatio >= .3 && !this.played) this.play(true); }), { threshold: [0, .3] });
+        // On a phone it plays without holding the page (2026-11-20): the hold took the page out from under a thumb
+        // for a second, mid-flick, and pulled it back to the middle of this section. The sequence itself is the same.
+        const thumb = matchMedia('(max-width:600px)');
+        this.observer = new IntersectionObserver(entries => entries.forEach(entry => { if (entry.intersectionRatio >= .3 && !this.played) this.play(!thumb.matches); }), { threshold: [0, .3] });
         this.observer.observe(this.section);
       };
       (document.fonts?.ready || Promise.resolve()).then(ready);

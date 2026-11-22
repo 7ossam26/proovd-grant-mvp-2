@@ -5,14 +5,14 @@
  * their shop's name.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import * as api from './api.js';
 import { FounderHome, waitingGroups } from './FounderHome.js';
 
 vi.mock('../founder-flow/referenceWalkthrough.js', async original => ({ ...(await original<Record<string, unknown>>()), PITCH_DEMO: true }));
 
-afterEach(() => { vi.restoreAllMocks(); window.sessionStorage.clear(); window.localStorage.clear(); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); window.sessionStorage.clear(); window.localStorage.clear(); });
 
 const match = (id: string, platform: string, photo: string | null = `/x/${id}.webp`): api.FounderMatch => ({
   associationId: id, handle: `@${id}`, photo, platform, audience: null, niche: null, bio: null, percent: 35,
@@ -65,6 +65,19 @@ describe('the homepage with nothing to count yet', () => {
     expect(document.querySelector('.home-wait')).toBeNull();
     // No picture of their own: a neutral one, never the sample's diver.
     expect(document.querySelector('.home__avatar')?.getAttribute('src')).toBe('/assets/avatar.webp');
+  });
+
+  // 2026-11-20: Admin can remove a post it had accepted. With none left there is nothing to count again.
+  it('says who is at work again when the only accepted post is removed while the page is open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    home(1, null);
+    await screen.findByRole('img', { name: /total/ });
+    expect(document.querySelector('.home-wait')).toBeNull();
+    // A removed post is no longer in the Founder's list at all, and the sim's day is where Admin left it.
+    vi.spyOn(api, 'fetchCreatorPosts').mockResolvedValue({ posts: [], simDay: 3 } as never);
+    await act(() => vi.advanceTimersByTimeAsync(8_500));
+    expect((await screen.findByRole('heading', { name: /Your creators are/ })).textContent).toContain('Posting');
+    expect(screen.queryByRole('img', { name: /total/ })).toBeNull();
   });
 
   it('groups the affiliates by what they are doing, leaving out partnerships that ended', () => {

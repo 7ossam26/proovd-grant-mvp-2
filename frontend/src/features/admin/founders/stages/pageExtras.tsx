@@ -10,6 +10,13 @@
  *  · Founder interview — the recording under "3 mins with …" (an upload, like
  *    a product shot) and its transcript, typed or read from a text file. Before
  *    launch only, like every other upload and design change.
+ *  · How it works picture (2026-11-20) — the picture in "Keep the moment",
+ *    which is the Founder's first product shot until Admin puts another there.
+ *    An upload too, and it can be taken off again to go back to the default.
+ *  · Checkout questions (2026-11-20) — the three parts of the checkout form
+ *    that are the campaign's own: the job, the alternatives the Founder named
+ *    and the kinds of people it offers. Not on the page, but set here with it
+ *    (`checkoutQuestions.tsx`). They can change once live, with a reason.
  *
  * Both save to the campaign's page design (`PUT …/setup/page-design`,
  * `backend/src/founders/panel/page-design.ts`); the recording uses the upload
@@ -21,6 +28,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { CampaignPageContent } from '@proovd/shared';
 import { asRequestError, refusalLine } from './recordGroup.js';
 import { removeRow, savePageDesign, uploadFile } from './contentEdits.js';
+import { CheckoutQuestionsEditor } from './checkoutQuestions.js';
 
 type Review = { quote: string; name: string; label: string };
 
@@ -44,10 +52,139 @@ export function PageExtras(props: {
 }) {
   return (
     <>
+      <WorkflowShotEditor {...props} />
       <ReviewsEditor {...props} />
       <UpdatesEditor {...props} />
       <InterviewEditor {...props} />
+      <CheckoutQuestionsEditor {...props} />
     </>
+  );
+}
+
+/* ── The picture in "Keep the moment" (2026-11-20) ───────────────────────── */
+
+const PICTURE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif';
+const PICTURE_TYPE = /^image\/(png|jpeg|webp|gif)$/i;
+/** The page's own sample, which it shows there until a campaign has a picture (`Main.dc.html`). */
+const SAMPLE_SHOT = '/campaign-reference/assets/83382832cc373dfab3d5542a8c137aa0.jpg';
+
+/** Why a file cannot be that picture, or null when it can go up. Said before anything is sent. */
+export function workflowShotProblem(file: File): string | null {
+  if (!PICTURE_TYPE.test(file.type)) return `${file.name} is not a PNG, JPEG, WebP or GIF.`;
+  if (file.size > MAX_AUDIO_BYTES) return `${file.name} is over 25 MB.`;
+  return null;
+}
+
+/**
+ * The picture in the page's "Keep the moment" section (the editor calls the
+ * section How it works). Left alone it is the Founder's first product shot,
+ * and the page's sample until there is one. Admin can put another picture
+ * there, and take it off again to go back to that. It is an upload like every
+ * campaign file, under its own purpose (`workflow_shot`), so it never becomes
+ * a product card; a new one takes the place of the one before. Before launch
+ * only, like every upload. In the page editor, a click on the picture does the
+ * same replacing (`AdminPageEditor`).
+ */
+export function WorkflowShotEditor({
+  campaignId,
+  content,
+  live,
+  onSaved,
+}: {
+  campaignId: string;
+  content: CampaignPageContent | null;
+  live: boolean;
+  onSaved: () => void;
+}) {
+  const id = useId();
+  const own = content?.workflowShot ?? null;
+  // The page's own rule for its default: the first product visual that is a picture (`Main.dc.html`).
+  const first = (content?.visuals ?? []).find((visual) => visual.kind !== 'video') ?? null;
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+
+  async function run(what: string, work: () => Promise<unknown>, done: string) {
+    setBusy(what);
+    setNote(null);
+    try {
+      await work();
+      setNote({ text: done, bad: false });
+      onSaved();
+    } catch (e: unknown) {
+      setNote({ text: failed(e), bad: true });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function pick(file: File | undefined) {
+    if (!file) return;
+    const problem = workflowShotProblem(file);
+    if (problem) {
+      setNote({ text: problem, bad: true });
+      return;
+    }
+    void run('upload', () => uploadFile(campaignId, file, 'workflow_shot', ''), 'Picture replaced. The page shows it now.');
+  }
+
+  const shown = own
+    ? { src: own.src, from: 'Replaced with your picture' }
+    : first
+      ? { src: first.src, from: 'The Founder’s first product shot' }
+      : { src: SAMPLE_SHOT, from: 'The page’s sample' };
+  const off = live || busy !== null;
+  return (
+    <section className="record-group page-extras" aria-labelledby={`${id}-title`}>
+      <header>
+        <h2 id={`${id}-title`}>How it works picture</h2>
+        <span>{shown.from}</span>
+      </header>
+      <div className="page-extras__body">
+        <p className="page-extras__hint">
+          {live
+            ? 'The campaign is live. This picture changes before launch, like the page’s other files.'
+            : 'The picture in the page’s “Keep the moment” section. Left alone, it is the Founder’s first product shot (the page’s sample until there is one). Put another picture there, or go back to the default at any time before launch. PNG, JPEG, WebP or GIF, up to 25 MB.'}
+        </p>
+        <ul className="content-media__visuals">
+          <li>
+            <img src={shown.src} alt="The picture in “Keep the moment” now" loading="lazy" />
+            <span className="content-media__tile-actions">
+              <span>On the page now</span>
+            </span>
+          </li>
+        </ul>
+        <input
+          ref={picker}
+          type="file"
+          accept={PICTURE_ACCEPT}
+          hidden
+          aria-label="How it works picture file"
+          onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }}
+        />
+      </div>
+      <div className="record-group__footer">
+        <button type="button" disabled={off} onClick={() => picker.current?.click()}>
+          {busy === 'upload' ? 'Uploading…' : 'Replace picture'}
+        </button>
+        {own ? (
+          <button
+            type="button"
+            disabled={off}
+            onClick={() =>
+              void run(
+                'remove',
+                () => removeRow(campaignId, 'upload', own.id, ''),
+                first ? 'Your picture is off the page. It shows the Founder’s first product shot again.' : 'Your picture is off the page. It shows its sample again.',
+              )
+            }
+          >
+            Use the default again
+          </button>
+        ) : null}
+        {note ? <small role="status" className={note.bad ? 'page-extras__bad' : undefined}>{note.text}</small> : null}
+      </div>
+    </section>
   );
 }
 

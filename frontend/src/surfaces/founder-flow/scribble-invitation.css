@@ -313,6 +313,18 @@
     .scribble-invite .terms .m-br { display: block; }
     .scribble-invite .terms a { white-space: nowrap; }
     .scribble-invite .help { top: calc(max(14px, 1.8vh) + env(safe-area-inset-top, 0px)); font-size: 11px; }
+    /* Thumbs (2026-11-20). HELP and the two terms links look the same and sit
+       where they sat, but each answers a touch over a 44px-tall area: the extra
+       padding is taken back off the offset (HELP) or by a matching negative
+       margin (the links), so nothing moves. The terms go from 9px to 11px, the
+       smallest size a phone sets text at; they keep their light grey. */
+    .scribble-invite .help {
+      padding: 17px 10px;
+      top: calc(max(14px, 1.8vh) - 9px + env(safe-area-inset-top, 0px));
+      right: calc(max(20px, 2vw) - 6px + env(safe-area-inset-right, 0px));
+    }
+    .scribble-invite .terms { font-size: 11px; }
+    .scribble-invite .terms a { display: inline-block; padding: 16px 5px; margin: -16px -5px; }
   }
 
   /* Landing straight on the page (reduced motion or no WebGL): no entrance. */

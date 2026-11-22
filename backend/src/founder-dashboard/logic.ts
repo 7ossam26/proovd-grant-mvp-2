@@ -77,7 +77,7 @@ export const FOUNDER_EXPORT_WITHHELD = [
   {
     header: 'Backer name',
     reason:
-      '§19 shares the email and the purchase details fulfillment needs. No name is collected at checkout, so there is none to share.',
+      '§19 shares the email and the purchase details fulfillment needs, and a name is not one of them. The name a backer gives at checkout is kept with their answers, which need their own consent (§25.7).',
   },
   {
     header: 'Billing address, phone, card details',

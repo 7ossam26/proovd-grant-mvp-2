@@ -3263,6 +3263,8 @@ export function feeSummaryIn(root: HTMLElement | null): () => void {
 
 /** The reference fallback used when a caller does not supply a target. */
 export const REACH_TARGET = 10000;
+/** How far out from the middle a leaving phone's place is scaled by the end of the exit (1 is where it stood). */
+const REACH_EXIT_SPREAD = 4.4;
 
 /**
  * The reference's `RRINGS`, verbatim.
@@ -3301,8 +3303,10 @@ interface ReachCard {
   /** Radius multiplier (1; kept for the resize hand-over). */
   rMul: number;
   /** The exit: 1 at rest, then grows so the phone flies out past the screen's
-   *  edges. It spreads the phone sideways and up/down only, never toward the
-   *  camera, so none balloons as it leaves. */
+   *  edges. It moves the phone sideways and up/down only, never toward the
+   *  camera, so none balloons as it leaves: its place is scaled out from the
+   *  middle, and it is pushed further along that same line (`exitPush`), so a
+   *  phone that was passing near the middle travels as far as the rest. */
   spread: number;
   /** Last written opacity, and last written visibility. `-1` is "never". */
   op: number;
@@ -3349,6 +3353,9 @@ export function reachIntro(
 
   let cards: ReachCard[] = [];
   let clock = 0;
+  // How far, for each step of `spread` past 1, a leaving phone is pushed straight out from the middle of the
+  // screen. Set with the layout, so that by the end of the exit even a phone at the very middle is past a corner.
+  let exitPush = 0;
 
   const setNum = (v: number) => {
     if (num) num.textContent = v.toLocaleString('en-US');
@@ -3397,11 +3404,23 @@ export function reachIntro(
       const z = z1 * ring.cy - x0 * ring.sy;
       const r = Math.sqrt(x * x + y * y + z * z) || 1;
       const k = p.spread || 1;
+      // Leaving: scaled out from the middle, and pushed on along the same line. Scaling alone left a phone that
+      // was passing near the middle almost where it stood, hanging there after the rest had gone (the owner,
+      // 2026-11-20: "the last two phones like floating"). One at the very middle goes the way its ring was
+      // carrying it.
+      let outX = x * k;
+      let outY = y * k;
+      if (k > 1) {
+        const flat = Math.sqrt(x * x + y * y);
+        const push = (k - 1) * exitPush;
+        outX += (flat > 1 ? x / flat : Math.cos(th)) * push;
+        outY += (flat > 1 ? y / flat : Math.sin(th)) * push;
+      }
       el.style.transform =
         'translate3d(' +
-        (x * k).toFixed(1) +
+        outX.toFixed(1) +
         'px,' +
-        (y * k).toFixed(1) +
+        outY.toFixed(1) +
         'px,' +
         z.toFixed(1) +
         'px) rotateY(' +
@@ -3462,6 +3481,8 @@ export function reachIntro(
     const cardW = unit * 0.074;
     const cardH = (cardW * 8.97) / 7.4;
     stage.style.perspective = (REACH_PERSPECTIVE * unit).toFixed(0) + 'px';
+    // Half the screen's diagonal and a phone's own height, shared over the exit's whole spread.
+    exitPush = (Math.hypot(vw, vh) / 2 + cardH) / (REACH_EXIT_SPREAD - 1);
 
     const rings: ReachRing[] = REACH_RINGS.map((d, r) => {
       const R = unit * reachRingRadius(r);
@@ -3676,10 +3697,19 @@ export function reachIntro(
   // stood, so they vanished mid-screen rather than leaving it. Now every phone
   // flies outward, picking up speed, until it is past the screen's edge, and
   // only shrinks at the very end of that path, so nothing is left behind.
-  const exitStagger = { each: Math.min(0.006, 0.25 / cards.length), from: 'end' as const };
-  // The full rings hold for a beat (0.8s, was 0.35s) before they leave.
-  tl.to(cards, { spread: 4.4, duration: refDur(0.6), ease: 'power2.in', stagger: exitStagger }, '+=' + refDur(0.8));
-  tl.to(cards, { pop: 0, duration: refDur(0.2), ease: 'power1.in', stagger: exitStagger }, '<' + refDur(0.47));
+  //
+  // Quicker and all together (2026-11-20, the owner: "it doesn't animate out
+  // fast enough and looks awkward with the last two phones like floating").
+  // They left one after another from the last to the first over a quarter of a
+  // second, each starting slowly, so the front ring's first two were still
+  // standing there after the others had gone. Now they all go within a tenth
+  // of a second of each other, from the middle of the list outward, in 0.38s
+  // (was 0.6s) on a gentler curve that gets them moving sooner, and each is
+  // pushed off the screen whatever its place (`frame`).
+  const exitStagger = { amount: refDur(0.1), from: 'center' as const };
+  // The full rings hold for a beat (0.6s) before they leave.
+  tl.to(cards, { spread: REACH_EXIT_SPREAD, duration: refDur(0.38), ease: 'power1.in', stagger: exitStagger }, '+=' + refDur(0.6));
+  tl.to(cards, { pop: 0, duration: refDur(0.14), ease: 'power1.in', stagger: exitStagger }, '<' + refDur(0.26));
 
   // The exit, so the page does not sit still once the phones have gone: the
   // figure gives one last pop as the ring leaves, then the headline lifts away
@@ -3697,11 +3727,13 @@ export function reachIntro(
         yoyo: true,
         repeat: 1,
       },
-      '<-' + refDur(0.47),
+      '<-' + refDur(0.26),
     );
   }
   if (head) {
-    tl.to(head, { y: -26, autoAlpha: 0, duration: refDur(0.36), ease: 'power3.in' }, '-=0.1');
+    // The headline starts lifting while the last phones are still on their way out, so the screen never stands
+    // empty of motion between the two.
+    tl.to(head, { y: -26, autoAlpha: 0, duration: refDur(0.3), ease: 'power3.in' }, '-=' + refDur(0.2));
   }
 
   tl.call(() => onCta(true));

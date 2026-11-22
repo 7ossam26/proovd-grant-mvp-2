@@ -132,6 +132,7 @@ import {
   resolveDeliveryNotice as sResolveNotice,
   campaignMachine,
 } from '@proovd/shared';
+import { TEST_BACKER_NAME, TEST_CHECKOUT_FORM } from './checkout-form-fixture.js';
 
 const PLATFORM_SECRET = 'whsec_platform_for_fulfillment_suite';
 const CONNECT_SECRET = 'whsec_connect_for_fulfillment_suite';
@@ -274,6 +275,7 @@ let n = 0;
 function contact() {
   n += 1;
   return {
+    name: TEST_BACKER_NAME,
     email: `fx${n}-${randomUUID().slice(0, 6)}@example.com`,
     phone: `41777760${String(n).padStart(2, '0')}`,
   };
@@ -288,6 +290,7 @@ async function placePreorder(campaignId: string): Promise<string> {
       billing: { country: 'US', postalCode: '10001', state: 'NY' },
       ageConfirmed: true,
       survey: { why: 'want it', recommend: 7 },
+      form: TEST_CHECKOUT_FORM,
       operationalSharingAck: true,
       founderMarketingConsent: false,
       newsletterConsent: false,

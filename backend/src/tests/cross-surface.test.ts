@@ -57,6 +57,7 @@ import { stripeConnectedAccounts } from '../db/schema/payments.js';
 import { campaignBuild, campaignRewardPackages } from '../db/schema/build.js';
 import { runCloseBatch } from '../close/close-batch.js';
 import { readDisputeEvidencePacket } from '../disputes/service.js';
+import { TEST_BACKER_NAME, TEST_CHECKOUT_FORM } from './checkout-form-fixture.js';
 
 const PLATFORM_SECRET = 'whsec_platform_for_cross_surface_suite';
 const CONNECT_SECRET = 'whsec_connect_for_cross_surface_suite';
@@ -335,10 +336,11 @@ beforeAll(async () => {
     .post(`/api/campaign/${campaignId}/preorder`)
     .send({
       rewardSku: REWARD_SKU,
-      contact: { email: `xs-${randomUUID().slice(0, 6)}@example.com`, phone: '4155550123' },
+      contact: { name: TEST_BACKER_NAME, email: `xs-${randomUUID().slice(0, 6)}@example.com`, phone: '4155550123' },
       billing: { country: 'US', postalCode: '10001', state: 'NY' },
       ageConfirmed: true,
       survey: { why: 'I solder at a kitchen table.', recommend: 9 },
+      form: TEST_CHECKOUT_FORM,
       operationalSharingAck: true,
       founderMarketingConsent: false,
       newsletterConsent: false,

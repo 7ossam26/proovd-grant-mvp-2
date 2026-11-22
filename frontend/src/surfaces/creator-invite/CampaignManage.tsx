@@ -285,6 +285,8 @@ const POST_CHECK: Record<string, string> = {
   passed: 'Checked by Proovd',
   correction_needed: 'Proovd asked for a change',
   rejected: 'Not accepted by Proovd',
+  // Accepted, then taken off by Admin (2026-11-20): it stays in their list, saying so.
+  removed: 'Removed by Proovd',
 };
 
 function Post({ post, pitch }: { post: CampaignPost; pitch: Pitch }) {

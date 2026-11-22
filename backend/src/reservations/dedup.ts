@@ -14,6 +14,13 @@
  * enters the §4.1 Admin queue. Shared IP alone never opens a case, let alone a
  * merge (§33.5.7): IP and device are risk *references*, recorded, never merge
  * signals. `shared/reservation` states that as data; this honours it.
+ *
+ * ── A backer who gave no phone number (2026-11-20) ──────────────────────────
+ * The checkout form makes the number theirs to leave out. Such a backer's key
+ * derives from their email alone, and "no number" is never a number two people
+ * share: it matches nobody, so two backers without one are not suspected of
+ * being the same person for it. The identity's `phone` holds the empty string
+ * then (the column is NOT NULL), which no reader shows as a number.
  */
 
 import { createHmac } from 'node:crypto';
@@ -154,6 +161,7 @@ export async function detectSuspectedDuplicates(
   };
 
   // Soft email/phone matches: a different identity sharing one normalized field.
+  const hasPhone = input.material.phoneNormalized !== '';
   const contactMatches = await tx
     .select({
       id: backerIdentities.id,
@@ -167,13 +175,14 @@ export async function detectSuspectedDuplicates(
         ne(backerIdentities.id, input.identity.id),
         or(
           eq(backerIdentities.emailNormalized, input.material.emailNormalized),
-          eq(backerIdentities.phoneNormalized, input.material.phoneNormalized),
+          // Only a number that was given can be shared.
+          ...(hasPhone ? [eq(backerIdentities.phoneNormalized, input.material.phoneNormalized)] : []),
         ),
       ),
     );
   for (const m of contactMatches) {
     if (m.email === input.material.emailNormalized) add(m.id, 'email');
-    if (m.phone === input.material.phoneNormalized) add(m.id, 'phone');
+    if (hasPhone && m.phone === input.material.phoneNormalized) add(m.id, 'phone');
   }
 
   // Same card fingerprint across two identities (§4.1 "supplement… fingerprint").

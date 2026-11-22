@@ -28,6 +28,7 @@ import { invalidateSession, sessionGeneration } from '../../lib/session.js';
 import {
   fetchAccountMatches,
   fetchInvitation,
+  saveAccountDetails,
   saveInvitation,
   type AccountMatches,
   type CreatorInvitationState,
@@ -82,6 +83,9 @@ export interface InviteProfile {
   photo: string | null;
 }
 
+/** What the homepage's settings change (2026-11-20): what a Founder reads about them, and their picture. */
+export type InviteDetails = Partial<Pick<InviteProfile, 'handle' | 'audience' | 'bio' | 'photo'>>;
+
 export interface Invite {
   token: string;
   sample: boolean;
@@ -106,6 +110,11 @@ export interface Invite {
   /** True where the code screen takes 000000: the sample, and loopback development. */
   testCode: boolean;
   save: (patch: Partial<InviteProfile>) => Promise<InviteProfile>;
+  /**
+   * Keeps what the homepage's settings change (2026-11-20), and gives back who they now are: the account's with
+   * Proovd, the sample's and a practice run's for the visit. Rejects with words to show when it could not be kept.
+   */
+  change: (patch: InviteDetails) => Promise<InviteProfile>;
   sendCode: () => Promise<void>;
   verifyCode: (code: string) => Promise<void>;
 }
@@ -161,6 +170,11 @@ function readSample(): InviteProfile {
 }
 
 function sampleInvite(): Invite {
+  const keep = async (patch: Partial<InviteProfile>) => {
+    const next = { ...readSample(), ...patch };
+    try { window.sessionStorage.setItem(sampleKey, JSON.stringify(next)); } catch { /* kept for this page only */ }
+    return next;
+  };
   return {
     token: SAMPLE_TOKEN,
     sample: true,
@@ -169,11 +183,8 @@ function sampleInvite(): Invite {
     campaign: { productName: null, founderName: null },
     account: null,
     testCode: true,
-    save: async patch => {
-      const next = { ...readSample(), ...patch };
-      try { window.sessionStorage.setItem(sampleKey, JSON.stringify(next)); } catch { /* kept for this page only */ }
-      return next;
-    },
+    save: keep,
+    change: keep,
     sendCode: async () => undefined,
     verifyCode: async code => { if (code !== '000000') throw new Error('That code is not right.'); },
   };
@@ -229,6 +240,8 @@ function realInvite(token: string, state: CreatorInvitationState): Invite {
       profile = { ...profileOf({ ...state, profile: saved.profile }), photo: profile.photo };
       return profile;
     },
+    // The homepage, and its settings, come after the account: nothing here reaches them.
+    change: async () => { throw new Error('Make your account first. Your settings open from your homepage.'); },
     sendCode: async () => {
       // Creator invitations have no email-code service yet; loopback development walks through with 000000.
       if (!local) throw new Error('Email codes for creator invitations are not switched on yet.');
@@ -244,28 +257,55 @@ function realInvite(token: string, state: CreatorInvitationState): Invite {
 
 const ACCOUNT_IS_MADE = 'Your account is made. Change these details from your homepage.';
 
+/** Who the account is, as the screens draw them: the handle with its @, the audience as its figure alone. */
+function accountProfile(profile: AccountMatches['profile']): InviteProfile {
+  const handle = profile.handle.trim();
+  return {
+    firstName: profile.firstName,
+    handle: handle && !handle.startsWith('@') ? `@${handle}` : handle,
+    platform: profile.platform,
+    audience: audienceFigure(profile.audience),
+    bio: profile.bio,
+    email: profile.email,
+    photo: profile.photo ?? null,
+  };
+}
+
 export function accountInvite(view: AccountMatches): Invite {
   const pitches = view.pitches.map(pitchFromAccount);
   const first = pitches[0];
   const waiting = pitches.filter(pitch => pitch.match?.decision === null && pitch.match.state !== 'ended' && pitch.match.founderDecision !== 'pass').length;
-  const handle = view.profile.handle.trim();
   return {
     token: ACCOUNT_TOKEN,
     sample: false,
-    profile: {
-      firstName: view.profile.firstName,
-      handle: handle && !handle.startsWith('@') ? `@${handle}` : handle,
-      platform: view.profile.platform,
-      audience: audienceFigure(view.profile.audience),
-      bio: view.profile.bio,
-      email: view.profile.email,
-      photo: view.profile.photo ?? null,
-    },
+    profile: accountProfile(view.profile),
     pitches: waiting,
     campaign: { productName: first?.product ?? null, founderName: first?.founder ?? null },
     account: { pitches },
     testCode: false,
     save: async () => { throw new Error(ACCOUNT_IS_MADE); },
+    // Their homepage's settings (2026-11-20): kept by Proovd, on the record a Founder reads.
+    change: async patch => {
+      const figure = patch.audience?.trim();
+      let saved: AccountMatches['profile'];
+      try {
+        ({ profile: saved } = await saveAccountDetails({
+          ...(patch.handle !== undefined ? { handle: patch.handle.trim() } : {}),
+          // Kept as the invitation keeps it: the figure, then what the platform calls them.
+          ...(figure !== undefined ? { audience: figure ? `${figure} ${audienceWord(view.profile.platform).toLowerCase()}` : '' } : {}),
+          ...(patch.bio !== undefined ? { bio: patch.bio.trim() } : {}),
+          ...(patch.photo !== undefined ? { photo: patch.photo } : {}),
+        }));
+      } catch (caught: unknown) {
+        const detail = caught instanceof AdminRequestError ? caught.detail : null;
+        throw new Error([detail?.whatHappened ?? detail?.title, detail?.next].filter(Boolean).join(' ') || 'That could not be saved. Nothing has changed.');
+      }
+      const next = accountProfile(saved);
+      // The screens that open next start from who they now are, not from who they were when this one was read.
+      const held = keptAccount();
+      if (held) keepAccount({ ...held, profile: next });
+      return next;
+    },
     sendCode: async () => { throw new Error(ACCOUNT_IS_MADE); },
     verifyCode: async () => { throw new Error(ACCOUNT_IS_MADE); },
   };
@@ -309,6 +349,10 @@ function practiceInvite(visit: PracticeVisit): Invite {
     testCode: false,
     // Nothing on a practice run is saved anywhere but this tab.
     save: async () => visit.profile,
+    change: async patch => {
+      visit.profile = { ...visit.profile, ...patch };
+      return visit.profile;
+    },
     sendCode: async () => undefined,
     verifyCode: async () => undefined,
   };

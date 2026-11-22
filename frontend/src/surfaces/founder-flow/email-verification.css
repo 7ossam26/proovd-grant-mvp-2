@@ -194,6 +194,16 @@
   .ff[data-input-active='true'] .ff-verify__col { flex: none; }
   .ff[data-input-active='true'] .ff-verify__head { margin-top: 0; }
   .ff[data-input-active='true'] .ff-verify__actions { margin-bottom: 0; }
+  /* Thumbs (2026-11-20). The address is set at a reading size (was 22-30px
+     bold): most addresses now sit on one line, and a long one breaks at its @
+     instead of in the middle of a word. The button takes the flow's phone
+     size, which follows the screen's height, so a browser with its bars
+     showing gets the smaller one. While the address is typed the group closes
+     up, so Confirm rides above the keyboard on more phones. */
+  .ff-verify__display, .ff-verify__input { font-size: clamp(19px, 5.9cqw, 23px); }
+  .ff-verify__cta { height: clamp(52px, 7.4svh, 60px); font-size: clamp(20px, 3.1svh, 25px); border-radius: 14px; }
+  .ff[data-input-active='true'] .ff-verify__field { margin-top: 24px; }
+  .ff[data-input-active='true'] .ff-verify__actions { margin-top: 24px; }
 }
 @media (max-height: 500px) {
   .ff-verify__stage { padding-top: 72px; padding-bottom: 24px; }

@@ -23,7 +23,7 @@
  */
 
 import { AdminRequestError, type AdminError } from '../../features/admin/api.js';
-import type { CampaignPageContent, FounderNotificationPreferences, FounderNotificationView } from '@proovd/shared';
+import type { CampaignPageContent, CheckoutFormView, FounderNotificationPreferences, FounderNotificationView } from '@proovd/shared';
 
 export { AdminRequestError as FounderRequestError };
 export type { AdminError as FounderError };
@@ -343,6 +343,13 @@ export const fetchPageContent = (
 /** Where the page stands (2026-11-16): seen by the Founder, and the campaign accepted by Admin. */
 export const fetchPageStatus = (campaignId: string): Promise<{ approved: boolean; accepted: boolean }> =>
   call(`${base(campaignId)}/page-status`);
+
+/**
+ * The checkout form a backer of this campaign will fill in (2026-11-20), for the Founder's preview of it from
+ * their own page: the same questions the public address gives a backer, before the campaign is live.
+ */
+export const fetchFounderCheckoutForm = (campaignId: string): Promise<{ form: CheckoutFormView }> =>
+  call(`${base(campaignId)}/checkout-form`);
 
 export const saveFounderDetails = (
   campaignId: string,
@@ -1377,7 +1384,41 @@ export interface CreatorPostView {
    * accepts it. Null, or absent on an older reply, until one has been read and for a post whose platform gives none.
    */
   still?: string | null;
+  /**
+   * How far across that picture a tall frame looks (2026-11-20): 0 its left edge, 100 its right, as Proovd set it
+   * so the person in a wide picture is not cut off. Null, or absent on an older reply, is the centre.
+   */
+  stillX?: number | null;
+  /**
+   * Where the post is a page of writing (a blog post, 2026-11-20): what its card says. Its words are read from the
+   * post's own route when it is opened (`fetchPostArticle`). Null for a post with no writing, and absent until the
+   * post has been looked at for any.
+   */
+  article?: PostArticleSummary | null;
 }
+
+export interface PostArticleSummary {
+  title: string;
+  /** The name of the blog or site it is on. */
+  site: string | null;
+  publishedAt: string | null;
+  /** How long it takes to read, in minutes. */
+  minutes: number;
+}
+
+/** A blog post's words, as Proovd keeps them: headings, paragraphs, quotes, list items and code, each only words. */
+export interface PostArticle extends Omit<PostArticleSummary, 'minutes'> {
+  url: string;
+  body: { kind: 'heading' | 'paragraph' | 'quote' | 'bullet' | 'number' | 'code'; text: string }[];
+  /** It ran on past what is kept: the rest is at its own address. */
+  cut: boolean;
+}
+
+/** Where an accepted post's words are read from. */
+export const postArticlePath = (campaignId: string, submissionId: string): string =>
+  `${base(campaignId)}/home/posts/${encodeURIComponent(submissionId)}/article`;
+
+export const fetchPostArticle = (path: string): Promise<{ article: PostArticle }> => call(path);
 
 /**
  * `simDay` is the day the campaign's sim is on (2026-11-19): 1 to 14 from the moment Proovd accepts a post, and
@@ -1907,6 +1948,47 @@ export interface FounderBackersView {
 export const fetchFounderBackers = (
   campaignId: string,
 ): Promise<{ backers: FounderBackersView }> => call(`${base(campaignId)}/backers`);
+
+/* ── What backers answered at the checkout (2026-11-20) ───────────────────── */
+
+/** One backer's answers to the checkout form, as their Founder is shown them. */
+export interface BackerAnswerRow {
+  /** Who answered: only where the backer allowed their answers to be seen with their name. Null for everyone else. */
+  backer: { name: string | null; email: string } | null;
+  /** Question 2, in the Founder's words: `Need it`, `Nice to have` or `Showing support`. */
+  feeling: string;
+  /** Question 1: what they mostly use today. Their own words read `Other: …`. */
+  uses: string;
+  /** Question 3: what they want the product to help them do. */
+  want: string;
+  /** Question 4: which kind of person they are. Their own words read `Other: …`. */
+  describes: string;
+  /** The last box: their questions for the Founder and what they would like to see. Null when left empty. */
+  note: string | null;
+}
+
+/**
+ * A campaign's backers' answers (`backend/src/reservations/backer-answers.ts`):
+ * every backer whose pre-order still stands, counted once, with nothing that
+ * says who they are unless they allowed it.
+ */
+export interface BackerAnswersView {
+  /** Backers whose pre-order still stands. */
+  backers: number;
+  /** How many of them answered the form. */
+  answered: number;
+  /** Question 2, always all three, in the form's order. */
+  feeling: { id: 'very' | 'somewhat' | 'support'; label: string; count: number }[];
+  /** Question 1, the most chosen first; everything written by hand is one line, `Other`. */
+  uses: { label: string; count: number }[];
+  /** Question 4, the same way. */
+  describes: { label: string; count: number }[];
+  answers: BackerAnswerRow[];
+}
+
+export const fetchBackerAnswers = (
+  campaignId: string,
+): Promise<{ answers: BackerAnswersView }> => call(`${base(campaignId)}/backer-answers`);
 
 /**
  * §25.7's ask. The purpose is one of §25.7's two; marketing and community are

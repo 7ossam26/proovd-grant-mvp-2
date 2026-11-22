@@ -147,7 +147,9 @@ function Crank({ onReady, halt }: { onReady: () => void; halt: MutableRefObject<
   </span>;
 }
 
-export function PreviewMoment({ label, sentence, recap, onGone }: {
+export function PreviewMoment({ label, sentence, recap, onGone, fromNight = false }: {
+  /** The window is already dark (a phone's word about laptops came first): the night is there, not faded in. */
+  fromNight?: boolean;
   /** What the moment is, for a screen reader. */
   label: string;
   /** What is said beside the sticker once it has stepped aside. */
@@ -240,7 +242,8 @@ export function PreviewMoment({ label, sentence, recap, onGone }: {
 
     // The night comes up over the page. The sky waits under it, close, for the recap: out of sight until the
     // night is whole, or it would show through as the night arrives.
-    g.fromTo(night, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5, ease: 'power2.out' });
+    if (fromNight) g.set(night, { autoAlpha: 1 });
+    else g.fromTo(night, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5, ease: 'power2.out' });
     g.set(sky, { autoAlpha: 0, scale: 1.1 });
 
     // Aside is to the left of the sentence on a wide window, and above it on a phone, where they stack.

@@ -315,6 +315,29 @@
   .signin-shell__main[data-input-active='true'] .signin__submit { margin-top: 20px; }
 }
 
+/* Thumbs (2026-11-20). In a browser with its bars showing the screen is about
+   635-665px tall and the sign-in page was 710: the small print under "Reset
+   your password" ran off the bottom and the page scrolled for one line. The
+   paddings, the gaps, the two fields and the button follow the screen's own
+   height (100svh, steady while a browser's bars slide away): unchanged at
+   812px, and at 635px the whole page is one screen. The fields stop at 52px
+   and the button at 56px. "Reset your password", "Back to sign in" and
+   "Email support" are text links 17-22px tall; each answers a touch over
+   about 44px, with nothing moved. */
+@media (max-width: 600px) {
+  .signin-shell__main { padding-block: clamp(72px, calc(6.78svh + 28.9px), 84px) clamp(24px, calc(9.04svh - 33.4px), 40px); }
+  .signin__field input { height: clamp(52px, calc(4.52svh + 23.3px), 60px); }
+  .signin__field + .signin__field { margin-top: clamp(18px, calc(4.52svh - 10.7px), 26px); }
+  .signin__form { margin-top: clamp(20px, calc(4.52svh - 8.7px), 28px); }
+  .signin__submit { min-height: clamp(56px, calc(5.65svh + 20.1px), 66px); margin-top: clamp(20px, calc(4.52svh - 8.7px), 28px); }
+  .signin__aside { margin-top: clamp(22px, calc(4.52svh - 6.7px), 30px); }
+  .signin__link { position: relative; }
+  .signin__link::before { content: ''; position: absolute; inset: -11px -6px; }
+  .signin-shell__main[data-input-active='true'] .signin__form { margin-top: clamp(16px, calc(2.26svh + 1.65px), 20px); }
+  .signin-shell__main[data-input-active='true'] .signin__field + .signin__field { margin-top: clamp(14px, calc(1.13svh + 6.8px), 16px); }
+  .signin-shell__main[data-input-active='true'] .signin__submit { margin-top: clamp(16px, calc(2.26svh + 1.65px), 20px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .signin__field input,
   .signin__submit { transition: none; }

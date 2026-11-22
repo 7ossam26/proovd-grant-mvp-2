@@ -178,3 +178,27 @@
  .ff-colors__empty svg { width:48px; height:48px; }
  .ff-colors__next { height:clamp(50px,6.4svh,68px); font-size:clamp(24px,3.2svh,38px); }
 }
+
+/* Thumbs (2026-11-20). A colour picker, its values, the hue strip, the palette
+   and Next do not fit a browser's screen with its bars showing (about
+   635-665px): the page is taller and scrolls, which is right for it. What was
+   wrong on that first screen: Next was cut off at the bottom edge, and the
+   guide floated over the palette and over Next's right end.
+   - The margins, the picker and the palette tiles follow the screen's height
+     (100svh), giving up about 34px at 635px, so Next is whole on the first
+     screen. The picker also gives up 13px at 812px, where the page ran 11px
+     past the screen (375x812).
+   - The guide rests at the page's end beside Back (which already sits there
+     on this page) instead of floating over the page as it scrolls.
+   - Color / Gradient answer a touch over 44px (they were 36px tall). */
+@media(max-width:600px) {
+ .ff-colors { --plane-height:clamp(136px,calc(20.3svh + 9px),200px); padding-top:clamp(76px,calc(4.5svh + 47.3px),84px); }
+ .ff-colors__pill { margin-bottom:clamp(8px,calc(2.26svh - 6.35px),12px); }
+ .ff-colors h1 { margin-bottom:clamp(12px,calc(2.26svh - 2.35px),16px); }
+ .ff-colors__addcard,.ff-colors__saved,.ff-colors__empty { height:clamp(78px,calc(5.65svh + 42.1px),88px); }
+ .ff-colors__help { padding-inline:8px; margin-inline:-8px; }
+ .ff-colors__tabs button { position:relative; }
+ .ff-colors__tabs button::after { content:''; position:absolute; inset:-4px 0; }
+ .ff[data-flow-page='color'] { position:relative; }
+ .ff[data-flow-page='color'] > .support-shelf.support-shelf { position:absolute; }
+}

@@ -563,6 +563,36 @@ describe('deviation 2 · the acknowledgement carries no message and cannot be un
     expect(Number(deliveries[0]!.n)).toBe(0);
   });
 
+  // 2026-11-20: Admin can remove a post it had accepted. From then it is not the Founder's to see, in any read.
+  it('a post Admin removed is not listed, cannot be acknowledged, and is not a Creator’s first post', async () => {
+    const seeded = await seedLive('gone', { postStatus: 'removed' });
+    const cookie = await signIn(seeded.founderEmail);
+
+    const posts = await request(h.app).get(`${homeBase(seeded.campaignId)}/home/posts`).set('Cookie', cookie);
+    expect(posts.status).toBe(200);
+    expect(posts.body.posts).toEqual([]);
+
+    const response = await request(h.app)
+      .post(`${homeBase(seeded.campaignId)}/home/posts/${seeded.submissionId}/acknowledge`)
+      .set('Cookie', cookie)
+      .send({});
+    expect(response.status).toBe(404);
+    expect(response.body.error).toBe('not_found');
+    const rows = await h.db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(founderPostAcknowledgements)
+      .where(eq(founderPostAcknowledgements.submissionId, seeded.submissionId));
+    expect(Number(rows[0]!.n)).toBe(0);
+
+    // Explore's Creator results read each Creator as having no post in, never as one with a removed post.
+    const explore = await request(h.app).get(`${homeBase(seeded.campaignId)}/home/explore`).set('Cookie', cookie);
+    expect(explore.status).toBe(200);
+    const section = (explore.body.explore.sections as { key: string; data: { creators: { firstPostStatus: string }[] } }[]).find(
+      (s) => s.key === 'creator_results',
+    )!;
+    expect(section.data.creators.map((creator) => creator.firstPostStatus)).toEqual(['not_submitted', 'not_submitted']);
+  });
+
   it('cannot reach a post on somebody else’s campaign, at the route and at the trigger', async () => {
     const mine = await seedLive('mine');
     const theirs = await seedLive('theirs');
@@ -607,6 +637,9 @@ describe('deviation 2 · the acknowledgement carries no message and cannot be un
       // The public post's own picture, as its platform shows it (2026-11-20, `live/post-stills.ts`): where it
       // loads from, and nothing of the record that was written about the post.
       'still',
+      // Where a tall frame looks across that picture, once Admin has slid it (2026-11-20): how it is drawn, and
+      // again nothing of the record.
+      'stillX',
       'submissionId',
       'submittedAt',
     ]);

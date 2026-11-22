@@ -39,7 +39,7 @@ afterAll(async () => {
   await h?.stop();
 });
 
-type Purpose = 'visual' | 'logo' | 'interview_audio';
+type Purpose = 'visual' | 'logo' | 'interview_audio' | 'workflow_shot';
 
 interface SeededFile {
   id: string;
@@ -54,10 +54,14 @@ interface Seeded {
   visual: SeededFile;
   logo: SeededFile;
   recording: SeededFile;
+  /** The picture Admin put in "Keep the moment" (2026-11-20). */
+  momentShot: SeededFile;
   /** Uploads of the same campaign the page does not use. */
   unapprovedVisual: SeededFile;
   removedVisual: SeededFile;
   olderLogo: SeededFile;
+  /** The picture Admin had there before: it came off the campaign when the next one went up. */
+  replacedMomentShot: SeededFile;
   /** On the page by its record, but its bytes never reached storage. */
   missingVisual: SeededFile;
 }
@@ -194,6 +198,8 @@ async function seedCampaign(label: string, status: string): Promise<Seeded> {
     missingVisual: await upload('visual', 'image/png', { stored: false }),
     logo: await upload('logo', 'image/png'),
     recording: await upload('interview_audio', 'audio/mpeg'),
+    replacedMomentShot: await upload('workflow_shot', 'image/png', { removed: true }),
+    momentShot: await upload('workflow_shot', 'image/webp'),
   };
 }
 
@@ -235,6 +241,8 @@ describe('GET /api/campaign/:id/page-content', () => {
       file(live.missingVisual.id),
     ]);
     expect(content.interview.audio).toMatchObject({ src: file(live.recording.id), contentType: 'audio/mpeg' });
+    // The picture Admin put in "Keep the moment" is on the public page too, and it is not one of the cards.
+    expect(content.workflowShot).toMatchObject({ id: live.momentShot.id, src: file(live.momentShot.id) });
 
     // The Founder's social profiles are not the page's, and are not handed out.
     expect(same!.socials).toHaveLength(1);
@@ -297,7 +305,7 @@ describe('GET /api/campaign/:id/page-files/:assetId', () => {
   });
 
   it('serves each file the page uses, with its stored type and nothing able to run', async () => {
-    for (const used of [live.visual, live.logo, live.recording]) {
+    for (const used of [live.visual, live.logo, live.recording, live.momentShot]) {
       const res = await request(h.app).get(fileUrl(live.campaignId, used.id)).buffer(true).parse((response, done) => {
         const chunks: Buffer[] = [];
         response.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -331,6 +339,7 @@ describe('GET /api/campaign/:id/page-files/:assetId', () => {
       ['an upload the Founder did not approve for the page', fileUrl(live.campaignId, live.unapprovedVisual.id)],
       ['a file removed from the campaign', fileUrl(live.campaignId, live.removedVisual.id)],
       ['a logo since replaced', fileUrl(live.campaignId, live.olderLogo.id)],
+      ['a “Keep the moment” picture Admin has since replaced', fileUrl(live.campaignId, live.replacedMomentShot.id)],
       ['another campaign’s file, asked for through this one', fileUrl(live.campaignId, other.visual.id)],
       ['this campaign’s file, asked for through another', fileUrl(other.campaignId, live.visual.id)],
       ['a file whose bytes never reached storage', fileUrl(live.campaignId, live.missingVisual.id)],
@@ -347,7 +356,7 @@ describe('GET /api/campaign/:id/page-files/:assetId', () => {
   });
 
   it('serves nothing of a campaign with no public page, not even what its page would use', async () => {
-    for (const file of [hidden.visual, hidden.logo, hidden.recording, hidden.unapprovedVisual]) {
+    for (const file of [hidden.visual, hidden.logo, hidden.recording, hidden.momentShot, hidden.unapprovedVisual]) {
       const res = await request(h.app).get(fileUrl(hidden.campaignId, file.id));
       expect(res.status).toBe(404);
       expect(res.body).toEqual(NOT_FOUND);

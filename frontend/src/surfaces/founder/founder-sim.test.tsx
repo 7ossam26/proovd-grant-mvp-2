@@ -27,6 +27,7 @@ import {
   quickFactsAt,
   raisedPointTime,
   seriesFor,
+  stillLook,
   wholePartsFor,
   type Metric,
   type Range,
@@ -275,6 +276,59 @@ describe('the Founder’s homepage on a day of the sim', () => {
     // The sample's own posts have nothing to play: the sample campaign's cards stay as drawn (founder-home tests).
   });
 
+  it('shows a blog post as an article that opens to be read, and asks for its words once', async () => {
+    // The owner, 2026-11-20: "the blog should show a readable scrollable blog format like we discussed".
+    const blog = {
+      ...post('s1', 'cam'), channel: 'other', postUrl: 'https://club.example.org/week-zero.html',
+      article: { title: 'Week Zero', site: 'Believe in Zero', publishedAt: '2026-11-01T12:00:00.000Z', minutes: 3 },
+    };
+    const words = vi.spyOn(api, 'fetchPostArticle').mockResolvedValue({
+      article: { url: blog.postUrl, title: 'Week Zero', site: 'Believe in Zero', publishedAt: '2026-11-01T12:00:00.000Z', cut: true, body: [{ kind: 'heading', text: 'Why zero' }, { kind: 'paragraph', text: 'One week at a time.' }] },
+    });
+    home(4, [blog, post('s2', 'tess')]);
+    await chartTotal();
+    const card = Array.from(document.querySelectorAll<HTMLElement>('.home-live__card')).find(item => item.querySelector('.home-live__post-title'))!;
+
+    // Its card is the design's article card: its title, when it was written and the way in. No picture, no play mark,
+    // and nothing asked of Proovd until it is opened.
+    expect(card.querySelector('.home-live__post-title')?.textContent).toBe('Week Zero');
+    expect(card.querySelector('.home-live__post-date')?.textContent).toBe('Nov 1, 2026');
+    expect(card.querySelector('.home-live__post-read')?.textContent).toBe('Read the post · 3 min');
+    expect(card.querySelector('.home-live__media')?.classList.contains('home-live__media--outlined')).toBe(true);
+    expect(card.querySelector('.home-live__media img')).toBeNull();
+    expect(words).not.toHaveBeenCalled();
+
+    const open = within(card).getByRole('button', { name: /^Read @cam’s / });
+    fireEvent.click(open);
+    const sheet = await screen.findByRole('dialog', { name: 'Week Zero' });
+    expect(words).toHaveBeenCalledWith('/api/founder/campaigns/c-1/home/posts/s1/article');
+    // Only words: its headings and paragraphs, who wrote it, where it is from, and the way to the rest of it.
+    expect(await within(sheet).findByText('One week at a time.')).toBeTruthy();
+    expect(within(sheet).getByRole('heading', { level: 3, name: 'Why zero' })).toBeTruthy();
+    expect(within(sheet).getByText('Believe in Zero · Nov 1, 2026 · 1 min read')).toBeTruthy();
+    expect(within(sheet).getByText('By @cam')).toBeTruthy();
+    const rest = within(sheet).getByRole('link', { name: 'Read the rest on their site' });
+    expect([rest.getAttribute('href'), rest.getAttribute('target')]).toEqual(['https://club.example.org/week-zero.html', '_blank']);
+
+    // Closed and opened again, it is read from what was brought the first time.
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Week Zero' })).toBeNull());
+    fireEvent.click(open);
+    expect(await within(await screen.findByRole('dialog', { name: 'Week Zero' })).findByText('One week at a time.')).toBeTruthy();
+    expect(words).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so in the sheet when a post’s words could not be brought, and keeps the way to it', async () => {
+    const blog = { ...post('s1', 'cam'), channel: 'other', postUrl: 'https://club.example.org/week-zero.html', article: { title: 'Week Zero', site: null, publishedAt: null, minutes: 2 } };
+    vi.spyOn(api, 'fetchPostArticle').mockRejectedValue(new Error('offline'));
+    home(4, [blog]);
+    await chartTotal();
+    fireEvent.click(screen.getAllByRole('button', { name: /^Read @cam’s / })[0]!);
+    const sheet = await screen.findByRole('dialog', { name: 'Week Zero' });
+    expect((await within(sheet).findByRole('alert')).textContent).toBe('The post could not be opened here. It is still at its own address, below.');
+    expect(within(sheet).getByRole('link', { name: 'Open it on their site' }).getAttribute('href')).toBe('https://club.example.org/week-zero.html');
+  });
+
   it('shows a still as soon as it has been read, while the page is open', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const posts = home(4, [post('s1', 'cam', 'passed', null)]);
@@ -346,6 +400,58 @@ describe('the Founder’s homepage on a day of the sim', () => {
     await act(() => vi.advanceTimersByTimeAsync(8_500));
     await waitFor(() => expect(document.querySelectorAll('.home__list .home-post')).toHaveLength(2));
   });
+
+  /* ── Where a post's picture was slid to (2026-11-20) ──────────────────────────
+     A platform's picture is often wide and these frames are tall, so Proovd can slide a post's picture left or
+     right (the owner: "sometimes it doesn't get the face"). Every frame that crops the still draws it from there. */
+
+  /** Where a picture is drawn from in its frame; empty where nothing is set, which is the frame's own centre. */
+  const look = (picture: Element | null | undefined) => (picture as HTMLElement | null | undefined)?.style.objectPosition ?? null;
+  /** An accepted post whose picture Proovd slid that far across. */
+  const slid = (id: string, who: string, stillX: number | null) => ({ ...post(id, who), stillX });
+
+  it('draws a post’s picture from where Proovd slid it to, in every frame that crops it', async () => {
+    home(4, [slid('s1', 'cam', 20), post('s2', 'tess'), slid('s3', 'cam', 0)]);
+    await chartTotal();
+    // Active posts: one slid towards the left, one never moved, and one hard on the picture's left edge.
+    expect(Array.from(document.querySelectorAll('.home__list .home-post img'), look)).toEqual(['20% 50%', '', '0% 50%']);
+    // Quick Facts shows the first of them.
+    expect(look(document.querySelector('.home-quick__photo--post img'))).toBe('20% 50%');
+    // Live Posts orders by what each post has brought, so each is looked up by its still.
+    const live = Object.fromEntries(Array.from(document.querySelectorAll('.home-live__card .home-live__media img'), still => [still.getAttribute('src'), look(still)]));
+    expect(live).toEqual({ '/stills/s1.jpg': '20% 50%', '/stills/s2.jpg': '', '/stills/s3.jpg': '0% 50%' });
+    // A creator's Posts tab: @cam's two.
+    const manage = screen.getByRole('region', { name: 'Creator management' });
+    act(() => Array.from(manage.querySelectorAll<HTMLElement>('[role=tab]')).find(option => option.textContent === 'Posts')!.click());
+    expect(Array.from(manage.querySelectorAll('.home-posts__thumb img'), still => [still.getAttribute('src'), look(still)])).toEqual([['/stills/s1.jpg', '20% 50%'], ['/stills/s3.jpg', '0% 50%']]);
+    // A creator's own picture is nobody's post, and is never moved by it.
+    expect(look(document.querySelector('.home-quick__photo--creator img'))).toBe('');
+  });
+
+  it('draws it from there on Money Raised too', async () => {
+    window.sessionStorage.setItem('proovd:founder-home:c-1:page', 'money');
+    home(6, [slid('s1', 'cam', 85)]);
+    await screen.findByText('Day 6 of Campaign');
+    const photo = document.querySelector('.home-raised__photo--post img');
+    expect([photo?.getAttribute('src'), look(photo)]).toEqual(['/stills/s1.jpg', '85% 50%']);
+    expect(look(document.querySelector('.home-raised__photo--creator img'))).toBe('');
+  });
+
+  it('moves a post’s picture when Proovd slides it while the page is open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const posts = home(4);
+    await chartTotal();
+    const tile = () => document.querySelector('.home__list .home-post img');
+    expect(look(tile())).toBe('');
+    posts.mockResolvedValue({ posts: [slid('s1', 'cam', 12)], simDay: 4 } as never);
+    await act(() => vi.advanceTimersByTimeAsync(8_500));
+    await waitFor(() => expect(look(tile())).toBe('12% 50%'));
+    expect(look(document.querySelector('.home-live__card .home-live__media img'))).toBe('12% 50%');
+    // Put back on the centre, it is as it was before it was ever moved.
+    posts.mockResolvedValue({ posts: [slid('s1', 'cam', null)], simDay: 4 } as never);
+    await act(() => vi.advanceTimersByTimeAsync(8_500));
+    await waitFor(() => expect(look(tile())).toBe(''));
+  });
 });
 
 describe('a real campaign’s own homepage', () => {
@@ -370,6 +476,14 @@ describe('a real campaign’s own homepage', () => {
     expect(board.every(creator => creator.own && creator.sold > 0)).toBe(true);
     expect(Object.keys(creatorDetailsWith(kit.own!, undefined, true))).toHaveLength(11);
     expect(new Set(kit.reach!.creators!.map(creator => creator.id)).size).toBe(11);
+  });
+
+  it('keeps where Proovd slid a post’s picture to, and leaves one never moved on its centre', () => {
+    const kit = realKit(FOUNDER_KIT, [affiliate('cam', 'youtube')], [{ ...accepted('p1', 'cam'), stillX: 30 }, accepted('p2', 'cam'), { ...accepted('p3', 'cam'), stillX: null }]);
+    expect(kit.real?.posts.map(item => item.stillX)).toEqual([30, null, null]);
+    // As a frame draws it: that far across, at mid-height. Nothing set leaves the frame's own centre alone.
+    expect([stillLook(30), stillLook(0), stillLook(100)]).toEqual([{ objectPosition: '30% 50%' }, { objectPosition: '0% 50%' }, { objectPosition: '100% 50%' }]);
+    expect([stillLook(null), stillLook(undefined)]).toEqual([undefined, undefined]);
   });
 
   it('names a post by where it went out, and keeps one whose maker has left', () => {

@@ -122,7 +122,7 @@ export const FOUNDER_EXPORT_WITHHELD = [
   {
     header: 'Backer name',
     reason:
-      '§19 shares the email and the purchase details fulfillment needs. No name is collected at checkout, so there is none to share.',
+      '§19 shares the email and the purchase details fulfillment needs, and a name is not one of them. The name a backer gives at checkout is kept with their answers, which need their own consent (§25.7).',
   },
   {
     header: 'Billing address, phone, card details',
@@ -296,7 +296,7 @@ export const WRAP_ABSENCES = [
     id: 'export_names_and_comments',
     control: 'An export carrying Backer names and their checkout comments',
     absentBecause:
-      '§3.2 fixes what a money column is called and this file uses that word, not the crowdfunding one. No name is collected at checkout, so there is none to export; a checkout comment is an identifiable survey answer whose consent condition cannot travel with a file (§25.7).',
+      '§3.2 fixes what a money column is called and this file uses that word, not the crowdfunding one. The name a backer gives at checkout is kept with their answers, and both are identifiable survey answers, whose consent condition cannot travel with a file (§25.7).',
   },
   {
     id: 'threshold_in_dollars',

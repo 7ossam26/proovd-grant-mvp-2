@@ -77,6 +77,7 @@ const FIRST_POST_LABELS: Record<string, string> = {
   passed: 'Verified',
   correction_needed: 'Correction needed',
   rejected: 'Rejected',
+  removed: 'Removed by Proovd',
 };
 
 /** §29.2's own vocabulary. A closed list, because the record CHECKs it. */

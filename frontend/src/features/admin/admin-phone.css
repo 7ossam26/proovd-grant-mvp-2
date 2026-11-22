@@ -1,0 +1,68 @@
+/* Phones only (2026-11-22): the older Admin frame, the Tasks panel that floats over it, the questions it asks,
+   and the Admin sign-in.
+
+   These screens are drawn by sheets this file does not change: the product's shared one (`proovd.css`) and the
+   account door's (`surfaces/auth/sign-in.css`). Every rule here sits inside one phone-width block and names
+   something only Admin has (`#admin-main`, the `.tsk-` parts, `.modal--form`, `.admin-signin`), so it reaches
+   nothing outside Admin and nothing wider than a phone. The Founders and Affiliates panels have their own
+   stylesheet (`public/admin-founders.css`), and their phone rules are at the end of it.
+
+   Nothing here changes a look or a word. A column that ran off the screen fits it, a form that was off the
+   screen is on it, and a target under 44px grows to 44. */
+@media (max-width: 600px) {
+  /* ── The frame ────────────────────────────────────────────────────────────── */
+
+  /* A section's column was sized twice over: 90% of the screen, inside a box that was already 90% wide and
+     padded twice. Its text ran 96px past the right edge and was cut off there. One gutter is enough. */
+  #admin-main.views > .view { padding-inline: 0; }
+  #admin-main.views .section { padding-inline: 0; }
+  #admin-main.views .wrap { width: 100%; }
+
+  /* The bar's tabs and its "Sign out" are full targets (they were 42px and 33px tall). */
+  .topbar:has(+ #admin-main.views) .navlink { display: inline-flex; align-items: center; min-height: var(--touch); }
+  .topbar:has(+ #admin-main.views) .topbar__right .btn { min-height: var(--touch); }
+
+  /* ── Tasks ────────────────────────────────────────────────────────────────── */
+
+  /* The launcher and the panel's last row stand clear of the phone's home bar. */
+  .tsk-launch { bottom: calc(var(--sp-12) + env(safe-area-inset-bottom, 0px)); }
+  .tsk-foot { padding-bottom: calc(var(--sp-12) + env(safe-area-inset-bottom, 0px)); }
+
+  /* Writing or editing a task. The form is laid over the panel's own contents, and on a phone the panel is
+     only as tall as those contents, which at that moment is its heading alone: the form was 74px tall, with
+     every field and both buttons under the bottom of the screen. While a task is being written the panel
+     takes its full height, the fields scroll inside it and the buttons stay on its last row. */
+  .tsk-panel:has(> .tsk-compose) { height: 85dvh; }
+
+  /* The lists, the order, "Show completed" and "Archive list": each a full target, 8px apart. */
+  .tsk-lists { flex: none; gap: var(--sp-8); }
+  .tsk-listbtn { min-height: var(--touch); }
+  .tsk-bar { flex-wrap: wrap; row-gap: var(--sp-8); }
+  .tsk-bar__sort .input { min-height: var(--touch); }
+  .tsk-bar__done { min-height: var(--touch); }
+
+  /* A task's "Edit" and "Remove" were 29px tall and 4px apart. */
+  .tsk-mini { display: inline-flex; align-items: center; justify-content: center; min-width: var(--touch); min-height: var(--touch); }
+  .tsk-item__acts { gap: var(--sp-12); }
+
+  /* The tick and the link to a task's record keep their size; what answers to a thumb around them is 44px. */
+  .tsk-check::before { content: ""; position: absolute; inset: -11px; }
+  a.tsk-ref { position: relative; }
+  a.tsk-ref::before { content: ""; position: absolute; inset: -8px 0; }
+
+  /* What a task points at and when it is due are read, not glanced at: 13px, up from 12. */
+  .tsk-ref,
+  .tsk-due { font-size: 0.8125rem; }
+
+  /* ── A question asked over the panel ──────────────────────────────────────── */
+
+  /* Its two buttons stood flush against the field above them and against each other. */
+  .modal--form .case-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-12) var(--sp-16); margin-top: var(--sp-16); }
+
+  /* ── Sign in ──────────────────────────────────────────────────────────────── */
+
+  /* "Admin" beside the logo is the one word that says which door this is: 13px, up from under 11. */
+  .admin-signin .signin__title-tag { font-size: 0.8125rem; }
+  /* "Reset your password" stays where it is; what answers to a thumb is 44px tall instead of 22. */
+  .admin-signin .signin__aside .signin__link { display: inline-flex; align-items: center; min-height: var(--touch); margin-block: -0.6875rem; }
+}
