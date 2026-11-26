@@ -37,15 +37,12 @@
  .ff-logo .ff-product__cta { height:60px; margin-top:28px; }
  .ff-logo .ff-brandlogo__file,.ff-logo__link-card { font-size:18px; padding:16px; }
 }
-/* Thumbs (2026-11-20): the logo step's own sizes follow the screen's height
-   the same way (see visuals.css): unchanged at 812px, and the whole page in
-   sight above Back and the guide at 635px, where it was 835px tall. The
-   upload box also gives up 23px at 812px, where the page ran 23px past the
-   screen (375x812) and Next sat partly under the guide. */
+/* Match the product upload area's responsive height. Shared keyboard and
+   received-file rules still compact the box when more room is needed. */
 @media(max-width:600px) {
  .ff-logo .ff-product__pill { margin-bottom:clamp(14px,calc(9svh - 43px),30px); }
  .ff-logo .ff-product__head { font-size:clamp(27px,calc(4svh + 1.6px),34px); margin-bottom:clamp(16px,calc(6.8svh - 27px),28px); }
- .ff-logo .ff-product__drop { height:clamp(150px,calc(35.6svh - 53px),260px); padding-top:clamp(22px,calc(10.2svh - 42.6px),40px); padding-bottom:12px; }
+ .ff-logo .ff-product__drop { height:clamp(204px,calc(48svh - 60px),340px); padding:24px 20px; }
  .ff-logo .ff-product__drop svg { width:clamp(43px,calc(13svh - 39.5px),66px); height:clamp(52px,calc(15.8svh - 48.4px),80px); }
  .ff-logo .ff-product__droplabel { margin-top:clamp(10px,calc(10.2svh - 54.6px),28px); }
  .ff-logo .ff-product__droptypes { margin-top:clamp(6px,calc(4.5svh - 22.6px),14px); }
