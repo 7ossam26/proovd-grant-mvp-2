@@ -10,7 +10,6 @@
 .ff-logo .ff-product__droplabel { margin-top:4.5cqw; font-size:2.34cqw; }
 .ff-logo .ff-product__droptypes { font-size:1.49cqw; margin-top:2.3cqw; }
 .ff-logo .ff-product__linkrow { height:7.34cqw; }
-.ff-logo .ff-product__left::before { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 940 393' preserveAspectRatio='none'%3E%3Crect x='.5' y='.5' width='939' height='392' rx='24' fill='none' stroke='%2341ed98' stroke-dasharray='14 14'/%3E%3C/svg%3E"); }
 .ff-logo .ff-product__cta { width:97%; margin:8.2cqw 0 0 auto; height:10.85cqw; }
 .ff-logo .ff-logo__files { display:flex; flex-direction:column; list-style:none; width:100%; margin:20px 0 0; padding:0; gap:12px; }
 .ff-logo .ff-brandlogo__file,.ff-logo__link-card { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px 22px; margin:0; background:#defafc; color:#0095ff; border-radius:20px; font-size:20px; }
