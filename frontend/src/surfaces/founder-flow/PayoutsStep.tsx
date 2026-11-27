@@ -1,3 +1,4 @@
+import { FlowBackButton, FlowPageHeader } from './FlowMobileChrome.js';
 /**
  * Screen 25 — how you get paid — Founder Flow v2, Session E.
  *
@@ -318,7 +319,7 @@ function ReferenceShell({ children, onBack }: { children: ReactNode; onBack: () 
 
   return (
     <section className="ff-payout-ref">
-      <button
+      <FlowBackButton
         type="button"
         className="ff-payout-ref__back"
         aria-label="Back to your community"
@@ -338,13 +339,13 @@ function ReferenceShell({ children, onBack }: { children: ReactNode; onBack: () 
           <path d="M15 5 8 12l7 7" />
         </svg>
         Back
-      </button>
-      <header className="ff-payout-ref__top">
+      </FlowBackButton>
+      <FlowPageHeader as="header" className="ff-payout-ref__top">
         <img src={PAYOUT_ASSETS.logo} alt="proovd" className="ff-payout-ref__logo" />
         <button type="button" className="ff-payout-ref__help" onClick={() => setDrawerOpen(true)}>
           Help
         </button>
-      </header>
+      </FlowPageHeader>
       {children}
       {drawerOpen ? (
         <>

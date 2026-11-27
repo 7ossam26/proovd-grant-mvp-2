@@ -28,7 +28,8 @@ import type { Database } from '../db/client.js';
 import type { Auth } from './auth.js';
 import { loadSession } from './guards.js';
 import { campaignDrafts, founderProspects } from '../db/schema/invitations.js';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { campaigns } from '../db/schema/domain.js';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import { sendTokenRejection } from './token-rejection.js';
 import { TOKEN_PARAM } from './token-routes.js';
 import { readFounderFlowSessionCookie } from './founder-flow-session.js';
@@ -160,10 +161,12 @@ export function requireFounderDraftAccess(
           .select({ draftId: campaignDrafts.id })
           .from(campaignDrafts)
           .innerJoin(founderProspects, eq(campaignDrafts.prospectId, founderProspects.id))
+          .innerJoin(campaigns, eq(campaignDrafts.campaignId, campaigns.id))
           .where(
             and(
               eq(campaignDrafts.id, draftId),
               eq(campaignDrafts.status, 'claimed'),
+              isNull(campaigns.archivedAt),
               eq(founderProspects.claimedUserId, session.user.id),
               isNotNull(founderProspects.claimedAt),
             ),

@@ -5197,6 +5197,9 @@ html.no-motion .ff-compet__say { transition: none; }
 @media (max-width: 700px), (max-aspect-ratio: 11 / 10) {
   .ff-reach { --reach-u: min(62svh, 120vw); }
 }
+@media (max-width: 600px) {
+  .ff-reach { --reach-u: calc(min(62svh, 120vw) * 1.27); }
+}
 
 /* The perspective space. `1400px` is the authored value and is what renders
    for the frame before `reachIntro` runs; the layout pass overwrites it with
@@ -5285,6 +5288,9 @@ html.no-motion .ff-compet__say { transition: none; }
   letter-spacing: -0.015em;
   color: #013F17;
   text-wrap: pretty;
+}
+@media (max-width: 600px) {
+  .ff-reach__head { width: min(calc(var(--reach-u) * .889), 94.6vw); }
 }
 
 /* The number. `min-width: 5.4ch` and tabular figures are what stop the words

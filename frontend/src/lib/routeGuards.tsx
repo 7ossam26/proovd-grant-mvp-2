@@ -21,11 +21,12 @@
  */
 
 import { useEffect, type ReactNode } from 'react';
-import { Navigate, useLocation } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 import { lastPlace, rememberPlace } from './lastPlace.js';
 import { Button, Measure, Section, StatePanel } from '../components/index.js';
 import { supportMailto } from '../features/public/states.js';
 import { useSession, roleHome, type AccountRole } from './session.js';
+import { useSignOut } from './useSignOut.js';
 
 /**
  * The address to come back to after signing in, as a query parameter.
@@ -58,8 +59,24 @@ interface RequireRoleProps {
 }
 
 export function RequireRole({ allow, signInPath, children }: RequireRoleProps) {
-  const { session } = useSession();
+  const { session, refresh } = useSession();
   const location = useLocation();
+  const navigate = useNavigate();
+  const switchAccount = useSignOut(signInHref(signInPath, location.pathname, location.search));
+  const wrongAccount = session.status === 'authenticated' && !allow.includes(session.account.role);
+
+  // Another tab can sign out while this refusal is open. Back can also
+  // restore the document with the old identity still in memory.
+  useEffect(() => {
+    if (!wrongAccount) return;
+    const onPageShow = (event: PageTransitionEvent) => { if (event.persisted) refresh(); };
+    window.addEventListener('focus', refresh);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, [wrongAccount, refresh]);
 
   // Every page somebody is shown inside a guarded area is where they "were":
   // signing in again opens the last one (`lastPlace`).
@@ -126,7 +143,7 @@ export function RequireRole({ allow, signInPath, children }: RequireRoleProps) {
     );
   }
 
-  if (!allow.includes(session.account.role)) {
+  if (wrongAccount) {
     return (
       <Section>
         <Measure>
@@ -136,18 +153,19 @@ export function RequireRole({ allow, signInPath, children }: RequireRoleProps) {
             // §3.1: the internal role name is never rendered, and the refusal
             // names no other area — a message that said which one would tell a
             // stranger what else exists.
-            next="If you think it should be available to you, contact support and a person will check."
+            next="Go to your account or sign out to use a different one."
             owner="Proovd"
-            nextUpdate="Within one business day"
+            nextUpdate="When you switch accounts"
             action={
-              <Button
-                tier="primary"
-                onClick={() => {
-                  window.location.assign(roleHome[session.account.role]);
-                }}
-              >
-                Go to my account
-              </Button>
+              <>
+                <Button tier="primary" onClick={() => void navigate(roleHome[session.account.role])}>
+                  Go to my account
+                </Button>
+                <Button tier="secondary" disabled={switchAccount.pending} onClick={() => void switchAccount.submit()}>
+                  {switchAccount.pending ? 'Signing out…' : 'Sign out and switch accounts'}
+                </Button>
+                {switchAccount.error && <span role="alert">{switchAccount.error}</span>}
+              </>
             }
             reference="Access"
             getHelp={{ href: supportMailto('I cannot reach a part of Proovd I expected to') }}

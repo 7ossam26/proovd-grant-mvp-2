@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { CHECKOUT_PHONE } from './usePhoneLayout.js';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import './payment-welcome.css';
 
 export function PaymentWelcome({ businessName, onContinue }: { businessName?: string | null; onContinue: () => void }) {
@@ -15,7 +16,8 @@ export function PaymentWelcome({ businessName, onContinue }: { businessName?: st
   }, []);
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const timer = window.setTimeout(() => setReady(true), reduced ? 700 : 2200);
+    const phone = window.matchMedia(CHECKOUT_PHONE).matches;
+    const timer = window.setTimeout(() => setReady(true), phone ? (reduced ? 0 : 1000) : reduced ? 700 : 2200);
     return () => window.clearTimeout(timer);
   }, []);
   return (
@@ -38,7 +40,9 @@ export function PaymentWelcome({ businessName, onContinue }: { businessName?: st
           {['We', 'got', 'your', 'payment!'].map((word, i) => <span key={word} className="ff-payment-welcome__word" aria-hidden="true" style={{ '--i': i } as CSSProperties}>{word}</span>)}
         </div>
         <article className="ff-payment-welcome__card" aria-hidden={!ready} inert={!ready}>
-          <h1>Time to setup {businessName ? businessName + '’s' : 'your'} pre-order page for launch</h1>
+          {/* A span per word, so on phones the headline can rise in a word at a time (payment-welcome.css). */}
+          <h1>{`Time to setup ${businessName ? businessName + '’s' : 'your'} pre-order page for launch`.split(' ').map((word, i) =>
+            <Fragment key={i}>{i > 0 && ' '}<span className="ff-payment-welcome__title-word" style={{ '--i': i } as CSSProperties}>{word}</span></Fragment>)}</h1>
           <p>This is where 80% fo the campaign happens, but don’t worry we’ve set a bunch<br className="ff-payment-welcome__break" /> of guides to help you convert</p>
           <p className="ff-payment-welcome__contact">you can always email me for help: &nbsp;<a href="mailto:seif@proovd.co">seif@proovd.co</a></p>
           <button className="ff-payment-welcome__continue" aria-label="Continue to campaign setup" onClick={onContinue}>

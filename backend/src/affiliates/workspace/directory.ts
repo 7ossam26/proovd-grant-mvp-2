@@ -23,10 +23,10 @@
  * answers waiting to disagree.
  */
 
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import { affiliateProspects, affiliateInvitationSends } from '../../db/schema/affiliates.js';
-import { affiliateSignupProfiles } from '../../db/schema/affiliate-signup.js';
+import { affiliateSignupProfiles, currentAffiliateSignup } from '../../db/schema/affiliate-signup.js';
 import { affiliateAccessActions } from '../../db/schema/creator-workspace.js';
 import { campaignAffiliateAssociations, campaigns } from '../../db/schema/domain.js';
 import { campaignBuild } from '../../db/schema/build.js';
@@ -138,7 +138,7 @@ export async function gatherCreatorFacts(
       connectedAccountId: affiliateSignupProfiles.connectedAccountId,
     })
     .from(affiliateSignupProfiles)
-    .where(inArray(affiliateSignupProfiles.prospectId, ids));
+    .where(currentAffiliateSignup(inArray(affiliateSignupProfiles.prospectId, ids)));
 
   for (const profile of profiles) {
     const row = facts.get(profile.prospectId);
@@ -191,7 +191,7 @@ export async function gatherCreatorFacts(
     .leftJoin(campaignBuild, eq(campaignBuild.campaignId, campaigns.id))
     .leftJoin(campaignDrafts, eq(campaignDrafts.campaignId, campaigns.id))
     .leftJoin(founderProspects, eq(founderProspects.id, campaignDrafts.prospectId))
-    .where(inArray(campaignAffiliateAssociations.prospectId, ids))
+    .where(and(inArray(campaignAffiliateAssociations.prospectId, ids), isNull(campaigns.archivedAt)))
     .orderBy(desc(campaignAffiliateAssociations.createdAt));
 
   const associationIds: string[] = [];

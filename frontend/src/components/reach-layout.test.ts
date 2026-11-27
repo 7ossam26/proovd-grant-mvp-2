@@ -5,6 +5,7 @@ import {
   reachIsNarrow,
   reachPhoneBounds,
   reachUnit,
+  reachSpin,
 } from './reach-layout.js';
 
 describe('reach scene unit (the reference sizing)', () => {
@@ -19,15 +20,19 @@ describe('reach scene unit (the reference sizing)', () => {
     expect(reachIsNarrow(390, 844)).toBe(true);
     expect(reachIsNarrow(768, 1024)).toBe(true);
     expect(reachIsNarrow(1280, 800)).toBe(false);
-    expect(reachUnit(390, 844)).toBeCloseTo(Math.min(844 * 0.62, (390 / 0.8) * 0.96), 3);
+    expect(reachUnit(390, 844)).toBeCloseTo(Math.min(844 * 0.62, (390 / 0.8) * 0.96) * 1.27, 3);
+    expect(reachUnit(768, 1024)).toBeCloseTo(Math.min(1024 * 0.62, (768 / 0.8) * 0.96), 3);
   });
 
-  it('keeps the reference rings, at half its phone counts', () => {
+  it('keeps the reference rings with more phones only at phone widths', () => {
     expect(REACH_RINGS).toEqual([
       { t: 90, y: 0, l: 0, s: 109, r: 137 },
       { t: 83, y: 18, l: 7, s: 122, r: 120 },
     ]);
-    expect(REACH_PHONES).toEqual({ wide: 45, narrow: 36 });
+    expect(REACH_PHONES).toEqual({ wide: 45, narrow: 36, phone: 54 });
+    expect(reachSpin(390)).toBe(8);
+    expect(reachSpin(768)).toBe(7.5);
+    expect(reachSpin(1440)).toBe(3);
   });
 });
 

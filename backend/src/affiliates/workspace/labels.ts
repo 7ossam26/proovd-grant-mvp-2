@@ -219,7 +219,7 @@ export const SUBTYPE_LABELS: Record<string, string> = {
   podcast_host: 'Podcast host',
   community_owner: 'Community owner',
   course_instructor: 'Course instructor',
-  student_affiliate: 'Student affiliate',
+  student_affiliate: 'Student club',
   niche_marketer: 'Niche distribution partner',
 };
 

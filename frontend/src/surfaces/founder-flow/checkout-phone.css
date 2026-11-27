@@ -1,0 +1,114 @@
+/* Peer cards swipe inside their section. The form, its actions and the page
+   keep their own reading order when the keyboard opens or a card is added. */
+@media (max-width: 600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
+  .ff-fee-summary__columns,
+  .ff-fee-summary__columns > * { min-width:0; }
+  .ff-fee-summary__columns { grid-template-columns:minmax(0,1fr); }
+  .ff-fee-summary__rows,
+  :where(.ff[data-flow-page='rewards']) .plans-editor .plans-editor__cards,
+  :where(.ff[data-flow-page='rewards']) .plans-preview .plans-preview__grid,
+  :where(.ff[data-flow-page='faqs']) .faqs-editor:not([data-preview='true']) .faqs-editor__questions {
+    display:flex;
+    flex-flow:row nowrap;
+    align-items:stretch;
+    justify-content:flex-start;
+    gap:12px;
+    overflow-x:auto;
+    overscroll-behavior-x:contain;
+    scroll-snap-type:x proximity;
+    scrollbar-width:thin;
+    scrollbar-color:#a7c9b6 transparent;
+    padding:3px 2px 8px;
+  }
+  .ff-fee-summary__row,
+  :where(.ff[data-flow-page='rewards']) .plans-editor .plans-editor__card,
+  :where(.ff[data-flow-page='rewards']) .plans-preview .plans-preview__card,
+  :where(.ff[data-flow-page='faqs']) .faqs-editor .faqs-editor__question {
+    scroll-snap-align:start;
+    flex:0 0 calc(100% - 30px);
+    min-width:0;
+    box-sizing:border-box;
+  }
+  .ff-fee-summary .ff-fee-summary__row {
+    display:grid; grid-template-columns:auto minmax(0,1fr) auto;
+    align-content:center; height:auto; min-height:86px; gap:10px; padding:12px;
+  }
+  .ff-fee-summary__row b { white-space:nowrap; }
+  .ff-fee-summary__row small { line-height:1.3; }
+  .ff-fee-summary__receipt { display:table; margin:-6px 0 14px; padding:8px 14px; background:#013f17; color:#a9ffcf; border-radius:100px; font-weight:700; }
+  .ff-fee-summary__policies p { line-height:1.45; }
+  .ff-fee__scrim { align-items:flex-end; padding:max(12px,env(safe-area-inset-top)) 0 0; }
+  .ff-fee__sheet {
+    width:100%; max-height:100%; padding:18px max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left));
+    border:0; border-radius:22px 22px 0 0;
+  }
+  .ff[data-input-active='true'] .ff-fee__scrim { bottom:var(--kb-height,0px); }
+  .ff[data-input-active='true'] .ff-fee__sheet-head { padding-block:0 6px; }
+  .ff[data-input-active='true'] .ff-fee__sheet-title { margin:0; font-size:22px; line-height:1.15; }
+  .ff[data-input-active='true'] .ff-fee__sheet-foot { padding-block:6px; gap:4px; }
+  .ff-fee__sheet-scroll { overscroll-behavior-y:contain; scroll-padding-block:10px; }
+  .ff-fee__sheet-foot { padding-bottom:max(12px,env(safe-area-inset-bottom)); }
+  .ff-fee__fields input { min-height:48px; font-size:16px; }
+  .ff-payment-welcome__card .ff-payment-welcome__contact { line-height:1.55; }
+  .ff-threshold__top, .ff-vc__top { padding-top:env(safe-area-inset-top); }
+  :is(.ff-threshold__help,.ff-vc__help,.ff-vc__opt,.ff-vc__chip,.ff-vc__custom) { min-height:44px; }
+  .ff-vc__sheet { max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - env(safe-area-inset-bottom)); overflow-y:auto; overscroll-behavior:contain; }
+  .ff-vc__more { font-size:16px; }
+  :where(.ff[data-flow-page='rewards']) .plans-editor .plans-editor__cards > :only-child,
+  :where(.ff[data-flow-page='rewards']) .plans-preview .plans-preview__grid > :only-child,
+  :where(.ff[data-flow-page='faqs']) .faqs-editor .faqs-editor__questions > :only-child { flex-basis:100%; }
+  :where(.ff[data-flow-page='rewards']) .plans-editor .plans-editor__card { height:auto; }
+  :where(.ff[data-flow-page='rewards']) .plans-editor .plans-editor__add-perk { min-height:44px; margin-block:0; }
+  :where(.ff[data-flow-page='rewards']) .plans-editor .plans-editor__perk-detail { font-size:16px; }
+  :where(.ff[data-flow-page='rewards']) .plans-preview .plans-preview__card { min-height:0; }
+  :where(.ff[data-flow-page='faqs']) .faqs-editor:not([data-preview='true']) .faqs-editor__questions { max-width:100%; }
+  :where(.ff[data-flow-page='faqs']) .faqs-editor .faqs-editor__question,
+  :where(.ff[data-flow-page='faqs']) .faqs-editor .faqs-editor__question + .faqs-editor__question { padding:0; border:0; }
+  .community__continue,.community__header button,.community__send,.community__close { min-height:44px; min-width:44px; }
+  .community__input-row input { min-width:0; font-size:16px; }
+  .campaign-review { max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y:auto; overscroll-behavior:contain; }
+  .campaign-review__close,.campaign-reveal__accepted button { min-height:44px; min-width:44px; }
+  .campaign-reveal__accepted { bottom:max(16px,env(safe-area-inset-bottom)); width:max-content; }
+  .ff[data-flow-page='creator-matches'] .creator-matches__profile:not([data-affiliate]) .creator-matches__metrics {
+    width:100%; min-width:0; display:flex; align-items:flex-start; justify-content:flex-start; flex-flow:row nowrap;
+    gap:12px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x proximity; padding-bottom:4px;
+  }
+  .ff[data-flow-page='creator-matches'] .creator-matches__profile:not([data-affiliate]) .creator-matches__metrics > div { flex:0 0 calc((100% - 24px) / 3); min-width:0; scroll-snap-align:start; }
+  .ff[data-flow-page='creator-matches'] .creator-matches__profile:not([data-affiliate]) .creator-matches__portrait { width:min(100%,36svh); margin-top:16px; }
+  .ff[data-flow-page='creator-matches'] .creator-matches__finish button { min-height:44px; }
+  .ff[data-flow-page='creator-matches'] .creator-matches__avatars { overflow-x:auto; justify-content:safe center; overscroll-behavior-x:contain; }
+  .ff-live { overflow-y:auto; }
+  .ff-live .ff-live__stage { position:relative; inset:auto; width:100%; height:auto; min-height:100svh; transform:none !important; display:grid; place-items:center; padding: max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom)); }
+  .ff-live .ff-live__col { position:static; transform:none; width:100%; height:auto; display:grid; justify-items:center; gap:24px; }
+  .ff-live .ff-live__head { width:auto; font-size:clamp(58px,15vw,90px); }
+  .ff-live .ff-live__lede { width:auto; max-width:32ch; margin:0; font-size:18px; line-height:1.45; }
+  .ff-live .ff-live__cta { width:100%; height:auto; margin:8px 0 0; min-height:54px; padding:15px; border-radius:16px; font-size:18px; white-space:normal; }
+}
+@media (max-width:600px) and (prefers-reduced-motion:no-preference), (pointer:coarse) and (max-height:500px) and (max-width:960px) and (prefers-reduced-motion:no-preference) {
+  .ff-fee-summary__receipt { animation:ff-earned-phone .46s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes ff-earned-phone { from { opacity:0; transform:translateY(5px) scale(.96); } 65% { transform:translateY(-1px) scale(1.025); } }
+  .ff-payment-welcome__word,.ff-payment-welcome__word:last-child { animation-name:ff-payment-phone-in; animation-duration:.32s; }
+  .ff-payment-welcome__receipt { animation:ff-payment-phone-out .22s .72s ease-in both; }
+  .ff-payment-welcome__card { animation:ff-payment-phone-in .35s .86s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes ff-payment-phone-in { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
+  @keyframes ff-payment-phone-out { to { opacity:0; transform:translateY(-8px); visibility:hidden; } }
+  .community__bubble { animation-duration:.24s; }
+}
+
+@media (pointer:coarse) and (min-width:601px) and (max-width:960px) and (max-height:500px) {
+  .ff-fee-summary,
+  .ff-fee-summary[data-all-done] { inset:auto; width:100%; padding:18px max(24px,env(safe-area-inset-right)) 24px max(24px,env(safe-area-inset-left)); }
+  .ff-fee-summary h1, .ff-fee-summary[data-all-done] h1 { font-size:28px; margin-bottom:12px; }
+  .ff-fee-summary .ff-fee-summary__columns { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; }
+  .ff-fee-summary .ff-fee-summary__panel { padding:16px 20px; }
+  .ff-payment-welcome__stage { padding:18px max(24px,env(safe-area-inset-left)); }
+  .ff-payment-welcome__card { width:min(100%,680px); margin:auto; }
+  .ff-threshold__stage,.ff-vc__stage { min-height:100svh; padding-block:66px 76px; }
+  .ff-threshold__column,.ff-vc__col { max-width:540px; margin-inline:auto; }
+  .ff-vc__sheet { max-height:calc(100dvh - 12px); padding:8px; }
+  .faqs-editor:not([data-preview='true']) .faqs-editor__canvas { height:auto; min-height:100svh; overflow:visible; }
+  .faqs-editor:not([data-preview='true']) .faqs-editor__content { flex:none; overflow:visible; width:min(100%,620px); }
+  .faqs-editor:not([data-preview='true']) .faqs-editor__questions { max-height:none; }
+  .ff[data-flow-page='creator-matches'] .creator-matches { max-width:740px; margin-inline:auto; }
+  .ff[data-flow-page='creator-matches'] .creator-matches__profile:not([data-affiliate]) .creator-matches__portrait { width:min(42svh,240px); }
+}

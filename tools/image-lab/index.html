@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Picture compression · Proovd</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7f3;color:#102d20;font:16px/1.5 system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:clamp(18px,4vw,52px)}header{border-bottom:1px solid #b1c7b7;padding-bottom:18px}h1{letter-spacing:-.05em;font-size:clamp(32px,5vw,56px);margin:.2em 0}h2{font-size:20px;margin:0}p{margin:.4em 0 1em}.brand{font-weight:800;letter-spacing:.18em}button,label.file,select,a{font:inherit}button,label.file,a.download,select{cursor:pointer;min-height:44px;padding:9px 14px;border:1px solid #a1b5a7;border-radius:10px;background:white;color:#102d20}label.file{position:relative;background:#123e2a;color:white;font-weight:650}.file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.file:focus-within,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #168556;outline-offset:2px}.tools,.samples,.modes,.stats{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0}.samples button{font-size:14px}.stage{height:clamp(250px,47vh,550px);overflow:auto;border:1px solid #a5b8ac;border-radius:16px;background:repeating-conic-gradient(#e6ece6 0% 25%,#f4f6f3 0% 50%) 50%/20px 20px;display:grid}.frame{position:relative;margin:auto;width:100%;height:100%;min-height:0}.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.frame img:last-of-type{clip-path:inset(0 0 0 var(--split,50%))}.line{position:absolute;top:0;bottom:0;left:var(--split,50%);width:2px;background:#159457;pointer-events:none}.stats strong{font-size:clamp(19px,3vw,28px);letter-spacing:-.035em}#status{min-height:1.5em;color:#435e50}table{border-collapse:collapse;width:100%}td,th{padding:8px 4px;text-align:left;border-bottom:1px solid #cad7cd}a.download{text-decoration:none}summary{cursor:pointer;font-weight:650;min-height:44px;padding:10px 0}input[type=range]{max-width:42vw;vertical-align:middle}button:disabled{opacity:.5}.fit{margin-left:auto}[hidden]{display:none!important}
+</style></head><body><main>
+<header><span class="brand">PROOVD</span><h1>Picture compression</h1><p>Compare a profile photo, course cover or brand asset at its original dimensions.</p></header>
+<div class="tools"><label class="file">Choose a picture<input id="file" type="file" accept="image/*" aria-label="Choose a picture"></label><span>or paste an image</span><label>Quality <select id="preset"><option value="strict">Visually lossless target</option><option value="compact">More compression</option><option value="exact">Exact pixels</option></select></label></div>
+<div class="samples"><span>Try a sample</span><button data-src="/portrait.jpg">Founder portrait</button><button data-src="/course.png">Affiliate course cover</button><button data-src="/logo.png">Admin logo</button></div>
+<p id="status" role="status">Choose a sample or your own picture.</p>
+<section id="results" hidden><h2 id="name"></h2><div class="stats"><strong id="saving"></strong><span id="sizes"></span><a id="download" class="download">Download WebP</a></div><p id="reason"></p>
+<div class="stage"><div class="frame" id="frame"><img id="before" alt="Original"><img id="after" alt="Compressed"><i class="line"></i></div></div>
+<div class="modes"><label>Original <input id="split" aria-label="Original and compressed comparison" type="range" min="0" max="100" value="50"> Compressed</label><label class="fit">Zoom <select id="zoom"><option value="0">Fit</option><option value="1">Actual pixels</option><option value="2">200%</option></select></label></div>
+<details><summary>Encoding results</summary><table><thead><tr><th>Encoder</th><th>Size</th><th>Quality check</th><th>Mean SSIM</th></tr></thead><tbody id="candidates"></tbody></table></details></section>
+</main><script type="module">
+const el = id => document.getElementById(id);
+let file, pictureName, result, urls = [], working = false;
+const bytes = n => n.toLocaleString() + ' B';
+const zoom = () => {const factor = Number(el('zoom').value); for(const [property,n] of [['width',result.width],['height',result.height]]) el('frame').style[property] = factor ? n*factor+'px' : '100%';};
+async function measure(blob,name){
+ if(working || !blob) return;
+ file=blob;pictureName=name;working=true;
+ document.querySelectorAll('button,input[type=file],#preset').forEach(c=>c.disabled=true);
+ el('results').hidden=true;el('status').textContent='Measuring '+name+' at full resolution…';
+ try{
+  const response=await fetch('/encode/'+el('preset').value,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:blob});
+  if(response.status===422) throw Error(await response.text());
+  if(!response.ok) throw Error(response.status===413?'Choose an image under 32 MB.':response.status===429?'Another comparison is running. Try again shortly.':'This image could not be converted.');
+  result=await response.json(); urls.forEach(url=>URL.revokeObjectURL(url)); urls=[];
+  const addURL=b=>{const u=URL.createObjectURL(b);urls.push(u);return u;};
+  const original=addURL(blob);
+  const arr=Uint8Array.from(atob(result.image),x=>x.charCodeAt(0));
+  const output=addURL(new Blob([arr],{type:result.mime}));
+  el('before').src=original;el('after').src=output;el('name').textContent=name;
+  const difference=result.bytes-result.sourceBytes;
+  el('saving').textContent=difference===0?'Same size':(Math.abs(difference)/result.sourceBytes*100).toFixed(1)+'% '+(difference>0?'larger':'smaller');
+  el('sizes').textContent=bytes(result.sourceBytes)+' → '+bytes(result.bytes)+' · '+result.width+' × '+result.height;
+  el('reason').textContent=result.reason||result.winner;
+  el('download').href=output;el('download').download=(name.replace(/\.[^.]+$/,'')||'image')+'.webp';
+  el('candidates').replaceChildren(...result.candidates.sort((a,b)=>a.bytes-b.bytes).map(c=>{const tr=document.createElement('tr');[c.name,bytes(c.bytes),c.pass?'Passed':'Below target',c.ssim??'—'].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td);});return tr;}));
+  zoom();el('results').hidden=false;el('status').textContent='Comparison ready.';
+ }catch(e){el('status').textContent=e.message;}finally{working=false;document.querySelectorAll('button,input[type=file],#preset').forEach(c=>c.disabled=false);}
+}
+document.querySelectorAll('[data-src]').forEach(b=>b.onclick=async()=>{const response=await fetch(b.dataset.src);if(response.ok)measure(await response.blob(),b.textContent+b.dataset.src.slice(b.dataset.src.lastIndexOf('.')));});
+el('file').onchange=e=>measure(e.target.files[0],e.target.files[0]?.name);
+el('preset').onchange=()=>measure(file,pictureName);
+el('zoom').onchange=zoom;el('split').oninput=e=>el('frame').style.setProperty('--split',e.target.value+'%');
+document.addEventListener('paste',e=>{const pic=Array.from(e.clipboardData?.files||[]).find(f=>f.type.startsWith('image/'));if(pic){e.preventDefault();measure(pic,pic.name||'Pasted image');}});
+</script></body></html>

@@ -1817,7 +1817,7 @@ async function lockAssociation(
  * acceptance stays bilateral and stays with the Founder.
  */
 export async function recordAdminOffer(
-  db: Database,
+  db: Pick<Database, 'transaction'>,
   who: PanelActor,
   input: {
     campaignId: string;

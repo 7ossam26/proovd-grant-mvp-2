@@ -20,6 +20,7 @@
  * is why it is the one the suite drives rather than a mock.
  */
 
+import * as uploadCompression from '../../lib/uploadCompression.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -344,6 +345,18 @@ describe('the help drawer', () => {
    ══════════════════════════════════════════════════════════════════════════ */
 
 describe('confirming what Proovd understood', () => {
+  it('shows the bottom fade only while more of the answer can be scrolled into view', async () => {
+    stubVetting(ANSWERED);
+    renderAt(at('solution'));
+    const field = await screen.findByRole('textbox', { name: 'How we understood your solution' });
+    const sheet = field.parentElement!;
+    expect(sheet).not.toHaveAttribute('data-more-below');
+    Object.defineProperties(field, { clientHeight: { value: 200 }, scrollHeight: { value: 500 } });
+    fireEvent.scroll(field, { target: { scrollTop: 100 } });
+    expect(sheet).toHaveAttribute('data-more-below');
+    fireEvent.scroll(field, { target: { scrollTop: 300 } });
+    expect(sheet).not.toHaveAttribute('data-more-below');
+  });
   it.each(['problem', 'solution'] as const)('keeps the %s review usable on phones and restores its confirmation after editing', async (answer) => {
     vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
       matches: true, media: query, onchange: null,
@@ -358,17 +371,43 @@ describe('confirming what Proovd understood', () => {
     expect(screen.queryByRole('heading', { name: 'We want you to have a great experience' })).toBeNull();
     expect(screen.getByRole('button', { name: confirmLabel })).toBeEnabled();
     await user.click(screen.getByRole('textbox'));
+    expect(screen.getByRole('dialog')).toHaveAccessibleName(new RegExp(`Edit: How we understood your ${answer}`));
+    expect(document.body.style.overflow).toBe('hidden');
     expect(screen.getByRole('textbox')).toHaveFocus();
     expect(screen.getByRole('textbox')).not.toHaveAttribute('readonly');
     expect(screen.queryByRole('button', { name: confirmLabel })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.body.style.overflow).not.toBe('hidden');
     expect(screen.getByRole('textbox')).toHaveAttribute('readonly');
     expect(screen.getByRole('button', { name: confirmLabel })).toBeEnabled();
     expect(requests.every((request) => request.method === 'GET')).toBe(true);
   });
 
+  it('autosaves text from the mobile writing view and preserves it after Done', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      matches: query.includes('max-width: 600px'), media: query, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {},
+      addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    }) as MediaQueryList);
+    const user = userEvent.setup();
+    stubVetting(ANSWERED);
+    renderAt(at('problem'));
+    await screen.findByRole('textbox');
+    await user.click(screen.getByRole('button', { name: 'edit' }));
+    const editor = within(screen.getByRole('dialog'));
+    await user.clear(editor.getByRole('textbox'));
+    await user.type(editor.getByRole('textbox'), 'My clearer problem.');
+    await waitFor(() => expect(requests.some(request => request.method === 'PATCH' && request.body?.['problem'] === 'My clearer problem.')).toBe(true));
+    await user.click(editor.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('textbox')).toHaveValue('My clearer problem.');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'edit' })).toHaveFocus());
+  });
+
   it('saves solution edits only to the solution and confirms onward to reach', async () => {
     const user = userEvent.setup();
+    stubLanding();
     stubVetting(ANSWERED);
     renderAt(at('solution'));
     const box = await screen.findByRole('textbox', { name: 'How we understood your solution' });
@@ -816,6 +855,22 @@ function stubCode(accept = '418306') {
 }
 
 describe('the address', () => {
+  it('requires 000000 on the verification screen when the local server suppresses email', async () => {
+    const read = stubClaim();
+    read().localEmailTesting = true;
+    stubVetting(ANSWERED);
+    const user = userEvent.setup();
+    renderAt(at('email'));
+    await user.click(await screen.findByRole('button', { name: 'Confirm email' }));
+    const digit = await screen.findByLabelText('Digit 1 of 6');
+    await user.click(digit);
+    await user.paste('111111');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await user.click(digit);
+    await user.paste('000000');
+    await screen.findByLabelText('New Password');
+    expect(requests.some(request => request.url.includes('/email-code'))).toBe(false);
+  });
   it.each([
     [true, 'development', 'localhost', true],
     [true, 'development', '127.0.0.1', true],
@@ -1813,6 +1868,8 @@ describe('the five §12 answers (10–14)', () => {
     stubStage3({ uploadsAvailable: true });
     const animate = vi.fn();
     vi.spyOn(founderApi, 'fileChecksum').mockResolvedValue('a'.repeat(64));
+    const original = new File(['image'], 'product.png', { type: 'image/png' });
+    const compress = vi.spyOn(uploadCompression, 'uploadFileImage');
     vi.spyOn(founderApi, 'requestUpload').mockResolvedValue({ assetId: 'new-visual', url: 'https://storage.example/upload', requiredHeaders: {}, expiresAt: '2027-01-01' });
     const put = vi.spyOn(founderApi, 'putToStorage');
     if (result === 'failed') put.mockRejectedValue(new Error('Upload failed'));
@@ -1823,15 +1880,17 @@ describe('the five §12 answers (10–14)', () => {
     renderAt(at('visuals'));
     await screen.findByRole('heading', { level: 1 });
     (document.querySelector('.ff-product__pill') as HTMLElement).animate = animate;
-    await user.upload(screen.getByLabelText('Choose product files'), new File(['image'], 'product.png', { type: 'image/png' }));
+    await user.upload(screen.getByLabelText('Choose product files'), original);
     if (result === 'failed') {
       await screen.findByRole('alert');
       expect(verify).not.toHaveBeenCalled();
     } else {
-      await screen.findByText(result === 'stored' ? /uploaded successfully/ : /checked. See the file status/);
+      await screen.findByText(result === 'stored' ? /received and saved\./ : /checked. See the file status/);
       expect(verify).toHaveBeenCalledOnce();
     }
     expect(animate).toHaveBeenCalledTimes(result === 'stored' ? 1 : 0);
+    expect(put).toHaveBeenCalledWith(expect.objectContaining({assetId:'new-visual'}), original);
+    expect(compress).not.toHaveBeenCalled();
   });
 
   it.each([false, true])('keeps the actual saving highlighted after approval (reduced motion: %s)', async (reducedMotion) => {
@@ -1846,8 +1905,8 @@ describe('the five §12 answers (10–14)', () => {
     HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
     HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
     const view = renderAt(at('visuals'));
-    await screen.findByText(/Discount ready/);
-    expect(screen.queryByText(/\$[\d.]+ saved/)).not.toBeInTheDocument();
+    await screen.findByText('$2 saved');
+    expect(document.querySelector('.ff-product__pill')).toHaveAttribute('data-discount', 'ready');
     const badge = document.querySelector('.ff-product__pill') as HTMLElement;
     badge.animate = animate;
     await user.click(screen.getByRole('button', { name: 'View' }));
@@ -1918,9 +1977,9 @@ describe('the five §12 answers (10–14)', () => {
     renderAt(founderFlowPath('branding', 'camp-logo-row'));
     await screen.findByRole('heading', { level: 1 });
 
-    expect(screen.getByText('Logo 1 added')).toBeInTheDocument();
+    expect(screen.getByText('Logo 1 received and saved')).toBeInTheDocument();
     expect(screen.queryByText('founder-final-logo-v7.png')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Remove Logo 1 added' }).querySelector('svg.ff-remove-x')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove Logo 1 received and saved' }).querySelector('svg.ff-remove-x')).not.toBeNull();
   });
 
   it('keeps Socials to the reference input and Add controls only', async () => {
@@ -2006,6 +2065,62 @@ describe('the five §12 answers (10–14)', () => {
     await screen.findByRole('heading', { level: 1 });
     expect(screen.getByRole('heading', { name: /book your founder interview/i })).toBeInTheDocument();
     expect(document.querySelector('.ff-interview__embed')).toBeNull();
+    const zones = within(screen.getByRole('combobox', { name:'Interview timezone' })).getAllByRole('option');
+    expect(zones.map(option => (option as HTMLOptionElement).value)).toEqual([
+      'America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix',
+      'America/Los_Angeles', 'America/Anchorage', 'America/Adak', 'Pacific/Honolulu',
+      'America/Puerto_Rico', 'Pacific/Pago_Pago', 'Pacific/Guam',
+    ]);
+  });
+
+  it.each([
+    { platform:true, day:false, time:false, missing:'a day and a time' },
+    { platform:false, day:true, time:false, missing:'a meeting platform and a time' },
+    { platform:false, day:false, time:true, missing:'a meeting platform and a day' },
+    { platform:true, day:true, time:false, missing:'a time' },
+    { platform:true, day:false, time:true, missing:'a day' },
+    { platform:false, day:true, time:true, missing:'a meeting platform' },
+  ])('blocks a partial interview selection missing $missing', async ({ platform, day, time, missing }) => {
+    stubStage3();
+    renderAt(at('interview'));
+    await screen.findByRole('heading', { name:/book your founder interview/i });
+    if (platform) await userEvent.click(screen.getByRole('button', { name:'Google Meet' }));
+    for (const [label, selected] of [['Pick a date', day], ['Pick a time', time]] as const) {
+      const wheel = screen.getByRole('listbox', { name:label });
+      vi.spyOn(wheel.firstElementChild!, 'getBoundingClientRect').mockReturnValue({ height:58 } as DOMRect);
+      if (selected) fireEvent.scroll(wheel, { target:{ scrollTop:58 } });
+    }
+    await userEvent.click(screen.getByRole('button', { name:'Next - your story' }));
+    expect(screen.getByText(`Choose ${missing} before continuing.`)).toBeVisible();
+    expect(screen.getByRole('heading', { name:/book your founder interview/i })).toBeInTheDocument();
+    expect(requests.some(request => request.method === 'POST')).toBe(false);
+  });
+
+  it('skips the interview without booking when all three choices are empty', async () => {
+    stubStage3();
+    renderAt(at('interview'));
+    await screen.findByRole('heading', { name:/book your founder interview/i });
+    await userEvent.click(screen.getByRole('button', { name:'Next - your story' }));
+    await screen.findByRole('heading', { name:'We want to know your Story' });
+    expect(requests.some(request => request.method === 'POST')).toBe(false);
+  });
+
+  it('allows clearing an unfinished interview selection and then skipping', async () => {
+    stubStage3();
+    renderAt(at('interview'));
+    const platform = await screen.findByRole('button', { name:'Google Meet' });
+    await userEvent.click(platform);
+    const time = screen.getByRole('listbox', { name:'Pick a time' });
+    vi.spyOn(time.firstElementChild!, 'getBoundingClientRect').mockReturnValue({ height:58 } as DOMRect);
+    fireEvent.scroll(time, { target:{ scrollTop:58 } });
+    await userEvent.click(screen.getByRole('button', { name:'Next - your story' }));
+    expect(screen.getByText('Choose a day before continuing.')).toBeVisible();
+    await userEvent.click(platform);
+    expect(platform).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.scroll(time, { target:{ scrollTop:0 } });
+    await userEvent.click(screen.getByRole('button', { name:'Next - your story' }));
+    await screen.findByRole('heading', { name:'We want to know your Story' });
+    expect(requests.some(request => request.method === 'POST')).toBe(false);
   });
 
   it('selects interview dates and times by scrolling, and saves only on Next', async () => {
@@ -2039,12 +2154,13 @@ describe('the five §12 answers (10–14)', () => {
     clock.mockRestore();
     fireEvent.scroll(dates, { target:{ scrollTop:14 * 58 } });
     expect(within(dates).getAllByRole('option').at(-1)).toHaveAttribute('aria-selected', 'true');
-    fireEvent.scroll(times, { target:{ scrollTop:8 * 58 } });
-    expect(within(times).getByRole('option', { name:'5:00 PM' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.scroll(times, { target:{ scrollTop:12 * 58 } });
+    expect(within(times).getByRole('option', { name:'7:00 PM' })).toHaveAttribute('aria-selected', 'true');
     // Moving backwards must keep all options in order and update the slot.
-    fireEvent.scroll(times, { target:{ scrollTop:2 * 58 } });
+    fireEvent.scroll(times, { target:{ scrollTop:4 * 58 } });
     expect(within(times).getByRole('option', { name:'11:00 AM' })).toHaveAttribute('aria-selected', 'true');
-    expect(within(times).getAllByRole('option')).toHaveLength(8);
+    expect(within(times).getAllByRole('option')).toHaveLength(12);
+    expect(within(times).getAllByRole('option')[0]).toHaveTextContent('8:00 AM');
     expect(requests.some((request) => request.method === 'POST' && request.url.endsWith('/interview'))).toBe(false);
     await user.click(screen.getByRole('button', { name:'Next - your story' }));
     await waitFor(() => expect(requests.some((request) => request.method === 'POST' && request.url.endsWith('/interview'))).toBe(true));
@@ -2065,12 +2181,13 @@ describe('the five §12 answers (10–14)', () => {
     const times = await screen.findByRole('listbox', { name:'Pick a time' });
     expect(times).toHaveAttribute('aria-disabled', 'false');
     vi.spyOn(times.firstElementChild!, 'getBoundingClientRect').mockReturnValue({ height:58 } as DOMRect);
-    fireEvent.scroll(times, { target:{ scrollTop:7 * 58 } });
+    expect(screen.getByRole('combobox', { name:'Interview timezone' })).toHaveValue('America/New_York');
+    fireEvent.scroll(times, { target:{ scrollTop:9 * 58 } });
     expect(within(times).getByRole('option', { name:'4:00 PM' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('New time selected. Press Next to save.')).toBeVisible();
     expect(requests.some((request) => request.method === 'POST')).toBe(false);
     await userEvent.click(screen.getByRole('button', { name:'Next - your story' }));
-    await waitFor(() => expect(requests.some((request) => request.url.endsWith('/interview/booking-edit/reschedule') && request.body?.['scheduledAt'] === '2030-03-12T16:00:00.000Z')).toBe(true));
+    await waitFor(() => expect(requests.some((request) => request.url.endsWith('/interview/booking-edit/reschedule') && request.body?.['scheduledAt'] === '2030-03-12T20:00:00.000Z')).toBe(true));
     expect(requests.some((request) => request.method === 'POST' && request.url.endsWith('/interview'))).toBe(false);
   });
 
@@ -2135,6 +2252,55 @@ describe('the five §12 answers (10–14)', () => {
     expect(screen.getByRole('textbox', { name: 'Your story' })).toBeInTheDocument();
     // The one thing dictation would do, and nothing beside it (§12, §30).
     expect(screen.queryByRole('button', { name: /summari[sz]e|rewrite|suggest/i })).toBeNull();
+  });
+
+  it('edits Story in the phone Notes view and keeps the saved text after Done', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      matches: query.includes('max-width: 600px'), media: query,
+      addEventListener: () => {}, removeEventListener: () => {},
+      onchange: null, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    }) as MediaQueryList);
+    stubStage3();
+    renderAt(at('story'));
+    const preview = await screen.findByRole('textbox', { name:'Your story' });
+    expect(preview).toHaveAttribute('readonly');
+    fireEvent.pointerDown(preview);
+    const editor = within(screen.getByRole('dialog', { name:'Edit: Your story' }));
+    const input = editor.getByRole('textbox', { name:'Your story' }) as HTMLTextAreaElement;
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute('placeholder', 'So it all started when...');
+    expect(input.selectionStart).toBe(input.value.length);
+    expect(editor.getByRole('button', { name:'Start dictation' })).toBeEnabled();
+    fireEvent.change(input, { target:{ value:'Our story from the phone editor.' } });
+    await waitFor(() => expect(requests.some(request => request.method === 'PATCH' && request.body?.['storyText'] === 'Our story from the phone editor.')).toBe(true));
+    fireEvent.click(editor.getByRole('button', { name:'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(preview).toHaveValue('Our story from the phone editor.');
+    expect(document.body.style.overflow).not.toBe('hidden');
+  });
+
+  it('starts Story mic preview in one tap and supports pause, retry and Done on phones', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+      matches: query.includes('max-width: 600px'), media: query,
+      addEventListener: () => {}, removeEventListener: () => {},
+      onchange: null, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    }) as MediaQueryList);
+    stubStage3();
+    renderAt(at('story'));
+    fireEvent.click(await screen.findByRole('button', { name:'Say it instead' }));
+    const editor = within(screen.getByRole('dialog', { name:'Edit: Your story' }));
+    fireEvent.click(await editor.findByRole('button', { name:'Pause' }));
+    expect(editor.getByRole('button', { name:'Resume' })).toBeEnabled();
+    fireEvent.click(editor.getByRole('button', { name:'Resume' }));
+    fireEvent.click(editor.getByRole('button', { name:'Retry' }));
+    expect(editor.getByRole('button', { name:'Pause' })).toBeEnabled();
+    expect(editor.getByRole('textbox')).not.toHaveFocus();
+    fireEvent.click(editor.getByRole('button', { name:'Finish dictation' }));
+    expect(editor.getByRole('button', { name:'Start dictation' })).toBeEnabled();
+    fireEvent.click(editor.getByRole('button', { name:'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name:'Say it instead' })).toBeEnabled();
+    expect(requests.some(request => request.url.includes('transcribe'))).toBe(false);
   });
 
   it('saves a written Story without requiring a second approval control', async () => {
@@ -2234,7 +2400,7 @@ describe('the five §12 answers (10–14)', () => {
     visuals.unmount();
 
     renderAt(at('branding'));
-    await screen.findByText('Logo 1 added');
+    await screen.findByText('Logo 1 received and saved');
     expect(
       screen.queryByRole('checkbox', { name: 'Approved' }),
     ).not.toBeInTheDocument();
@@ -2902,7 +3068,7 @@ describe('what Session E moved', () => {
     expect(types).not.toBeNull();
     expect(Array.from(types!.children).map((item) => item.textContent)).toEqual([
       'Newsletter operator',
-      'Student affiliate',
+      'Student club',
     ]);
     expect(types).not.toHaveTextContent('·');
   });
@@ -3698,12 +3864,10 @@ describe('the founder dashboard handoff', () => {
     stubStage5();
     renderAt(`/campaigns/${CAMPAIGN}/setup/live`);
 
-    // The screen counts this campaign's own matches, and its wheel is made of one picture for each, come round again.
+    // The screen counts this campaign's own matches, and shows a face for each of the two, never a stock face.
     expect(await screen.findByRole('heading', { name: /You.re about to choose from your 2 affiliates!/ })).toBeInTheDocument();
-    const images = document.querySelectorAll<HTMLImageElement>('.affiliate-reel__frame img');
-    expect([...new Set(Array.from(images, image => image.getAttribute('src')))]).toEqual(
-      Array.from({ length: 2 }, (_, index) => `/assets/affiliates-parade/affiliate-${index + 1}.webp`),
-    );
+    expect(document.querySelectorAll('.affiliate-sentence__split img')).toHaveLength(2);
+    expect(document.body.innerHTML).not.toMatch(/affiliates-parade/);
     await userEvent.click(screen.getByRole('button', { name: 'Take me to matches' }));
     expect(await screen.findByRole('heading', { name: '@creator-one' })).toBeVisible();
     // What the affiliate earns, and what they have said so far; nothing is read from the old roster.

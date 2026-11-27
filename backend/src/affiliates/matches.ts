@@ -63,12 +63,12 @@ import { randomBytes } from 'node:crypto';
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
 import { campaigns, campaignAffiliateAssociations, reservations } from '../db/schema/domain.js';
-import { affiliateProspects } from '../db/schema/affiliates.js';
-import { affiliateSignupProfiles } from '../db/schema/affiliate-signup.js';
+import { affiliateProspects, affiliateShowcases } from '../db/schema/affiliates.js';
+import { affiliateSignupProfiles, currentAffiliateSignup } from '../db/schema/affiliate-signup.js';
 import { affiliateMatchDecisions, associationAdminOffers } from '../db/schema/admin-founder-panel.js';
 import { trackingLinks } from '../db/schema/decisions.js';
 import { trackingLinkClicks } from '../db/schema/attribution.js';
-import { campaignVetting } from '../db/schema/vetting.js';
+import { campaignVetting, founderClaimProfiles } from '../db/schema/vetting.js';
 import { campaignBuild } from '../db/schema/build.js';
 import { campaignAssets, campaignWorkspace } from '../db/schema/workspace.js';
 import { secureTokens } from '../db/schema/tokens.js';
@@ -162,6 +162,13 @@ async function matchRows(db: Executor, where: SQL): Promise<MatchRow[]> {
   }));
 }
 
+// A person can be on several campaigns. An archived run still has its history
+// when opened by campaign id, but is no longer on the affiliate's current roster.
+function currentMatchRows(db: Executor, where: SQL) {
+  const current = db.select({ id: campaigns.id }).from(campaigns).where(isNull(campaigns.archivedAt));
+  return matchRows(db, and(where, inArray(campaignAffiliateAssociations.campaignId, current))!);
+}
+
 /** Where a match stands, in one word. */
 export type MatchState = 'waiting' | 'matched' | 'passed' | 'ended';
 function stateOf(row: Pick<MatchRow, 'founderDecision' | 'affiliateDecision' | 'endedAt'>): MatchState {
@@ -207,6 +214,7 @@ function profileAddress(platform: string | null, handle: string | null): string 
   if (!/^[\w.-]{1,64}$/.test(name)) return null;
   if (platform === 'youtube') return `https://www.youtube.com/@${name}`;
   if (platform === 'tiktok') return `https://www.tiktok.com/@${name}`;
+  if (platform === 'x') return /^[A-Za-z0-9_]{1,15}$/.test(name) ? `https://x.com/${name}` : null;
   if (platform === 'instagram') return `https://www.instagram.com/${name}/`;
   return null;
 }
@@ -234,7 +242,7 @@ async function affiliateFacts(db: Executor, prospectIds: readonly string[]): Pro
         channelReference: affiliateSignupProfiles.channelReference,
       })
       .from(affiliateSignupProfiles)
-      .where(inArray(affiliateSignupProfiles.prospectId, ids)),
+      .where(currentAffiliateSignup(inArray(affiliateSignupProfiles.prospectId, ids))),
   ]);
   const profileOf = new Map(profiles.map((profile) => [profile.prospectId, profile]));
   for (const prospect of prospects) {
@@ -453,7 +461,7 @@ const OUT_OF_RANGE = () => refuse('out_of_range', 'Set a percentage between 0.1 
  * which asks both sides afresh.
  */
 export async function setCampaignMatch(
-  db: Database,
+  db: Pick<Database, 'select' | 'delete' | 'transaction'>,
   who: PanelActor,
   input: { campaignId: string; prospectId: string; percent: unknown },
 ): Promise<{ ok: true; associationId: string } | MatchRefusal> {
@@ -544,6 +552,27 @@ export async function setCampaignMatch(
   return { ok: true, associationId };
 }
 
+/** Reuse the Invite screen's selections for a fresh test run. Decisions belong to the previous run. */
+export async function copyTestCampaignMatches(
+  db: Executor & Pick<Database, 'transaction'>, who: PanelActor, previous: string, replacement: string,
+) {
+  const rows = await matchRows(db, eq(campaignAffiliateAssociations.campaignId, previous));
+  const copied = [];
+  for (const row of rows.filter(row => !row.endedAt)) {
+    const result = await setCampaignMatch(db, who, {
+      campaignId: replacement, prospectId: row.prospectId, percent: percentOf(row.offerBasisPoints),
+    });
+    if (!result.ok) throw new Error(result.message);
+    const [content] = await db.select({
+      whyRecruited: campaignAffiliateAssociations.whyRecruited, reviewedPresence: campaignAffiliateAssociations.reviewedPresence,
+      senderName: campaignAffiliateAssociations.senderName, senderEmail: campaignAffiliateAssociations.senderEmail,
+    }).from(campaignAffiliateAssociations).where(eq(campaignAffiliateAssociations.id, row.associationId));
+    if (content) await db.update(campaignAffiliateAssociations).set(content).where(eq(campaignAffiliateAssociations.id, result.associationId));
+    copied.push({ prospectId: row.prospectId, associationId: result.associationId });
+  }
+  return copied;
+}
+
 /** Takes an affiliate off a Founder's campaign: the offer is withdrawn, and both answers with it. */
 export async function removeCampaignMatch(
   db: Database,
@@ -597,18 +626,62 @@ export interface AffiliateListRow {
   photo: string | null;
 }
 
+const directoryAudienceUnits: Record<string, [string, string]> = {
+  podcast: ['listener', 'listeners'], podcast_host: ['listener', 'listeners'],
+  newsletter: ['reader', 'readers'], newsletter_blog_operator: ['reader', 'readers'],
+  community: ['member', 'members'], community_owner: ['member', 'members'],
+  student: ['member', 'members'], student_affiliate: ['member', 'members'],
+  course: ['student', 'students'], course_instructor: ['student', 'students'],
+  niche_marketer: ['person', 'people'],
+};
+
+function directoryAudience(platform: string | null | undefined, stats: unknown, ...audiences: (string | null | undefined)[]): string | null {
+  const unit = directoryAudienceUnits[platform ?? ''];
+  const [singular, plural] = unit ?? ['follower', 'followers'];
+  const labels = new RegExp(unit
+    ? '^(?:(?:total|monthly|weekly|active|club|community|course|newsletter|blog|podcast|spotify|enrolled)\\s+)*(?:' + singular + '|' + plural + ')(?: count| reached)?$'
+    : '^total\\s+followers?(?:\\s+count)?$', 'i');
+  const manual = Array.isArray(stats) && stats.find(stat => typeof stat?.label === 'string' && labels.test(stat.label.trim()) && text(stat.value));
+  const quantity = /^[~≈<>]?[\d,.]+\s*[kmb]?\+?$/i;
+  const namedUnit = new RegExp('\\b(?:' + singular + '|' + plural + ')\\b', 'i');
+  for (const value of [text(manual?.value), ...audiences]) {
+    if (!value) continue;
+    if (namedUnit.test(value)) return value;
+    if (quantity.test(value) && (unit || manual)) return value + ' ' + (Number(value) === 1 ? singular : plural);
+    if (!unit || manual) return value;
+  }
+  return null;
+}
+
 /** Every affiliate on Proovd's list, newest first, with where their matches stand. */
+export async function listAffiliateAudiences(db: Database): Promise<(string | null)[]> {
+  const rows = await db.select({
+    subtype: affiliateProspects.subtype, evidence: affiliateProspects.verificationEvidence,
+    platform: affiliateSignupProfiles.channelType, profileAudience: affiliateSignupProfiles.audienceSize,
+    audience: affiliateProspects.audienceSize, stats: affiliateShowcases.stats,
+    channelAudience: sql<string | null>`${affiliateShowcases.reach}->>'audience'`,
+  }).from(affiliateProspects)
+    .leftJoin(affiliateSignupProfiles, currentAffiliateSignup(eq(affiliateSignupProfiles.prospectId, affiliateProspects.id)))
+    .leftJoin(affiliateShowcases, eq(affiliateShowcases.prospectId, affiliateProspects.id));
+  return rows.map(row => directoryAudience(
+    text(row.platform) ?? channelTileOf(row.subtype, row.evidence as Record<string, string> | null) ?? row.subtype,
+    row.stats, text(row.channelAudience), text(row.profileAudience) ?? text(row.audience),
+  ));
+}
+
 export async function listAffiliateDirectory(db: Database): Promise<AffiliateListRow[]> {
   const everyone = await db
-    .select({ id: affiliateProspects.id, createdAt: affiliateProspects.createdAt })
+    .select({ id: affiliateProspects.id, createdAt: affiliateProspects.createdAt,
+      stats: affiliateShowcases.stats, channelAudience: sql<string | null>`${affiliateShowcases.reach}->>'audience'` })
     .from(affiliateProspects)
+    .leftJoin(affiliateShowcases, eq(affiliateShowcases.prospectId, affiliateProspects.id))
     .orderBy(desc(affiliateProspects.createdAt))
     .limit(1000);
   if (everyone.length === 0) return [];
   const ids = everyone.map((row) => row.id);
   const [facts, rows] = await Promise.all([
     affiliateFacts(db, ids),
-    matchRows(db, inArray(campaignAffiliateAssociations.prospectId, ids)),
+    currentMatchRows(db, inArray(campaignAffiliateAssociations.prospectId, ids)),
   ]);
   const posts = await postsOf(db, rows.map((row) => row.associationId));
   const set = new Map<string, { founders: number; partnerships: number; posts: number }>();
@@ -628,7 +701,7 @@ export async function listAffiliateDirectory(db: Database): Promise<AffiliateLis
       handle: who?.handle ?? null,
       email: who?.email ?? null,
       platform: who?.platform ?? null,
-      audience: who?.audience ?? null,
+      audience: directoryAudience(who?.platform, row.stats, text(row.channelAudience), who?.audience),
       niche: who?.niche ?? null,
       hasAccount: who?.hasAccount ?? false,
       founders: tally?.founders ?? 0,
@@ -692,7 +765,7 @@ export async function readAffiliateRecord(db: Database, prospectId: string): Pro
   if (!who) return null;
 
   const [rows, campaignRows] = await Promise.all([
-    matchRows(db, eq(campaignAffiliateAssociations.prospectId, prospectId)),
+    currentMatchRows(db, eq(campaignAffiliateAssociations.prospectId, prospectId)),
     db
       .select({
         campaignId: campaigns.id,
@@ -818,6 +891,7 @@ const SUBTYPE_OF_PLATFORM: Record<string, (typeof affiliateProspects.$inferInser
   youtube: 'social_creator',
   tiktok: 'social_creator',
   instagram: 'social_creator',
+  x: 'social_creator',
   podcast: 'podcast_host',
   newsletter: 'newsletter_blog_operator',
   community: 'community_owner',
@@ -826,8 +900,8 @@ const SUBTYPE_OF_PLATFORM: Record<string, (typeof affiliateProspects.$inferInser
   niche_marketer: 'niche_marketer',
 };
 
-/** What §5.3's `platform` evidence input says for the three social tiles. */
-const SOCIAL_PLATFORM: Record<string, string> = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram' };
+/** What §5.3's `platform` evidence input says for the social tiles. */
+const SOCIAL_PLATFORM: Record<string, string> = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', x: 'X' };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -905,17 +979,12 @@ export async function createAffiliate(
  * first campaign they were set for. Issuing rotates any earlier link. No email
  * is sent and none is implied.
  */
-export async function issueInvitationLink(
-  db: Database,
-  tokens: TokenService,
-  who: PanelActor,
-  input: { prospectId: string; appBaseUrl: string },
-): Promise<{ ok: true; url: string; expiresAt: string | null; associationId: string } | MatchRefusal> {
-  if (!isId(input.prospectId)) return refuse('not_found', 'There is no affiliate at that address.');
+export async function affiliateInvitationTarget(db: Executor, prospectId: string): Promise<{ ok: true; associationId: string } | MatchRefusal> {
+  if (!isId(prospectId)) return refuse('not_found', 'There is no affiliate at that address.');
   const [prospect] = await db
     .select({ id: affiliateProspects.id, claimedUserId: affiliateProspects.claimedUserId })
     .from(affiliateProspects)
-    .where(eq(affiliateProspects.id, input.prospectId))
+    .where(eq(affiliateProspects.id, prospectId))
     .limit(1);
   if (!prospect) return refuse('not_found', 'There is no affiliate at that address.');
   if (prospect.claimedUserId) {
@@ -925,14 +994,16 @@ export async function issueInvitationLink(
   const [profile] = await db
     .select({ associationId: affiliateSignupProfiles.associationId })
     .from(affiliateSignupProfiles)
-    .where(eq(affiliateSignupProfiles.prospectId, input.prospectId))
+    .where(currentAffiliateSignup(eq(affiliateSignupProfiles.prospectId, prospectId)))
     .limit(1);
   const [first] = await db
     .select({ id: campaignAffiliateAssociations.id })
     .from(campaignAffiliateAssociations)
+    .innerJoin(campaigns, eq(campaigns.id, campaignAffiliateAssociations.campaignId))
     .where(
       and(
-        eq(campaignAffiliateAssociations.prospectId, input.prospectId),
+        eq(campaignAffiliateAssociations.prospectId, prospectId),
+        isNull(campaigns.archivedAt),
         sql`${campaignAffiliateAssociations.status}::text <> 'removed'`,
       ),
     )
@@ -947,6 +1018,27 @@ export async function issueInvitationLink(
     );
   }
 
+  return { ok: true, associationId };
+}
+
+export async function issueInvitationLink(
+  db: Database,
+  tokens: TokenService,
+  who: PanelActor,
+  input: { prospectId: string; appBaseUrl: string; reuse?: boolean },
+): Promise<{ ok: true; url: string; expiresAt: string | null; associationId: string } | MatchRefusal> {
+  return db.transaction(async tx => {
+    const target = await affiliateInvitationTarget(tx, input.prospectId);
+    if (!target.ok) return target;
+    return issueAffiliateLinkForAssociation(tx, tokens, who, { ...input, associationId: target.associationId });
+  });
+}
+
+export async function issueAffiliateLinkForAssociation(
+  db: Executor, tokens: TokenService, who: PanelActor,
+  input: { prospectId: string; associationId: string; appBaseUrl: string; reuse?: boolean },
+): Promise<{ ok: true; url: string; expiresAt: string | null; associationId: string } | MatchRefusal> {
+  const { associationId } = input;
   const [association] = await db
     .select({
       id: campaignAffiliateAssociations.id,
@@ -954,12 +1046,14 @@ export async function issueInvitationLink(
       invitationStatus: sql<string>`${campaignAffiliateAssociations.invitationStatus}::text`,
     })
     .from(campaignAffiliateAssociations)
-    .where(eq(campaignAffiliateAssociations.id, associationId))
+    .innerJoin(campaigns, eq(campaigns.id, campaignAffiliateAssociations.campaignId))
+    .where(and(eq(campaignAffiliateAssociations.id, associationId), eq(campaignAffiliateAssociations.prospectId, input.prospectId), isNull(campaigns.archivedAt)))
+    .for('update')
     .limit(1);
   if (!association) return refuse('not_found', 'That campaign relationship no longer exists.');
 
   const [live] = await db
-    .select({ lineageId: secureTokens.lineageId })
+    .select()
     .from(secureTokens)
     .where(
       and(
@@ -970,10 +1064,14 @@ export async function issueInvitationLink(
       ),
     )
     .limit(1);
+  if (input.reuse && live && (!live.expiresAt || live.expiresAt > new Date())) {
+    const raw = tokens.recoverAffiliateInvitationRaw(live);
+    if (raw) return { ok: true, url: `${input.appBaseUrl}${AFFILIATE_CLAIM_PATH}/${raw}`, expiresAt: live.expiresAt?.toISOString() ?? null, associationId };
+  }
   const actorId = who.actor.replace(/^user:/, '');
   const issued = live
-    ? await tokens.rotate(live.lineageId, { actorId })
-    : await tokens.issue({ scope: 'affiliate_invitation', associationId }, { actorId });
+    ? await tokens.rotate(live.lineageId, { actorId }, db)
+    : await tokens.issue({ scope: 'affiliate_invitation', associationId }, { actorId }, db);
   if ('ok' in issued) return refuse('link_failed', 'The earlier link could not be replaced.', 'Try again. Nothing has changed.');
 
   // What sending the invitation does, without the email: the relationship is
@@ -1099,6 +1197,13 @@ export async function listFounderMatches(db: Database, campaignId: string): Prom
   const ids = rows.map((row) => row.prospectId);
   const [facts, showcases] = await Promise.all([affiliateFacts(db, ids), readShowcases(db, ids)]);
   return rows.map((row) => founderMatch(row, facts.get(row.prospectId), showcases.get(row.prospectId)));
+}
+
+export async function founderSeesProspect(db: Database, userId: string, prospectId: string): Promise<boolean> {
+  const campaigns = db.select({ id: founderClaimProfiles.campaignId }).from(founderClaimProfiles)
+    .where(eq(founderClaimProfiles.claimedUserId, userId));
+  const matches = await matchRows(db, and(eq(campaignAffiliateAssociations.prospectId, prospectId), inArray(campaignAffiliateAssociations.campaignId, campaigns))!);
+  return matches.length > 0;
 }
 
 export async function recordFounderDecision(
@@ -1335,7 +1440,7 @@ export async function readAffiliateMatches(
 
   const profile = profileFrom((await affiliateFacts(db, [prospectId])).get(prospectId));
 
-  const rows = await matchRows(db, eq(campaignAffiliateAssociations.prospectId, prospectId));
+  const rows = await currentMatchRows(db, eq(campaignAffiliateAssociations.prospectId, prospectId));
   if (rows.length === 0) return { profile, pitches: [] };
 
   const associationIds = rows.map((row) => row.associationId);
@@ -1475,7 +1580,7 @@ async function ownMatch(db: Database, userId: string, associationId: string): Pr
   if (!isId(associationId)) return null;
   const prospectId = await prospectOf(db, userId);
   if (!prospectId) return null;
-  const [match] = await matchRows(
+  const [match] = await currentMatchRows(
     db,
     and(eq(campaignAffiliateAssociations.id, associationId), eq(campaignAffiliateAssociations.prospectId, prospectId))!,
   );

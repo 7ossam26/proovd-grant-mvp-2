@@ -6,6 +6,7 @@ import { CampaignPreview } from '../founder/CampaignPreview.js';
 import { useCampaignAcceptance, useCampaignPageBridge, useFounderPageContent } from '../campaign-page/pageContent.js';
 import { FlowPage, useFlowNav } from './FlowPage.js';
 import { PITCH_DEMO } from './referenceWalkthrough.js';
+import { usePhoneLayout } from './usePhoneLayout.js';
 import './campaign-reveal.css';
 
 export function CampaignRevealStep() {
@@ -51,10 +52,25 @@ function CampaignRevealLoader({ campaignId }: { campaignId: string }) {
   />;
 }
 
-/** The moment the page's content is on its way — or the retry if fetching it failed. */
+/** How long reading the page may take before the screen says it is opening. */
+const SLOW_MS = 1500;
+/** Tells the editor to open for editing ('edit') or to show the page ('preview'). */
+const postMode = (frame: HTMLIFrameElement | null, mode: 'edit' | 'preview') =>
+  frame?.contentWindow?.postMessage({ type: 'proovd:campaign:mode', mode }, window.location.origin);
+
+/**
+ * While the page's content is on its way — or the retry if fetching it failed. The owner (2026-11-26): no loading
+ * screen on the way to the page. The read takes a moment, so nothing shows; only one that takes long says so.
+ */
 export function CampaignPageLoading({ failed, onRetry, onBack }: {
   failed: boolean; onRetry: () => void; onBack: () => void;
 }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), SLOW_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!failed && !slow) return <div className="campaign-reveal" aria-busy="true" />;
   return <div className="campaign-reveal">
     <div className="campaign-reveal__loading" role="status">
       <img src="/assets/proovd-logo.svg" alt="Proovd" />
@@ -80,9 +96,13 @@ export function CampaignRevealScreen({ campaignId, content, accepted = null, onC
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [frameAttempt, setFrameAttempt] = useState(0);
-  const [reviewOpen, setReviewOpen] = useState(false);
-  const firstReady = useRef(true);
-  const mode = (value: 'edit' | 'preview') => frame.current?.contentWindow?.postMessage({ type: 'proovd:campaign:mode', mode: value }, window.location.origin);
+  // The owner (2026-11-26): straight to the page, never a loading screen. The review card opens at once, over the
+  // page while it loads under the card's shade, and what the card asks for waits until the page is ready.
+  const [reviewOpen, setReviewOpen] = useState(!accepted);
+  const pendingMode = useRef<'edit' | 'preview' | null>(null);
+  // Phones (the editor's own phone layout starts at 680px, proovd-editor.css).
+  const phone = usePhoneLayout('(max-width: 680px)');
+  const mode = (value: 'edit' | 'preview') => { if (ready) postMode(frame.current, value); else pendingMode.current = value; };
 
   // The editor's "Application status" says so too, and the welcome dialog steps aside.
   useEffect(() => {
@@ -94,7 +114,10 @@ export function CampaignRevealScreen({ campaignId, content, accepted = null, onC
   useEffect(() => {
     const receive = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
-      if (event.data?.type === 'proovd:campaign:ready') { setReady(true); setFailed(false); if (firstReady.current) { firstReady.current = false; setReviewOpen(true); } }
+      if (event.data?.type === 'proovd:campaign:ready') {
+        setReady(true); setFailed(false);
+        if (pendingMode.current) { postMode(frame.current, pendingMode.current); pendingMode.current = null; }
+      }
       if (event.data?.type === 'proovd:campaign:continue') onContinue();
       if (event.data?.type === 'proovd:campaign:back') onBack();
 
@@ -117,21 +140,30 @@ export function CampaignRevealScreen({ campaignId, content, accepted = null, onC
       <p><b>Your campaign is approved.</b>{accepted === 'arrived' ? ' Taking you to the next step…' : ''}</p>
       {accepted === 'already' ? <button type="button" onClick={onContinue}>Continue</button> : null}
     </div> : null}
-    {!ready && <div className="campaign-reveal__loading" role="status">
+    {failed && !ready && <div className="campaign-reveal__loading" role="status">
       <img src="/assets/proovd-logo.svg" alt="Proovd" />
-      <h1>{failed ? 'The preview couldn’t open.' : 'A little bit of you. In every detail.'}</h1>
-      <p>{failed ? 'Try loading it again. Your saved edits stay on this device.' : 'Your campaign is coming together.'}</p>
-      {failed && <button onClick={() => { setFailed(false); setFrameAttempt(value => value + 1); }}>Reload preview</button>}
+      <h1>The preview couldn’t open.</h1>
+      <p>Try loading it again. Your saved edits stay on this device.</p>
+      <button onClick={() => { setFailed(false); setFrameAttempt(value => value + 1); }}>Reload preview</button>
       <button className="campaign-reveal-link" onClick={onBack}>Back</button>
     </div>}
     <Dialog.Root open={reviewOpen} onOpenChange={setReviewOpen}>
       <Dialog.Portal><Dialog.Overlay className="campaign-review__overlay" />
         <Dialog.Content className="campaign-review" onCloseAutoFocus={event => { event.preventDefault(); frame.current?.focus(); }}>
-          <Dialog.Close className="campaign-review__close" aria-label="Close review message"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m6 6 12 12M18 6 6 18" /></svg></Dialog.Close>
+          {/* Phones (2026-11-26), the owner: no X. "Edit here", or a tap beside the card, puts it away. */}
+          {!phone && <Dialog.Close className="campaign-review__close" aria-label="Close review message"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m6 6 12 12M18 6 6 18" /></svg></Dialog.Close>}
           <img className="campaign-review__art" src="/assets/review-lens.webp" alt="" />
-          <Dialog.Title>Your campaign page<br />is ready.</Dialog.Title>
-          <Dialog.Description>We wrote it from everything you told us. Look it over, and make any detail feel more like you.</Dialog.Description>
-          <button className="campaign-review__primary" onClick={() => { setReviewOpen(false); mode('edit'); }}>Edit my campaign <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 12h16m-6-6 6 6-6 6" /></svg></button>
+          {phone ? <>
+            {/* Phones (2026-11-26), the owner: the page is ready and in review, said plainly in the headline, with
+                Proovd's advice to edit it on a laptop in one line, and one short way on here. */}
+            <Dialog.Title>Your page is ready.<br />It’s in review.</Dialog.Title>
+            <Dialog.Description>We recommend you edit it on your laptop.</Dialog.Description>
+            <button className="campaign-review__primary" onClick={() => { setReviewOpen(false); mode('edit'); }}>Edit here</button>
+          </> : <>
+            <Dialog.Title>Your campaign page<br />is ready.</Dialog.Title>
+            <Dialog.Description>We wrote it from everything you told us. Look it over, and make any detail feel more like you.</Dialog.Description>
+            <button className="campaign-review__primary" onClick={() => { setReviewOpen(false); mode('edit'); }}>Edit my campaign <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 12h16m-6-6 6 6-6 6" /></svg></button>
+          </>}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -20,12 +20,12 @@
 .plans-preview__card[data-highlighted='true'] .plans-preview__preorder { background:#41ed98; color:white; }
 .plans-preview__later { text-align:center; margin:20px 0 0; color:#505b58; font-size:clamp(13px,.95vw,18px); line-height:1.4; }
 @keyframes plans-preview-in { from { opacity:0; transform:translateY(8px); } }
-@media(max-width:800px) { .plans-preview { padding:108px 24px 40px; } .plans-preview__grid { flex-direction:column; gap:24px; align-items:center; } .plans-preview__card { flex:auto; width:100%; min-height:440px; } .plans-preview header { margin-bottom:32px; } }
+@media (max-width:800px), (pointer:coarse) and (max-height:500px) and (max-width:960px) { .plans-preview { padding:108px 24px 40px; } .plans-preview__grid { flex-direction:column; gap:24px; align-items:center; } .plans-preview__card { flex:auto; width:100%; min-height:440px; } .plans-preview header { margin-bottom:32px; } }
 @media(prefers-reduced-motion:reduce) { .plans-preview { animation:none; } }
 
 
 /* Use the viewport height for the complete composition, not a width-driven card height. */
-@media(min-width:801px) {
+@media (min-width:801px) and (not ((pointer:coarse) and (max-height:500px) and (max-width:960px))) {
  .plans-preview { display:flex; flex-direction:column; justify-content:center; padding:88px 5vw 24px; }
  .plans-preview header { flex:none; width:100%; margin:0 auto clamp(24px,3svh,36px); }
  .plans-preview header h1 { font-size:clamp(32px,4.5svh,56px); }
@@ -45,7 +45,7 @@
  .plans-preview .plans-preview__preorder { height:clamp(48px,5svh,60px); font-size:clamp(18px,1.8svh,22px); }
  .plans-preview__later { flex:none; margin-top:clamp(12px,1.5svh,18px); }
 }
-@media(min-width:801px) and (max-height:680px) {
+@media (min-width:801px) and (max-height:680px) and (not ((pointer:coarse) and (max-height:500px) and (max-width:960px))) {
  .plans-preview { justify-content:flex-start; }
 }
 

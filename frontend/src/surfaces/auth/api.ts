@@ -113,7 +113,7 @@ export interface Account {
 }
 
 export const fetchAccount = (): Promise<Account> =>
-  call<{ account: Account }>('/api/account/me').then((body) => body.account);
+  call<{ account: Account }>('/api/account/me', { cache: 'no-store' }).then((body) => body.account);
 
 /**
  * Where each role belongs. §5.1 seeds Admins into the operations panel, §5.2

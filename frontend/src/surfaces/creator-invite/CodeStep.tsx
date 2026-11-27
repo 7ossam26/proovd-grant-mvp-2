@@ -113,9 +113,9 @@ function CodeScreen({ invite }: { invite: Invite }) {
     <div className="ff-otp" ref={root}>
       <div className="ff-otp__stage">
         <div className="ff-otp__col" data-kb-group>
-          <h1 className="ff-otp__head" data-stage-anim="head">Enter the six digit code we just sent you</h1>
+          <h1 className="ff-otp__head" data-stage-anim="head">{invite.testCode ? 'Enter the six digit code for testing' : 'Enter the six digit code we just sent you'}</h1>
           <fieldset className="ff-otp__boxes" data-stage-anim="boxes" aria-busy={busy}>
-            <legend className="sr-only">The six-digit code we emailed you</legend>
+            <legend className="sr-only">{invite.testCode ? 'Six-digit test code' : 'The six-digit code we emailed you'}</legend>
             <p className="sr-only" id="ci-otp-scope">{EMAIL_CODE_CREATES_NO_ACCOUNT}</p>
             {SLOTS.map(index => (
               <label key={index} className="ff-otp__slot" data-stage-each>
@@ -162,7 +162,7 @@ function CodeScreen({ invite }: { invite: Invite }) {
             ))}
           </fieldset>
           <p className="ff-otp__note" data-stage-anim="note">
-            <span className="ff-otp__destination">Code sent to <strong>{address}.</strong></span>{' '}
+            <span className="ff-otp__destination">{invite.testCode ? 'Testing with ' : 'Code sent to '}<strong>{address}.</strong></span>{' '}
             <span className="ff-otp__retry">didn&rsquo;t get a code?{' '}
               <button type="button" className="ff-otp__resend" data-counting={counting ? '1' : undefined} disabled={counting || resending || busy} onClick={() => void resend()}>
                 {counting ? `resend again in ${resendIn}s` : 'resend'}

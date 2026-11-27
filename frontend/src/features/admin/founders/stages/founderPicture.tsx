@@ -19,19 +19,22 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { asRequestError, refusalLine } from './recordGroup.js';
 import { fetchAvatarSuggestion, removeAvatarSuggestion, saveAvatarSuggestion } from '../api.js';
 import { squareImage } from '../../../../lib/squareImage.js';
+import { readChannelPicture } from '../../affiliates/api.js';
+import { picturesIn } from '../../pastedPictures.js';
+import { photoFromDataUrl } from '../../photo.js';
 
 const PHOTO_TYPES = /^image\/(png|jpeg|webp)$/;
 
 export function FounderPictureSuggestion({ draftId, founderName }: { draftId: string | null; founderName: string }) {
-  const id = useId();
-  const input = useRef<HTMLInputElement>(null);
+  return draftId ? <SavedFounderPicture key={draftId} draftId={draftId} founderName={founderName} /> : null;
+}
+
+function SavedFounderPicture({ draftId, founderName }: { draftId: string; founderName: string }) {
   /** `undefined` while the saved picture is read. */
   const [picture, setPicture] = useState<string | null | undefined>(undefined);
-  const [busy, setBusy] = useState<'upload' | 'remove' | null>(null);
-  const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
+  const [readError, setReadError] = useState('');
 
   useEffect(() => {
-    if (!draftId) return;
     let cancelled = false;
     setPicture(undefined);
     fetchAvatarSuggestion(draftId).then(
@@ -39,74 +42,98 @@ export function FounderPictureSuggestion({ draftId, founderName }: { draftId: st
       (e: unknown) => {
         if (cancelled) return;
         setPicture(null);
-        setNote({ text: refusalLine(asRequestError(e)) ?? 'The saved picture could not be read. Reload to try again.', bad: true });
+        setReadError(refusalLine(asRequestError(e)) ?? 'The saved picture could not be read. Reload to try again.');
       },
     );
     return () => { cancelled = true; };
   }, [draftId]);
 
-  if (!draftId) return null;
+  async function save(image: string | null) {
+    const saved = image === null ? await removeAvatarSuggestion(draftId) : await saveAvatarSuggestion(draftId, image);
+    setPicture(saved.avatarSuggestion);
+    setReadError('');
+  }
+
+  return <FounderPictureField founderName={founderName} picture={picture} onChange={save} readError={readError} />;
+}
+
+interface FounderPictureProps {
+  founderName: string;
+  picture: string | null | undefined;
+  onChange: (image: string | null) => void | Promise<void>;
+  creating?: boolean;
+  disabled?: boolean;
+  readError?: string;
+  onPendingChange?: (pending: boolean) => void;
+}
+
+export function FounderPictureField({ founderName, picture, onChange, creating, disabled, readError, onPendingChange }: FounderPictureProps) {
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [link, setLink] = useState('');
+  const [busy, setBusy] = useState<'upload' | 'remove' | null>(null);
+  const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
+  const locked = Boolean(disabled) || busy !== null || picture === undefined;
+  // Creation must wait for a pasted link to be applied or cleared.
+  const pending = busy !== null || link.trim() !== '';
+  useEffect(() => { onPendingChange?.(pending); }, [onPendingChange, pending]);
   const first = founderName.trim().split(/\s+/)[0] || 'The Founder';
   const initials = founderName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || '?';
 
-  async function upload(file: File | undefined) {
-    if (!file || !draftId) return;
-    if (!PHOTO_TYPES.test(file.type)) {
+  async function change(source: File | string | null) {
+    if (locked) return;
+    if (source instanceof File && !PHOTO_TYPES.test(source.type)) {
       setNote({ text: 'Choose a JPG, PNG or WebP photo.', bad: true });
       return;
     }
-    setBusy('upload');
+    setBusy(source === null ? 'remove' : 'upload');
     setNote(null);
-    let image: string;
+    let prepared = false;
     try {
-      image = await squareImage(file);
-    } catch {
-      setNote({ text: 'That file could not be opened as a photo. Try a JPG, PNG or WebP.', bad: true });
-      setBusy(null);
-      return;
-    }
-    try {
-      const saved = await saveAvatarSuggestion(draftId, image);
-      setPicture(saved.avatarSuggestion);
-      setNote({ text: `Saved. ${first} sees it first after “Upload your own”.`, bad: false });
+      let image: string | null = null;
+      if (typeof source === 'string') {
+        const result = await readChannelPicture(source);
+        image = await photoFromDataUrl(result.picture, squareImage);
+      } else if (source) {
+        image = await squareImage(source);
+      }
+      prepared = true;
+      await onChange(image);
+      setLink('');
+      if (!creating) {
+        const text = image ? `Saved. ${first} sees it first after “Upload your own”.` : `Removed. ${first} sees only their own upload and Proovd’s avatars.`;
+        setNote({ text, bad: false });
+      }
     } catch (e: unknown) {
-      setNote({ text: refusalLine(asRequestError(e)) ?? 'The picture could not be saved. Nothing has changed.', bad: true });
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function remove() {
-    if (!draftId) return;
-    setBusy('remove');
-    setNote(null);
-    try {
-      const saved = await removeAvatarSuggestion(draftId);
-      setPicture(saved.avatarSuggestion);
-      setNote({ text: `Removed. ${first} sees only their own upload and Proovd’s avatars.`, bad: false });
-    } catch (e: unknown) {
-      setNote({ text: refusalLine(asRequestError(e)) ?? 'The picture could not be removed. Nothing has changed.', bad: true });
+      const fallback = prepared ? 'The picture could not be updated. Try again.' : 'That file could not be opened as a photo. Try a JPG, PNG or WebP.';
+      setNote({ text: refusalLine(asRequestError(e)) ?? fallback, bad: true });
     } finally {
       setBusy(null);
     }
   }
 
   return (
-    <section className="record-group founder-picture" aria-labelledby={`${id}-title`}>
+    <section className="record-group founder-picture" aria-labelledby={`${id}-title`} onPaste={event => {
+      const [file] = picturesIn(event.clipboardData);
+      if (file) {
+        event.preventDefault();
+        void change(file);
+      }
+    }}>
       <header>
         <h2 id={`${id}-title`}>Profile picture for the Founder</h2>
-        <span>{picture === undefined ? 'Reading…' : picture ? 'Ready for the Founder' : 'None yet'}</span>
+        <span>{creating ? 'Optional' : picture === undefined ? 'Reading…' : picture ? 'Ready for the Founder' : 'None yet'}</span>
       </header>
       <div className="founder-picture__body">
         <div className={`founder-picture__preview${picture ? ' is-set' : ''}`}>
           {picture ? <img src={picture} alt={`The picture prepared for ${first}`} /> : <span aria-hidden="true">{initials}</span>}
         </div>
         <div className="founder-picture__copy">
-          <p>
+          {creating ? <p>{first} can choose this picture during onboarding.</p> : <p>
             {first} sees this on “Pick your profile picture” as the first choice after “Upload your own”. Choosing it
             makes it their profile picture; they can still pick any other.
-          </p>
-          <p className="founder-picture__hint">JPG, PNG or WebP. It is cropped to the middle square and sized to 360 px before it is saved.</p>
+          </p>}
+          <p className="founder-picture__hint">Paste or upload a JPG, PNG or WebP. It will be cropped to a 360 px square.</p>
         </div>
       </div>
       <input
@@ -114,19 +141,37 @@ export function FounderPictureSuggestion({ draftId, founderName }: { draftId: st
         type="file"
         accept="image/png,image/jpeg,image/webp"
         hidden
+        disabled={locked}
         aria-label="Picture file for the Founder"
-        onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }}
+        onChange={event => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) void change(file);
+        }}
       />
+      <label className="founder-picture__paste">
+        <span>Paste a picture or image link</span>
+        <input type="text" value={link} disabled={locked} placeholder="Paste here" autoComplete="off"
+          onChange={event => setLink(event.target.value)}
+          onKeyDown={event => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            if (link.trim()) void change(link.trim());
+          }}
+        />
+      </label>
       <div className="record-group__footer">
-        <button type="button" disabled={busy !== null || picture === undefined} onClick={() => input.current?.click()}>
-          {busy === 'upload' ? 'Saving…' : picture ? 'Replace picture' : 'Upload picture'}
+        {link.trim() && <button type="button" disabled={locked} onClick={() => void change(link.trim())}>Use this picture</button>}
+        <button type="button" disabled={locked} onClick={() => input.current?.click()}>
+          {busy === 'upload' ? 'Preparing…' : picture ? 'Replace picture' : 'Upload picture'}
         </button>
         {picture ? (
-          <button type="button" disabled={busy !== null} onClick={() => void remove()}>
+          <button type="button" disabled={locked} onClick={() => void change(null)}>
             {busy === 'remove' ? 'Removing…' : 'Remove picture'}
           </button>
         ) : null}
         {note ? <small role="status" className={note.bad ? 'founder-picture__bad' : undefined}>{note.text}</small> : null}
+        {readError && !note && <small role="alert" className="founder-picture__bad">{readError}</small>}
       </div>
     </section>
   );

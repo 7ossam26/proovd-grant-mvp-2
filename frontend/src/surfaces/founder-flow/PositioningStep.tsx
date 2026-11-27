@@ -1,3 +1,4 @@
+import { FlowBackButton, FlowPageHeader } from './FlowMobileChrome.js';
 /** Competitor positioning: responsive reference layout with existing autosave and dictation. */
 import {
   useCallback,
@@ -6,6 +7,12 @@ import {
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
+import { PositioningNotes } from './PositioningNotes.js';
+import { PositioningMicIcon } from './PositioningMicIcon.js';
+import { PositioningRecordingControls } from './PositioningRecordingControls.js';
+import { usePhoneLayout } from './usePhoneLayout.js';
+import './problem-review.css';
 import { Link, useParams } from 'react-router';
 import {
   VETTING_STEPS,
@@ -145,6 +152,13 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
   const root = useRef<HTMLDivElement>(null);
 
   const field = useRef<HTMLTextAreaElement>(null);
+  const phone = usePhoneLayout();
+  const [noteOrigin, setNoteOrigin] = useState<DOMRect | null>(null);
+  const [noteDictation, setNoteDictation] = useState(false);
+  function openNotes(dictate = false) {
+    const panel = root.current?.querySelector('.ff-position__panel');
+    if (panel) { setNoteDictation(dictate); setNoteOrigin(panel.getBoundingClientRect()); }
+  }
   const transcript = useRef<HTMLDivElement>(null);
   /** The first empty earlier answer's link — where `Next` puts focus. */
   const missingLink = useRef<HTMLAnchorElement>(null);
@@ -242,7 +256,10 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
     useCallback((patch: VettingPatch) => saveVetting(token, patch), [token]),
   );
 
-  useLayoutEffect(() => stageRelayIn(root.current, direction.current ?? 1, RELAY), []);
+  // The phone's bookshelf coordinates headline → book → form as one entrance.
+  useLayoutEffect(() => {
+    if (!phone) return stageRelayIn(root.current, direction.current ?? 1, RELAY);
+  }, [phone]);
 
   // The recording controls and the waveform announce themselves — once per
   // recording, after the row has mounted — and the waveform then stays alive
@@ -321,7 +338,7 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
   // box is being typed in (a held keystroke would show it); sooner if the
   // microphone is pointed at, focused or pressed (its own handlers below).
   useEffect(() => {
-    if (!canDictate) return;
+    if (phone || !canDictate) return;
     let idle = 0;
     const warmIfStill = () => {
       if (document.activeElement !== field.current) warmVoiceMeter();
@@ -334,7 +351,7 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
       window.clearTimeout(timer);
       if (idle) window.cancelIdleCallback?.(idle);
     };
-  }, [canDictate]);
+  }, [canDictate, phone]);
   useEffect(() => closeVoiceMeter, []);
   useLayoutEffect(() => {
     const el = transcript.current;
@@ -382,11 +399,13 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
   /** Pointing at, focusing or pressing the microphone warms the meter's audio
    *  engine, if the page has not already (see the effect above). */
   function warmMeter() {
-    if (canDictate) warmVoiceMeter();
+    if (!phone && canDictate) warmVoiceMeter();
   }
 
   /** The click. Guards on the phase, then hands off to `beginHandoff`. */
   function say() {
+    if (phone) { openNotes(true); return; }
+    if (!window.isSecureContext) { setAlert('Voice input needs a secure HTTPS connection. You can use your keyboard microphone here.'); return; }
     if (phase !== 'idle' || !canDictate) return;
     beginHandoff();
   }
@@ -769,7 +788,7 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
       setAlert(
         'Write your positioning first — who else solves this, and why somebody would choose you. Next submits all your answers once it is here.',
       );
-      field.current?.focus();
+      field.current?.focus({ preventScroll: true });
       return;
     }
 
@@ -790,7 +809,7 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
         it says what it blocks — and Next puts the caret on the way out of it.
         Announced to a screen reader, visible to everybody else.
       */
-      missingLink.current?.focus();
+      missingLink.current?.focus({ preventScroll: true });
       return;
     }
 
@@ -840,9 +859,7 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
     }
   }
 
-  return (
-    <div className="ff-position" ref={root} data-recording={recording || phase === 'arming' || undefined}>
-      <button type="button" className="ff-position__back" disabled={busy || phase !== 'idle'} onClick={async () => {
+  const backButton = (<FlowBackButton type="button" className="ff-position__back" disabled={busy || phase !== 'idle'} onClick={async () => {
         setBusy(true);
         try {
           await autosave.flush();
@@ -852,8 +869,13 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
         } finally {
           setBusy(false);
         }
-      }}><span aria-hidden="true">←</span> Back</button>
-      <div className="ff-position__top">
+      }}><span className="ff-position__back-label"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg> Back</span></FlowBackButton>);
+
+  return (
+    <div className="ff-position" ref={root} data-recording={recording || phase === 'arming' || undefined}>
+      {backButton}
+
+      <FlowPageHeader className="ff-position__top" role="navigation" aria-label="Page navigation">
         {/* Not a link. A draft address is not a site, and the way out of a
             Founder's own half-finished form should not be the brand. */}
         <img className="ff-position__logo" src="/assets/proovd-logo.svg" alt="Proovd" />
@@ -866,18 +888,21 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
             </button>
           }
         />
-      </div>
+      </FlowPageHeader>
 
       <div className="ff-position__stage" data-page-stage="1">
         <div className="ff-position__col" data-kb-group data-kb-anchor>
-          <h1 className="ff-position__head" data-stage-anim="head">
-            Lets talk about your competitors...<span className="ff-position__required" aria-hidden="true">*</span>
+          <div className="ff-position__heading-row">
+          <h1 className="ff-position__head" data-stage-anim="head" data-prob-part="head">
+            Lets talk about your <span className="ff-position__heading-end">competitors...<span className="ff-position__required" aria-hidden="true">*</span></span>
           </h1>
+          <span className="ff-position__guide-dock" data-position-guide-dock data-flow-guide-dock aria-hidden="true" />
+          </div>
 
           {/* `arming`: the box takes its recording shape from the press, while
               the microphone opens; `on` also hands the words to the live
               transcript. */}
-          <div className="ff-position__panel" data-stage-anim="panel" data-rec={recording ? 'on' : phase === 'arming' ? 'arming' : undefined}>
+          <div className="ff-position__panel" data-stage-anim="panel" data-prob-part="panel" data-rec={recording ? 'on' : phase === 'arming' ? 'arming' : undefined}>
             <textarea
               className="ff-position__field"
               data-slim-scroll="1"
@@ -887,7 +912,9 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
               aria-label={STEP.title}
               placeholder={"My direct competitors are x, y, z. My indirect\ncompetitors are 1, 2, 3."}
               required
-              readOnly={recording}
+              readOnly={recording || phone}
+              onPointerDown={event => { if (phone && !recording) { event.preventDefault(); openNotes(); } }}
+              onFocus={() => { if (phone && !recording) openNotes(); }}
               tabIndex={recording ? -1 : undefined}
               value={answer}
               onChange={(event) => change(event.target.value)}
@@ -897,8 +924,8 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
             </div>}
 
             {!recording && <div className="ff-position__mic-row" data-say-row="1" key={attempt}>
-              <button type="button" className="ff-position__say" data-say-btn="1" aria-label={canDictate ? 'Say it instead' : 'Voice input unavailable'} title={canDictate ? 'Say it instead' : 'Voice input is unavailable in this browser'} disabled={!canDictate || phase !== 'idle'} onPointerEnter={warmMeter} onPointerDown={warmMeter} onFocus={warmMeter} onClick={say}>
-                <svg viewBox="0 0 24 32" aria-hidden="true" fill="none"><rect x="7" y="1" width="10" height="20" rx="5" fill="currentColor" /><path d="M4 13v3a8 8 0 0 0 16 0v-3M12 24v6m-6 0h12" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
+              <button type="button" className="ff-position__say" data-say-btn="1" aria-label={phone || canDictate ? 'Say it instead' : 'Voice input unavailable'} title={phone || canDictate ? 'Say it instead' : 'Voice input is unavailable in this browser'} disabled={(!phone && !canDictate) || phase !== 'idle'} onPointerEnter={warmMeter} onPointerDown={warmMeter} onFocus={warmMeter} onClick={say}>
+                <PositioningMicIcon />
               </button>
             </div>}
             {recording ? (
@@ -919,56 +946,7 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
                 </span>
               </div>
             ) : null}
-          {recording ? (
-            <div className="ff-position__rec" data-stage-anim="cta" data-rec-row="1">
-              <span className="ff-position__ctl">
-                <button type="button" className="ff-position__ghost" aria-label={phase === 'paused' ? 'Resume' : 'Pause'} onClick={pauseToggle}>
-                  {phase === 'paused' ? (
-                    <svg viewBox="0 0 24 24" width="82" height="82" fill="currentColor" aria-hidden="true">
-                      <path d="M8 5l11 7-11 7z" />
-                    </svg>
-                  ) : (
-                    <svg viewBox="0 0 24 24" width="82" height="82" fill="currentColor" aria-hidden="true">
-                      <rect x="6" y="5" width="4" height="14" />
-                      <rect x="14" y="5" width="4" height="14" />
-                    </svg>
-                  )}
-                </button>
-                <span className="ff-position__ctl-label">
-                  {phase === 'paused' ? 'Resume' : 'Pause'}
-                </span>
-              </span>
-
-              <span className="ff-position__ctl">
-                <button type="button" className="ff-position__done" aria-label="Done" onClick={done}>
-                  <svg viewBox="0 0 64 54" width="96" height="81" fill="currentColor" aria-hidden="true">
-                    <path d="M51.831 0L63.176 11.345L21.3447 53.2301L0 31.2893L9.19771 22.8065L21.3447 34.053L51.831 0Z" />
-                  </svg>
-                </button>
-                <span className="ff-position__ctl-label">Done</span>
-              </span>
-
-              <span className="ff-position__ctl">
-                <button type="button" className="ff-position__ghost is-retry" aria-label="Retry" onClick={retry}>
-                  <svg
-                    viewBox="0 0 24 24"
-                    width="82"
-                    height="82"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M20 11A8 8 0 1 0 12 20h8" />
-                    <polyline points="16 16 20 20 16 24" />
-                  </svg>
-                </button>
-                <span className="ff-position__ctl-label">Retry</span>
-              </span>
-            </div>
-          ) : null}
+          {recording && <PositioningRecordingControls paused={phase === 'paused'} onPause={pauseToggle} onDone={done} onRetry={retry} />}
           </div>
           {!recording && (
             <div
@@ -1054,6 +1032,13 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
           </div>
         </div>
       </div>
+      {phone && noteOrigin && root.current && createPortal(
+        <PositioningNotes value={answer} onChange={write} onDone={() => setNoteOrigin(null)}
+          review={root.current} origin={noteOrigin} token={token} portReady={portReady}
+          startDictation={noteDictation}
+          previewMic={/^(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+)$/.test(window.location.hostname)} />,
+        document.body,
+      )}
     </div>
   );
 }

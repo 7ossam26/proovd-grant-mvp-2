@@ -1,5 +1,11 @@
+import { usePhoneLayout } from './usePhoneLayout.js';
+import { FlowHeading } from './FlowHeading.js';
+import { FlowPageHeader, FlowBackButton } from './FlowMobileChrome.js';
 /** Responsive Story screen; existing autosave and speech/recording engines. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { VoiceAnswerNotes } from './VoiceAnswerNotes.js';
+import { PositioningMicIcon } from './PositioningMicIcon.js';
 import { useParams, useSearchParams } from 'react-router';
 import { founderAnswerNext, founderAnswerPrevious } from '@proovd/shared';
 import { SurfaceLoading } from '../../features/public/states.js';
@@ -97,9 +103,9 @@ function StoryScreen({
   const [celebration, setCelebration] = useState(0);
   const celebrated = useRef(false);
   const [seconds, setSeconds] = useState(0);
-  
+
   const [attempt, setAttempt] = useState(0);
-  
+
   const [session, setSession] = useState(0);
   const [alert, setAlert] = useState<string | null>(null);
 
@@ -138,7 +144,15 @@ function StoryScreen({
   const latest = useRef(answer);
   latest.current = answer;
 
-  useLayoutEffect(() => stageRelayIn(root.current, direction.current ?? 1, RELAY), []);
+  const phone = usePhoneLayout();
+  const [noteOrigin, setNoteOrigin] = useState<DOMRect | null>(null);
+  const [noteDictation, setNoteDictation] = useState(false);
+  function openNotes(dictate = false) {
+    if (state.listingPaid) return;
+    const panel = root.current?.querySelector('.ff-story-v2__panel');
+    if (panel) { setNoteDictation(dictate); setNoteOrigin(panel.getBoundingClientRect()); }
+  }
+  useLayoutEffect(() => { if (!phone) return stageRelayIn(root.current, direction.current ?? 1, RELAY); }, [phone]);
 
   useLayoutEffect(() => {
     if (session === 0) return;
@@ -163,9 +177,9 @@ function StoryScreen({
   const status = describeSaveState(autosave.state);
   const locked = state.listingPaid;
   const dictation = state.transcription;
-  
+
   const portReady = !dictation || dictation.available;
-  
+
   const canDictate = !locked && (speechReady || portReady);
   const recording = phase === 'live' || phase === 'paused';
   useEffect(() => {
@@ -206,6 +220,7 @@ function StoryScreen({
   }
 
   function say() {
+    if (phone) { openNotes(true); return; }
     if (phase !== 'idle' || !canDictate) return;
     beginHandoff();
   }
@@ -236,7 +251,7 @@ function StoryScreen({
   }
 
   function startLiveRun(): (() => void) | null {
-    
+
     let animated = false;
 
     let open = granted.current;
@@ -422,18 +437,19 @@ function StoryScreen({
 
   const backTitle = fromReview ? 'Last look' : 'Your interview';
   return <div className="ff-story-v2" ref={root} data-recording={recording || undefined}>
-    <header className="ff-story-v2__top">
+    <FlowPageHeader as="header" className="ff-story-v2__top">
       <img src="/assets/proovd-logo.svg" alt="Proovd" />
       <HelpDrawer pageId="story" param={campaignId} trigger={<button type="button" className="ff-story-v2__help">Help</button>} />
-    </header>
+    </FlowPageHeader>
     <div className="ff-story-v2__stage">
       <div className="ff-story-v2__col" data-kb-group data-kb-anchor>
-        <div className="ff-story-v2__discount" hidden={!state.story.text?.trim() && !celebration}>
-          <DiscountPill fee={state.fee} item="story" className="ff-story-v2__pill" celebration={celebration} />
-        </div>
-        <h1 data-stage-anim="head">We want to know your Story</h1>
-        <div className="ff-story-v2__panel" data-stage-anim="panel" data-rec={recording ? 'on' : undefined}>
-          <textarea ref={field} className="ff-story-v2__field" aria-label="Your story" placeholder="So it all started when..." value={answer} readOnly={locked || recording} onChange={(event) => change(event.target.value)} />
+
+        <FlowHeading guides={5} discount={<div className="ff-story-v2__discount" hidden={!state.story.text?.trim() && !celebration}><DiscountPill fee={state.fee} item="story" className="ff-story-v2__pill" celebration={celebration} /></div>}><h1 data-stage-anim="head" data-prob-part="head">We want to know your Story</h1></FlowHeading>
+        <div className="ff-story-v2__panel" data-prob-part="panel" data-guide-reveal data-stage-anim="panel" data-rec={recording ? 'on' : undefined}>
+          <textarea ref={field} className="ff-story-v2__field" data-slim-scroll="1" aria-label="Your story" placeholder="So it all started when..." value={answer} readOnly={locked || recording || phone}
+            onPointerDown={event => { if (phone && !locked && !recording) { event.preventDefault(); openNotes(); } }}
+            onFocus={() => { if (phone && !locked && !recording) openNotes(); }}
+            onChange={(event) => change(event.target.value)} />
           {recording ? <>
             <div className="ff-story-v2__overlay" aria-hidden="true">
               <div className="ff-story-v2__wave">{WAVE.map((index) => <span key={index} className="ff-story-v2__bar" data-voice-wave="1" />)}</div>
@@ -446,20 +462,28 @@ function StoryScreen({
               <div className="ff-story-v2__ctl"><button type="button" className="ff-story-v2__done" aria-label="Done" onClick={done}><svg viewBox="0 0 64 54" fill="currentColor" aria-hidden="true"><path d="M51.831 0L63.176 11.345L21.3447 53.2301L0 31.2893L9.19771 22.8065L21.3447 34.053L51.831 0Z" /></svg></button><span>Done</span></div>
               <div className="ff-story-v2__ctl"><button type="button" aria-label="Retry" onClick={retry}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M19 11a7 7 0 1 0-7 8h7m-4-4 4 4-4 4" /></svg></button><span>Retry</span></div>
             </div>
-          </> : canDictate ? <div className="ff-story-v2__mic-row" data-say-row="1" key={attempt}>
+          </> : (canDictate || phone && !locked) ? <div className="ff-story-v2__mic-row" data-say-row="1" key={attempt}>
             <button type="button" className="ff-story-v2__say" aria-label={phase === 'working' ? 'Transcribing your story' : 'Say it instead'} data-say-btn="1" disabled={phase !== 'idle'} onClick={say}>
-              <svg viewBox="0 0 30 45" fill="currentColor" aria-hidden="true"><rect x="7" y="1" width="16" height="29" rx="8" /><path d="M3 19v5a12 12 0 0 0 24 0v-5h-2v5a10 10 0 0 1-20 0v-5zM14 36h2v7h-2zM5 42h20v2H5z" /></svg>
+              {phone ? <PositioningMicIcon /> : <svg viewBox="0 0 30 45" fill="currentColor" aria-hidden="true"><rect x="7" y="1" width="16" height="29" rx="8" /><path d="M3 19v5a12 12 0 0 0 24 0v-5h-2v5a10 10 0 0 1-20 0v-5zM14 36h2v7h-2zM5 42h20v2H5z" /></svg>}
             </button>
           </div> : null}
         </div>
-        {!recording && <button type="button" className="ff-story-v2__next" data-stage-anim="cta" data-say-next="1" aria-label={fromReview ? 'Next – back to Last look' : 'Next – your socials'} disabled={phase !== 'idle'} onClick={forward}>{phase === 'working' ? 'Working…' : 'Next'}</button>}
-        <div className="ff-story-v2__sub">
+        {!recording && <button type="button" className="ff-story-v2__next" data-prob-part="cta" data-guide-reveal data-stage-anim="cta" data-say-next="1" aria-label={fromReview ? 'Next – back to Last look' : 'Next – your socials'} disabled={phase !== 'idle'} onClick={forward}>{phase === 'working' ? 'Working…' : 'Next'}</button>}
+        <div className="ff-story-v2__sub" data-guide-reveal>
           {locked && <p>Your listing fee is paid, so this answer and the fee it earned are locked. You can read your story here; changing it is a support request.</p>}
           <p className="ff-story-v2__status" role="status" aria-live="polite" data-state={phase === 'working' ? 'working' : autosave.state.status === 'failed' ? 'failed' : 'quiet'}>{phase === 'working' ? 'Turning your recording into words.' : status}</p>
           {alert && <p role="alert">{alert}</p>}
         </div>
       </div>
     </div>
-    <button type="button" className="ff-story-v2__back" aria-label={`Back to ${backTitle}`} onClick={() => leaveToPage(backId, -1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Back</button>
+    <FlowBackButton type="button" className="ff-story-v2__back" aria-label={`Back to ${backTitle}`} onClick={() => leaveToPage(backId, -1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Back</FlowBackButton>
+    {phone && noteOrigin && root.current && createPortal(
+      <VoiceAnswerNotes value={answer} onChange={write} onDone={() => setNoteOrigin(null)}
+        review={root.current} origin={noteOrigin} label="Your story" placeholder="So it all started when..."
+        transcribe={audio => transcribeStory(campaignId, audio)} portReady={portReady}
+        startDictation={noteDictation}
+        previewMic={/^(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+)$/.test(window.location.hostname)} />,
+      document.body,
+    )}
   </div>;
 }

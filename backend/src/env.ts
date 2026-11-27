@@ -168,6 +168,7 @@ const schema = z.object({
   // the §6 prerequisites panel and see that it is missing. Absent, the panel's
   // transactional-email prerequisite is unsatisfied and blocks — which is the
   // honest state until a provider is configured.
+  LOCAL_EMAIL_TESTING: z.enum(['true', 'false']).default('false').transform(v => v === 'true'),
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().email().optional(),
 
@@ -626,6 +627,10 @@ export function validateEnv(raw: Record<string, string | undefined> = process.en
   checkTranscription(result.data);
   checkSpotify(result.data);
   checkInvitationLinksReusable(result.data);
+  if (result.data.LOCAL_EMAIL_TESTING && (result.data.NODE_ENV === 'production' ||
+      !['localhost', '127.0.0.1', '[::1]'].includes(new URL(result.data.APP_BASE_URL).hostname))) {
+    throw new Error('LOCAL_EMAIL_TESTING requires a non-production loopback app.');
+  }
   return result.data;
 }
 

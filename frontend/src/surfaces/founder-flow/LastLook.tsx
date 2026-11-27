@@ -1,3 +1,4 @@
+import { FlowBackButton, FlowPageHeader } from './FlowMobileChrome.js';
 /**
  * Screen 15 — Last look — Founder Flow v2.
  *
@@ -235,7 +236,7 @@ function Screen({
           is `{vReviewing:false, vStep: VSTEPS.length-1}` — the last answer,
           with the back relay. Its label names where it goes only to a screen
           reader: the visible word is the reference's own `Back`. */}
-      <button
+      <FlowBackButton
         type="button"
         className="ff-ll__back"
         aria-label="Back to Your socials"
@@ -255,9 +256,9 @@ function Screen({
           <path d="M15 5 8 12l7 7" />
         </svg>
         Back
-      </button>
+      </FlowBackButton>
 
-      <div className="ff-ll__top">
+      <FlowPageHeader className="ff-ll__top">
         {/* Not a link. A draft address is not a site, and the way out of a
             Founder's own half-finished form should not be the brand. */}
         <img className="ff-ll__logo" src="/assets/proovd-logo.svg" alt="Proovd" />
@@ -270,7 +271,7 @@ function Screen({
             </button>
           }
         />
-      </div>
+      </FlowPageHeader>
 
       {failure ? (
         <div className="ff-ll__state">

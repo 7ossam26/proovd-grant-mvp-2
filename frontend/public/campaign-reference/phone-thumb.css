@@ -93,7 +93,15 @@
      and between them is drawn in, so a plan and its button are seen together. */
   html body #campaign-page #rewards.compact-plans .plans-inner { padding-block:56px; }
   html body #campaign-page #rewards.compact-plans .plans-heading > p { margin-top:14px; font-size:17px; }
-  html body #campaign-page #rewards.compact-plans .plans-grid { gap:16px; margin-top:32px; }
+  html body #campaign-page #rewards.compact-plans .plans-grid {
+    display:flex; flex-flow:row nowrap; justify-content:flex-start; align-items:stretch;
+    gap:12px; margin-top:32px; max-width:100%; overflow-x:auto;
+    overscroll-behavior-x:contain; scroll-snap-type:x proximity; padding-block:4px 8px;
+  }
+  html body #campaign-page #rewards.compact-plans .plans-grid > .plan-card {
+    flex:0 0 calc(100% - 32px); min-width:0; scroll-snap-align:start;
+  }
+  html body #campaign-page #rewards.compact-plans .plans-grid > .plan-card:only-child { flex-basis:100%; }
   html body #campaign-page #rewards.compact-plans .plan-card { padding:22px 20px 20px; }
   html body #campaign-page #rewards.compact-plans .plan-price { margin:4px 0 10px; }
   html body #campaign-page #rewards.compact-plans .plan-benefits { padding:10px 12px 4px; }

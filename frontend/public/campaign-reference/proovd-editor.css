@@ -215,3 +215,46 @@ input[type=color]{width:46px;height:46px;border-radius:12px}
  body.brand-open .sheet-scrim { opacity:1; pointer-events:auto; }
 }
 @media(max-width:680px) and (prefers-reduced-motion:reduce) { .panel, .sheet-scrim { transition:none !important; } }
+
+/* ------------------------------------------------ phones: editing what is tapped (2026-11-26).
+   The owner: "make an intuitive campaign editor on the phone". A tap on the page selects it (an outline, no typing into
+   the page and no small toolbar beside it) and its own controls rise in the sheet Brand uses: its words in a field, its
+   colors, Replace image or logo, what is behind it, Reset, and Done. No shade over the page, which stays in view above
+   the sheet (the selection is scrolled into sight there, content-overrides.js) so each change is seen as it is made, and
+   another tap on the page moves the sheet to that. Sized for a thumb: 44px and more to press, 16px in a field. */
+@media(max-width:680px) {
+ body.sel-open .panel { transform:none; visibility:visible; max-height:min(52svh, 460px); transition:transform .34s cubic-bezier(.22,1,.36,1); }
+ body.sel-open #view-sel { display:flex !important; }
+ body.sel-open #view-page { display:none !important; }
+ #view-sel .ph { position:relative; height:68px; padding:10px 12px 0 24px; border-bottom:1px solid var(--line); }
+ #view-sel .ph::before { content:""; position:absolute; top:8px; left:50%; width:38px; height:5px; margin-left:-19px; border-radius:3px; background:var(--line-2); }
+ #view-sel .ph h2 { font-size:21px; }
+ .panel :is(.ph, .sheet-head) { touch-action:none; }                 /* the head pulls the sheet down (editor.js) */
+ body:is(.sel-open, .brand-open) #fullscreen { visibility:hidden; }  /* one Done at a time: the sheet's, then the editor's */
+ #done { height:44px; padding:0 14px; color:var(--text); font-size:17px; font-weight:700; }
+ #view-sel .lab { font-size:16px; }
+ #view-sel .lab .link { min-height:44px; padding:0 4px; font-size:15px; }
+ #view-sel textarea { min-height:52px; padding:12px 14px; border-radius:12px; font-size:16px; line-height:22px; }
+ #view-sel .note { font-size:13px; }
+ #view-sel #text-tip { display:none; }
+ #view-sel .sws { grid-template-columns:repeat(6,40px); row-gap:14px; }
+ #view-sel .sw { width:40px; height:40px; }
+ #view-sel .custom input[type=color] { width:48px; height:48px; }
+ #view-sel .hex { min-height:48px; font-size:16px; }
+ #view-sel .preview { display:none; }                           /* the picture itself shows just above the sheet */
+ #view-sel .btn { min-height:50px; font-size:16px; border-radius:14px; }
+ #view-sel .behind { height:52px; padding:0 14px; border-radius:12px; font-size:16px; }
+
+ /* Typing, in either sheet: it rides on the keyboard (--kb-gap, how much of this screen the keyboard covers, editor.js)
+    holding only the field in use; its title and the other controls step aside until the keyboard goes. */
+ body.typing .panel { bottom:var(--kb-gap,0px); max-height:none; transition:none; }
+ body.typing .canvas { transform:translateY(var(--kb-shift,0px)); }   /* the page follows the screen's slide, top bar off it */
+ body.typing .work { overflow:clip; }                                  /* and nothing new to scroll below it */
+ body.typing .panel :is(.ph, .sheet-head) { display:none; }
+ body.typing .panel .pb { padding-bottom:0; overflow:visible; }
+ body.typing .panel .pb > .grp:not([data-typing]) { display:none; }
+ body.typing .panel .grp[data-typing] { padding:14px 16px; border:0; }
+ body.typing .panel .grp[data-typing] > :not([data-typing]) { display:none; }
+ body.typing .panel textarea { max-height:90px; }                      /* three lines; the page above shows it all */
+}
+@media(max-width:680px) and (prefers-reduced-motion:reduce) { body.sel-open .panel { transition:none !important; } }

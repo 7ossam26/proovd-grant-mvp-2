@@ -211,7 +211,7 @@ function toState(row: AffiliateSignupProfile, channelSubtype: string | null): Si
  * another, and their pick never changes the §5.3 type Proovd recorded.
  */
 export async function ensureSignupProfile(
-  db: Database,
+  db: Pick<Database, 'select' | 'insert'>,
   associationId: string,
   actor: string,
 ): Promise<SignupProfileState | null> {
@@ -265,7 +265,7 @@ export async function ensureSignupProfile(
       bioSupplier: supplied(p.adminBio),
       updatedBy: actor,
     })
-    .onConflictDoNothing({ target: affiliateSignupProfiles.associationId });
+    .onConflictDoNothing();
 
   return readSignupProfile(db, associationId);
 }
@@ -287,17 +287,18 @@ const TILE_OF_SUBTYPE: Record<string, string> = {
   student_affiliate: 'student',
   niche_marketer: 'niche_marketer',
 };
-const SOCIAL_TILES = ['youtube', 'tiktok', 'instagram'] as const;
+const SOCIAL_TILES = ['youtube', 'tiktok', 'instagram', 'x'] as const;
 
 export function channelTileOf(subtype: string | null, evidence: Record<string, string> | null): string | null {
   if (!subtype) return null;
   if (subtype !== 'social_creator') return TILE_OF_SUBTYPE[subtype] ?? null;
   const platform = String(evidence?.['platform'] ?? '').trim().toLowerCase();
+  if (platform === 'twitter') return 'x';
   return SOCIAL_TILES.find((tile) => platform === tile) ?? null;
 }
 
 export async function readSignupProfile(
-  db: Database,
+  db: Pick<Database, 'select'>,
   associationId: string,
 ): Promise<SignupProfileState | null> {
   const [row] = await db
@@ -681,6 +682,10 @@ export async function completeAffiliateSignup(
 
   try {
     await db.transaction(async (tx) => {
+      // Serialize this claim with a test restart, which archives the campaign and retires its login.
+      const [current] = await tx.select({ id: campaigns.id }).from(campaigns)
+        .where(and(eq(campaigns.id, profile.campaignId), isNull(campaigns.archivedAt))).for('share');
+      if (!current) throw new SignupConflict();
       // The exactly-once pivot, inserted first so everything after it is
       // protected by the same unique index.
       await tx.insert(idempotencyKeys).values({
@@ -773,6 +778,8 @@ export async function completeAffiliateSignup(
     });
   } catch (error) {
     if (error instanceof SignupConflict || isUniqueViolation(error)) {
+      // The domain transaction rolled back. This request's newly created identity never claimed a profile.
+      await ctx.internalAdapter.deleteUser(userId);
       return {
         ok: false,
         code: 'already_claimed',

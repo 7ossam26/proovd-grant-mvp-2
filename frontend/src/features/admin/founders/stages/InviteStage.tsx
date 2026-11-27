@@ -33,6 +33,8 @@
  */
 
 import { useEffect, useState } from 'react';
+import { parseAudience } from '@proovd/shared';
+import { listAffiliateAudiences } from '../../affiliates/api.js';
 import { CampaignMatchesSection } from '../../affiliates/CampaignMatches.js';
 import {
   AdminRequestError,
@@ -102,6 +104,18 @@ export function inviteFieldsReady(fields: InviteFieldSnapshot): boolean {
 /** Whether the invitation may go out: every field valid, and at least one affiliate assigned (null while still being read). */
 export function inviteCanSend(fields: InviteFieldSnapshot, assignedAffiliates: number | null): boolean {
   return inviteFieldsReady(fields) && (assignedAffiliates ?? 0) > 0;
+}
+
+export function sumAffiliateAudiences(audiences: (string | null)[]) {
+  let total = 0;
+  let counted = 0;
+  for (const audience of audiences) {
+    const parsed = parseAudience(audience?.replace(/^(?:≈|~|about\s+)\s*/i, ''));
+    if (!parsed) continue;
+    total += Math.round(parsed.count);
+    counted++;
+  }
+  return { total, counted };
 }
 
 export function InviteStage({ detail, panel, onSaved }: StageProps) {
@@ -178,6 +192,8 @@ export function InviteStage({ detail, panel, onSaved }: StageProps) {
   /** The affiliates set for this Founder, not counting an ended partnership; null until read. */
   const [assigned, setAssigned] = useState<number | null>(null);
   const [busy, setBusy] = useState<Busy>('idle');
+  const [totaling, setTotaling] = useState(false);
+  const [audienceNote, setAudienceNote] = useState('');
   const [error, setError] = useState<AdminRequestError | null>(null);
   const [preview, setPreview] = useState<InvitationPreview | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -236,6 +252,34 @@ export function InviteStage({ detail, panel, onSaved }: StageProps) {
     void persist(() => saveFounderPrefills(draftId, patch));
   };
 
+  async function useAudienceTotal() {
+    setTotaling(true);
+    setAudienceNote('');
+    try {
+      const { audiences } = await listAffiliateAudiences();
+      const { total, counted } = sumAffiliateAudiences(audiences);
+      if (!counted) {
+        setAudienceNote('No affiliate audience counts are available.');
+        return;
+      }
+      if (total > 2147483647) {
+        setAudienceNote('The audience total exceeds the maximum this field can save (2,147,483,647).');
+        return;
+      }
+      await persist(async () => {
+        await saveFounderPrefills(draftId, { viewsCount: total });
+        setViews(String(total));
+        const skipped = audiences.length - counted;
+        setAudienceNote(`Combined ${counted} affiliate audience${counted === 1 ? '' : 's'}.` +
+          (skipped ? ` Skipped ${skipped} without a readable count.` : ''));
+      });
+    } catch (cause) {
+      setError(asRequestError(cause));
+    } finally {
+      setTotaling(false);
+    }
+  }
+
   /**
    * An empty number field is `null` — "nobody recorded one" — and never `0`.
    * A count of zero is a real answer somebody could give, so the two cannot
@@ -260,7 +304,7 @@ export function InviteStage({ detail, panel, onSaved }: StageProps) {
     voice2,
   };
   const fieldsReady = inviteFieldsReady(fieldSnapshot);
-  const readyToSend = inviteCanSend(fieldSnapshot, assigned);
+  const readyToSend = !totaling && inviteCanSend(fieldSnapshot, assigned);
 
   const sends = overview.invitation.sends ?? [];
   const sendCount = overview.invitation.facts?.sendCount ?? sends.length;
@@ -434,16 +478,27 @@ export function InviteStage({ detail, panel, onSaved }: StageProps) {
                   }}
                 />
               </label>
-              <label>
-                <span>Number of views</span>
-                <input
-                  type="number"
-                  min={0}
-                  value={views}
-                  onChange={(e) => setViews(e.target.value)}
-                  onBlur={() => savePrefill({ viewsCount: countOrNull(views) })}
-                />
-              </label>
+              <div className="invite-audience-total">
+                <label>
+                  <span>Number of views</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={views}
+                    disabled={totaling}
+                    onChange={(e) => { setViews(e.target.value); setAudienceNote(''); }}
+                    onBlur={() => {
+                      const count = countOrNull(views);
+                      if (count !== (p.prefills?.viewsCount ?? null)) savePrefill({ viewsCount: count });
+                    }}
+                  />
+                </label>
+                <button type="button" disabled={totaling || busy === 'sending'}
+                  onClick={() => void useAudienceTotal()}>
+                  {totaling ? 'Adding audiences…' : 'Use total affiliate audience'}
+                </button>
+                {audienceNote && <small role="status">{audienceNote}</small>}
+              </div>
             </div>
           </section>
 

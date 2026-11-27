@@ -1,0 +1,189 @@
+/* "Set your plans" on a phone, in the founder flow (PlansPhone.tsx, 2026-11-26).
+
+   One screen, three parts in one column under the top bar: the head (the title
+   with the guide docked at its right; "Add plan" with Preview Live at the
+   right under the guide; the plan tabs from two plans), the window (the
+   selected plan's form, the only thing that ever scrolls) and Next at the
+   foot. Every edge sits on the
+   top bar's 20px gutter; inside a group the text sits 16px in.
+
+   The sizes follow the visible height (svh) between an iPhone SE (548) and a
+   tall phone (730). At 375x625 the default page (one plan, its empty feature
+   row) is 92 of air under the bar + 64 title row (the title centred on the
+   guide) + 32 + 44 Add plan row + 11 + window + 15 + 56 Next + 15 = 625, and
+   the form takes 275 of the window's 294, so nothing scrolls (on an iPhone SE
+   the air under the bar stays 8 and it still fits). More features
+   than fit scroll inside the window, never under the bar.
+
+   While a field is in use (keyboardLift's viewport mode, as on Colors and
+   Visuals) the column is pinned between the bar and the keyboard, the head
+   folds away and Next goes under the keys; PlansPhone glides the field into
+   view inside the window. */
+@media (max-width:600px) {
+ .ff[data-flow-page='rewards'] { --kb-nav-clear:60px; --kb-clearance:12px; }
+ .plans-phone {
+  --row:clamp(52px,calc(3.81svh + 28.2px),56px);
+  --price-row:clamp(56px,calc(3.81svh + 34.2px),62px);
+  --gap-top:clamp(60px,calc(41.56svh - 167.7px),100px);
+  --gap-bar:clamp(12px,calc(25.97svh - 130.3px),40px);
+  --gap-head:clamp(8px,calc(4.4svh - 16.1px),16px);
+  --gap-group:clamp(16px,calc(4.4svh - 8.1px),24px);
+  --gap-foot:clamp(12px,calc(4.4svh - 12.1px),20px);
+  --next:clamp(52px,calc(3.81svh + 32.2px),60px);
+  position:fixed; inset:0; z-index:25; overflow:hidden; overflow:clip; background:#fafafa; color:#013f17; font-family:'Satoshi',sans-serif;
+ }
+ .plans-phone *, .plans-phone *::before, .plans-phone *::after { box-sizing:border-box; }
+ /* Only the page's own lines: the preview's cards keep their own spacing. */
+ .plans-phone :where(.plans-phone__includes, .plans-phone__notice) { max-width:none; }
+ .plans-phone button { font-family:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+ .plans-phone button:focus-visible { outline:2px solid #013f17; outline-offset:2px; }
+ /* Behind the plans guide the pieces wait out of sight and arrive once it closes. */
+ .plans-phone[data-entrance='held'] [data-stage-anim] { visibility:hidden; }
+
+ .plans-phone__column {
+  position:absolute; left:0; right:0; top:var(--kb-enter-y,0px); bottom:calc(0px - var(--kb-enter-y,0px));
+  display:flex; flex-direction:column;
+  padding:calc(var(--gap-top) + env(safe-area-inset-top,0px)) 20px calc(var(--gap-foot) + env(safe-area-inset-bottom,0px));
+ }
+
+ /* The head: the title row (the guide rests in its dock at the right); then
+    "Add plan" at the left and Preview Live at the right, under the guide
+    (the owner, 2026-11-26); then, from two plans, the tabs. */
+ .plans-phone__head { flex:none; overflow:hidden; margin-bottom:var(--gap-head); transition:opacity .22s ease .06s; }
+ /* The title is centred on the guide beside it (the owner, 2026-11-26). */
+ .ff .plans-phone .ff-guide-heading { margin:0; max-width:none; align-items:center; }
+ .ff .plans-phone .ff-guide-heading__dock { margin-top:0; }
+ .plans-phone__preview-layout { display:contents; }
+ .plans-phone__bar { display:flex; align-items:center; gap:12px; height:calc(44px + var(--gap-bar)); padding-top:var(--gap-bar); }
+ .plans-phone__bar > .plans-phone__add { margin-left:-12px; }
+ /* The label, then the switch itself, its right edge on the guide's. */
+ .plans-phone__switch { position:relative; display:flex; flex-direction:row-reverse; align-items:center; gap:10px; height:44px; margin:0 0 0 auto; padding:0; border:0; background:none; color:#013f17; font:400 17px/24px 'Satoshi',sans-serif; white-space:nowrap; }
+ .plans-phone__switch > span:first-child { flex:none; width:56px; height:32px; padding:3px; border-radius:999px; background:#ebebeb; transition:background-color .18s ease; }
+ .plans-phone__switch > span:first-child::before { content:''; display:block; width:30px; height:26px; border-radius:999px; background:#fff; transition:transform .18s ease; }
+ .plans-phone__switch[aria-checked='true'] > span:first-child { background:#41ed98; }
+ .plans-phone__switch[aria-checked='true'] > span:first-child::before { transform:translateX(20px); }
+
+ .plans-phone__tabs { display:flex; align-items:center; gap:6px; height:44px; }
+ .plans-phone__tablist { display:flex; gap:6px; min-width:0; }
+ .plans-phone__tab { position:relative; flex:0 1 auto; min-width:0; max-width:calc((100vw - 52px) / 3); height:36px; padding:0 16px; border:0; border-radius:18px; background:transparent; color:#67736b; font:500 16px/20px 'Satoshi',sans-serif; transition:background-color .16s ease, color .16s ease; }
+ .plans-phone__tab > span { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+ .plans-phone__tab::after { content:''; position:absolute; inset:-4px 0; }
+ .plans-phone__tab[aria-selected='true'] { background:#eef2ef; color:#013f17; }
+ .plans-phone__tab:active { background:#e6ebe8; }
+ .plans-phone__add { position:relative; flex:none; display:inline-flex; align-items:center; gap:6px; height:36px; padding:0 12px; border:0; background:none; color:#67736b; font:500 16px/20px 'Satoshi',sans-serif; transition:opacity .12s ease; }
+ .plans-phone__add svg { width:12px; height:12px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+ .plans-phone__add::after { content:''; position:absolute; inset:-4px 0; }
+ .plans-phone__add:active { opacity:.55; }
+ .plans-phone__add:disabled { opacity:.5; }
+
+ /* The window: the only scroller. A hairline marks its top edge once scrolled
+    and its foot while more of the form is below (the iOS scroll edge). */
+ .plans-phone__scroll { position:relative; flex:1 1 auto; min-height:0; display:flex; flex-direction:column; margin:0 -20px; }
+ .plans-phone__window { position:relative; flex:1 1 auto; min-height:0; margin:0; padding:0 20px 12px; border-top:1px solid transparent; border-bottom:1px solid transparent; overflow:hidden auto; overscroll-behavior:contain; scrollbar-width:none; transition:border-color .15s ease; }
+ .plans-phone__window::-webkit-scrollbar { display:none; }
+ .plans-phone__window[data-scrolled] { border-top-color:#e6ebe8; }
+ .plans-phone__window[data-more] { border-bottom-color:#e6ebe8; }
+ /* Proovd's own scroller (the dashboard's phone rail, founder-home.css): a
+    short, half-strength dark thumb on no track, 3px from the screen's right
+    edge, well clear of the form's 20px gutter. Shown only while the form is
+    longer than the window. */
+ .plans-phone__rail { position:absolute; right:3px; top:8px; bottom:8px; width:3px; pointer-events:none; }
+ .plans-phone__thumb { position:absolute; left:0; right:0; top:0; height:32px; border-radius:999px; background:#012d10; opacity:.5; }
+ .plans-phone__rail.is-idle { display:none; }
+ .plans-phone__rail--preview { bottom:auto; }
+
+ /* Two groups on the page's own #fafafa: a hairline ring, hairlines between rows. */
+ .plans-phone__group { border:1px solid #e6ebe8; border-radius:14px; }
+ .plans-phone__group > * { position:relative; }
+ .plans-phone__group > * + *::before { content:''; position:absolute; top:0; left:16px; right:0; height:1px; background:#e6ebe8; pointer-events:none; }
+ .plans-phone :is(input, textarea) { display:block; width:100%; min-width:0; margin:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; color:#013f17; caret-color:#013f17; font:400 17px/24px 'Satoshi',sans-serif; -webkit-appearance:none; appearance:none; }
+ .plans-phone :is(input, textarea):focus { outline:none; }
+ .plans-phone :is(input, textarea)::placeholder { color:#a2afa8; opacity:1; }
+ .plans-phone .plans-phone__name { height:var(--row); padding:0 16px; font-weight:500; }
+ .plans-phone .plans-phone__for { min-height:var(--row); padding:calc((var(--row) - 24px) / 2) 16px; resize:none; overflow:hidden; field-sizing:content; }
+
+ .plans-phone__prices { display:grid; grid-template-columns:1fr 1fr; min-height:var(--price-row); }
+ .plans-phone__price { position:relative; display:flex; flex-direction:column; justify-content:center; gap:2px; min-width:0; padding:0 16px; cursor:text; }
+ .plans-phone__price + .plans-phone__price::before { content:''; position:absolute; left:0; top:12px; bottom:12px; width:1px; background:#e6ebe8; }
+ .plans-phone__caption { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:#67736b; font:500 13px/16px 'Satoshi',sans-serif; }
+ .plans-phone__price[data-low] .plans-phone__caption { color:#b42318; }
+ .plans-phone__amount { display:flex; align-items:baseline; gap:2px; height:24px; font:500 17px/24px 'Satoshi',sans-serif; }
+ .plans-phone__amount > span { flex:none; }
+ .plans-phone .plans-phone__amount input { flex:1; height:24px; font-weight:500; font-variant-numeric:tabular-nums; }
+ .plans-phone__amount:has(input:placeholder-shown) > span { color:#a2afa8; }
+ .plans-phone__amount--later:has(input:placeholder-shown:not(:focus)) > span { display:none; }
+ .plans-phone .plans-phone__amount--later input:focus::placeholder { color:transparent; }
+
+ /* Over the features: "What's included" on plan 1; plans 2 and 3 build on
+    the plan before them. The same line on every plan, so the list sits in the
+    same place whichever plan is open. */
+ .plans-phone__includes { display:flex; margin:var(--gap-group) 0 8px; padding:0 16px; color:#67736b; font:500 13px/18px 'Satoshi',sans-serif; white-space:nowrap; }
+ .plans-phone__includes > span { flex:none; }
+ .plans-phone__includes > .plans-phone__includes-name { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+
+ /* Features: one row each, then the empty "Add a feature" row. The remove
+    cross shows only on the row in use; its description line opens under it. */
+ .plans-phone .plans-phone__feature > input { height:var(--row); padding:0 52px 0 16px; }
+ .plans-phone .plans-phone__feature[data-open] > input { height:auto; padding-top:calc((var(--row) - 24px) / 2); padding-bottom:2px; }
+ .plans-phone__feature-remove { position:absolute; top:calc((var(--row) - 44px) / 2); right:4px; display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:12px; background:none; color:#a2afa8; opacity:0; pointer-events:none; transition:opacity .12s ease; }
+ .plans-phone__feature:focus-within > .plans-phone__feature-remove { opacity:1; pointer-events:auto; }
+ .plans-phone__feature-remove:active { background:#eef2ef; color:#013f17; }
+ .plans-phone__feature-remove svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+ .plans-phone .plans-phone__note { min-height:44px; padding:4px 52px calc((var(--row) - 24px) / 2) 16px; color:#67736b; font-size:16px; line-height:22px; resize:none; overflow:hidden; field-sizing:content; }
+
+ /* With two or three plans: Highlight (or "Highlighted plan") and Remove plan,
+    quiet text under the window, so they never scroll out of sight. */
+ .plans-phone__actions { flex:none; display:flex; align-items:center; justify-content:space-between; height:44px; margin:0; padding:0 16px; color:#67736b; font:500 15px/20px 'Satoshi',sans-serif; }
+ .plans-phone__action { position:relative; padding:0; border:0; background:none; color:#013f17; font:inherit; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:4px; }
+ .plans-phone__action::after { content:''; position:absolute; inset:-12px -8px; }
+ .plans-phone__action--remove { color:#6a746f; }
+ .plans-phone__action--remove:active { color:#d92d20; }
+ .plans-phone__action:disabled { opacity:.5; }
+
+ .plans-phone__notice { flex:none; margin:8px 0 0; color:#b42318; font:500 13px/18px 'Satoshi',sans-serif; text-align:center; text-wrap:balance; }
+ .plans-phone__next { flex:none; display:block; width:100%; height:var(--next); margin:var(--gap-foot) 0 0; padding:0; border:0; border-radius:14px; background:#41ed98; color:#fff; box-shadow:inset 0 3px 10px rgb(255 255 255 / 65%); font:900 clamp(22px,calc(2.26svh + 9.65px),26px)/1 'Satoshi',sans-serif; transition:background-color .15s ease, transform .2s cubic-bezier(.22,1,.36,1); }
+ .plans-phone__next[aria-disabled='true'] { background:#a2afa8; }
+ .plans-phone__next:active:not(:disabled):not([aria-disabled='true']) { transform:scale(.99); }
+
+ /* Preview Live: the same switch, held at the top of a full-screen preview
+    that scrolls under it (Back and Help are hidden while previewing, so the
+    switch is the way out and never scrolls away). */
+ .plans-phone[data-preview] .plans-phone__preview-layout { position:fixed; inset:0; z-index:60; display:flex; flex-direction:column; align-items:center; gap:24px; padding:calc(24px + env(safe-area-inset-top,0px)) 20px calc(32px + env(safe-area-inset-bottom,0px)); overflow:hidden; background:#fafafa; }
+ .plans-phone[data-preview] .plans-phone__switch { flex:none; margin:0; }
+ .plans-phone[data-preview] .plans-preview { position:relative; inset:auto; z-index:auto; display:flex; flex-direction:column; flex:1 1 auto; min-height:0; width:100%; padding:0 0 12px; overflow:hidden auto; overscroll-behavior:contain; scrollbar-width:none; background:none; animation:none; }
+ .plans-phone[data-preview] .plans-preview::-webkit-scrollbar { display:none; }
+ /* The owner (2026-11-26): the words above the cards smaller, the cards
+    taller. The cards fill the height left under the words, their Preorder
+    button at the foot as on the real page. */
+ .plans-phone[data-preview] .plans-preview header { flex:none; margin:0 0 16px; }
+ .ff .plans-phone .plans-preview header h1 { margin:0; text-align:center; font-size:22px; line-height:1.2; letter-spacing:-.01em; }
+ .ff .plans-phone .plans-preview header p { margin:6px auto 0; font-size:14px; line-height:20px; }
+ .plans-phone[data-preview] .plans-preview__grid { flex:1 0 auto; width:100%; margin:0; scrollbar-width:none; }
+ .plans-phone[data-preview] .plans-preview__grid::-webkit-scrollbar { display:none; }
+ /* The cards' sideways scroller in the band at the foot of the screen, under
+    the preview rather than over it (the owner, 2026-11-26), drawn as
+    Proovd's own: a thin half-strength dark thumb, its length the share of
+    the cards in view. The preview's own scroller runs down the right edge
+    beside it (placed by PlansPhone). */
+ .plans-phone__cards-rail { position:absolute; left:20px; right:20px; bottom:calc(14px + env(safe-area-inset-bottom,0px)); height:3px; pointer-events:none; }
+ .plans-phone__cards-thumb { position:absolute; left:0; top:0; bottom:0; width:40px; border-radius:999px; background:#012d10; opacity:.5; }
+ .plans-phone__cards-rail.is-idle { display:none; }
+
+ /* A field in use: pinned between the bar and the keyboard, the head folded
+    away in the same frame (no height tween: a head still at full height in the
+    first pinned frame would hide the field), the field placed at once
+    (PlansPhone). Back at rest the head fades in. */
+ .ff[data-flow-page='rewards'][data-input-active='true'] > .ff-mobile-nav { top:calc(var(--kb-top,0px) + 8px); }
+ .ff[data-input-active='true'] .plans-phone__column {
+  position:fixed; z-index:20; top:calc(var(--kb-top,0px) + 60px + clamp(0px,var(--kb-enter-y,0px),var(--kb-travel-room,0px))); bottom:auto; left:20px; right:20px;
+  height:var(--kb-room); padding:0;
+ }
+ .ff[data-input-active='true'] .plans-phone__head { height:0; margin-bottom:0; opacity:0; pointer-events:none; transition:opacity .18s ease; }
+ .ff[data-input-active='true'] .plans-phone :is(.plans-phone__actions, .plans-phone__notice, .plans-phone__next) { display:none; }
+ .plans-phone__column[data-kb-settling] :is(input, textarea) { caret-color:transparent; }
+}
+@media (max-width:600px) and (prefers-reduced-motion:reduce) {
+ .plans-phone__head, .plans-phone__tab, .plans-phone__window, .plans-phone__next, .plans-phone__feature-remove,
+ .plans-phone__switch > span:first-child, .plans-phone__switch > span:first-child::before { transition:none; }
+ .plans-phone__next:active:not(:disabled) { transform:none; }
+}

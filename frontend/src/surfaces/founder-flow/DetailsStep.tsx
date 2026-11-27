@@ -1,3 +1,4 @@
+import { FlowBackButton, FlowPageHeader } from './FlowMobileChrome.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { StatePanel, NO_ACTION } from '../../components/index.js';
@@ -15,9 +16,9 @@ import { FlowPage, HelpDrawer, flowDirection, useFlowNav } from './FlowPage.js';
 import './details.css';
 import { DetailsBirthday } from './DetailsBirthday.js';
 import { DetailsPhone } from './DetailsPhone.js';
-import { DetailsPhoneField } from './DetailsPhoneField.js';
+import { DetailsPhoneUs } from './DetailsPhoneUs.js';
 import { usePhoneLayout } from './usePhoneLayout.js';
-import { preloadMatchArtwork } from './MatchStep.js';
+import { prefetchMatchChannels, preloadMatchArtwork } from './MatchStep.js';
 import {
   fetchFounderDetails,
   saveFounderDetails,
@@ -42,6 +43,8 @@ const CLEAR = 'Clear';
 const CTA_LABEL = 'Match me';
 /** Not the reference's — it has a record in memory and no username to be missing. */
 const NAME_ABSENT = 'Not on file yet';
+/** Phones: the empty username in the headline reads as a word to fill in. */
+const NAME_PLACEHOLDER = 'username';
 
 /* ── The calendar's own vocabulary ─────────────────────────────────────────
    `this.MONTHS` and the two shorter lists, verbatim. */
@@ -153,10 +156,6 @@ export function DetailsStep() {
   const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
-    // The next screen's three large reference PNGs must be decoded before its
-    // exact GSAP timeline begins; see `preloadMatchArtwork`.
-    void preloadMatchArtwork();
-
     let cancelled = false;
     fetchFounderDetails(campaignId)
       .then(({ details: next }) => {
@@ -173,6 +172,14 @@ export function DetailsStep() {
     return () => {
       cancelled = true;
     };
+  }, [campaignId]);
+
+  // The match screen comes next: read its matches and its artwork now, so it
+  // opens on them instead of a "Matches pending" stand-in.
+  useEffect(() => {
+    if (!campaignId || campaignId === 'reference') return;
+    void prefetchMatchChannels(campaignId);
+    void preloadMatchArtwork();
   }, [campaignId]);
 
   return (
@@ -291,7 +298,7 @@ function Screen({
     <div className="ff-hl" ref={root}>
       {/* The reference's own control, bottom-left. Its label names where it
           goes only to a screen reader: the visible word is `Back`. */}
-      <button
+      <FlowBackButton
         type="button"
         className="ff-hl__back"
         aria-label="Back to Your profile picture"
@@ -311,9 +318,9 @@ function Screen({
           <path d="M15 5 8 12l7 7" />
         </svg>
         Back
-      </button>
+      </FlowBackButton>
 
-      <div className="ff-hl__top">
+      <FlowPageHeader className="ff-hl__top">
         {/* Not a link. A draft address is not a site, and the way out of a
             Founder's own half-finished form should not be the brand. */}
         <img className="ff-hl__logo" src="/assets/proovd-logo.svg" alt="Proovd" />
@@ -326,7 +333,7 @@ function Screen({
             </button>
           }
         />
-      </div>
+      </FlowPageHeader>
 
       {failure ? (
         <div className="ff-hl__state">
@@ -360,6 +367,13 @@ function Screen({
               ? <div className="ff-hl__art" data-stage-anim="art" data-art="avatar">
                   <img className="ff-hl__art-figure" src={profileArt(details.avatar).src} alt="" />
                 </div>
+              : phoneLayout
+              /* Phones: the whole picture at its own shape, filling the frame's
+                 height, with a blurred copy of it filling the sides. */
+              ? <div className="ff-hl__art ff-hl__art--fit" data-stage-anim="art" data-art={profileArt(details.avatar).kind ?? 'reference'}>
+                  <img className="ff-hl__art-blur" src={profileArt(details.avatar).src} alt="" aria-hidden="true" />
+                  <img className="ff-hl__art-photo" src={profileArt(details.avatar).src} alt="" />
+                </div>
               : <img
                   className="ff-hl__art"
                   data-stage-anim="art"
@@ -369,9 +383,37 @@ function Screen({
                 />}
 
             <div className="ff-hl__panel" data-kb-group data-stage-anim="panel">
-              <h1 className="ff-hl__greet">{details.name?.trim() ? `Good to have you, ${details.name.trim().split(/\s+/)[0]}!` : GREETING}</h1>
+              {/* Phones: the username is edited in the headline itself, so the
+                  form loses a row and fits one screen. */}
+              {phoneLayout ? (
+                <h1 className="ff-hl__greet ff-hl__greet--name">
+                  Good to have you,{' '}
+                  <span className="ff-hl__greet-field" data-value={username || NAME_PLACEHOLDER}>
+                    <input
+                      id="ff-hl-username"
+                      className="ff-hl__greet-input"
+                      aria-label="Username"
+                      size={1}
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      enterKeyHint="done"
+                      value={username ?? ''}
+                      placeholder={NAME_PLACEHOLDER}
+                      onChange={(event) => setUsername(event.target.value)}
+                      onBlur={(event) => {
+                        if (event.target.value !== (details.username ?? '')) {
+                          void save({ username: event.target.value });
+                        }
+                      }}
+                    />
+                  </span>!
+                </h1>
+              ) : (
+                <h1 className="ff-hl__greet">{details.name?.trim() ? `Good to have you, ${details.name.trim().split(/\s+/)[0]}!` : GREETING}</h1>
+              )}
 
-              <div className="ff-hl__row ff-hl__row--name">
+              {!phoneLayout && <div className="ff-hl__row ff-hl__row--name">
                 <label className="ff-hl__label" htmlFor="ff-hl-username">
                   {NAME_LABEL}
                 </label>
@@ -391,15 +433,15 @@ function Screen({
                     }
                   }}
                 />
-              </div>
+              </div>}
 
               <div className="ff-hl__row ff-hl__row--phone">
-                <label className="ff-hl__label" id="ff-hl-phone-label" htmlFor={phoneLayout ? 'ff-hl-phone-field' : 'ff-hl-phone'}>
+                <label className="ff-hl__label" id="ff-hl-phone-label" htmlFor="ff-hl-phone">
                   {PHONE_LABEL}
                 </label>
-                {/* Phones get the number as one native field; desktop keeps the digit boxes. */}
+                {/* Phones: always +1 (US or Canada), in three boxes like the email code's. */}
                 {phoneLayout ? (
-                  <DetailsPhoneField value={phone ?? ''} onChange={setPhone} labelledBy="ff-hl-phone-label" onBlur={() => {
+                  <DetailsPhoneUs value={phone ?? ''} onChange={setPhone} onBlur={() => {
                     if ((phone ?? '') !== (details.phone ?? '')) void save({ phone });
                   }} />
                 ) : (
@@ -660,7 +702,7 @@ function DobRow({
                 onKeyDown={(event) => {
                   if (event.key === 'Escape') {
                     event.stopPropagation();
-                    close(() => field.current?.focus());
+                    close(() => field.current?.focus({ preventScroll: true }));
                   }
                 }}
               >

@@ -71,6 +71,7 @@ export function createVettingRouter(
      * router can be built without a notifier in contexts that never claim —
      * absent means the reveal is Admin's to trigger, which it is anyway.
      */
+    localEmailTesting?: boolean;
     handoff?: HandoffDeps;
     /** Phase 22b: §27.6's new-account notice. Unset → it does not send. */
     internalRecipient?: string | undefined;
@@ -108,6 +109,9 @@ export function createVettingRouter(
 
   const draft = requireFounderDraftAccess(db, auth, tokens);
   const base = `${DRAFT_TOKEN_PATH}/:${TOKEN_PARAM}`;
+  if (options.localEmailTesting) {
+    router.post([`${base}/email-code`, `${base}/email-code/verify`], (_req, res) => { res.sendStatus(404); });
+  }
 
   /** The draft id, or the standard rejection. Never an id from the request. */
   function draftIdOf(req: express.Request, res: express.Response): string | null {
@@ -598,6 +602,7 @@ export function createVettingRouter(
 
     res.json({
       profile,
+      ...(options.localEmailTesting && { localEmailTesting: true }),
       passwordPrepared: await hasDraftPassword(db, draftId, profile.campaignId),
       founderSessionAuthorized:
         req.founderFlowSession !== undefined || req.authUser?.role === 'founder',

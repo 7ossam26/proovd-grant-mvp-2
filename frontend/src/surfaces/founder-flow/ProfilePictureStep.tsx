@@ -1,3 +1,4 @@
+import { FlowPageHeader, FlowBackButton } from './FlowMobileChrome.js';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useParams } from 'react-router';
 import { fetchFounderDetails, saveFounderDetails } from '../founder/api.js';
@@ -143,10 +144,10 @@ function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
   const picked = index === 0 ? 'Your own photo' : suggestion && index === 1 ? SUGGESTION_LABEL : `Avatar ${index - extra}`;
 
   return <section className="ff-pp" ref={stageRoot} aria-labelledby="ff-pp-heading">
-    <header className="ff-pp__top">
+    <FlowPageHeader as="header" className="ff-pp__top">
       <img src="/assets/proovd-logo.svg" alt="Proovd" />
       <HelpDrawer pageId="profile-picture" param={campaignId} trigger={<button type="button" className="ff-pp__help">HELP</button>} />
-    </header>
+    </FlowPageHeader>
 
     <div className="ff-pp__col">
       <div className="ff-pp__card" data-stage-anim="panel">
@@ -195,9 +196,9 @@ function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
       <p className="ff-pp__error" role="alert">{error ?? ''}</p>
     </div>
 
-    <button type="button" className="ff-pp__back" aria-label="Back to Your socials" onClick={() => leaveToPage('socials', -1)}>
+    <FlowBackButton type="button" className="ff-pp__back" aria-label="Back to Your socials" onClick={() => leaveToPage('socials', -1)}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Back
-    </button>
+    </FlowBackButton>
   </section>;
 }
 

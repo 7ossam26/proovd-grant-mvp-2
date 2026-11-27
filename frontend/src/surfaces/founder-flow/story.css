@@ -117,11 +117,11 @@
    keyboard is up, as on the competitors page, so it no longer rides up over
    the logo, and the box gets the height that frees. */
 @media(max-width:600px) {
- .ff-story-v2__stage { padding-top:clamp(116px,calc(7.91svh + 65.8px),130px); }
+ .ff-story-v2__stage { padding-top:clamp(84px,13.55svh,110px); }
  .ff-story-v2__help { padding-inline:8px; margin-inline:-8px; }
  .ff-story-v2 h1 { font-size:clamp(27px,calc(2.825svh + 9.06px),32px); }
  .ff-story-v2__discount { bottom:calc(100% + clamp(14px,calc(3.39svh - 7.5px),20px)); }
- .ff-story-v2__panel { margin-top:clamp(18px,calc(5.65svh - 17.9px),28px); height:clamp(240px,calc(37.23svh + 22.6px),400px); }
+ .ff-story-v2__panel { margin-top:clamp(18px,3.95svh,32px); height:clamp(284px,calc(47.12svh + 26.8px),484px); border-radius:20px; }
  .ff-story-v2__next { height:clamp(52px,calc(2.26svh + 37.65px),56px); margin-top:clamp(14px,calc(3.39svh - 7.5px),20px); font-size:clamp(22px,calc(2.26svh + 7.65px),26px); }
  .ff-story-v2__panel[data-rec='on'] { height:clamp(320px,calc(67.8svh - 110.5px),440px); }
  .ff-story-v2__panel[data-rec='on'] .ff-story-v2__field { height:calc(100% - 210px); }
@@ -130,4 +130,16 @@
   margin-top:clamp(0px,calc((100svh - 769px) * 9999),clamp(18px,calc(5.65svh - 17.9px),28px));
   height:clamp(150px,calc(100svh - var(--kb-height,334.5px) - clamp(162px,calc((100svh - 769px) * 9999),278px) - env(safe-area-inset-top,0px)),280px);
  }
+}
+
+/* Use the same reading card and full-screen editor as Competitors on phones. */
+@media(max-width:600px) {
+ .ff[data-flow-page='story']:has(> .support-shelf) .ff-story-v2__stage { height:100svh; padding-bottom:calc(32px + env(safe-area-inset-bottom,0px)); }
+ .ff-story-v2__col { display:flex; flex-direction:column; flex:0 1 auto; min-height:0; }
+ .ff-story-v2__panel { flex:0 1 auto; min-height:180px; }
+ .ff-story-v2 :is(.ff-guide-heading,.ff-story-v2__next,.ff-story-v2__sub) { flex-shrink:0; }
+ .ff-story-v2 .ff-guide-heading { margin-bottom:0; }
+ .ff-story-v2__field::placeholder,
+ .ff-story-v2__field:focus::placeholder { color:rgb(162 175 168 / 83%); opacity:1; }
+ .ff:has(.ff-story-v2[inert]) > :is(.ff-mobile-nav,.support-shelf) { visibility:hidden; pointer-events:none; }
 }

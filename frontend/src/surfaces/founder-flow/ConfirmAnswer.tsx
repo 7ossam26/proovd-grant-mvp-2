@@ -8,6 +8,9 @@ import {
   useState,
 } from 'react';
 import { useParams, useSearchParams } from 'react-router';
+import { createPortal } from 'react-dom';
+import { MobileAnswerEditor } from './MobileAnswerEditor.js';
+import { usePhoneLayout } from './usePhoneLayout.js';
 import { founderFlowPath } from '@proovd/shared';
 import { Measure, Section, StatePanel } from '../../components/index.js';
 import {
@@ -146,10 +149,14 @@ function PaperScreen({
   const root = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  const scrollRail = useRef<HTMLSpanElement>(null);
+  const scrollThumb = useRef<HTMLSpanElement>(null);
   const col = useRef<HTMLDivElement>(null);
   const stopIntro = useRef<() => void>(() => {});
   // Where the card sat just before the read/edit swap, for the phone glide.
   const panelTopBefore = useRef<number | null>(null);
+  const editorOrigin = useRef<DOMRect | null>(null);
+  const phone = usePhoneLayout();
 
   /**
    * Where `Next` goes when Positioning sent somebody here to fill this in.
@@ -167,8 +174,35 @@ function PaperScreen({
 
   const [value, setValue] = useState(initial);
   const [editing, setEditingState] = useState(false);
+  const [moreBelow, setMoreBelow] = useState(false);
+  const measureScroll = useCallback(() => {
+    const el = field.current;
+    if (!el) return;
+    const room = el.scrollHeight - el.clientHeight;
+    setMoreBelow(room - el.scrollTop > 1);
+    const rail = scrollRail.current;
+    const thumb = scrollThumb.current;
+    if (rail && thumb) {
+      rail.hidden = room <= 1;
+      const travel = Math.max(0, rail.clientHeight - thumb.offsetHeight - 4);
+      thumb.style.transform = `translateY(${room > 0 ? Math.min(1, Math.max(0, el.scrollTop / room)) * travel : 0}px)`;
+    }
+  }, []);
+  useLayoutEffect(measureScroll, [measureScroll, value, editing]);
+  useEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measureScroll) : null;
+    observer?.observe(el);
+    document.fonts?.addEventListener('loadingdone', measureScroll);
+    return () => {
+      observer?.disconnect();
+      document.fonts?.removeEventListener('loadingdone', measureScroll);
+    };
+  }, [measureScroll]);
   /** Every read/edit swap goes through here, so the card's spot is recorded first. */
   function setEditing(next: boolean | ((on: boolean) => boolean)) {
+    editorOrigin.current = root.current?.querySelector('[data-prob-part="panel"]')?.getBoundingClientRect() ?? null;
     panelTopBefore.current =
       root.current?.querySelector('[data-prob-part="panel"]')?.getBoundingClientRect().top ?? null;
     setEditingState(next);
@@ -205,6 +239,7 @@ function PaperScreen({
     if (wasEditing.current === editing) return;
     wasEditing.current = editing;
     stopIntro.current();
+    if (phone) return;
     const stop = problemToggle(root.current, head.current, editing);
 
     // Focus first: on a phone that brings the keyboard and its layout
@@ -237,7 +272,7 @@ function PaperScreen({
       stop();
       stopGlide();
     };
-  }, [editing]);
+  }, [editing, phone]);
 
   function update(next: string) {
     setValue(next);
@@ -283,12 +318,17 @@ function PaperScreen({
   const status = describeSaveState(autosave.state);
   const loud =
     autosave.state.status === 'failed' || autosave.state.status === 'retrying';
+  const mobileEditing = phone && editing;
+  const desktopEditing = editing && !phone;
 
   return (
-    <div className="ff-prob ff-prob--reference" data-answer={config.field} data-editing={editing} ref={root}>
+    <>
+    <div className="ff-prob ff-prob--reference" data-answer={config.field} data-editing={desktopEditing} ref={root}
+      inert={mobileEditing || undefined} aria-hidden={mobileEditing || undefined}>
       <div className="ff-prob__stage" data-page-stage="1">
         <div className="ff-prob__col" ref={col}>
-          {editing ? (
+          <div className="ff-prob__review">
+          {desktopEditing ? (
             /* Both answer editors use the same quiet, sticker-free heading. */
             <h1
               className="ff-prob__head ff-prob__head--edit"
@@ -312,12 +352,14 @@ function PaperScreen({
                   heading still reads as one sentence. */}
               {HEAD_WORDS.map((word, i) => (
                 <span key={i}>
-                  <span className="ff-prob__word" data-prob-word="lead">{word}</span>{' '}
+                  <span className="ff-prob__word" data-prob-word="lead"><span data-prob-ink="">{word}</span></span>{' '}
                 </span>
               ))}
               <img
                 className="ff-prob__sticker ff-prob__sticker--mid"
                 src={`/assets/sticker-${config.field}.webp`}
+                width={config.field === 'problem' ? 1728 : 862}
+                height={config.field === 'problem' ? 2092 : 1086}
                 alt=""
               />
               {' '}
@@ -325,12 +367,14 @@ function PaperScreen({
                   line break opportunity, and a sticker alone on a line reads as
                   a stray. */}
               <span className="ff-prob__end">
-                <span className="ff-prob__word" data-prob-word="last">{config.word}</span>
+                <span className="ff-prob__word" data-prob-word="last"><span data-prob-ink="">{config.word}</span></span>
                 <span className="ff-prob__end-sticker">
                   {' '}
                   <img
                     className="ff-prob__sticker"
                     src={`/assets/sticker-${config.field}.webp`}
+                    width={config.field === 'problem' ? 1728 : 862}
+                    height={config.field === 'problem' ? 2092 : 1086}
                     alt=""
                   />
                 </span>
@@ -339,17 +383,21 @@ function PaperScreen({
           )}
 
           <div className="ff-prob__panel" data-prob-part="panel">
-            <div className="ff-prob__sheet">
+            <div className="ff-prob__sheet" data-more-below={moreBelow || undefined}>
               <textarea
                 className="ff-prob__text"
                 data-prob-part="field"
                 ref={field}
                 aria-label={config.label}
-                readOnly={!editing}
+                readOnly={!desktopEditing}
+                onScroll={measureScroll}
                 value={value}
                 onClick={() => setEditing(true)}
                 onChange={(event) => update(event.target.value)}
               />
+              <span className="ff-prob__scroll-track" ref={scrollRail} aria-hidden="true">
+                <span className="ff-prob__scroll-handle" ref={scrollThumb} />
+              </span>
             </div>
 
             <div className="ff-prob__editrow" data-prob-part="edit">
@@ -361,7 +409,7 @@ function PaperScreen({
                 <svg className="ff-prob__edit-outline" viewBox="0 0 170 55" preserveAspectRatio="none" aria-hidden="true">
                   <rect x="1" y="1" width="168" height="53" rx="26.5" />
                 </svg>
-                {editing ? null : (
+                {desktopEditing ? null : (
                   /* The reference's own pencil, at its own weights. */
                   <svg
                     viewBox="0 0 24 24"
@@ -377,9 +425,11 @@ function PaperScreen({
                     <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
                   </svg>
                 )}
-                {editing ? 'Done' : 'edit'}
+                {desktopEditing ? 'Done' : 'edit'}
               </button>
             </div>
+          </div>
+
           </div>
 
           {/* Collapsed rather than hidden, exactly as there — its height and
@@ -420,5 +470,13 @@ function PaperScreen({
         </div>
       </div>
     </div>
+    {mobileEditing && root.current && editorOrigin.current && createPortal(
+      <MobileAnswerEditor value={value} label={config.label} review={root.current} origin={editorOrigin.current}
+        message={alert ?? (loud ? status : null)} onChange={update} onDone={() => {
+          setEditingState(false);
+          requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>('.ff-prob__edit')?.focus({ preventScroll: true }));
+        }} />, document.body,
+    )}
+    </>
   );
 }

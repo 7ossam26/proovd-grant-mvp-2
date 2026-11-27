@@ -12,6 +12,13 @@ function appWithSecurityHeaders() {
 }
 
 describe('security headers', () => {
+  it('allows the self-contained upload worker to run WebAssembly in isolation', async () => {
+    const app = appWithSecurityHeaders();
+    const worker = await request(app).get('/image-compression/worker.js');
+    expect(worker.headers['content-security-policy']).toBe("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'");
+    const page = await request(app).get('/admin');
+    expect(page.headers['content-security-policy']).not.toContain('wasm-unsafe-eval');
+  });
   it('allows the supplied final dashboard to execute its embedded code', async () => {
     const response = await request(appWithSecurityHeaders()).get('/founder-dashboard-final.html');
 
@@ -37,8 +44,8 @@ describe('security headers', () => {
     const policy = String(response.headers['content-security-policy']);
 
     expect(policy).toContain("frame-src 'self' https://www.youtube-nocookie.com https://www.tiktok.com https://www.instagram.com https://open.spotify.com https://embed.podcasts.apple.com");
-    // A YouTube video's still is YouTube's own picture, a podcast's is Apple's; every other picture is the site's or held inline.
-    expect(policy).toContain("img-src 'self' data: https://i.ytimg.com https://*.mzstatic.com https://i.scdn.co");
+    expect(policy).toContain("img-src 'self' data: https://i.ytimg.com https://*.mzstatic.com https://i.scdn.co https://pbs.twimg.com");
+    expect(policy).toContain("media-src 'self' data: https:");
     expect(policy).toContain("default-src 'self'");
     // The supplied dashboard is a document of its own and frames nothing.
     const dashboard = await request(appWithSecurityHeaders()).get('/founder-dashboard-final.html');

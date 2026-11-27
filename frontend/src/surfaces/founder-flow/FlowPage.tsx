@@ -1,3 +1,4 @@
+import { FlowBackButton, FlowMobileChrome } from './FlowMobileChrome.js';
 /**
  * The full-bleed page primitive — Founder Flow v2, Session B, 2026-08-18.
  *
@@ -49,6 +50,7 @@ import { useProovdMotion } from '../../motion/MotionProvider.js';
 import { HelpDrawer } from './HelpDrawer.js';
 import { SupportBookshelf } from './SupportBookshelf.js';
 import './flow-back.css';
+import './intro-viewport.css';
 import { SetupChangeRequests } from '../founder/SetupChangeRequests.js';
 import { PITCH_DEMO } from './referenceWalkthrough.js';
 
@@ -122,6 +124,17 @@ export function useFlowNav(): FlowNav {
   return nav;
 }
 
+/*
+  Phones: pages that never scroll (intro-viewport.css). Each fills the
+  screen like an app view, with no rubber-band bounce. At first this was the
+  intro pages and Colour. On 2026-11-26 the owner asked for every page from
+  the invite through Application Review: "close scrolling in this screen and
+  every screen before it on mobile".
+*/
+const VIEWPORT_LOCKED_PAGES = new Set<string>(
+  FOUNDER_FLOW_PAGES.slice(0, FOUNDER_FLOW_PAGES.findIndex((page) => page.id === 'application-review') + 1).map((page) => page.id),
+);
+
 interface FlowPageProps {
   /** An id from `FOUNDER_FLOW_PAGES`. The help drawer marks it current. */
   pageId: string;
@@ -149,6 +162,8 @@ export function FlowPage({ pageId, param, meta, badge, children }: FlowPageProps
   const navigate = useNavigate();
   const stageRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
+
+  const viewportLocked = VIEWPORT_LOCKED_PAGES.has(pageId);
 
   // Phones: centred at rest, lifted above the keyboard while a field is in
   // use. See keyboardLift.ts.
@@ -212,7 +227,8 @@ export function FlowPage({ pageId, param, meta, badge, children }: FlowPageProps
 
   return (
     <FlowNavContext.Provider value={{ leave, leaveToPage, swapToPage, param }}>
-      <main className="ff" ref={mainRef} data-flow-page={pageId} data-back-navigation={hasBackNavigation || undefined}>
+      <main className="ff" ref={mainRef} data-flow-page={pageId} data-viewport-locked={viewportLocked || undefined} data-back-navigation={hasBackNavigation || undefined}>
+        <FlowMobileChrome enabled={hasBackNavigation} pageId={pageId} param={param}>
         <div className="ff__stage" ref={stageRef}>
           <div className="ff__top">
             {/* Not a link. A draft address is not a site, and the way out of a
@@ -233,7 +249,7 @@ export function FlowPage({ pageId, param, meta, badge, children }: FlowPageProps
           </div>
 
           <div className="ff__body">{children}</div>
-          {fallbackBack && <button type="button" className="ff-flow__back" aria-label={`Back to ${fallbackBack.title}`} onClick={() => leaveToPage(fallbackBack.id, -1)}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Back</button>}
+          {fallbackBack && <FlowBackButton type="button" className="ff-flow__back" aria-label={`Back to ${fallbackBack.title}`} onClick={() => leaveToPage(fallbackBack.id, -1)}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Back</FlowBackButton>}
 
           {['voice', 'threshold', 'faqs', 'rewards'].includes(pageId) ? (
             <SetupChangeRequests campaignId={param} floating />
@@ -254,6 +270,7 @@ export function FlowPage({ pageId, param, meta, badge, children }: FlowPageProps
           ) : null}
         </div>
         <SupportBookshelf pageId={pageId} param={param} />
+        </FlowMobileChrome>
       </main>
     </FlowNavContext.Provider>
   );

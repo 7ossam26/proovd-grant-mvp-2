@@ -9,6 +9,7 @@
 .ff-product__help { min-height:44px; border:0; padding:0; background:none; color:#41ed98; font:900 clamp(16px,.98vw,20px)/1.2 'Satoshi',sans-serif; text-transform:uppercase; text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
 .ff-product__stage { min-height:100svh; display:flex; align-items:center; padding:160px 24px 120px; }
 .ff-product__col { position:relative; width:min(70vw,72.25svh,914px); margin:0 auto; container-type:inline-size; }
+.ff-product__heading { display:contents; }
 .ff-product__pill { display:table; margin:0 auto 7.7cqw; padding:1.4cqw 2cqw; border-radius:1.6cqw; background:#f9fcd3; color:#013f17; font-size:3.06cqw; line-height:1.2; font-weight:700; white-space:nowrap; }
 .ff-product__head { margin:0 0 7.6cqw; color:#013f17; font-size:6.88cqw; line-height:1.3; font-weight:500; letter-spacing:-.01em; white-space:nowrap; }
 .ff-product__panel { display:grid; grid-template-columns:63% 1fr; gap:1.5cqw; min-height:44.7cqw; align-items:start; }
@@ -56,6 +57,8 @@
 }
 .ff-product__view { margin-top:2.4cqw; padding:0; border:0; background:none; color:inherit; font:400 1.75cqw/1.3 'Satoshi',sans-serif; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
 .ff-product__filemeta { display:block; margin-top:12px; font-size:14px; line-height:1.4; }
+.ff-product__receipt { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 12px; margin-top:8px; font-size:14px; line-height:1.4; }
+.ff-product__receipt .ff-product__view { margin-top:0; font:inherit; }
 .ff-product__approval { display:flex; align-items:center; gap:10px; color:#013f17; font-size:16px; }
 .ff-product__approval input { accent-color:#41ed98; width:20px; height:20px; }
 .ff-product__cta { display:block; margin-top:6.7cqw; width:100%; height:11.15cqw; min-height:56px; border:0; border-radius:2.2cqw; background:#41ed98; color:#fafafa; box-shadow:inset 0 4px 16px rgb(255 255 255 / 75%); font:900 4.8cqw/1.2 'Satoshi',sans-serif; cursor:pointer; }
@@ -160,8 +163,6 @@
    keyboardLift.ts glides the column. Shared by the visuals and logo steps. */
 @media(max-width:600px) {
  .ff[data-input-active='true'] .ff-product__stage { align-items:flex-start; padding-top:calc(76px + env(safe-area-inset-top,0px)); }
- /* Visuals holds its pill in a slot; the logo step puts the pill straight in the column. */
- .ff[data-input-active='true'] :is(.ff-product__discount-slot, .ff-product__col > .ff-product__pill) { display:none; }
  .ff[data-input-active='true'] .ff-product__drop { height:120px; padding:16px 20px; }
  .ff[data-input-active='true'] .ff-product__drop svg { width:40px; height:40px; }
  .ff[data-input-active='true'] .ff-product__droplabel { margin-top:8px; }
@@ -185,20 +186,57 @@
  .ff-product__help { padding-inline:8px; margin-inline:-8px; }
  .ff-product__discount-slot { margin-bottom:clamp(12px,calc(5.6svh - 23.6px),22px); }
  .ff-product__head { font-size:clamp(27px,calc(4svh + 1.6px),34px); margin-bottom:clamp(16px,calc(6.8svh - 27px),28px); }
- .ff-product__drop { height:clamp(150px,calc(41.8svh - 99.4px),240px); padding-top:clamp(24px,calc(5.65svh - 9.9px),36px); padding-bottom:12px; }
+ .ff-product__drop { height:clamp(204px,calc(48svh - 60px),340px); justify-content:center; padding:24px 20px; }
  .ff-product__drop svg { width:clamp(52px,calc(15.8svh - 48.4px),80px); height:clamp(52px,calc(15.8svh - 48.4px),80px); }
  .ff-product__droplabel { margin-top:clamp(10px,calc(5.65svh - 25.9px),20px); }
  .ff-product__droptypes { margin-top:clamp(6px,calc(3.4svh - 15.5px),12px); }
  .ff-product__linkrow { height:clamp(52px,7.4svh,60px); }
- .ff-product__linkrow .ff-product__link { align-self:stretch; }
+ /* Give WebKit's native editing line a stable box instead of stretching it
+    with the upload panel. Padding keeps the whole row easy to tap. */
+ .ff-product__linkrow .ff-product__link { align-self:center; height:44px; line-height:24px; padding-block:10px; appearance:none; -webkit-appearance:none; caret-color:#013f17; }
  .ff-product__cta { height:clamp(52px,7.4svh,60px); font-size:clamp(21px,3.2svh,26px); }
  .ff-product__filex,.ff-logo .ff-brandlogo__file button,.ff-logo__link-card button { position:relative; }
  :is(.ff-product__filex,.ff-logo .ff-brandlogo__file button,.ff-logo__link-card button)::after { content:''; position:absolute; inset:-6px; }
  .ff-product__view { padding-block:10px; margin-block:2px -10px; }
- /* Typing a link on a short screen (under 770px): there is not room above the
-    keyboard for the title, the box and the link row, and the column used to
-    ride up until the title sat on top of the logo. The title steps aside
-    while the keyboard is up and comes back when it goes down (the "* 9999"
-    clamps are that switch on the screen's height). */
- .ff[data-input-active='true'] .ff-product__head { max-height:clamp(0px,calc((100svh - 769px) * 9999),12em); margin-bottom:clamp(0px,calc((100svh - 769px) * 9999),28px); overflow:hidden; }
+}
+
+/* The headline retracts while the upload target grows into its space.
+   The fixed-height column keeps the editing line and Next anchored throughout. */
+@media(max-width:600px) {
+ .ff:is([data-flow-page='visuals'],[data-flow-page='branding']) { --kb-clearance:12px; --kb-nav-clear:60px; --kb-compact-below:240; --kb-tight-below:180; }
+ .ff-product__col { top:var(--kb-enter-y,0px); }
+ .ff-product__heading { display:block; flex:none; overflow:hidden; margin-bottom:24px; }
+ .ff .ff-product__heading > .ff-guide-heading { margin:0; }
+ .ff[data-input-active='true'] .ff-product__heading { height:0; max-height:max(0px,calc(var(--kb-room) - 160px)); margin-bottom:0; pointer-events:none; }
+ .ff[data-input-active='true'] .ff-product .ff-product__col {
+   position:fixed; z-index:20; top:calc(var(--kb-top,0px) + 60px + clamp(0px,var(--kb-enter-y,0px),var(--kb-travel-room,0px))); left:20px; right:20px;
+   display:flex; flex-direction:column; width:auto; height:var(--kb-room); margin:0; max-height:var(--kb-room);
+   overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
+ }
+ .ff:is([data-flow-page='visuals'],[data-flow-page='branding'])[data-input-active='true'] > .ff-mobile-nav { top:calc(var(--kb-top,0px) + 8px); }
+ .ff[data-input-active='true'] .ff-product :is(.ff-product__listwrap,.ff-logo__files,.ff-logo__link-card) { display:none; }
+ .ff[data-input-active='true'] .ff-product__col > [data-guide-reveal]:not(.ff-product__footer) { display:block; flex:1; min-height:0; }
+ .ff[data-input-active='true'] .ff-product .ff-product__left { display:flex; flex-direction:column; height:100%; min-height:0; }
+ .ff[data-input-active='true'] .ff-product .ff-product__drop { flex:1; min-height:0; height:auto; padding:8px 16px; overflow:hidden; }
+ .ff[data-input-active='true'] .ff-product .ff-product__drop svg { width:36px; height:36px; }
+ .ff[data-input-active='true'] .ff-product .ff-product__droplabel { margin-top:6px; font-size:20px; }
+ .ff[data-input-active='true'] .ff-product .ff-product__droptypes { display:none; }
+ .ff[data-input-active='true'] .ff-product__footer { position:static; flex:none; margin:12px 0 0; padding:0; background:none; }
+ .ff[data-input-active='true'] .ff-product__footer::after { display:none; }
+ .ff[data-input-active='true'] .ff-product .ff-product__linkrow { flex:none; height:52px; }
+ .ff[data-input-active='true'] .ff-product .ff-product__cta { height:52px; min-height:52px; font-size:26px; }
+ .ff[data-input-active='true'] .ff-product__link:focus::placeholder { color:rgb(162 175 168 / 70%); }
+ .ff-product__col[data-kb-settling] .ff-product__link { caret-color:transparent; }
+ .ff[data-kb-compact] .ff-product .ff-product__drop { height:auto; padding:4px 16px; flex-direction:row; justify-content:center; gap:10px; }
+ .ff[data-kb-compact] .ff-product .ff-product__drop svg { width:32px; height:32px; }
+ .ff[data-kb-compact] .ff-product .ff-product__droplabel { margin:0; font-size:18px; }
+ .ff[data-kb-compact] .ff-product .ff-product__droptypes { display:none; }
+ .ff[data-kb-compact] .ff-product .ff-product__linkrow { height:48px; }
+ .ff[data-kb-compact] .ff-product .ff-product__cta { height:48px; min-height:48px; font-size:24px; }
+ .ff[data-kb-compact] .ff-product__footer { margin-top:10px; }
+ .ff[data-kb-tight] .ff-product .ff-product__drop { display:none; }
+ .ff[data-kb-tight] .ff-product .ff-product__linkrow { flex:1; min-height:48px; }
+}
+@media(max-width:600px) and (max-height:620px) {
+ .ff .ff-product__stage { padding-top:64px; padding-bottom:24px; }
 }

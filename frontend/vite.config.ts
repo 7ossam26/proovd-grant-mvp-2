@@ -1,9 +1,10 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
+import { compressionAssets } from './compression/build.mjs';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), compressionAssets()],
 
   // frontend/public/ is served verbatim — GSAP vendor files, proovd.css, and
   // proovd-motion.js must not be bundled or transformed (DNA §6.7).
@@ -21,10 +22,10 @@ export default defineConfig({
 
   server: {
     port: 5173,
-    // In development, proxy /api/* and /healthz to the backend.
+    // Compose publishes the test API on IPv4 loopback. Use the same address for API and health.
     proxy: {
-      '/api': 'http://localhost:3000',
-      '/healthz': 'http://localhost:3000',
+      '/api': 'http://127.0.0.1:3000',
+      '/healthz': 'http://127.0.0.1:3000',
     },
   },
 });

@@ -141,6 +141,7 @@ export interface CreatorMetrics {
 }
 
 export interface CreatorInvitationState {
+  localEmailTesting?: boolean;
   landing: CreatorLanding;
   profile: CreatorProfile;
   conditional: CreatorConditional;
@@ -508,9 +509,6 @@ export const creatorSignIn = (email: string, password: string): Promise<unknown>
     method: 'POST',
     body: JSON.stringify({ email, password }),
   });
-
-export const creatorSignOut = (): Promise<unknown> =>
-  sessionCall('/api/auth/sign-out', { method: 'POST', body: JSON.stringify({}) });
 
 /* ── The active-partnership surface (§18, Phase 14c) ──────────────────────── */
 
@@ -923,6 +921,7 @@ export interface AccountMatches {
 }
 
 export const fetchAccountMatches = (): Promise<AccountMatches> => sessionCall('/api/creator/matches');
+export const checkClaimedInvitation = (token: string) => sessionCall<{ claimed: true }>(`${base(token)}/claimed-account`);
 
 /**
  * What an account changes about itself from its homepage's settings (2026-11-20): the handle, audience and bio a

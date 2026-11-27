@@ -151,7 +151,7 @@ export const PREFILL_AFFILIATE_TYPES = [
   { id: 'podcast_host', label: 'Podcast host' },
   { id: 'community_owner', label: 'Community owner' },
   { id: 'course_instructor', label: 'Course instructor' },
-  { id: 'student_affiliate', label: 'Student affiliate' },
+  { id: 'student_affiliate', label: 'Student club' },
   { id: 'network_distributor', label: 'Network distributor' },
   { id: 'niche_marketer', label: 'Niche marketer' },
 ] as const;

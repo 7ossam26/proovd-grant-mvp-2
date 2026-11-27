@@ -23,7 +23,9 @@ import {
   randomUUID,
   timingSafeEqual,
 } from 'node:crypto';
-import { and, desc, eq, isNull, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import { campaigns, campaignAffiliateAssociations } from '../db/schema/domain.js';
+import { affiliateSignupProfiles } from '../db/schema/affiliate-signup.js';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { secureTokens, type SecureToken } from '../db/schema/tokens.js';
 import {
@@ -290,7 +292,7 @@ export function createTokenService({
   allowClaimedInvitationReuse = false,
 }: TokenServiceDeps) {
   /**
-   * Founder invitation links must be copyable by an authenticated Admin after
+   * Founder and affiliate invitation links must be copyable by an authenticated Admin after
    * an email send. Their raw value is therefore derived from the token row id
    * with the deployment secret rather than stored in plaintext. A database
    * dump still contains only the ordinary SHA-256 verifier; reconstructing the
@@ -303,8 +305,18 @@ export function createTokenService({
       .update(`proovd:founder-draft-link:v1|${tokenId}`)
       .digest('base64url');
 
+  const affiliateInvitationRaw = (id: string): string =>
+    createHmac('sha256', secret).update(`proovd:affiliate-invitation-link:v1|${id}`).digest('base64url');
+
+  function recoverAffiliateInvitationRaw(token: Pick<SecureToken, 'id' | 'scope' | 'tokenHash'>): string | null {
+    if (token.scope !== 'affiliate_invitation') return null;
+    const raw = affiliateInvitationRaw(token.id);
+    return safeCompareHex(hashToken(raw), token.tokenHash) ? raw : null;
+  }
+
   const rawFor = (scope: SecureToken['scope'], tokenId: string): string =>
-    scope === 'founder_draft' ? founderDraftRaw(tokenId) : generateRawToken();
+    scope === 'founder_draft' ? founderDraftRaw(tokenId) :
+    scope === 'affiliate_invitation' ? affiliateInvitationRaw(tokenId) : generateRawToken();
 
   function recoverFounderDraftRaw(
     token: Pick<SecureToken, 'id' | 'scope' | 'tokenHash'>,
@@ -317,7 +329,7 @@ export function createTokenService({
   /**
    * Issues a brand-new token and its lineage.
    *
-   * The raw value is returned to the issuer. Founder draft values can later be
+   * The raw value is returned to the issuer. Founder and affiliate invitation values can later be
    * reconstructed by this service for authenticated Admin display; other
    * scopes remain unrecoverable. A caller coupling issuance to delivery can
    * pass its transaction executor, so a provider refusal rolls the new row and
@@ -827,6 +839,13 @@ export function createTokenService({
       return reject('attempt limit exceeded', row.id);
     }
 
+    if (row.scope === 'affiliate_invitation' && row.associationId) {
+      const [archived] = await db.select({ id: campaigns.id }).from(campaignAffiliateAssociations)
+        .innerJoin(campaigns, eq(campaigns.id, campaignAffiliateAssociations.campaignId))
+        .where(and(eq(campaignAffiliateAssociations.id, row.associationId), isNotNull(campaigns.archivedAt))).limit(1);
+      if (archived) return reject('campaign archived', row.id);
+    }
+
     // `first_used_at` is set only while it is still null (§31.9, Phase 23b) —
     // the SQL CASE rather than a read-then-write, so two concurrent
     // verifications cannot both see null and both write. The trigger would
@@ -1068,16 +1087,31 @@ export function createTokenService({
     return expired.map((r) => r.campaignDraftId).filter((id): id is string => !!id);
   }
 
+  async function ownsClaimedAffiliateInvitation(raw: string, userId: string) {
+    if (raw.length < 32 || raw.length > 256) return false;
+    const hash = hashToken(raw);
+    const [row] = await db.select({ hash: secureTokens.tokenHash }).from(secureTokens)
+      .innerJoin(affiliateSignupProfiles, eq(affiliateSignupProfiles.associationId, secureTokens.associationId))
+      .innerJoin(campaignAffiliateAssociations, eq(campaignAffiliateAssociations.id, secureTokens.associationId))
+      .innerJoin(campaigns, eq(campaigns.id, campaignAffiliateAssociations.campaignId))
+      .where(and(eq(secureTokens.tokenHash, hash), eq(secureTokens.scope, 'affiliate_invitation'),
+        eq(secureTokens.revokedReason, 'claimed'), isNotNull(secureTokens.claimedAt),
+        eq(affiliateSignupProfiles.claimedUserId, userId), isNull(affiliateSignupProfiles.testArchivedAt), isNull(campaigns.archivedAt)));
+    return !!row && safeCompareHex(row.hash, hash);
+  }
+
   return {
     issue,
     rotate,
     recoverFounderDraftRaw,
+    recoverAffiliateInvitationRaw,
     verify,
     claimDraft,
     claimAffiliateInvitation,
     issueFounderEmailCode,
     issueFounderFlowSession,
     resolveFounderDraftReference,
+    ownsClaimedAffiliateInvitation,
     verifyFounderEmailCode,
     revoke,
     revokeDraftTokens,

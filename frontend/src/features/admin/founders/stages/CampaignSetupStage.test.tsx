@@ -580,6 +580,12 @@ vi.mock('../../../../surfaces/founder/api.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../../surfaces/founder/api.js')>()),
   fileChecksum: async () => 'a'.repeat(64),
 }));
+vi.mock('../../../../lib/uploadCompression.js', async (original) => ({
+  ...(await original<typeof import('../../../../lib/uploadCompression.js')>()),
+  uploadFileImage: async (file: File) => file.type.startsWith('image/')
+    ? new File(['encoded'], 'hero.webp', { type: 'image/webp' })
+    : file,
+}));
 
 describe('The page settings Admin sets for the campaign (2026-11-16)', () => {
   const withReviews = (reviews: Record<string, unknown>) => ({ design: { v: 1, brand: null, items: {}, reviews } });
@@ -651,10 +657,10 @@ describe('The page settings Admin sets for the campaign (2026-11-16)', () => {
     expect(fetch.mock.calls[0]![0]).toBe(`/api/admin/campaigns/${campaignId}/setup/uploads`);
     expect(bodyOf(fetch, 0)).toEqual({
       purpose: 'workflow_shot',
-      contentType: 'image/png',
-      byteSize: 4,
+      contentType: 'image/webp',
+      byteSize: 7,
       checksumSha256: 'a'.repeat(64),
-      filename: 'hero.png',
+      filename: 'hero.webp',
     });
     expect(fetch.mock.calls[1]![0]).toBe('https://storage.example/put');
     expect(fetch.mock.calls[2]![0]).toBe(`/api/admin/campaigns/${campaignId}/setup/uploads/shot1/verify`);

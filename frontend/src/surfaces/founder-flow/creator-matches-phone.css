@@ -1,0 +1,151 @@
+/* Choose your affiliates on a phone (2026-11-27): one affiliate a screen, set out as an App Store page sets out an
+   app, from the owner's pick of three sketches modelled on a real affiliate. Drawn only at the flow's phone width
+   (`usePhoneLayout`, 600px), under `.creator-matches--phone`, so the desktop's composition and Admin's picture of a
+   profile keep their own rules. It all fits one screen: the row of their work takes what the rest leaves. */
+.creator-matches.creator-matches--phone {
+  --match-unit:1px;
+  --cmp-ink:#001407; --cmp-grey:#77817e; --cmp-body:#4b5a51; --cmp-forest:#013f17; --cmp-mint:#41ed98; --cmp-pale:#e4e9e6; --cmp-hair:#e1e6e3; --cmp-todo:#cfd7d3;
+  overflow:hidden; display:flex; flex-direction:column; gap:10px;
+  padding:calc(66px + env(safe-area-inset-top, 0px)) 20px calc(14px + env(safe-area-inset-bottom, 0px));
+  color:var(--cmp-ink);
+}
+/* The affiliate showing: what moves when the next one comes or the one before goes back. */
+.creator-matches--phone .cmp { flex:1 1 0; min-height:0; display:flex; flex-direction:column; gap:12px; background:#fafafa; view-transition-name:cm-profile; }
+
+/* Who they are: their face, name and what they make on the left, small enough that a long name is not cut, and
+   their channels, each its own mark, on the right (2026-11-27, the owner). Their face takes a quiet ring, Proovd's
+   green once accepted, and an answer tints it as the desktop's row of faces does: green accepted, red passed. */
+.creator-matches--phone .cmp__head { flex:none; display:grid; grid-template-columns:52px minmax(0, 1fr) auto; column-gap:14px; align-items:center; padding-left:4px; }
+.creator-matches--phone .cmp__face { position:relative; display:grid; place-items:center; width:52px; height:52px; border-radius:50%; overflow:hidden; background:#e1e9e4; color:var(--cmp-forest); font-size:18px; font-weight:600; outline:2px solid var(--cmp-todo); outline-offset:2px; transition:outline-color .3s ease; }
+.creator-matches--phone .cmp__face[data-decision='accepted'] { outline-color:var(--cmp-mint); }
+.creator-matches--phone .cmp__face img { display:block; width:100%; height:100%; object-fit:cover; }
+.creator-matches--phone .cmp__face::after { content:''; position:absolute; inset:0; border-radius:50%; background:transparent; transition:background-color .3s ease; }
+.creator-matches--phone .cmp__face[data-decision='accepted']::after { background:rgb(65 237 152 / 46%); }
+.creator-matches--phone .cmp__face[data-decision='passed']::after { background:rgb(255 59 48 / 44%); }
+.creator-matches--phone .cmp__who { min-width:0; }
+.creator-matches--phone .cmp__name { margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--cmp-ink); font-size:20px; font-weight:700; line-height:24px; letter-spacing:-.02em; }
+.creator-matches--phone .cmp__niche { margin:1px 0 0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--cmp-grey); font-size:14px; font-weight:500; line-height:18px; }
+.creator-matches--phone .cmp__head .creator-matches__socials { display:flex; align-items:center; gap:0; margin-right:-6px; }
+.creator-matches--phone .cmp__head .creator-matches__socials > a,
+.creator-matches--phone .cmp__head .creator-matches__socials > span { display:grid; place-items:center; width:30px; height:30px; flex:none; }
+.creator-matches--phone .cmp__head .creator-matches__socials img,
+.creator-matches--phone .cmp__head .creator-matches__socials svg,
+.creator-matches--phone .cmp__head .creator-matches__brand-mark { width:19px; height:19px; }
+
+/* Their numbers on one line, without dividers, each over its word (2026-11-27, the owner): the first at the page's
+   left edge and the last at its right, as their name and channels are above; more than fit run on to the side. */
+.creator-matches--phone .cmp__nums { flex:none; display:flex; justify-content:space-between; gap:16px; margin:0 -20px; padding:0 20px; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; }
+.creator-matches--phone .cmp__nums::-webkit-scrollbar { display:none; }
+.creator-matches--phone .cmp__nums > div { flex:none; display:flex; flex-direction:column; }
+.creator-matches--phone .cmp__nums dd { order:-1; margin:0; font-size:19px; font-weight:700; line-height:1.15; letter-spacing:-.02em; white-space:nowrap; }
+.creator-matches--phone .cmp__nums dt { margin-top:3px; color:var(--cmp-grey); font-size:12px; font-weight:500; line-height:1.25; white-space:nowrap; }
+
+/* Their work: every piece in a row you swipe through, the next peeking in, each the dashboard's Live Posts card in its
+   own shape (376 x 556.5), as tall as the screen leaves room for. */
+.creator-matches--phone .cmp__shelf { flex:1 1 0; min-height:0; display:flex; gap:10px; margin:0 -20px; padding:0 20px; list-style:none; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; scroll-snap-type:x mandatory; scroll-padding-inline:20px; scrollbar-width:none; }
+.creator-matches--phone .cmp__shelf::-webkit-scrollbar { display:none; }
+.creator-matches--phone .cmp__shelf::after { content:''; flex:0 0 10px; }
+.creator-matches--phone .cmp__slot { position:relative; flex:none; height:100%; aspect-ratio:376 / 556.5; container-type:inline-size; scroll-snap-align:start; }
+.creator-matches--phone .cmp__slot[data-slide='course'] .creator-matches__expand { bottom:calc(25% + 8px); }
+/* A thin stroke round every card that has no outline of its own (2026-11-27, the owner): a picture or still set to fit
+   whole, wider than the card, then still shows the card's own shape, so every piece in the row reads as one size. */
+.creator-matches--phone .cmp__slot:not(:has(.home-live__media--outlined))::after { content:''; position:absolute; inset:0; z-index:1; border-radius:calc(24 * 100cqw / 376); box-shadow:inset 0 0 0 1px rgb(0 20 7 / 14%); pointer-events:none; }
+
+/* Their words: two lines, then "more", which opens them whole along with Schedule a call. */
+.creator-matches--phone .cmp__words { position:relative; flex:none; min-height:22px; }
+.creator-matches--phone .cmp__bio { margin:0; padding-right:52px; color:var(--cmp-body); font-size:16px; font-weight:500; line-height:22px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+.creator-matches--phone .cmp__more { position:absolute; right:0; bottom:0; padding-left:28px; background:linear-gradient(90deg, rgb(250 250 250 / 0%), #fafafa 22px); color:var(--cmp-forest); font-size:16px; font-weight:700; line-height:22px; text-decoration:underline; text-decoration-color:var(--cmp-mint); text-decoration-thickness:2px; text-underline-offset:4px; }
+.creator-matches--phone .cmp__more::after { content:''; position:absolute; inset:-11px -8px -11px 0; }
+
+/* What is said about the answer: that the affiliate passed, or that it could not be saved. */
+.creator-matches--phone .cmp__notices { flex:none; }
+.creator-matches--phone .cmp__notices:empty { display:none; }
+.creator-matches--phone .cmp__notices .creator-matches__notice { margin:0; color:var(--cmp-forest); font-size:14px; line-height:1.35; }
+
+/* The two answers under the thumb: Pass quiet, Accept in Proovd's green. The one given says so (Passed, Accepted), with
+   no ring round it (2026-11-27, the owner); tapped again it keeps it and goes on, and the other changes it. */
+.creator-matches--phone .creator-matches__actions { flex:none; display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0; }
+.creator-matches--phone .creator-matches__actions button { display:flex; align-items:center; justify-content:center; gap:8px; height:50px; border:0; border-radius:14px; box-shadow:none; outline:none; font-size:17px; font-weight:700; line-height:1; transition:background-color .25s ease, transform .3s cubic-bezier(.2, .9, .3, 1.2); }
+.creator-matches--phone .creator-matches__actions button:active:not(:disabled) { transform:scale(.96); }
+.creator-matches--phone .creator-matches__actions .creator-matches__pass,
+.creator-matches--phone .creator-matches__actions .creator-matches__pass:hover:not(:disabled) { background:var(--cmp-pale); color:var(--cmp-forest); }
+.creator-matches--phone .creator-matches__actions .creator-matches__accept,
+.creator-matches--phone .creator-matches__actions .creator-matches__accept:hover:not(:disabled) { background:var(--cmp-mint); color:#fafafa; }
+.creator-matches--phone .creator-matches__actions .creator-matches__accept::before { content:''; width:16px; height:16px; background:currentColor; -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E") center / contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E") center / contain no-repeat; }
+.creator-matches--phone .creator-matches__actions button:disabled { opacity:.7; }
+
+/* Its sheets, from the bottom: their words whole, and the letter asking for a call. */
+body:has(.creator-matches-dialog--sheet) .creator-matches-dialog__overlay { background:rgb(0 20 7 / 30%); }
+.creator-matches-dialog.creator-matches-dialog--sheet {
+  top:auto; left:0; right:0; bottom:0; transform:none; width:100%; max-height:88svh;
+  padding:8px 20px calc(24px + env(safe-area-inset-bottom, 0px)); border-radius:26px 26px 0 0; background:#fafafa; color:#001407;
+  animation:cm-sheet-in .45s cubic-bezier(.22, 1, .36, 1);
+}
+.creator-matches-dialog.creator-matches-dialog--sheet::before { content:''; display:block; width:38px; height:5px; margin:0 auto 16px; border-radius:3px; background:#cfd7d3; }
+.creator-matches-dialog.creator-matches-dialog--sheet h2 { margin:0 0 8px; font-size:26px; font-weight:500; line-height:1.2; letter-spacing:-.02em; }
+.creator-matches-dialog.creator-matches-dialog--sheet p { margin:0; color:#4b5a51; font-size:15px; line-height:1.45; }
+.creator-matches-dialog.creator-matches-dialog--sheet .creator-matches-dialog__kicker { margin:0 0 6px; color:#77817e; font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+.creator-matches-dialog.creator-matches-dialog--sheet .creator-matches-dialog__words { font-size:17px; font-weight:500; line-height:1.5; }
+.creator-matches-dialog.creator-matches-dialog--sheet label { display:block; margin-top:16px; color:#4b5a51; font-size:14px; font-weight:600; }
+.creator-matches-dialog.creator-matches-dialog--sheet textarea { min-height:132px; margin-top:8px; padding:12px 14px; border:0; border-radius:14px; background:#f6f7f6; box-shadow:inset 0 0 0 1px #e1e6e3; color:#001407; font:500 16px/1.45 'Satoshi', sans-serif; outline:none; resize:none; }
+.creator-matches-dialog.creator-matches-dialog--sheet textarea:focus { box-shadow:inset 0 0 0 2px #41ed98; }
+.creator-matches-dialog.creator-matches-dialog--sheet .creator-matches-dialog__actions { flex-direction:column-reverse; align-items:stretch; gap:4px; margin-top:16px; }
+.creator-matches-dialog.creator-matches-dialog--sheet .creator-matches-dialog__actions button { min-height:44px; padding:0 12px; border-radius:14px; background:none; color:#77817e; font:600 15px 'Satoshi', sans-serif; }
+.creator-matches-dialog.creator-matches-dialog--sheet .creator-matches-dialog__actions button + button { height:50px; background:#41ed98; color:#fafafa; font-size:17px; font-weight:700; }
+@keyframes cm-sheet-in { from { transform:translateY(100%); } }
+
+/* This page's own bar on a phone (2026-11-27, the owner): Proovd's mark on the left where Back was; in the middle of
+   the page, which of them this is and three faces, a button that opens all of them; Help on the right as on every page. */
+@media (max-width:600px) {
+  .ff[data-flow-page='creator-matches'] > .ff-mobile-nav .ff-mobile-nav__main > img.cmp-bar__logo { inset:50% auto auto 0; transform:translateY(-50%); }
+  /* The faces sit beside Help (2026-11-27, the owner), whose button here is only as wide as a thumb needs. */
+  .ff[data-flow-page='creator-matches'] > .ff-mobile-nav .ff-mobile-nav__main > button { width:44px; }
+  .ff[data-flow-page='creator-matches'] > .ff-mobile-nav .cmp-bar { position:absolute; right:52px; top:50%; transform:translateY(-50%); pointer-events:auto; }
+  .ff[data-flow-page='creator-matches'] > .ff-mobile-nav .cmp-bar__all { position:relative; display:flex; align-items:center; gap:8px; height:34px; margin:0; padding:0 10px 0 12px; border:0; border-radius:17px; background:#edf0ee; color:#001407; font:800 13px/1 'Satoshi', sans-serif; letter-spacing:.01em; text-decoration:none; cursor:pointer; transition:transform .3s cubic-bezier(.2, .9, .3, 1.2); }
+  .ff[data-flow-page='creator-matches'] > .ff-mobile-nav .cmp-bar__all::after { content:''; position:absolute; inset:-5px -4px; }
+  .ff[data-flow-page='creator-matches'] > .ff-mobile-nav .cmp-bar__all:active { transform:scale(.96); }
+  .ff[data-flow-page='creator-matches'] > .ff-mobile-nav .cmp-bar__all > svg { width:10px; height:10px; margin-left:-1px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+  .cmp-bar__faces { display:flex; align-items:center; }
+  .cmp-bar__faces > span { position:relative; display:grid; place-items:center; width:22px; height:22px; margin-left:-6px; border-radius:50%; overflow:hidden; background:#e1e9e4; color:#013f17; font-size:9px; font-weight:700; box-shadow:0 0 0 1.5px #edf0ee; }
+  .cmp-bar__faces > span:first-child { margin-left:0; }
+  .cmp-bar__faces img { display:block; width:100%; height:100%; object-fit:cover; filter:grayscale(1); }
+  .cmp-bar__faces > span[data-current] { z-index:1; overflow:visible; outline:2px solid #41ed98; outline-offset:1px; }
+  .cmp-bar__faces > span[data-current] img { filter:none; border-radius:50%; }
+  .cmp-bar__faces > span[data-decision]::after { content:''; position:absolute; inset:0; border-radius:50%; background:rgb(65 237 152 / 46%); }
+  .cmp-bar__faces > span[data-decision='passed']::after { background:rgb(255 59 48 / 44%); }
+}
+
+/* "More": their words whole, then Schedule a call. */
+.creator-matches-dialog.creator-matches-dialog--sheet .creator-matches-dialog__ask { width:100%; height:50px; margin-top:18px; border:0; border-radius:14px; background:#e4e9e6; color:#013f17; font:700 17px 'Satoshi', sans-serif; cursor:pointer; }
+.creator-matches-dialog.creator-matches-dialog--sheet .creator-matches-dialog__ask:disabled { opacity:.5; }
+/* From the bar: all of them, by your answer, each opening their profile. */
+.creator-matches-dialog.creator-matches-dialog--list { max-height:82svh; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
+.creator-matches-dialog.creator-matches-dialog--list::-webkit-scrollbar { display:none; }
+.creator-matches-dialog.creator-matches-dialog--sheet .creator-matches-dialog__tally { margin:0 0 4px; color:#77817e; font-size:15px; font-weight:500; }
+.creator-matches-dialog.creator-matches-dialog--sheet .creator-matches-dialog__group { margin:16px 0 2px; color:#77817e; font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+.creator-matches-dialog__who { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; margin:0; padding:0; border:0; background:none; box-shadow:inset 0 -1px 0 #e1e6e3; color:#001407; font-family:'Satoshi', sans-serif; text-align:left; cursor:pointer; }
+.creator-matches-dialog__who:last-child { box-shadow:none; }
+.creator-matches-dialog__who > span:not(.creator-matches-dialog__face) { min-width:0; display:flex; flex-direction:column; }
+.creator-matches-dialog__who b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:16px; font-weight:700; letter-spacing:-.01em; }
+.creator-matches-dialog__who small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#77817e; font-size:13px; font-weight:500; }
+.creator-matches-dialog__who em { margin-left:auto; flex:none; color:#013f17; font-size:13px; font-style:normal; font-weight:700; }
+.creator-matches-dialog__face { position:relative; display:grid; place-items:center; flex:none; width:38px; height:38px; border-radius:50%; overflow:hidden; background:#e1e9e4; color:#013f17; font-size:13px; font-weight:700; }
+.creator-matches-dialog__face img { display:block; width:100%; height:100%; object-fit:cover; }
+.creator-matches-dialog__face[data-decision]::after { content:''; position:absolute; inset:0; border-radius:50%; background:rgb(65 237 152 / 46%); }
+.creator-matches-dialog__face[data-decision='passed']::after { background:rgb(255 59 48 / 44%); }
+
+/* From one affiliate to the next, as iOS pushes a page: the next comes in from the right over the last, which drifts a
+   third of the way left and dims; back, the one showing goes off to the right and the one before comes back. */
+::view-transition-old(cm-profile),
+::view-transition-new(cm-profile) { animation-duration:.5s; animation-timing-function:cubic-bezier(.32, .72, 0, 1); animation-fill-mode:both; mix-blend-mode:normal; }
+::view-transition-old(cm-profile) { animation-name:cm-push-old; }
+::view-transition-new(cm-profile) { animation-name:cm-push-new; }
+:root[data-matches-way='back']::view-transition-old(cm-profile) { animation-name:cm-pop-old; z-index:1; }
+:root[data-matches-way='back']::view-transition-new(cm-profile) { animation-name:cm-pop-new; }
+@keyframes cm-push-old { to { transform:translateX(-30%); opacity:.35; } }
+@keyframes cm-push-new { from { transform:translateX(100%); } }
+@keyframes cm-pop-old { to { transform:translateX(100%); } }
+@keyframes cm-pop-new { from { transform:translateX(-30%); opacity:.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .creator-matches-dialog.creator-matches-dialog--sheet { animation:none; }
+}

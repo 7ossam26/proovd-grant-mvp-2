@@ -375,8 +375,7 @@ export async function loadFounderContext(
     ? await db
         .select()
         .from(founderClaimProfiles)
-        .where(eq(founderClaimProfiles.prospectId, prospectId))
-        .orderBy(desc(founderClaimProfiles.createdAt))
+        .where(eq(founderClaimProfiles.draftId, currentDraft.id))
         .limit(1)
     : [];
 
@@ -536,6 +535,9 @@ export async function listFounders(deps: FounderListDeps): Promise<FounderListRo
       claimedUserId: founderClaimProfiles.claimedUserId,
       legalName: founderClaimProfiles.legalName,
       preferredName: founderClaimProfiles.preferredName,
+      draftId: founderClaimProfiles.draftId,
+      avatar: founderClaimProfiles.avatar,
+      avatarSuggestion: founderClaimProfiles.avatarSuggestion,
       email: founderClaimProfiles.email,
       businessName: founderClaimProfiles.businessName,
     })
@@ -613,7 +615,7 @@ export async function listFounders(deps: FounderListDeps): Promise<FounderListRo
     }
   }
   const vettingByDraft = new Map(vettingRows.map((row) => [row.draftId, row]));
-  const claimByProspect = new Map(claims.map((row) => [row.prospectId, row]));
+  const claimByDraft = new Map(claims.map(row => [row.draftId, row]));
   const latestAccessByProspect = new Map<string, { action: string; reason: string }>();
   for (const row of accessRows) {
     if (!latestAccessByProspect.has(row.prospectId)) {
@@ -629,7 +631,7 @@ export async function listFounders(deps: FounderListDeps): Promise<FounderListRo
     const owned = draftsByProspect.get(prospect.id) ?? [];
     const current = owned.find((row) => row.campaign.archivedAt === null) ?? null;
     const draft = current ?? owned[0] ?? null;
-    const claim = claimByProspect.get(prospect.id) ?? null;
+    const claim = draft ? claimByDraft.get(draft.draft.id) ?? null : null;
     const accountUserId = prospect.claimedUserId ?? claim?.claimedUserId ?? null;
 
     const vetting = draft ? vettingByDraft.get(draft.draft.id) : undefined;
@@ -690,6 +692,7 @@ export async function listFounders(deps: FounderListDeps): Promise<FounderListRo
     const campaignName = current ? campaignNameOf(current.title, prospect.productName) : null;
 
     rows.push({
+      avatar: claim?.avatar ?? claim?.avatarSuggestion ?? draft?.draft.prefillAvatarSuggestion ?? null,
       prospectId: prospect.id,
       recordReference: prospect.recordReference,
       legalName,

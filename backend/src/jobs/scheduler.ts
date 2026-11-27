@@ -25,6 +25,8 @@
  */
 
 import { PgBoss } from 'pg-boss';
+import type { ObjectStorage } from '../storage/object-storage.js';
+import { optimizePendingImages } from '../storage/image-optimization.js';
 import type { Database } from '../db/client.js';
 import type { TokenService } from '../auth/token-service.js';
 import { createAuditWriter } from '../auth/audit.js';
@@ -250,6 +252,7 @@ export const INTERVIEW_SCHEDULE_CRON = '*/15 * * * *';
 
 export interface SchedulerDeps {
   db: Database;
+  storage?: ObjectStorage;
   tokens: TokenService;
   connectionString: string;
   /** Structured log sink. Job outcomes belong in the operational record. */
@@ -313,6 +316,7 @@ export interface Scheduler {
 
 export async function startScheduler({
   db,
+  storage,
   tokens,
   connectionString,
   log,
@@ -329,6 +333,16 @@ export async function startScheduler({
   });
 
   await boss.start();
+  if (storage?.configured && storage.putObject) {
+    const imageJob = 'optimize-received-images';
+    await boss.createQueue(imageJob);
+    await boss.work(imageJob, async () => {
+      const result = await optimizePendingImages(db, storage);
+      if (result.completed || result.retried) log('received images optimized', result);
+    });
+    await boss.schedule(imageJob, '* * * * *', undefined, { tz: 'UTC' });
+    await boss.send(imageJob);
+  }
   await boss.createQueue(UNCLAIMED_DRAFT_RETENTION_JOB);
 
   await boss.work(UNCLAIMED_DRAFT_RETENTION_JOB, async () => {

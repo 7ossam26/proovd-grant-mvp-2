@@ -34,6 +34,7 @@ function renderAt(path: string) {
   const router = createMemoryRouter([
     { path: 'campaigns/:campaignId/setup/campaign-ready', element: <CampaignReadyStep /> },
     { path: 'campaigns/:campaignId/setup/creator-matches', element: <CreatorMatchesStep /> },
+    { path: 'campaigns/:campaignId/setup/live', element: <h1>The parade</h1> },
     { path: 'campaigns/:campaignId/home/practice', element: <h1>{PRACTICE}</h1> },
     { path: '*', element: <h1>Somewhere else</h1> },
   ], { initialEntries: [path] });
@@ -48,6 +49,28 @@ describe('Begin Tour in the pitch build', () => {
     await user.click(await screen.findByRole('button', { name: 'Begin Tour' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/campaigns/c-1/home/practice'));
     expect(await screen.findByRole('heading', { name: PRACTICE })).toBeTruthy();
+  });
+
+  it('waits for the campaign’s affiliates when pressed before they are read, then goes to them, not past them', async () => {
+    // A phone on Wi-Fi: the matches (a few megabytes of pictures) arrive after Begin Tour is pressed.
+    let arrive = (_: Response) => {};
+    vi.stubGlobal('fetch', async (input: string) => {
+      const url = String(input);
+      if (url === '/api/account/me') return respond(200, { account: { role: 'founder', email: 'ada@example.com', name: 'Ada Lovelace' } });
+      if (url === '/api/founder/campaigns/c-1/workspace') return respond(200, { workspace: { businessName: 'Benchkit' } });
+      if (url === '/api/founder/campaigns/c-1/matches') return new Promise<Response>(resolve => { arrive = resolve; });
+      return respond(404, { error: 'not_found' });
+    });
+    const user = userEvent.setup();
+    const router = renderAt('/campaigns/c-1/setup/campaign-ready');
+    const begin = await screen.findByRole('button', { name: 'Begin Tour' });
+    await user.click(begin);
+    // It holds: not the practice run while the answer is on its way.
+    expect(begin.getAttribute('aria-busy')).toBe('true');
+    await new Promise(resolve => setTimeout(resolve, 300));
+    expect(router.state.location.pathname).toBe('/campaigns/c-1/setup/campaign-ready');
+    arrive(respond(200, { matches: [{ associationId: 'a-1', handle: '@one', photo: null, platform: 'youtube', audience: null, niche: null, bio: null, percent: 30, decision: null, affiliateDecision: null, state: 'waiting' }] }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/campaigns/c-1/setup/live'));
   });
 
   it('goes on to the practice run once the affiliates are chosen', async () => {

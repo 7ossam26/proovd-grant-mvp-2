@@ -1,4 +1,10 @@
+import { usePhoneLayout } from './usePhoneLayout.js';
+import { FlowHeading } from './FlowHeading.js';
+import { FlowBackButton, FlowPageHeader } from './FlowMobileChrome.js';
+import { prepareUploadFile } from '../../lib/uploadCompression.js';
 import { DiscountPill } from './DiscountPill.js';
+import { UploadSkeleton, type UploadProgress } from './UploadSkeleton.js';
+import { withUploadFeedback } from './uploadFeedback.js';
 import { bonusReturn } from './bonusReturn.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
@@ -97,6 +103,7 @@ function VisualsScreen({
   // The reference's `st.linkDraft`; the saved record arrives on refresh.
   const [linkDraft, setLinkDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const [linkBusy, setLinkBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [said, setSaid] = useState('');
@@ -104,7 +111,8 @@ function VisualsScreen({
   /** The list holds more below what it shows: the fade at its foot is on. */
   const [more, setMore] = useState(false);
 
-  useLayoutEffect(() => stageRelayIn(root.current, direction.current ?? 1, RELAY), []);
+  const phone = usePhoneLayout();
+  useLayoutEffect(() => { if (!phone) return stageRelayIn(root.current, direction.current ?? 1, RELAY); }, [phone]);
 
   const locked = state.listingPaid;
   const uploads = state.uploadsAvailable && !locked;
@@ -131,9 +139,10 @@ function VisualsScreen({
    */
   const upload = useCallback(
     async (file: File) => {
-      setBusy(true);
+      setUploadProgress({ filename: file.name, phase: 'preparing' });
       setFailure(null);
       try {
+        file = await prepareUploadFile(file);
         const presigned = await requestUpload(campaignId, {
           purpose: 'visual',
           contentType: file.type,
@@ -141,6 +150,7 @@ function VisualsScreen({
           checksumSha256: await fileChecksum(file),
           filename: file.name,
         });
+        setUploadProgress({ filename: file.name, phase: 'uploading' });
         try {
           await putToStorage(presigned, file);
         } catch (error) {
@@ -155,10 +165,11 @@ function VisualsScreen({
           }
           throw error;
         }
+        setUploadProgress({ filename: file.name, phase: 'checking' });
         const verified = await verifyUpload(campaignId, presigned.assetId);
         await refresh(Promise.resolve(verified));
         if (verified.workspace.visuals.some((asset) => asset.id === presigned.assetId && asset.state === 'stored')) {
-          setSaid(`${file.name} uploaded successfully. View it to approve campaign use.`);
+          setSaid(`${file.name} received and saved.`);
           setUploadCelebration((count) => count + 1);
         } else {
           setSaid(`${file.name} checked. See the file status for details.`);
@@ -167,11 +178,8 @@ function VisualsScreen({
         setFailure(
           error instanceof FounderRequestError
             ? (error.detail.whatHappened ?? error.detail.title)
-            : 'That file did not upload. Nothing else has changed.',
+            : error instanceof Error ? error.message : 'That file did not upload. Nothing else has changed.',
         );
-      } finally {
-        setBusy(false);
-        if (fileInput.current) fileInput.current.value = '';
       }
     },
     [campaignId, refresh],
@@ -190,6 +198,8 @@ function VisualsScreen({
     try {
       await refresh(addVisualLink(campaignId, value));
       setLinkDraft('');
+      setUploadCelebration(value => value + 1);
+      if (phone) linkInput.current?.blur();
       socialAddPop(addButton.current);
       setSaid('Link added.');
     } catch (error) {
@@ -214,7 +224,10 @@ function VisualsScreen({
       setFailure('File uploads are not configured on this deployment yet.');
       return;
     }
-    if (!busy) fileInput.current?.click();
+    if (!busy) {
+      if (phone) linkInput.current?.blur();
+      fileInput.current?.click();
+    }
   }
 
   /** `visualsNext:()=>this.afterSection({vStep:4,brandStage:'logo'})` — Your brand. */
@@ -226,9 +239,9 @@ function VisualsScreen({
 
   return (
     <div className="ff-product" ref={root}>
-      <button type="button" className="ff-product__back" aria-label={fromReview ? 'Back to Last look' : 'Back to the previous step'} onClick={() => { if (fromReview) leaveToPage(backPage, -1); else void navigate(-1); }}>Back</button>
+      <FlowBackButton type="button" className="ff-product__back" aria-label={fromReview ? 'Back to Last look' : 'Back to the previous step'} onClick={() => { if (fromReview) leaveToPage(backPage, -1); else void navigate(-1); }}>Back</FlowBackButton>
 
-      <div className="ff-product__top">
+      <FlowPageHeader className="ff-product__top">
         <img className="ff-product__logo" src="/assets/proovd-logo.svg" alt="Proovd" />
         <HelpDrawer
           pageId="visuals"
@@ -239,17 +252,19 @@ function VisualsScreen({
             </button>
           }
         />
-      </div>
+      </FlowPageHeader>
 
       <div className="ff-product__stage" data-page-stage="1">
-        <div className="ff-product__col" data-kb-group>
-          <span className="ff-product__discount-slot"><DiscountPill fee={state.fee} item="visuals" className="ff-product__pill" celebration={uploadCelebration} ready={state.visuals.some((asset) => asset.state === 'stored')} /></span>
+        <div className="ff-product__col" data-kb-group data-kb-viewport>
 
-          <h1 className="ff-product__head" data-stage-anim="head">
-            We want to see your product...
-          </h1>
 
-          <div className="ff-product__panel" data-stage-anim="panel">
+          <div className="ff-product__heading" data-kb-collapse>
+            <FlowHeading guides={2} discount={<span className="ff-product__discount-slot"><DiscountPill fee={state.fee} item="visuals" className="ff-product__pill" celebration={uploadCelebration} ready={links.length > 0 || state.visuals.some((asset) => asset.state === 'stored')} /></span>}><h1 className="ff-product__head" data-stage-anim="head">
+              We want to see your product...
+            </h1></FlowHeading>
+          </div>
+
+          <div className="ff-product__panel" data-guide-reveal data-stage-anim="panel">
             <div className="ff-product__left">
               <input
                 ref={fileInput}
@@ -264,8 +279,16 @@ function VisualsScreen({
                   // Several can be picked at once; each goes up in turn, the
                   // same way one does.
                   const files = Array.from(event.target.files ?? []);
+                  if (!files.length) return;
+                  setBusy(true);
+                  setUploadProgress({ filename: files[0]!.name, phase: 'preparing' });
                   void (async () => {
-                    for (const file of files) await upload(file);
+                    try { await withUploadFeedback(async () => { for (const file of files) await upload(file); }); }
+                    finally {
+                      setBusy(false);
+                      setUploadProgress(null);
+                      if (fileInput.current) fileInput.current.value = '';
+                    }
                   })();
                 }}
               />
@@ -274,7 +297,10 @@ function VisualsScreen({
                 className={uploads ? 'ff-product__drop' : 'ff-product__drop is-off'}
                 onClick={openFilePicker}
                 disabled={busy}
+                data-uploading={busy || undefined}
+                aria-busy={busy}
               >
+                {uploadProgress && <UploadSkeleton progress={uploadProgress} />}
                 <svg viewBox="0 0 24 24" width="126" height="126" fill="currentColor" aria-hidden="true">
                   <path d="M12 2.6 3.6 11h4.6v6.2h7.6V11h4.6z" />
                   <rect x="6.4" y="19.1" width="11.2" height="2.5" />
@@ -309,7 +335,7 @@ function VisualsScreen({
                   placeholder="paste your link"
                   aria-label="Paste a link to your product"
                   value={linkDraft}
-                  disabled={locked || linkBusy}
+                  disabled={locked || linkBusy || busy}
                   onChange={(event) => setLinkDraft(event.target.value)}
                   onKeyDown={(event) => {
                     /* Enter presses Add, which is this row's own action.
@@ -330,9 +356,10 @@ function VisualsScreen({
                   ref={addButton}
                   type="button"
                   className="ff-product__add"
-                  data-ready={!locked && !linkBusy && URL_SHAPE.test(linkDraft.trim())}
+                  data-ready={!locked && !linkBusy && !busy && URL_SHAPE.test(linkDraft.trim())}
                   onClick={addLink}
-                  disabled={locked || linkBusy}
+                  onPointerDown={event => { if (phone) event.preventDefault(); }}
+                  disabled={locked || linkBusy || busy}
                 >
                   {linkBusy ? 'Adding…' : 'Add'}
                 </button>
@@ -387,13 +414,14 @@ function VisualsScreen({
             )}
           </div>
           {/* Phones pin this above Back and the guide while the list scrolls (visuals.css). */}
-          <div className="ff-product__footer">
+          <div className="ff-product__footer" data-guide-reveal>
             <button
               type="button"
               className="ff-product__cta"
               data-stage-anim="cta"
               aria-label={fromReview ? 'Next — back to Last look' : 'Next — your brand'}
               onClick={next}
+              disabled={busy}
             >
               Next
             </button>
@@ -452,7 +480,10 @@ function FileRow({
 
       {asset.state === 'stored' ? (
         <>
-        <button type="button" className="ff-product__view" onClick={() => { setPreviewOpen(true); preview.current?.showModal(); }}>View</button>
+        <div className="ff-product__receipt">
+          <span className="ff-product__filenote">Received and saved</span>
+          <button type="button" className="ff-product__view" onClick={() => { setPreviewOpen(true); preview.current?.showModal(); }}>View</button>
+        </div>
         <dialog ref={preview} onClose={() => setPreviewOpen(false)} className="ff-product__preview" aria-label={`Preview ${name}`}>
           <button type="button" className="ff-product__close" onClick={() => preview.current?.close()} aria-label="Close preview">×</button>
           <h2>{name}</h2>

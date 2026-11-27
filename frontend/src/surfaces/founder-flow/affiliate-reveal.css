@@ -1,0 +1,70 @@
+/* Phones: the affiliates reveal, the screen before "Choose your affiliates" (AffiliateReveal.tsx; owner, 2026-11-26).
+   The headline first, alone in the middle; then one camera pulls back and the faces come in, plain round photos on
+   the page's own #fafafa, three and more orbiting the headline; then the button. The script sizes and moves every
+   face; nothing here animates. */
+.ff[data-flow-page='live']:has(.affiliate-reveal) .ff__top { display:none; }
+
+.affiliate-reveal {
+  position:fixed; inset:0; z-index:25; overflow:hidden;
+  display:flex; flex-direction:column;
+  padding:calc(64px + env(safe-area-inset-top)) 20px max(24px, calc(12px + env(safe-area-inset-bottom)));
+  background:#fafafa; color:#000;
+  font-family:'Satoshi', ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing:antialiased;
+}
+.affiliate-reveal, .affiliate-reveal *, .affiliate-reveal *::before, .affiliate-reveal *::after { box-sizing:border-box; }
+
+/* The camera. Each face is a bare photo cut round on the img itself: no border, background, shadow or filter, so the
+   browser hands the picture straight to the compositor and only ever scales it (bar the pair's front face, below). */
+.affiliate-reveal__camera { position:absolute; inset:0; overflow:hidden; contain:strict; pointer-events:none; }
+.affiliate-reveal__camera img {
+  position:absolute; left:0; top:0; display:block; max-width:none; margin:0; padding:0; border:0;
+  border-radius:50%; object-fit:cover; transform-origin:50% 50%;
+  will-change:transform; backface-visibility:hidden; -webkit-backface-visibility:hidden;
+  visibility:hidden; user-select:none; -webkit-user-select:none; -webkit-user-drag:none;
+}
+.affiliate-reveal__camera img[data-layer='rest'] { will-change:transform, opacity; opacity:0; }
+/* Two: the top match in front of the second, cut out of it by a ring of the page; drawn at twice its size, so 12 px
+   shows as 6. */
+.affiliate-reveal--pair .affiliate-reveal__camera img[data-rank='0'] { z-index:1; box-shadow:0 0 0 12px #fafafa; }
+
+/* Faces passing under the bar dissolve into the page instead of being cut. */
+.affiliate-reveal__veil {
+  position:absolute; top:0; left:0; right:0; height:calc(70px + env(safe-area-inset-top)); pointer-events:none;
+  background:linear-gradient(#fafafa calc(54px + env(safe-area-inset-top)), rgb(250 250 250 / 0));
+}
+
+/* One affiliate: their handle and channel under their face; the script sets how far down. */
+.affiliate-reveal__caption { position:absolute; top:0; left:20px; right:20px; margin:0; text-align:center; }
+.affiliate-reveal__handle, .affiliate-reveal__detail { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.affiliate-reveal__handle { color:#000; font-size:17px; font-weight:700; line-height:22px; }
+.affiliate-reveal__detail { margin-top:2px; color:#6a746f; font-size:15px; font-weight:500; line-height:20px; }
+
+/* The room above the button, the headline in its middle: where it first rises, and where the faces land round it. */
+.affiliate-reveal__stage { position:relative; z-index:1; flex:1 1 auto; min-height:0; display:grid; place-items:center; text-align:center; }
+.affiliate-reveal__title {
+  max-width:18ch; margin:0; color:#000;
+  font-size:clamp(23px, 6.2vw, 27px); font-weight:500; line-height:1.16; letter-spacing:-.02em; text-wrap:balance;
+}
+/* Three and more: a smaller headline, two lines, so the ring round it can be wide and flat. Three and four: three
+   short lines, so their bigger faces can pass beside it as their ring keeps turning. */
+.affiliate-reveal--ring .affiliate-reveal__title { font-size:clamp(19px, 5.22vw, 23px); }
+.affiliate-reveal--few .affiliate-reveal__title { max-width:14ch; }
+/* The number counts up as the faces come in; held at its final width, so the line never shifts as the digits change,
+   in Satoshi's own figures (its tabular ones set "11" as two serifed bars). */
+.affiliate-reveal__count { display:inline-block; text-align:center; }
+/* The words rise into place from behind their line; the room under each line keeps Satoshi's descenders whole. */
+.affiliate-reveal__line-mask { padding-bottom:.12em; margin-bottom:-.12em; }
+.affiliate-reveal__word { will-change:transform, opacity; }
+
+/* The flow's button, at the size every step's button has on a phone; the screen's only mint. */
+.affiliate-reveal__cta {
+  position:relative; z-index:1; flex:none;
+  display:block; width:100%; height:clamp(52px, calc(3.81svh + 32.2px), 60px); margin:24px 0 0; padding:0; border:0; border-radius:14px;
+  background:#41ed98; box-shadow:inset 0 2px 9px rgb(255 255 255 / 75%); color:#fafafa;
+  font:900 clamp(22px, calc(2.26svh + 9.65px), 26px)/1 'Satoshi', sans-serif; cursor:pointer; -webkit-tap-highlight-color:transparent;
+}
+.affiliate-reveal__cta:active { scale:.985; }
+.affiliate-reveal__cta:focus-visible { outline:2px solid #000; outline-offset:3px; }
+
+/* Before the first frame: laid out, so it can be measured, but not shown. */
+.affiliate-reveal[data-phase='pending'] :is(.affiliate-reveal__camera, .affiliate-reveal__caption, .affiliate-reveal__stage, .affiliate-reveal__cta) { visibility:hidden; }

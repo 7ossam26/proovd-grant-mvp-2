@@ -1,3 +1,4 @@
+import { FlowBackButton, FlowPageHeader } from './FlowMobileChrome.js';
 /**
  * Screen 20 — you're in, please pay — rebuilt 1:1 from the reference.
  *
@@ -143,6 +144,7 @@ import {
 } from '../founder/api.js';
 import { FlowPage, flowDirection, useFlowNav } from './FlowPage.js';
 import { useSetupWorkspace } from './useSetup.js';
+import { CHECKOUT_PHONE } from './usePhoneLayout.js';
 import { FeeSummary } from './FeeSummary.js';
 import { PaymentWelcome } from './PaymentWelcome.js';
 import './fee-summary.css';
@@ -590,7 +592,8 @@ function FeeScreen({
     <Shell rootRef={root} inert={sheetOpen}>
       <div className="ff-fee__page" inert={sheetOpen}>
       <div className={paid ? "ff-fee__stage" : "ff-fee__stage ff-fee-summary-stage"} data-page-stage="1" ref={stage}>
-        {!paid && fee ? <FeeSummary fee={fee} busy={busy} onCheckout={() => { if (PITCH_DEMO) void recordDemoPayment(); else startPaying(); }} /> : <>
+        {!paid && fee ? <FeeSummary fee={fee} busy={busy} onCheckout={() => { if (PITCH_DEMO) void recordDemoPayment(); else startPaying(); }}
+          notice={canceled ? LISTING_FEE_CHECKOUT_CANCELED : PITCH_DEMO && error ? error.whatHappened ?? null : null} /> : <>
         <div className="ff-fee__column">
           <h1 className="ff-fee__head" data-stage-anim="head">
             {paid ? 'Paid. Now build it.' : 'You’re in. Please Pay...'}
@@ -668,7 +671,7 @@ function FeeScreen({
           {LISTING_FEE_CHECKOUT_CANCELED}
         </p>
       ) : PITCH_DEMO && !paid ? (
-        <p className="ff-fee__note" role={error ? 'alert' : 'status'}>
+        <p className="ff-fee__note" role={error ? 'alert' : 'status'} data-demo-note={!error || undefined}>
           {error?.whatHappened ?? 'Demo mode — no card details or real payment will be collected.'}
         </p>
       ) : null}
@@ -755,7 +758,7 @@ function Shell({
           with its own comment, `/* skip the review wait *​/`. The visible word
           is the reference's `Back`; §33.11.4's objectless-CTA rule is answered
           by the accessible name rather than by overriding its copy. */}
-      <button
+      <FlowBackButton
         type="button"
         className="ff-fee__back"
         aria-label="Back to how Creators are paid"
@@ -776,9 +779,9 @@ function Shell({
           <path d="M15 5 8 12l7 7" />
         </svg>
         Back
-      </button>
+      </FlowBackButton>
 
-      <div className="ff-fee__top" inert={inert}>
+      <FlowPageHeader className="ff-fee__top" inert={inert}>
         {/* Not a link. A half-paid campaign is not a site, and the way out of a
             payment screen should not be the brand. */}
         <img className="ff-fee__logo" src="/assets/proovd-logo.svg" alt="Proovd" />
@@ -790,7 +793,7 @@ function Shell({
         >
           Help
         </button>
-      </div>
+      </FlowPageHeader>
 
       {children}
       {helpOpen ? <FeeHelpDrawer onClose={() => setHelpOpen(false)} /> : null}
@@ -871,7 +874,8 @@ function PaySheet({ onClose, children }: { onClose: () => void; children: ReactN
     const focusable = card.current?.querySelector<HTMLElement>(
       'input, button, [tabindex]:not([tabindex="-1"])',
     );
-    focusable?.focus();
+    if (window.matchMedia(CHECKOUT_PHONE).matches) card.current?.focus({ preventScroll:true });
+    else focusable?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
@@ -889,7 +893,7 @@ function PaySheet({ onClose, children }: { onClose: () => void; children: ReactN
           them moves. A card that simply overflowed put `Agree and Pay` below
           its own fold, which on a payment screen is the action being hidden
           (§30, §1.1) — caught by measuring the boxes, not by reading. */}
-      <div className="ff-fee__sheet" ref={card} role="dialog" aria-modal="true" aria-labelledby="ff-fee-sheet-title">
+      <div className="ff-fee__sheet" ref={card} role="dialog" tabIndex={-1} aria-modal="true" aria-labelledby="ff-fee-sheet-title">
         {children}
       </div>
     </div>

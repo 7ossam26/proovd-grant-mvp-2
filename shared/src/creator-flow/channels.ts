@@ -4,13 +4,13 @@
  *
  * Two registers that look like one and must not become one.
  *
- * ── The nine tiles are NOT the seven subtypes ──────────────────────────────
+ * ── Channel tiles and verification subtypes ──────────────────────────────
  * §5.3 has seven subtypes; the reference draws nine tiles, because it splits
  * social into YouTube, TikTok, and Instagram. Both are right about different
  * things: a Creator picking "YouTube" is answering a presentation question, and
  * `AFFILIATE_SUBTYPE_DEFINITIONS` is what decides which VERIFICATION EVIDENCE
  * an Admin had to record. So a tile carries the subtype it belongs to plus, for
- * the three social ones, a platform — and there is exactly one subtype
+ * the social channels, a platform — and there is exactly one subtype
  * register in this product.
  *
  * **The Creator's tile is not the Admin's classification, and a disagreement is
@@ -38,7 +38,7 @@
 
 import { AFFILIATE_SUBTYPE_DEFINITIONS, type AffiliateSubtype } from '../affiliates/subtypes.js';
 
-/* ── The nine tiles (screen 3) ────────────────────────────────────────────── */
+/* ── Channel tiles (screen 3) ────────────────────────────────────────────── */
 
 export interface CreatorChannelTile {
   id: string;
@@ -46,7 +46,7 @@ export interface CreatorChannelTile {
   /** §5.3's subtype this tile belongs to. Never a tenth subtype. */
   subtype: AffiliateSubtype;
   /**
-   * The platform, for the three tiles that split one subtype.
+   * The platform, for social tiles that share one subtype.
    *
    * `null` where the tile IS the subtype. This is what lands in the
    * `platform` evidence input §5.3 already names for `social_creator`, so the
@@ -59,6 +59,7 @@ export const CREATOR_CHANNEL_TILES: readonly CreatorChannelTile[] = [
   { id: 'youtube', label: 'YouTube', subtype: 'social_creator', platform: 'YouTube' },
   { id: 'tiktok', label: 'TikTok', subtype: 'social_creator', platform: 'TikTok' },
   { id: 'instagram', label: 'Instagram', subtype: 'social_creator', platform: 'Instagram' },
+  { id: 'x', label: 'X', subtype: 'social_creator', platform: 'X' },
   {
     id: 'newsletter',
     label: 'Newsletter or blog',
@@ -68,7 +69,7 @@ export const CREATOR_CHANNEL_TILES: readonly CreatorChannelTile[] = [
   { id: 'podcast', label: 'Podcast', subtype: 'podcast_host', platform: null },
   { id: 'community', label: 'Community', subtype: 'community_owner', platform: null },
   { id: 'course', label: 'Course', subtype: 'course_instructor', platform: null },
-  { id: 'student', label: 'Student', subtype: 'student_affiliate', platform: null },
+  { id: 'student', label: 'Student club', subtype: 'student_affiliate', platform: null },
   { id: 'niche_marketer', label: 'Niche marketer', subtype: 'niche_marketer', platform: null },
 ];
 
@@ -82,7 +83,7 @@ export function creatorChannelTile(id: string): CreatorChannelTile | undefined {
   return CREATOR_CHANNEL_TILES.find((tile) => tile.id === id);
 }
 
-/** Every tile that maps onto one §5.3 subtype. Three, for social. */
+/** Every tile that maps onto one §5.3 subtype. Social platforms share one subtype. */
 export function creatorChannelTilesForSubtype(
   subtype: AffiliateSubtype,
 ): readonly CreatorChannelTile[] {

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { founderDashboardPath } from '@proovd/shared';
 import { motionLive } from '../../components/anim.js';
@@ -8,11 +8,13 @@ import { fetchMatches, fetchWorkspace } from '../founder/api.js';
 import { FlowPage, useFlowNav } from './FlowPage.js';
 import { PITCH_DEMO } from './referenceWalkthrough.js';
 import { founderPracticePath } from '../tour/tours.js';
+import { SIGNATURE_BOX, SIGNATURE_STROKES } from './signaturePaths.js';
 import './campaign-ready.css';
 
 const EMAILS = ['seif@proovd.co', 'ahmed@proovd.co', 'hoss@proovd.co'];
 const SIGNATURE_FAMILY = 'Betania Patmos';
-const SIGNATURE_FONT_URL = `https://fonts.googleapis.com/css2?family=Betania+Patmos&text=${encodeURIComponent('Seif ShahinCEO')}&display=swap`;
+// The name is drawn from pen strokes everywhere (signaturePaths.ts); a computer sets only "CEO" in the script.
+const SIGNATURE_FONT_URL = `https://fonts.googleapis.com/css2?family=Betania+Patmos&text=${encodeURIComponent('CEO')}&display=swap`;
 
 /**
  * Where the approval email lands: the founders' note. Begin Tour then goes to
@@ -28,8 +30,9 @@ export function CampaignReadyStep() {
   const sample = PITCH_DEMO && campaignId === 'reference';
   const [company, setCompany] = useState<string | null>(sample ? 'Datalink' : null);
   const [loaded, setLoaded] = useState(sample);
-  // The sample campaign has its six sample affiliates to choose from.
-  const [hasMatches, setHasMatches] = useState(sample);
+  // The sample campaign has its six sample affiliates to choose from. A real one's are not known until the matches are
+  // read (null till then): the letter does not wait for them, Begin Tour does.
+  const [hasMatches, setHasMatches] = useState<boolean | null>(sample ? true : null);
 
   useEffect(() => {
     if (sample) return;
@@ -42,7 +45,7 @@ export function CampaignReadyStep() {
     // Nor does this one: without an answer the tour simply starts at the homepage.
     fetchMatches(campaignId)
       .then(({ matches }) => { if (!cancelled) setHasMatches(matches.some(match => match.state !== 'ended')); })
-      .catch(() => undefined);
+      .catch(() => { if (!cancelled) setHasMatches(false); });
     return () => { cancelled = true; };
   }, [campaignId, sample]);
 
@@ -52,17 +55,35 @@ export function CampaignReadyStep() {
   return <FlowPage pageId="campaign-ready" param={campaignId}><CampaignReadyLoader firstName={firstName} company={company} hasMatches={hasMatches} /></FlowPage>;
 }
 
-function CampaignReadyLoader({ firstName, company, hasMatches }: { firstName: string; company: string | null; hasMatches: boolean }) {
+/**
+ * Begin Tour goes to the affiliates when there are some, else to the homepage, and so it waits for that answer: pressed
+ * before it came, it goes the moment it does (2026-11-27: on a phone over Wi-Fi a campaign's matches, a few megabytes
+ * of pictures, were still arriving when the button rose, and the tour went on as if there were none, past the parade
+ * and the matches).
+ */
+function CampaignReadyLoader({ firstName, company, hasMatches }: { firstName: string; company: string | null; hasMatches: boolean | null }) {
   const { leave, leaveToPage, param } = useFlowNav();
-  return <CampaignReadyScreen firstName={firstName} company={company} onBegin={() => (hasMatches ? leaveToPage('live') : leave(PITCH_DEMO ? founderPracticePath(param) : founderDashboardPath(param)))} />;
+  const [waiting, setWaiting] = useState(false);
+  const gone = useRef(false);
+  const begin = useCallback((matched: boolean) => {
+    if (gone.current) return;
+    gone.current = true;
+    if (matched) leaveToPage('live');
+    else leave(PITCH_DEMO ? founderPracticePath(param) : founderDashboardPath(param));
+  }, [leave, leaveToPage, param]);
+  useEffect(() => { if (waiting && hasMatches !== null) begin(hasMatches); }, [waiting, hasMatches, begin]);
+  return <CampaignReadyScreen firstName={firstName} company={company} waiting={waiting} onBegin={() => (hasMatches === null ? setWaiting(true) : begin(hasMatches))} />;
 }
 
-export function CampaignReadyScreen({ firstName, company, onBegin }: {
+export function CampaignReadyScreen({ firstName, company, onBegin, waiting = false }: {
   firstName: string; company: string | null; onBegin: () => void;
+  /** Begin Tour was pressed and is waiting to know where the tour starts. */
+  waiting?: boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const signatureFont = loadSignatureFont();
+    // A phone draws "CEO" from pen strokes too, so only a computer needs the script, for that one line.
+    const signatureFont = window.matchMedia?.(PHONE).matches ? Promise.resolve() : loadSignatureFont();
     return root.current ? letterEntrance(root.current, signatureFont) : undefined;
   }, []);
 
@@ -82,13 +103,27 @@ export function CampaignReadyScreen({ firstName, company, onBegin }: {
           {EMAILS.map(email => <a key={email} className="campaign-ready__email" href={`mailto:${email}`}>{email}</a>)}
         </p>
         <div className="campaign-ready__signoff">
-          <p className="campaign-ready__signature">Seif Shahin</p>
-          <p className="campaign-ready__role">CEO</p>
+          <WrittenSignature />
+          <p className="campaign-ready__role" aria-hidden="true">CEO</p>
         </div>
       </article>
-      <button type="button" className="campaign-ready__begin" onClick={onBegin}>Begin Tour</button>
+      <button type="button" className="campaign-ready__begin" aria-busy={waiting || undefined} onClick={() => { if (!waiting) onBegin(); }}>Begin Tour</button>
     </div>
   </div>;
+}
+
+/**
+ * The signature as the pen strokes that write it (signaturePaths.ts). Only the name is written; "CEO" appears once
+ * the name is signed (2026-11-26, the owner). On a phone "CEO" is drawn beside the name (the title strokes here); a
+ * computer keeps its look, "CEO" set in the script on the line under the name (.campaign-ready__role).
+ */
+function WrittenSignature() {
+  return <svg className="campaign-ready__written" viewBox={`0 0 ${SIGNATURE_BOX.width} ${SIGNATURE_BOX.height}`} role="img" aria-label="Seif Shahin, CEO">
+    {SIGNATURE_STROKES.filter(stroke => !stroke.title).map(stroke => <path key={stroke.name} className="campaign-ready__pen" d={stroke.d} strokeWidth={stroke.width} data-tap={stroke.tap ? '' : undefined} />)}
+    <g className="campaign-ready__title">
+      {SIGNATURE_STROKES.filter(stroke => stroke.title).map(stroke => <path key={stroke.name} d={stroke.d} strokeWidth={stroke.width} />)}
+    </g>
+  </svg>;
 }
 
 let signatureFontLink: Promise<unknown> | null = null;
@@ -102,7 +137,7 @@ function loadSignatureFont(): Promise<unknown> {
     link.onload = link.onerror = resolve;
     document.head.append(link);
   });
-  return signatureFontLink.then(() => document.fonts?.load(`400 38px "${SIGNATURE_FAMILY}"`, 'Seif Shahin'));
+  return signatureFontLink.then(() => document.fonts?.load(`400 38px "${SIGNATURE_FAMILY}"`, 'CEO'));
 }
 
 type Vars = Record<string, unknown>;
@@ -115,23 +150,27 @@ interface Gsap {
   set: (target: unknown, vars: Vars) => void;
   timeline: (vars: Vars) => Timeline;
 }
-type SplitTextCtor = new (target: Element[], vars: Vars) => { lines: Element[]; revert: () => void };
-
 const ENTRANCE_FONT_WAIT_MS = 1200;
-/** Seconds per character: the whole letter types in about two seconds. */
-const TYPE_CHAR = 0.003;
-const CHAR_CLASS = 'campaign-ready__ch';
-const CARET_CLASS = 'campaign-ready__ch--caret';
-// The signature writes itself: "Seif", a beat while the pen lifts, then "Shahin".
-const SIGNATURE_HIDDEN = 'inset(-30% 100% -40% -5%)';
-const SIGNATURE_FIRST_NAME = 'inset(-30% 67% -40% -5%)';
-const SIGNATURE_WRITTEN = 'inset(-30% -5% -40% -5%)';
+/** The phone layout (campaign-ready.css): "CEO" is drawn beside the name there, not set under it. */
+const PHONE = '(max-width: 600px), (pointer: coarse) and (max-height: 500px) and (max-width: 960px)';
+/** Seconds between one block of the letter and the next. */
+const STAGGER = 0.1;
+// The name written by hand (signaturePaths.ts). The pen moves at a steady pace (box units a second), lifts briefly
+// between strokes, and sets each dot down with a tap: "Seif Shahin" in about three quarters of a second, the pace of a
+// hand that signs it every day (2026-11-26, the owner: at 2.9 seconds, then 1.3, it was too slow).
+const PEN_SPEED = 6500;
+const PEN_LIFT = 0.025;
+const PEN_TAP = 0.04;
+/** The shortest a stroke takes, so a short one (an S) is still seen being drawn. */
+const PEN_MIN = 0.05;
+/** How far (box units) an undrawn stroke's dash stays from the stroke, so no tip of it shows before the pen arrives. */
+const PEN_CLEAR = 4;
 
 /**
- * Delivered, then typed, then signed: the card lands like paper set on a desk,
- * the letter types itself out quickly behind a mint caret, paragraph by
- * paragraph (2026-11-16), and the signature is written last.
- * Nothing loops. Every element is visible by default, so without GSAP or with
+ * Delivered, then written, then signed: the card lands like paper set on a desk, each block of the letter rises into
+ * place after the one before, in reading order, and the name is signed by a pen, stroke by stroke, before "CEO"
+ * appears and Begin Tour rises (2026-11-26, the owner: the phone's, on a computer too; it replaced a typewriter and a
+ * signature wiped in from the left). Nothing loops. Every element is visible by default, so without GSAP or with
  * reduced motion the finished letter is simply there.
  */
 function letterEntrance(root: HTMLElement, signatureFont: Promise<unknown>): () => void {
@@ -141,35 +180,28 @@ function letterEntrance(root: HTMLElement, signatureFont: Promise<unknown>): () 
   const all = (name: string) => Array.from(root.querySelectorAll(`.campaign-ready__${name}`));
   const sky = all('sky');
   const card = all('card');
-  const greeting = all('greeting');
-  const aside = all('aside');
-  const paragraphs = all('paragraph');
-  const emails = all('email');
-  const signature = all('signature');
-  const role = all('role');
+  // In reading order: the greeting, its aside, each paragraph, each email.
+  const blocks = [...all('greeting'), ...all('aside'), ...all('paragraph'), ...all('email')];
+  // "CEO": drawn beside the name on a phone (the signature's title strokes), the script line under it on a computer.
+  const title = window.matchMedia?.(PHONE).matches ? all('title') : all('role');
   const begin = all('begin');
-  const staged = [...card, ...greeting, ...aside, ...paragraphs, ...emails, ...role, ...begin];
+  const staged = [...card, ...blocks, ...title, ...begin];
+  // Each stroke of the name starts undrawn. Its one dash sits wholly before the stroke's start, PEN_CLEAR short of it,
+  // and the gap runs past its end: a dash ending right on the start draws a round dot there in Safari (2026-11-26).
+  const pens = Array.from(root.querySelectorAll<SVGPathElement>('.campaign-ready__pen'));
+  const penLengths = pens.map(pen => (typeof pen.getTotalLength === 'function' ? pen.getTotalLength() : 0) + 1);
 
   gsap.set(staged, { autoAlpha: 0 });
   gsap.set(sky, { scale: 1.1 });
   gsap.set(card, { '--stroke': 0 });
-  gsap.set(signature, { clipPath: SIGNATURE_HIDDEN });
+  pens.forEach((pen, i) => {
+    const length = penLengths[i] ?? 0;
+    gsap.set(pen, { strokeDasharray: `${length} ${length + 2 * PEN_CLEAR}`, strokeDashoffset: length + PEN_CLEAR });
+  });
 
   let cancelled = false;
   let timeline: Timeline | null = null;
-  let split: { lines: Element[]; revert: () => void } | null = null;
-  let caretAt: Element | null = null;
-  const caret = (el: Element | null) => {
-    caretAt?.classList.remove(CARET_CLASS);
-    caretAt = el;
-    el?.classList.add(CARET_CLASS);
-  };
-  const settle = () => {
-    caret(null);
-    split?.revert();
-    split = null;
-    gsap.set([...staged, ...sky, ...signature], { clearProps: 'all' });
-  };
+  const settle = () => gsap.set([...staged, ...sky, ...pens], { clearProps: 'all' });
 
   const decoded = (sky[0] as HTMLImageElement).decode?.().catch(() => undefined);
   void Promise.race([
@@ -177,17 +209,7 @@ function letterEntrance(root: HTMLElement, signatureFont: Promise<unknown>): () 
     new Promise(resolve => window.setTimeout(resolve, ENTRANCE_FONT_WAIT_MS)),
   ]).then(() => {
     if (cancelled) return;
-    const SplitText = (window as unknown as { SplitText?: SplitTextCtor }).SplitText;
-    // Typed in reading order: the greeting, its aside, each paragraph, each email.
-    const typed = [...greeting, ...aside, ...paragraphs, ...emails];
-    split = SplitText ? new SplitText(typed, { type: 'words,chars', charsClass: CHAR_CLASS }) : null;
-    const runs = split ? typed.map(el => Array.from(el.querySelectorAll<HTMLElement>('.' + CHAR_CLASS))) : [];
-    if (split) {
-      runs.flat().forEach(ch => { ch.style.visibility = 'hidden'; });
-      gsap.set(typed, { autoAlpha: 1 });
-    }
     const distance = Math.min(window.innerHeight * 0.14, 120);
-
     const tl = gsap.timeline({ defaults: { ease: 'power3.out' }, onComplete: settle });
     timeline = tl;
     tl.fromTo(sky, { scale: 1.1 }, { scale: 1, duration: 2.6, ease: 'power2.out' }, 0)
@@ -195,46 +217,21 @@ function letterEntrance(root: HTMLElement, signatureFont: Promise<unknown>): () 
       .fromTo(card,
         { y: distance, rotation: -2.2, scale: 0.965, transformOrigin: '50% 100%' },
         { y: 0, rotation: 0, scale: 1, duration: 1, ease: 'back.out(1.3)' }, 0.1)
-      .fromTo(card, { '--stroke': 0 }, { '--stroke': 1, duration: 0.55, ease: 'power2.out' }, 0.5);
+      .fromTo(card, { '--stroke': 0 }, { '--stroke': 1, duration: 0.55, ease: 'power2.out' }, 0.5)
+      // One unbroken cascade as the card settles: each block fades up a few pixels, a tenth of a second apart.
+      .fromTo(blocks, { y: 12 }, { autoAlpha: 1, y: 0, duration: 0.7, stagger: STAGGER }, 0.55);
 
-    // The typewriter: one run per block, a short beat between blocks (a
-    // slightly longer one before the aside and the emails), each character
-    // shown as the run passes it and the caret on the last one shown.
-    let at = 0.62;
-    if (split) {
-      runs.forEach((chars, index) => {
-        const el = typed[index];
-        if (index > 0) at += el && (aside.includes(el) || el === emails[0]) ? 0.16 : emails.includes(el as Element) ? 0.04 : 0.09;
-        const state = { n: 0 };
-        let shown = 0;
-        const duration = Math.max(0.1, chars.length * TYPE_CHAR);
-        tl.to(state, {
-          n: chars.length, duration, ease: 'none',
-          onUpdate: () => {
-            const upTo = Math.min(chars.length, Math.ceil(state.n));
-            for (; shown < upTo; shown++) chars[shown]!.style.visibility = 'visible';
-            if (upTo) caret(chars[upTo - 1] ?? null);
-          },
-        }, at);
-        at += duration;
-      });
-      tl.to({}, { duration: 0.01, onComplete: () => caret(null) }, at + 0.12);
-    } else {
-      tl.fromTo([...greeting, ...aside], { y: 14 }, { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.3 }, 0.62)
-        .fromTo(paragraphs, { y: 16 }, { autoAlpha: 1, y: 0, duration: 0.55, stagger: 0.12 }, 1.05)
-        .fromTo(emails, { y: 10 }, { autoAlpha: 1, y: 0, duration: 0.42, stagger: 0.07 }, 1.85);
-      at = 2.05;
-    }
-
-    tl.to(signature, {
-        keyframes: [
-          { clipPath: SIGNATURE_FIRST_NAME, duration: 0.34, ease: 'power1.inOut' },
-          { clipPath: SIGNATURE_FIRST_NAME, duration: 0.09 },
-          { clipPath: SIGNATURE_WRITTEN, duration: 0.5, ease: 'power1.inOut' },
-        ],
-      }, at + 0.1)
-      .fromTo(role, { y: 5 }, { autoAlpha: 1, y: 0, duration: 0.35 }, at + 0.87)
-      .fromTo(begin, { y: 36, scale: 0.96 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.65, ease: 'back.out(1.7)' }, at + 0.97);
+    // The pen starts as the last lines settle and writes the name; then "CEO" fades in and Begin Tour rises.
+    let t = 0.55 + STAGGER * (blocks.length - 1) + 0.2;
+    pens.forEach((pen, i) => {
+      const tap = pen.hasAttribute('data-tap');
+      const duration = tap ? PEN_TAP : Math.max(PEN_MIN, (penLengths[i] ?? 0) / PEN_SPEED);
+      if (i > 0) t += PEN_LIFT;
+      tl.to(pen, { strokeDashoffset: 0, duration, ease: tap ? 'power1.out' : 'sine.inOut' }, t);
+      t += duration;
+    });
+    tl.fromTo(title, { y: 6 }, { autoAlpha: 1, y: 0, duration: 0.35 }, t + 0.05)
+      .fromTo(begin, { y: 36, scale: 0.96 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.65, ease: 'back.out(1.7)' }, t + 0.1);
   });
 
   return () => {

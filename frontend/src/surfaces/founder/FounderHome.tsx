@@ -96,7 +96,7 @@ export function FounderHome() {
 
 /** What each kind of affiliate is doing while there is nothing to count yet, by their channel or type. */
 const ACTIVITIES: readonly { word: string; tone: WaitingTone; channels: readonly string[] }[] = [
-  { word: 'Posting', tone: 'mint', channels: ['youtube', 'tiktok', 'instagram', 'social_creator'] },
+  { word: 'Posting', tone: 'mint', channels: ['youtube', 'tiktok', 'instagram', 'x', 'social_creator'] },
   { word: 'Writing', tone: 'sun', channels: ['newsletter', 'newsletter_blog_operator'] },
   { word: 'Recording', tone: 'sky', channels: ['podcast', 'podcast_host'] },
   { word: 'Sharing', tone: 'lilac', channels: ['community', 'community_owner', 'course', 'course_instructor', 'student', 'student_affiliate', 'niche_marketer'] },
@@ -328,6 +328,7 @@ interface Role { word: string; where: string; mark: CreatorPlatform | null; chan
 const ROLES: readonly Role[] = [
   { word: 'Youtuber', where: 'YouTube', mark: 'youtube', channels: ['youtube'], group: 'social', post: 'Video', video: true },
   { word: 'TikToker', where: 'TikTok', mark: 'tiktok', channels: ['tiktok'], group: 'social', post: 'Tiktok', video: true },
+  { word: 'X creator', where: 'X', mark: null, channels: ['x'], group: 'social', post: 'Post', video: false },
   { word: 'Instagrammer', where: 'Instagram', mark: null, channels: ['instagram'], group: 'social', post: 'Post', video: true },
   { word: 'Writer', where: 'Newsletter', mark: 'blog', channels: ['newsletter', 'newsletter_blog_operator'], group: 'blogs', post: 'Newsletter', video: false },
   { word: 'Podcaster', where: 'Podcast', mark: 'podcast', channels: ['podcast', 'podcast_host'], group: 'podcasts', post: 'Episode', video: false },

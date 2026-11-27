@@ -31,7 +31,7 @@
  * tier it writes is free text a database CHECK refuses to let be numeric.
  */
 
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
 import {
   campaigns,
@@ -519,7 +519,8 @@ export async function readSlotUsage(db: Database, prospectId: string): Promise<S
   const rows = await db
     .select({ status: campaignAffiliateAssociations.status })
     .from(campaignAffiliateAssociations)
-    .where(eq(campaignAffiliateAssociations.prospectId, prospectId));
+    .innerJoin(campaigns, eq(campaigns.id, campaignAffiliateAssociations.campaignId))
+    .where(and(eq(campaignAffiliateAssociations.prospectId, prospectId), isNull(campaigns.archivedAt)));
 
   return slotUsage(rows.map((r) => r.status));
 }

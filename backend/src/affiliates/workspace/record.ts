@@ -30,7 +30,7 @@ import {
   affiliateProspects,
   affiliateInvitationSends,
 } from '../../db/schema/affiliates.js';
-import { affiliateSignupProfiles } from '../../db/schema/affiliate-signup.js';
+import { affiliateSignupProfiles, currentAffiliateSignup } from '../../db/schema/affiliate-signup.js';
 import {
   affiliateAccessActions,
   affiliateDeletionRequests,
@@ -148,7 +148,7 @@ export async function readCreatorWorkspace(
   const [profile] = await db
     .select()
     .from(affiliateSignupProfiles)
-    .where(eq(affiliateSignupProfiles.prospectId, prospectId))
+    .where(currentAffiliateSignup(eq(affiliateSignupProfiles.prospectId, prospectId)))
     .limit(1);
 
   const associationIds = facts.associations.map((a) => a.associationId);

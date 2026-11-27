@@ -312,7 +312,7 @@ function RewardsBody({
     return next;
   });
 
-  return <PlansEditor campaignId={campaignId} card={card} plans={cards} index={index} count={cards.length} busy={saving} error={error}
+  return <PlansEditor flow campaignId={campaignId} card={card} plans={cards} index={index} count={cards.length} busy={saving} error={error}
     onPatch={patchCard} onPatchAt={(i,patch)=>patchCard(patch,i)} onRemoveAt={i=>void removeCurrent(i)} onHighlight={highlight} onBack={()=>void goBack()} onAdd={()=>void addOrContinue()} onMove={i=>void moveTo(i)} onRemove={()=>void removeCurrent()}
     onNext={()=>{void (async()=>{for(let i=0;i<cards.length;i++){if(!(await persist(cards[i]!,i)))return;}leaveToPage('faqs');})();}} />;
 }

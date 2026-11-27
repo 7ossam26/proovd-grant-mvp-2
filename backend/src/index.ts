@@ -213,6 +213,7 @@ async function main() {
     // Same posture, same boot refusal: a claimed invitation link keeps opening
     // for local work only, so the flow can be re-walked without a fresh invite.
     invitationLinksReusable: env.INVITATION_LINKS_REUSABLE,
+    localEmailTesting: env.LOCAL_EMAIL_TESTING,
     liveModeEnvironment: prerequisiteFacts(env),
     prerequisiteEnvironment: prerequisiteFacts(env),
     emailTransport,
@@ -264,6 +265,7 @@ async function main() {
   const { startScheduler } = await import('./jobs/scheduler.js');
   const scheduler = await startScheduler({
     db,
+    storage: objectStorage,
     tokens,
     connectionString: env.DATABASE_URL,
     log: (message, detail) => logger.info(detail ?? {}, message),

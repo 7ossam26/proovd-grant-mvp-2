@@ -1,32 +1,8 @@
-/**
- * Phones: keep what is being typed sitting just above the keyboard.
- *
- * The flow's rule on phones is that a screen sits centred while it is read,
- * and while a text field is in use it sits right on top of the on-screen
- * keyboard: the page's content ends GAP above the keyboard's top edge, the way
- * an iOS form rides up with its keyboard, with no empty band between them.
- *
- * This is the one mechanism for it. While a text field inside the page has
- * focus, the page root carries `data-input-active="true"` and
- * `--kb-height` (the keyboard's height in px); each page's own phone CSS may
- * compact its layout under that attribute (hide a pill, shorten a box). Then
- * every element marked `[data-kb-group]` is moved (a GSAP `y` offset, which it
- * keeps while the keyboard is up) so its content ends GAP above the keyboard. When the content is taller than the room
- * above the keyboard, it moves only as far as the field being typed in (with
- * its button, when the page marks the pair `[data-kb-anchor]`) needs to show
- * above the keyboard. The move
- * is glided from where the group was (the same glide the Problem page uses).
- *
- * The keyboard's height is the simulated keyboard's in local development
- * (simKeyboard.ts), the covered part of the screen on a real phone
- * (visualViewport), and Apple's own iPhone keyboard height until the real one
- * has come up.
- *
- * Desktop and tablet never get the attribute.
- */
-
-import { keyboardSeatGlide } from '../../components/anim.js';
-import { appleKeyboardHeight, simKeyboard, simKeyboardHeight } from './simKeyboard.js';
+/** Shared mobile keyboard handling: measure the real viewport, move in layout
+ * space for reliable Safari carets, and restore on keyboard dismissal. */
+import { keyboardLayoutGlide, keyboardHeadingGlide, keyboardViewportGlide, keyboardCollapseGlide } from '../../components/anim.js';
+import { simKeyboard, simKeyboardHeight } from './simKeyboard.js';
+import { CHECKOUT_PHONE } from './usePhoneLayout.js';
 
 const PHONE = '(max-width: 600px)';
 /** Space between the page's content and the keyboard's top edge. */
@@ -47,16 +23,12 @@ function isTextField(el: EventTarget | null): el is HTMLElement {
   return el instanceof HTMLElement && el.matches(TEXT_FIELD);
 }
 
-function keyboardHeight(field: HTMLElement): number {
-  const simulated = simKeyboardHeight();
-  if (simulated > 0) return simulated;
-  const viewport = window.visualViewport;
-  const covered = viewport ? window.innerHeight - viewport.height : 0;
-  return covered > 120 ? covered : appleKeyboardHeight(field);
-}
-
 /** The top and bottom of what a group shows: its laid-out children, not its own box. */
 function contentBox(group: HTMLElement): { top: number; bottom: number } {
+  if (group.hasAttribute('data-kb-fit')) {
+    const box = group.getBoundingClientRect();
+    return { top: box.top, bottom: box.bottom };
+  }
   let top = Infinity;
   let bottom = -Infinity;
   for (const child of Array.from(group.children)) {
@@ -101,7 +73,21 @@ function atTransitionEnd<T>(root: HTMLElement, read: () => T): T {
 export function keyboardLift(root: HTMLElement | null): () => void {
   if (!root) return () => {};
   const stops: Array<() => void> = [];
+  const viewportStops = new Map<HTMLElement, () => void>();
   let current: HTMLElement | null = null;
+  const viewport = window.visualViewport;
+  let restHeight = Math.max(viewport?.height ?? 0, window.innerHeight);
+  let keyboardSeen = false;
+  let viewportFrame = 0;
+  let caretTimer = 0;
+  const clearCaretPause = () => {
+    window.clearTimeout(caretTimer);
+    root.querySelectorAll('[data-kb-settling]').forEach(group => group.removeAttribute('data-kb-settling'));
+  };
+  let stopHeading = () => {};
+  let stopCollapse = () => {};
+  const viewportKey = () => `${viewport?.height ?? window.innerHeight}:${viewport?.offsetTop ?? 0}:${simKeyboardHeight()}`;
+  let placedViewport = '';
   // Each seated group's content height once its layout has settled. A group
   // whose content grows or shrinks while seated (a hint gives way to a button,
   // an error line appears) is seated again, so it still ends GAP above the
@@ -118,6 +104,8 @@ export function keyboardLift(root: HTMLElement | null): () => void {
 
   /** Seats the groups above the keyboard for `field` (or back at rest for null), gliding from where they are. */
   const place = (field: HTMLElement | null) => {
+    const viewportChanged = placedViewport !== viewportKey();
+    placedViewport = viewportKey();
     const groups = Array.from(root.querySelectorAll<HTMLElement>('[data-kb-group]'));
     // Where each group's content shows now (its content, not its box: a box
     // that stops stretching moves without its content moving), then back to
@@ -125,23 +113,83 @@ export function keyboardLift(root: HTMLElement | null): () => void {
     const before = groups.map((g) => contentBox(g).top);
     for (const stop of stops.splice(0)) stop();
 
+    const wasActive = root.dataset['inputActive'] === 'true';
+    const collapsible = root.querySelector<HTMLElement>('[data-kb-collapse]');
+    const previousHeadingHeight = collapsible?.getBoundingClientRect().height ?? 0;
+    const previousHeadingMargin = collapsible ? parseFloat(getComputedStyle(collapsible).marginBottom) || 0 : 0;
+    const heading = root.dataset['flowPage'] === 'draft-password'
+      ? root.querySelector<HTMLElement>('.ff-draft-pw__content h1') : null;
+    const previousFontSize = heading ? parseFloat(getComputedStyle(heading).fontSize) : 0;
     let limit = 0;
+    const viewportInset = parseFloat(getComputedStyle(root).getPropertyValue('--kb-nav-clear'));
+    const topClear = root.dataset['flowPage'] === 'draft-password' ? (viewport?.offsetTop ?? 0)
+      : Number.isFinite(viewportInset) ? (viewport?.offsetTop ?? 0) + viewportInset : TOP_CLEAR;
+    const coveredHeight = simKeyboardHeight() || Math.max(0, restHeight - (viewport?.height ?? window.innerHeight));
+    // Focus is not proof that iOS is showing a keyboard. Wait for its viewport
+    // change, and never substitute the guessed keyboard height.
+    if (coveredHeight < 120) field = null;
+    if (wasActive !== !!field) {
+      stopCollapse();
+      for (const stop of viewportStops.values()) stop();
+      viewportStops.clear();
+    }
     if (field) {
-      const height = keyboardHeight(field);
+      const height = coveredHeight;
       root.style.setProperty('--kb-height', `${height}px`);
+      root.style.setProperty('--kb-top', `${viewport?.offsetTop ?? 0}px`);
       root.dataset['inputActive'] = 'true';
-      limit = window.innerHeight - height - GAP;
+      const clearance = parseFloat(getComputedStyle(root).getPropertyValue('--kb-clearance')) || GAP;
+      limit = viewport && !simKeyboardHeight()
+        ? viewport.offsetTop + viewport.height - clearance
+        : window.innerHeight - height - clearance;
+      const room = Math.max(44, limit - topClear);
+      root.style.setProperty('--kb-room', `${room}px`);
+      const compactBelow = parseFloat(getComputedStyle(root).getPropertyValue('--kb-compact-below')) || 230;
+      root.toggleAttribute('data-kb-compact', room < compactBelow);
+      const tightBelow = parseFloat(getComputedStyle(root).getPropertyValue('--kb-tight-below')) || 196;
+      root.toggleAttribute('data-kb-tight', room < tightBelow);
+      keyboardSeen = true;
     } else {
       delete root.dataset['inputActive'];
+      root.removeAttribute('data-kb-compact');
+      root.removeAttribute('data-kb-tight');
       root.style.removeProperty('--kb-height');
+      root.style.removeProperty('--kb-room');
+      root.style.removeProperty('--kb-top');
+    }
+
+    // iOS paints the native caret separately from a viewport-pinned input.
+    // Pause that paint while the keyboard pans, then restore it in the final
+    // editing line. Keep the same focused input and selection throughout.
+    if (!field) clearCaretPause();
+    else if (!wasActive || viewportChanged) {
+      const viewportGroup = field.closest<HTMLElement>('[data-kb-viewport]');
+      if (viewportGroup) {
+        clearCaretPause();
+        viewportGroup.setAttribute('data-kb-settling', '');
+        caretTimer = window.setTimeout(clearCaretPause, 180);
+      }
+    }
+
+    if (heading && wasActive !== !!field) {
+      const visualScale = heading.getBoundingClientRect().width / (heading.offsetWidth || 1);
+      stopHeading();
+      const nextFontSize = parseFloat(getComputedStyle(heading).fontSize);
+      stopHeading = keyboardHeadingGlide(heading, previousFontSize * visualScale / nextFontSize);
     }
 
     const seats = atTransitionEnd(root, () => groups.map((g) => {
       const box = contentBox(g);
       let shift = 0;
-      if (field) {
-        if (box.bottom - box.top <= limit - TOP_CLEAR) {
-          shift = limit - box.bottom;
+      if (field && g.contains(field)) {
+        if (g.hasAttribute('data-kb-viewport') || (root.dataset['flowPage'] === 'draft-password' && g.hasAttribute('data-kb-fit'))) {
+          // CSS pins this form to the visible viewport. Content changes and
+          // focus hops must not re-center it against the full-height page.
+          shift = 0;
+        } else if (box.bottom - box.top <= limit - topClear) {
+          shift = root.dataset['flowPage'] === 'draft-password'
+            ? topClear - box.top
+            : Math.max(topClear - box.top, Math.min(0, limit - box.bottom));
         } else {
           // Too tall to sit whole on the keyboard: move it only as far as the
           // field (or its marked pair) needs to show between the logo bar and
@@ -150,7 +198,7 @@ export function keyboardLift(root: HTMLElement | null): () => void {
           const anchor = field.closest<HTMLElement>('[data-kb-anchor]') ?? field;
           if (g.contains(anchor)) {
             const at = anchor.getBoundingClientRect();
-            shift = Math.min(limit - at.bottom, Math.max(TOP_CLEAR - at.top, 0));
+            shift = Math.min(limit - at.bottom, Math.max(topClear - at.top, 0));
           }
         }
       }
@@ -160,24 +208,54 @@ export function keyboardLift(root: HTMLElement | null): () => void {
     resizes?.disconnect();
     groups.forEach((g, i) => {
       const { top, height, shift } = seats[i]!;
-      stops.push(keyboardSeatGlide(g, (before[i] ?? top) - top, Math.round(shift)));
+      if (g.hasAttribute('data-kb-viewport')) {
+        if (field) g.style.setProperty('--kb-travel-room', `${Math.max(0, limit - topClear - height)}px`);
+        else g.style.removeProperty('--kb-travel-room');
+        // Safari pans its visual viewport during focus. Follow that anchor
+        // directly; restarting a 280ms layout tween on every event lags behind it.
+        if (wasActive !== !!field) {
+          const delta = (before[i] ?? top) - top;
+          const from = field ? Math.max(0, Math.min(delta, limit - top - height)) : delta;
+          viewportStops.set(g, keyboardViewportGlide(g, from));
+        }
+      } else stops.push(keyboardLayoutGlide(g, (before[i] ?? top) - top, Math.round(shift)));
       if (field) {
         seated.set(g, height);
         resizes?.observe(g);
       }
     });
+    if (collapsible && wasActive !== !!field) {
+      stopCollapse = keyboardCollapseGlide(collapsible, previousHeadingHeight, previousHeadingMargin, !!field);
+    }
   };
 
   let pending = 0;
+  // WebKit can remove an editing field during a save without sending its
+  // focusout through this root. Release the keyboard layout in that case too.
+  const fields = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => {
+    if (current && !root.contains(current)) onFocusOut();
+  });
   const onFocusIn = (event: FocusEvent) => {
-    if (!window.matchMedia?.(PHONE).matches) return;
+    const portraitLayout = window.matchMedia?.(PHONE).matches;
+    if (!portraitLayout && !(root.dataset['flowPage'] === 'fee' && window.matchMedia?.(CHECKOUT_PHONE).matches)) return;
     if (!isTextField(event.target)) return;
     window.clearTimeout(pending);
+    if (!current) {
+      restHeight = Math.max(restHeight, viewport?.height ?? window.innerHeight);
+      keyboardSeen = false;
+    }
     // The keyboard first, so its height is known when the page is placed.
-    simKeyboard(event.target);
+    if (portraitLayout) simKeyboard(event.target);
     if (current === event.target && root.dataset['inputActive'] === 'true') return;
+    const samePasswordForm = root.dataset['flowPage'] === 'draft-password'
+      && root.dataset['inputActive'] === 'true' && current
+      && current.closest('[data-kb-group]') === event.target.closest('[data-kb-group]');
     current = event.target;
+    // Moving the caret between password fields is not a layout change.
+    if (samePasswordForm && viewportKey() === placedViewport) return;
+    fields?.observe(root, { childList:true, subtree:true });
     place(current);
+    requestAnimationFrame(() => { if (current) place(current); });
   };
 
   // Focus moving from one field to the next fires focusout then focusin; wait a
@@ -188,6 +266,8 @@ export function keyboardLift(root: HTMLElement | null): () => void {
       const active = document.activeElement;
       if (!(active && root.contains(active) && isTextField(active))) {
         current = null;
+        keyboardSeen = false;
+        fields?.disconnect();
         if (root.dataset['inputActive'] === 'true') place(null);
         simKeyboard(null);
       }
@@ -196,24 +276,60 @@ export function keyboardLift(root: HTMLElement | null): () => void {
 
   // A real keyboard comes up after the focus, and changes height (suggestions,
   // emoji): settle the page on the height it really has.
-  const viewport = window.visualViewport;
   const onViewport = () => {
-    if (current && root.dataset['inputActive'] === 'true') place(current);
+    cancelAnimationFrame(viewportFrame);
+    viewportFrame = requestAnimationFrame(() => {
+      if (!current) { restHeight = Math.max(viewport?.height ?? 0, window.innerHeight); return; }
+      if (viewport && viewport.scale !== 1) return;
+      const covered = simKeyboardHeight() || Math.max(0, restHeight - (viewport?.height ?? window.innerHeight));
+      if (keyboardSeen && covered < 80) {
+        // The keyboard hide button can leave the input focused in Safari.
+        const input = current;
+        current = null;
+        keyboardSeen = false;
+        fields?.disconnect();
+        input.blur();
+        place(null);
+        simKeyboard(null);
+      } else if (viewportKey() !== placedViewport) place(current);
+    });
+  };
+  // A tap off the fields closes the keyboard. 'click', not 'pointerdown': iOS
+  // sends no click after a pan, so a drag that starts beside the fields (a
+  // form that scrolls while typing, such as Set your plans) leaves it up.
+  const onOutsideTap = (event: Event) => {
+    if (current && event.target instanceof Element && !event.target.closest('input, textarea, select, [contenteditable="true"], button, a, label')) current.blur();
   };
 
   root.addEventListener('focusin', onFocusIn);
   root.addEventListener('focusout', onFocusOut);
+  root.addEventListener('click', onOutsideTap);
   viewport?.addEventListener('resize', onViewport);
+  viewport?.addEventListener('scroll', onViewport);
   return () => {
     window.clearTimeout(pending);
+    clearCaretPause();
+    stopHeading();
+    stopCollapse();
+    cancelAnimationFrame(viewportFrame);
+    fields?.disconnect();
     root.removeEventListener('focusin', onFocusIn);
     root.removeEventListener('focusout', onFocusOut);
+    root.removeEventListener('click', onOutsideTap);
     viewport?.removeEventListener('resize', onViewport);
+    viewport?.removeEventListener('scroll', onViewport);
     resizes?.disconnect();
     seated.clear();
     for (const stop of stops.splice(0)) stop();
+    for (const stop of viewportStops.values()) stop();
+    viewportStops.clear();
+    root.querySelectorAll<HTMLElement>('[data-kb-viewport]').forEach(g => g.style.removeProperty('--kb-travel-room'));
     delete root.dataset['inputActive'];
+    root.removeAttribute('data-kb-compact');
+    root.removeAttribute('data-kb-tight');
     root.style.removeProperty('--kb-height');
+    root.style.removeProperty('--kb-room');
+    root.style.removeProperty('--kb-top');
     simKeyboard(null);
   };
 }

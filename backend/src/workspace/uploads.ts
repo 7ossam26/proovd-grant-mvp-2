@@ -35,6 +35,7 @@ import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import type { Database } from '../db/client.js';
 import { campaignAssets } from '../db/schema/workspace.js';
+import { imageOptimizations } from '../db/schema/image-optimization.js';
 import type { ObjectStorage } from '../storage/object-storage.js';
 import { ObjectNotStored } from '../storage/object-storage.js';
 import {
@@ -304,23 +305,28 @@ export async function verifyUpload(
 
   const state = rejection === null ? ('stored' as const) : ('rejected' as const);
 
-  await db
-    .update(campaignAssets)
-    .set({
-      state,
-      rejection,
-      width,
-      height,
-      byteSize: byteSize > 0 ? BigInt(byteSize) : asset.byteSize,
-      verifiedAt: new Date(),
-      // A successful Founder upload is usable campaign evidence immediately.
-      // The approval control remains available as an explicit opt-out.
-      ...(state === 'stored'
-        ? { approvedAt: new Date(), approvedBy: input.actor }
-        : { approvedAt: null, approvedBy: null }),
-      updatedAt: new Date(),
-    })
-    .where(eq(campaignAssets.id, asset.id));
+  await db.transaction(async tx => {
+    await tx
+      .update(campaignAssets)
+      .set({
+        state,
+        rejection,
+        width,
+        height,
+        byteSize: byteSize > 0 ? BigInt(byteSize) : asset.byteSize,
+        verifiedAt: new Date(),
+        // A successful Founder upload is usable campaign evidence immediately.
+        // The approval control remains available as an explicit opt-out.
+        ...(state === 'stored'
+          ? { approvedAt: new Date(), approvedBy: input.actor }
+          : { approvedAt: null, approvedBy: null }),
+        updatedAt: new Date(),
+      })
+      .where(eq(campaignAssets.id, asset.id));
+    if (state === 'stored' && isImageType(asset.contentType) && !asset.removedAt) {
+      await tx.insert(imageOptimizations).values({ assetId: asset.id }).onConflictDoNothing();
+    }
+  });
 
   return { assetId: asset.id, state, rejection, width, height, byteSize };
 }

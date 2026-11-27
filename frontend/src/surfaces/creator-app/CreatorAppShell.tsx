@@ -33,7 +33,7 @@
  */
 
 import { useCallback, useState, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import {
   CREATOR_APP_MENU_LABEL,
   CREATOR_APP_SECTIONS,
@@ -46,8 +46,7 @@ import { Drawer } from '../../components/Drawer.js';
 import { NotificationHistory } from '../notifications/NotificationHistory.js';
 import { fetchNotificationHistory } from '../notifications/api.js';
 import type { HistoryEntry } from '../notifications/NotificationHistory.js';
-import { creatorSignOut } from '../creator/api.js';
-import { invalidateSession } from '../../lib/session.js';
+import { useSignOut } from '../../lib/useSignOut.js';
 
 /** The one short line a disabled section shows in the rail. Never a date. */
 const NOT_OPEN_YET = 'Not open yet';
@@ -128,25 +127,7 @@ function UpdatesDrawer({ trigger }: { trigger: ReactNode }) {
 }
 
 export function CreatorAppShell({ children }: { children: ReactNode }) {
-  const navigate = useNavigate();
-
-  const onSignOut = useCallback(async () => {
-    try {
-      await creatorSignOut();
-    } finally {
-      // Cleared whether or not the call succeeded — `AdminLayout`'s reasoning:
-      // a cached identity that outlives the cookie is exactly the client/server
-      // disagreement `lib/session.ts` exists to end, and if sign-out failed the
-      // next server request refuses anyway, which is the truthful outcome.
-      //
-      // §5.3, disagreement 24: this ENDS the session. The reference's
-      // `signOut()` returns to step 0 of the onboarding wizard, which is a
-      // prototype artifact — the invitation token was claimed and revoked when
-      // the account was created, so there is nothing to return to.
-      invalidateSession();
-      navigate('/signin', { replace: true });
-    }
-  }, [navigate]);
+  const signOut = useSignOut('/signin');
 
   return (
     <div className="cra">
@@ -158,9 +139,10 @@ export function CreatorAppShell({ children }: { children: ReactNode }) {
         <SectionList compact={false} />
         <div className="cra-rail__foot">
           <UpdatesDrawer trigger={CREATOR_APP_UPDATES_LABEL} />
-          <button type="button" className="cra-nav__item" onClick={() => void onSignOut()}>
+          <button type="button" className="cra-nav__item" disabled={signOut.pending} onClick={() => void signOut.submit()}>
             {CREATOR_APP_SIGN_OUT_LABEL}
           </button>
+          {signOut.error && <p role="alert">{signOut.error}</p>}
         </div>
       </nav>
 
@@ -181,9 +163,10 @@ export function CreatorAppShell({ children }: { children: ReactNode }) {
           >
             <SectionList compact />
             <div className="cra-menu__foot">
-              <Button tier="tertiary" onClick={() => void onSignOut()}>
+              <Button tier="tertiary" disabled={signOut.pending} onClick={() => void signOut.submit()}>
                 {CREATOR_APP_SIGN_OUT_LABEL}
               </Button>
+              {signOut.error && <p role="alert">{signOut.error}</p>}
             </div>
           </Drawer>
         </div>

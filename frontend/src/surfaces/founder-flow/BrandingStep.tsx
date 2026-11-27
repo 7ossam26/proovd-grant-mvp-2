@@ -1,4 +1,10 @@
+import { usePhoneLayout } from './usePhoneLayout.js';
+import { FlowHeading } from './FlowHeading.js';
+import { FlowBackButton, FlowPageHeader } from './FlowMobileChrome.js';
+import { prepareUploadFile } from '../../lib/uploadCompression.js';
 import { DiscountPill } from './DiscountPill.js';
+import { UploadSkeleton, type UploadProgress } from './UploadSkeleton.js';
+import { withUploadFeedback } from './uploadFeedback.js';
 import { bonusReturn } from './bonusReturn.js';
 /**
  * More about your brand… — Founder Flow v2, the reference's `[data-brandlogo]`.
@@ -102,23 +108,25 @@ function BrandLogoScreen({
   if (direction.current === null) direction.current = flowDirection();
 
   const [busy, setBusy] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const [celebration, setCelebration] = useState(0);
   const [failure, setFailure] = useState<string | null>(null);
   const [said, setSaid] = useState('');
   const locked = state.listingPaid;
   const canUpload = state.uploadsAvailable && !locked && !busy;
+  const logoSaved = Boolean(state.brand.logoUrl) || state.brand.logos.some((asset) => asset.state === 'stored');
 
+  const phone = usePhoneLayout();
   useLayoutEffect(
-    () => stageRelayIn(root.current, direction.current ?? 1, RELAY),
-    [],
+    () => { if (!phone) return stageRelayIn(root.current, direction.current ?? 1, RELAY); }, [phone],
   );
 
   const upload = useCallback(
     async (file: File) => {
-      setBusy(true);
+      setUploadProgress({ filename: file.name, phase: 'preparing' });
       setFailure(null);
       try {
-        file = await prepareLogo(file);
+        file = await prepareUploadFile(file);
         const presigned = await requestUpload(campaignId, {
           purpose: 'logo',
           contentType: file.type,
@@ -126,6 +134,7 @@ function BrandLogoScreen({
           checksumSha256: await fileChecksum(file),
           filename: file.name,
         });
+        setUploadProgress({ filename: file.name, phase: 'uploading' });
         try {
           await putToStorage(presigned, file);
         } catch (error) {
@@ -139,20 +148,19 @@ function BrandLogoScreen({
           }
           throw error;
         }
+        setUploadProgress({ filename: file.name, phase: 'checking' });
         const result = await verifyUpload(campaignId, presigned.assetId);
         await refresh(Promise.resolve(result));
         if (result.workspace.brand.logos.some((asset) => asset.id === presigned.assetId && asset.state === 'stored')) setCelebration((count) => count + 1);
-        setSaid(`${file.name} added.`);
+        setSaid(result.workspace.brand.logos.some((asset) => asset.id === presigned.assetId && asset.state === 'stored')
+          ? `${file.name} received and saved.` : `${file.name} checked. See the file status for details.`);
         window.setTimeout(() => fileRowIn(root.current), 30);
       } catch (error) {
         setFailure(
           error instanceof FounderRequestError
             ? (error.detail.whatHappened ?? error.detail.title)
-            : 'That logo did not upload. Nothing else has changed.',
+            : error instanceof Error ? error.message : 'That logo did not upload. Nothing else has changed.',
         );
-      } finally {
-        setBusy(false);
-        if (fileInput.current) fileInput.current.value = '';
       }
     },
     [campaignId, refresh],
@@ -169,6 +177,7 @@ function BrandLogoScreen({
       );
       return;
     }
+    if (phone) root.current?.querySelector<HTMLInputElement>('.ff-product__link')?.blur();
     fileInput.current?.click();
   }
 
@@ -197,6 +206,10 @@ function BrandLogoScreen({
     try {
       await refresh(saveWorkspace(campaignId, { brandLogoUrl: url }));
       setLinkDraft('');
+      if (url) {
+        setCelebration(value => value + 1);
+        if (phone) root.current?.querySelector<HTMLInputElement>('.ff-product__link')?.blur();
+      }
       setSaid(url ? 'Logo link saved.' : 'Logo link removed.');
     } catch (error) {
       setFailure(error instanceof FounderRequestError ? error.detail.title : 'Your logo link could not be saved. Please try again.');
@@ -205,34 +218,46 @@ function BrandLogoScreen({
 
   return (
     <div className="ff-product ff-logo" ref={root}>
-      <button type="button" className="ff-product__back" aria-label="Back to Your visuals" onClick={back}>Back</button>
-      <div className="ff-product__top">
+      <FlowBackButton type="button" className="ff-product__back" aria-label="Back to Your visuals" onClick={back}>Back</FlowBackButton>
+      <FlowPageHeader className="ff-product__top">
         <img className="ff-product__logo" src="/assets/proovd-logo.svg" alt="Proovd" />
         <HelpDrawer pageId="branding" param={campaignId} trigger={<button type="button" className="ff-product__help">Help</button>} />
-      </div>
+      </FlowPageHeader>
       <div className="ff-product__stage" data-page-stage="1">
-        <div className="ff-product__col" data-kb-group>
-          <DiscountPill fee={state.fee} item="branding" className="ff-product__pill" celebration={celebration} />
-          <h1 className="ff-product__head" data-stage-anim="head">Lets see {state.businessName ? `${state.businessName}’s` : 'your'} logo...</h1>
-          <div data-stage-anim="panel">
+        <div className="ff-product__col" data-kb-group data-kb-viewport>
+
+          <div className="ff-product__heading" data-kb-collapse>
+            <FlowHeading guides={3} discount={<DiscountPill fee={state.fee} item="branding" className="ff-product__pill" celebration={celebration} ready={logoSaved} />}><h1 className="ff-product__head" data-stage-anim="head">Lets see {state.businessName ? `${state.businessName}’s` : 'your'} logo...</h1></FlowHeading>
+          </div>
+          <div data-stage-anim="panel" data-guide-reveal>
             <div className="ff-product__left ff-logo__upload-panel">
-              <input ref={fileInput} id="ff-brandlogo-file" className="ff-product__fileinput" type="file" aria-label="Upload logo file" accept="image/png,image/jpeg,image/svg+xml" multiple disabled={!canUpload} onChange={(event) => { const files = Array.from(event.target.files ?? []); void (async () => { for (const file of files) await upload(file); })(); }} />
-              <button type="button" className="ff-product__drop" aria-label="Upload logo" disabled={busy} aria-describedby={failure ? 'ff-brandlogo-failure' : undefined} onClick={openPicker}>
+              <input ref={fileInput} id="ff-brandlogo-file" className="ff-product__fileinput" type="file" aria-label="Upload logo file" accept="image/*" multiple disabled={!canUpload} onChange={(event) => {
+                const files = Array.from(event.target.files ?? []);
+                if (!files.length) return;
+                setBusy(true);
+                setUploadProgress({ filename: files[0]!.name, phase: 'preparing' });
+                void (async () => {
+                  try { await withUploadFeedback(async () => { for (const file of files) await upload(file); }); }
+                  finally { setBusy(false); setUploadProgress(null); if (fileInput.current) fileInput.current.value = ''; }
+                })();
+              }} />
+              <button type="button" className="ff-product__drop" aria-label="Upload logo" disabled={busy} data-uploading={busy || undefined} aria-busy={busy} aria-describedby={failure ? 'ff-brandlogo-failure' : undefined} onClick={openPicker}>
+                {uploadProgress && <UploadSkeleton progress={uploadProgress} />}
                 <svg viewBox="0 0 74 90" width="74" height="90" fill="currentColor" aria-hidden="true"><path d="M37 0 0 37h21v32h32V37h21z"/><path d="M0 79h74v11H0z"/></svg>
                 <span className="ff-product__droplabel">{busy ? 'Adding your file.' : locked ? 'Your logo is locked' : 'Tap to add a file'}</span>
                 <span className="ff-product__droptypes">PNG, JPG, SVG</span>
               </button>
               <div className="ff-product__linkrow">
-                <input className="ff-product__link" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" placeholder="paste your link" aria-label="Paste a link to your logo" value={linkDraft} disabled={locked || linkBusy} onChange={(event) => setLinkDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (URL_SHAPE.test(linkDraft.trim())) void saveLogoLink(linkDraft.trim()); } }} />
-                <button className="ff-product__add" type="button" data-ready={!locked && !linkBusy && URL_SHAPE.test(linkDraft.trim())} disabled={locked || linkBusy || !URL_SHAPE.test(linkDraft.trim())} onClick={() => void saveLogoLink(linkDraft.trim())}>{linkBusy ? 'Adding.' : 'Add'}</button>
+                <input className="ff-product__link" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" placeholder="paste your link" aria-label="Paste a link to your logo" value={linkDraft} disabled={locked || linkBusy || busy} onChange={(event) => setLinkDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (URL_SHAPE.test(linkDraft.trim())) void saveLogoLink(linkDraft.trim()); } }} />
+                <button className="ff-product__add" type="button" data-ready={!locked && !linkBusy && !busy && URL_SHAPE.test(linkDraft.trim())} disabled={locked || linkBusy || busy || !URL_SHAPE.test(linkDraft.trim())} onPointerDown={event => { if (phone) event.preventDefault(); }} onClick={() => void saveLogoLink(linkDraft.trim())}>{linkBusy ? 'Adding.' : 'Add'}</button>
               </div>
             </div>
             {state.brand.logos.length ? <ul className="ff-brandlogo__list ff-logo__files">{state.brand.logos.map((asset, index) => <LogoRow key={asset.id} asset={asset} index={index} locked={locked} onRemove={() => { void refresh(removeAsset(campaignId, asset.id)); setSaid('Logo removed.'); }} />)}</ul> : null}
-            {state.brand.logoUrl && <div className="ff-logo__link-card"><a href={state.brand.logoUrl} target="_blank" rel="noreferrer">{state.brand.logoUrl}</a><button type="button" disabled={locked || linkBusy} aria-label="Remove logo link" onClick={() => void saveLogoLink(null)}><svg className="ff-remove-x" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></button></div>}
+            {state.brand.logoUrl && <div className="ff-logo__link-card"><a href={state.brand.logoUrl} target="_blank" rel="noreferrer">{state.brand.logoUrl}</a><button type="button" disabled={locked || linkBusy || busy} aria-label="Remove logo link" onClick={() => void saveLogoLink(null)}><svg className="ff-remove-x" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></button></div>}
           </div>
           {/* Phones pin this above Back and the guide while the list scrolls (visuals.css). */}
-          <div className="ff-product__footer">
-            <button type="button" className="ff-product__cta" data-stage-anim="cta" aria-label="Next - choose your brand colours" onClick={next}>Next</button>
+          <div className="ff-product__footer" data-guide-reveal>
+            <button type="button" className="ff-product__cta" data-stage-anim="cta" aria-label="Next - choose your brand colours" onClick={next} disabled={busy}>Next</button>
             {failure && <p className="ff-product__failline" id="ff-brandlogo-failure" role="alert">{failure}</p>}
           </div>
           <p className="sr-only" role="status" aria-live="polite">{said}</p>
@@ -240,29 +265,6 @@ function BrandLogoScreen({
       </div>
     </div>
   );
-}
-
-/** Rasterize SVG logos in the browser; storage continues to accept verified image bytes only. */
-async function prepareLogo(file: File): Promise<File> {
-  if (file.type !== 'image/svg+xml') return file;
-  if (file.size > 25 * 1024 * 1024) throw new Error('Logo too large');
-  const url = URL.createObjectURL(file);
-  try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    const width = image.naturalWidth || 1024;
-    const height = image.naturalHeight || 1024;
-    const scale = Math.min(1, 4096 / Math.max(width, height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('Image conversion unavailable');
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error('Image conversion failed')), 'image/png'));
-    return new File([blob], file.name.replace(/\.svg$/i, '') + '.png', { type: 'image/png' });
-  } finally { URL.revokeObjectURL(url); }
 }
 
 function LogoRow({
@@ -278,7 +280,7 @@ function LogoRow({
 }) {
   // The reference names the slot, not the local file. Removing a row therefore
   // closes the gap and the remaining labels are numbered again on render.
-  const label = `Logo ${index + 1} added`;
+  const label = `Logo ${index + 1}${asset.state === 'stored' ? ' received and saved' : ''}`;
   return (
     <li className="ff-brandlogo__file" data-brandlogo-file-row="1">
       <span title={label}>{label}</span>

@@ -71,7 +71,7 @@ import { LinkUnavailable } from '../LinkUnavailable.js';
 import { FlowPage } from './FlowPage.js';
 
 /** One element per phone the orbit can draw (`REACH_PHONES`); each ring's capacity caps its share. */
-const PHONE_SLOTS = REACH_PHONES.wide;
+const PHONE_SLOTS = Math.max(...Object.values(REACH_PHONES));
 
 export function ReachStep() {
   const { token = '' } = useParams();

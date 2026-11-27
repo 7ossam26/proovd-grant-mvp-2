@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { squarePhoto } from '../founder-flow/squarePhoto.js';
 import { HomePanel } from '../founder/FounderHomePanel.js';
+import { useSignOut } from '../../lib/useSignOut.js';
 import type { HeadPanel } from '../founder/home-kit.js';
-import { audienceWord, type InviteDetails, type InviteProfile } from './invite.js';
+import { audienceWord, forgetAccount, type InviteDetails, type InviteProfile } from './invite.js';
 // The fields are the invite flow's own, as the Founder's settings use them (FounderHomeSettings).
 import '../founder-flow/details.css';
 
@@ -25,14 +26,14 @@ const CALLED: Record<Field, string> = { handle: 'Your handle', audience: 'Your a
 /** The most each takes; the audience's is its figure alone (`250K`), which is kept with its word after it. */
 export const SETTINGS_MOST: Record<Field, number> = { handle: 64, audience: 24, bio: 600 };
 
-export function CreatorHomeSettings({ open, onClosed, anchor, picture, profile, sample, onChange, onSignOut }: HeadPanel & {
+export function CreatorHomeSettings({ open, onClosed, anchor, picture, profile, sample, onChange }: HeadPanel & {
   profile: InviteProfile;
   /** The sample's and a practice run's: kept for the visit only, and said so. */
   sample: boolean;
   /** Keeps what changed. Rejects with words to show when it could not be kept. */
   onChange: (patch: InviteDetails) => Promise<void>;
-  onSignOut: () => void;
 }) {
+  const signOut = useSignOut('/signin', forgetAccount);
   const [typed, setTyped] = useState<Record<Field, string>>({ handle: '', audience: '', bio: '' });
   const [saved, setSaved] = useState<Saved>('idle');
   const [problem, setProblem] = useState<{ at: Place; words: string } | null>(null);
@@ -165,7 +166,10 @@ export function CreatorHomeSettings({ open, onClosed, anchor, picture, profile, 
     </div>
 
     <div className="home-panel__foot" data-panel-row>
-      <button type="button" className="home-set__link" onClick={onSignOut}>Sign out</button>
+      <button type="button" className="home-set__link" disabled={signOut.pending} onClick={() => void signOut.submit()}>
+        {signOut.pending ? 'Signing out…' : 'Sign out'}
+      </button>
+      {signOut.error && <p role="alert">{signOut.error}</p>}
       <span className={`home-shop-bar__saved${saved === 'saved' ? ' is-saved' : ''}`} role="status">
         {saved === 'saved' && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>}
         {saved === 'saved' ? 'Saved' : saved === 'saving' ? 'Saving…' : sample ? 'Example details' : ''}

@@ -26,6 +26,7 @@ import { useLocation } from 'react-router';
 import { AdminRequestError } from '../../features/admin/api.js';
 import { invalidateSession, sessionGeneration } from '../../lib/session.js';
 import {
+  checkClaimedInvitation,
   fetchAccountMatches,
   fetchInvitation,
   saveAccountDetails,
@@ -225,7 +226,7 @@ function patchOf(patch: Partial<InviteProfile>, platform: string | null): Creato
 
 function realInvite(token: string, state: CreatorInvitationState): Invite {
   let profile = profileOf(state);
-  const local = canSkipEmailForLocalTesting({ dev: import.meta.env.DEV, mode: import.meta.env.MODE, hostname: window.location.hostname });
+  const local = state.localEmailTesting === true || canSkipEmailForLocalTesting({ dev: import.meta.env.DEV, mode: import.meta.env.MODE, hostname: window.location.hostname });
   return {
     token,
     sample: false,
@@ -510,6 +511,7 @@ export function useInvite(token: string): InviteGateState {
       .catch(async () => {
         // A used invitation, opened by the account it made, carries on there.
         try {
+          await checkClaimedInvitation(token);
           const view = await fetchAccountMatches();
           if (cancelled) return;
           keepAccount(accountInvite(view));

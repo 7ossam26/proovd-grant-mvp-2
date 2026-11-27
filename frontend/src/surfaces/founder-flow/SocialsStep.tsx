@@ -1,3 +1,5 @@
+import { FlowHeading } from './FlowHeading.js';
+import { FlowPageHeader, FlowBackButton } from './FlowMobileChrome.js';
 /** Social link cards with expanding inline editors and server-backed saved states. */
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
@@ -23,7 +25,7 @@ const ROWS = [
   {
     id: 'instagram',
     icon: '/assets/social-instagram.svg',
-    
+
     label: 'Instagram',
     hosts: ['instagram.com'],
   },
@@ -181,10 +183,10 @@ function SocialsScreen({ campaignId, state, refresh }: {
     finally { setBusy(false); }
   }
   return <div className="ff-socials" ref={root}>
-    <header className="ff-socials__top"><img src="/assets/proovd-logo.svg" alt="Proovd" /><HelpDrawer pageId="socials" param={campaignId} trigger={<button type="button" className="ff-socials__help">Help</button>} /></header>
+    <FlowPageHeader as="header" className="ff-socials__top"><img src="/assets/proovd-logo.svg" alt="Proovd" /><HelpDrawer pageId="socials" param={campaignId} trigger={<button type="button" className="ff-socials__help">Help</button>} /></FlowPageHeader>
     <div className="ff-socials__stage"><div className="ff-socials__col" data-kb-group>
-      <div className="ff-socials__discount"><DiscountPill fee={state.fee} item="socials" className="ff-socials__pill" celebration={celebration} /></div>
-      <h1 data-stage-anim="head">Links to your socials?</h1>
+
+      <FlowHeading guides={0} discount={<div className="ff-socials__discount"><DiscountPill fee={state.fee} item="socials" className="ff-socials__pill" celebration={celebration} /></div>}><h1 data-stage-anim="head">Links to your socials?</h1></FlowHeading>
       <div className="ff-socials__grid" data-stage-anim="panel">
         {[0, 1].map(pair => <div className="ff-socials__pair" key={pair} ref={element => { pairs.current[pair] = element; }} data-expanded={active !== null && Math.floor(active / 2) === pair || undefined}>
           {ROWS.slice(pair * 2, pair * 2 + 2).map((row, column) => {
@@ -210,6 +212,6 @@ function SocialsScreen({ campaignId, state, refresh }: {
       <button type="button" className="ff-socials__next" data-stage-anim="cta" aria-label={fromReview ? 'Continue to Your details' : 'Continue to Your profile picture'} disabled={busy} onClick={() => leave(founderFlowPath(fromReview ? backPage : 'profile-picture', campaignId), 1)}>Next</button>
       <p className="sr-only" role="status" aria-live="polite">{said}</p>
     </div></div>
-    <button type="button" className="ff-socials__back" disabled={busy} aria-label={fromReview ? 'Back to Last look' : 'Back to Your story'} onClick={() => leaveToPage(fromReview ? backPage : 'story', -1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Back</button>
+    <FlowBackButton type="button" className="ff-socials__back" disabled={busy} aria-label={fromReview ? 'Back to Last look' : 'Back to Your story'} onClick={() => leaveToPage(fromReview ? backPage : 'story', -1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Back</FlowBackButton>
   </div>;
 }

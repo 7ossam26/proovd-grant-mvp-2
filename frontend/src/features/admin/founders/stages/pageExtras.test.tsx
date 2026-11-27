@@ -130,7 +130,7 @@ describe('The picture in “Keep the moment” (2026-11-20)', () => {
     const onSaved = vi.fn();
     render(<WorkflowShotEditor campaignId="c1" content={page()} live={false} onSaved={onSaved} />);
     expect(screen.getByText('The page’s sample')).toBeInTheDocument();
-    expect(now()).toHaveAttribute('src', '/campaign-reference/assets/83382832cc373dfab3d5542a8c137aa0.jpg');
+    expect(now()).toHaveAttribute('src', '/campaign-reference/assets/83382832cc373dfab3d5542a8c137aa0.webp');
 
     const picker = screen.getByLabelText('How it works picture file');
     await user.upload(picker, new File(['x'], 'demo.mp4', { type: 'video/mp4' }));

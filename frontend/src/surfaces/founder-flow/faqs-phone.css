@@ -1,0 +1,113 @@
+/* "Edit your FAQs." on a phone, in the founder flow (FaqsStep.tsx with
+   `flow`, marked [data-phone]; 2026-11-26). The owner found adding a
+   question or typing an answer "choppy and confusing and jumpy, you don't
+   know where you're at": the questions were a sideways row of cards that
+   slid while the keyboard came up and the page changed shape around it.
+
+   Now the page is laid out as Set your plans is (plans-phone.css): the title
+   centred on the guide; "Suggested questions" with Preview Live at its right,
+   under the guide; the suggestion chips; then the questions as one list,
+   with "Add a question" right under the last one, in a window that is the
+   only thing that scrolls (Proovd's thin rail at the screen's right edge);
+   Next at the foot. While a field is in use the column is pinned between the
+   bar and the keyboard (keyboardLift's viewport mode), the head steps aside,
+   and the window keeps the question being written whole in view: placed at
+   once when the keyboard comes up, one glide when focus moves on
+   (phoneWindow.ts). Manage Shop's FAQ editor keeps its own layout. */
+@media (max-width:600px) {
+ .ff[data-flow-page='faqs'] { --kb-nav-clear:60px; --kb-clearance:12px; }
+ .faqs-editor[data-phone] {
+  --gap-top:clamp(60px,calc(41.56svh - 167.7px),100px);
+  --gap-bar:clamp(12px,calc(12.99svh - 59.2px),28px);
+  --gap-foot:clamp(12px,calc(4.4svh - 12.1px),20px);
+ }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__canvas {
+  position:absolute; left:0; right:0; top:var(--kb-enter-y,0px); bottom:calc(0px - var(--kb-enter-y,0px));
+  width:auto; height:auto; min-height:0; transform:none;
+  display:flex; flex-direction:column; justify-content:flex-start;
+  padding:calc(var(--gap-top) + env(safe-area-inset-top,0px)) 20px calc(var(--gap-foot) + env(safe-area-inset-bottom,0px));
+ }
+
+ /* The title centred on the guide beside it, as on Set your plans. */
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .ff-guide-heading { flex:none; margin:0; align-items:center; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .ff-guide-heading__dock { margin-top:0; }
+
+ /* "Suggested questions" at the left, Preview Live at the right under the guide, then the chips. */
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__suggestions { flex:none; margin-top:var(--gap-bar); }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__suggestions-head { display:flex; align-items:center; justify-content:space-between; gap:12px; height:44px; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__suggestions-head p { margin:0; font-size:15px; line-height:20px; white-space:nowrap; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__suggestions-head .faqs-editor__toggle {
+  position:relative; flex:none; display:flex; flex-direction:row-reverse; align-items:center; gap:10px;
+  width:auto; height:44px; min-height:44px; margin:0; padding:0; border:0; border-radius:0; background:none;
+  color:#071c0e; font-size:17px; font-weight:400; line-height:24px; white-space:nowrap;
+ }
+ /* Not a suggestion chip: none of the chips' light 24px "+" styling on its label. */
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__suggestions-head .faqs-editor__toggle > span:last-child { font-size:inherit; font-weight:inherit; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__suggestions-head .faqs-editor__toggle > span:first-child { width:56px; height:32px; padding:3px; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__suggestions-head .faqs-editor__toggle::after { inset:0; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__chips { margin-top:6px; }
+
+ /* The questions: one list in a window, Add a question right under the last answer. */
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__content { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; margin-top:12px; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__scroll { position:relative; flex:1 1 auto; min-height:0; display:flex; flex-direction:column; margin:0 -20px; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__window {
+  flex:1 1 auto; min-height:0; padding:2px 20px 8px; overflow:hidden auto; overscroll-behavior:contain; scrollbar-width:none;
+  border-top:1px solid transparent; border-bottom:1px solid transparent; transition:border-color .15s ease;
+ }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] .faqs-editor__window::-webkit-scrollbar { display:none; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] .faqs-editor__window[data-scrolled] { border-top-color:#e6ebe8; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] .faqs-editor__window[data-more] { border-bottom-color:#e6ebe8; }
+ /* Proovd's own scroller, as on Set your plans: a short half-strength dark thumb 3px from the screen's edge. */
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] .faqs-editor__rail { position:absolute; right:3px; top:8px; bottom:8px; width:3px; pointer-events:none; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] .faqs-editor__thumb { position:absolute; left:0; right:0; top:0; height:32px; border-radius:999px; background:#012d10; opacity:.5; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] .faqs-editor__rail.is-idle { display:none; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__questions {
+  display:flex; flex-direction:column; gap:20px; max-height:none; margin:0; padding:0; overflow:visible; scroll-snap-type:none;
+ }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__question { flex:none; width:auto; min-width:0; padding:0; scroll-snap-align:none; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__question textarea { height:96px; margin-top:10px; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__add { flex:none; height:48px; margin-top:10px; }
+
+ /* Next at the foot, the save line under it. */
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__next { flex:none; height:clamp(52px,calc(3.81svh + 32.2px),60px); margin-top:var(--gap-foot); border-radius:14px; font-size:clamp(22px,calc(2.26svh + 9.65px),26px); font-weight:900; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__status { flex:none; min-height:18px; margin-top:6px; font-size:13px; line-height:18px; }
+
+ /* A field in use: pinned between the bar and the keyboard; the head, Next and the save line step aside. */
+ .ff[data-flow-page='faqs'][data-input-active='true'] > .ff-mobile-nav { top:calc(var(--kb-top,0px) + 8px); }
+ .ff[data-flow-page='faqs'][data-input-active='true'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__canvas {
+  position:fixed; z-index:20; top:calc(var(--kb-top,0px) + 60px + clamp(0px,var(--kb-enter-y,0px),var(--kb-travel-room,0px))); bottom:auto; left:20px; right:20px;
+  height:var(--kb-room); padding:0;
+ }
+ .ff[data-flow-page='faqs'][data-input-active='true'] .faqs-editor[data-phone]:not([data-preview='true']) :is(.faqs-editor__next, .faqs-editor__status) { display:none; }
+ .ff[data-flow-page='faqs'][data-input-active='true'] .faqs-editor[data-phone]:not([data-preview='true']) .faqs-editor__content { margin-top:0; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] .faqs-editor__canvas[data-kb-settling] :is(input, textarea) { caret-color:transparent; }
+
+ /* Preview Live: the switch keeps its place at the top of the preview. */
+ .faqs-editor[data-phone][data-preview='true'] :is(.faqs-editor__suggestions, .faqs-editor__suggestions-head) { display:contents; }
+ .faqs-editor[data-phone][data-preview='true'] :is(.faqs-editor__suggestions-head > p, .faqs-editor__chips) { display:none; }
+ /* The owner (2026-11-26): the preview starts at the top (the switch where
+    Set your plans' preview has it) rather than centred down the screen;
+    the headline smaller, the questions a bit bigger, on the 20px gutter. */
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone][data-preview='true'] .faqs-editor__canvas { justify-content:flex-start; gap:32px; padding:calc(24px + env(safe-area-inset-top,0px)) 0 calc(32px + env(safe-area-inset-bottom,0px)); }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone][data-preview='true'] .faqs-editor__toggle { margin:0 auto; }
+ /* In the editor and the preview alike, the switch is not a suggestion chip, though it sits among them. */
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] .faqs-editor__suggestions .faqs-editor__toggle { width:auto; padding:0; border:0; border-radius:0; background:none; color:#071c0e; font-weight:400; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] .faqs-editor__suggestions .faqs-editor__toggle > span:last-child { font-size:inherit; font-weight:inherit; }
+ /* The editor's title row (its title is already hidden; the guide waits) takes no room in the preview. */
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone][data-preview='true'] .ff-guide-heading { display:none; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] .faqs-preview { gap:28px; padding:0 20px; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] .faqs-preview h2 { font-size:30px; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] .faqs-preview__item summary { font-size:20px; -webkit-tap-highlight-color:transparent; }
+ /* An answer slides open and folds shut (FaqsPreview, anim.ts); its "+"
+    turns a quarter round into "−", with a little overshoot, and back. */
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] .faqs-preview__answer { overflow:hidden; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] .faqs-preview__plus { transform-box:fill-box; transform-origin:center; transition:transform .42s cubic-bezier(.34,1.56,.64,1); }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] .faqs-preview__item:is([data-expanded], [data-closing]) .faqs-preview__plus { display:inline; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] .faqs-preview__item[data-expanded] .faqs-preview__plus { transform:rotate(90deg); }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] .faqs-preview__item summary span { transition:color .2s ease; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] .faqs-preview__item[data-expanded] summary span { color:#013f17; }
+}
+@media (max-width:600px) and (prefers-reduced-motion:reduce) {
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] .faqs-editor__window { transition:none; }
+ .ff[data-flow-page='faqs'] .faqs-editor[data-phone] :is(.faqs-preview__plus, .faqs-preview__item summary span) { transition:none; }
+}

@@ -63,8 +63,7 @@
  .ff-interview__pill { font-size:16px; padding:10px 14px; margin-bottom:28px; }
  .ff-interview h1 { font-size:32px; line-height:1.15; text-wrap:balance; margin-bottom:30px; }
  .ff-interview__scheduler { display:flex; flex-direction:column; gap:24px; padding:0; min-height:0; }
- .ff-interview__platforms { flex-direction:row; justify-content:center; padding:0; gap:16px; }
- .ff-interview__platforms button { width:60px; height:60px; border-radius:14px; }
+ .ff-interview__platforms { flex-direction:row; justify-content:center; padding:0; gap:20px; }
  .ff-interview__settings { justify-content:space-between; gap:12px; height:56px; }
  .ff-interview__settings select { min-height:44px; font-size:16px; }
  .ff-interview__settings select:last-child { width:min(200px,65%); }
@@ -115,7 +114,7 @@
    steady while a browser's bars slide away): unchanged at 812px, and at
    635px the whole page, Next included, is in sight above Back. Each formula
    is a straight line through the old size at 812px and the size that fits at
-   635px. The wheel rows stop at 52px and the meeting buttons at 52px, so
+   635px. The wheel rows stop at 52px and the meeting buttons at 64px, so
    everything is still a comfortable touch; the wheels keep three rows. */
 @media(max-width:600px) {
  .ff-interview { --wheel-row:clamp(52px,calc(3.39svh + 30.5px),58px); padding-top:clamp(76px,calc(11.3svh + 4.2px),96px); padding-bottom:calc(clamp(68px,calc(15.8svh - 32.4px),96px) + env(safe-area-inset-bottom,0px)); }
@@ -123,7 +122,9 @@
  .ff-interview__pill { margin-bottom:clamp(12px,calc(9.04svh - 45.4px),28px); }
  .ff-interview h1 { font-size:clamp(27px,calc(2.825svh + 9.06px),32px); margin-bottom:clamp(16px,calc(7.91svh - 34.2px),30px); }
  .ff-interview__scheduler { gap:clamp(14px,calc(5.65svh - 21.9px),24px); }
- .ff-interview__platforms button { width:clamp(52px,calc(4.52svh + 23.3px),60px); height:clamp(52px,calc(4.52svh + 23.3px),60px); }
+ /* Meeting buttons enlarged on request (2026-11-26): 80px on a 625px-tall
+    browser view, 84px at 812px. */
+ .ff-interview__platforms button { width:clamp(80px,calc(2.26svh + 66px),88px); height:clamp(80px,calc(2.26svh + 66px),88px); border-radius:18px; }
  .ff-interview__settings { height:clamp(44px,calc(6.78svh + 1px),56px); }
  .ff-interview__selection,.ff-interview__wheel-row { height:var(--wheel-row); }
  .ff-interview__options { height:calc(var(--wheel-row) * 3.1); padding-bottom:calc(var(--wheel-row) * 2.1); }

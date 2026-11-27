@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readOptimizedAsset } from '../storage/image-optimization.js';
 /**
  * The public campaign data endpoint — Spec §18, §33.6 (Phase 14b).
  *
@@ -130,16 +132,11 @@ export function createPublicCampaignRouter(deps: PublicCampaignRouterDeps): Rout
     }
 
     res.setHeader('Cache-Control', `public, max-age=${PAGE_FILE_MAX_AGE_SECONDS}`);
-    if (file.checksumSha256) res.setHeader('ETag', `"${file.checksumSha256}"`);
-    // A browser that already holds these bytes is told so before storage is read.
-    if (req.fresh) {
-      res.status(304).end();
-      return;
-    }
-
     try {
-      const object = await storage.getObject(file.storageKey);
-      res.setHeader('Content-Type', file.contentType);
+      const object = await readOptimizedAsset(db, storage, assetId, file.storageKey);
+      res.setHeader('ETag', '"' + createHash('sha256').update(object.body).digest('hex') + '"');
+      if (req.fresh) { res.status(304).end(); return; }
+      res.setHeader('Content-Type', object.contentType);
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
       res.send(object.body);

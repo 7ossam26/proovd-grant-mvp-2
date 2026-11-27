@@ -1,3 +1,4 @@
+import { FlowBackButton, FlowPageHeader } from './FlowMobileChrome.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { founderFlowPath } from '@proovd/shared';
@@ -104,18 +105,18 @@ function ReferenceChrome({ backLabel }: { backLabel: string }) {
   const { param, swapToPage } = useFlowNav();
   return (
     <>
-      <button type="button" className="ff-paypick__back" aria-label={backLabel} onClick={() => swapToPage('match', -1)}>
+      <FlowBackButton type="button" className="ff-paypick__back" aria-label={backLabel} onClick={() => swapToPage('match', -1)}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg>
         Back
-      </button>
-      <header className="ff-paypick__top">
+      </FlowBackButton>
+      <FlowPageHeader as="header" className="ff-paypick__top">
         <img className="ff-paypick__logo" src="/assets/proovd-logo.svg" alt="proovd" />
         <HelpDrawer
           pageId="creator-payment"
           param={param}
           trigger={<button type="button" className="ff-paypick__help">Help</button>}
         />
-      </header>
+      </FlowPageHeader>
     </>
   );
 }

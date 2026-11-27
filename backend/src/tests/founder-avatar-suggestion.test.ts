@@ -96,6 +96,11 @@ describe('a profile picture Admin prepares for the Founder (2026-11-16)', () => 
     expect((await request(h.app).get(path(draftId)).set('cookie', admin.cookie).expect(200)).body).toEqual({ avatarSuggestion: null });
     expect((await put(draftId, { image: PICTURE_A }).expect(200)).body).toEqual({ avatarSuggestion: PICTURE_A });
     expect(await stored(draftId)).toEqual({ staged: PICTURE_A, claim: null });
+    const directoryAvatar = async () => {
+      const directory = await request(h.app).get('/api/admin/founders').set('cookie', admin.cookie).expect(200);
+      return directory.body.founders.find((row: { draftId: string }) => row.draftId === draftId)?.avatar;
+    };
+    expect(await directoryAvatar()).toBe(PICTURE_A);
     expect((await request(h.app).get(path(draftId)).set('cookie', admin.cookie).expect(200)).body.avatarSuggestion).toBe(PICTURE_A);
 
     // Opening the invitation and submitting creates the claim profile; the picture moves with the prefill.
@@ -110,6 +115,7 @@ describe('a profile picture Admin prepares for the Founder (2026-11-16)', () => 
 
     // Replaced, then removed — on the claim profile now, never back on the draft.
     expect((await put(draftId, { image: PICTURE_B }).expect(200)).body.avatarSuggestion).toBe(PICTURE_B);
+    expect(await directoryAvatar()).toBe(PICTURE_A);
     expect((await request(h.app).get(`/api/founder/campaigns/${campaignId}/details`).set('cookie', founder).expect(200)).body.details.avatarSuggestion).toBe(PICTURE_B);
     expect((await request(h.app).delete(path(draftId)).set('cookie', admin.cookie).expect(200)).body).toEqual({ avatarSuggestion: null });
     expect(await stored(draftId)).toEqual({ staged: null, claim: { suggestion: null, avatar: PICTURE_A } });

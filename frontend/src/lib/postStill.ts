@@ -20,9 +20,23 @@
  * outside the frame, which clips them, and both edges stay reachable.
  */
 
+import { readVideoAddress, type ShowcaseVideo } from '@proovd/shared';
+
+/** Use the same artwork for an imported video and for an older, externally hosted cover. */
+export function thumbnailSources(video: Pick<ShowcaseVideo, 'thumbnail' | 'url'>): string[] {
+  const src = video.thumbnail;
+  if (!src) return [];
+  const base = /^(https:\/\/i\.ytimg\.com\/vi\/[\w-]{11}\/)/.exec(src)?.[1];
+  if (!base) return [src];
+  const preferred = readVideoAddress(video.url)?.tall ? ['oardefault', 'hq720'] : ['hq720'];
+  return [...new Set([...preferred.map(name => base + name + '.jpg'), src])];
+}
+
 const BANDED_STILL = /^https:\/\/i\.ytimg\.com\/vi\/[\w-]{11}\/(?:hqdefault|sddefault)\.jpg$/;
 /** 4:3 over 16:9, and a hair more: the bands' edges are soft in the file. */
 const BAND_ZOOM = 1.36;
+
+export const isBandedStill = (still?: string | null): boolean => typeof still === 'string' && BANDED_STILL.test(still);
 
 export interface StillLook {
   objectPosition: string;
@@ -31,7 +45,7 @@ export interface StillLook {
 }
 
 export function stillLook(stillX: number | null | undefined, still?: string | null): StillLook | undefined {
-  const banded = typeof still === 'string' && BANDED_STILL.test(still);
+  const banded = isBandedStill(still);
   if ((stillX === null || stillX === undefined) && !banded) return undefined;
   const at = `${stillX ?? 50}% 50%`;
   return banded ? { objectPosition: at, transform: `scale(${BAND_ZOOM})`, transformOrigin: at } : { objectPosition: at };

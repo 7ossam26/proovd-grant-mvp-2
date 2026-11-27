@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { AffiliatePreview, metricRows, repeatsAudience } from './AffiliatePreview.js';
+import { AffiliatePreview, metricRows } from './AffiliatePreview.js';
+import { repeatsAudience } from '../../lib/audienceStats.js';
 import { matchCreator } from './CreatorMatchesStep.js';
 import type { FounderMatch } from '../founder/api.js';
 
@@ -55,24 +56,26 @@ describe('metricRows', () => {
     expect(rowsOf({})).toEqual([['Followers', '61.9K'], ['Their share', '30%']]);
     expect(rowsOf({ showcase })).toEqual([['Followers', '61.9K'], ['YouTube subscribers', '12K'], ['Average views', '320K'], ['Engagement rate', '4.1%'], ['Their share', '30%']]);
     // An audience is under its channel's own word.
-    expect(rowsOf({ platform: 'youtube', audience: '250K subscribers', profileUrl: null })).toEqual([['Subscribers', '250K'], ['Their share', '30%']]);
+    expect(rowsOf({ platform: 'youtube', audience: '250K subscribers', profileUrl: null })).toEqual([['YouTube subscribers', '250K'], ['Their share', '30%']]);
   });
 
-  it('leaves out a recorded number that names their audience again', () => {
-    // The first row's own word, in any dress.
-    expect(rowsOf({ showcase: { ...none, stats: [stat(' followers '), stat('Average views', '320K')] } })).toEqual([['Followers', '61.9K'], ['Average views', '320K'], ['Their share', '30%']]);
-    // Any general word for an audience, whichever the first row is under.
-    expect(rowsOf({ platform: 'youtube', showcase: { ...none, stats: [stat('Followers'), stat('Members'), stat('Total subscribers'), stat('Listener count'), stat('Readers'), stat('Students')] } }))
-      .toEqual([['Subscribers', '61.9K'], ['Their share', '30%']]);
-    // One of those words after the name of their own platform. Another platform's is a number of its own.
-    expect(rowsOf({ showcase: { ...none, stats: [stat('TikTok followers'), stat('Total TikTok followers'), stat('tiktok follower count'), stat('Instagram followers', '8K')] } }))
-      .toEqual([['Followers', '61.9K'], ['Instagram followers', '8K'], ['Their share', '30%']]);
-    // Where Proovd recorded a type and not a platform, their link says which platform is theirs.
-    expect(rowsOf({ platform: 'social_creator', showcase: { ...none, stats: [stat('TikTok followers'), stat('YouTube subscribers', '9K')] } }))
-      .toEqual([['Followers', '61.9K'], ['YouTube subscribers', '9K'], ['Their share', '30%']]);
-    // One left out takes no place from the rest: all four of the others show.
-    expect(rowsOf({ showcase: { ...none, stats: [stat('Followers'), stat('A'), stat('B'), stat('C'), stat('D')] } }).map(row => row[0]))
-      .toEqual(['Followers', 'A', 'B', 'C', 'D', 'Their share']);
+  it('shows the period for Spotify listeners on a main or additional podcast', () => {
+    const url = 'https://open.spotify.com/show/2MAi0BvDc6GTFvKFPXnkCL';
+    const preview = render(<AffiliatePreview match={match({ platform: 'podcast', profileUrl: url })} />);
+    expect(preview.container.querySelector(`a[href="${url}"] img`)).toHaveAttribute('src', '/assets/social-spotify.svg');
+    const audience = '12,500+ monthly listeners';
+    expect(rowsOf({ platform: 'podcast', profileUrl: url, audience })).toContainEqual(['Spotify monthly listeners', '12.5K+']);
+    expect(rowsOf({ showcase: { ...none, channels: [{ platform: 'podcast', handle: null, url, audience }] } }))
+      .toContainEqual(['Spotify monthly listeners', '12.5K+']);
+  });
+
+  it('shows the manual audience once and keeps separate figures for other audiences', () => {
+    expect(rowsOf({ showcase: { ...none, stats: [stat(' Followers ', '268.7K'), stat('Average views', '320K')] } }))
+      .toEqual([['Followers', '268.7K'], ['Average views', '320K'], ['Their share', '30%']]);
+    expect(rowsOf({ platform: 'youtube', showcase: { ...none, stats: [stat('Subscribers', '268,700'), stat('Members', '500')] } }))
+      .toEqual([['Subscribers', '268,700'], ['Members', '500'], ['Their share', '30%']]);
+    expect(rowsOf({ platform: 'social_creator', showcase: { ...none, stats: [stat('TikTok followers', '0'), stat('YouTube subscribers', '9K')] } }))
+      .toEqual([['TikTok followers', '0'], ['YouTube subscribers', '9K'], ['Their share', '30%']]);
   });
 
   it('leaves out another platform that is their own channel again, and keeps one that is not', () => {
@@ -113,11 +116,182 @@ describe('metricRows', () => {
 
   it('keeps a sample profile’s own three', () => {
     expect(metricRows({ id: 'sample', name: 'David', handle: '@dave', avatar: '', portrait: '', followers: '96K', reach: '410K', engagement: '9.2%', bio: '', socials: [] }))
-      .toEqual([{ label: 'Followers', value: '96K' }, { label: 'Reach', value: '410K' }, { label: 'Engagement', value: '9.2%' }]);
+      .toEqual([{ key: 'audience', label: 'Followers', value: '96K' }, { key: 'stat:reach', label: 'Reach', value: '410K' }, { key: 'stat:engagement', label: 'Engagement', value: '9.2%' }]);
   });
 });
 
 describe('AffiliatePreview', () => {
+  it('counts a manual follower figure once, respects an explicit total and restores the imported count when cleared', () => {
+    const profile = (stats: { label: string; value: string }[]) => match({ showcase: { ...none, stats,
+      reach: { audience: '61.9K followers' }, channels: [{ platform: 'youtube', url: 'https://www.youtube.com/@maya', handle: null, audience: '12K subscribers' }] } });
+    const manual = stat('Followers', '268.7K');
+    const preview = render(<AffiliatePreview match={profile([manual])} />);
+    const rows = within(screen.getByLabelText('Affiliate statistics'));
+    expect(rows.getAllByText('Followers')).toHaveLength(1);
+    expect(rows.getByText('Followers').nextElementSibling).toHaveTextContent('268.7K');
+    expect(rows.getByText('Total followers').nextElementSibling).toHaveTextContent('≈ 280.7K');
+    preview.rerender(<AffiliatePreview match={profile([manual, stat('Total followers', '300K')])} />);
+    expect(rows.getByText('Total followers').nextElementSibling).toHaveTextContent('300K');
+    preview.rerender(<AffiliatePreview match={profile([])} />);
+    expect(rows.getByText('Followers').nextElementSibling).toHaveTextContent('61.9K');
+    expect(rows.getByText('Total followers').nextElementSibling).toHaveTextContent('≈ 73.9K');
+  });
+
+  it('hides each card statistic independently while the channel figures still count toward totals', () => {
+    const card = render(<AffiliatePreview match={match({ showcase })} />);
+    const keys = ['audience', 'channel:youtube', 'stat:average views', 'stat:engagement rate', 'share'];
+    const labels = ['Followers', 'YouTube subscribers', 'Average views', 'Engagement rate', 'Their share'];
+    for (const [idx, key] of keys.entries()) {
+      card.rerender(<AffiliatePreview match={match({ showcase: { ...showcase, reach: { hiddenStats: [key] } } })} />);
+      const stats = within(screen.getByLabelText('Affiliate statistics'));
+      expect(stats.queryByText(labels[idx]!)).toBeNull();
+      for (const other of labels.filter(label => label !== labels[idx])) expect(stats.getByText(other)).toBeVisible();
+      expect(stats.getByText('Total followers')).toBeVisible();
+    }
+    card.rerender(<AffiliatePreview match={match({ showcase: { ...showcase, reach: { hiddenStats: keys, showViews: false, showFollowers: false } } })} />);
+    expect(screen.queryByLabelText('Affiliate statistics')).toBeNull();
+  });
+
+  it('combines views from pasted posts with other accounts and prefers a known lifetime count', () => {
+    const channels = [{ platform: 'youtube' as const, url: 'https://www.youtube.com/@other', handle: null, audience: null, lifetimeViews: 2_000_000 }];
+    const views = { Reel001: 1_200_000, Reel002: 400 };
+    const card = render(<AffiliatePreview match={match({ showcase: { ...none, channels, reach: { postViews: views } } })} />);
+    expect(screen.getByText('3.2M+')).toBeVisible();
+    expect(screen.getByText('Known views')).toBeVisible();
+    card.rerender(<AffiliatePreview match={match({ showcase: { ...none, channels, reach: { postViews: views, lifetimeViews: 2_500_000 } } })} />);
+    expect(screen.getByText('4.5M')).toBeVisible();
+    expect(screen.getByText('Total all-time views')).toBeVisible();
+  });
+
+  it('labels partial TikTok coverage on the founder card', () => {
+    const postViews = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [String(7100000000000000000n + BigInt(i)), 1000]));
+    render(<AffiliatePreview match={match({ platform: 'tiktok', showcase: { ...none, reach: { postViews } } })} />);
+    expect(screen.getByText('Known views').nextElementSibling).toHaveTextContent('10K+');
+    expect(screen.queryByText('Total all-time views')).toBeNull();
+  });
+
+  it('keeps a previously entered total in the same switchable row', () => {
+    const saved = { ...none, stats: [{ label: 'Total all-time views', value: '8,400' }] };
+    const card = render(<AffiliatePreview match={match({ showcase: saved })} />);
+    expect(screen.getAllByText('Total all-time views')).toHaveLength(1);
+    expect(screen.getByText('8.4K')).toBeVisible();
+    card.rerender(<AffiliatePreview match={match({ showcase: { ...saved, reach: { showViews: false } } })} />);
+    expect(screen.queryByText('Total all-time views')).toBeNull();
+    expect(screen.queryByText('8.4K')).toBeNull();
+  });
+
+  it('fills missing lifetime views on a saved affiliate from the account profile', async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ lifetimeViews: 9174741 })));
+    vi.stubGlobal('fetch', fetcher);
+    try {
+      render(<AffiliatePreview match={match({ platform: 'youtube', profileUrl: 'https://www.youtube.com/@legacy',
+        showcase: { ...none } })} />);
+      const stats = within(screen.getByLabelText('Affiliate statistics'));
+      expect(await stats.findByText('9.17M')).toBeVisible();
+      expect(fetcher).toHaveBeenCalledWith('/api/affiliate-channel/metrics?url=' + encodeURIComponent('https://www.youtube.com/@legacy'),
+        expect.objectContaining({ credentials: 'same-origin' }));
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('distinguishes a missing channel total from a reported zero', () => {
+    const other = { platform: 'youtube' as const, url: 'https://www.youtube.com/@maya', handle: null, audience: '250K subscribers' };
+    const profile = (views?: number) => match({ audience: '1,444 followers', showcase: { ...none,
+      reach: { lifetimeViews: 1234567 }, channels: [{ ...other, lifetimeViews: views },
+        { platform: 'tiktok', url: 'https://www.tiktok.com/@mayaspeaks/', handle: null, audience: '1,444 followers', lifetimeViews: 1234567 }] } });
+    const ui = render(<AffiliatePreview match={profile()} />);
+    const totals = within(screen.getByLabelText('Affiliate statistics'));
+    expect(totals.getByText('Known views')).toBeVisible();
+    expect(totals.getByText('Total followers')).toBeVisible();
+    expect(totals.queryByText(/of \d+ channels/)).toBeNull();
+    expect(totals.getByText('1.23M+')).toBeVisible();
+    expect(totals.getByText('≈ 251.4K')).toBeVisible();
+    ui.rerender(<AffiliatePreview match={profile(0)} />);
+    expect(totals.getByText('Total all-time views')).toBeVisible();
+    expect(totals.getByText('1.23M')).toBeVisible();
+    ui.rerender(<AffiliatePreview match={profile(2000)} />);
+    expect(totals.getByText('1.24M')).toBeVisible();
+    const hidden = profile(2000);
+    hidden.showcase!.reach = { ...hidden.showcase!.reach, showViews: false };
+    ui.rerender(<AffiliatePreview match={hidden} />);
+    expect(totals.queryByText('Total all-time views')).toBeNull();
+    expect(totals.getByText('Total followers')).toBeVisible();
+    hidden.showcase!.reach = { ...hidden.showcase!.reach, showFollowers: false };
+    ui.rerender(<AffiliatePreview match={{ ...hidden }} />);
+    expect(totals.queryByText('Total followers')).toBeNull();
+  });
+
+  it('shows a standalone X post with its author and original link, followed by a Facebook community card', async () => {
+    const user = userEvent.setup();
+    render(<AffiliatePreview match={match({ platform: 'x', showcase: { ...none, messages: [
+      { community: 'x', text: 'A first look', username: '@maya', photo: null, url: 'https://x.com/maya/status/123' },
+      { community: 'facebook', text: 'Next meetup', username: 'Maya', photo: null, url: null },
+    ] } })} />);
+    const post = within(screen.getByRole('group', { name: 'Post on X' }));
+    expect(post.getByText('@maya')).toBeTruthy();
+    expect(post.getByRole('link')).toHaveAttribute('href', 'https://x.com/maya/status/123');
+    await user.click(screen.getByRole('button', { name: 'Show the next one' }));
+    expect(within(screen.getByRole('group', { name: 'Message on Facebook' })).getByText(/Next meetup/)).toBeTruthy();
+  });
+
+  it('loads attachments for an older X post, preserves its edited text, and shows the next post’s own media', async () => {
+    const user = userEvent.setup();
+    const url = 'https://x.com/maya/status/123';
+    const media = [
+      { type: 'photo', url: 'https://pbs.twimg.com/media/photo.jpg', alt: 'The stage' },
+      { type: 'video', url: 'https://video.twimg.com/clip.mp4', poster: 'https://pbs.twimg.com/media/still.jpg' },
+      { type: 'gif', url: 'https://video.twimg.com/loop.mp4' },
+    ];
+    const fetcher = vi.fn(async (_input: RequestInfo | URL) => new Response(JSON.stringify({ media, photo: 'https://pbs.twimg.com/profile_images/maya.jpg' })));
+    vi.stubGlobal('fetch', fetcher);
+    try {
+      render(<AffiliatePreview match={match({ platform: 'x', profileUrl: null, showcase: { ...none, messages: [
+        { community: 'x', text: 'My edited caption', username: '@maya', photo: null, url },
+        { community: 'x', text: 'Another post', username: '@maya', photo: null, url: 'https://x.com/maya/status/456', media: [] },
+      ] } })} />);
+      const post = within(screen.getByRole('group', { name: 'Post on X' }));
+      expect(await post.findByAltText('The stage')).toHaveAttribute('src', media[0]!.url);
+      const video = post.getByLabelText('Video 2 from @maya');
+      expect(video).toHaveAttribute('src', media[1]!.url);
+      expect(video).toHaveAttribute('poster', media[1]!.poster);
+      expect(video).toHaveAttribute('controls');
+      expect(post.getByLabelText('GIF 3 from @maya')).toHaveAttribute('loop');
+      expect(post.getByText('My edited caption')).toBeVisible();
+      expect(post.getByAltText('')).toHaveAttribute('src', 'https://pbs.twimg.com/profile_images/maya.jpg');
+      await user.click(screen.getByRole('button', { name: 'Show the next one' }));
+      expect(screen.queryByAltText('The stage')).toBeNull();
+      expect(screen.getByText('Another post')).toBeVisible();
+      expect(fetcher.mock.calls.filter(([path]) => String(path).includes('/x-post?'))).toEqual([
+        ['/api/affiliate-channel/x-post?url=' + encodeURIComponent(url), expect.objectContaining({ credentials: 'same-origin' })],
+      ]);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('opens the same original in the preview, fits it, zooms to its native pixels and keeps the caption', async () => {
+    const user = userEvent.setup();
+    render(<AffiliatePreview match={match({ showcase: { ...showcase, videos: [], messages: [] } })} />);
+    await user.click(screen.getByRole('button', { name: 'View picture full screen' }));
+    const viewer = within(screen.getByRole('dialog', { name: 'Picture 1' }));
+    expect(viewer.getByRole('heading', { name: 'Picture 1' })).toHaveClass('showcase-viewer__accessible-title');
+    const area = viewer.getByRole('region', { name: 'Image area' });
+    Object.defineProperties(area, { clientWidth: { value: 800 }, clientHeight: { value: 600 } });
+    fireEvent.resize(window);
+    const img = viewer.getByRole('img');
+    Object.defineProperties(img, { naturalWidth: { value: 1600 }, naturalHeight: { value: 900 } });
+    fireEvent.load(img);
+    expect(img).toHaveAttribute('src', showcase.pictures[0]);
+    expect(img).toHaveStyle({ width: '800px' });
+    expect(viewer.getByText(showcase.captions[0]!)).toBeVisible();
+    await user.click(viewer.getByRole('button', { name: 'Original size' }));
+    expect(img).toHaveStyle({ width: '1600px' });
+    await user.click(viewer.getByRole('button', { name: 'Zoom in' }));
+    expect(img).toHaveStyle({ width: '2400px' });
+    await user.click(viewer.getByRole('button', { name: 'Zoom out' }));
+    expect(img).toHaveStyle({ width: '1600px' });
+    await user.click(viewer.getByRole('button', { name: 'Fit' }));
+    expect(img).toHaveStyle({ width: '800px' });
+    await user.click(viewer.getByRole('button', { name: 'Close full-screen image' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
   const terms = () => screen.getAllByRole('term').map(term => [term.textContent, term.nextElementSibling?.textContent]);
 
   it('is the Founder screen’s own profile: their name, where they are found, their numbers and their work', async () => {
@@ -138,7 +312,7 @@ describe('AffiliatePreview', () => {
       ['@mayaspeaks on X, opens in a new tab', 'https://x.com/maya', '_blank'],
     ]);
     // The numbers `metricRows` gives.
-    expect(terms()).toEqual([['Followers', '61.9K'], ['YouTube subscribers', '12K'], ['Average views', '320K'], ['Engagement rate', '4.1%'], ['Their share', '30%']]);
+    expect(terms()).toEqual([['Followers', '61.9K'], ['YouTube subscribers', '12K'], ['Average views', '320K'], ['Engagement rate', '4.1%'], ['Total followers', '≈ 73.9K'], ['Total all-time views', '—'], ['Their share', '30%']]);
     // Their work, one card at a time, in the dashboard's own card, with the dots to go through it.
     const dots = screen.getByRole('group', { name: '@mayaspeaks’s work' });
     expect(within(dots).getAllByRole('button').map(dot => dot.getAttribute('aria-label')))
@@ -155,29 +329,26 @@ describe('AffiliatePreview', () => {
     expect(screen.getByTitle('How I budget').tagName).toBe('IFRAME');
   });
 
-  it('has nothing to answer, call or leave by', () => {
-    for (const answers of [{}, { decision: 'accept' as const, affiliateDecision: 'pass' as const, state: 'passed' as const }]) {
-      cleanup();
-      render(<AffiliatePreview match={match({ showcase, ...answers })} />);
-      for (const name of ['Accept', 'Accepted', 'Pass', 'Passed', 'Schedule a call', 'Finalize', 'Back', 'Previous', 'Next', 'Continue to dashboard']) {
-        expect([name, screen.queryByRole('button', { name })]).toEqual([name, null]);
-      }
-      expect(screen.queryByRole('button', { name: /^View / })).toBeNull();
-      expect(screen.queryByRole('navigation')).toBeNull();
-      expect(screen.queryByText(/Creators Accepted/)).toBeNull();
-      // Nothing is said under buttons that are not there, whatever either side has answered.
-      expect(document.querySelector('.creator-matches__notice, .creator-matches__notices, .creator-matches__actions, .creator-matches__call, .creator-matches__back, .creator-matches__nav, .creator-matches__finish')).toBeNull();
-      expect(screen.queryByText(/passed on this campaign|accepted your pitch/)).toBeNull();
-      // Every button left is the card's own: the dots and arrows, and the card itself.
-      expect(screen.getAllByRole('button').map(button => button.getAttribute('aria-label')))
-        .toEqual(['Play How I budget', 'Show the one before', 'Show video 1 of 2', 'Show video 2 of 2', 'Show message 1', 'Show picture 1', 'Show the next one']);
-    }
+  it('lets Admin try both founder choices locally while editing', async () => {
+    const user = userEvent.setup();
+    const ui = render(<AffiliatePreview match={match({ showcase })} />);
+    const group = within(screen.getByRole('group', { name: 'Preview founder decision' }));
+    await user.click(group.getByRole('button', { name: 'Accept' }));
+    expect(group.getByRole('button', { name: 'Accepted' })).toHaveAttribute('aria-pressed', 'true');
+    ui.rerender(<AffiliatePreview match={match({ showcase, bio: 'Edited bio' })} />);
+    expect(group.getByRole('button', { name: 'Accepted' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(group.getByRole('button', { name: 'Decline' }));
+    expect(group.getByRole('button', { name: 'Declined' })).toHaveAttribute('aria-pressed', 'true');
+    expect(group.getByRole('button', { name: 'Accept' })).toHaveAttribute('aria-pressed', 'false');
+    ui.rerender(<AffiliatePreview match={match({ associationId: 'another' })} />);
+    expect(screen.getByRole('button', { name: 'Decline' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('button', { name: 'Finalize' })).toBeNull();
   });
 
   it('draws a match with nothing to show: the name, their share and the screen’s own placeholders', () => {
     render(<AffiliatePreview match={match({ handle: null, photo: null, platform: null, profileUrl: null, audience: null, niche: null, bio: null })} />);
     expect(screen.getByText('Affiliate 1').className).toBe('creator-matches__name');
-    expect(terms()).toEqual([['Followers', '—'], ['Their share', '30%']]);
+    expect(terms()).toEqual([['Followers', '—'], ['Total followers', '—'], ['Total all-time views', '—'], ['Their share', '30%']]);
     expect(screen.getByLabelText('No photo available for Affiliate 1').textContent).toBe('AF');
     expect(screen.getByText('This affiliate has not added a bio yet.')).toBeTruthy();
     expect(screen.queryByRole('group', { name: /’s work/ })).toBeNull();
@@ -199,7 +370,7 @@ describe('AffiliatePreview', () => {
     view.rerender(<AffiliatePreview match={match({ handle: '@mayamoney', audience: '62K followers', bio: 'Money, for students.', showcase: { ...showcase, stats: [{ label: 'Average views', value: '321K' }, { label: 'Followers', value: '62K' }] } })} />);
     expect(screen.getByText('@mayamoney').className).toBe('creator-matches__name');
     expect(screen.getByText('Money, for students.')).toBeTruthy();
-    expect(terms()).toEqual([['Followers', '62K'], ['YouTube subscribers', '12K'], ['Average views', '321K'], ['Their share', '30%']]);
+    expect(terms()).toEqual([['Followers', '62K'], ['YouTube subscribers', '12K'], ['Average views', '321K'], ['Total followers', '≈ 74K'], ['Total all-time views', '—'], ['Their share', '30%']]);
     // The message that was showing still is, and takes the words typed into it.
     expect(showing()).toEqual([false, false, true, false]);
     view.rerender(<AffiliatePreview match={match({ showcase: { ...showcase, messages: [{ ...showcase.messages[0]!, text: 'New finance tool, out today.' }], captions: ['Our first meeting'] } })} />);
@@ -213,11 +384,11 @@ describe('AffiliatePreview', () => {
     view.rerender(<AffiliatePreview match={match({ bio: 'Typing on.', showcase: { ...showcase } })} />);
     expect(screen.getByTitle('How I budget')).toBe(player);
 
-    // The pieces themselves changed: it starts again from the first of them, not playing.
+    // Removing a different piece keeps the current picture in view.
     await user.click(screen.getByRole('button', { name: 'Show picture 1' }));
     view.rerender(<AffiliatePreview match={match({ showcase: { ...showcase, videos: [showcase.videos[1]!] } })} />);
-    expect(showing()).toEqual([true, false, false]);
-    expect(screen.getByRole('button', { name: 'Play TikTok video 1' })).toBeTruthy();
+    expect(showing()).toEqual([false, false, true]);
+    expect(screen.getByRole('button', { name: 'View picture full screen' })).toBeTruthy();
     expect(document.querySelector('iframe')).toBeNull();
     // Down to nothing, and back: their picture's place, then their work again.
     view.rerender(<AffiliatePreview match={match({})} />);

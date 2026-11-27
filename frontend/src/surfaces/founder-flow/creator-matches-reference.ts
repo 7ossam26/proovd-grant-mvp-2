@@ -12,6 +12,8 @@ export interface CreatorMatch {
   reach: string;
   engagement: string;
   bio: string;
+  /** A real match: what they make, in a few words (`Teaching AI`), where Proovd has it. Shown under their name on a phone. */
+  niche?: string;
   socials: { platform: 'instagram' | 'tiktok'; url: string }[];
   decision?: CreatorDecision;
   /** A real match: the share of each sale Proovd set for this affiliate, in percent. */
@@ -20,6 +22,7 @@ export interface CreatorMatch {
   theirAnswer?: 'accept' | 'pass' | null;
   /** A real match: what their audience is called on their channel — Subscribers, Listeners… */
   audienceWord?: string;
+  rawAudience?: string | null;
   /**
    * A real match (2026-11-17): their channel's logo and their username, opening
    * their public profile where Proovd has its address.

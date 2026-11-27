@@ -9,12 +9,11 @@ import { FounderMoneyScreen } from '../founder/FounderHomeMoney.js';
 import { FounderPayoutsScreen } from '../founder/FounderHomePayouts.js';
 import { HomeKitProvider, type HeadPanel, type MenuPage } from '../founder/home-kit.js';
 import { AdminRequestError } from '../../features/admin/api.js';
-import { invalidateSession } from '../../lib/session.js';
-import { creatorSignOut, fetchAccountPayouts, startAccountPayouts, type AccountPayouts } from '../creator/api.js';
+import { fetchAccountPayouts, startAccountPayouts, type AccountPayouts } from '../creator/api.js';
 import { TourOffer } from '../tour/TourLayer.js';
 import { CREATOR_TOUR, creatorPracticePath } from '../tour/tours.js';
 import { InviteGate, inviteGsap } from './InviteChrome.js';
-import { beginCreatorPractice, forgetAccount, invitePath, useInvite, type Invite, type InviteDetails, type InviteProfile } from './invite.js';
+import { beginCreatorPractice, invitePath, useInvite, type Invite, type InviteDetails, type InviteProfile } from './invite.js';
 import { CreatorHomeSettings } from './CreatorHomeSettings.js';
 import { ALL_CAMPAIGNS, asCreatorPage, creatorKit, creatorSeriesFor, homePath, isCreatorPage, type CreatorPage } from './creator-home-data.js';
 import { decisionFor, pitchesFor, runningFor, type Pitch } from './pitches.js';
@@ -60,14 +59,6 @@ function CreatorHome({ invite: read, asked, campaignId }: { invite: Invite; aske
   const [changed, setChanged] = useState<InviteProfile | null>(null);
   const invite = useMemo(() => (changed ? { ...read, profile: changed } : read), [read, changed]);
   const change = useCallback(async (patch: InviteDetails) => { setChanged(await read.change(patch)); }, [read]);
-  // Out, and to the sign-in page, whether or not Proovd could be reached to say so (as the Founder's does).
-  const signOut = useCallback(() => {
-    void creatorSignOut().catch(() => undefined).finally(() => {
-      invalidateSession();
-      forgetAccount();
-      void navigate('/signin', { replace: true });
-    });
-  }, [navigate]);
   const pitches = pitchesFor(invite);
   // The campaigns being run: the sample's mock ones, then any pitch accepted on this visit; not one the Creator has ended.
   const active = [...runningFor(invite), ...pitches.filter(pitch => decisionFor(invite, pitch) === 'accept')].filter(pitch => !hasEnded(invite, pitch));
@@ -89,7 +80,7 @@ function CreatorHome({ invite: read, asked, campaignId }: { invite: Invite; aske
   const kit = useMemo(() => {
     const drawn = creatorKit(invite, active, campaign);
     // Their picture is a button: it opens their settings, which keep what they change and sign them out.
-    const settings = (panel: HeadPanel) => <CreatorHomeSettings {...panel} profile={invite.profile} sample={invite.sample} onChange={change} onSignOut={signOut} />;
+    const settings = (panel: HeadPanel) => <CreatorHomeSettings {...panel} profile={invite.profile} sample={invite.sample} onChange={change} />;
     const base = { ...drawn, head: { avatar: drawn.head?.avatar ?? '/assets/avatar.webp', settings } };
     const menu = base.menu.map(section => (section.page === 'pitches' && waiting > 0 ? { ...section, count: waiting } : section));
     if (!earning) return { ...base, menu };
@@ -103,7 +94,7 @@ function CreatorHome({ invite: read, asked, campaignId }: { invite: Invite; aske
     const lead = <PerformanceChart title="Your performance" seriesOf={seriesOf} picker={<CampaignPicker tone="dark" className="home-stat__pick" />} />;
     return { ...base, menu, money: { ...base.money, campaigns, lead } };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [invite, activeKey, earning, waiting, campaign, seriesOf, change, signOut]);
+  }, [invite, activeKey, earning, waiting, campaign, seriesOf, change]);
   const go = (next: MenuPage) => { void navigate(homePath(invite.token, asCreatorPage(next))); };
   const homeId = `creator-${invite.token}`;
 

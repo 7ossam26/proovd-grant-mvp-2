@@ -1,0 +1,30 @@
+@media (max-width: 600px) {
+  html:has(.ff[data-viewport-locked]) { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  html:has(.ff[data-viewport-locked]) body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  html:has(.ff[data-viewport-locked]) .ff { height: 100svh; min-height: 0; overflow: clip; }
+  html:has(.ff[data-viewport-locked]) .ff > .ff__stage { min-height: 0; }
+  html:has(.ff[data-viewport-locked]) .ff-prob--reference:not([data-editing='true']) .ff-prob__stage {
+    height: 100svh;
+    min-height: 0;
+  }
+  html:has(.ff[data-viewport-locked]) .ff-prob--reference:not([data-editing='true']) .ff-prob__col {
+    flex: 1 1 auto;
+    min-height: 0;
+    justify-content: center;
+  }
+  html:has(.ff[data-viewport-locked]) .ff-prob--reference:not([data-editing='true']) .ff-prob__panel {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 120px;
+    max-height: clamp(352px, calc(54svh + 32px), 612px);
+  }
+  html:has(.ff[data-viewport-locked]) .ff-verify__stage { height: 100svh; min-height: 0; }
+}
+
+/* Pages that are their own full-screen scroll box (Your details, Creator
+   payment, Application Review) stop scrolling too, with no bounce. Wheels and
+   other boxes inside a page that need to scroll to work (the interview's day
+   and time, the positioning transcript) keep scrolling. */
+@media (max-width: 600px) {
+  html:has(.ff[data-viewport-locked]) :is(.ff-hl, .ff-payment-split, .ff-application-review) { overflow: hidden; overscroll-behavior: none; }
+}

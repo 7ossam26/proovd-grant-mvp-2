@@ -59,7 +59,7 @@
 .plans-editor__delete:hover:not(:disabled) { background:#07552b; }
 .plans-editor__delete svg { width:100%; height:100%; }
 .plans-editor__error { position:fixed; z-index:81; bottom:12px; left:50%; transform:translateX(-50%); background:#fff; padding:12px; color:#a12424; }
-@media(max-width:760px) {
+@media (max-width:760px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  .plans-editor { --plan-unit:.7px; --plan-width:100%; --plan-gap:24px; }
  .plans-editor__canvas { position:relative; left:auto; top:auto; width:100%; height:auto; min-height:100%; transform:none; }
  .plans-editor__header { top:28px; left:24px; right:24px; }
@@ -80,7 +80,7 @@
    proportion (which left a tall empty band above the description), the
    spacing inside it tightens, and the description is 16px so iOS does not
    zoom in when it is tapped. */
-@media(max-width:600px) {
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  .plans-editor__stage { padding:144px 20px 28px; }
  .plans-editor__preview { top:86px; }
  .plans-editor__board { margin-top:0; }
@@ -132,7 +132,7 @@
    cross, instead of the dark disc sitting over the card's corner. The dashed
    edge is the card's own border: the drawn outline stretched with the card's
    height and its dashes and corners went uneven. */
-@media(max-width:600px) {
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  .plans-editor__outline { display:none; }
  .plans-editor__card { border:1.5px dashed #a2afa8; border-radius:28px; }
  .plans-editor__card[data-highlighted='true'] { border:2px solid #41ed98; }
@@ -158,7 +158,7 @@
 .plans-editor__perk-toggle:hover { color:#013f17; }
 .plans-editor .plans-editor__perk-detail { grid-column:2 / 3; width:100%; min-height:calc(64 * var(--plan-unit)); resize:none; font-size:calc(19 * var(--plan-unit)); line-height:1.4; animation:plans-perk-detail-in .28s cubic-bezier(.22,1,.36,1) both; }
 @keyframes plans-perk-detail-in { from { opacity:0; transform:translateY(-6px); } }
-@media(max-width:600px) {
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  .plans-editor__perk-toggle { height:44px; }
  .plans-editor .plans-editor__perk-detail { min-height:64px; font-size:15px; }
 }
@@ -170,7 +170,7 @@
    are the centred group; with three plans the switch moves up over the cards
    and joins the group. Canvas units: the card is 850 tall, Next 82, 56
    between them; the switch is 48 tall, 78 above the cards. */
-@media(min-width:761px) {
+@media (min-width:761px) and (not ((pointer:coarse) and (max-height:500px) and (max-width:960px))) {
  .plans-editor[data-plan-count='1'] { --board-w:calc(585.12 * var(--plan-unit)); }
  .plans-editor[data-plan-count='2'] { --board-w:calc(1210.24 * var(--plan-unit)); }
  .plans-editor__board, .plans-editor__next { transition:top .5s cubic-bezier(.22,1,.36,1); }
@@ -186,7 +186,7 @@
   transform:translate(-100%, -50%);
  }
 }
-@media(min-width:761px) and (prefers-reduced-motion:reduce) {
+@media (min-width:761px) and (prefers-reduced-motion:reduce) and (not ((pointer:coarse) and (max-height:500px) and (max-width:960px))) {
  .plans-editor__board, .plans-editor__next, .plans-editor__preview { transition:none; }
 }
 
@@ -203,7 +203,7 @@
      scroll; on a phone the card simply grows.
    - A feature's arrow and its remove cross were 15px and 18px wide. Each is
      wider now and answers a touch over 44px. "+ Add a perk" and HELP too. */
-@media(max-width:600px) {
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  .plans-editor__stage { padding-bottom:calc(36px + var(--ph-shelf,88px) + env(safe-area-inset-bottom,0px)); }
  .plans-editor__header button { padding:14px 8px; margin:-14px -8px; }
  .plans-editor__perks { max-height:none; overflow:visible; }

@@ -39,6 +39,7 @@
  * stores "never full bank details."
  */
 
+import { and, isNull, type SQL, sql } from 'drizzle-orm';
 import {
   pgTable,
   pgEnum,
@@ -88,7 +89,7 @@ export const affiliateSignupProfiles = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
 
     /**
-     * One signup per prospect. §8 records one prospect per recruitment, so this
+     * One current signup per prospect. §8 records one prospect per recruitment, so this
      * is one per (person, campaign) — which matches §11's rule that the Creator
      * "remains tied to the one campaign that caused the invitation."
      */
@@ -208,16 +209,20 @@ export const affiliateSignupProfiles = pgTable(
     lastSavedAt: timestamp('last_saved_at', { withTimezone: true }),
     claimedAt: timestamp('claimed_at', { withTimezone: true }),
     claimedUserId: text('claimed_user_id'),
+    testArchivedAt: timestamp('test_archived_at', { withTimezone: true }),
 
     updatedBy: text('updated_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
-    prospectIdx: uniqueIndex('affiliate_signup_prospect_idx').on(t.prospectId),
+    prospectIdx: uniqueIndex('affiliate_signup_prospect_idx').on(t.prospectId).where(sql`${t.testArchivedAt} is null`),
     associationIdx: uniqueIndex('affiliate_signup_association_idx').on(t.associationId),
     claimedIdx: index('affiliate_signup_claimed_idx').on(t.claimedUserId),
   }),
 );
 
 export type AffiliateSignupProfile = typeof affiliateSignupProfiles.$inferSelect;
+
+/** A person's current signup. Historical campaign records are still addressable by association. */
+export const currentAffiliateSignup = (condition: SQL) => and(condition, isNull(affiliateSignupProfiles.testArchivedAt))!;

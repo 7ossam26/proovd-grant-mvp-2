@@ -26,9 +26,11 @@
  .ff-application-review__help { font-size:15px; padding:11px 8px; margin:-11px -8px; }
  .ff-application-review__lockup { position:static; width:100%; }
  .ff-application-review__art { width:100%; height:auto; }
- .ff-application-review__head { margin-top:42px; font-size:38px; line-height:1.15; }
- .ff-application-review__sub { margin-top:24px; font-size:22px; }
- .ff-application-review__note { margin-top:28px; font-size:16px; }
+ /* 2026-11-26, the owner: the title bigger and closer to the picture, the
+    two lines under it a bit smaller. */
+ .ff-application-review__head { margin-top:22px; font-size:46px; line-height:1.08; letter-spacing:-.01em; }
+ .ff-application-review__sub { margin-top:18px; font-size:19px; }
+ .ff-application-review__note { margin-top:20px; font-size:14px; }
 }
 
 .ff-application-review__sub,.ff-application-review__note { width:100%; max-width:none; text-align:center; }

@@ -27,7 +27,7 @@
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import { affiliateProspects } from '../../db/schema/affiliates.js';
-import { affiliateSignupProfiles } from '../../db/schema/affiliate-signup.js';
+import { affiliateSignupProfiles, currentAffiliateSignup } from '../../db/schema/affiliate-signup.js';
 import { campaignAffiliateAssociations, campaigns } from '../../db/schema/domain.js';
 import {
   associationDeliverables,
@@ -657,7 +657,7 @@ export async function sendPayoutReminder(
       connectedAccountId: affiliateSignupProfiles.connectedAccountId,
     })
     .from(affiliateSignupProfiles)
-    .where(eq(affiliateSignupProfiles.prospectId, input.prospectId))
+    .where(currentAffiliateSignup(eq(affiliateSignupProfiles.prospectId, input.prospectId)))
     .limit(1);
 
   if (!profile?.connectedAccountId) {
@@ -761,7 +761,7 @@ export async function openAffiliateSupportCase(
       claimedUserId: affiliateSignupProfiles.claimedUserId,
     })
     .from(affiliateSignupProfiles)
-    .where(eq(affiliateSignupProfiles.prospectId, input.prospectId))
+    .where(currentAffiliateSignup(eq(affiliateSignupProfiles.prospectId, input.prospectId)))
     .limit(1);
   if (!profile?.claimedUserId) {
     return invalid(

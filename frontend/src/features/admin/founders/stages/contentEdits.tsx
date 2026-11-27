@@ -1,3 +1,4 @@
+import { uploadFileImage } from '../../../../lib/uploadCompression.js';
 /**
  * Campaign setup's whole-row edits (2026-11-15): the calls and the dialogs
  * behind Add plan, Add FAQ, Remove, uploading a logo or product visuals, the
@@ -92,6 +93,7 @@ export async function uploadFile(
   purpose: 'visual' | 'logo' | 'interview_audio' | 'workflow_shot',
   internalReason: string,
 ): Promise<void> {
+  file = await uploadFileImage(file);
   const grant = await call<PresignedUpload>(
     `${setupPath(campaignId)}/uploads`,
     json('POST', {

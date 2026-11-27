@@ -155,7 +155,7 @@ export function usePastedPictures(): string {
       // A field off the screen took it: bring it to where that can be seen.
       const box = shown.getBoundingClientRect();
       const offScreen = box.height > 0 && (box.bottom < 0 || box.top > window.innerHeight);
-      if (offScreen && typeof shown.scrollIntoView === 'function') shown.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (offScreen && !shown.closest('.add-affiliate-form') && typeof shown.scrollIntoView === 'function') shown.scrollIntoView({ block: 'center', behavior: 'smooth' });
     };
 
     const onPaste = (event: ClipboardEvent) => {

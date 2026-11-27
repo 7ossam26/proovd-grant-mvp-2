@@ -45,8 +45,13 @@ export interface Fetched {
   bytes: Buffer;
 }
 
+interface WebReadOptions {
+  maxBytes: number;
+  onAccessDenied?: (reason: 'browser_verification' | 'access_denied') => void;
+}
+
 /** Reads one public web address, or gives null: refused, unreachable, not a 200, or too large. Never throws. */
-export type WebGet = (url: string, limits: { maxBytes: number }) => Promise<Fetched | null>;
+export type WebGet = (url: string, options: WebReadOptions) => Promise<Fetched | null>;
 
 /**
  * Why an address may not be fetched, from the address alone; null when it may
@@ -88,7 +93,7 @@ const publicLookup: net.LookupFunction = (hostname, options, callback) => {
 };
 
 /** One hop: the answer's status, headers and body up to the limit; null when it could not be had. */
-function hop(target: URL, maxBytes: number): Promise<{ status: number; location: string | null; type: string | null; charset?: string | null; bytes: Buffer } | null> {
+function hop(target: URL, { maxBytes, onAccessDenied }: WebReadOptions): Promise<{ status: number; location: string | null; type: string | null; charset?: string | null; bytes: Buffer } | null> {
   return new Promise((resolve) => {
     let settled = false;
     const done = (value: { status: number; location: string | null; type: string | null; charset?: string | null; bytes: Buffer } | null) => {
@@ -106,6 +111,13 @@ function hop(target: URL, maxBytes: number): Promise<{ status: number; location:
           const value = response.headers[name];
           return typeof value === 'string' ? value : null;
         };
+        const verification = header('cf-mitigated') === 'challenge';
+        if (verification || status === 401 || status === 403) {
+          onAccessDenied?.(verification ? 'browser_verification' : 'access_denied');
+          response.destroy();
+          done(null);
+          return;
+        }
         if (status !== 200) {
           response.resume();
           done({ status, location: header('location'), type: null, bytes: Buffer.alloc(0) });
@@ -137,12 +149,12 @@ function hop(target: URL, maxBytes: number): Promise<{ status: number; location:
   });
 }
 
-export const webGet: WebGet = async (raw, { maxBytes }) => {
+export const webGet: WebGet = async (raw, options) => {
   let target = raw;
   for (let at = 0; at <= MAX_REDIRECTS; at += 1) {
     if (refusedTarget(target)) return null;
     const url = new URL(target);
-    const answer = await hop(url, maxBytes);
+    const answer = await hop(url, options);
     if (!answer) return null;
     if (answer.status >= 300 && answer.status < 400 && answer.location) {
       // The next address is as untrusted as the one that was typed: round again, from the top.

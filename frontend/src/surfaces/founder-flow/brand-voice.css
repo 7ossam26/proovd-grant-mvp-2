@@ -20,7 +20,7 @@
 .ff-vc__done,.ff-vc__done--sm { border-radius:999px; box-shadow:inset 0 3px 10px rgb(255 255 255 / .65); }
 .ff-vc__more { border-radius:22px; font-weight:500; }
 .ff-vc__more-label { font-weight:500; }
-@media(max-width:600px) {
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  .ff-vc__sheet,.ff-vc__sheet--add { width:94vw; padding:10px; border-radius:32px; }
  .ff-vc__card { padding:22px; border-radius:24px; min-height:0; }
  .ff-vc__opts { gap:12px; }
@@ -39,7 +39,7 @@
  .ff-vc__more { height:120px; font-size:17px; }
  .ff-vc__custom,.ff-vc__custom--sm { font-size:17px; }
 }
-@media(min-width:601px) {
+@media (min-width:601px) and (not ((pointer:coarse) and (max-height:500px) and (max-width:960px))) {
  .ff-vc__scrim { background:#fff; padding:21.5vh 0 7vh; }
  .ff-vc__scrim > .ff-vc__sheet { width:62.5vw; margin:0 auto; padding:1.1vw; border-radius:3.5vw; }
  .ff-vc__card { min-height:64vh; border-radius:2.8vw; }
@@ -48,7 +48,7 @@
 .ff-vc__scrim { background:#fff!important; align-items:flex-start; }
 .ff-vc__sheet { flex-shrink:0; height:auto!important; }
 .ff-vc__card { box-sizing:border-box; }
-@media(min-width:601px) {
+@media (min-width:601px) and (not ((pointer:coarse) and (max-height:500px) and (max-width:960px))) {
  .ff-vc__sheet--add .ff-vc__opts { column-gap:2.4vw; row-gap:3.1vw; margin-top:2.5vw; }
  .ff-vc__opt--sm,.ff-vc__opt--sm.ff-vc__opt--plus { padding:.35vw 1.3vw; font-size:1.56vw; border-width:1px; }
  .ff-vc__sheet--add .ff-vc__more-label { margin-top:2.5vw; font-size:.98vw; }
@@ -65,7 +65,7 @@
    phone sizes instead: the label, the sentence with its word chips, "add
    more", and a full-width button, as one group centred between the top bar
    and Back. The inline scale the script writes is overridden on purpose. */
-@media (max-width: 600px) {
+@media (max-width: 600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
   .ff-vc__stage {
     position: relative;
     left: auto;
@@ -112,7 +112,7 @@
    three lines (the empty sentence's own height, and up to eight traits) with
    its words centred in it, so "Add more" and Next hold their place while
    traits are added. */
-@media(min-width:601px) {
+@media (min-width:601px) and (not ((pointer:coarse) and (max-height:500px) and (max-width:960px))) {
  .ff-vc__brand,.ff-vc__word { font-size:58px; }
  .ff-vc__chip { padding:14px 26px; gap:28px; font-size:34px; }
  .ff-vc__caret { font-size:24px; }
@@ -121,7 +121,7 @@
  .ff-vc__scrim:has(> .ff-vc__sheet:not(.ff-vc__sheet--add)) { padding:7vh 0; }
  .ff-vc__scrim > .ff-vc__sheet:not(.ff-vc__sheet--add) { margin:auto; }
 }
-@media(max-width:600px) {
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  .ff-vc__brand, .ff-vc__word { font-size:clamp(30px, 8.6vw, 40px); }
  .ff-vc__chip { font-size:clamp(20px, 5.6vw, 25px); }
  .ff-vc__panel { min-height:168px; align-content:center; }
@@ -138,9 +138,10 @@
      also:", "Select one or / multiple"). On phones it reads as a sentence
      with the hint on the line under it.
    - Next takes the flow's phone size. HELP answers a touch over 44px. */
-@media(max-width:600px) {
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  .ff-vc__help { padding-inline:8px; margin-inline:-8px; }
- .ff-vc__cta { height:clamp(52px,7.4svh,60px); font-size:clamp(20px,3.1svh,25px); border-radius:14px; }
+ /* One size for the flow's main button on phones (the owner, 2026-11-26: threshold and voice were smaller than plans and FAQs): the same height, lettering and corners on all four. */
+ .ff-vc__cta { height:clamp(52px,calc(3.81svh + 32.2px),60px); font-size:clamp(22px,calc(2.26svh + 9.65px),26px); font-weight:900; border-radius:14px; }
  .ff-vc__sheet--add .ff-vc__card { padding:clamp(16px,calc(3.39svh - 5.5px),22px); }
  .ff-vc__sheet-title--row { display:block; }
  .ff-vc__sheet-title--row .ff-vc__sheet-hint { display:block; margin-top:4px; }
@@ -150,4 +151,47 @@
  .ff-vc__sheet--add .ff-vc__more-row { gap:clamp(12px,calc(2.26svh - 2.35px),16px); }
  .ff-vc__sheet--add .ff-vc__more { height:clamp(84px,calc(20.3svh - 45px),120px); }
  .ff-vc__sheet--add :is(.ff-vc__done,.ff-vc__done--sm) { height:clamp(52px,calc(4.52svh + 23.3px),60px); }
+}
+
+/* Removing a word (2026-11-26, desktop and phones): a round bin button at the
+   left of the replace sheet's foot, the height of Close / Confirm. It only
+   shows while more than one word is chosen, so one always stays. Quiet until
+   pointed at or pressed, then it reads as removal. */
+.ff-vc__sheet-foot { align-items:center; gap:clamp(12px,1.2vw,20px); }
+.ff-vc__delete { flex:none; display:grid; place-items:center; width:clamp(66px,6.6vw,94px); height:clamp(66px,6.6vw,94px); margin:0 auto 0 0; padding:0; border:1.5px solid #e0e3e1; border-radius:999px; background:transparent; color:#013f17; cursor:pointer; transition:background-color .15s ease, border-color .15s ease, color .15s ease; }
+.ff-vc__delete svg { width:40%; height:40%; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.ff-vc__delete:hover, .ff-vc__delete:active { border-color:#f97066; background:#fef3f2; color:#d92d20; }
+.ff-vc__delete:focus-visible { outline:3px solid #013f17; outline-offset:3px; }
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
+ .ff-vc__delete { width:60px; height:60px; }
+ .ff-vc__sheet-foot:has(.ff-vc__delete) .ff-vc__done { flex:1; width:auto; min-width:0; }
+}
+@media (prefers-reduced-motion:reduce) { .ff-vc__delete { transition:none; } }
+
+/* The sheets on phones (2026-11-26), the owner: the "add more" sheet sat
+   under the top bar (BACK, PROOVD and HELP over its top edge) and there was
+   no way off it but Confirm. While a sheet is open the top bar steps out of
+   the way, as it does for the position picker, so the sheet is the top layer;
+   a tap on the backdrop closes it (VoiceStep.tsx); and the "add more" sheet,
+   which stands nearly as tall as the screen, gets a quiet cross in its
+   top-right corner, level with its title (the card's own padding, so it
+   stays level as that padding follows the screen's height). */
+.ff-vc__sheet-close { display:none; }
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
+ .ff:has(.ff-vc__scrim) > .ff-mobile-nav { visibility:hidden; }
+ .ff-vc__sheet--add { position:relative; }
+ .ff-vc__sheet--add .ff-vc__sheet-title { padding-right:40px; }
+ .ff-vc__sheet-close { --pad:clamp(16px,calc(3.39svh - 5.5px),22px); position:absolute; top:calc(var(--pad) + 2px); right:calc(var(--pad) - 2px); display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:transparent; color:#013f17; cursor:pointer; -webkit-tap-highlight-color:transparent; transition:background-color .16s ease; }
+ .ff-vc__sheet-close svg { display:block; width:20px; height:20px; }
+ .ff-vc__sheet-close:active { background:rgb(1 63 23 / .08); }
+ .ff-vc__sheet-close:focus-visible { outline:2px solid #013f17; outline-offset:2px; }
+}
+
+/* Phones (2026-11-26), the owner: "center these vertically". The group (the
+   label, the sentence, "add more" and Next) was centred on the whole screen,
+   so with the top bar over the top of it (8px down, 44px tall) it read as
+   sitting high. It is centred in the room under the bar instead: the top
+   padding is the bottom padding plus the bar's 52px. */
+@media (max-width:600px) {
+ .ff-vc__stage { padding-top:calc(92px + env(safe-area-inset-top)); padding-bottom:calc(40px + env(safe-area-inset-bottom)); }
 }

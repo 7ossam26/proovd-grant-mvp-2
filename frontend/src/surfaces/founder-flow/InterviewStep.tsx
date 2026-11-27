@@ -1,3 +1,5 @@
+import { FlowHeading } from './FlowHeading.js';
+import { FlowPageHeader, FlowBackButton } from './FlowMobileChrome.js';
 /** Interview selection uses the existing booking endpoint; confirmation and discounts stay server-owned. */
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
@@ -20,13 +22,17 @@ const PLATFORMS = [
   { id: 'zoom', icon: 'zoom', label: 'Zoom' },
   { id: 'microsoft_teams', icon: 'teams', label: 'Teams' },
 ] as const;
+// U.S. states and territories. Separate Arizona/Hawaii choices preserve their
+// year-round offsets instead of applying Denver/Adak daylight-saving rules.
 const ZONES = [
-  ['America/New_York', 'New York'], ['America/Los_Angeles', 'Los Angeles'],
-  ['Europe/London', 'London'], ['Europe/Berlin', 'Berlin'], ['Africa/Cairo', 'Cairo'],
-  ['Asia/Dubai', 'Dubai'], ['Asia/Kolkata', 'India'], ['Asia/Singapore', 'Singapore'],
-  ['Australia/Sydney', 'Sydney'], ['UTC', 'UTC'],
+  ['America/New_York', 'Eastern'], ['America/Chicago', 'Central'],
+  ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'],
+  ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'],
+  ['America/Adak', 'Aleutian'], ['Pacific/Honolulu', 'Hawaii'],
+  ['America/Puerto_Rico', 'Atlantic'], ['Pacific/Pago_Pago', 'Samoa'],
+  ['Pacific/Guam', 'Chamorro'],
 ];
-const HOURS = [10, 11, 12, 13, 14, 15, 16, 17];
+const HOURS = Array.from({ length:12 }, (_, index) => index + 8);
 const DURATIONS = ['10', '15', '30'];
 function dateKey(at: Date, timezone: string) {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: timezone, year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(at);
@@ -97,8 +103,9 @@ function InterviewScreen({ campaignId, state, refresh }: {
   const interview = state.interview;
   const booking = interview.booking;
   const [now] = useState(() => new Date());
-  // New York unless a booking already chose a zone.
-  const [timezone, setTimezone] = useState(booking?.timezone || 'America/New_York');
+  // Older bookings from elsewhere display the same instant in Eastern time;
+  // their stored time stays untouched unless the founder selects a new time.
+  const [timezone, setTimezone] = useState(ZONES.some(([zone]) => zone === booking?.timezone) ? booking!.timezone! : 'America/New_York');
   const [platform, setPlatform] = useState<MeetingProvider | null>((PLATFORMS.find((entry) => entry.id === booking?.provider)?.id) ?? null);
   const [day, setDay] = useState<string | null>(booking?.scheduledAt ? dateKey(new Date(booking.scheduledAt), timezone) : null);
   const [hour, setHour] = useState<number | null>(booking?.scheduledAt ? Number(new Intl.DateTimeFormat('en-GB', { timeZone:timezone, hour:'2-digit', hourCycle:'h23' }).format(new Date(booking.scheduledAt))) : null);
@@ -129,7 +136,6 @@ function InterviewScreen({ campaignId, state, refresh }: {
       return { key, label:index === 0 ? 'Tomorrow' : dateLabel(key) };
     });
   }, [now, timezone]);
-  const zones = ZONES.some(([value]) => value === timezone) ? ZONES : [[timezone, timezone.replaceAll('_',' ')], ...ZONES];
 
   async function save(selectedPlatform: MeetingProvider, selectedDay: string, selectedHour: number) {
     if (disabled) return false;
@@ -149,7 +155,7 @@ function InterviewScreen({ campaignId, state, refresh }: {
     return work;
   }
   function pickPlatform(value: MeetingProvider) {
-    setPlatform(value); setFailure(null); setNeedPlatform(false);
+    setPlatform(current => current === value ? null : value); setFailure(null); setNeedPlatform(false);
   }
   function pickDay(value: string | null) {
     setDay(value); setFailure(null);
@@ -159,15 +165,15 @@ function InterviewScreen({ campaignId, state, refresh }: {
   }
   async function next() {
     if (saving.current) { if (!await saving.current) return; }
-    // A time without a way to meet cannot be booked: ask for the platform
-    // rather than moving on as if no time had been chosen.
-    else if (!locked && !live && (day !== null || hour !== null) && !platform) {
-      setNeedPlatform(true);
-      setFailure('Choose how you’d like to meet: Google Meet, Zoom or Teams.');
+    // The optional interview can be skipped only when nothing is selected.
+    // Any partial selection must be completed before saving or navigating.
+    else if (!locked && (platform !== null || day !== null || hour !== null) && (!platform || day === null || hour === null)) {
+      const missing = [!platform && 'a meeting platform', day === null && 'a day', hour === null && 'a time'].filter(Boolean);
+      setNeedPlatform(!platform);
+      setFailure(`Choose ${missing.join(' and ')} before continuing.`);
       return;
     }
     else if (!locked && (!live || timeChanged)) {
-      if (live && (!day || hour === null)) { setFailure('Choose a date and time before continuing.'); return; }
       if (platform && day && hour !== null && !await save(platform, day, hour)) return;
     }
     leaveToPage(fromReview ? backPage : 'story', 1);
@@ -177,13 +183,13 @@ function InterviewScreen({ campaignId, state, refresh }: {
   // outside the current two-week window. Removing it would shift every slot.
   if (bookedDay && !dateOptions.some((entry) => entry.value === bookedDay)) dateOptions.unshift({ value:bookedDay, label:dateLabel(bookedDay), accessibleLabel:dateLabel(bookedDay) });
   return <div className="ff-interview" ref={stageRoot}>
-    <header className="ff-interview__top">
+    <FlowPageHeader as="header" className="ff-interview__top">
       <img src="/assets/proovd-logo.svg" alt="Proovd" />
       <HelpDrawer pageId="interview" param={campaignId} trigger={<button type="button" className="ff-interview__help">Help</button>} />
-    </header>
+    </FlowPageHeader>
     <div className="ff-interview__content">
-      <DiscountPill fee={state.fee} item="interview" className="ff-interview__pill" celebration={celebration} />
-      <h1 data-stage-anim="head">Book your founder interview</h1>
+
+      <FlowHeading guides={0} discount={<DiscountPill fee={state.fee} item="interview" className="ff-interview__pill" celebration={celebration} />}><h1 data-stage-anim="head">Book your founder interview</h1></FlowHeading>
       <div className="ff-interview__scheduler">
         <div className="ff-interview__platforms" role="group" aria-label="Choose how to meet" data-attention={needPlatform || undefined}>
           {PLATFORMS.map((entry) => <button key={entry.id} type="button" aria-label={entry.label} title={entry.label} aria-pressed={platform === entry.id} disabled={disabled || live} data-stage-each onClick={() => pickPlatform(entry.id)}><PlatformIcon kind={entry.icon} /></button>)}
@@ -194,8 +200,9 @@ function InterviewScreen({ campaignId, state, refresh }: {
               const durationSelect = <select aria-label="Interview duration" value={duration} disabled={disabled} onChange={(event) => setDuration(event.target.value)}>
                 {DURATIONS.map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}
               </select>;
-              const zoneOptions = zones.map(([zone, label]) => {
-                const short = new Intl.DateTimeFormat('en-US', { timeZone:zone, timeZoneName:'short' }).formatToParts(now).find((part) => part.type === 'timeZoneName')?.value;
+              const zoneOptions = ZONES.map(([zone, label]) => {
+                const at = day ? scheduledInstant(day, 12, zone!) : now;
+                const short = new Intl.DateTimeFormat('en-US', { timeZone:zone, timeZoneName:'short' }).formatToParts(at).find((part) => part.type === 'timeZoneName')?.value;
                 return { zone, text:`${label} (${short})` };
               });
               const zoneSelect = <select aria-label="Interview timezone" value={timezone} disabled={disabled || live} onChange={(event) => { setTimezone(event.target.value); setDay(null); setHour(null); setFailure(null); setNeedPlatform(false); }}>
@@ -226,7 +233,7 @@ function InterviewScreen({ campaignId, state, refresh }: {
       <button type="button" className="ff-interview__next" data-stage-anim="cta" aria-label={fromReview ? 'Next - back to Last look' : 'Next - your story'} disabled={busy} onClick={() => void next()}>Next</button>
       {interview.embed.available && interview.embed.eventTypeLink && interview.embed.reference && !live && !locked && <details className="ff-interview__embed"><summary>Book it on the calendar instead</summary><InterviewEmbed eventTypeLink={interview.embed.eventTypeLink} reference={interview.embed.reference} /></details>}
     </div>
-    <button type="button" className="ff-interview__back" disabled={busy} aria-label={fromReview ? 'Back to Last look' : 'Back to Your brand colours'} onClick={() => leaveToPage(fromReview ? backPage : 'color', -1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Back</button>
+    <FlowBackButton type="button" className="ff-interview__back" disabled={busy} aria-label={fromReview ? 'Back to Last look' : 'Back to Your brand colours'} onClick={() => leaveToPage(fromReview ? backPage : 'color', -1)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Back</FlowBackButton>
   </div>;
 }
 function PlatformIcon({ kind }: { kind: string }) {

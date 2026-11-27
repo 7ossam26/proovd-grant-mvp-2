@@ -18,7 +18,7 @@
  * stored: storing it would freeze an answer the next verification changes.
  */
 
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
 import { campaigns, campaignAffiliateAssociations } from '../db/schema/domain.js';
 import { trackingLinks } from '../db/schema/decisions.js';
@@ -70,7 +70,7 @@ export async function recordClick(
     })
     .from(trackingLinks)
     .innerJoin(campaigns, eq(campaigns.id, trackingLinks.campaignId))
-    .where(eq(trackingLinks.code, input.code))
+    .where(and(eq(trackingLinks.code, input.code), isNull(campaigns.archivedAt)))
     .limit(1);
 
   if (!row) return NOT_FOUND;

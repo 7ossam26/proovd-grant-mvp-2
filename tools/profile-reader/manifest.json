@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Proovd Profile Reader",
+  "version": "1.0.6",
+  "description": "Read up to 30 posts from a profile opened by the Proovd affiliate editor.",
+  "permissions": ["storage", "scripting"],
+  "host_permissions": ["https://www.instagram.com/*", "https://www.tiktok.com/*"],
+  "background": {"service_worker": "worker.js"},
+  "content_scripts": [{
+    "matches": ["http://localhost/*", "http://127.0.0.1/*", "https://app.proovd.co/*"],
+    "js": ["admin.js"], "run_at": "document_start"
+  }]
+}

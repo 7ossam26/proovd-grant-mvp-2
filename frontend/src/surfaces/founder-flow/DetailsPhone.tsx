@@ -15,7 +15,7 @@ export function DetailsPhone({ value, onChange, onBlur }: {
   const fields = useRef<Array<HTMLInputElement | null>>([]);
   const { national, international } = phoneParts(value);
   const count = Math.max(international ? national.length + 1 : 10, national.length);
-  const focus = (index: number) => fields.current[Math.max(0, Math.min(count - 1, index))]?.focus();
+  const focus = (index: number) => fields.current[Math.max(0, Math.min(count - 1, index))]?.focus({ preventScroll: true });
   const update = (digits: string) => onChange(digits ? `${international ? '+' : '+1'}${digits}` : '');
   const paste = (text: string, index: number) => {
     const digits = text.replace(/\D/g, '');

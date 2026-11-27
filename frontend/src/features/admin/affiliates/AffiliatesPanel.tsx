@@ -27,6 +27,7 @@
  * affiliate deleted through its own recorded `DELETE` one at a time.
  */
 
+import { GalleryPicture } from '../../../components/ShowcaseThumbnail.js';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { PanelShell } from '../PanelShell.js';
@@ -42,13 +43,14 @@ import {
 import { RecordGroup, type RecordRowProps } from '../founders/stages/recordGroup.js';
 import { COMMUNITY_NAMES, EMPTY_SHOWCASE, hasShowcase, readingMinutes, type AffiliateShowcase } from '@proovd/shared';
 import { photoDataUrl } from '../photo.js';
+import { picturesIn } from '../pastedPictures.js';
 import { ShowcaseEditor, VideoStill, halfFilledStat, starterStats, trimmedShowcase } from './ShowcaseEditor.js';
 import { CHANNEL_PLATFORM_NAMES } from './ShowcaseExtras.js';
 import { showcaseRepeat } from './showcaseRepeats.js';
-import { FounderView } from './FounderView.js';
+import { FounderView, withStatOrder, withStatVisibility } from './FounderView.js';
 import { AddAffiliateDialog } from './AddAffiliateDialog.js';
 import { AffiliateFace, MatchPosts, postName } from './AffiliateParts.js';
-import { FixedShare, InvitationLinkLine, keepPostStill, refusal, useInvitationLinks } from './CampaignMatches.js';
+import { FixedShare, keepPostStill, refusal } from './CampaignMatches.js';
 import {
   AFFILIATE_SHARE_PERCENT,
   MATCH_STATE_LABELS,
@@ -58,11 +60,15 @@ import {
   deleteAffiliate,
   fetchAffiliate,
   listAffiliates,
+  issueInvitationLink,
+  sendAffiliateEmail,
   percentLabel,
   removeCampaignMatch,
   removePost,
   setAffiliatePhoto,
   setAffiliateShowcase,
+  setStatOrder,
+  setStatVisibility,
   setCampaignMatch,
   setSimDay,
   type AffiliateListRow,
@@ -350,19 +356,96 @@ function AffiliatesDirectory({ onOpen }: { onOpen: (prospectId: string) => void 
 
 /* ── One affiliate ────────────────────────────────────────────────────────── */
 
+function AffiliateInvitationActions({ record }: { record: AffiliateRecord }) {
+  const [pending, setPending] = useState<'email' | 'copy' | null>(null);
+  const [url, setUrl] = useState('');
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const assigned = record.campaigns.length > 0;
+
+  async function invite(action: 'email' | 'copy') {
+    setPending(action);
+    setNotice('');
+    setError('');
+    setUrl('');
+    try {
+      if (action === 'email') {
+        const result = await sendAffiliateEmail(record.prospectId);
+        setNotice(result.simulated ? 'Test invitation simulated. No email was sent.' : 'Invitation sent to ' + record.email + '.');
+      } else {
+        const link = await issueInvitationLink(record.prospectId, true);
+        setUrl(link.url);
+        try {
+          await navigator.clipboard.writeText(link.url);
+          setNotice('Invitation link copied.');
+        } catch {
+          setNotice('Select the invitation link to copy it.');
+        }
+      }
+    } catch (caught) {
+      setError(refusal(caught));
+    } finally {
+      setPending(null);
+    }
+  }
+
+  return (
+    <>
+      <section className="invite-link-panel" aria-labelledby="affiliate-invitation-link-heading">
+        <div>
+          <p className="dialog-kicker">Affiliate invitation link</p>
+          <h2 id="affiliate-invitation-link-heading">Copy and send it directly</h2>
+          <p>Use this when the invitation email does not arrive.</p>
+        </div>
+        <label htmlFor="affiliate-invitation-link">Active invite link</label>
+        <div className="invite-link-row">
+          <input
+            id="affiliate-invitation-link"
+            readOnly
+            value={url}
+            placeholder="Choose Copy link to get the invitation link"
+            onFocus={event => event.currentTarget.select()}
+          />
+          <button type="button" disabled={!assigned || !!pending} onClick={() => void invite('copy')}>
+            {pending === 'copy' ? 'Copying…' : 'Copy link'}
+          </button>
+        </div>
+        {error && <small role="alert">{error}</small>}
+        {notice && <small role="status">{notice}</small>}
+      </section>
+      <div className="actionbar">
+        <div>
+          <small>
+            {!assigned ? 'Set this affiliate for a Founder to invite them.'
+              : record.email ? `Invitation email to ${record.email}`
+              : 'Add an email address to send the invitation by email.'}
+          </small>
+        </div>
+        <div className="action-buttons">
+          <button className="primary" type="button" disabled={!assigned || !record.email || !!pending}
+            onClick={() => void invite('email')}>
+            {pending === 'email' ? 'Sending…' : 'Send invite email'}
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack: () => void }) {
   const [record, setRecord] = useState<AffiliateRecord | null>(null);
   const [missing, setMissing] = useState<string | null>(null);
   const [chosen, setChosen] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pendingCovers, setPendingCovers] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
-  const { links, make } = useInvitationLinks();
   // What they show a Founder, while it is being changed: null is "showing what is saved".
   const [showing, setShowing] = useState<{ showcase: AffiliateShowcase; channel: string } | null>(null);
   // Their channel's own picture, once their channel has been read here: offered as their profile picture.
   const [channelPhoto, setChannelPhoto] = useState<string | null>(null);
+  const [photoProblem, setPhotoProblem] = useState<string | null>(null);
 
   const load = useCallback(
     () =>
@@ -442,10 +525,27 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
   const name = record.name ?? record.handle ?? 'Unnamed affiliate';
   const first = firstWord(record.name) || record.handle || 'This affiliate';
   const on = record.campaigns.filter((row) => row.state === 'matched').length;
-  const link = links[record.prospectId];
   const saved = record.showcase ?? EMPTY_SHOWCASE;
   // Something a Founder is shown twice, already on file from before repeats were refused (2026-11-20).
   const savedRepeat = showcaseRepeat(saved, record.channelLink);
+
+  async function saveProfilePicture(file: File) {
+    if (busy) return;
+    setBusy(true);
+    setPhotoProblem(null);
+    setSaid(null);
+    setProblem(null);
+    let photo: string;
+    try {
+      photo = await photoDataUrl(file);
+    } catch (caught) {
+      setPhotoProblem(caught instanceof Error ? caught.message : 'That picture could not be read. Try another.');
+      setBusy(false);
+      return;
+    }
+    const failed = await write(() => setAffiliatePhoto(prospectId, photo), `${first}’s picture is saved.`);
+    if (failed) setPhotoProblem(failed);
+  }
 
   const fact = (label: string, value: string | null, absence: string): RecordRowProps => ({
     label,
@@ -508,24 +608,6 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
             Set for {count(record.campaigns.length, 'Founder', 'Founders')} · {count(on, 'partnership', 'partnerships')} on
           </small>
         </div>
-        <nav className="record-tools" aria-label="Affiliate tools">
-          {record.hasAccount ? null : (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                void (async () => {
-                  setProblem(null);
-                  setSaid(null);
-                  const failed = await make(record.prospectId);
-                  if (failed) setProblem(failed);
-                })()
-              }
-            >
-              {link ? 'Make a new invitation link' : 'Copy invitation link'}
-            </button>
-          )}
-        </nav>
       </section>
 
       <section className="workspace" id="main">
@@ -541,7 +623,13 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
             </div>
 
             <div className="record-groups">
-              <section className="affiliate-photo" aria-labelledby="affiliate-photo-title">
+              <section className="affiliate-photo" aria-labelledby="affiliate-photo-title" tabIndex={-1}
+                onPaste={event => {
+                  const [file] = picturesIn(event.clipboardData);
+                  if (!file) return;
+                  event.preventDefault();
+                  void saveProfilePicture(file);
+                }}>
                 <AffiliateFace
                   photo={record.photo}
                   name={name}
@@ -562,33 +650,23 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                         type="file"
                         accept="image/png,image/jpeg,image/webp"
                         disabled={busy}
-                        onChange={(event) =>
-                          void (async () => {
-                            const file = event.target.files?.[0];
-                            // The same file chosen again is a new choice.
-                            event.target.value = '';
-                            if (!file) return;
-                            setProblem(null);
-                            setSaid(null);
-                            let photo: string;
-                            try {
-                              photo = await photoDataUrl(file);
-                            } catch (caught: unknown) {
-                              setProblem(caught instanceof Error ? caught.message : 'That picture could not be read. Try another.');
-                              return;
-                            }
-                            const failed = await write(() => setAffiliatePhoto(record.prospectId, photo), `${first}’s picture is saved.`);
-                            if (failed) setProblem(failed);
-                          })()
-                        }
+                        onChange={event => {
+                          const file = event.currentTarget.files?.[0];
+                          event.currentTarget.value = '';
+                          if (file) void saveProfilePicture(file);
+                        }}
                       />
                     </label>
+                    <input className="affiliate-photo__paste" type="text" aria-label="Paste a profile picture here"
+                      placeholder="Paste a profile picture here" autoComplete="off" spellCheck={false}
+                      disabled={busy} value="" onChange={() => setPhotoProblem('Copy an image, then paste it here.')} />
                     {record.photo ? (
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() =>
                           void (async () => {
+                            setPhotoProblem(null);
                             const failed = await write(() => setAffiliatePhoto(record.prospectId, null), `${first}’s picture is off.`);
                             if (failed) setProblem(failed);
                           })()
@@ -598,6 +676,7 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                       </button>
                     ) : null}
                   </div>
+                  {photoProblem && <p className="showcase-note" role="alert">{photoProblem}</p>}
                 </div>
               </section>
 
@@ -633,12 +712,15 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                 {showing ? (
                   <>
                     <ShowcaseEditor
+                      courseLink={['course', 'course_instructor'].includes(record.platform ?? '') ? record.channelLink ?? '' : undefined}
+                      setPendingCovers={setPendingCovers}
                       value={showing.showcase}
                       onChange={(showcase) => setShowing((current) => (current ? { ...current, showcase } : current))}
                       channel={showing.channel}
                       onChannel={(channel) => setShowing((current) => (current ? { ...current, channel } : current))}
                       channelLabel={`${first}’s channel link`}
                       mainLink={record.channelLink ?? null}
+                      mainAudience={record.audience ?? null}
                       disabled={busy}
                       onFound={(found) => setChannelPhoto(found.profile.photo)}
                       onPhoto={(photo) =>
@@ -671,18 +753,17 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                         </div>
                       </div>
                     ) : null}
-                    <div className="inline-actions">
+                    <div className="inline-actions showcase-save-actions">
                       <button
                         className="primary"
                         type="button"
-                        disabled={busy}
+                        disabled={busy || pendingCovers > 0}
                         onClick={() =>
                           void (async () => {
                             if (halfFilledStat(showing.showcase)) {
                               setProblem('One of their numbers has no word for what it counts. Name it, or clear the row.');
                               return;
                             }
-                            // Nothing twice: a number that says their audience again, or a link given twice.
                             const repeat = showcaseRepeat(showing.showcase, record.channelLink);
                             if (repeat) {
                               setProblem(repeat);
@@ -725,7 +806,7 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                           <li key={post.url}>
                             <a href={post.url} target="_blank" rel="noopener noreferrer">
                               <strong>{post.title}</strong>
-                              <span>{[post.site, `${readingMinutes(post.body)} min read`].filter(Boolean).join(' · ')}</span>
+                              <span>{[post.site, post.body.length ? `${readingMinutes(post.body)} min read` : "Read on publisher’s site"].filter(Boolean).join(' · ')}</span>
                             </a>
                           </li>
                         ))}
@@ -734,8 +815,8 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                     {(saved.messages ?? []).length > 0 ? (
                       <ul className="showcase-saved-posts" aria-label={`${first}’s community messages`}>
                         {saved.messages.map((message) => (
-                          <li key={`${message.community}:${message.text.slice(0, 48)}`}>
-                            <strong>{message.text}</strong>
+                          <li key={`${message.community}:${message.url || message.text}`}>
+                            <strong>{message.text || 'X post'}</strong>
                             <span>{[COMMUNITY_NAMES[message.community], message.username].filter(Boolean).join(' · ')}</span>
                           </li>
                         ))}
@@ -753,11 +834,15 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                         ))}
                       </ul>
                     ) : null}
+                    {saved.course && <div className="showcase-course">
+                      <img src={saved.course.cover} alt="Course cover" />
+                      <strong>{saved.course.title ?? 'Course'}</strong>
+                    </div>}
                     {saved.pictures.length > 0 ? (
                       <ul className="showcase-pictures" aria-label={`${first}’s pictures`}>
                         {saved.pictures.map((picture, at) => (
                           <li key={picture.slice(-48)}>
-                            <img src={picture} alt={`Picture ${at + 1}`} />
+                            <GalleryPicture src={picture} crop={saved.pictureCrops?.[at]} alt={`Picture ${at + 1}`} />
                             {saved.captions?.[at] ? <span className="showcase-caption">{saved.captions[at]}</span> : null}
                           </li>
                         ))}
@@ -780,7 +865,13 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                   </p>
                 )}
                 </div>
-                <FounderView
+                <FounderView disabled={busy} onReorder={order => {
+                  if (showing) setShowing(current => current && { ...current, showcase: withStatOrder(current.showcase, order) });
+                  else void settle(() => setStatOrder(record.prospectId, order), 'Stat order saved.');
+                }} onToggle={(metric, visible) => {
+                  if (showing) setShowing(current => current && { ...current, showcase: withStatVisibility(current.showcase, metric, visible) });
+                  else void settle(() => setStatVisibility(record.prospectId, metric, visible), 'Founder preview updated.');
+                }}
                   title="On a Founder’s screen"
                   lead={showing ? 'As it will look once you save. It changes as you edit.' : `As a Founder is shown ${first} while accepting or passing.`}
                   of={{
@@ -797,7 +888,6 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                 </div>
               </section>
 
-              {link ? <InvitationLinkLine {...link} /> : null}
 
               <form className="matching-add-form" onSubmit={(event) => void add(event)} noValidate>
                 <div>
@@ -982,6 +1072,7 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
 
               <RecordGroup title="On file" rows={onFile} />
             </div>
+            {!record.hasAccount && <AffiliateInvitationActions record={record} />}
           </div>
         </div>
       </section>

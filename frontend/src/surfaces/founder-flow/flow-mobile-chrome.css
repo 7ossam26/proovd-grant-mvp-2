@@ -1,0 +1,28 @@
+.ff-mobile-nav { display:none; }
+@media(max-width:600px) {
+  .ff > .ff-mobile-nav:not([hidden]) {
+    display:block; position:fixed; z-index:30; top:calc(8px + env(safe-area-inset-top,0px)); left:20px; right:20px; height:44px;
+    color:#41ed98; font-family:'Satoshi',sans-serif; pointer-events:none;
+  }
+  .ff-mobile-nav__main { display:contents; }
+  .ff-mobile-nav__main[hidden] { display:none; }
+  .ff > .ff-mobile-nav .ff-mobile-nav__main > img {
+    position:absolute; inset:50% auto auto 50%; width:84px; height:auto; max-width:none; margin:0; transform:translate(-50%,-50%);
+  }
+  .ff > .ff-mobile-nav .ff-mobile-nav__main > button,
+  .ff > .ff-mobile-nav .ff-mobile-nav__previous {
+    position:absolute; inset:0 0 auto auto; display:flex; align-items:center; justify-content:flex-end; gap:0; box-sizing:border-box;
+    width:64px; height:44px; min-width:0; min-height:44px; margin:0; padding:0; border:0; border-radius:0; background:none; box-shadow:none;
+    color:#41ed98; font:900 13px/1.2 'Satoshi',sans-serif; letter-spacing:0; text-transform:uppercase;
+    text-decoration:underline; text-underline-offset:4px; text-decoration-thickness:1px; transform:none; cursor:pointer; pointer-events:auto;
+  }
+  .ff > .ff-mobile-nav .ff-mobile-nav__previous { inset:0 auto auto 0; justify-content:flex-start; color:#6a746f; text-decoration:none; }
+  .ff-mobile-nav__previous > span { position:relative; display:inline-flex; align-items:center; gap:5px; }
+  .ff-mobile-nav__previous > span::after { content:''; position:absolute; left:0; right:0; bottom:-1px; height:1px; background:currentColor; }
+  .ff > .ff-mobile-nav .ff-mobile-nav__previous svg { display:block; width:16px; height:16px; flex:none; }
+  .ff > .ff-mobile-nav button:disabled { opacity:.5; cursor:default; }
+  .ff > .ff-mobile-nav button[hidden] { display:none; }
+  .ff > .ff-mobile-nav button:focus-visible { outline:2px solid #013f17; outline-offset:2px; }
+  .ff:has(> .ff-mobile-nav:not([hidden])) .ff__top { display:none; }
+  .ff:has(.ff-position[inert]) > .ff-mobile-nav { visibility:hidden; }
+}

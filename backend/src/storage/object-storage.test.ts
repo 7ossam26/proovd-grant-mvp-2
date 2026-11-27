@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   createDevelopmentStorage,
   createMemoryStorage,
@@ -6,6 +9,27 @@ import {
 } from './object-storage.js';
 
 describe('browser-safe object-storage presigning', () => {
+  it('keeps server-generated derivatives across a development-storage restart', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'proovd-storage-test-'));
+    try {
+      const input = { appBaseUrl: 'http://localhost:3000', maxBytes: 1024, directory };
+      await createDevelopmentStorage(input).putObject!({ key: 'derived.webp', contentType: 'image/webp', body: Buffer.from('stored') });
+      expect(await createDevelopmentStorage(input).getObject('derived.webp')).toMatchObject({ contentType: 'image/webp', body: Buffer.from('stored') });
+    } finally { await rm(directory, { recursive: true, force: true }); }
+  });
+
+  it('writes a signed derivative to R2 and reports storage failures', async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    try {
+      const storage = createR2Storage({ accountId: 'test', accessKeyId: 'test', secretAccessKey: 'test', bucket: 'test', endpointHost: 'r2.example.test' });
+      await storage.putObject!({ key: 'derived.webp', contentType: 'image/webp', body: Buffer.from('image') });
+      expect(fetch).toHaveBeenCalledWith(expect.stringContaining('derived.webp'), expect.objectContaining({ method: 'PUT', headers: { 'content-type': 'image/webp' } }));
+      fetch.mockResolvedValue(new Response(null, { status: 503 }));
+      await expect(storage.putObject!({ key: 'derived.webp', contentType: 'image/webp', body: Buffer.from('image') })).rejects.toThrow('503');
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it('signs Content-Type without requiring JavaScript to set Content-Length', async () => {
     const storage = createR2Storage({
       accountId: 'account-id',

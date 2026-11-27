@@ -42,6 +42,7 @@
 /* Words are inline-block only so the entrance can lift each one; without
    overflow clipping their baseline stays the line's own. */
 .ff-prob--reference .ff-prob__word { display: inline-block; }
+.ff-prob--reference [data-prob-ink] { display: inline-block; }
 .ff-prob--reference[data-answer] .ff-prob__sticker {
   width: auto;
   height: 8.9cqw;
@@ -73,22 +74,109 @@
   transition: border-radius .55s cubic-bezier(.22,1,.36,1);
   background: #fafafa;
 }
+.ff-prob--reference .ff-prob__review { display: contents; }
 .ff-prob--reference .ff-prob__sheet { height: 100%; padding: 0; background: transparent; }
+.ff-prob--reference .ff-prob__sheet::after {
+  content: "";
+  position: absolute;
+  inset: auto 8px 0 0;
+  height: clamp(14px, 0.85em + 1cqw, 32px);
+  background: linear-gradient(to bottom, transparent, #fafafa);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+.ff-prob--reference .ff-prob__sheet[data-more-below]::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .ff-prob--reference .ff-prob__sheet::after { transition: none; }
+}
+
+/* Phone writing mode lives outside the review's container and keyboard lift. */
+.ff-note {
+  position: fixed;
+  z-index: 10000;
+  left: 0;
+  top: var(--editor-top, 0px);
+  width: 100%;
+  height: var(--editor-height, 100dvh);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 0 solid #013f17;
+  background: #fafafa;
+  color: #013f17;
+  padding: max(8px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
+}
+.ff-note__toolbar { display: flex; justify-content: flex-end; flex: 0 0 auto; padding: 4px 0 28px; margin-right: -8px; }
+.ff-note__done {
+  min-width: 76px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--brand, #41ed98);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ff-note__done:focus-visible { outline: 2px solid #013f17; outline-offset: 3px; }
+.ff-note__done:active { transform: scale(.97); }
+.ff-note__done:disabled { cursor: default; }
+.ff-note__text-wrap { position:relative; flex:1 1 auto; min-height:0; }
+.ff-note__scroll-track { position:absolute; top:4px; bottom:12px; right:0; width:3px; border-radius:99px; background:rgb(106 116 111 / 12%); pointer-events:none; }
+.ff-note__scroll-track[hidden] { display:none; }
+.ff-note__scroll-track span { display:block; width:100%; border-radius:inherit; background:#6a746f; }
+.ff-note__text {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 18px 20px 0;
+  resize: none;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  color: #013f17;
+  font: inherit;
+  font-size: 20px;
+  line-height: 1.55;
+  letter-spacing: -.01em;
+  caret-color: #013f17;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.ff-note__text::-webkit-scrollbar { display:none; width:0; height:0; }
+.ff-note__text::selection { background: #b8f8d6; color: #013f17; }
+.ff-note__message { flex: 0 0 auto; margin: 0 0 14px; font-size: 14px; line-height: 1.4; }
 .ff-prob--reference .ff-prob__text {
   height: 100%;
   box-sizing: border-box;
+  padding-inline-end: clamp(28px, 3.5cqw, 40px);
   font-size: 3.7383cqw;
   font-weight: 400;
   line-height: 1.33;
   letter-spacing: -0.015em;
-  scrollbar-width: thin;
-  scrollbar-color: #669370 transparent;
+  scrollbar-width: none;
+
   caret-color: #013f17;
   transition: color .55s cubic-bezier(.22,1,.36,1);
 }
-.ff-prob--reference .ff-prob__text::-webkit-scrollbar { display: block; width: 5px; }
+/* A separate dashboard-style indicator keeps its size and spacing on phones too. */
+.ff-prob--reference .ff-prob__text::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .ff-prob--reference .ff-prob__text[readonly] { cursor: text; }
-.ff-prob--reference .ff-prob__text::-webkit-scrollbar-thumb { background: #669370; border-radius: 5px; }
+.ff-prob--reference .ff-prob__scroll-track { position: absolute; top: 0; right: 0; bottom: 0; width: 6px; border-radius: 99px; background: #eef2f0; pointer-events: none; }
+.ff-prob--reference .ff-prob__scroll-track[hidden] { display: none; }
+.ff-prob--reference .ff-prob__scroll-handle { position: absolute; top: 2px; left: 1.5px; width: 3px; height: min(60px, 24%); border-radius: 99px; background: #012d10; }
 .ff-prob--reference .ff-prob__text::selection { color: #013f17; background: #a5f6cb; }
 .ff-prob--reference .ff-prob__text:not([readonly]):focus-visible { outline: none; }
 .ff-prob--reference .ff-prob__rail { display: none; }
@@ -103,7 +191,8 @@
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: #669370;
+  color: #6a746f;
+  -webkit-tap-highlight-color: transparent;
   font-size: 2.8cqw;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -111,8 +200,8 @@
 }
 .ff-prob--reference .ff-prob__edit svg { width: 2.3cqw; height: 2.3cqw; }
 .ff-prob--reference .ff-prob__edit .ff-prob__edit-outline { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-dasharray: 9 8; pointer-events: none; }
-/* The brand mint (--brand, #41ED98) at low opacity. */
-.ff-prob--reference .ff-prob__edit:hover { background: rgb(65 237 152 / 12%); }
+.ff-prob--reference .ff-prob__edit:hover,
+.ff-prob--reference .ff-prob__edit:active { background: transparent; }
 .ff-prob--reference .ff-prob__cta {
   height: 11.0345cqw;
   margin-top: 4.25cqw;
@@ -165,6 +254,24 @@
   .ff-prob--reference[data-editing='true'] .ff-prob__head { min-height: 0; font-size: clamp(24px, 4.486cqw, 32px); margin-bottom: 20px; }
   .ff-prob--reference[data-editing='true'] .ff-prob__edit { width: 128px; height: 48px; font-size: 24px; }
 }
+@media (min-width: 601px) {
+  .ff-prob--reference .ff-prob__panel {
+    --review-footer-height: 11.8cqw;
+    --review-frame-inset: calc(100cqw * 52 / 2610);
+  }
+  .ff-prob--reference .ff-prob__sheet::after {
+    height: clamp(36px, calc(5cqw + 8px), 62px);
+    background: linear-gradient(to bottom, transparent, #fafafa 85%);
+  }
+  .ff-prob--reference .ff-prob__editrow {
+    bottom: calc(var(--review-frame-inset) + 8px);
+    height: calc(var(--review-footer-height) - var(--review-frame-inset));
+    align-items: center;
+  }
+}
+@media (min-width: 601px) and (max-width: 900px), (min-width: 601px) and (max-height: 600px) {
+  .ff-prob--reference .ff-prob__panel { --review-footer-height: 92px; }
+}
 /* Phones only — iOS-native proportions on the same design. Desktop and tablet
    (above 600px) keep the rules above untouched. Instead of one centred block
    pushed down by a desktop-sized top padding, the title (with its sticker at
@@ -175,24 +282,19 @@
    a 375pt phone: a 29pt title, 23pt answer, 62pt button, 16pt margins and
    touch targets of 44pt or more. They grow with the screen up to 600px. */
 @media (max-width: 600px) {
-  /* The title and card centred as one group above the Confirm bar, which sits
-     at the bottom edge (no padding under or beside it, so it touches the
-     screen's edges). Side margins live on the title and the card rather than
-     on the column, so the bar can run edge to edge. */
+  /* Keep the heading, reading panel and compact confirmation in one group. */
   .ff-prob--reference .ff-prob__stage {
     flex-direction: column;
     align-items: stretch;
     justify-content: flex-start;
     height: 100svh;
     min-height: 0;
-    /* +16px balances the extra 16px under the title, so the title holds its
-       place and only the card moves down. */
-    padding: calc(max(env(safe-area-inset-top), 12px) + 44px) 0 0;
+    padding: max(20px, env(safe-area-inset-top)) 0 max(36px, env(safe-area-inset-bottom));
   }
   .ff-prob--reference .ff-prob__col,
   .ff-prob--reference[data-editing='true'] .ff-prob__col {
-    --side-l: max(clamp(16px, 4.3vw, 24px), env(safe-area-inset-left));
-    --side-r: max(clamp(16px, 4.3vw, 24px), env(safe-area-inset-right));
+    --side-l: max(clamp(12px, 3.2vw, 18px), env(safe-area-inset-left));
+    --side-r: max(clamp(12px, 3.2vw, 18px), env(safe-area-inset-right));
     width: 100%;
     flex: 1 1 auto;
     min-height: 0;
@@ -202,12 +304,25 @@
   }
   .ff-prob--reference .ff-prob__head,
   .ff-prob--reference[data-editing='true'] .ff-prob__head {
-    font-size: clamp(28px, 7.7vw, 40px);
+    font-size: clamp(29px, 7.65vw, 37px);
+    text-align: left;
+    flex-shrink: 0;
     line-height: 1.25;
     letter-spacing: -0.02em;
-    margin: auto 0 calc(clamp(22px, 6.4vw, 30px) + 16px);
-    padding: 0 var(--side-r) 0 var(--side-l);
+    margin: 0 0 24px;
+    padding: 0 var(--side-r) 0 calc(var(--side-l) + 12px);
   }
+  .ff-prob--reference .ff-prob__review {
+    display: contents;
+  }
+  /* Center the reading box and its button as one group; retain safe edge space. */
+  .ff-prob--reference:not([data-editing='true']) .ff-prob__stage {
+    height: auto;
+    min-height: 100svh;
+    justify-content: center;
+    padding: calc(max(20px, env(safe-area-inset-top)) + 6px) 0 max(14px, env(safe-area-inset-bottom));
+  }
+  .ff-prob--reference:not([data-editing='true']) .ff-prob__col { flex: 0 0 auto; }
   /* The edit heading is one short sentence; a step smaller keeps it on a
      single line on a 375pt phone. */
   .ff-prob--reference[data-editing='true'] .ff-prob__head { font-size: clamp(23px, 6.4vw, 34px); }
@@ -217,45 +332,61 @@
   .ff-prob--reference .ff-prob__end { white-space: nowrap; }
   .ff-prob--reference .ff-prob__end-sticker { display: inline; }
   .ff-prob--reference[data-answer] .ff-prob__end-sticker .ff-prob__sticker { height: 1.85em; vertical-align: -.55em; margin: 0; }
-  /* Directly under the title. The title's `margin-top: auto` and this
-     `margin-bottom: auto` centre the pair between the top and the bar. Long
-     answers scroll inside it. */
+  /* The smaller panel starts with the answer; its heading stays outside. */
   .ff-prob--reference .ff-prob__panel {
     --pad-y: clamp(22px, 6.4vw, 30px);
-    --pad-x: clamp(20px, 5.9vw, 28px);
+    --pad-x: clamp(18px, 4.6vw, 24px);
     --pad-b: clamp(88px, 24.5vw, 112px);
-    flex: none;
-    margin: 0 var(--side-r) auto var(--side-l);
-    height: clamp(300px, 44svh, 520px);
+    flex: 0 1 auto;
+    min-height: 240px;
+    margin: 0 var(--side-r) 0 var(--side-l);
+    height: clamp(352px, calc(54svh + 32px), 612px);
     padding: var(--pad-y) var(--pad-x) var(--pad-b);
+    background: #013f17;
     border-radius: clamp(20px, 5.3vw, 26px);
   }
   .ff-prob--reference .ff-prob__panel::before { border-radius: clamp(12px, 3.2vw, 16px); }
-  .ff-prob--reference .ff-prob__sheet { position: absolute; inset: var(--pad-y) var(--pad-x) var(--pad-b); height: auto; }
+  .ff-prob--reference .ff-prob__sheet { position: absolute; inset: var(--pad-y) calc(var(--pad-x) - 8px) var(--pad-b) calc(var(--pad-x) + 8px); height: auto; }
+  .ff-prob--reference .ff-prob__sheet::after {
+    z-index: 1;
+    height: clamp(56px, 16vw, 72px);
+    background: linear-gradient(to bottom, rgb(250 250 250 / 0), rgb(250 250 250 / 18%) 30%, rgb(250 250 250 / 70%) 70%, #fafafa);
+  }
   /* Thumbs (2026-11-20): the answer is read and edited here, so it is set at a
      reading size (was 23-30px). The card then shows about seven lines instead
      of five before it scrolls, and two more above an open keyboard. */
-  .ff-prob--reference .ff-prob__text { font-size: clamp(20px, 5.6vw, 24px); line-height: 1.42; letter-spacing: -0.01em; }
-  .ff-prob--reference .ff-prob__editrow { bottom: clamp(22px, 6.4vw, 30px); }
+  .ff-prob--reference .ff-prob__text { padding-inline-end: 22px; font-size: clamp(21px, 5.85vw, 25px); line-height: 1.42; letter-spacing: -0.01em; }
+  .ff-prob--reference .ff-prob__editrow {
+    bottom: clamp(14px, calc(6.4vw - 8px), 22px);
+    left: calc(var(--pad-x) + 8px);
+    right: calc(var(--pad-x) + 8px);
+    justify-content: flex-end;
+  }
   .ff-prob--reference .ff-prob__edit,
   .ff-prob--reference[data-editing='true'] .ff-prob__edit {
-    width: clamp(124px, 34vw, 156px);
-    height: clamp(46px, 12.8vw, 56px);
-    gap: clamp(8px, 2.4vw, 11px);
-    font-size: clamp(19px, 5.3vw, 24px);
+    width: max-content;
+    min-width: 72px;
+    height: 48px;
+    justify-content: flex-end;
+    padding: 0 0 0 12px;
+    gap: 7px;
+    font-size: 18px;
+    font-weight: 500;
+    color: #6a746f;
   }
-  .ff-prob--reference .ff-prob__edit svg { width: clamp(18px, 4.8vw, 22px); height: clamp(18px, 4.8vw, 22px); }
-  /* The Confirm bar: full width and flush with the bottom edge, like an iOS
-     bottom bar. Its label stays above the home indicator; the extra height
-     under it is the safe area, filled with the bar's own colour. */
+  .ff-prob--reference .ff-prob__edit svg { width: 16px; height: 16px; stroke-width: 1.8; }
+  .ff-prob--reference .ff-prob__edit .ff-prob__edit-outline { display: none; }
+  /* Match the panel width and the mobile Confirm Email corner radius. */
   .ff-prob--reference .ff-prob__cta {
     flex: none;
-    width: 100%;
-    height: calc(clamp(88px, 23vw, 104px) + env(safe-area-inset-bottom));
-    margin: clamp(20px, 5.3vw, 28px) 0 0;
-    padding: 0 0 env(safe-area-inset-bottom);
-    border-radius: 0;
-    font-size: clamp(25px, 7vw, 31px);
+    align-self: center;
+    width: calc(100% - var(--side-l) - var(--side-r));
+    max-width: calc(100% - var(--side-l) - var(--side-r));
+    height: 68px;
+    margin: 20px 0 0;
+    padding: 12px 28px;
+    border-radius: clamp(14px, 4vw, 18px);
+    font-size: clamp(20px, 5.3vw, 24px);
   }
   /* Editing brings up the keyboard over the bottom half: the title and card
      move to the top and the bar folds away (the base rule collapses it). */
@@ -267,7 +398,6 @@
   .ff[data-input-active='true'] .ff-prob--reference[data-editing='true'] .ff-prob__stage { padding-bottom: 0; }
   .ff[data-input-active='true'] .ff-prob--reference[data-editing='true'] .ff-prob__head { margin-top: auto; }
   .ff[data-input-active='true'] .ff-prob--reference[data-editing='true'] .ff-prob__panel {
-    flex: 0 1 auto;
     min-height: 180px;
     margin-bottom: calc(var(--kb-height, 334.5px) + 20px);
   }

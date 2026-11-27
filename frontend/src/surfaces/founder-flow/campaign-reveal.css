@@ -42,7 +42,7 @@
 .campaign-review__primary:hover { background:#29df88; }
 .campaign-review__secondary { margin-top:18px; min-height:40px; padding:8px; border:0; background:none; color:#013f17; text-decoration:underline; text-underline-offset:5px; font:500 15px 'Satoshi',sans-serif; cursor:pointer; }
 .campaign-review p.campaign-review__demo { margin:22px 0 0; max-width:none; font-size:12px; line-height:1.5; color:#607567; }
-@media(max-width:600px) {
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
   .campaign-review { padding:32px 24px; }
   .campaign-review__art { width:130px; height:auto; }
   .campaign-review p { font-size:16px; }
@@ -60,18 +60,22 @@
    picture across the card instead of a 130px strip, and the title, lines and
    button a step up, so it reads as the moment it is rather than a small
    notice. */
-@media(max-width:600px) {
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
   .campaign-review { width:calc(100vw - 24px); padding:62px 24px 28px; border-radius:28px; }
   .campaign-review__close { top:14px; right:14px; width:44px; height:44px; }
   .campaign-review__art { width:100%; max-height:200px; margin-bottom:28px; border-radius:16px; }
-  .campaign-review h2 { font-size:42px; }
-  .campaign-review p { margin:20px auto 28px; font-size:18px; }
+  /* Two lines on every phone (2026-11-26): "Your page is ready." / "It’s in review." */
+  .campaign-review h2 { font-size:min(34px, 9.4vw); line-height:1.1; }
+  /* The line runs the card's full width (2026-11-26, the owner: "wider"), not split into two even halves. */
+  .campaign-review p { margin:20px auto 28px; font-size:22px; line-height:1.4; text-wrap:pretty; }
+  /* The phone's card has no X (2026-11-26), so nothing to keep clear above the picture. */
+  .campaign-review:not(:has(.campaign-review__close)) { padding-top:24px; }
   .campaign-review__primary { min-height:64px; border-radius:16px; font-size:22px; }
 }
 /* Wider screens: the in-review card at a size that reads as the moment it
    is: wider, the picture larger, the title and line a step up, and a taller
    button. */
-@media(min-width:601px) {
+@media (min-width:601px) and (not ((pointer:coarse) and (max-height:500px) and (max-width:960px))) {
   .campaign-review { width:min(720px,calc(100vw - 48px)); padding:64px 64px 52px; border-radius:32px; }
   .campaign-review__close { top:22px; right:22px; width:48px; height:48px; }
   .campaign-review__close svg { width:24px; height:24px; }
@@ -87,4 +91,4 @@
 .campaign-reveal__accepted p { margin:0; }
 .campaign-reveal__accepted button { flex:none; padding:11px 20px; border:0; border-radius:12px; background:#38e995; color:#013f17; cursor:pointer; font:700 15px 'Satoshi',sans-serif; }
 .campaign-reveal__accepted button:hover { background:#29df88; }
-@media (max-width:560px) { .campaign-reveal__accepted { bottom:16px; flex-wrap:wrap; justify-content:center; text-align:center; } }
+@media (max-width:560px), (pointer:coarse) and (max-height:500px) and (max-width:960px) { .campaign-reveal__accepted { bottom:16px; flex-wrap:wrap; justify-content:center; text-align:center; } }

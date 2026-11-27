@@ -50,7 +50,7 @@ function spotify({ total, oldestFirst = false }: { total: number; oldestFirst?: 
       return reply(200, { access_token: `token-${tokens}`, token_type: 'Bearer', expires_in: 3600 });
     }
     const parsed = new URL(url);
-    if (parsed.pathname === `/v1/shows/${SHOW}`) return reply(200, { id: SHOW, name: '  Money   Talks ', images: images(999), total_episodes: total, episodes: page(0, 50) });
+    if (parsed.pathname === `/v1/shows/${SHOW}`) return reply(200, { id: SHOW, name: '  Money   Talks ', description: 'Spotify weekly listeners: 4000.', images: images(999), total_episodes: total, episodes: page(0, 50) });
     if (parsed.pathname === `/v1/shows/${SHOW}/episodes`) return reply(200, page(Number(parsed.searchParams.get('offset')), Number(parsed.searchParams.get('limit'))));
     return reply(404, { error: { status: 404, message: 'Non existing id' } });
   };
@@ -75,7 +75,7 @@ describe('a show’s episodes, from Spotify’s Web API', () => {
     const api = createSpotifyApi(KEYS, { fetch, now: () => 0 });
     const answer = await api.show(SHOW);
     if (!answer.ok) throw new Error(answer.why);
-    expect(answer.show).toMatchObject({ id: SHOW, name: 'Money Talks', count: 441 });
+    expect(answer.show).toMatchObject({ id: SHOW, name: 'Money Talks', count: 441, description: 'Spotify weekly listeners: 4000.' });
     // The show's art, largest first, and the one sized for a list: the smallest that is not a thumbnail.
     expect(answer.show.art).toEqual(images(999).map((picture) => picture.url));
     expect(answer.show.still).toBe(images(999)[1]!.url);

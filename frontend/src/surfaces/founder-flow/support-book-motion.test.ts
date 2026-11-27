@@ -45,6 +45,19 @@ describe('support bookshelf timing', () => {
     await vi.advanceTimersByTimeAsync(10000);
     expect(phase.mock.calls.map(([value]) => value)).toEqual(['waiting','entering','featured','returning','shelved']);
   });
+  it('brings the competitors guide into its centered preview after 150ms on phones', async () => {
+    root.dataset.flowPage = 'positioning';
+    root.style.setProperty('--book-rest', 'cover');
+    stop = supportBookMotion(root, 0, vi.fn());
+    await vi.advanceTimersByTimeAsync(149);
+    expect(root.dataset.bookPhase).toBe('waiting');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(root.dataset.bookPhase).toBe('entering');
+    await vi.advanceTimersByTimeAsync(220);
+    expect(root.dataset.bookPhase).toBe('featured');
+    await vi.advanceTimersByTimeAsync(360);
+    expect(root.dataset.bookPhase).toBe('returning');
+  });
   it('cancels pending motion when leaving the screen', async () => {
     const phase = vi.fn();
     stop = supportBookMotion(root,0,phase);
@@ -53,6 +66,44 @@ describe('support bookshelf timing', () => {
     phase.mockClear();
     await vi.advanceTimersByTimeAsync(10000);
     expect(phase).not.toHaveBeenCalled();
+  });
+  it('finishes the phone headline before the book, revealing the form as the book returns', async () => {
+    root.dataset.flowPage = 'positioning';
+    root.style.setProperty('--book-rest','cover');
+    root.insertAdjacentHTML('beforeend','<h1 class="ff-position__head">Your competitors</h1><div class="ff-position__panel"></div><div class="ff-position__row"></div>');
+    const headline = root.querySelector<HTMLElement>('.ff-position__head')!;
+    const panel = root.querySelector<HTMLElement>('.ff-position__panel')!;
+    const row = root.querySelector<HTMLElement>('.ff-position__row')!;
+    for (const el of [headline,panel,row]) Object.defineProperty(el,'animate',{value:animate});
+    stop = supportBookMotion(root,0,vi.fn());
+    expect(panel.style.visibility).toBe('hidden');
+    expect(row.inert).toBe(true);
+    await vi.advanceTimersByTimeAsync(359);
+    expect(root.dataset.bookPhase).toBe('waiting');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(root.dataset.bookPhase).toBe('entering');
+    await vi.advanceTimersByTimeAsync(220);
+    expect(root.dataset.bookPhase).toBe('featured');
+    expect(panel.style.visibility).toBe('hidden');
+    await vi.advanceTimersByTimeAsync(360);
+    expect(root.dataset.bookPhase).toBe('returning');
+    expect(panel.style.visibility).toBe('');
+    expect(row.inert).toBe(true);
+    await vi.advanceTimersByTimeAsync(440);
+    expect(row.inert).toBe(true);
+    expect(root.dataset.bookPhase).toBe('shelved');
+    await vi.advanceTimersByTimeAsync(180);
+    expect(row.inert).not.toBe(true);
+    expect(root.dataset.bookPhase).toBe('shelved');
+  });
+  it('shrinks a full-size mobile cover to its dock and keeps its tap target the dock size', () => {
+    root.style.setProperty('--book-rest','cover');
+    Object.defineProperty(root,'offsetHeight',{value:64});
+    stop = supportBookMotion(root,null,vi.fn());
+    const book = root.querySelector<HTMLElement>('[data-support-book]')!;
+    const hit = root.querySelector<HTMLElement>('[data-spine-hit]')!;
+    expect(book.style.transform).toContain(`scale(${64 / 150})`);
+    expect(parseFloat(hit.style.width)).toBeCloseTo(100 * 64 / 150);
   });
   it('cancels the automatic return when a book is opened during its preview', async () => {
     const phase = vi.fn();

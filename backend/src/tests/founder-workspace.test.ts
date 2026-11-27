@@ -424,7 +424,7 @@ describe('§26.1 the Founders list is keyed on the person, not the invitation', 
 
   it('gathers both campaigns under the one workspace, the archived one behind', async () => {
     const founder = await invited('restart-panes');
-    await completeVetting(founder.raw, 'pre_launch', founder.draftId);
+    await completeVetting(founder.raw, 'pre_build', founder.draftId);
     const restarted = await request(h.app)
       .post(`/api/admin/campaigns/${founder.campaignId}/archive-and-restart`)
       .set('cookie', admin.cookie)

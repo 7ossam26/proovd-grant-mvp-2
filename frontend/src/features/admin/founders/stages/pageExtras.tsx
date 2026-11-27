@@ -66,7 +66,7 @@ export function PageExtras(props: {
 const PICTURE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif';
 const PICTURE_TYPE = /^image\/(png|jpeg|webp|gif)$/i;
 /** The page's own sample, which it shows there until a campaign has a picture (`Main.dc.html`). */
-const SAMPLE_SHOT = '/campaign-reference/assets/83382832cc373dfab3d5542a8c137aa0.jpg';
+const SAMPLE_SHOT = '/campaign-reference/assets/83382832cc373dfab3d5542a8c137aa0.webp';
 
 /** Why a file cannot be that picture, or null when it can go up. Said before anything is sent. */
 export function workflowShotProblem(file: File): string | null {

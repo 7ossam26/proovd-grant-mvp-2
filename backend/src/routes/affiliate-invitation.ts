@@ -51,7 +51,8 @@ import type { Auth } from '../auth/auth.js';
 import type { TokenService } from '../auth/token-service.js';
 import type { Notifier } from '../notifications/send.js';
 import { requireAffiliateInvitationToken } from '../auth/token-middleware.js';
-import { TOKEN_REJECTION_STATUS, TOKEN_REJECTION_BODY } from '../auth/token-rejection.js';
+import { requireRole } from '../auth/guards.js';
+import { sendTokenRejection, TOKEN_REJECTION_STATUS, TOKEN_REJECTION_BODY } from '../auth/token-rejection.js';
 import { AFFILIATE_INVITATION_TOKEN_PATH, TOKEN_PARAM } from '../auth/token-routes.js';
 import { readInvitationLanding } from '../affiliates/invitation.js';
 import {
@@ -75,6 +76,7 @@ import { policyVersions } from '../db/schema/policies.js';
 import { inArray } from 'drizzle-orm';
 
 export interface AffiliateInvitationDeps {
+  localEmailTesting?: boolean;
   db: Database;
   auth: Auth;
   tokens: TokenService;
@@ -98,6 +100,7 @@ export function createAffiliateInvitationRouter({
   context,
   internalRecipient,
   objectStorage,
+  localEmailTesting,
 }: AffiliateInvitationDeps): Router {
   const router = Router();
   const json: RequestHandler = express.json({ limit: '64kb' });
@@ -106,6 +109,16 @@ export function createAffiliateInvitationRouter({
 
   const base = `${AFFILIATE_INVITATION_TOKEN_PATH}/:${TOKEN_PARAM}`;
   const storage = objectStorage ?? unconfiguredStorage;
+
+  router.get(`${base}/claimed-account`, requireRole(auth, 'affiliate'), async (req, res) => {
+    const start = Date.now();
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (!await tokens.ownsClaimedAffiliateInvitation(String(req.params[TOKEN_PARAM]), req.authUser!.id)) {
+      await sendTokenRejection(res, start);
+      return;
+    }
+    res.json({ claimed: true });
+  });
 
   /** Everything the surface needs to render, for a verified invitation. */
   router.get(base, guard, async (req, res) => {
@@ -156,6 +169,7 @@ export function createAffiliateInvitationRouter({
     ]);
 
     res.json({
+      ...(localEmailTesting && { localEmailTesting: true }),
       landing,
       profile,
       conditional,

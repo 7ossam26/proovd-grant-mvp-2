@@ -1,40 +1,55 @@
-.plans-guide__overlay { position:fixed; inset:0; z-index:1100; background:rgb(0 0 0 / .58); backdrop-filter:blur(5px); animation:plans-shade-in .25s both; }
-.plans-guide { box-sizing:border-box; position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:1101; width:min(1120px,88vw); max-height:calc(100svh - 64px); overflow:auto; padding:clamp(40px,4.5vw,76px); border:1px solid #41ed98; border-radius:clamp(28px,3vw,56px); background:#fafafa; color:#013f17; font-family:'Satoshi',sans-serif; animation:plans-card-in .35s cubic-bezier(.22,1,.36,1) both; }
-.plans-guide { padding-top:calc(clamp(40px,4.5vw,76px) + 24px); }
+/* 2026-11-26, desktop and phones (the owner, two rounds): no card. The words
+   and the guide sit straight on a dark black overlay, in white; the close
+   cross sits in the screen's top-right corner; the guide floats gently while
+   it waits to be read. It arrives smoothly: the black fades in, then the two
+   lines, the guide and "(tap to read)" rise in one after another. There is no
+   blur behind it (blurring the page while it fades in stuttered on phones).
+   The dialog spans the whole screen, so a tap on its empty part closes it,
+   as a tap outside it did before (PlansGuide.tsx). */
+.plans-guide__overlay { position:fixed; inset:0; z-index:1100; background:rgb(0 0 0 / .92); animation:plans-shade-in .45s ease both; }
+.plans-guide { box-sizing:border-box; position:fixed; inset:0; z-index:1101; display:flex; align-items:center; justify-content:center; overflow:auto; padding:clamp(72px,9vh,120px) clamp(20px,5vw,96px); border:0; background:transparent; color:#fafafa; font-family:'Satoshi',sans-serif; }
 .plans-guide:focus { outline:none; }
-.plans-guide__read { width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:clamp(32px,4vw,64px); border:0; padding:0; background:none; color:inherit; font:500 clamp(22px,1.8vw,32px)/1.4 'Satoshi',sans-serif; text-align:left; cursor:pointer; }
+.plans-guide__read { width:min(1120px,100%); display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:clamp(32px,4vw,64px); border:0; padding:0; background:none; color:inherit; font:500 clamp(22px,1.8vw,32px)/1.4 'Satoshi',sans-serif; text-align:left; cursor:pointer; }
 .plans-guide__copy { display:flex; flex-direction:column; gap:clamp(24px,2.4vw,40px); min-width:0; }
-.plans-guide__copy h2 { margin:0; font:inherit; }
-#plans-guide-description { max-width:25ch; }
-.plans-guide__hint { margin:0; color:#82938a; font-size:clamp(14px,1.1vw,18px); }
-.plans-guide__read img { display:block; width:clamp(176px,19.5vw,300px); max-height:48svh; object-fit:contain; }
-/* A quiet dark cross in the corner, not a green disc competing with the guide. */
-.plans-guide__close { position:absolute; top:clamp(16px,1.6vw,26px); right:clamp(16px,1.6vw,26px); display:grid; place-items:center; width:48px; height:48px; padding:13px; border:0; border-radius:50%; background:transparent; color:#013f17; cursor:pointer; transition:background-color .16s ease; }
+.plans-guide__copy h2 { margin:0; font:inherit; color:inherit; animation:plans-rise .6s cubic-bezier(.22,1,.36,1) .12s both; }
+#plans-guide-description { max-width:25ch; animation:plans-rise .6s cubic-bezier(.22,1,.36,1) .2s both; }
+.plans-guide__hint { margin:0; color:rgb(250 250 250 / .72); font-size:clamp(14px,1.1vw,18px); animation:plans-rise .6s cubic-bezier(.22,1,.36,1) .44s both; }
+.plans-guide__read img { display:block; width:clamp(176px,19.5vw,300px); max-height:48svh; object-fit:contain; animation:plans-rise .7s cubic-bezier(.22,1,.36,1) .28s both, plans-guide-float 3.2s ease-in-out 1.1s infinite; }
+@keyframes plans-guide-float { 0%,100% { transform:translateY(0) rotate(0deg); } 50% { transform:translateY(-12px) rotate(-1.2deg); } }
+@keyframes plans-rise { from { opacity:0; transform:translateY(18px); } }
+@keyframes plans-fade { from { opacity:0; } }
+/* A quiet white cross in the screen's top-right corner. */
+.plans-guide__close { position:fixed; top:max(16px, calc(env(safe-area-inset-top) + 12px)); right:max(16px, calc(env(safe-area-inset-right) + 12px)); z-index:1; display:grid; place-items:center; width:48px; height:48px; padding:13px; border:0; border-radius:50%; background:transparent; color:#fafafa; cursor:pointer; transition:background-color .16s ease; animation:plans-fade .5s ease .3s both; }
 .plans-guide__close svg { display:block; width:20px; height:20px; }
-.plans-guide__close:hover { background:#e8f2ec; }
-.plans-guide button:focus-visible { outline:2px solid #013f17; outline-offset:4px; }
+.plans-guide__close:hover { background:rgb(250 250 250 / .14); }
+.plans-guide button:focus-visible { outline:2px solid #fafafa; outline-offset:4px; }
 .plans-guide__read:focus-visible { border-radius:8px; }
-.plans-guide[data-closing='true'] { animation:plans-card-out .35s ease-in both; pointer-events:none; }
-.plans-guide__overlay[data-closing='true'] { animation:plans-shade-out .35s both; }
+.plans-guide[data-closing='true'] { animation:plans-content-out .3s ease-in both; pointer-events:none; }
+.plans-guide__overlay[data-closing='true'] { animation:plans-shade-out .35s ease both; }
 .plans-guide-shelf .support-shelf { position:fixed; z-index:35; right:2.8vw; bottom:1.9svh; margin:0; }
 body:has(.plans-preview) .plans-guide-shelf { visibility:hidden; }
-@keyframes plans-card-in { from { opacity:0; transform:translate(-50%,-47%) scale(.98); } }
-@keyframes plans-card-out { to { opacity:0; transform:translate(-50%,-53%) scale(.98); } }
+@keyframes plans-content-out { to { opacity:0; transform:translateY(-10px); } }
 @keyframes plans-shade-in { from { opacity:0; } }
 @keyframes plans-shade-out { to { opacity:0; } }
-@media(max-width:600px) {
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  /* One centred column: the two lines, the guide's cover large under them,
-    then "(tap to read)" under the cover. The close control is a quiet dark
-    cross in the corner rather than a green disc over the card's edge. */
- .plans-guide { width:calc(100vw - 24px); padding:56px 24px 32px; border-radius:28px; }
- .plans-guide__close { top:12px; right:12px; width:44px; height:44px; padding:11px; background:transparent; color:#013f17; }
- .plans-guide__close:hover { background:#e8f2ec; }
- .plans-guide__read { display:flex; flex-direction:column; align-items:center; gap:0; font-size:21px; line-height:1.4; text-align:center; }
+    then "(tap to read)" under the cover. The close control is a quiet white
+    cross in the corner. */
+ .plans-guide { padding:72px 24px 40px; }
+ .plans-guide__close { width:44px; height:44px; padding:11px; }
+ .plans-guide__read { display:flex; flex-direction:column; align-items:center; gap:0; width:100%; font-size:21px; line-height:1.4; text-align:center; }
  .plans-guide__copy { display:contents; }
  .plans-guide__copy h2 { order:1; }
  #plans-guide-description { order:2; max-width:28ch; margin-top:12px; }
- .plans-guide__read img { order:3; width:min(200px,52vw); max-height:38svh; margin-top:28px; }
+ .plans-guide__read img { order:3; width:auto; height:auto; max-width:min(200px,52vw); max-height:38svh; margin-top:28px; }
  .plans-guide__hint { order:4; margin-top:14px; font-size:16px; }
+ /* Only the guide itself (and "(tap to read)") opens it (the owner,
+    2026-11-26: a tap beside the cover opened it). The picture's box is the
+    picture's own size, with no empty margin around the cover, and a tap on
+    the lines or beside the cover falls through to the backdrop, which closes
+    the prompt (PlansGuide.tsx). */
+ .plans-guide__read { pointer-events:none; }
+ .plans-guide__read img, .plans-guide__hint { pointer-events:auto; }
  /* After it closes, the guide rests in the bottom-right corner face-out, the
     same as every other step's guide on a phone (support-book-motion.ts). */
  .plans-guide-shelf .support-shelf { --shelf-height:var(--ph-shelf,88px); --cover-height:var(--ph-shelf,88px); --rise:0px; --book-rest:cover; width:var(--cover-width); right:max(20px, env(safe-area-inset-right)); bottom:calc(20px + env(safe-area-inset-bottom)); }
@@ -45,10 +60,10 @@ body:has(.plans-preview) .plans-guide-shelf { visibility:hidden; }
  }
  .plans-guide-shelf .support-shelf__cover-hit span { display:none; }
 }
-@media(prefers-reduced-motion:reduce) { .plans-guide,.plans-guide__overlay { animation-duration:.01ms!important; } }
+@media(prefers-reduced-motion:reduce) { .plans-guide,.plans-guide__overlay { animation-duration:.01ms!important; } .plans-guide__copy h2,#plans-guide-description,.plans-guide__hint,.plans-guide__read img,.plans-guide__close { animation:none; } }
 
 /* Match the featured guide to the same desktop canvas as the plans editor. */
-@media(min-width:761px) {
+@media (min-width:761px) and (not ((pointer:coarse) and (max-height:500px) and (max-width:960px))) {
  .plans-guide-shelf .support-shelf {
   --plan-unit:min(.048828125vw,.0790513834svh);
   --shelf-height:calc(120 * var(--plan-unit));
@@ -65,3 +80,9 @@ body:has(.plans-preview) .plans-guide-shelf { visibility:hidden; }
  .plans-guide-shelf .support-shelf:not([data-book-phase='shelved']) .support-shelf__bar { opacity:0; }
  body:has(.plans-editor[data-plan-count='3']) .plans-guide-shelf .support-shelf { --cover-height:calc(200 * var(--plan-unit)); left:calc(50% + 885 * var(--plan-unit)); }
 }
+
+/* Phones (2026-11-26): the guide's book flying straight from the pop-up to
+   its resting place in the corner (PlansGuide.tsx). The corner's own book
+   stays hidden until the copy lands on it. */
+.plans-guide__flight { position:fixed; z-index:1102; margin:0; padding:0; border:0; pointer-events:none; transform-origin:50% 50%; object-fit:fill; will-change:transform; }
+.plans-guide-shelf[data-arriving] .support-shelf { visibility:hidden; }

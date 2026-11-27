@@ -1,0 +1,51 @@
+/* Computers: the screen before "Choose your affiliates" (AffiliateSentence.tsx; owner, 2026-11-27). The headline, big
+   and bold, in the middle of the page with its button close under it, the affiliates' faces showing in the spaces
+   between its words. Everything is sized from the headline, so the screen scales with the window; the script sets
+   each space's width and each face's size as they move. */
+.ff[data-flow-page='live']:has(.affiliate-sentence) .ff__top { display:none; }
+
+.affiliate-sentence {
+  position:fixed; inset:0; z-index:25; overflow:hidden;
+  display:flex; align-items:center; justify-content:center;
+  background:#fafafa; color:#000;
+  font-family:'Satoshi', ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+}
+.affiliate-sentence, .affiliate-sentence *, .affiliate-sentence *::before, .affiliate-sentence *::after { box-sizing:border-box; }
+
+/* The headline's size: 64 px on a 1440 x 900 window, smaller on a short or narrow one. */
+.affiliate-sentence__block { --s:clamp(34px, min(4.45vw, 7.1vh), 76px); display:flex; flex-direction:column; align-items:center; }
+.affiliate-sentence__title { margin:0; font-size:var(--s); font-weight:700; line-height:1.125; letter-spacing:-.025em; text-align:center; }
+.affiliate-sentence__line { display:flex; justify-content:center; align-items:center; height:1.125em; white-space:nowrap; }
+/* Each word rises into place from behind its line; the room under it keeps Satoshi's descenders whole. */
+.affiliate-sentence__mask { display:block; overflow:hidden; padding-bottom:.16em; margin-bottom:-.16em; }
+.affiliate-sentence__word { display:inline-block; will-change:transform, opacity; }
+.affiliate-sentence__count { display:inline-block; text-align:center; }
+
+/* A space between two words: a word space wide, opening to hold its faces side by side. */
+.affiliate-sentence__space { position:relative; flex:none; width:.266em; height:1.125em; }
+.affiliate-sentence__space img {
+  position:absolute; left:50%; top:50%; width:1.031em; height:1.031em; margin:-.55em 0 0 -.516em;
+  display:block; max-width:none; border-radius:50%; object-fit:cover; transform:scale(0); will-change:transform;
+  user-select:none; -webkit-user-select:none; -webkit-user-drag:none;
+}
+/* One to three: the two lines part, and the affiliates stand big between them. */
+.affiliate-sentence__split { display:flex; justify-content:center; align-items:center; height:0; }
+.affiliate-sentence__split img {
+  flex:none; display:block; max-width:none; border-radius:50%; object-fit:cover; transform:scale(0); will-change:transform;
+  user-select:none; -webkit-user-select:none; -webkit-user-drag:none;
+}
+
+/* The flow's button, close under the headline: 640 x 90 under a 64 px headline. */
+.affiliate-sentence__cta {
+  display:block; width:calc(var(--s) * 10); height:calc(var(--s) * 1.406); margin:calc(var(--s) * .625) 0 0; padding:0; border:0;
+  border-radius:calc(var(--s) * .28); background:#41ed98; box-shadow:inset 0 2px 9px rgb(255 255 255 / 75%); color:#fafafa;
+  font:700 calc(var(--s) * .453)/1 'Satoshi', sans-serif; cursor:pointer; -webkit-tap-highlight-color:transparent;
+  transition:filter .2s ease, scale .2s ease;
+}
+.affiliate-sentence__cta:hover { filter:brightness(1.04); }
+.affiliate-sentence__cta:active { scale:.985; }
+.affiliate-sentence__cta:focus-visible { outline:2px solid #000; outline-offset:3px; }
+
+@media (prefers-reduced-motion:reduce) {
+  .affiliate-sentence__cta { transition:none; }
+}

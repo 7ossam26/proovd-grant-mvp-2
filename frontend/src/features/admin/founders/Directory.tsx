@@ -34,11 +34,13 @@ import {
   createFounder,
   deleteFounder,
   listFounders,
+  saveAvatarSuggestion,
   setCampaignPath,
   updateFounderField,
   type CreateFounderInput,
   type FounderListRow,
 } from './api.js';
+import { AffiliateFace } from '../affiliates/AffiliateParts.js';
 import { CreateFounderDialog, type CreateFounderValues } from './CreateFounderDialog.js';
 import { buildSearchCorpus, SearchDialog, type SearchItem } from './dialogs/SearchDialog.js';
 import { DetailDialog } from './dialogs/DetailDialog.js';
@@ -223,6 +225,21 @@ export function Directory({ onOpenFounder }: Props) {
       unsaved.push('the expected campaign path');
     }
 
+    if (values.picture) {
+      try {
+        await saveAvatarSuggestion(created.draftId, values.picture);
+      } catch (error) {
+        unsaved.push('the profile picture');
+        load();
+        const reason = error instanceof AdminRequestError ? error.detail.next : '';
+        setOverlay({
+          kind: 'detail',
+          title: 'Founder created',
+          body: `${values.name} was added. Open their Invite stage to finish saving ${unsaved.join(' and ')}. ${reason ?? ''}`.trim(),
+        });
+        return;
+      }
+    }
     setOverlay(null);
     load();
     toast.show(
@@ -364,9 +381,12 @@ export function Directory({ onOpenFounder }: Props) {
                     type="button"
                     onClick={() => onOpenFounder(row.prospectId)}
                   >
-                    <span>
-                      <strong>{row.legalName}</strong>
-                      <small>{row.email}</small>
+                    <span className="directory-founder-identity">
+                      <AffiliateFace photo={row.avatar?.replace(/^preset:(\d{2})$/, '/assets/avatars/cutout-$1.webp') ?? null} name={row.legalName} />
+                      <span>
+                        <strong>{row.legalName}</strong>
+                        <small>{row.email}</small>
+                      </span>
                     </span>
                     <span>
                       <strong>{row.businessName ?? 'No business recorded'}</strong>

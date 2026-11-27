@@ -1,0 +1,21 @@
+.ff-product__drop[data-uploading] { position:relative; }
+.ff-product__drop[data-uploading] > :not(.ff-upload-progress) { visibility:hidden; }
+.ff-product__cta:disabled { background:#a2afa8; cursor:wait; }
+.ff-upload-progress { position:absolute; inset:0; z-index:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:24px; color:#013f17; }
+.ff-upload-progress__preview { position:relative; display:grid; flex:none; width:min(100%,300px); gap:8px; overflow:hidden; border-radius:10px; }
+.ff-upload-progress__image { height:clamp(64px,12cqw,110px); border-radius:10px; background:#b3dfca; }
+.ff-upload-progress__line { height:10px; border-radius:5px; background:#b3dfca; }
+.ff-upload-progress__line--short { width:62%; }
+.ff-upload-progress__preview::after { content:''; position:absolute; inset:0; background:linear-gradient(100deg,transparent 10%,rgb(250 250 250 / 95%) 50%,transparent 90%); transform:translateX(-110%); animation:ff-upload-shimmer 1.05s ease-in-out infinite; }
+.ff-upload-progress__label { font:700 clamp(16px,2.1cqw,21px)/1.3 'Satoshi',sans-serif; }
+.ff-upload-progress__filename { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#52665b; font:400 14px/1.4 'Satoshi',sans-serif; }
+@keyframes ff-upload-shimmer { to { transform:translateX(110%); } }
+@media(max-width:600px) {
+  .ff-product__col:has(.ff-product__file,.ff-brandlogo__file,.ff-logo__link-card) .ff-upload-progress { display:grid; grid-template-columns:72px minmax(0,1fr); grid-template-rows:auto auto; align-content:center; gap:6px 16px; padding:12px 20px; text-align:left; }
+  .ff-product__col:has(.ff-product__file,.ff-brandlogo__file,.ff-logo__link-card) .ff-upload-progress__preview { grid-row:1 / 3; width:72px; gap:5px; }
+  .ff-product__col:has(.ff-product__file,.ff-brandlogo__file,.ff-logo__link-card) .ff-upload-progress__image { height:44px; }
+  .ff-product__col:has(.ff-product__file,.ff-brandlogo__file,.ff-logo__link-card) .ff-upload-progress__line { height:6px; }
+  .ff-product__col:has(.ff-product__file,.ff-brandlogo__file,.ff-logo__link-card) .ff-upload-progress__label { align-self:end; }
+  .ff-product__col:has(.ff-product__file,.ff-brandlogo__file,.ff-logo__link-card) .ff-upload-progress__filename { align-self:start; font-size:12px; }
+}
+@media(prefers-reduced-motion:reduce) { .ff-upload-progress__preview::after { animation:none; display:none; } }

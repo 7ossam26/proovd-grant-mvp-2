@@ -212,7 +212,7 @@ export const AFFILIATE_SUBTYPE_DEFINITIONS: readonly AffiliateSubtypeDefinition[
   },
   {
     id: 'student_affiliate',
-    label: 'Student affiliate or network distributor',
+    label: 'Student club or network distributor',
     channelNoun: 'network',
     specRef: '§5.3',
     evidence: [

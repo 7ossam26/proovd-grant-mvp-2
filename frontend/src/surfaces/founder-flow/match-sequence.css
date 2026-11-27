@@ -35,3 +35,19 @@
     answers a touch over 44px (it was 36 by 33). */
  .match-sequence__help { padding:14px 8px; margin:-6px -8px; }
 }
+
+/* The sticker-slap reveal (match-reveal.ts, 2026-11-26). With motion on, the
+   sticker and cupids are on stage and GSAP brings everything in; the result
+   stays hidden until the timeline shows it. The number can bump as it counts.
+   The creator types are plain text, one per line (the owner: no pills, no
+   outlines, easy to scan). Each hangs from a hinge on its top edge and swings
+   down into place like a board on a chain, so the column has perspective. */
+.match-sequence[data-phase=motion] .match-sequence__intro { visibility:visible; }
+.match-sequence__row h1 { transform-origin:50% 60%; }
+.match-sequence [data-match-count] { display:inline-block; transform-origin:50% 70%; }
+.match-sequence__types { display:flex; flex-direction:column; align-items:flex-start; gap:.15em; perspective:600px; }
+.match-sequence__types p { display:block; margin:0; color:#013f17; font-weight:600; line-height:1.45; white-space:nowrap; transform-origin:50% 0; backface-visibility:hidden; }
+@media(max-width:700px) {
+ .match-sequence__types { align-items:center; gap:2px; }
+ .match-sequence__types p { font-size:19px; }
+}

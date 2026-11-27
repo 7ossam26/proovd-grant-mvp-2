@@ -384,7 +384,7 @@ export interface DraftRecord {
   hasLiveToken: boolean;
 }
 
-export async function readDraft(db: Database, draftId: string): Promise<DraftRecord | null> {
+export async function readDraft(db: Pick<Database, 'select'>, draftId: string): Promise<DraftRecord | null> {
   const [row] = await db
     .select({ draft: campaignDrafts, prospect: founderProspects })
     .from(campaignDrafts)
@@ -649,6 +649,9 @@ export async function sendInvitation(
       if (!acquired) {
         return { ok: false as const, message: 'Another invitation send is already in progress.' };
       }
+      const [current] = await tx.select({ id: campaigns.id }).from(campaigns)
+        .where(and(eq(campaigns.id, record.draft.campaignId), isNull(campaigns.archivedAt)));
+      if (!current) return { ok: false as const, message: 'This campaign has been archived. Open its current invitation.' };
 
       const now = new Date();
       const outstanding = await tx
@@ -820,7 +823,7 @@ export async function sendInvitation(
  * attempted and no provider delivery is implied.
  */
 export async function createManualInvitationLink(
-  { db, tokens }: Pick<InvitationDeps, 'db' | 'tokens'>,
+  { db, tokens }: { db: Pick<Database, 'select' | 'transaction'>; tokens: TokenService },
   input: Omit<SendInvitationInput, 'context'> & { context: InvitationContext },
 ): Promise<SendInvitationResult> {
   const record = await readDraft(db, input.draftId);
@@ -872,6 +875,9 @@ export async function createManualInvitationLink(
     if ((lock.rows[0] as { acquired?: boolean } | undefined)?.acquired !== true) {
       return { ok: false as const, message: 'Another invitation issue is already in progress.' };
     }
+    const [current] = await tx.select({ id: campaigns.id }).from(campaigns)
+      .where(and(eq(campaigns.id, record.draft.campaignId), isNull(campaigns.archivedAt)));
+    if (!current) return { ok: false as const, message: 'This campaign has been archived. Open its current invitation.' };
 
     const now = new Date();
     const outstanding = await tx

@@ -397,8 +397,13 @@ export interface PresignedUpload {
  * video is transferred.
  */
 export async function fileChecksum(file: File): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  // LAN phone previews use HTTP, where browsers don't expose SubtleCrypto.
+  // Still send the same SHA-256 checksum; verification on the server is unchanged.
+  const digest = globalThis.crypto?.subtle
+    ? new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+    : (await import('@noble/hashes/sha2')).sha256(bytes);
+  return [...digest].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 export const requestUpload = (
@@ -416,7 +421,12 @@ export async function putToStorage(
   upload: PresignedUpload,
   file: File,
 ): Promise<void> {
-  const response = await fetch(upload.url, {
+  const target = new URL(upload.url, window.location.href);
+  // A phone's localhost is the phone itself. Local storage grants can travel
+  // through the same-origin dev proxy; signed external storage URLs stay intact.
+  const localGrant = ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)
+    && target.pathname.startsWith('/api/development-storage/');
+  const response = await fetch(localGrant ? target.pathname + target.search : upload.url, {
     method: 'PUT',
     headers: upload.requiredHeaders,
     body: file,

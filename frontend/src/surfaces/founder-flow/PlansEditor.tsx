@@ -1,9 +1,12 @@
+import { FlowHeading } from './FlowHeading.js';
+import { FlowPageHeader, FlowBackButton } from './FlowMobileChrome.js';
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { boxIn, plansFromAdd, stageRelayIn } from '../../components/anim.js';
 import { HelpDrawer, flowDirection } from './FlowPage.js';
 import './plans-editor.css';
 import { PlansPreview } from './PlansPreview.js';
-import { usePhoneLayout } from './usePhoneLayout.js';
+import { CHECKOUT_PHONE, usePhoneLayout } from './usePhoneLayout.js';
+import { PlansPhone } from './PlansPhone.js';
 import { joinPerk, splitPerk } from './perkLine.js';
 
 /** Wide screens with the add-a-plan button showing: the cards grow out of it. */
@@ -27,13 +30,26 @@ export function highlightPlan<T>(plans:readonly T[], index:number):T[] {
  next[target] = chosen; next[index] = current;
  return next;
 }
-export function PlansEditor({campaignId,card,plans,count,busy,error,onPatch,onPatchAt,onRemoveAt,onHighlight,onAdd,onNext,onRemove,onBack}: {
+type PlansEditorProps = {
  campaignId:string;card:Plan;plans?:Plan[];index:number;count:number;busy:boolean;error:string|null;
  onPatchAt?:(index:number,patch:Partial<Plan>)=>void;onRemoveAt?:(index:number)=>void;
  /** Makes the plan at this index the highlighted one (Highlight on each other card). */
  onHighlight?:(index:number)=>void;
  onPatch:(patch:Partial<Plan>)=>void;onAdd:()=>void;onNext:()=>void;onMove:(index:number)=>void;onRemove:()=>void;onBack:()=>void;
-}) {
+};
+/**
+ * `flow`: the founder flow's own page (RewardsStep). On a phone there it is
+ * PlansPhone, one plan at a time on one screen (2026-11-26). Everywhere else
+ * (desktop, landscape phones, the dashboard's shop editor) it is the canvas.
+ */
+export function PlansEditor({flow,...props}:PlansEditorProps & {flow?:boolean}) {
+ const phone=usePhoneLayout();
+ const held=useContext(PlansEntranceHeld);
+ if(flow && phone) return <PlansPhone campaignId={props.campaignId} plans={props.plans ?? [props.card]} busy={props.busy} error={props.error} held={held}
+  onPatch={props.onPatch} onPatchAt={props.onPatchAt} onRemoveAt={props.onRemoveAt} onHighlight={props.onHighlight} onAdd={props.onAdd} onNext={props.onNext} onRemove={props.onRemove} onBack={props.onBack}/>;
+ return <PlansCanvas {...props}/>;
+}
+function PlansCanvas({campaignId,card,plans,count,busy,error,onPatch,onPatchAt,onRemoveAt,onHighlight,onAdd,onNext,onRemove,onBack}: PlansEditorProps) {
  const [preview,setPreview]=useState(false);
  // Which perks have their description open, as "plan:perk".
  const [open,setOpen]=useState<ReadonlySet<string>>(()=>new Set());
@@ -46,6 +62,7 @@ export function PlansEditor({campaignId,card,plans,count,busy,error,onPatch,onPa
  const emerge=useRef(growsFromAdd(count));
  const held=useContext(PlansEntranceHeld);
  const entered=useRef(false);
+ const phone=usePhoneLayout(CHECKOUT_PHONE);
  useLayoutEffect(()=>{
   if(held || entered.current) return;
   entered.current=true;
@@ -65,16 +82,24 @@ export function PlansEditor({campaignId,card,plans,count,busy,error,onPatch,onPa
   pressedAdd.current=null;
   const grew=count>seenCount.current;
   seenCount.current=count;
-  if(!from || !grew || !growsFromAdd(count-1)) return;
+  if(!grew) return;
   const root=stageRoot.current;
   const cards=Array.from(root?.querySelectorAll<HTMLElement>('.plans-editor__card') ?? []);
   const last=cards[cards.length-1];
+  if(phone && last && last.parentElement){
+    const rail=last.parentElement;
+    rail.scrollTo({
+      left:rail.scrollLeft+last.getBoundingClientRect().left-rail.getBoundingClientRect().left,
+      behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'
+    });
+    return;
+  }
+  if(!from || !growsFromAdd(count-1)) return;
   return last ? plansFromAdd(root?.querySelector<HTMLElement>('.plans-editor__stage') ?? null,from,[last]) : undefined;
- },[count]);
+ },[count,phone]);
  const allPlans=plans ?? [card];
 
  const valid=allPlans.every(p=>Boolean(p.title.trim() && Number(p.price.replace('$',''))>0 && p.body.trim() && p.commitment.trim()));
- const phone=usePhoneLayout();
  const removeButton=(index:number)=><button className="plans-editor__delete" aria-label={`Remove plan ${index+1}`} onClick={()=>onRemoveAt?onRemoveAt(index):onRemove()} disabled={busy}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>;
  // Phones: the keyboard's "done" on a one-line field closes the keyboard.
  return <section className="plans-editor" ref={stageRoot} data-entrance={held && !entered.current ? 'held' : undefined} data-plan-count={count} data-preview={preview} onKeyDown={e=>{ if(phone && e.key==='Enter' && e.target instanceof HTMLInputElement){ e.preventDefault(); e.target.blur(); } }}>
@@ -83,9 +108,10 @@ export function PlansEditor({campaignId,card,plans,count,busy,error,onPatch,onPa
   {preview && <PlansPreview plans={allPlans} />}
   </div>
   <div className="plans-editor__canvas">
-  <header className="plans-editor__header" inert={preview}><img src="/assets/proovd-logo.svg" alt="Proovd"/><HelpDrawer pageId="rewards" param={campaignId} trigger={<button type="button">HELP</button>}/></header>
-  <button inert={preview} className="plans-editor__back" onClick={onBack}>Back</button>
+  <FlowPageHeader as="header" className="plans-editor__header" inert={preview}><img src="/assets/proovd-logo.svg" alt="Proovd"/><HelpDrawer pageId="rewards" param={campaignId} trigger={<button type="button">HELP</button>}/></FlowPageHeader>
+  <FlowBackButton inert={preview} className="plans-editor__back" onClick={onBack}>Back</FlowBackButton>
   <div className="plans-editor__stage" inert={preview} aria-hidden={preview}>
+   {phone && <FlowHeading><h1>Set your plans</h1></FlowHeading>}
    <div className="plans-editor__board" data-kb-group>
    <div className="plans-editor__cards">
    {allPlans.map((card,index)=>{const perks=card.body.split('\n'); const patch=(value:Partial<Plan>)=>onPatchAt?onPatchAt(index,value):onPatch(value); const highlighted=index===highlightedPlanIndex(count); return (

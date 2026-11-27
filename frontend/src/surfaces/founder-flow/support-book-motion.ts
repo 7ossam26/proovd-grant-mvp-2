@@ -15,10 +15,9 @@ const FLIGHT_STEPS = 48;
 const FLIGHT_LEAVES_MIDDLE = .68;
 /** Phones: how far each earlier guide peeks out from under the newest cover. */
 const PEEK = 8;
-/** Phones: a tapped pile spreads into a row of whole covers above the corner. */
-const SPREAD_GAP = 10;
-const SPREAD_LIFT = 56;
-const SPREAD_MS = 360;
+/** Phones: readable covers in a centred chooser, with room between tap targets. */
+const SPREAD_GAP = 20;
+const SPREAD_MS = 300;
 type Phase = 'waiting' | 'entering' | 'featured' | 'returning' | 'shelved';
 const MOVE = 'cubic-bezier(.3, 0, .05, 1)';
 const ENTER = 'cubic-bezier(.2, 0, 0, 1)';
@@ -27,6 +26,7 @@ export function supportBookMotion(root: HTMLElement, featured: number | null, on
   const books = Array.from(root.querySelectorAll<HTMLElement>('[data-support-book]'));
   const anchor = root.querySelector<HTMLElement>('[data-cover-anchor]')!;
   const animations = new Set<Animation>();
+  const bookAnimations = new Set<Animation>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
   let interrupted = false;
@@ -41,6 +41,34 @@ export function supportBookMotion(root: HTMLElement, featured: number | null, on
     spine. Elsewhere the anchor sits over the shelf and nothing changes.
   */
   const coverRest = () => getComputedStyle(root).getPropertyValue('--book-rest').trim() === 'cover';
+  const phoneDocked = () => coverRest() && (root.dataset.guideDocked === 'true' || !!root.closest('[data-flow-page="positioning"]'));
+  const page = phoneDocked() ? root.closest('[data-flow-page]') : null;
+  const headline = page?.querySelector<HTMLElement>('[data-flow-heading] h1, .ff-position__head');
+  const form = headline && !reduced ? Array.from(page!.querySelectorAll<HTMLElement>(
+    '.ff-position__panel, .ff-position__row, .ff-position__sub, [data-guide-reveal]',
+  )).map(el => ({el, visibility:el.style.visibility, inert:el.inert})) : [];
+  let formRevealed = false;
+  const restoreForm = () => form.forEach(({el,visibility,inert}) => { el.style.visibility = visibility; el.inert = inert; });
+  function revealForm() {
+    if (formRevealed || disposed || interrupted) return;
+    formRevealed = true;
+    form.forEach(({el,visibility,inert}) => {
+      el.style.visibility = visibility;
+      const from = {opacity:0,transform:'translateY(10px)'};
+      // The box starts with the returning book; Next follows a small beat later.
+      const grows = el.classList.contains('ff-position__panel');
+      const frames = grows ? [
+        {opacity:1,transform:'scaleY(.08)',transformOrigin:'50% 0'},
+        {opacity:1,transform:'scaleY(1)',transformOrigin:'50% 0'},
+      ] : [from,{...from,offset:.3},{opacity:1,transform:'none'}];
+      if (grows) for (const child of Array.from(el.children)) {
+        if (child instanceof HTMLElement) void animate(child,[{opacity:0},{opacity:0,offset:.65},{opacity:1}],620,ENTER);
+      }
+      void animate(el,frames,grows ? 560 : 620,MOVE).then(() => {
+        if (!disposed) el.inert = inert;
+      });
+    });
+  }
   const pose = (index: number, front: boolean) => {
     const book = books[index]!;
     const width = book.offsetWidth, height = book.offsetHeight;
@@ -52,12 +80,29 @@ export function supportBookMotion(root: HTMLElement, featured: number | null, on
       return { x, y:cover.bottom - shelf.bottom, scale:anchor.offsetHeight / height, turn:0 };
     }
     if (coverRest()) {
-      // Resting: a pile, the newest on top. Spread: a row of whole covers,
-      // each wide enough for its own fingertip, lifted clear of Back.
+      const scale = (root.offsetHeight || height) / height;
       const behind = books.length - 1 - index;
-      return spreadOut
-        ? { x:-behind * (width + SPREAD_GAP), y:-SPREAD_LIFT, scale:1, turn:0 }
-        : { x:-behind * PEEK, y:0, scale:1, turn:0 };
+      if (!spreadOut) return { x:-behind * PEEK, y:0, scale, turn:0 };
+      const viewport = window.visualViewport;
+      const viewportWidth = viewport?.width || window.innerWidth;
+      const viewportHeight = viewport?.height || window.innerHeight;
+      const columns = Math.min(books.length, books.length > 4 ? 3 : 2);
+      const rows = Math.ceil(books.length / columns);
+      const ratio = width / height;
+      const coverHeight = Math.min(180,
+        (viewportWidth - 48 - (columns - 1) * SPREAD_GAP) / columns / ratio,
+        (viewportHeight - 128 - (rows - 1) * SPREAD_GAP) / rows);
+      const coverWidth = coverHeight * ratio;
+      const row = Math.floor(index / columns);
+      const rowCount = Math.min(columns, books.length - row * columns);
+      const centreX = (viewport?.offsetLeft || 0) + viewportWidth / 2;
+      const centreY = (viewport?.offsetTop || 0) + viewportHeight / 2;
+      const shelf = root.getBoundingClientRect();
+      return {
+        x:centreX + (index % columns - (rowCount - 1) / 2) * (coverWidth + SPREAD_GAP) - (shelf.left + shelf.width / 2),
+        y:centreY - (rows * coverHeight + (rows - 1) * SPREAD_GAP) / 2 + row * (coverHeight + SPREAD_GAP) + coverHeight - shelf.bottom,
+        scale:coverHeight / height, turn:0,
+      };
     }
     const slot = -root.clientWidth * .2 + index * (width * .12 + 1);
     return { x:slot, y:0, scale:1, turn:90 };
@@ -91,11 +136,12 @@ export function supportBookMotion(root: HTMLElement, featured: number | null, on
     const hit = root.querySelector<HTMLElement>(`[data-spine-hit="${index}"]`);
     if (!hit) return;
     const width = books[index]!.offsetWidth;
-    const across = coverRest() ? width : width * .12;
+    const across = coverRest() ? width * pose(index,false).scale : width * .12;
     const p = pose(index,false);
     hit.style.left = `calc(50% + ${p.x - across / 2}px)`;
     hit.style.width = `${Math.max(12,across)}px`;
     hit.style.bottom = `${-p.y}px`;
+    hit.style.height = coverRest() ? `${books[index]!.offsetHeight * p.scale}px` : '';
   }
   /** Phones: spreads the resting pile into a row of covers, or gathers it back. */
   function spread(on: boolean) {
@@ -112,16 +158,19 @@ export function supportBookMotion(root: HTMLElement, featured: number | null, on
     if (reduced || !element.animate) return Promise.resolve();
     const animation = element.animate(frames,{ duration,easing,fill:'backwards' });
     animations.add(animation);
-    return animation.finished.catch(() => {}).then(() => { animations.delete(animation); });
+    if (books.some(book => element === book || element === book.querySelector('[data-book-box]'))) bookAnimations.add(animation);
+    return animation.finished.catch(() => {}).then(() => { animations.delete(animation); bookAnimations.delete(animation); });
   }
   async function shelve() {
     if (disposed || interrupted || featured === null) return;
     const book = books[featured]!, box = book.querySelector<HTMLElement>('[data-book-box]')!;
     const from = pose(featured,true), to = pose(featured,false);
+    const duration = phoneDocked() ? 320 : BOOK_RETURN_MS;
     setPhase('returning'); setPose(featured,false);
+    revealForm();
     await Promise.all([
-      animate(book,[{transform:outer(from)},{transform:outer(to)}],BOOK_RETURN_MS,MOVE),
-      animate(box,[{transform:inner(book,from.turn)},{transform:inner(book,to.turn)}],BOOK_RETURN_MS,MOVE),
+      animate(book,[{transform:outer(from)},{transform:outer(to)}],duration,MOVE),
+      animate(box,[{transform:inner(book,from.turn)},{transform:inner(book,to.turn)}],duration,MOVE),
     ]);
     if (!disposed && !interrupted) setPhase('shelved');
   }
@@ -130,13 +179,14 @@ export function supportBookMotion(root: HTMLElement, featured: number | null, on
     const book = books[featured]!, box = book.querySelector<HTMLElement>('[data-book-box]')!;
     const to = pose(featured,true), from = { ...to, x:to.x + root.clientWidth * .14, y:to.y + 24, scale:to.scale * .96 };
     setPhase('entering'); setPose(featured,true);
+    const duration = phoneDocked() ? 220 : BOOK_ENTER_MS;
     await Promise.all([
-      animate(book,[{transform:outer(from),opacity:0},{transform:outer(to),opacity:1}],BOOK_ENTER_MS,ENTER),
-      animate(box,[{transform:inner(book,-12)},{transform:inner(book,0)}],BOOK_ENTER_MS,ENTER),
+      animate(book,[{transform:outer(from),opacity:0},{transform:outer(to),opacity:1}],duration,ENTER),
+      animate(box,[{transform:inner(book,-12)},{transform:inner(book,0)}],duration,ENTER),
     ]);
     if (disposed || interrupted) return;
     setPhase('featured');
-    timer = setTimeout(() => { void shelve(); },coverRest() ? BOOK_HOLD_PHONE_MS : BOOK_HOLD_MS);
+    timer = setTimeout(() => { void shelve(); },phoneDocked() ? 360 : coverRest() ? BOOK_HOLD_PHONE_MS : BOOK_HOLD_MS);
   }
   /*
     Phones: one flight that never stops. The guide sweeps in from off the
@@ -187,9 +237,15 @@ export function supportBookMotion(root: HTMLElement, featured: number | null, on
     setPhase('shelved'); setPose(featured,false); placeHit(featured);
   }
   layout(); setPhase(phase);
-  if (featured !== null) timer = setTimeout(() => { void (coverRest() && !reduced ? fly() : enter()); },coverRest() ? BOOK_DELAY_PHONE_MS : BOOK_DELAY_MS);
+  if (featured !== null && headline && !reduced) {
+    form.forEach(({el}) => { el.style.visibility = 'hidden'; el.inert = true; });
+    void animate(headline,[{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],360,ENTER)
+      .then(() => { if (!disposed && !interrupted) void enter(); });
+  } else if (featured !== null) {
+    timer = setTimeout(() => { void (coverRest() && !reduced && !phoneDocked() ? fly() : enter()); },phoneDocked() ? 150 : coverRest() ? BOOK_DELAY_PHONE_MS : BOOK_DELAY_MS);
+  }
   const resize = () => {
-    animations.forEach(animation => animation.finish());
+    bookAnimations.forEach(animation => animation.finish());
     layout();
   };
   window.addEventListener('resize',resize);
@@ -197,6 +253,7 @@ export function supportBookMotion(root: HTMLElement, featured: number | null, on
     disposed = true;
     clearTimeout(timer);
     animations.forEach(animation => animation.cancel());
+    restoreForm();
     window.removeEventListener('resize',resize);
   };
   // Opening a book takes ownership of the animation; do not let the intro timer
@@ -206,10 +263,12 @@ export function supportBookMotion(root: HTMLElement, featured: number | null, on
       interrupted = true;
       clearTimeout(timer);
       animations.forEach(animation => animation.cancel());
+      restoreForm();
       spreadOut = false;
       setPhase('shelved');
       books.forEach((_book,index) => { setPose(index,false); placeHit(index); });
     },
     spread,
+    refresh: resize,
   });
 }

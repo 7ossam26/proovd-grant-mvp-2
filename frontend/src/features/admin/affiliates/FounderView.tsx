@@ -14,8 +14,11 @@
  * fixed share of each sale.
  */
 
-import type { AffiliateShowcase } from '@proovd/shared';
+import { useState } from 'react';
+import { cardStatVisible, withCardStatOrder, withCardStatVisibility, TOTAL_STAT_OPTIONS, type CardStatKey, type AffiliateShowcase } from '@proovd/shared';
+import { matchCreator, metricRows, orderCardStats } from '../../../surfaces/founder-flow/CreatorMatchesStep.js';
 import { AffiliatePreview } from '../../../surfaces/founder-flow/AffiliatePreview.js';
+import { useChannelTotalRows } from '../../../components/ChannelTotals.js';
 import type { FounderMatch } from '../../../surfaces/founder/api.js';
 import { AFFILIATE_SHARE_PERCENT } from './api.js';
 
@@ -57,15 +60,87 @@ export function founderMatch(of: FounderViewOf): FounderMatch {
   };
 }
 
-export function FounderView({ of, title = 'What the Founder sees', lead }: { of: FounderViewOf; title?: string; lead: string }) {
+export function withStatVisibility(showcase: AffiliateShowcase, metric: CardStatKey, visible: boolean): AffiliateShowcase {
+  return { ...showcase, reach: withCardStatVisibility(showcase.reach, metric, visible) };
+}
+
+export function withStatOrder(showcase: AffiliateShowcase, order: CardStatKey[]): AffiliateShowcase {
+  return { ...showcase, reach: withCardStatOrder(showcase.reach, order) };
+}
+
+interface StatPickerProps {
+  onToggle: (metric: CardStatKey, visible: boolean) => void;
+  onReorder: (order: CardStatKey[]) => void;
+  disabled?: boolean;
+}
+
+function StatPicker({ options, reach, onToggle, onReorder, disabled }: StatPickerProps & {
+  options: { key: CardStatKey; label: string }[]; reach: AffiliateShowcase['reach'];
+}) {
+  const [dragging, setDragging] = useState<CardStatKey | null>(null);
+  const [over, setOver] = useState<CardStatKey | null>(null);
+  const rows = orderCardStats(options, reach?.statOrder);
+
+  function move(key: CardStatKey, to: number) {
+    const order = rows.map(row => row.key);
+    const from = order.indexOf(key);
+    if (disabled || from < 0 || from === to || to < 0 || to >= order.length) return;
+    order.splice(from, 1);
+    order.splice(to, 0, key);
+    onReorder(order);
+  }
+  function endDrag() { setDragging(null); setOver(null); }
+
+  return <details className="founder-view__stat-picker">
+    <summary>Choose stats</summary>
+    <div role="group" aria-label="Statistics shown to the founder">
+      <p className="founder-view__stat-hint">Drag a stat or choose its position.</p>
+      <ol className="founder-view__stat-list">
+        {rows.map(({ key, label }, index) => {
+          const visible = cardStatVisible(reach, key);
+          return <li key={key} data-drop={dragging !== key && over === key || undefined}
+            onDragOver={event => {
+              if (dragging && !disabled) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; setOver(key); }
+            }}
+            onDrop={event => {
+              if (!dragging || disabled) return;
+              event.preventDefault(); move(dragging, index); endDrag();
+            }}>
+            <span className="founder-view__grip" aria-hidden="true" title="Drag to reorder" draggable={!disabled}
+              onDragStart={event => { event.dataTransfer.setData('text/plain', key); event.dataTransfer.effectAllowed = 'move'; setDragging(key); }}
+              onDragEnd={endDrag}>⠿</span>
+            <button type="button" disabled={disabled} aria-pressed={visible} onClick={() => onToggle(key, !visible)}>
+              <span aria-hidden="true">{visible ? '✓' : '+'}</span> {label}
+            </button>
+            <select aria-label={`Position for ${label}`} disabled={disabled} value={index + 1}
+              onChange={event => move(key, Number(event.target.value) - 1)}>
+              {rows.map((row, at) => <option key={row.key} value={at + 1}>{at + 1}</option>)}
+            </select>
+          </li>;
+        })}
+      </ol>
+    </div>
+  </details>;
+}
+
+export function FounderView({ of, title = 'What the Founder sees', lead, onToggle, onReorder, disabled }: StatPickerProps & {
+  of: FounderViewOf; title?: string; lead: string;
+}) {
+  const match = founderMatch(of);
+  const standard = metricRows(matchCreator(match, 0));
+  const totals = useChannelTotalRows({ audience: of.audience, primaryUrl: of.link, primaryType: of.platform, showcase: of.showcase });
+  const computed = totals.filter(row => row.key.startsWith('stat:'));
+  const options = [...standard.slice(0, -1).filter(item => !computed.some(row => row.key === item.key)),
+    ...TOTAL_STAT_OPTIONS, ...computed, standard[standard.length - 1]!];
   return (
     <aside className="founder-view" aria-label={title}>
       <div className="founder-view__head">
         <h3>{title}</h3>
         <p>{lead}</p>
+        <StatPicker options={options} reach={of.showcase.reach} disabled={disabled} onToggle={onToggle} onReorder={onReorder} />
       </div>
       <div className="founder-view__frame">
-        <AffiliatePreview match={founderMatch(of)} />
+        <AffiliatePreview match={match} />
       </div>
     </aside>
   );

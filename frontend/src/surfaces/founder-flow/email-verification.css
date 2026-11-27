@@ -175,7 +175,7 @@
     align-items: center;
     padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
   }
-  .ff-verify__col { flex: 1; width: min(100%, 440px); align-items: stretch; }
+  .ff-verify__col { flex: none; width: min(100%, 440px); align-items: stretch; }
   /* `margin-top: auto` here and `margin-bottom: auto` on the actions centre
      the group in the screen. */
   .ff-verify__head { margin-top: auto; font-size: clamp(30px, 8.5cqw, 36px); font-weight: 500; line-height: 1.2; text-align: left; text-wrap: pretty; }
@@ -200,12 +200,12 @@
      size, which follows the screen's height, so a browser with its bars
      showing gets the smaller one. While the address is typed the group closes
      up, so Confirm rides above the keyboard on more phones. */
-  .ff-verify__display, .ff-verify__input { font-size: clamp(19px, 5.9cqw, 23px); }
+  .ff-verify__display, .ff-verify__input { font-size: clamp(24px, 7.4cqw, 28px); }
   .ff-verify__cta { height: clamp(52px, 7.4svh, 60px); font-size: clamp(20px, 3.1svh, 25px); border-radius: 14px; }
-  .ff[data-input-active='true'] .ff-verify__field { margin-top: 24px; }
-  .ff[data-input-active='true'] .ff-verify__actions { margin-top: 24px; }
+  /* Keep geometry stable on focus; keyboardLift moves layout top without
+     transforming the input or changing the field/button gaps. */
 }
-@media (max-height: 500px) {
+@media (max-height: 500px) and (min-width: 601px) {
   .ff-verify__stage { padding-top: 72px; padding-bottom: 24px; }
   .ff-verify__col { width: min(100%, 640px); }
     .ff-verify__head { margin-top: 0; font-size: 28px; }

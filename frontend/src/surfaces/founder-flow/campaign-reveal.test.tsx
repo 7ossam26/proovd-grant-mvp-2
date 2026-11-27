@@ -5,7 +5,7 @@ import { campaignAnswerFragments, fragmentAnswers, referenceAnswerFragments } fr
 import type { BuildFields, BuildState, WorkspaceState } from '../founder/api.js';
 
 beforeEach(() => { sessionStorage.clear(); });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 function motion(reduced = false) {
   vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
@@ -87,23 +87,37 @@ describe('campaign answer fragments', () => {
 });
 
 describe('campaign preview handoff', () => {
-  it('opens the simplified review message immediately after a trusted ready event, without animation', () => {
+  // DELIBERATELY UPDATED (2026-11-26), the owner: no loading screen on the way to the page, on a computer or a
+  // phone. The review card opens at once, over the page while it loads, and what it asks for waits for the page.
+  it('opens the review message at once, with no loading screen, and edits once the page is ready', () => {
     const gsap = motion();
     const { frame } = renderScreen();
-    message(frame, 'ready', { origin: 'https://untrusted.example' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    message(frame, 'ready');
     expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.queryByText('A little bit of you. In every detail.')).toBeNull();
+    expect(screen.queryByText('Your campaign is coming together.')).toBeNull();
     expect(gsap.timeline).not.toHaveBeenCalled();
     expect(screen.queryByText('Let me look around first')).toBeNull();
     expect(screen.queryByText(/Review experience preview/)).toBeNull();
     expect(screen.queryByText(/While you wait for approval/)).toBeNull();
     const post = vi.spyOn(frame.contentWindow!, 'postMessage');
+    const edit = [{ type: 'proovd:campaign:mode', mode: 'edit' }, window.location.origin];
     fireEvent.click(screen.getByRole('button', { name: 'Edit my campaign' }));
-    expect(post).toHaveBeenCalledWith({ type: 'proovd:campaign:mode', mode: 'edit' }, window.location.origin);
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(post).not.toHaveBeenCalledWith(...edit);
+    message(frame, 'ready', { origin: 'https://untrusted.example' });
+    expect(post).not.toHaveBeenCalledWith(...edit);
+    message(frame, 'ready');
+    expect(post).toHaveBeenCalledWith(...edit);
     message(frame, 'ready');
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(post.mock.calls.filter(([data]) => (data as { type?: string }).type === 'proovd:campaign:mode')).toHaveLength(1);
+  });
+  it('edits at once when the page was ready before the card was answered', () => {
+    const { frame } = renderScreen();
+    message(frame, 'ready');
+    const post = vi.spyOn(frame.contentWindow!, 'postMessage');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit my campaign' }));
+    expect(post).toHaveBeenCalledWith({ type: 'proovd:campaign:mode', mode: 'edit' }, window.location.origin);
   });
   it('keeps trusted back and continue navigation', () => {
     const { frame, onContinue, onBack } = renderScreen();
@@ -119,9 +133,15 @@ describe('campaign preview handoff', () => {
 // campaign page" until Admin approved it. Proovd now writes the page while it
 // approves the Founder for payment, so there is no writing screen at all.
 describe('opening the page (2026-11-16)', () => {
-  it('never says the page is being written, and goes back on request', () => {
+  // DELIBERATELY UPDATED (2026-11-26), the owner: no loading screen. Reading the page takes a moment, so nothing
+  // shows; only a read that takes long says the page is opening.
+  it('shows nothing while the page opens, says so only when it takes long, and goes back on request', () => {
+    vi.useFakeTimers();
     const onBack = vi.fn();
     render(<CampaignPageLoading failed={false} onRetry={vi.fn()} onBack={onBack} />);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    act(() => { vi.advanceTimersByTime(1500); });
     expect(screen.getByRole('heading', { name: 'Opening your campaign page…' })).toBeInTheDocument();
     expect(screen.queryByText(/writing your campaign page/i)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();

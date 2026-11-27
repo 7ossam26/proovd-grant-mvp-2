@@ -1,0 +1,30 @@
+@media(max-width:600px) {
+  .ff .ff-guide-heading { display:grid; grid-template-columns:minmax(0,1fr) var(--guide-width,44px); column-gap:16px; align-items:start; width:100%; margin:0 0 24px; text-align:left; }
+  .ff-guide-heading__copy { min-width:0; }
+  .ff .ff-guide-heading h1 { margin:0; padding:0; width:auto; max-width:none; text-align:left; font-size:clamp(26px,7.5vw,32px); line-height:1.18; }
+  .ff .ff-guide-heading__dock { display:block; width:var(--guide-width,44px); height:64px; margin-top:2px; }
+  .ff-guide-heading__discount { margin-top:14px; }
+  .ff-guide-heading__discount:has([hidden]) { display:none; }
+  .ff .ff-guide-heading__discount .ff-discount { position:static; display:inline-flex; align-items:center; max-width:100%; margin:0; padding:7px 10px; border-radius:9px; font-size:13px; line-height:1.3; text-align:left; }
+  .ff:has([data-flow-guide-dock]) :is(.ff-product__stage,.ff-story-v2__stage) { padding-bottom:calc(32px + env(safe-area-inset-bottom,0px)); }
+  .ff:has([data-flow-guide-dock]) .ff-product__footer { bottom:calc(16px + env(safe-area-inset-bottom,0px)); }
+  .ff:has([data-flow-guide-dock]) .ff-product__footer::after { height:calc(16px + env(safe-area-inset-bottom,0px)); }
+  .ff:has([data-flow-guide-dock]) .ff-colors { padding-bottom:calc(32px + env(safe-area-inset-bottom,0px)); }
+  .ff:has([data-flow-guide-dock]) :is(.ff-threshold__sub,.ff-threshold__body) { text-align:left; }
+}
+@media(max-width:600px) {
+  .ff .ff-guide-heading__discount :is(.ff-product__discount-slot,.ff-story-v2__discount) { position:static; display:block; width:auto; min-height:0; margin:0; padding:0; text-align:left; }
+  .ff .ff-guide-heading__discount [hidden] { display:none; }
+  .ff:has([data-flow-guide-dock]) .faqs-editor:not([data-preview='true']) .faqs-editor__canvas { padding-bottom:24px; }
+  .ff[data-input-active='true'] .faqs-editor .ff-guide-heading { display:none; }
+}
+@media(max-width:600px) {
+  .ff .plans-editor__stage > .ff-guide-heading { max-width:400px; margin-bottom:0; }
+  .ff .plans-editor:not([data-preview='true']) .plans-editor__stage { padding-top:144px; padding-bottom:32px; }
+  .ff .plans-editor__board { margin-top:24px; }
+  .ff[data-flow-page='rewards'] .support-shelf[data-guide-docked] { z-index:35; }
+}
+@media(max-width:600px) {
+  .ff .ff-guide-heading[data-has-guides='false'] { grid-template-columns:minmax(0,1fr); }
+  .ff .ff-guide-heading__discount .ff-socials__discount { position:static; display:block; width:auto; min-height:0; margin:0; padding:0; text-align:left; }
+}

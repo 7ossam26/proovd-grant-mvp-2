@@ -55,7 +55,7 @@ export function PostReader({ post, by, problem, onClose }: {
   problem?: string | null;
   onClose: () => void;
 }) {
-  const minutes = post ? (post.body ? readingMinutes(post.body) : post.minutes ?? null) : null;
+  const minutes = post ? (post.body?.length ? readingMinutes(post.body) : post.minutes ?? null) : null;
   return <Dialog.Root open={post !== null} onOpenChange={open => { if (!open) onClose(); }}>
     <Dialog.Portal>
       <Dialog.Overlay className="post-reader__overlay" />

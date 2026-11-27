@@ -137,6 +137,7 @@ export interface AppConfig {
    * invitation as sent when nothing left the building (§1.4).
    */
   emailTransport?: EmailTransport;
+  localEmailTesting?: boolean;
   /**
    * §12 uploads (tech-stack §9). Defaults to the port that refuses loudly, for
    * the same reason `emailTransport` does: R2 is Track A4 and is not
@@ -257,7 +258,9 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
   // how the suite captures the link without a transport.
   const notifier = createNotifier({
     db,
-    transport: config.emailTransport ?? unconfiguredTransport,
+    transport: config.localEmailTesting
+      ? { async send() { return { providerId: 'local-simulation-' + crypto.randomUUID() }; } }
+      : config.emailTransport ?? unconfiguredTransport,
     audit: (event) => audit({ ...event, targetId: event.targetId }),
   });
   // Computed here (rather than beside the CORS middleware below) because
@@ -541,6 +544,7 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
       tokens,
       notifier,
       context: config.invitationContext,
+      testJourneyRestart: config.localEmailTesting === true && config.nodeEnv !== 'production',
       ...(config.stripeGateway
         ? {
             onboarding: {
@@ -652,6 +656,7 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
   // the request to substitute — see `routes/affiliate-invitation.ts`.
   app.use(
     createAffiliateInvitationRouter({
+      localEmailTesting: config.localEmailTesting === true,
       db,
       auth,
       tokens,
@@ -672,6 +677,7 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
   // id from the verified subject rather than from the request.
   app.use(
     createVettingRouter(db, auth, tokens, {
+      localEmailTesting: config.localEmailTesting === true,
       // Phase 08c (§10, §33.1.9). The account claim is the event; this is its
       // consumer. Idempotent, so a failed run costs nothing but a retry.
       handoff: { db, notifier, context: config.invitationContext },
@@ -712,6 +718,7 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
   // checks as the rest of that prefix.
   app.use(
     createMatchesRouter({
+      localEmailTesting: config.localEmailTesting === true,
       db,
       auth,
       // Admin deciding a post is §17's check, which writes its own audit event.

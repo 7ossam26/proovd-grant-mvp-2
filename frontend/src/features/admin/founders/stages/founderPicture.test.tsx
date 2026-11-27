@@ -60,6 +60,28 @@ describe('Profile picture for the Founder (2026-11-16)', () => {
     expect(section().getByRole('button', { name: 'Upload picture' })).toBeEnabled();
   });
 
+  it('reads a pasted image address using the affiliate lookup and saves the cropped copy', async () => {
+    const user = userEvent.setup();
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(reply({ avatarSuggestion: null }))
+      .mockResolvedValueOnce(reply({ picture: 'data:image/png;base64,iVBORw==' }))
+      .mockResolvedValueOnce(reply({ avatarSuggestion: SQUARED }));
+    vi.stubGlobal('fetch', fetch);
+    render(<FounderPictureSuggestion draftId={draftId} founderName="Maya Okafor" />);
+    await section().findByText('None yet');
+    const field = section().getByRole('textbox', { name: 'Paste a picture or image link' });
+    const url = 'https://yt3.ggpht.com/profile';
+    await user.click(field);
+    await user.paste(url);
+    await user.click(section().getByRole('button', { name: 'Use this picture' }));
+    expect(await section().findByRole('img')).toHaveAttribute('src', SQUARED);
+    expect(fetch.mock.calls[1]?.[0]).toBe('/api/admin/affiliate-channel/picture');
+    expect(JSON.parse(fetch.mock.calls[1]?.[1].body)).toEqual({ url });
+    expect(squareImage).toHaveBeenCalledWith(expect.objectContaining({ type: 'image/png', size: 4 }));
+    expect(JSON.parse(fetch.mock.calls[2]?.[1].body)).toEqual({ image: SQUARED });
+    expect(field).toHaveValue('');
+  });
+
   it('turns away a file that is not a photo, and says what the server refused', async () => {
     const fetch = vi
       .fn()

@@ -31,15 +31,13 @@ export const REACH_RINGS = [
 
 /**
  * How many phones the orbit draws (the rings' own capacity caps each one).
- * Half the reference's 90/72 (2026-11-16), to keep it light on slower
- * machines; the spin is three times the reference's on desktop to keep the
- * rings lively.
+ * Desktop/tablet retain their existing density; phones have a fuller orbit.
  */
-export const REACH_PHONES = { wide: 45, narrow: 36 } as const;
+export const REACH_PHONES = { wide: 45, narrow: 36, phone: 54 } as const;
 
-/** How fast the rings turn, by stage width. Phones were already 6×. */
+/** How fast the rings turn, by stage width. */
 export function reachSpin(width: number): number {
-  return width <= 600 ? 6 : 3 * (width <= 1024 ? 2.5 : width < 1280 ? 1.5 : 1);
+  return width <= 600 ? 8 : 3 * (width <= 1024 ? 2.5 : width < 1280 ? 1.5 : 1);
 }
 
 /** Phones and portrait tablets: the reference's `narrow`. */
@@ -54,7 +52,7 @@ export function reachIsNarrow(width: number, height: number): boolean {
  */
 export function reachUnit(width: number, height: number): number {
   const edge = 0.04;
-  if (reachIsNarrow(width, height)) return Math.min(height * 0.62, (width / 0.8) * (1 - edge));
+  if (reachIsNarrow(width, height)) return Math.min(height * 0.62, (width / 0.8) * (1 - edge)) * (width <= 600 ? 1.27 : 1);
   return Math.min(height, width / (924 / 540)) * (1 - edge);
 }
 

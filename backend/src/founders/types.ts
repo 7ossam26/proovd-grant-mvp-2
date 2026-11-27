@@ -53,6 +53,7 @@ export interface FounderListRow {
   /** The stable quotable reference (`F-…`, migration 0047). */
   recordReference: string;
   legalName: string;
+  avatar?: string | null;
   preferredName: string;
   email: string;
   productName: string;

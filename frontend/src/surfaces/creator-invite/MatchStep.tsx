@@ -1,9 +1,9 @@
 /**
  * The match: a copy of the founder invite's match sequence
- * (`founder-flow/MatchStep.tsx`), with the Creator's words. The sticker settles
- * in as a cupid glides in from each edge to either side of it, they bob, and
- * all three leave; then the founder pitches waiting for them, counted up, and
- * on to the first.
+ * (`founder-flow/MatchStep.tsx`), with the Creator's words. The sticker slaps
+ * down as a cupid flies in from each side, they bob, and all three are flung
+ * away (`founder-flow/match-reveal.ts`); then the founder pitches waiting for
+ * them, counted up, and on to the first.
  *
  * It is the founder's markup and timing as well as its stylesheet
  * (2026-11-19). The stylesheet sizes the sticker and the cupids by their
@@ -13,6 +13,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { preloadMatchArtwork } from '../founder-flow/MatchStep.js';
+import { matchCountReveal, matchIntro, matchIntroBob, matchIntroExit } from '../founder-flow/match-reveal.js';
 import { homePath } from './creator-home-data.js';
 import { InviteGate, InviteHeader, inviteGsap, useLeave } from './InviteChrome.js';
 import { invitePath, useInvite, type Invite } from './invite.js';
@@ -68,38 +69,35 @@ function MatchScreen({ invite }: { invite: Invite }) {
         return;
       }
       /*
-        The founder's, about 4.7s end to end. "It's a match" (~2.2s): the cupids
-        glide in from the left and right edges to either side of the sticker
-        while it settles in, hold a beat while they bob, then glide back out to
-        their own sides as the sticker shrinks away. Then the count (~2.5s):
-        the number counts up, the line under it follows, a short hold, and it
-        lifts away.
+        The founder's sticker slap (founder-flow/match-reveal.ts, 2026-11-26):
+        the sticker slaps down and the screen shakes, the cupids fly in and
+        bob, all three are flung away, then the count pops in and ticks up,
+        the line under it rises, a short hold, and it lifts away.
       */
-      const sticker = host.querySelector('[data-match-sticker]');
-      const left = host.querySelector('[data-cupid=left]');
-      const right = host.querySelector('[data-cupid=right]');
-      const heading = host.querySelector('.match-sequence__copy h1');
-      const subtitle = host.querySelector('.match-sequence__subtitle');
+      const parts = {
+        host,
+        sticker: host.querySelector('[data-match-sticker]'),
+        left: host.querySelector('[data-cupid=left]'),
+        right: host.querySelector('[data-cupid=right]'),
+      };
       const countEl = host.querySelector<HTMLElement>('[data-match-count]');
       const target = Number(countEl?.textContent ?? '0');
-      const off = () => window.innerWidth * 0.6;
       const ctx = gsap.context(() => {
         gsap.set(result, { autoAlpha: 0 });
         gsap.set(intro, { autoAlpha: 1 });
-        const counter = { v: 0 };
         gsap.timeline({ onComplete: advance })
-          .fromTo(sticker, { scale: 0.82, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.6, ease: 'back.out(1.5)' }, 0)
-          .fromTo(left, { x: () => -off(), rotate: -8 }, { x: 0, rotate: 0, duration: 0.75, ease: 'power3.out' }, 0)
-          .fromTo(right, { x: () => off(), rotate: 8 }, { x: 0, rotate: 0, duration: 0.75, ease: 'power3.out' }, 0)
-          .to([left, right], { y: -8, duration: 0.4, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 0.75)
-          .to(left, { x: () => -off(), rotate: -6, duration: 0.55, ease: 'power2.in' }, 1.6)
-          .to(right, { x: () => off(), rotate: 6, duration: 0.55, ease: 'power2.in' }, 1.6)
-          .to(sticker, { scale: 0.9, autoAlpha: 0, duration: 0.4, ease: 'power2.in' }, 1.75)
-          .call(() => setPhase('result'))
-          .fromTo(result, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.01 })
-          .fromTo(heading, { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.5, ease: 'power3.out' }, '<')
-          .to(counter, { v: target, duration: 0.6, ease: 'power2.out', onUpdate: () => { if (countEl && target) countEl.textContent = String(Math.round(counter.v)); } }, '<')
-          .fromTo(subtitle, { y: 12, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.4, ease: 'power3.out' }, '<0.25')
+          .add(matchIntro(gsap, parts), 0)
+          .add(matchIntroBob(gsap, parts, 1), '+=0.05')
+          .add(matchIntroExit(gsap, parts))
+          .call(() => setPhase('result'), [], '<0.3')
+          .set(result, { autoAlpha: 1 }, '<')
+          .add(matchCountReveal(gsap, {
+            heading: host.querySelector('.match-sequence__copy h1'),
+            countEl,
+            target,
+            items: [],
+            subtitle: host.querySelector('.match-sequence__subtitle'),
+          }), '<')
           .to(result, { y: -40, autoAlpha: 0, duration: 0.45, ease: 'power2.in' }, '+=1.5');
       }, host);
       dispose = () => ctx.revert();

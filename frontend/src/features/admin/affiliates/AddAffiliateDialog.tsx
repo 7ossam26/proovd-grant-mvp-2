@@ -35,15 +35,12 @@
  * Any place's link can be read. What it says fills what was left empty: that
  * place's audience, their handle, and their picture, which becomes their
  * profile picture unless Admin chose one or says not to use it. It lists their
- * videos, episodes, posts or pictures to choose from; one list is on offer at
- * a time, the latest reading's, and what was already chosen stays chosen. A
+ * videos, episodes, posts or pictures alongside the other links already read. A
  * link never changes where they post: where it is plainly for another place
  * than the one it was typed under, one line says so.
  *
  * ── Nothing twice ──────────────────────────────────────────────────────────
- * A number that says their audience again, and the same link under two places,
- * are refused where they are typed and hold "Add affiliate" until put right
- * (`showcaseRepeats.ts`).
+ * Repeated platform links are flagged where they are typed.
  */
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -62,37 +59,44 @@ import { AdminRequestError } from '../api.js';
 import { Overlay } from '../founders/dialogs/Overlay.js';
 import { photoDataUrl, photoFromDataUrl } from '../photo.js';
 import { createAffiliate, lookupChannel, readChannelPicture, setAffiliatePhoto, setAffiliateShowcase, type ChannelLookup, type NewAffiliate } from './api.js';
-import { FounderView } from './FounderView.js';
-import { ChannelFind, ReadingNotes, SOCIAL, ShowcaseEditor, halfFilledStat, refusalWords, starterStats, trimmedShowcase, type ChannelReading, type ShowcasePartName } from './ShowcaseEditor.js';
-import { sameLink, showcaseRepeat } from './showcaseRepeats.js';
+import { FounderView, withStatOrder, withStatVisibility } from './FounderView.js';
+import { profileTarget, type Capture } from './profileReader.js';
+import { SpotifyListenerField } from './SpotifyListenerField.js';
+import { isSpotifyShow } from '../../../lib/spotifyAudience.js';
+import { LifetimeViewsField } from '../../../components/ChannelTotals.js';
+import { ChannelLogo } from '../../../components/ChannelLogo.js';
+import { ChannelFind, ReadingNotes, SOCIAL, ShowcaseEditor, channelSourceKey, halfFilledStat, refusalWords, starterStats, trimmedShowcase, useChannelSources, type ChannelReading, type ShowcasePartName } from './ShowcaseEditor.js';
+import { sameLink } from './showcaseRepeats.js';
 
 const EMAIL = /^\S+@\S+\.\S+$/;
 
-/** Their main place and as many others as what they show a Founder has rows for. */
-const MOST_TYPES = 1 + SHOWCASE_LIMITS.channels;
-
-const labelOf = (type: string): string => CREATOR_CHANNEL_TILES.find((tile) => tile.id === type)?.label ?? type;
+const platformChoices = [...CREATOR_CHANNEL_TILES, { id: 'website', label: 'Other platform' }];
+const labelOf = (type: string): string => platformChoices.find(tile => tile.id === type)?.label ?? type;
+interface Place { id: string; type: string }
 
 /** What each place they post has to show a Founder. Their numbers go with every one. */
 const TYPE_PARTS: Record<string, readonly ShowcasePartName[]> = {
   youtube: ['videos', 'numbers'],
   tiktok: ['videos', 'numbers'],
+  x: ['x', 'numbers'],
   instagram: ['videos', 'numbers'],
   podcast: ['videos', 'numbers'],
   newsletter: ['posts', 'numbers'],
-  community: ['messages', 'numbers'],
-  course: ['pictures', 'numbers'],
-  student: ['pictures', 'numbers'],
-  niche_marketer: ['pictures', 'numbers'],
+  community: ['messages', 'videos', 'numbers'],
+  course: ['course', 'videos', 'pictures', 'numbers'],
+  student: ['pictures', 'videos', 'numbers'],
+  niche_marketer: ['pictures', 'videos', 'numbers'],
 };
 
 /** The parts this sheet can draw, in the order they are drawn. Their other platforms are the places ticked in step 1. */
-const PARTS: readonly ShowcasePartName[] = ['videos', 'posts', 'messages', 'pictures', 'numbers'];
+const PARTS: readonly ShowcasePartName[] = ['videos', 'posts', 'x', 'messages', 'course', 'pictures', 'numbers'];
 const PART_WORDS: Record<ShowcasePartName, string> = {
   videos: 'Videos or episodes',
   posts: 'Posts',
+  x: 'X posts',
   messages: 'Community messages',
   pictures: 'Pictures',
+  course: 'Course cover',
   numbers: 'Numbers',
   channels: 'Other platforms',
 };
@@ -104,15 +108,16 @@ const TYPE_FIELDS: Record<string, { link: string; audience: string; find: string
   instagram: { link: 'https://instagram.com/mayaspeaks', audience: '80K followers', find: 'Find their videos' },
   newsletter: { link: 'https://mayaspeaks.com', audience: '8K readers', find: 'Read their site' },
   podcast: { link: 'https://open.spotify.com/show/…', audience: '15K listeners', find: 'Find their episodes' },
+  x: { link: 'https://x.com/mayaspeaks', audience: '20K followers', find: '' },
   community: { link: 'https://discord.gg/…', audience: '2,400 members', find: 'Read their site' },
   course: { link: 'https://their-course.com', audience: '900 students', find: 'Read their site' },
   student: { link: 'https://their-club.com', audience: '240 members', find: 'Read their site' },
-  niche_marketer: { link: 'https://their-site.com', audience: '5K readers', find: 'Read their site' },
+  niche_marketer: { link: 'https://their-site.com', audience: '5K people', find: 'Read their site' },
 };
 const FIELDS_ELSE = { link: 'https://…', audience: '250K subscribers', find: 'Read their site' };
 
 /** The places a link can plainly be for, as they are said in a sentence. */
-const PLACE_WORDS: Record<string, string> = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', podcast: 'a podcast', newsletter: 'a blog' };
+const PLACE_WORDS: Record<string, string> = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', x: 'X', podcast: 'a podcast', newsletter: 'a blog' };
 
 /**
  * Which place a link is for, where the link or its reading says: a show on Spotify or Apple is a podcast, a site
@@ -125,7 +130,7 @@ function placeOf(link: string, found: ChannelLookup | null): string | null {
     if (found.platform !== 'other') return found.platform;
   }
   const on = channelPlatformOf(link);
-  return on === 'youtube' || on === 'tiktok' || on === 'instagram' || on === 'podcast' ? on : null;
+  return on === 'youtube' || on === 'tiktok' || on === 'instagram' || on === 'x' || on === 'podcast' ? on : null;
 }
 
 /** The numbers as they start, with nothing typed in them: safe to set afresh for the places ticked. */
@@ -133,6 +138,10 @@ const untouched = (stats: readonly ShowcaseStat[]): boolean =>
   stats.every((stat) => !stat.value.trim() && (!stat.label.trim() || (SOCIAL_STAT_LABELS as readonly string[]).includes(stat.label)));
 
 interface Block {
+  postViews?: Record<string, number>;
+  importedAudience?: string;
+  importedViews?: number;
+  lifetimeViews?: number;
   link: string;
   audience: string;
 }
@@ -149,6 +158,7 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
   // Step 2 is drawn from the first time it is reached, and kept as it was left while step 1 is back in view.
   const [reached, setReached] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pendingCovers, setPendingCovers] = useState(0);
   // What the server said of the last try. What is in the way before anything is sent is worked out as it stands
   // (`inTheWay`), and said once "Add affiliate" has been pressed on it.
   const [problem, setProblem] = useState<string | null>(null);
@@ -156,10 +166,24 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
 
   // Where they post: the places ticked, their main one first. Each place's link and audience is kept by the place,
   // ticked or not, so unticking one and ticking it again brings back what was typed.
-  const [types, setTypes] = useState<string[]>([]);
+  const [places, setPlaces] = useState<Place[]>([]);
+  const [choosingPlatform, setChoosingPlatform] = useState(false);
+  const nextPlaceId = useRef(0);
+  const uncheckedPlaces = useRef(new Map<string, Place[]>());
+  const mainPlace = places.find(place => place.type !== 'website');
+  const coursePlace = places.find(place => place.type === 'course');
   const [blocks, setBlocks] = useState<Record<string, Block>>({});
   const blockOf = (type: string): Block => blocks[type] ?? BLANK;
-  const setBlock = (type: string, part: Partial<Block>) => setBlocks((now) => ({ ...now, [type]: { ...(now[type] ?? BLANK), ...part } }));
+  const setBlock = (type: string, part: Partial<Block>) => setBlocks(now => {
+    const block = now[type] ?? BLANK;
+    const changedSource = part.link !== undefined && channelSourceKey(block.link) !== channelSourceKey(part.link);
+    const changedTikTok = changedSource && profileTarget(block.link)?.platform === 'tiktok';
+    const next = changedSource ? { ...block, audience: block.importedAudience === block.audience ? '' : block.audience,
+      lifetimeViews: changedTikTok || block.importedViews === block.lifetimeViews ? undefined : block.lifetimeViews, importedAudience: undefined, importedViews: undefined, postViews: undefined } : { ...block };
+    if ('audience' in part) next.importedAudience = undefined;
+    if ('lifetimeViews' in part) next.importedViews = undefined;
+    return { ...now, [type]: { ...next, ...part } };
+  });
 
   const [about, setAbout] = useState({ name: '', email: '', handle: '', niche: '', bio: '' });
   const [showcase, setShowcase] = useState<AffiliateShowcase>({ ...EMPTY_SHOWCASE, stats: starterStats('') });
@@ -167,9 +191,14 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
   const [extra, setExtra] = useState<readonly ShowcasePartName[]>([]);
   const [offering, setOffering] = useState(false);
 
-  // One reading at a time, and one list on offer: the latest one read, with the place it was read under.
+  // Keep the catalog from each link for the lifetime of this draft.
   const [reading, setReading] = useState<string | null>(null);
-  const [read, setRead] = useState<{ type: string; link: string; found: ChannelLookup } | null>(null);
+  const { sources, remember } = useChannelSources(({ type, link, found }) => {
+    if (type && places.some(place => place.id === type) && channelSourceKey(blockOf(type).link) === channelSourceKey(link)) {
+      channelFound(type, found, mainPlace?.id === type, link);
+    }
+  });
+  const sourceFor = (type: string) => sources.find(source => source.type === type && channelSourceKey(source.link) === channelSourceKey(blockOf(type).link))?.found ?? null;
   const [readProblem, setReadProblem] = useState<{ type: string; words: string } | null>(null);
 
   // Their profile picture. `own` is one Admin chose (uploaded, pasted, or picked from their site): a later reading
@@ -191,19 +220,53 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
   const where = useRef<HTMLDivElement>(null);
   const fill = useRef<HTMLDivElement>(null);
   const asked = useRef<HTMLDivElement>(null);
-  const showing = useRef<HTMLElement>(null);
+  function reveal(target: HTMLElement) {
+    const column = asked.current;
+    const pane = column?.contains(target) && column.scrollHeight > column.clientHeight && getComputedStyle(column).overflowY === 'auto'
+      ? column : fill.current;
+    if (pane) pane.scrollTop += target.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+    target.focus({ preventScroll: true });
+  }
+
+  function jumpTo(selector: string, source?: string) {
+    const heading = Array.from(fill.current?.querySelectorAll<HTMLElement>(selector) ?? [])
+      .find(target => !source || channelSourceKey(target.dataset.resultSource ?? '') === channelSourceKey(source));
+    if (!heading) return;
+    heading.tabIndex = -1;
+    reveal(heading);
+  }
 
   /* ── Step 1: where they post ──────────────────────────────────────────── */
 
-  const full = types.length >= MOST_TYPES;
-  const toggle = (type: string) =>
-    setTypes((now) => (now.includes(type) ? now.filter((one) => one !== type) : now.length >= MOST_TYPES ? now : [...now, type]));
-  const makeMain = (type: string) => setTypes((now) => [type, ...now.filter((one) => one !== type)]);
+  function toggle(type: string) {
+    const selected = places.filter(place => place.type === type);
+    if (selected.length) {
+      uncheckedPlaces.current.set(type, selected);
+      setPlaces(places.filter(place => place.type !== type));
+    } else {
+      setPlaces([...places, ...(uncheckedPlaces.current.get(type) ?? [{ id: type, type }])]);
+    }
+  }
+  function makeMain(place: Place) {
+    setPlaces(now => [place, ...now.filter(other => other.id !== place.id)]);
+  }
+  function addPlatform(type: string) {
+    const id = 'added-' + ++nextPlaceId.current;
+    setPlaces(now => [...now, { id, type }]);
+    setChoosingPlatform(false);
+    if (SOCIAL.has(type)) setShowcase(now => untouched(now.stats) ? { ...now, stats: starterStats(type) } : now);
+    requestAnimationFrame(() => {
+      const input = fill.current?.querySelector<HTMLInputElement>(`[data-place-id="${id}"] input`);
+      if (input) reveal(input);
+    });
+    return id;
+  }
 
   function next() {
-    if (types.length === 0) return;
+    if (!mainPlace) return;
+    if (places[0] !== mainPlace) makeMain(mainPlace);
     // The numbers start as the rows the places ask for, until one of them has been typed in.
-    setShowcase((now) => (untouched(now.stats) ? { ...now, stats: starterStats(types.find((type) => SOCIAL.has(type)) ?? '') } : now));
+    setShowcase((now) => (untouched(now.stats) ? { ...now, stats: starterStats(places.find(place => SOCIAL.has(place.type))?.type ?? '') } : now));
     setProblem(null);
     setReached(true);
     setStep(2);
@@ -222,9 +285,20 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
   /* ── Step 2: each place's link, read ──────────────────────────────────── */
 
   /** A link was read: what it says fills what Admin left empty, and never writes over what they typed. */
-  function channelFound(type: string, found: ChannelLookup, main: boolean) {
-    const audience = found.audience;
-    if (audience) setBlocks((now) => ((now[type] ?? BLANK).audience.trim() ? now : { ...now, [type]: { ...(now[type] ?? BLANK), audience } }));
+  function channelFound(type: string, found: ChannelLookup, main: boolean, link: string) {
+    const audience = found.audienceCount == null ? found.audience : found.audienceCount.toLocaleString('en-US') + ' followers';
+    setBlocks(now => {
+      const block = now[type] ?? BLANK;
+      if (channelSourceKey(link) !== channelSourceKey(block.link)) return now;
+      const measured = found.publicPostViewsTotal !== undefined;
+      const views = found.publicPostViewsTotal ?? found.lifetimeViews;
+      return { ...now, [type]: { ...block,
+        ...(found.postViews && (measured || block.importedViews === undefined)
+          ? { postViews: measured ? found.postViews : { ...block.postViews, ...found.postViews } } : {}),
+        ...((!block.audience.trim() || block.importedAudience === block.audience) && audience ? { audience, importedAudience: audience } : {}),
+        ...((block.lifetimeViews === undefined || block.importedViews === block.lifetimeViews) && views !== undefined
+          ? { lifetimeViews: views, importedViews: views } : {}) } };
+    });
     const handle = found.profile.handle;
     if (handle) setAbout((now) => (now.handle.trim() ? now : { ...now, handle }));
     // Their main link's picture is their profile picture; another place's only where there is none yet.
@@ -237,20 +311,18 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
     const more: ShowcasePartName[] = [];
     if (found.listed || found.videos.length > 0) more.push('videos');
     if ((found.posts ?? []).length > 0) more.push('posts');
-    if (found.sitePictures.length > 0) more.push('pictures');
+    if (found.sitePictures.length > 0 && !found.posts?.length) more.push('pictures');
     if (more.length > 0) setExtra((now) => [...new Set([...now, ...more])]);
   }
 
-  async function find(type: string) {
-    const link = blockOf(type).link.trim();
+  async function find(type: string, link = blockOf(type).link.trim(), pasted?: Capture, interactive = false) {
     if (reading || !link) return;
     setReading(type);
     setReadProblem(null);
     try {
-      const found = await lookupChannel(link);
-      // The latest reading is the list on offer. One that fails leaves the list before it where it was.
-      setRead({ type, link, found });
-      channelFound(type, found, types[0] === type);
+      const found = await lookupChannel(link, pasted, interactive);
+      remember({ type, link, found });
+      channelFound(type, found, mainPlace?.id === type, link);
     } catch (caught: unknown) {
       setReadProblem({ type, words: refusalWords(caught) });
     } finally {
@@ -258,36 +330,25 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
     }
   }
 
-  // What a reading found to choose from is brought into view: it is below the links.
-  useEffect(() => {
-    const found = read?.found;
-    if (found && (found.listed || (found.posts ?? []).length > 0 || found.sitePictures.length > 0)) {
-      showing.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-    }
-  }, [read]);
-
   /** The reading as one place's own link draws it: its own problem, and its own button busy. */
   const lookupFor = (type: string): ChannelReading => ({
     reading: reading === type,
-    found: read?.type === type ? read.found : null,
     problem: readProblem?.type === type ? readProblem.words : null,
-    find: () => find(type),
+    find: (link, pasted, interactive) => find(type, link, pasted, interactive),
   });
-  /** The reading as what they have to show draws it: the list on offer, whichever link it came from. */
-  const lookup: ChannelReading = { reading: reading !== null, found: read?.found ?? null, problem: null, find: async () => undefined };
 
   /** Why this place's link cannot stay: it is the link of a place above it. Said where it is typed. */
   function linkRepeated(at: number): string | null {
-    const type = types[at]!;
-    const earlier = types.slice(0, at).find((other) => sameLink(blockOf(other).link, blockOf(type).link));
-    return earlier ? `This is the same link as ${labelOf(earlier)} above. Change it, or clear it.` : null;
+    const place = places[at]!;
+    const earlier = places.slice(0, at).find(other => sameLink(blockOf(other.id).link, blockOf(place.id).link));
+    return earlier ? `This is the same link as ${labelOf(earlier.type)} above. Change it, or clear it.` : null;
   }
 
   /** What a link plainly says of itself, where that is not the place it was typed under. It changes nothing. */
-  function linkElsewhere(type: string): string | null {
+  function linkElsewhere({ id, type }: Place): string | null {
     if (!(type in PLACE_WORDS)) return null;
-    const { link } = blockOf(type);
-    const says = placeOf(link, read?.type === type && read.link === link.trim() ? read.found : null);
+    const { link } = blockOf(id);
+    const says = placeOf(link, sourceFor(id));
     return says && says !== type ? `This link looks like ${PLACE_WORDS[says]}, not ${labelOf(type)}. Check the link, or go back and change where they post.` : null;
   }
 
@@ -295,27 +356,39 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
 
   const shownParts = useMemo(() => {
     const want = new Set<ShowcasePartName>(extra);
-    for (const type of types) for (const part of TYPE_PARTS[type] ?? []) want.add(part);
+    for (const { type } of places) for (const part of TYPE_PARTS[type] ?? []) want.add(part);
     // Something already chosen is never hidden with its part.
     if (showcase.videos.length > 0) want.add('videos');
     if ((showcase.posts ?? []).length > 0) want.add('posts');
-    if ((showcase.messages ?? []).length > 0) want.add('messages');
-    if (showcase.pictures.length > 0) want.add('pictures');
+    for (const message of showcase.messages ?? []) want.add(message.community === 'x' ? 'x' : 'messages');
+    if (want.has('videos') || showcase.pictures.length > 0) want.add('pictures');
+    if (showcase.course) want.add('course');
     want.add('numbers');
     return PARTS.filter((part) => want.has(part));
-  }, [extra, types, showcase]);
+  }, [extra, places, showcase]);
   const hiddenParts = PARTS.filter((part) => !shownParts.includes(part));
 
-  const main = types[0] ?? null;
-  const mainBlock = main ? blockOf(main) : BLANK;
+  const main = mainPlace?.type ?? null;
+  const mainBlock = mainPlace ? blockOf(mainPlace.id) : BLANK;
+  const youtubePlace = places.find(place => place.type === 'youtube');
   /** What they show, as it would be saved: every place but their main one is a row of their other platforms. */
   const shown = useMemo(() => {
-    const channels: ShowcaseChannel[] = types.slice(1).map((type) => {
-      const block = blocks[type] ?? BLANK;
-      return { platform: channelPlatformOf(block.link) ?? 'website', url: block.link, handle: null, audience: block.audience };
+    const channels: ShowcaseChannel[] = places.filter(place => place !== mainPlace).map(({ id, type }) => {
+      const block = blocks[id] ?? BLANK;
+      return { platform: channelPlatformOf(block.link) ?? 'website', url: block.link, handle: null, audience: block.audience,
+        ...(block.postViews ? { postViews: block.postViews } : {}),
+        ...(block.lifetimeViews !== undefined ? { lifetimeViews: block.lifetimeViews } : {}),
+        ...(channelPlatformOf(block.link) === 'tiktok' && block.importedViews !== undefined ? { lifetimeViewsFromPosts: true } : {}),
+        ...(type === 'course' || type === 'community' ? { kind: type } : {}) };
     });
-    return trimmedShowcase({ ...showcase, channels });
-  }, [types, blocks, showcase]);
+    const course = showcase.course && coursePlace
+      ? { ...showcase.course, url: blocks[coursePlace.id]?.link.trim() || null }
+      : showcase.course;
+    const first = blocks[mainPlace?.id ?? ''] ?? BLANK;
+    const { lifetimeViews: views, postViews } = first;
+    return trimmedShowcase({ ...showcase, ...(views === undefined && !postViews ? {} : { reach: { ...showcase.reach, lifetimeViews: views, postViews,
+      ...(channelPlatformOf(first.link) === 'tiktok' && first.importedViews !== undefined ? { lifetimeViewsFromPosts: true } : {}) } }), course, channels });
+  }, [places, mainPlace, coursePlace, blocks, showcase]);
 
   /** Their picture from a file, or from the address of the one on their page: cropped and shrunk either way. */
   async function takePicture(from: File | string) {
@@ -349,14 +422,14 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
       return { words: 'Name, handle and a valid email are needed.', at: `[name="${!name ? 'name' : !EMAIL.test(email) ? 'email' : 'handle'}"]` };
     }
     if (halfFilledStat(showcase)) return { words: 'One of their numbers has no word for what it counts. Name it, or clear the row.' };
-    // Nothing twice: a number that says their audience again, or one link under two places.
-    const repeat = showcaseRepeat({ ...showcase, channels: [] }) ?? types.map((_, at) => linkRepeated(at)).find(Boolean) ?? null;
+    const repeat = places.map((_, at) => linkRepeated(at)).find(Boolean);
     if (repeat) return { words: repeat, at: '[aria-invalid="true"]' };
     // A place beside their main one reaches a Founder as its link, with their audience there on it.
-    for (const type of types.slice(1)) {
-      const block = blockOf(type);
-      const at = `[data-place="${type}"] input`;
+    for (const { id, type } of places.slice(1)) {
+      const block = blockOf(id);
+      const at = `[data-place-id="${id}"] input`;
       if (block.link.trim() && channelPlatformOf(block.link) === null) return { words: `The ${labelOf(type)} link is not a web address. Check it, or clear it.`, at };
+      if (!block.link.trim() && block.lifetimeViews !== undefined) return { words: `${labelOf(type)} needs a link for its lifetime views.`, at };
       if (!block.link.trim() && block.audience.trim()) {
         return { words: `${labelOf(type)} has an audience and no link. A Founder sees that audience on the link, so add the link or clear the audience.`, at };
       }
@@ -369,13 +442,12 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || step !== 2 || !main) return;
+    if (busy || pendingCovers > 0 || step !== 2 || !main) return;
     if (blocked) {
       setPressed(true);
       // The sheet is long: the field it is about is brought into view and given the cursor.
       const field = blocked.at ? event.currentTarget.querySelector<HTMLElement>(blocked.at) : null;
-      field?.scrollIntoView?.({ block: 'center' });
-      field?.focus({ preventScroll: true });
+      if (field) reveal(field);
       return;
     }
     setPressed(false);
@@ -412,7 +484,7 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
       return;
     }
     try {
-      if (hasShowcase(shown)) await setAffiliateShowcase(prospectId, shown);
+      if (made || hasShowcase(shown)) await setAffiliateShowcase(prospectId, shown);
       if (photo) await setAffiliatePhoto(prospectId, photo);
     } catch (caught: unknown) {
       if (!(caught instanceof AdminRequestError)) throw caught;
@@ -430,6 +502,13 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
       <form className="create-founder-form add-affiliate-form" data-step={step} onSubmit={submit} noValidate>
         <p className="dialog-kicker">New affiliate · Step {step} of 2</p>
         <h2>Add affiliate</h2>
+        {step === 2 && <nav className="affiliate-jumps" aria-label="Affiliate editor shortcuts">
+          <button type="button" onClick={() => jumpTo('#add-affiliate-places-title')}>Links</button>
+          <button type="button" onClick={() => jumpTo('.showcase-editor .showcase-part h3')}>Find content</button>
+          <button type="button" onClick={() => jumpTo('#showcase-order-title')}>Post order ({shown.videos.length + shown.posts.length + shown.messages.length + shown.pictures.length + Number(Boolean(shown.course))})</button>
+          <button type="button" onClick={() => jumpTo('#add-affiliate-about-title')}>Profile</button>
+          <button type="button" className="affiliate-jumps__preview" onClick={() => jumpTo('.founder-view h3')}>Preview</button>
+        </nav>}
 
         {/* Step 1: where they post, and nothing else. */}
         <div className="add-affiliate-body add-affiliate-where" hidden={step !== 1} ref={where}>
@@ -440,7 +519,8 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
             </div>
             <ul className="add-affiliate-tiles">
               {CREATOR_CHANNEL_TILES.map((tile) => {
-                const on = types.includes(tile.id);
+                const selected = places.find(place => place.type === tile.id);
+                const on = Boolean(selected);
                 const isMain = main === tile.id;
                 return (
                   <li key={tile.id} data-on={on || undefined} data-main={isMain || undefined}>
@@ -448,7 +528,6 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
                       <input
                         type="checkbox"
                         checked={on}
-                        disabled={!on && full}
                         aria-describedby={isMain ? `add-affiliate-main-${tile.id}` : undefined}
                         onChange={() => toggle(tile.id)}
                       />
@@ -456,8 +535,8 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
                     </label>
                     {isMain ? (
                       <span className="add-affiliate-main" id={`add-affiliate-main-${tile.id}`}>Main</span>
-                    ) : on ? (
-                      <button type="button" className="add-affiliate-make-main" aria-label={`Make ${tile.label} their main one`} onClick={() => makeMain(tile.id)}>
+                    ) : selected ? (
+                      <button type="button" className="add-affiliate-make-main" aria-label={`Make ${tile.label} their main one`} onClick={() => makeMain(selected)}>
                         Make main
                       </button>
                     ) : null}
@@ -465,7 +544,6 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
                 );
               })}
             </ul>
-            {full ? <p className="showcase-note" role="status">That is the most a Founder is shown: their main one and four others.</p> : null}
           </div>
         </div>
 
@@ -478,36 +556,66 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
                 <div className="showcase-block__head">
                   <h3 id="add-affiliate-places-title">Their links</h3>
                   <p>
-                    Their link and their audience on each place they post. Reading a link fills in what it can, and
-                    finds their videos, episodes, posts or pictures for you to choose from.
+                    Read each link to import its posts and public figures. Enter lifetime views from channel analytics when the platform keeps them private.
                   </p>
                 </div>
-                {types.map((type, at) => {
+                <div className="add-affiliate-else">
+                  <button type="button" className="add-affiliate-else__open" aria-expanded={choosingPlatform} disabled={busy}
+                    onClick={() => setChoosingPlatform(open => !open)}>Add platform</button>
+                  {choosingPlatform && <div className="inline-actions" role="group" aria-label="Choose a platform to add">
+                    {platformChoices.map(choice => <button type="button" key={choice.id} disabled={busy}
+                      onClick={() => addPlatform(choice.id)}>{choice.label}</button>)}
+                  </div>}
+                </div>
+                {places.map((place, at) => {
+                  const { id, type } = place;
                   const label = labelOf(type);
-                  const block = blockOf(type);
+                  const block = blockOf(id);
                   const fields = TYPE_FIELDS[type] ?? FIELDS_ELSE;
+                  const found = sourceFor(id);
                   const repeat = linkRepeated(at);
-                  const elsewhere = linkElsewhere(type);
+                  const elsewhere = linkElsewhere(place);
                   return (
-                    <div className="add-affiliate-place showcase-editor" role="group" aria-label={label} data-place={type} data-main={at === 0 || undefined} key={type}>
+                    <div className="add-affiliate-place showcase-editor" role="group" aria-label={label} data-place={type} data-place-id={id} data-main={at === 0 || undefined} key={id}>
                       <h4>
+                        {(type === 'community' || type === 'course' || type === 'newsletter') && <span className="affiliate-site-mark" aria-hidden="true"><ChannelLogo platform={type} url={block.link} /></span>}
                         {label}
-                        {at === 0 ? <span className="add-affiliate-main">Main</span> : null}
+                        {at === 0 ? <span className="add-affiliate-main">Main</span> :
+                          <button type="button" className="add-affiliate-make-main" aria-label={`Remove ${label}`} disabled={busy || reading === id}
+                            onClick={() => setPlaces(now => now.filter(other => other.id !== id))}>Remove</button>}
                       </h4>
                       <ChannelFind
-                        lookup={lookupFor(type)}
+                        profileOnly={type === 'x'}
+                        tikTok={type === 'tiktok'}
+                        lookup={lookupFor(id)}
                         channel={block.link}
-                        onChannel={(link) => setBlock(type, { link })}
+                        onChannel={(link) => setBlock(id, { link })}
                         label={at === 0 ? 'Channel link' : `${label} link`}
                         placeholder={fields.link}
                         emptyWords={fields.find}
-                        waiting={reading !== null && reading !== type}
+                        waiting={reading !== null && reading !== id}
                         invalid={repeat !== null}
                         disabled={busy}
                       />
                       {repeat ? <p className="showcase-note showcase-repeat" role="alert">{repeat}</p> : null}
                       {elsewhere ? <p className="showcase-note" role="status">{elsewhere}</p> : null}
-                      <ReadingNotes found={read?.type === type ? read.found : null} />
+                      <ReadingNotes found={found} forCourse={type === 'course'} disabled={busy || reading !== null}
+                        onContinue={() => jumpTo('#add-affiliate-about-title')}
+                        onUseYoutube={!youtubePlace || !blockOf(youtubePlace.id).link.trim()
+                          ? (url, result) => {
+                            const youtubeId = youtubePlace?.id ?? addPlatform('youtube');
+                            setBlock(youtubeId, { link: url });
+                            remember({ type: youtubeId, link: url, found: result });
+                            channelFound(youtubeId, result, youtubeId === mainPlace?.id, url);
+                            requestAnimationFrame(() => jumpTo('[data-result-source]', url));
+                          } : undefined} />
+                      {found && found.videos.length > 0 && <div className="inline-actions">
+                        <button type="button" onClick={() => jumpTo('[data-result-source]', block.link)}>
+                          View {found.videos.length} {type === 'podcast' ? 'episode' : 'video'}{found.videos.length === 1 ? '' : 's'}
+                        </button>
+                      </div>}
+                      {isSpotifyShow(block.link) ? <SpotifyListenerField value={block.audience} disabled={busy}
+                        published={!!found?.audience && found.audience === block.audience} onChange={audience => setBlock(id, { audience })} /> :
                       <label className="add-affiliate-audience">
                         <span>{at === 0 ? 'Audience size' : `${label} audience`}</span>
                         <input
@@ -516,27 +624,33 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
                           maxLength={at === 0 ? undefined : SHOWCASE_LIMITS.audience}
                           value={block.audience}
                           disabled={busy}
-                          onChange={(event) => setBlock(type, { audience: event.target.value })}
+                          onChange={(event) => setBlock(id, { audience: event.target.value })}
                         />
-                      </label>
+                      </label>}
+                      <LifetimeViewsField label={`${label} lifetime views`} value={block.lifetimeViews} fromPosts={channelPlatformOf(block.link) === 'tiktok' && block.importedViews !== undefined} postViews={block.postViews} coverage={found} channelUrl={block.link} disabled={busy}
+                        onPostViews={postViews => setBlock(id, { postViews })}
+                        onAutomatic={(views, counts) => setBlock(id, { lifetimeViews: views, importedViews: views, ...(counts && { postViews: counts }) })}
+                        onChange={lifetimeViews => setBlock(id, { lifetimeViews })} />
                     </div>
                   );
                 })}
               </section>
 
               {/* 2. What they have to show: the parts those places call for, and the rest one press away. */}
-              <section className="showcase-block" aria-labelledby="add-affiliate-showing-title" ref={showing}>
+              <section className="showcase-block" aria-labelledby="add-affiliate-showing-title">
                 <div className="showcase-block__head">
                   <h3 id="add-affiliate-showing-title">What they have to show</h3>
                   <p>Their work and their numbers, shown while a Founder accepts or passes.</p>
                 </div>
                 <ShowcaseEditor
+                  setPendingCovers={setPendingCovers}
+                  courseLink={coursePlace ? blockOf(coursePlace.id).link : undefined}
                   value={showcase}
                   onChange={setShowcase}
                   channel={mainBlock.link}
-                  onChannel={(link) => (main ? setBlock(main, { link }) : undefined)}
+                  onChannel={(link) => (mainPlace ? setBlock(mainPlace.id, { link }) : undefined)}
                   disabled={busy}
-                  lookup={lookup}
+                  sources={sources.filter(source => source.type && places.some(place => place.id === source.type) && channelSourceKey(source.link) === channelSourceKey(blockOf(source.type).link))}
                   parts={shownParts}
                   onPhoto={(src) => setPicture({ src, own: true })}
                 />
@@ -673,7 +787,8 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
             </div>
 
             {/* 4. The Founder's own view of them, as it is being made: beside the form, or under it on a narrow sheet. */}
-            <FounderView
+            <FounderView disabled={busy} onReorder={order => setShowcase(now => withStatOrder(now, order))}
+              onToggle={(metric, visible) => setShowcase(now => withStatVisibility(now, metric, visible))}
               lead="As a Founder is shown them while accepting or passing. It changes as you type and choose."
               of={{ handle: about.handle, photo, platform: main, link: mainBlock.link, audience: mainBlock.audience, niche: about.niche, bio: about.bio, showcase: shown }}
             />
@@ -703,11 +818,11 @@ export function AddAffiliateDialog({ onCreated, onClose }: Props) {
           ) : null}
           {/* Two buttons, each its own: one that turned from "Next" into the submit under a press would send the form. */}
           {step === 1 ? (
-            <button key="next" className="primary" type="button" disabled={types.length === 0} onClick={next}>
+            <button key="next" className="primary" type="button" disabled={!mainPlace} onClick={next}>
               Next
             </button>
           ) : (
-            <button key="add" className="primary" type="submit" disabled={busy}>
+            <button key="add" className="primary" type="submit" disabled={busy || pendingCovers > 0}>
               {busy ? (made ? 'Saving…' : 'Adding…') : made ? 'Try saving again' : 'Add affiliate'}
             </button>
           )}

@@ -4056,6 +4056,23 @@ html{scrollbar-width:none;-ms-overflow-style:none}
 /* P3's Back hangs further below the column it belongs to */
 .p3-work > .pre-foot{margin-top:clamp(2.6rem,6svh,4.5rem)}
 
+@media (max-width:600px) {
+  .pre-stage { min-width:0; padding-inline:max(18px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-right)); }
+  .pre-stage > .frame { min-width:0; max-width:100%; }
+  .pre-stage :is(input,textarea,select) { font-size:max(16px,1rem); scroll-margin-block:70px; }
+  .pre-stage :is(.p1-show,.pre-link,.pre-cta,.p6-cta) { min-height:44px; }
+  .pre-stage .p4-pair, .pre-stage .p6-cards {
+    position:static; inset:auto; display:flex; flex-flow:row nowrap; align-items:stretch;
+    justify-content:flex-start; width:100%; max-width:100%; gap:12px; overflow-x:auto;
+    overscroll-behavior-x:contain; scroll-snap-type:x proximity; padding:4px 2px 8px;
+  }
+  .pre-stage .p4-pair > .p4-obj, .pre-stage .p6-cards .fc:nth-child(n) {
+    position:relative; inset:auto; min-width:0; width:auto; flex:0 0 calc(100% - 32px);
+    scroll-snap-align:start; transform:none; box-sizing:border-box;
+  }
+  .pre-stage .p3-panel.tall { max-height:56svh; overflow-y:auto; }
+  .pre-stage .p4b-list { line-height:1.45; }
+}
 </style>
 </head>
 <body>
@@ -4443,8 +4460,8 @@ function render(){
                     + '<div class="tt">'+esc(state.toast.t)+'</div>'
                     + (state.toast.b ? '<div class="tb">'+esc(state.toast.b)+'</div>' : '')
                     + '</div>' : '');
-  bind();
   renderPreDock();
+  bind();
   /* the pre-dashboard authors its own choreography per screen, so the generic
      entrance stands down while it owns the stage */
   if (state.passwordSet) motionEntrance(); else mountOnboarding();
@@ -5276,13 +5293,14 @@ function pmoney2(cents){ return '$' + (cents/100).toLocaleString('en-US',{minimu
 function preRelay(els, delay){
   if (!els || !els.length || !HAS_GSAP) return;
   if (reduced()){ G().set(els,{opacity:1,clearProps:'transform'}); return; }
-  G().from(els, { y:MOTION.dist.enter, opacity:0, duration:dur('base'),
-    ease:MOTION.ease.out, stagger:MOTION.stagger.base, delay:delay || 0 });
+  var phone = matchMedia('(max-width:600px)').matches;
+  G().from(els, { y:phone ? 10 : MOTION.dist.enter, opacity:0, duration:phone ? .28 : dur('base'),
+    ease:MOTION.ease.out, stagger:phone ? .035 : MOTION.stagger.base, delay:delay || 0 });
 }
 function preWordSlide(el){
   if (!el || !live()) return;
   var sp; try { sp = new window.SplitText(el, { type:'words' }); } catch(e){ return; }
-  G().from(sp.words, { x:-60, opacity:0, duration:.55*k(), ease:MOTION.ease.out,
+  G().from(sp.words, { x:matchMedia('(max-width:600px)').matches ? -10 : -60, opacity:0, duration:.55*k(), ease:MOTION.ease.out,
     stagger:.04, onComplete:function(){ try{ sp.revert(); }catch(e2){} } });
 }
 function preHeadline(el){

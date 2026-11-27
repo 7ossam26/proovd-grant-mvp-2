@@ -41,7 +41,7 @@
 .ff-fee-summary__policies svg { width:25px; height:25px; flex-shrink:0; margin-top:4px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .ff-fee-summary button:focus-visible { outline:3px solid #013f17; outline-offset:5px; }
 .ff-fee-summary__row:hover,.ff-fee-summary__answers:hover { background:#f0fff6; }
-@media(max-width:600px) {
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  .ff[data-flow-page='fee']:has(.ff-fee-summary) .ff-fee__page { overflow:auto; }
  .ff-fee__stage.ff-fee-summary-stage { position:relative; inset:auto; width:100%; height:auto; transform:none !important; }
  .ff-fee-summary { position:relative; inset:auto; width:100%; padding:35px 20px 80px; }
@@ -68,12 +68,12 @@
  .ff-fee-summary__policies p { font-size:16px; }
 }
 .ff[data-flow-page='fee']:has(.ff-fee-summary) .ff-fee__note { top:auto; bottom:12px; }
-@media(max-width:600px) {
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  .ff-fee:has(.ff-fee-summary) { overflow:auto; }
  .ff[data-flow-page='fee']:has(.ff-fee-summary) .ff-fee__note { position:relative; inset:auto; margin:0 20px 20px; width:auto; }
 }
 
-@media(max-width:600px) { .ff[data-flow-page='fee']:has(.ff-fee-summary) .ff-fee__note { transform:none; max-width:none; text-align:center; } }
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) { .ff[data-flow-page='fee']:has(.ff-fee-summary) .ff-fee__note { transform:none; max-width:none; text-align:center; } }
 /* Thumbs (2026-11-20). On a phone this page was about 1500px tall, well over
    two screens in a browser, with Checkout near the very end of it: five 86px
    cards and wide gaps came first. The same parts in the same order, set
@@ -82,7 +82,7 @@
    in. That takes about 340px off, so Checkout is a short scroll away instead
    of a whole screen. The "all five done" layout further down keeps its own
    sizes. */
-@media(max-width:600px) {
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  .ff-fee-summary { padding:28px 20px 44px; }
  .ff-fee-summary h1 { font-size:32px; margin-bottom:18px; }
  .ff-fee-summary__columns { gap:20px; }
@@ -123,7 +123,7 @@
 .ff-fee-summary__remaining path { fill:none; stroke:white; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 .ff-fee-summary[data-all-done] .ff-fee-summary__checkout { margin-top:46px; height:100px; font-size:34px; }
 .ff-fee-summary[data-all-done] .ff-fee-summary__policies { margin-top:41px; gap:23px; }
-@media(max-width:600px) {
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  .ff-fee-summary[data-all-done] { inset:auto; width:100%; }
  .ff-fee-summary[data-all-done] h1 { font-size:36px; margin-bottom:28px; }
  .ff-fee-summary[data-all-done] .ff-fee-summary__answers { height:auto; min-height:94px; padding:16px; gap:14px; }
@@ -138,7 +138,7 @@
  .ff-fee-summary[data-all-done] .ff-fee-summary__checkout { height:64px; margin-top:30px; font-size:25px; }
  .ff-fee-summary[data-all-done] .ff-fee-summary__policies { margin-top:30px; gap:16px; }
 }
-@media(min-width:601px) {
+@media (min-width:601px) and (not ((pointer:coarse) and (max-height:500px) and (max-width:960px))) {
  .ff-fee-summary[data-all-done] { left:622.5px; width:803px; }
  .ff-fee-summary[data-all-done] h1 { margin-bottom:40px; }
  .ff-fee-summary[data-all-done] .ff-fee-summary__answers { height:110px; }
@@ -150,4 +150,146 @@
  .ff-fee-summary[data-all-done] progress { margin-top:25px; }
  .ff-fee-summary[data-all-done] .ff-fee-summary__checkout { height:94px; margin-top:40px; }
  .ff-fee-summary[data-all-done] .ff-fee-summary__policies { margin-top:38px; gap:20px; }
+}
+
+/* Phones, one list (2026-11-26). Three rounds in, the owner still found this
+   page hard to look at ("think like the design head of Apple UI/UX and an
+   intern just gave you this to fix ... make it pleasant"); the bonuses not
+   done yet were green where they should be grey, and Checkout sat 8px over
+   the refund terms. Picked from three full designs by a review panel. The
+   same parts, in three groups with tight insides and open gaps between them:
+   - the headline ("You can still save $X" / "You’ve saved $X", in "Last
+     look."'s face, a size down) and one line under it;
+   - the five bonuses as one list in a hairline ring, on the page's own
+     off-white (the owner wants no white backgrounds), 50px rows (the owner found 44px a
+     bit small; 54px on taller phones): a grey plus,
+     the name, a grey −$2 and a chevron while a bonus is still there to take;
+     the mint check and a green "Saved $2" once it is done, so green only ever
+     means money saved;
+   - the bill as quiet lines, a hairline and the total (a single "Listing
+     fee" line until something is saved), the refund terms as one short line,
+     then Checkout.
+   Gaps and rows open up a little on taller phones. FeeSummary.tsx draws these
+   phone parts only at this width; a phone held sideways keeps the earlier
+   layout. */
+@media (max-width:600px) {
+ /* Centred in the space under the top bar: the bar ends at 52px, so 60px
+    above and 8px below leave the same gap over and under the content. */
+ .ff-fee .ff-fee-summary,
+ .ff-fee .ff-fee-summary[data-all-done] { box-sizing:border-box; min-height:100svh; display:flex; flex-direction:column; justify-content:center; padding:60px 20px 8px; color:#013f17; }
+ .ff-fee .ff-fee-summary h1,
+ .ff-fee .ff-fee-summary[data-all-done] h1 { margin:0 0 4px; color:#012d10; font-size:24px; font-weight:500; line-height:1.2; letter-spacing:-.01em; }
+ /* The list to the bill: 24px on a 625px-tall view, 36px at 730 (the owner
+    asked for more room above and below the bonus buttons). */
+ .ff-fee .ff-fee-summary .ff-fee-summary__columns { display:grid; grid-template-columns:minmax(0,1fr); gap:clamp(24px,calc(11.43svh - 47.43px),36px); }
+
+ /* One 18px line under the headline in every state: how to save, the saving
+    just made, or the lowest fee reached. */
+ .ff-fee .ff-fee-summary .ff-fee-summary__intro--phone { display:flex; align-items:center; min-height:18px; margin:0 0 clamp(18px,calc(5.71svh - 17.71px),24px); color:#67736b; font-size:13px; font-weight:400; line-height:18px; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__intro--phone small { display:block; color:#67736b; font-size:13px; font-weight:400; line-height:18px; text-wrap:balance; }
+ /* With no line under the headline (no news to tell), the list keeps the
+    same room under the headline itself. */
+ .ff-fee .ff-fee-summary .ff-fee-summary__columns > div > .ff-fee-summary__rows:first-child { margin-top:clamp(18px,calc(5.71svh - 17.71px),24px); }
+ /* A cancelled checkout or a payment error, in the same slot, in ink. */
+ .ff-fee .ff-fee-summary .ff-fee-summary__notice { display:block; color:#013f17; font-size:13px; font-weight:500; line-height:18px; text-wrap:pretty; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__intro--phone .ff-fee-summary__receipt { display:inline-flex; align-items:center; gap:6px; margin:0; padding:0; border-radius:0; background:none; color:#1fb873; font-size:13px; font-weight:600; line-height:18px; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__intro--phone .ff-fee-summary__receipt::before { content:''; flex:none; width:14px; height:14px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='12' fill='%2341ed98'/%3E%3Cpath d='m7 12 3 3 7-7' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px 14px no-repeat; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__receipt--unlocked { animation:none; }
+
+ /* The five bonuses: one list in a hairline ring on the page's #fafafa, no
+    white fill (the owner: "no white background"; not the sideways
+    carousel). Rows are 58px, 62px on taller phones, with 28px marks and 18px
+    names: the owner asked three times for bigger buttons (44, 50, 54px). */
+ .ff-fee .ff-fee-summary .ff-fee-summary__rows { display:grid; grid-template-columns:minmax(0,1fr); gap:0; margin:0; padding:0; overflow:visible; border:1px solid #e6ebe8; border-radius:14px; background:transparent; scroll-snap-type:none; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__row { position:relative; display:flex; align-items:center; gap:12px; flex:none; width:100%; height:clamp(58px,calc(3.81svh + 34.2px),62px); min-height:58px; margin:0; padding:0 16px; border:0; border-radius:0; background:transparent; color:#013f17; text-align:left; -webkit-tap-highlight-color:transparent; transition:background-color .12s ease; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__row:first-child { border-radius:13px 13px 0 0; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__row:last-child { border-radius:0 0 13px 13px; }
+ /* Hairlines start under the names (16 + 28 + 12), as in an iPhone list; a
+    pressed row hides its own and the next one's. */
+ .ff-fee .ff-fee-summary .ff-fee-summary__row + .ff-fee-summary__row::before { content:''; position:absolute; top:0; left:56px; right:0; height:1px; background:#e6ebe8; pointer-events:none; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__row:hover { background:transparent; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__row:active { background:#f0fff6; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__row:active::before,
+ .ff-fee .ff-fee-summary .ff-fee-summary__row:active + .ff-fee-summary__row::before { opacity:0; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__row:focus-visible { outline:2px solid #013f17; outline-offset:-2px; }
+ /* Not done: a plain grey plus (no ring). Done: the mint check of "Lowest fee unlocked". */
+ .ff-fee .ff-fee-summary .ff-fee-summary__plus { display:block; flex:none; width:28px; height:28px; margin:0; font-size:0; line-height:0; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__plus svg { display:block; width:28px; height:28px; overflow:visible; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__plus circle,
+ .ff-fee .ff-fee-summary .ff-fee-summary__plus path { fill:none; stroke:#a2afa8; stroke-width:1.5; stroke-linecap:round; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__row[data-complete] .ff-fee-summary__plus circle { fill:#41ed98; stroke:none; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__row[data-complete] .ff-fee-summary__plus path { stroke:#fff; stroke-width:2.4; stroke-linejoin:round; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__row strong { display:block; overflow:hidden; color:#013f17; font-size:18px; font-weight:500; line-height:24px; white-space:nowrap; text-overflow:ellipsis; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__row small { display:none; }
+ /* The saving: grey while it is still there to take, green once it is saved. */
+ .ff-fee .ff-fee-summary .ff-fee-summary__row b { margin-left:auto; color:#67736b; font-size:17px; font-weight:500; line-height:24px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+ /* "Saved $2" in the Proovd mint, #41ed98 (the owner, 2026-11-26). */
+ .ff-fee .ff-fee-summary .ff-fee-summary__row[data-complete] b { color:#41ed98; font-weight:600; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__go { display:block; flex:none; width:8px; height:14px; margin-left:-3px; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__go svg { display:block; width:8px; height:14px; overflow:visible; fill:none; stroke:#a2afa8; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+
+ /* The bill, with no box: the total, and above it a green "Discount" line
+    once something is saved. No "Listing fee" line and no rule (the owner
+    asked for both to go). */
+ .ff-fee .ff-fee-summary .ff-fee-summary__panel { position:relative; margin:0; padding:0; border:0; border-radius:0; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__panel h2 { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__panel dl { display:grid; gap:0; margin:0; font-size:14px; line-height:18px; font-variant-numeric:tabular-nums; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__panel dl div { display:flex; justify-content:space-between; gap:12px; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__panel dt,
+ .ff-fee .ff-fee-summary .ff-fee-summary__panel dd { margin:0; color:#67736b; }
+ /* The one bill line on phones is the discount: green, money saved. */
+ .ff-fee .ff-fee-summary .ff-fee-summary__panel dl dd { color:#1fb873; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__total { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:0; padding:0; border:0; }
+ /* No rule between the discount and the total (the owner: "it looks ugly"). */
+ .ff-fee .ff-fee-summary dl + .ff-fee-summary__total { margin-top:4px; padding-top:0; border-top:0; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__total strong { color:#013f17; font-size:17px; font-weight:500; line-height:1.2; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__prices { display:flex; align-items:baseline; gap:8px; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__prices del { color:#a2afa8; font-size:17px; font-weight:400; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__total b { color:#013f17; font-size:22px; font-weight:700; line-height:1.1; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+ .ff-fee .ff-fee-summary progress,
+ .ff-fee .ff-fee-summary .ff-fee-summary__remaining { display:none; }
+
+ /* Checkout: the flow's own button in Interview's Next weight, 60px tall
+    (64px on taller phones), with the approved press. Room above it, under
+    the total (the owner asked three times for it lower): 40px on a
+    625px-tall view, 46px at 730. */
+ .ff-fee .ff-fee-summary .ff-fee-summary__checkout { display:block; width:100%; height:clamp(60px,calc(3.81svh + 36.2px),64px); margin:clamp(40px,calc(5.71svh + 4.29px),46px) 0 0; padding:0; border:0; border-radius:14px; background:#41ed98; color:#fafafa; box-shadow:inset 0 3px 10px rgb(255 255 255 / 65%); font-size:clamp(24px,calc(2.26svh + 9.65px),28px); font-weight:900; line-height:1; text-align:center; -webkit-tap-highlight-color:transparent; transition:scale .2s cubic-bezier(.22,1,.36,1), background-color .15s ease; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__checkout:active:not(:disabled) { scale:.99; }
+ /* While the three-line cancelled-checkout message shows, a little less
+    room above Checkout, so the page still fits. */
+ .ff-fee .ff-fee-summary:has(.ff-fee-summary__notice) .ff-fee-summary__checkout { margin-top:clamp(22px,calc(5.71svh - 13.71px),28px); }
+ /* The refund terms: one short line with its icon, UNDER Checkout (the owner
+    had it above, then switched them back), centred across the button's width.
+    It never wraps; its size follows the screen's width so it fits a 360px
+    phone (about 332 of 335px at 375). */
+ .ff-fee .ff-fee-summary .ff-fee-summary__policies { display:flex; justify-content:center; margin-top:clamp(10px,calc(3.81svh - 13.81px),14px); }
+ .ff-fee .ff-fee-summary .ff-fee-summary__policies p { display:flex; align-items:center; justify-content:center; gap:6px; margin:0; max-width:none; color:#67736b; font-size:min(13px,2.95vw); line-height:16px; white-space:nowrap; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__policies span { max-width:none; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__policies svg { flex:none; width:14px; height:14px; margin:0; }
+
+ /* FeeStep's note at the foot goes on phones: a cancelled checkout or a
+    payment error shows in the line under the headline instead (FeeSummary's
+    notice), where it is read without scrolling, and the local demo note goes
+    because this is a test environment. */
+ main.ff[data-flow-page='fee']:has(.ff-fee-summary) .ff-fee__note { display:none; }
+}
+/* A pressed-row tint for pointers that really hover; touch never sticks. */
+@media (max-width:600px) and (hover:hover) {
+ .ff-fee .ff-fee-summary .ff-fee-summary__row:hover { background:#f0fff6; }
+}
+/* Reduced motion: Checkout does not shrink when pressed. */
+@media (max-width:600px) and (prefers-reduced-motion:reduce) {
+ .ff-fee .ff-fee-summary .ff-fee-summary__checkout { transition:background-color .15s ease; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__checkout:active:not(:disabled) { scale:1; }
+}
+/* Short phones (an iPhone SE in Safari is about 548px tall): the two quiet
+   bill lines go, leaving the total (each row still says what it saved), and
+   the rows are 52px, with 16px between the total and Checkout. */
+@media (max-width:600px) and (max-height:580px) {
+ .ff-fee .ff-fee-summary .ff-fee-summary__panel dl { display:none; }
+ .ff-fee .ff-fee-summary dl + .ff-fee-summary__total { margin-top:0; padding-top:0; border-top:0; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__row { height:52px; min-height:52px; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__checkout,
+ .ff-fee .ff-fee-summary:has(.ff-fee-summary__notice) .ff-fee-summary__checkout { margin-top:16px; }
+ .ff-fee .ff-fee-summary .ff-fee-summary__policies { margin-top:10px; }
 }

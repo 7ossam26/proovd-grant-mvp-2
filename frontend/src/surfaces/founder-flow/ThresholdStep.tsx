@@ -1,3 +1,6 @@
+import { usePhoneLayout } from './usePhoneLayout.js';
+import { FlowHeading } from './FlowHeading.js';
+import { FlowBackButton, FlowPageHeader } from './FlowMobileChrome.js';
 /**
  * Step 24 — the order threshold (Idea) or the internal target (Product).
  * The fixed stage, relay, limit shake and Help drawer are the reference's
@@ -74,6 +77,9 @@ const SCREENS = {
 
 type Screen = (typeof SCREENS)[keyof typeof SCREENS];
 
+/** Phones, the order threshold's line under the box (the owner's words, 2026-11-26). */
+const IDEA_PHONE_BODY = 'This should be high enough that you and affiliates are excited and low enough that you can hit it in time';
+
 const allowed = (screen: Screen, n: number) => n >= screen.min && (screen.max === null || n <= screen.max);
 
 function stageScale(): string {
@@ -135,6 +141,7 @@ function ThresholdScreen({
   const amount = Number(digits || 0);
   const empty = digits === '';
 
+  const phone = usePhoneLayout();
   useLayoutEffect(() => {
     const el = stage.current;
     if (!el) return;
@@ -143,7 +150,7 @@ function ThresholdScreen({
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
   }, []);
-  useLayoutEffect(() => stageRelayIn(root.current, direction.current ?? 1, RELAY), []);
+  useLayoutEffect(() => { if (!phone) return stageRelayIn(root.current, direction.current ?? 1, RELAY); }, [phone]);
 
   const write = useCallback((next: string) => {
     const onlyDigits = next.replace(/[^0-9]/g, '').slice(0, MAX_DIGITS);
@@ -187,25 +194,27 @@ function ThresholdScreen({
 
   return (
     <div className="ff-threshold" ref={root}>
-      <button type="button" className="ff-threshold__back" aria-label="Back to campaign setup introduction"
+      <FlowBackButton type="button" className="ff-threshold__back" aria-label="Back to campaign setup introduction"
         onClick={() => { void build.autosave.flush(); swapToPage('fee', -1); }}>
         <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor"
           strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M20 12H4m7-7-7 7 7 7" />
         </svg>
         Back
-      </button>
+      </FlowBackButton>
 
-      <div className="ff-threshold__top">
+      <FlowPageHeader className="ff-threshold__top">
         <img className="ff-threshold__logo" src="/assets/proovd-logo.svg" alt="Proovd" />
         <button type="button" className="ff-threshold__help" onClick={() => setDrawer(true)}>Help</button>
-      </div>
+      </FlowPageHeader>
 
       <div className="ff-threshold__stage" data-page-stage="1" ref={stage}>
         <div className="ff-threshold__column" data-kb-group>
-          <h1 className="ff-threshold__note" data-stage-anim="note">{screen.heading}</h1>
-          <span className="ff-threshold__sub" data-stage-anim="sub">{screen.unit}</span>
-          <div ref={panel} className="ff-threshold__panel" data-stage-anim="panel" data-empty={empty ? 'true' : 'false'}>
+          <FlowHeading guides={1}><h1 className="ff-threshold__note" data-stage-anim="note">{screen.heading}</h1></FlowHeading>
+          <span className="ff-threshold__sub" data-guide-reveal data-stage-anim="sub">{screen.unit}</span>
+          {/* data-kb-anchor: on phones the whole box, not just the number's line,
+              stays above the keyboard (keyboardLift.ts). */}
+          <div ref={panel} className="ff-threshold__panel" data-guide-reveal data-stage-anim="panel" data-empty={empty ? 'true' : 'false'} data-kb-anchor>
             <input id="thresholdInput" className="ff-threshold__input" inputMode="numeric" enterKeyHint="done"
               aria-label={screen.label}
               aria-invalid={limitError !== null}
@@ -220,13 +229,15 @@ function ThresholdScreen({
               </span>
             ) : null}
           </div>
-          {empty ? <p className="ff-threshold__body">{screen.body}</p> : null}
+          {/* Phones (2026-11-26): the owner's own line for the order threshold.
+              That it is a count, not money, stays in this page's Help. */}
+          {empty ? <p className="ff-threshold__body" data-guide-reveal>{phone && model === 'idea' ? IDEA_PHONE_BODY : screen.body}</p> : null}
           {limitError ? (
             <span id="thresholdLimitError" className="ff-threshold__hint" role="alert">
               {limitError === 'low' ? screen.tooLow : screen.tooHigh}
             </span>
           ) : null}
-          {!empty ? <button type="button" className="ff-threshold__continue" data-stage-anim="cta"
+          {!empty ? <button type="button" className="ff-threshold__continue" data-guide-reveal data-stage-anim="cta"
             onClick={continueToVoice}>Continue</button> : null}
         </div>
       </div>

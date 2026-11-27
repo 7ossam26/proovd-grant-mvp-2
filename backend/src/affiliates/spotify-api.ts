@@ -57,6 +57,7 @@ export interface SpotifyEpisode {
 
 export interface SpotifyShow {
   id: string;
+  description?: string | null;
   name: string | null;
   /** The show's art, largest first, by its addresses. */
   art: string[];
@@ -269,6 +270,7 @@ export function createSpotifyApi(keys: SpotifyKeys, options: SpotifyApiOptions =
       show: {
         id,
         name: text(show['name']),
+        ...(show['id'] === id && typeof show['description'] === 'string' ? { description: show['description'] } : {}),
         art: pictures(show['images']).map((picture) => picture.url),
         still: listSized(show['images']),
         count: count(show['total_episodes']) ?? first.total,

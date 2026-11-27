@@ -197,15 +197,14 @@ describe('the CHECK-pinned vocabularies do not drift', () => {
 /* ══ One subtype register, not two ══════════════════════════════════════════ */
 
 describe('the channel tiles are presentation over §5.3, not a second register', () => {
-  it('maps all nine tiles onto the seven subtypes that already exist', () => {
+  it('maps the channel tiles onto the seven subtypes that already exist', () => {
     const known = new Set(AFFILIATE_SUBTYPE_DEFINITIONS.map((d) => d.id));
     for (const tile of CREATOR_CHANNEL_TILES) {
       expect(known.has(tile.subtype)).toBe(true);
     }
-    // The three social tiles are the only ones that carry a platform, and they
-    // are what makes nine tiles out of seven subtypes.
+    // Social channels share a verification subtype and retain their platform.
     const platformed = CREATOR_CHANNEL_TILES.filter((t) => t.platform !== null);
-    expect(platformed.map((t) => t.id).sort()).toEqual(['instagram', 'tiktok', 'youtube']);
+    expect(platformed.map((t) => t.id).sort()).toEqual(['instagram', 'tiktok', 'x', 'youtube']);
     expect(new Set(platformed.map((t) => t.subtype))).toEqual(new Set(['social_creator']));
   });
 

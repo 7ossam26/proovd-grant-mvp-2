@@ -94,7 +94,8 @@
   .ff > .support-shelf .support-shelf__cover-hit span { display:none; }
   /* A spread pile: the page dims a little behind the row of covers, and a
      tap on it gathers the pile back. The shelf line goes with the books. */
-  .ff > .support-shelf .support-shelf__scrim { display:block; position:fixed; inset:0; border:0; padding:0; margin:0; background:rgb(1 23 8 / 16%); opacity:0; pointer-events:none; transition:opacity .25s; }
+  .ff > .support-shelf .support-shelf__scrim { display:block; position:fixed; inset:0; border:0; padding:0; margin:0; background:rgb(1 23 8 / 38%); opacity:0; pointer-events:none; transition:opacity .2s; }
+  .ff > .support-shelf[data-spread] { z-index:80; }
   .ff > .support-shelf[data-spread] .support-shelf__scrim { opacity:1; pointer-events:auto; }
   .ff > .support-shelf .support-shelf__scrim[hidden] { display:block; }
   .ff > .support-shelf .support-shelf__bar { transition:opacity .2s; }
@@ -111,4 +112,32 @@
    (or waiting to). The covers come alive once it has landed in its corner. */
 @media(max-width:600px) {
   .support-shelf:not([data-book-phase='shelved']) :is(.support-shelf__cover-hit, .support-shelf__spine-hit) { pointer-events:none; }
+}
+/* Shared mobile guide dock, alongside the page heading. Render large, shrink to rest. */
+@media(max-width:600px) {
+  .ff[data-flow-page="faqs"] .support-shelf { --guide-aspect:.6974; }
+  .ff[data-flow-page="rewards"] .support-shelf { --guide-aspect:.6914498141; }
+  .ff[data-flow-page] .support-shelf[data-guide-docked] {
+    --shelf-height:64px; --cover-height:64px; --cover-width:calc(64px * var(--guide-aspect,.66593)); --rise:0px; --book-rest:cover;
+    position:fixed; width:var(--cover-width); height:64px; margin:0; transform:none; transition:none;
+  }
+  .ff[data-flow-page] .support-shelf[data-guide-docked] .support-shelf__book {
+    height:var(--guide-cover-height,min(44svh,360px)); width:calc(var(--guide-cover-height,min(44svh,360px)) * var(--guide-aspect,.66593)); margin-left:calc(var(--guide-cover-height,min(44svh,360px)) * var(--guide-aspect,.66593) * -.5);
+  }
+  .ff[data-flow-page] .support-shelf[data-guide-docked] .support-shelf__perspective { perspective:calc(var(--guide-cover-height,min(44svh,360px)) * 1.732); }
+  .ff[data-flow-page] .support-shelf[data-guide-docked] :is(.support-shelf__anchor,.support-shelf__cover-hit) {
+    position:fixed; left:50%; top:var(--guide-cover-top,50%); right:auto; bottom:auto;
+    height:var(--guide-cover-height,min(44svh,360px)); width:calc(var(--guide-cover-height,min(44svh,360px)) * var(--guide-aspect,.66593)); transform:translateX(-50%);
+  }
+  .ff[data-flow-page] .support-shelf[data-guide-docked] .support-shelf__bar,
+  .ff[data-flow-page] .support-shelf[data-guide-docked] .support-shelf__cover-hit span { display:none; }
+  .ff[data-flow-page] .support-shelf[data-guide-docked] [data-floating] .support-shelf__perspective { animation:support-book-float .7s ease-in-out infinite; }
+  .ff[data-flow-page] .support-shelf[data-guide-docked] .support-shelf__scrim { display:block; position:fixed; inset:0; border:0; background:rgb(1 23 8 / 38%); opacity:0; pointer-events:none; }
+  .ff[data-flow-page] .support-shelf[data-guide-docked][data-spread] .support-shelf__scrim { opacity:1; pointer-events:auto; }
+  .ff[data-flow-page] .support-shelf[data-guide-docked] .support-shelf__scrim[hidden] { display:none; }
+  .ff[data-input-active='true']:has(.ff-guide-heading) .support-shelf[data-guide-docked] { visibility:hidden; }
+  .ff .support-shelf[data-guide-docked][data-guide-dock-ready='false'] { visibility:hidden; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .ff[data-flow-page] .support-shelf[data-guide-docked] [data-floating] .support-shelf__perspective { animation:none; }
 }

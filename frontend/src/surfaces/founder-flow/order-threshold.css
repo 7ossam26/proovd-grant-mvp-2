@@ -20,7 +20,7 @@
 .ff-threshold__guide { position:absolute; left:1753px; top:837px; width:221px; padding:0; border:0; background:none; cursor:pointer; }
 .ff-threshold__guide img { display:block; width:221px; height:319px; object-fit:fill; }
 .ff-threshold__guide span { display:block; margin-top:20px; color:#a2afa8; font:400 18px/1.5 'Satoshi',sans-serif; }
-@media(max-width:600px) {
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  .ff-threshold { overflow:auto; }
  /* Top to bottom: title, amount, note, button, then the guide. It used to be
     column-reverse, which packs content from the BOTTOM of the screen, so on a
@@ -45,7 +45,7 @@
  .ff-threshold__guide span { font-size:14px; }
 }
 
-@media(min-width:601px) {
+@media (min-width:601px) and (not ((pointer:coarse) and (max-height:500px) and (max-width:960px))) {
  .ff-threshold__column { left:575px; top:330px; width:898px; }
  .ff-threshold__note { font-size:48px; line-height:67px; }
  .ff-threshold__sub { font-size:24px; line-height:34px; }
@@ -67,13 +67,61 @@
    screen. The title's line was 56px tall for 28px letters, a leftover from
    the desktop size; it is 1.25 now. Continue takes the flow's phone size,
    HELP answers a touch over 44px, and the number pad's key says "done". */
-@media(max-width:600px) {
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  .ff-threshold__stage { padding-top:calc(36px + var(--ph-shelf,88px) + env(safe-area-inset-top)); padding-bottom:calc(36px + var(--ph-shelf,88px) + env(safe-area-inset-bottom)); }
  .ff-threshold__note { line-height:1.25; }
- .ff-threshold__continue { height:clamp(52px,7.4svh,60px); font-size:clamp(20px,3.1svh,25px); border-radius:14px; }
+ /* One size for the flow's main button on phones (the owner, 2026-11-26: threshold and voice were smaller than plans and FAQs): the same height, lettering and corners on all four. */
+ .ff-threshold__continue { height:clamp(52px,calc(3.81svh + 32.2px),60px); margin-top:24px; font-size:clamp(22px,calc(2.26svh + 9.65px),26px); font-weight:900; border-radius:14px; }
+ /* The owner (2026-11-26): Continue sits closer under the number box (the desktop's 48px was too far on a phone). */
  .ff-threshold__help { padding:8px; margin:-8px; }
  /* While the number is typed on a short screen the box sits closer to its
     title and is a little shorter, so the title stays clear of the logo bar
     above the number pad. Unchanged at 812px. */
  .ff[data-input-active='true'] .ff-threshold__panel,.ff[data-input-active='true'] .ff-threshold__panel[data-empty='true'] { margin-top:clamp(14px,calc(12.4svh - 64.9px),36px); height:clamp(116px,calc(19.2svh - 5.9px),150px); }
+}
+
+/* Phones, typing (2026-11-26). The owner: the caret was blue, glitchy and ran
+   from "Ex:" down past the number; the lift above the number pad was jumpy and
+   choppy; after tapping off, the page stayed up and squished; the text under
+   the box should animate away while typing. So:
+   - the caret is black, and the field sits on the number's own line (the 56px
+     "100"), so the caret is the digits' height and starts where they start;
+   - the page fits one screen and cannot scroll (overflow: clip, which iOS
+     cannot scroll either). iOS used to scroll it to show the field while
+     keyboardLift.ts lifted it too, and never scrolled it back. The guide book
+     docks beside the title now, so the old 88px bottom room for it goes;
+   - while typing, the text under the box fades and folds away, and comes back
+     on tapping off; the box keeps its full size unless the screen is short
+     (keyboardLift's data-kb-compact, set below 330px of room), and then it
+     shrinks smoothly instead of snapping. */
+@media (max-width:600px) {
+ .ff[data-flow-page='threshold'] { --kb-compact-below:330px; }
+ .ff-threshold { overflow:clip; }
+ .ff-threshold__stage { padding-top:calc(68px + env(safe-area-inset-top)); padding-bottom:calc(16px + env(safe-area-inset-bottom)); }
+ .ff-threshold__input { top:50px; bottom:auto; height:56px; padding-top:0; padding-bottom:0; line-height:56px; caret-color:#000; }
+ .ff-threshold__panel { transition:height .28s cubic-bezier(.22,1,.36,1), margin-top .28s cubic-bezier(.22,1,.36,1); }
+ .ff[data-input-active='true'] .ff-threshold__panel,
+ .ff[data-input-active='true'] .ff-threshold__panel[data-empty='true'] { margin-top:20px; height:150px; }
+ .ff[data-input-active='true'][data-kb-compact] .ff-threshold__panel,
+ .ff[data-input-active='true'][data-kb-compact] .ff-threshold__panel[data-empty='true'] { margin-top:14px; height:116px; }
+ .ff-threshold__body { max-height:14em; overflow:hidden; transition:opacity .2s ease, max-height .28s cubic-bezier(.22,1,.36,1), margin-top .28s cubic-bezier(.22,1,.36,1); }
+ .ff[data-input-active='true'] .ff-threshold__body { max-height:0; margin-top:0; opacity:0; }
+ /* Short of room, "(number of pre-orders)" folds away too, so the title,
+    the box and the keyboard all stay in view. */
+ .ff-threshold__sub { max-height:3em; overflow:hidden; transition:opacity .2s ease, max-height .28s cubic-bezier(.22,1,.36,1), margin-top .28s cubic-bezier(.22,1,.36,1); }
+ .ff[data-input-active='true'][data-kb-compact] .ff-threshold__sub { max-height:0; margin-top:0; opacity:0; }
+}
+@media (max-width:600px) and (prefers-reduced-motion:reduce) {
+ .ff-threshold__panel, .ff-threshold__body, .ff-threshold__sub { transition:none; }
+}
+
+/* Phones (2026-11-26), the owner: "(number of pre-orders)" smaller and on the
+   title's left edge right under it; the number box higher; the line under it
+   smaller and running the full width (with the owner's own words,
+   ThresholdStep.tsx). */
+@media (max-width:600px) {
+ .ff-threshold__column > .ff-guide-heading { margin-bottom:0; }
+ .ff-threshold__sub { align-self:flex-start; margin-top:6px; font-size:15px; line-height:20px; font-weight:600; text-align:left; letter-spacing:0; }
+ .ff-threshold__panel,.ff-threshold__panel[data-empty='true'] { margin-top:20px; }
+ .ff-threshold__body { align-self:stretch; width:100%; max-width:none; margin-top:18px; font-size:16px; line-height:1.45; text-align:left; text-wrap:wrap; }
 }

@@ -21,7 +21,7 @@ import type { Database } from '../../db/client.js';
 import type { Auth } from '../../auth/auth.js';
 import { auditEvents } from '../../db/schema/integrity.js';
 import { affiliateProspects } from '../../db/schema/affiliates.js';
-import { affiliateSignupProfiles } from '../../db/schema/affiliate-signup.js';
+import { affiliateSignupProfiles, currentAffiliateSignup } from '../../db/schema/affiliate-signup.js';
 import {
   affiliateAccessActions,
   affiliateDeletionRequests,
@@ -89,7 +89,7 @@ function text(value: unknown): string | null {
  * relationship starts at `prospect`, exactly where recruitment starts one.
  */
 export async function assignProspectToCampaign(
-  deps: CreatorMutationDeps,
+  deps: { db: Pick<Database, 'select' | 'transaction'> },
   input: {
     prospectId: string;
     campaignId: string;
@@ -234,7 +234,7 @@ export async function recordCreatorAccessAction(
   const [profile] = await deps.db
     .select({ claimedUserId: affiliateSignupProfiles.claimedUserId })
     .from(affiliateSignupProfiles)
-    .where(eq(affiliateSignupProfiles.prospectId, input.prospectId))
+    .where(currentAffiliateSignup(eq(affiliateSignupProfiles.prospectId, input.prospectId)))
     .limit(1);
 
   const [prior] = await deps.db
@@ -337,7 +337,7 @@ export async function recordCreatorDeletionRequest(
   const [profile] = await deps.db
     .select({ claimedUserId: affiliateSignupProfiles.claimedUserId })
     .from(affiliateSignupProfiles)
-    .where(eq(affiliateSignupProfiles.prospectId, input.prospectId))
+    .where(currentAffiliateSignup(eq(affiliateSignupProfiles.prospectId, input.prospectId)))
     .limit(1);
 
   const requestId = await deps.db.transaction(async (tx) => {
@@ -566,7 +566,7 @@ export async function correctAffiliateAccountField(
     const [profile] = await tx
       .select()
       .from(affiliateSignupProfiles)
-      .where(eq(affiliateSignupProfiles.prospectId, input.prospectId))
+      .where(currentAffiliateSignup(eq(affiliateSignupProfiles.prospectId, input.prospectId)))
       .for('update')
       .limit(1);
     if (!profile) {
@@ -594,7 +594,7 @@ export async function correctAffiliateAccountField(
     await tx
       .update(affiliateSignupProfiles)
       .set({ [property]: newValue })
-      .where(eq(affiliateSignupProfiles.prospectId, input.prospectId));
+      .where(currentAffiliateSignup(eq(affiliateSignupProfiles.prospectId, input.prospectId)));
 
     await tx.insert(auditEvents).values({
       actor: input.who.actor,
@@ -701,7 +701,7 @@ export async function sendCreatorPasswordRecovery(
       email: affiliateSignupProfiles.email,
     })
     .from(affiliateSignupProfiles)
-    .where(eq(affiliateSignupProfiles.prospectId, input.prospectId))
+    .where(currentAffiliateSignup(eq(affiliateSignupProfiles.prospectId, input.prospectId)))
     .limit(1);
   if (!profile?.claimedUserId || !profile.email) {
     return invalid(
@@ -750,7 +750,7 @@ export async function refreshCreatorStripeAccount(
   const [profile] = await deps.db
     .select({ connectedAccountId: affiliateSignupProfiles.connectedAccountId })
     .from(affiliateSignupProfiles)
-    .where(eq(affiliateSignupProfiles.prospectId, input.prospectId))
+    .where(currentAffiliateSignup(eq(affiliateSignupProfiles.prospectId, input.prospectId)))
     .limit(1);
   if (!profile?.connectedAccountId) {
     return invalid(

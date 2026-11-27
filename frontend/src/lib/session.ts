@@ -111,14 +111,11 @@ export function readSession(): Promise<Resolved> {
   if (!inFlight) {
     const startedAt = generation;
     inFlight = load().then((resolved) => {
-      // Only cache an answer that is still about the current identity. A read
-      // that started before an invalidation is answering a question nobody is
-      // asking any more; the caller still gets its result (it asked for it),
-      // but it must not become what the next caller reads.
-      if (generation === startedAt) {
-        cached = resolved;
-        inFlight = null;
-      }
+      // A late read must not restore an earlier identity, even in the hook
+      // that started the request before somebody switched accounts.
+      if (generation !== startedAt) return readSession();
+      cached = resolved;
+      inFlight = null;
       return resolved;
     });
   }
@@ -138,7 +135,8 @@ export function useSession(): SessionHook {
     () => cached ?? { status: 'loading' },
   );
 
-  const run = useCallback(() => {
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
     let live = true;
     void readSession().then((resolved) => {
       if (live) setSession(resolved);
@@ -146,15 +144,13 @@ export function useSession(): SessionHook {
     return () => {
       live = false;
     };
-  }, []);
-
-  useEffect(() => run(), [run]);
+  }, [revision]);
 
   const refresh = useCallback(() => {
     invalidateSession();
     setSession({ status: 'loading' });
-    run();
-  }, [run]);
+    setRevision(value => value + 1);
+  }, []);
 
   return { session, refresh };
 }

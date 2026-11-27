@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Directory } from './Directory.js';
+import { squareImage } from '../../../lib/squareImage.js';
+
+vi.mock('../../../lib/squareImage.js', () => ({ squareImage: vi.fn() }));
 
 type SeenRequest = { url: string; method: string; body: Record<string, unknown> | null };
 let requests: SeenRequest[] = [];
@@ -42,6 +45,21 @@ afterEach(() => {
 });
 
 describe('Admin Founder creation', () => {
+  it('shows uploaded photos, preset avatars and initials beside founder names', async () => {
+    const photo = 'data:image/png;base64,AAAA';
+    const founders = [
+      { legalName: 'Braden', avatar: photo },
+      { legalName: 'Maya', avatar: 'preset:02' },
+      { legalName: 'Sam', avatar: null },
+    ].map(founder => ({ ...founder, prospectId: founder.legalName, typeLabel: 'Proposed', workflowStatus: 'Invited' }));
+    vi.stubGlobal('fetch', async () => response(200, { founders }));
+    render(<Directory onOpenFounder={vi.fn()} />);
+    const cell = async (name: string) => (await screen.findByText(name)).closest('button')!;
+    expect((await cell('Braden')).querySelector('img')).toHaveAttribute('src', photo);
+    expect((await cell('Maya')).querySelector('img')).toHaveAttribute('src', '/assets/avatars/cutout-02.webp');
+    expect(within(await cell('Sam')).getByText('S')).toBeInTheDocument();
+  });
+
   it('creates the Founder draft and leaves invitation delivery to the Invite stage', async () => {
     const user = userEvent.setup();
     const openFounder = vi.fn();
@@ -78,7 +96,35 @@ describe('Admin Founder creation', () => {
     });
     expect(requests.some((request) => request.url.includes('create-and-invite'))).toBe(false);
     expect(requests.some((request) => /\/send$/.test(request.url))).toBe(false);
+    expect(requests.some(request => request.url.endsWith('/avatar-suggestion'))).toBe(false);
     await waitFor(() => expect(openFounder).toHaveBeenCalledWith('prospect-1'));
+  });
+
+  it('previews a pasted photo and saves it on the newly created draft', async () => {
+    const user = userEvent.setup();
+    const openFounder = vi.fn();
+    const image = 'data:image/webp;base64,UklGRg==';
+    vi.mocked(squareImage).mockResolvedValue(image);
+    render(<Directory onOpenFounder={openFounder} />);
+    await user.click(await screen.findByRole('button', { name: 'Create Founder' }));
+    const form = within(screen.getByRole('dialog', { name: 'Create Founder' }));
+    await user.type(form.getByLabelText('Founder name'), 'Maya Hassan');
+    await user.type(form.getByLabelText('Email'), 'maya@example.com');
+    await user.type(form.getByLabelText('Business'), 'Maya Labs');
+    const paste = form.getByRole('textbox', { name: 'Paste a picture or image link' });
+    await user.click(paste);
+    await user.paste('https://yt3.ggpht.com/profile');
+    expect(form.getByRole('button', { name: 'Create Founder' })).toBeDisabled();
+    const file = new File(['copied image'], 'clipboard.png', { type: 'image/png' });
+    fireEvent.paste(paste, { clipboardData: { files: [file], getData: () => 'https://example.com/picture' } });
+    expect(await form.findByRole('img', { name: 'The picture prepared for Maya' })).toHaveAttribute('src', image);
+    expect(squareImage).toHaveBeenCalledWith(file);
+    expect(requests.some(request => request.method !== 'GET')).toBe(false);
+    await user.click(form.getByRole('button', { name: 'Create Founder' }));
+    await waitFor(() => expect(openFounder).toHaveBeenCalledWith('prospect-1'));
+    expect(requests.filter(request => request.url.endsWith('/avatar-suggestion'))).toEqual([
+      { method: 'PUT', url: '/api/admin/founders/draft-1/avatar-suggestion', body: { image } },
+    ]);
   });
 });
 

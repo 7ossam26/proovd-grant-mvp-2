@@ -50,7 +50,7 @@ import type { Database } from '../db/client.js';
 import { founderAccessActions } from '../db/schema/founder-workspace.js';
 import { founderGhostBans } from '../db/schema/fulfillment.js';
 import { affiliateAccessActions } from '../db/schema/creator-workspace.js';
-import { affiliateSignupProfiles } from '../db/schema/affiliate-signup.js';
+import { affiliateSignupProfiles, currentAffiliateSignup } from '../db/schema/affiliate-signup.js';
 
 /** What a standing read concluded. `null` means "in good standing". */
 export type StandingBlock =
@@ -227,7 +227,7 @@ export async function readCreatorStanding(
     .from(affiliateAccessActions)
     .leftJoin(
       affiliateSignupProfiles,
-      eq(affiliateSignupProfiles.prospectId, affiliateAccessActions.prospectId),
+      currentAffiliateSignup(eq(affiliateSignupProfiles.prospectId, affiliateAccessActions.prospectId)),
     )
     .where(
       or(

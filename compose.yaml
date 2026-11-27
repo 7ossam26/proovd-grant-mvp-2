@@ -18,6 +18,18 @@ services:
       retries: 20
     restart: unless-stopped
 
+  reels-reader:
+    build:
+      context: .
+      dockerfile: tools/reels-reader/Dockerfile
+    environment:
+      APIFY_TIKTOK_FREE_TOKEN: ${APIFY_TIKTOK_FREE_TOKEN:-}
+      APISH_TIKTOK_FREE_KEY: ${APISH_TIKTOK_FREE_KEY:-}
+    init: true
+    shm_size: 256mb
+    mem_limit: 1g
+    restart: unless-stopped
+
   app:
     build:
       context: .
@@ -30,8 +42,10 @@ services:
       PORT: 3000
       APP_BASE_URL: http://localhost:3000
       DATABASE_URL: postgresql://proovd:proovd_local@postgres:5432/proovd
+      INSTAGRAM_REELS_READER_URL: http://reels-reader:3100
       STRIPE_MODE: test
-      RESEND_BASE_URL: https://api.resend.com
+      LOCAL_EMAIL_TESTING: "true"
+      RESEND_API_KEY: ""
       TRUST_PROXY_HOPS: 0
       DRAFT_VERIFY_LIMIT: 1000
       INVITATION_LINKS_REUSABLE: "true"
@@ -41,6 +55,8 @@ services:
     volumes:
       - proovd_development_uploads:/app/.development-storage
     depends_on:
+      reels-reader:
+        condition: service_started
       postgres:
         condition: service_healthy
     healthcheck:

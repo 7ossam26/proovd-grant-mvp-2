@@ -103,6 +103,7 @@ function VerifyScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
   const { leave } = useFlowNav();
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const stopArrival = useRef<() => void>(() => {});
 
   // Read once, during the first render: `FlowPage` resets the module value in
   // its own layout effect, and a later re-render would read the reset.
@@ -115,7 +116,7 @@ function VerifyScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
   const [focused, setFocused] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
-  const localTesting = canSkipEmailForLocalTesting({
+  const localTesting = loaded.localEmailTesting === true || canSkipEmailForLocalTesting({
     dev: import.meta.env.DEV,
     mode: import.meta.env.MODE,
     hostname: window.location.hostname,
@@ -126,7 +127,8 @@ function VerifyScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
   );
 
   useLayoutEffect(() => {
-    return stageRelayIn(root.current, direction.current ?? 1, RELAY);
+    stopArrival.current = stageRelayIn(root.current, direction.current ?? 1, RELAY);
+    return () => stopArrival.current();
   }, []);
 
   // Desktop keeps a single-line address. Mobile shows the full address wrapped
@@ -216,7 +218,7 @@ function VerifyScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
                 value={address}
                 data-focus={focused ? 'on' : undefined}
                 onChange={(event) => change(event.target.value)}
-                onFocus={() => setFocused(true)}
+                onFocus={() => { stopArrival.current(); setFocused(true); }}
                 onBlur={() => setFocused(false)}
                 onKeyDown={(event) => {
                   // Enter advances only where the page's single control is a
@@ -234,7 +236,7 @@ function VerifyScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
               type="button"
               className="ff-verify__pencil"
               aria-label="Edit email address"
-              onClick={() => field.current?.focus()}
+              onClick={() => field.current?.focus({ preventScroll: true })}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
                 <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25Zm17.71-10.2a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z" />

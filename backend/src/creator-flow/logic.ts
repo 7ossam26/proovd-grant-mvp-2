@@ -36,10 +36,10 @@
  */
 
 /**
- * The nine channel tiles (0055 `affiliate_signup_channel_type_known`).
+ * The channel tiles (0103 `affiliate_signup_channel_type_known`).
  *
- * Nine tiles over §5.3's seven subtypes — the reference splits social into
- * YouTube, TikTok, and Instagram. `AFFILIATE_SUBTYPE_DEFINITIONS` remains the
+ * Channel choices over §5.3's seven subtypes — the reference splits social into
+ * YouTube, TikTok, Instagram, and X. `AFFILIATE_SUBTYPE_DEFINITIONS` remains the
  * single authority for verification evidence; a tile is presentation over a
  * subtype plus a platform, and there is exactly one subtype register in this
  * product.
@@ -48,6 +48,7 @@ export const CHANNEL_TILE_IDS: readonly string[] = [
   'youtube',
   'tiktok',
   'instagram',
+  'x',
   'newsletter',
   'podcast',
   'community',

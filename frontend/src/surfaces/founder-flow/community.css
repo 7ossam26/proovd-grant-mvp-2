@@ -52,7 +52,7 @@
 .community__saved-check { width:65%; height:65%; }
 .community__sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 @keyframes community-field-in { from { opacity:0; } to { opacity:1; } }
-@media(max-width:760px) {
+@media (max-width:760px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  .community { --community-unit:.7px; }
  .community__canvas { position:relative; top:auto; left:auto; width:100%; height:auto; min-height:100svh; padding:130px 20px 40px; transform:none; }
  .community__header { top:30px; left:24px; right:24px; }
@@ -76,7 +76,7 @@
 /* Phones: title, bubbles and Skip are one group, centred on the screen. The
    80px above clears the logo bar and the 80px below keeps Skip above the
    fixed Back button. */
-@media(max-width:600px) {
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  .community__canvas { display:flex; flex-direction:column; justify-content:center; padding:80px 20px; }
  /* Its bubbles are all absolutely placed, so as a flex item with auto side
     margins it would shrink to nothing; it keeps its full (max 480px) width. */
@@ -92,7 +92,7 @@
    the whole page is in sight with Skip above Back. The smallest bubble is
    still 65px across. Skip, HELP and the open bubble's close answer a touch
    over 44px. */
-@media(max-width:600px) {
+@media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  .community { --bu:clamp(.48px,calc(.0452svh + .193px),.56px); }
  .community__canvas { padding-block:clamp(64px,calc(9.04svh + 6.6px),80px); }
  .community__header button { padding:14px 8px; margin:-14px -8px; }
@@ -140,3 +140,29 @@
 @keyframes community-pop { from { opacity:0; scale:.5; } }
 @keyframes community-fade { from { opacity:0; } }
 @media(prefers-reduced-motion:reduce) { .community h1, .community__bubble, .community__continue { animation:none; } }
+
+/* Phones (2026-11-26), the owner: "center this vertically ... when active it
+   goes wayyyyyy up, I want it centred between the top of the page and the
+   keyboard".
+   - At rest the group (title, bubbles, Skip) was centred on the whole screen,
+     so with the top bar over the top of it (8px down, 44px tall) it sat high.
+     It is centred in the room under the bar: 26px more padding above than
+     below (half the bar's 52px), the same total as before.
+   - While the link is typed, the open bubble's field and "Change community"
+     above it were placed from the bottom of the full page, which on an
+     iPhone is not where the keyboard's top is once Safari pans the page to
+     the field; it ended at the very top. Now they are centred, as one group,
+     in the visible room between the top bar (which follows Safari's pan) and
+     the keyboard, read from keyboardLift (--kb-top, the pan; --kb-room, the
+     room under the bar). The field glides there on its own top transition. */
+@media (max-width:600px) {
+ .ff[data-flow-page='community'] { --kb-nav-clear:60px; }
+ .community { --community-pad:clamp(64px,calc(9.04svh + 6.6px),80px); }
+ .community__canvas { padding-top:calc(var(--community-pad) + 26px); padding-bottom:calc(var(--community-pad) - 26px); }
+ .ff[data-flow-page='community'][data-input-active='true'] > .ff-mobile-nav { top:calc(var(--kb-top,0px) + 8px); }
+ /* The group: "Change community" (24px) and a 12px gap above the 72px field. */
+ .ff[data-input-active='true'] .community__field {
+  /* The room runs from 8px under the bar to 20px over the keys; +6px puts the group midway between the bar and the keys. */
+  --row-top:calc(var(--kb-top,0px) + 60px + (var(--kb-room,210px) - 72px - 36px) / 2 + 6px + 36px - var(--community-pad) - 26px);
+ }
+}

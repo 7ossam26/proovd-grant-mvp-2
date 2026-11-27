@@ -265,6 +265,7 @@ export interface ClaimPolicy {
 }
 
 export interface ClaimView {
+  localEmailTesting?: boolean;
   passwordPrepared?: boolean;
   profile: ClaimProfileState;
   policies: ClaimPolicy[];

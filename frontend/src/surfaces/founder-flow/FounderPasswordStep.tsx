@@ -56,7 +56,7 @@ function PasswordForm({ campaignId }: { campaignId: string }) {
   }
 
   return (
-    <form className="ff-money" onSubmit={submit}>
+    <form className="ff-money" data-kb-group onSubmit={submit}>
       <div data-anim="head">
         <h1 className="ff-build__title">Secure your Founder account</h1>
         <p className="ff-money__lede">

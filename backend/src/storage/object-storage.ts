@@ -75,6 +75,8 @@ export interface ObjectStorage {
   presignUpload(input: PresignInput): Promise<PresignedUpload>;
   /** Reads the object back for §12's verification. Throws if it is not there. */
   getObject(key: string): Promise<StoredObject>;
+  /** Server-generated derivatives only; browser originals still use presigned PUT. */
+  putObject?(input: { key: string; contentType: string; body: Buffer }): Promise<void>;
   /**
    * Development-only same-origin receiver. Production R2 implementations do
    * not expose this: their presigned URL still sends the bytes straight to R2.
@@ -261,6 +263,11 @@ export function createR2Storage(config: R2Config): ObjectStorage {
       return { url, requiredHeaders, expiresAt, key: input.key, bucket: config.bucket };
     },
 
+    async putObject({ key, contentType, body }) {
+      const { url } = sign('PUT', key, 120, { host, 'content-type': contentType });
+      const response = await fetch(url, { method: 'PUT', headers: { 'content-type': contentType }, body: new Uint8Array(body), signal: AbortSignal.timeout(120_000) });
+      if (!response.ok) throw new Error(`object storage answered ${response.status} saving derivative`);
+    },
     async getObject(key) {
       const { url } = sign('GET', key, 60, { host });
       const response = await fetch(url);
@@ -301,6 +308,9 @@ export function createMemoryStorage(bucket = 'test-bucket'): ObjectStorage & {
     browserUploadOrigin: null,
     put(key, contentType, body) {
       objects.set(key, { contentType, body });
+    },
+    async putObject({ key, contentType, body }) {
+      objects.set(key, { contentType, body: Buffer.from(body) });
     },
     has(key) {
       return objects.has(key);
@@ -359,11 +369,23 @@ export function createDevelopmentStorage(input: {
     };
   };
 
+  async function saveObject({ key, contentType, body }: { key: string; contentType: string; body: Buffer }) {
+    const storedBody = Buffer.from(body);
+    if (input.directory) {
+      const files = objectPaths(key);
+      await mkdir(input.directory, { recursive: true });
+      await writeFile(files.body!, storedBody);
+      await writeFile(files.metadata!, JSON.stringify({ key, contentType }), 'utf8');
+    }
+    objects.set(key, { contentType, body: storedBody });
+  }
+
   return {
     configured: true,
     bucket,
     // The receiver is on the application origin, already allowed by `self`.
     browserUploadOrigin: null,
+    putObject: saveObject,
     browserUploadReceiver: {
       path: DEVELOPMENT_UPLOAD_PATH,
       maxBytes: input.maxBytes,

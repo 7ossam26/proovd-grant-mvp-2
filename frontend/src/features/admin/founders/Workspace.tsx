@@ -72,6 +72,7 @@ import { buildSearchCorpus, SearchDialog, type SearchItem } from './dialogs/Sear
 import { SettingsDialog, type SettingsTool } from './dialogs/SettingsDialog.js';
 import { openCaseCount, SupportDialog } from './dialogs/SupportDialog.js';
 import { Toast, useToast } from './dialogs/Toast.js';
+import { TestJourneyDialog } from './dialogs/TestJourneyDialog.js';
 import { readPanel } from './stages/recordGroup.js';
 
 /* ── The stage screens, resolved by convention rather than by a second list ── */
@@ -161,6 +162,7 @@ type WorkspaceOverlay =
   | { kind: 'history' }
   | { kind: 'deletion-request' }
   | { kind: 'delete-founder' }
+  | { kind: 'restart-test' }
   | { kind: 'stages' }
   | { kind: 'settings' }
   | { kind: 'detail'; title: string; body: string }
@@ -501,6 +503,9 @@ export function Workspace({ prospectId, onBack }: Props) {
           </small>
         </div>
         <nav className="record-tools">
+          {detail.testJourneyRestart && campaign && (
+            <button type="button" onClick={() => setOverlay({ kind: 'restart-test' })}>Restart test journey</button>
+          )}
           <button type="button" onClick={() => setOverlay({ kind: 'message' })}>
             Message
           </button>
@@ -576,6 +581,7 @@ export function Workspace({ prospectId, onBack }: Props) {
 
       {Screen ? (
         <Screen
+          key={campaign?.campaignId}
           detail={detail}
           panel={panel}
           stageId={shown}
@@ -601,6 +607,10 @@ export function Workspace({ prospectId, onBack }: Props) {
         </section>
       )}
 
+      {overlay?.kind === 'restart-test' && campaign && (
+        <TestJourneyDialog prospectId={prospectId} campaignId={campaign.campaignId} name={header.preferredName}
+          onClose={closeOverlay} onRestart={() => { setPicked('invite'); load(); }} />
+      )}
       {overlay?.kind === 'stages' ? (
         <StageMenu
           shown={shown}

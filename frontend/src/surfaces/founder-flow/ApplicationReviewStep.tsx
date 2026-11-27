@@ -1,3 +1,4 @@
+import { FlowPageHeader } from './FlowMobileChrome.js';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { founderFlowPath } from '@proovd/shared';
@@ -292,7 +293,7 @@ function ApplicationReviewScreen({
   return (
     <section className="ff-application-review" data-reviewwait="1">
       <div className="ff-application-review__stage" data-page-stage="1" ref={stageRef}>
-      <header className="ff-application-review__top">
+      <FlowPageHeader as="header" className="ff-application-review__top">
         <img
           src="/assets/proovd-logo.svg"
           alt="Proovd"
@@ -307,7 +308,7 @@ function ApplicationReviewScreen({
             </button>
           }
         />
-      </header>
+      </FlowPageHeader>
 
 
         <div className="ff-application-review__lockup">

@@ -8,7 +8,7 @@
  * it runs on the signed-in account's own matches at `/creator-invitation/me`.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { appRoutes } from '../../routes.js';
@@ -104,6 +104,7 @@ beforeEach(() => {
     requests.push({ url, method, body });
 
     // Who is signed in, and what their account holds.
+    if (url === '/api/affiliate-invitation/a-used-invitation/claimed-account' && account) return respond(200, { claimed: true });
     if (url === '/api/account/me') return account ? respond(200, { account: { role: 'affiliate', email: account.profile.email, name: 'Wren Castillo' } }) : respond(401, {});
     if (url === '/api/auth/sign-in/email') { account = made ?? account; return respond(200, {}); }
     if (url === '/api/creator/matches') {
@@ -139,7 +140,11 @@ beforeEach(() => {
       account = { ...account, profile: { ...account.profile, ...(body as Partial<AccountMatches['profile']>) } };
       return respond(200, { profile: account.profile });
     }
-    if (url === '/api/auth/sign-out') { account = null; return respond(200, {}); }
+    if (url === '/api/auth/sign-out') {
+      if (refusal) return respond(refusal.status, refusal.body);
+      account = null;
+      return respond(200, {});
+    }
     if (url === '/api/creator/payouts') return respond(200, { payouts });
     if (url === '/api/creator/payouts/link') {
       return respond(503, { error: 'unavailable', title: 'Payout setup could not be opened', whatHappened: 'Payout setup is not switched on in this environment.', next: 'Contact Proovd and a person will help.' });
@@ -233,6 +238,21 @@ describe('the creator invitation flow', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm email' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Email codes for creator invitations are not switched on yet.');
     expect(requests.find(request => request.method === 'PATCH')?.body).toEqual({ email: 'wren@bench.example' });
+  });
+
+  it('requires the six-digit local test code before password setup', async () => {
+    state.localEmailTesting = true;
+    const user = userEvent.setup();
+    renderAt(`/creator-invitation/${TOKEN}/email`);
+    await user.click(await screen.findByRole('button', { name: 'Confirm email' }));
+    const digit = await screen.findByLabelText('Digit 1 of 6');
+    await user.click(digit);
+    await user.paste('111111');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await user.click(digit);
+    await user.paste('000000');
+    await screen.findByLabelText('New Password');
+    expect(requests.some(request => request.url.includes('/email-code'))).toBe(false);
   });
 
   it('makes the account at the password step, signs in, and shows the founder pitches waiting', async () => {
@@ -463,6 +483,69 @@ describe('the creator’s homepage', () => {
     await user.click(within(panel).getByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/signin'));
     expect(requests.some(request => request.url === '/api/auth/sign-out' && request.method === 'POST')).toBe(true);
+  });
+
+  it('lets a creator leave their dashboard and sign into admin in the same tab', async () => {
+    const user = userEvent.setup();
+    const creatorFetch = fetch;
+    let adminSignedIn = false;
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (url === '/api/auth/sign-in/email') {
+        expect(account).toBeNull();
+        expect(JSON.parse(String(init?.body)).email).toBe('admin@example.com');
+        adminSignedIn = true;
+        return respond(200, {});
+      }
+      if (adminSignedIn && url === '/api/account/me') {
+        return respond(200, { account: { role: 'admin', name: 'Admin', email: 'admin@example.com' } });
+      }
+      if (adminSignedIn && url === '/api/admin/me') {
+        return respond(200, { id: 'admin-1', name: 'Admin', email: 'admin@example.com', prerequisiteKeys: [] });
+      }
+      if (adminSignedIn && url === '/api/admin/founders') return respond(200, { founders: [] });
+      return creatorFetch(url, init);
+    });
+    const router = renderAt('/admin');
+    await user.click(await screen.findByRole('button', { name: 'Go to my account' }));
+    await user.click(await screen.findByRole('button', { name: 'Settings' }));
+    const panel = await screen.findByRole('dialog', { name: 'Settings' });
+    refusal = { status: 503, body: {} };
+    await user.click(within(panel).getByRole('button', { name: 'Sign out' }));
+    expect((await within(panel).findByRole('alert')).textContent).toContain('Try again');
+    expect(router.state.location.pathname).toBe('/creator-invitation/me/home');
+    refusal = null;
+    await user.click(within(panel).getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/signin'));
+    await act(() => router.navigate('/admin'));
+    await user.type(await screen.findByLabelText(/email address/i), 'admin@example.com');
+    await user.type(screen.getByLabelText(/^password$/i), 'test-password');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/founders'));
+    const stylesheet = await waitFor(() => {
+      const link = document.querySelector('link[href="/admin-founders.css"]');
+      if (!link) throw new Error('Waiting for the admin panel stylesheet');
+      return link;
+    });
+    fireEvent.load(stylesheet);
+    expect(await screen.findByRole('heading', { name: 'All Founders' })).toBeTruthy();
+  });
+
+  it('rechecks an open admin tab after the creator signed out elsewhere', async () => {
+    const router = renderAt('/admin/founders');
+    await screen.findByText('This area is not available to your account');
+    account = null;
+    fireEvent.focus(window);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/signin'));
+    expect(router.state.location.search).toBe('?next=%2Fadmin%2Ffounders');
+  });
+
+  it('can switch accounts directly from a refused admin page', async () => {
+    const user = userEvent.setup();
+    const router = renderAt('/admin/founders');
+    await user.click(await screen.findByRole('button', { name: 'Sign out and switch accounts' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/signin'));
+    expect(router.state.location.search).toBe('?next=%2Fadmin%2Ffounders');
+    expect(account).toBeNull();
   });
 
   it('has the settings on every page of the homepage, with the picture they show', async () => {

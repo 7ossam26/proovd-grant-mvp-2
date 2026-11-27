@@ -12,6 +12,8 @@ import { describe, expect, it } from 'vitest';
 import * as shared from '@proovd/shared';
 import * as restated from '../affiliates/showcase-shape.js';
 import { publicAddresses, refusedTarget, type WebGet } from '../affiliates/public-web.js';
+import { channelMetricsReader } from '../affiliates/channel-metrics.js';
+import { siteIconReader } from '../affiliates/site-icon.js';
 import {
   findAppleShow,
   lookupChannel,
@@ -26,6 +28,7 @@ import {
   readTiktokEmbed,
   readXPost,
   readYoutubeAudience,
+  readYoutubeLifetimeViews,
   readYoutubeChannelId,
   readYoutubeFeed,
   readYoutubeProfile,
@@ -39,6 +42,15 @@ import { readPostArticle, readPostStill, tidyArticle } from '../live/post-stills
 
 /** A 2×2 PNG, small enough to write out. */
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkYPjPwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==';
+
+const loomId = '0123456789abcdef0123456789abcdef';
+it('plays Loom shares in the embed player and preserves signed native video addresses', () => {
+  for (const read of [shared.readVideoAddress, restated.readVideoAddress]) {
+    expect(read('https://www.loom.com/share/' + loomId + '?sid=123')?.embed).toBe('https://www.loom.com/embed/' + loomId);
+    const url = 'https://media.example/lesson.mp4?signature=abc';
+    expect(read(url)).toMatchObject({ url, native: true });
+  }
+});
 
 const ADDRESSES = [
   'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s',
@@ -102,6 +114,60 @@ describe('the showcase shape, restated for the backend', () => {
 });
 
 describe('what a showcase may hold', () => {
+  it('keeps the course cover independently of gallery pictures and validates its image and link', () => {
+    const course = { title: 'Course from Deva', url: 'https://course.example/classes', cover: PNG };
+    const parsed = parseShowcase({ course });
+    expect(parsed).toMatchObject({ ok: true, showcase: { course, pictures: [] } });
+    expect(parsed.ok && shared.hasShowcase(parsed.showcase)).toBe(true);
+    expect(parseShowcase({ course: { cover: PNG } })).toMatchObject({ ok: true, showcase: { course: { cover: PNG, url: null, title: null } } });
+    expect(parseShowcase({ course: { ...course, cover: 'bad image' } }).ok).toBe(false);
+    expect(parseShowcase({ course: { ...course, url: 'javascript:bad' } }).ok).toBe(false);
+    expect(parseShowcase({ course: null, pictures: [PNG] })).toMatchObject({ ok: true, showcase: { pictures: [PNG] } });
+  });
+
+  it('keeps a mixed display order and rejects missing, repeated or unknown slots', () => {
+    const value = { videos: [{ url: 'https://youtu.be/11111111111' }], pictures: [PNG], course: { cover: PNG } };
+    const displayOrder = ['picture', 'video', 'course'];
+    expect(parseShowcase({ ...value, displayOrder })).toMatchObject({ ok: true, showcase: { displayOrder } });
+    for (const invalid of [['video', 'course'], ['course', 'course', 'video'], ['video', 'picture', 'other']]) {
+      expect(parseShowcase({ ...value, displayOrder: invalid }).ok).toBe(false);
+    }
+    expect(parseShowcase(value).ok).toBe(true);
+  });
+
+  it('counts the actual platform across videos, articles and community posts', () => {
+    const videos = [1, 2, 3].map(n => ({ url: `https://youtu.be/${String(n).repeat(11)}`, platform: 'tiktok' }));
+    const clips = [1, 2, 3].map(n => ({ url: `https://www.tiktok.com/@maya/video/713742396598259230${n}` }));
+    const articles = ['one.example', 'www.two.example'].flatMap(host => [1, 2, 3].map(n => ({
+      url: `https://${host}/posts/${n}`, title: String(n), body: [{ kind: 'paragraph', text: 'Text' }],
+    })));
+    const showcase = { videos: [...videos, ...clips], posts: articles };
+    const result = parseShowcase(showcase);
+    expect(result.ok && result.showcase.videos).toHaveLength(6);
+    expect(result.ok && result.showcase.posts).toHaveLength(6);
+    expect(parseShowcase({ ...showcase, messages: [{ community: 'youtube', text: 'Fourth' }] })).toMatchObject({ ok: false, code: 'out_of_range' });
+    expect(parseShowcase({ ...showcase, posts: [...articles, { ...articles[0], url: 'https://two.example/fourth' }] })).toMatchObject({ ok: false, code: 'out_of_range' });
+    expect(parseShowcase({ ...showcase, messages: [{ community: 'reddit', text: 'First' }] }).ok).toBe(true);
+  });
+
+  it('round-trips framing for a thumbnail and leaves TikToks and Reels in their native frame', () => {
+    const crop = { fit: 'cover', x: 88, y: 19, zoom: 140 };
+    for (const url of ADDRESSES) {
+      const address = shared.readVideoAddress(url);
+      if (!address) continue;
+      const canCrop = address.platform !== 'tiktok' && !address.url.startsWith('https://www.instagram.com/reel/');
+      expect(shared.canCropThumbnail(address)).toBe(canCrop);
+      const result = parseShowcase({ videos: [{ url, thumbnail: PNG, crop }] });
+      expect(result.ok && result.showcase.videos[0]?.crop).toEqual(canCrop ? crop : undefined);
+      if (result.ok) expect(parseShowcase(result.showcase)).toEqual(result);
+    }
+    const send = (value: unknown) => parseShowcase({ videos: [{ url: ADDRESSES[0], thumbnail: PNG, crop: value }] });
+    expect(send({ ...crop, fit: 'contain', zoom: 300 })).toMatchObject({ ok: true, showcase: { videos: [{ crop: { fit: 'contain', zoom: 300 } }] } });
+    for (const value of [{ ...crop, x: -1 }, { ...crop, y: 101 }, { ...crop, zoom: 99 }, { ...crop, zoom: 301 }, { ...crop, fit: 'fill' }]) {
+      expect(send(value).ok).toBe(false);
+    }
+  });
+
   it('keeps three videos, three pictures and four numbers, each read from what was sent', () => {
     const parsed = parseShowcase({
       videos: [
@@ -285,7 +351,6 @@ describe('reading a channel from its address', () => {
       suggested: [
         { label: 'Average views', value: '400K' },
         { label: 'Average likes', value: '8K' },
-        { label: 'Engagement rate', value: '2%' },
         { label: 'Posts a week', value: '1' },
       ],
       audience: '21.4M subscribers',
@@ -297,7 +362,35 @@ describe('reading a channel from its address', () => {
       note: null,
     });
     // Only addresses the server built itself, on YouTube: never the one that was typed.
-    expect(asked).toEqual(['https://www.youtube.com/@veritasium', `https://www.youtube.com/feeds/videos.xml?channel_id=${CHANNEL_ID}`]);
+    expect(asked).toEqual(['https://www.youtube.com/@veritasium', `https://www.youtube.com/feeds/videos.xml?channel_id=${CHANNEL_ID}`, `https://www.youtube.com/playlist?list=UU${CHANNEL_ID.slice(2)}&hl=en`, `https://www.youtube.com/channel/${CHANNEL_ID}/about?hl=en`]);
+  });
+
+  it('backfills an existing YouTube channel once and ignores video-level views', async () => {
+    const channel = 'https://www.youtube.com/channel/' + CHANNEL_ID;
+    const url = channel + '/about?hl=en';
+    const about = '<script>var ytInitialData = ' + JSON.stringify({ data: [
+      { aboutChannelViewModel: { channelId: CHANNEL_ID, viewCountText: '9,174,741 views' } },
+      { videoRenderer: { viewCountText: '12 views' } },
+    ] }) + ';</script>';
+    const api = platforms({ [url]: about });
+    const read = channelMetricsReader(api.fetch);
+    const [first, second] = await Promise.all([read(channel), read(channel)]);
+    expect(first.lifetimeViews).toBe(9174741);
+    expect(second).toEqual(first);
+    expect((await read('https://example.org/course')).lifetimeViews).toBeNull();
+    expect(api.asked).toEqual([url]);
+  });
+
+  it('reads lifetime views from the matching About record, including zero', () => {
+    const page = (model: unknown) => '<script>var ytInitialData = ' + JSON.stringify({
+      data: [{ aboutChannelViewModel: model }, { videoRenderer: { viewCountText: '654 views' } }]
+    }) + ';</script>';
+    expect(readYoutubeLifetimeViews(page({ channelId: CHANNEL_ID, viewCountText: '9,174,741 views' }), CHANNEL_ID)).toBe(9174741);
+    expect(readYoutubeLifetimeViews(page({ channelId: CHANNEL_ID, viewCountText: '0 views' }), CHANNEL_ID)).toBe(0);
+    expect(readYoutubeLifetimeViews(page({ channelId: 'other', viewCountText: '999 views' }), CHANNEL_ID)).toBeNull();
+    expect(readYoutubeLifetimeViews(page({ channelId: CHANNEL_ID }), CHANNEL_ID)).toBeNull();
+    expect(parseShowcase({ reach: { lifetimeViews: -1 } }).ok).toBe(false);
+    expect(parseShowcase({ channels: [{ lifetimeViews: 123 }] }).ok).toBe(false);
   });
 
   it('says so, and asks nobody, where a platform does not let a channel be read', async () => {
@@ -307,15 +400,15 @@ describe('reading a channel from its address', () => {
       const found = await lookupChannel(address, fetch, nowhere);
       // The name in the address is still theirs to keep.
       expect(found).toMatchObject({ platform, listed: false, videos: [], suggested: [], profile: { handle, name: null, photo: null } });
-      expect('note' in found && found.note).toMatch(/paste the addresses of|add pictures/i);
+      expect('note' in found && found.note).toMatch(/could not read this Instagram profile|could not open that page/i);
     }
-    expect(asked).toEqual([]);
+    expect(asked).toEqual(['https://www.instagram.com/maya/embed/', 'https://www.instagram.com/maya/']);
     // YouTube or TikTok not answering is the same to Admin: paste the videos instead.
     expect(await lookupChannel('https://www.youtube.com/@nobody', fetch)).toMatchObject({ platform: 'youtube', listed: false, videos: [] });
     const quiet = await lookupChannel('https://www.tiktok.com/@maya', fetch);
     expect(quiet).toMatchObject({ platform: 'tiktok', listed: false, videos: [], profile: { handle: '@maya' } });
     expect('note' in quiet && quiet.note).toMatch(/could not read a TikTok channel.*paste the addresses of/i);
-    expect(asked).toEqual(['https://www.youtube.com/@nobody', 'https://www.tiktok.com/embed/@maya']);
+    expect(asked).toEqual(['https://www.instagram.com/maya/embed/', 'https://www.instagram.com/maya/', 'https://www.youtube.com/@nobody', 'https://www.tiktok.com/embed/@maya']);
     // A video's address is not a channel's, and is told apart from nonsense.
     expect(await lookupChannel('https://youtu.be/dQw4w9WgXcQ', fetch)).toMatchObject({ ok: false, code: 'invalid_value', message: 'That is the address of one video.' });
     expect(await lookupChannel('javascript:alert(1)', fetch)).toMatchObject({ ok: false, code: 'invalid_value' });
@@ -400,22 +493,25 @@ describe('reading a channel from its address', () => {
       platform: 'tiktok',
       listed: true,
       videos: [
-        { url: `https://www.tiktok.com/@maya.speaks/video/${first}`, platform: 'tiktok', title: 'Budgeting on a student loan #money', thumbnail: kept, views: 30_000, likes: null, publishedAt: '2026-11-15T12:00:00.000Z' },
-        { url: `https://www.tiktok.com/@maya.speaks/video/${second}`, platform: 'tiktok', title: null, thumbnail: kept, views: 60_000, likes: null, publishedAt: '2026-11-08T12:00:00.000Z' },
+        { url: `https://www.tiktok.com/@maya.speaks/video/${first}`, platform: 'tiktok', title: 'Budgeting on a student loan #money', thumbnail: null, coverSource: `${cover}-1`, views: 30_000, likes: null, publishedAt: '2026-11-15T12:00:00.000Z' },
+        { url: `https://www.tiktok.com/@maya.speaks/video/${second}`, platform: 'tiktok', title: null, thumbnail: null, coverSource: `${cover}-2`, views: 60_000, likes: null, publishedAt: '2026-11-08T12:00:00.000Z' },
         // A cover said to be somewhere else is never fetched: the video is listed without one.
         { url: `https://www.tiktok.com/@maya.speaks/video/${third}`, platform: 'tiktok', title: 'Rent or buy?', thumbnail: null, views: 30_000, likes: null, publishedAt: '2026-11-01T12:00:00.000Z' },
       ],
       // TikTok's embed gives views and dates, and no likes: so no likes or engagement are made up.
       suggested: [{ label: 'Average views', value: '40K' }, { label: 'Posts a week', value: '1' }],
       audience: '184K followers',
+      audienceCount: 184_200,
+      postViews: { [first]: 30_000, [second]: 60_000, [third]: 30_000 },
       profile: { handle: '@maya.speaks', name: 'Maya Speaks', photo: kept },
       sitePictures: [],
       posts: [],
       feed: null,
-      note: null,
+      note: 'The public feed supplied 3 posts.',
     });
     // TikTok's embed and its own picture hosts, and nowhere else.
     expect(asked.some((url) => url.includes('elsewhere.example'))).toBe(false);
+    expect(asked.some((url) => url.startsWith(cover))).toBe(false);
     expect(asked[0]).toBe('https://www.tiktok.com/embed/@maya.speaks');
 
     // Their likes in all, where TikTok states them, are offered as a number: it gives none for one video.
@@ -429,6 +525,40 @@ describe('reading a channel from its address', () => {
     const found = await lookupChannel('https://www.tiktok.com/@maya.speaks', empty.fetch);
     expect(found).toMatchObject({ platform: 'tiktok', listed: false, videos: [], audience: '184K followers', profile: { handle: '@maya.speaks', name: 'Maya Speaks', photo: null } });
     expect('note' in found && found.note).toMatch(/shows no public videos/);
+  });
+
+  it('merges TikTok’s embed and signed-out grid, picks the newest 30 and counts posts beyond the picker once', async () => {
+    const ids = Array.from({ length: 65 }, (_, n) => String(7100000000000000000n + BigInt(n)));
+    const handle = 'sample.tiktok';
+    const profile = 'https://www.tiktok.com/@' + handle;
+    const embed = '<script id="__FRONTITY_CONNECT_STATE__">' + JSON.stringify({ source: { data: { profile: {
+      userInfo: { uniqueId: handle }, videoList: [{ id: ids[0], playCount: 25 }, { id: ids[64], playCount: 105 }],
+    } } } }) + '</script>';
+    const fixture = platforms({ ['https://www.tiktok.com/embed/@' + handle]: embed });
+    const rendered = { platform: 'tiktok', handle, posts: ids.map(id => ({ id, url: profile + '/video/' + id, views: 100 })),
+      postViews: Object.fromEntries(ids.map(id => [id, 100])), totalPosts: 65 };
+    const result = await lookupChannel(profile + '?is_from_webapp=1', fixture.fetch, undefined, null, Date.now, undefined, async () => rendered);
+    if (!('videos' in result)) throw new Error('Expected a channel');
+    expect(result.videos.map(item => item.url)).toEqual(ids.slice(-30).reverse().map(id => profile + '/video/' + id));
+    expect(Object.keys(result.postViews!)).toHaveLength(65);
+    expect(Object.values(result.postViews!).reduce((a, b) => a + b, 0)).toBe(6430);
+    const exactPostViews = { ...rendered.postViews, [ids[0]!]: 97 };
+    const complete = await lookupChannel(profile, fixture.fetch, undefined, null, Date.now, undefined,
+      async () => ({ ...rendered, exactPostViews, lifetimeViews: 6497 }));
+    expect(complete).toMatchObject({ publicPostViewsTotal: 6497, totalPosts: 65, postViews: exactPostViews });
+    expect(complete).not.toHaveProperty('lifetimeViews');
+    for (const incomplete of [{ totalPosts: 66 }, { lifetimeViews: 6500 }, { exactPostViews: {} }]) {
+      const partial = await lookupChannel(profile, fixture.fetch, undefined, null, Date.now, undefined,
+        async () => ({ ...rendered, exactPostViews, lifetimeViews: 6497, ...incomplete }));
+      expect(partial).not.toHaveProperty('lifetimeViews');
+      expect(partial).not.toHaveProperty('publicPostViewsTotal');
+    }
+    const blocked = await lookupChannel(profile, fixture.fetch, undefined, null, Date.now, undefined,
+      async () => ({ platform: 'tiktok', handle, verificationRequired: true, totalPosts: 426, posts: [] }));
+    expect(blocked).toMatchObject({ note: expect.stringContaining('2 of 426'), postViews: { [ids[0]!]: 25, [ids[64]!]: 105 } });
+    expect(blocked).not.toHaveProperty('lifetimeViews');
+    const other = await lookupChannel(profile, fixture.fetch, undefined, null, Date.now, undefined, async () => ({ ...rendered, handle: 'someone.else' }));
+    expect(other).toMatchObject({ videos: [{ views: 105 }, { views: 25 }] });
   });
 
   it('reads a podcast from Spotify’s own embed of it: the show, its art and its latest episode', async () => {
@@ -474,6 +604,7 @@ describe('reading a channel from its address', () => {
     });
     expect(asked).toEqual([
       `https://open.spotify.com/embed/show/${SHOW}`,
+      `https://open.spotify.com/show/${SHOW}`,
       'https://image-cdn-fa.spotifycdn.com/image/show-640',
       'https://image-cdn-fa.spotifycdn.com/image/episode-300',
       'https://itunes.apple.com/search?media=podcast&entity=podcast&limit=10&term=Money%20Talks',
@@ -495,6 +626,25 @@ describe('reading a channel from its address', () => {
       playable: true,
       video: { url: `https://open.spotify.com/episode/${EPISODE}`, platform: 'spotify', title: '#12 Budgeting on a student loan', thumbnail: kept },
     });
+  });
+
+  it('distinguishes a verification page, denied access and an unreachable website from a readable empty page', async () => {
+    const url = 'https://course.example/promotion/';
+    const { fetch } = platforms({});
+    for (const [reason, note] of [
+      ['browser_verification', /requires browser verification/], ['access_denied', /denied Proovd access/],
+    ] as const) {
+      const found = await lookupChannel(url, fetch, async (_url, options) => {
+        options.onAccessDenied?.(reason);
+        return null;
+      });
+      expect(found).toMatchObject({ pageReadFailed: true, sitePictures: [], note: expect.stringMatching(note) });
+    }
+    expect(await lookupChannel(url, fetch, nowhere)).toMatchObject({ pageReadFailed: true, note: expect.stringContaining('could not open') });
+    const empty = sites({ [url]: { type: 'text/html', body: '<title>Free course</title>' } });
+    const read = await lookupChannel(url, fetch, empty.web);
+    expect(read).not.toHaveProperty('pageReadFailed');
+    expect(read).toMatchObject({ profile: { name: 'Free course' }, sitePictures: [] });
   });
 
   it('reads a website’s own pictures for Admin to choose from', async () => {
@@ -690,11 +840,184 @@ describe('reading one video from its address', () => {
     expect(held.ok && held.video.thumbnail?.startsWith('data:image/png;base64,')).toBe(true);
   });
 
+  it('reads a profile when its embed is unavailable and explains an age restriction even with posts in its metadata', async () => {
+    const url = 'https://www.instagram.com/therossharkness/';
+    const head = '<meta property="og:url" content="' + url + '"><meta property="og:type" content="profile">' +
+      '<meta property="og:title" content="Ross Harkness (&#064;therossharkness)">' +
+      '<meta property="og:description" content="450K Followers, 607 Following, 1,567 Posts">';
+    const gate = { title: 'Restricted profile', description: 'You must be 24 years old or over to see this profile' };
+    const body = '<main><a href="/OtherUser/reel/TheirClip/"><img src="https://scontent.cdninstagram.com/other.jpg"></a>' +
+      '<a href="/therossharkness/reel/OwnedClip/"><img alt="One post" src="https://scontent.cdninstagram.com/owned.jpg"></a></main>';
+    const fixture = platforms({ [url + 'embed/']: '<p>Profile may have been removed</p>', [url]: head + body +
+      '<script type="application/json">' + JSON.stringify({ route: { props: { gating: gate } } }) + '</script>' });
+    const found = await lookupChannel(url, fixture.fetch);
+    expect(found).toMatchObject({ profile: { handle: '@therossharkness', name: 'Ross Harkness' }, audience: '450K followers',
+      profileRestricted: true, videos: [], listed: false, note: expect.stringContaining('aged 24 and over') });
+    expect(found).not.toHaveProperty('audienceCount');
+    expect(fixture.asked).toEqual([url + 'embed/', url]);
+    expect(await channelMetricsReader(fixture.fetch)(url)).toEqual({ lifetimeViews: null, audience: '450K followers' });
+    const open = await lookupChannel(url, platforms({ [url]: head + body }).fetch);
+    expect(open).toMatchObject({ listed: true, videos: [{ url: 'https://www.instagram.com/reel/OwnedClip/', coverSource: 'https://scontent.cdninstagram.com/owned.jpg' }] });
+    expect(await lookupChannel(url, platforms({ [url]: head.replace(url, 'https://www.instagram.com/other/') + body }).fetch))
+      .toMatchObject({ listed: false, audience: null, videos: [] });
+  });
+
+  it('combines the public profile tiles and embed, and gives a current restriction precedence', async () => {
+    const url = 'https://www.instagram.com/maya/';
+    const cover = 'https://media.cdninstagram.com/cover.jpg';
+    const embed = JSON.stringify({ contextJSON: JSON.stringify({ context: { username: 'maya', graphql_media: [
+      { shortcode_media: { shortcode: 'Embed01', is_video: true, display_url: cover, play_count: 1234 } },
+    ] } }) });
+    const page = '<meta property="og:url" content="' + url + '"><meta property="og:type" content="profile">' +
+      '<main><a href="/maya/p/Embed01/"><img></a><a href="/maya/reel/Extra01/"><img src="' + cover + '"></a></main>';
+    const publicResult = await lookupChannel(url, platforms({ [url]: page, [url + 'embed/']: embed }).fetch);
+    expect(publicResult).toMatchObject({ listed: true, videos: [
+      { url: url.replace('maya/', 'reel/Extra01/'), coverSource: cover },
+      { url: url.replace('maya/', 'reel/Embed01/'), coverSource: cover, views: 1234 },
+    ] });
+    const gate = '<script type="application/json">{"props":{"gating":{"title":"Restricted profile","description":"You must be 24 years old or over to see this profile."}}}</script>';
+    expect(await lookupChannel(url, platforms({ [url]: page + gate, [url + 'embed/']: embed }).fetch))
+      .toMatchObject({ profileRestricted: true, listed: false, videos: [] });
+  });
+
+  it('reads the signed-out Reels tab past a small embed and keeps unique recent reels and their counters', async () => {
+    const root = 'https://www.instagram.com/maya/';
+    const ids = Array.from({ length: 34 }, (_, n) => 'Clip' + String(n).padStart(4, '0'));
+    const cover = 'https://media.cdninstagram.com/r.jpg';
+    const gridOrder = [ids[1]!, ids[0]!, ...ids.slice(6).reverse()];
+    const grid = { handle: 'maya', platform: 'instagram', gridOrder, posts: ids.map((id, views) => ({
+      id, url: root + 'reel/' + id + '/', cover, views,
+    })) };
+    const embed = JSON.stringify({ contextJSON: JSON.stringify({ context: { username: 'maya', graphql_media:
+      ids.slice(0, 6).map(shortcode => ({ shortcode_media: { shortcode, is_video: true, play_count: 200 } })) } }) });
+    const got = await lookupChannel(root + 'reels/', platforms({ [root + 'embed/']: embed }).fetch, undefined, null, Date.now, async () => grid);
+    if (!('videos' in got)) throw new Error('lookup failed');
+    expect(got.videos).toHaveLength(30);
+    expect(got.gridOrder).toEqual(gridOrder);
+    expect(got.videos.map(post => post.url)).toEqual(gridOrder.map(id => 'https://www.instagram.com/reel/' + id + '/'));
+    expect(got.videos[2]).toMatchObject({ url: 'https://www.instagram.com/reel/Clip0033/', coverSource: cover, views: 33 });
+    expect(got.postViews?.Clip0001).toBe(200);
+    expect(new Set(got.videos.map(post => post.url)).size).toBe(30);
+  });
+
+  it('reads the public Instagram embed with photo posts, reels and their matching covers', async () => {
+    const cover = 'https://example.cdninstagram.com/thumb.jpg';
+    const media = [true, false, true].map((is_video, at) => ({ shortcode_media: {
+      shortcode: ['TestClip1', 'TestPhoto2', 'TestClip1'][at], is_video, display_url: 'https://unrelated.example/pic.jpg',
+      display_resources: [{ config_width: 480, src: cover }], edge_media_to_caption: { edges: [{ node: { text: 'The caption' } }] },
+    } }));
+    const embed = JSON.stringify({ contextJSON: JSON.stringify({ context: { username: 'maya', full_name: 'Maya', followers_count: 6400, graphql_media: media } }) });
+    const { fetch } = platforms({ 'https://www.instagram.com/maya/embed/': embed });
+    const result = await lookupChannel('https://www.instagram.com/maya/', fetch);
+    expect(result).toMatchObject({ listed: true, profile: { handle: '@maya' }, audience: '6.4K followers', videos: [
+      { url: 'https://www.instagram.com/reel/TestClip1/', coverSource: cover, title: 'The caption' },
+      { url: 'https://www.instagram.com/p/TestPhoto2/', coverSource: cover },
+    ] });
+  });
+
+  it('reads the latest 30 uploads, enriches them from the feed, and excludes recommendations', async () => {
+    const videos = Array.from({ length: 34 }, (_, i) => ({ lockupViewModel: {
+      contentId: i === 0 ? 'bbbbbbbbbbb' : String(i).padStart(11, '0'),
+      metadata: { lockupMetadataViewModel: { title: { content: 'Clip ' + i }, metadata: { contentMetadataViewModel: {
+        metadataRows: [{ metadataParts: [{ accessibilityLabel: '1.2K views' }] }],
+      } } } },
+    } }));
+    const playlist = { contents: { twoColumnBrowseResultsRenderer: { tabs: [{ tabRenderer: { content: {
+      sectionListRenderer: { contents: [{ itemSectionRenderer: { contents: videos } }] },
+    } } }] } }, sidebar: videos[33] };
+    const { fetch } = platforms({
+      ['https://www.youtube.com/channel/' + CHANNEL_ID]: CHANNEL_PAGE,
+      ['https://www.youtube.com/feeds/videos.xml?channel_id=' + CHANNEL_ID]: FEED,
+      ['https://www.youtube.com/playlist?list=UU' + CHANNEL_ID.slice(2) + '&hl=en']: '<script>var ytInitialData = ' + JSON.stringify(playlist) + ';</script>',
+    });
+    const found = await lookupChannel('https://www.youtube.com/channel/' + CHANNEL_ID, fetch);
+    if (!('videos' in found)) throw Error('Expected a channel');
+    expect(found.videos).toHaveLength(30);
+    expect(found.videos[0]).toMatchObject({ url: 'https://www.youtube.com/shorts/bbbbbbbbbbb', views: 600_000 });
+    expect(found.videos[29]).toMatchObject({ title: 'Clip 29', views: 1200 });
+  });
+
+  it('tries only the hostname with the icon directory when the public course blocks both requests', async () => {
+    const called: string[] = [];
+    const read = siteIconReader(async (url, options) => {
+      called.push(url);
+      if (!url.startsWith('https://www.google.com/')) { options.onAccessDenied?.('browser_verification'); return null; }
+      return { url, type: 'image/png', bytes: Buffer.from(PNG.split(',')[1]!, 'base64') };
+    });
+    expect(await read('https://course.example/promotion/?ref=sample')).toBe(PNG);
+    expect(called.at(-1)).toBe('https://www.google.com/s2/favicons?domain=course.example&sz=128');
+  });
+
+  it('tries a declared website icon, falls back to the root favicon, and caches the answer', async () => {
+    const host = 'https://campus.example';
+    const called: string[] = [];
+    const icon = siteIconReader(async url => {
+      called.push(url);
+      const page = url === host + '/course';
+      if (!page && !url.endsWith('/favicon.ico')) return null;
+      return { url, type: page ? 'text/html' : 'image/png', bytes: page ? Buffer.from('<link rel="icon" href="missing.png">') : Buffer.from(PNG.split(',')[1]!, 'base64') };
+    });
+    expect(await Promise.all([icon(host + '/course'), icon(host + '/course')])).toEqual([PNG, PNG]);
+    expect(called).toEqual([host + '/course', host + '/missing.png', host + '/favicon.ico']);
+    expect(await siteIconReader(async () => null, async () => false)(host)).toBeNull();
+    const offline = siteIconReader(async url => url.startsWith('https://www.google.com/s2/')
+      ? { url, type: 'image/png', bytes: Buffer.from(PNG.split(',')[1]!, 'base64') } : null, async () => true);
+    expect(await offline(host)).toBe(PNG);
+  });
+
+  it('uses the exact public post page when its embed has no usable cover', async () => {
+    const url = 'https://www.instagram.com/reel/Post001/';
+    const still = Buffer.from(PNG.split(',')[1]!, 'base64');
+    const page = (canonical: string) => '<meta property="og:url" content="' + canonical + '"><meta name="twitter:image" content="https://scontent.cdninstagram.com/post.jpg?a=1&amp;b=2"><meta property="og:title" content="A studio tour">';
+    const cover = 'https://scontent.cdninstagram.com/post.jpg?a=1&b=2';
+    const { fetch, asked } = platforms({ [url + 'embed/']: '<img class="Avatar" src="https://scontent.cdninstagram.com/avatar.jpg">', [url]: page('https://www.instagram.com/artist/p/Post001/'), [cover]: still });
+    expect(await resolveVideo(url, fetch)).toMatchObject({ video: { title: 'A studio tour', thumbnail: PNG } });
+    expect(asked).toEqual([url + 'embed/', url, cover]);
+    for (const canonical of ['https://www.instagram.com/artist/', 'https://www.instagram.com/p/Another/']) {
+      const fallback = platforms({ [url]: page(canonical), [cover]: still });
+      expect(await resolveVideo(url, fallback.fetch)).toMatchObject({ video: { thumbnail: null } });
+      expect(fallback.asked).not.toContain(cover);
+    }
+  });
+
+  it('preserves per-post view counts for both main and secondary channels independently of lifetime totals', () => {
+    const counts = { Reel007: 15_000, Reel008: 0 };
+    const main = { postViews: counts };
+    const channel = { url: 'https://www.instagram.com/test/', postViews: counts, lifetimeViews: 40000 };
+    expect(parseShowcase({ reach: main, channels: [channel] })).toMatchObject({ ok: true, showcase: { reach: main, channels: [channel] } });
+    const tiktok = { postViews: { '7100000000000000000': 105 }, lifetimeViews: 105, lifetimeViewsFromPosts: true };
+    expect(parseShowcase({ reach: tiktok, channels: [{ url: 'https://www.tiktok.com/@maya', ...tiktok }] })).toMatchObject({
+      ok: true, showcase: { reach: tiktok, channels: [tiktok] },
+    });
+    expect(parseShowcase({ reach: { postViews: { Reel007: -1 } } }).ok).toBe(false);
+  });
+
+  it('reports the minimum age from the media error without taking an unrelated image', async () => {
+    const url = 'https://www.instagram.com/reel/Df98wPDtnA5/';
+    const props = { page_type: 'MEDIA', failure_reason: 'MA', restricted_age: 24 };
+    const payload = { require: [['route', [{ rootView: { resource: { __dr: 'PolarisErrorRoot.react' }, props } }]]] };
+    const { fetch, asked } = platforms({ [url]: '<script type="application/json">' + JSON.stringify(payload) + '</script><meta property="og:url" content="' + url + '"><meta property="og:image" content="https://scontent.cdninstagram.com/logo.jpg">' });
+    expect(await resolveVideo(url, fetch)).toMatchObject({ minimumAge: 24, video: { thumbnail: null } });
+    expect(asked).toEqual([url + 'embed/', url]);
+  });
+
+  it('takes an embed cover immediately and falls back to the post when that image expires', async () => {
+    const url = 'https://www.instagram.com/p/Post002/';
+    const cdn = 'https://photos.cdninstagram.com/';
+    const embed = '<img class="EmbeddedMediaImage" src="' + cdn + 'embed.jpg" alt="On stage">';
+    const still = Buffer.from(PNG.split(',')[1]!, 'base64');
+    const usable = platforms({ [url + 'embed/']: embed, [cdn + 'embed.jpg']: still });
+    expect(await resolveVideo(url, usable.fetch)).toMatchObject({ video: { thumbnail: PNG } });
+    expect(usable.asked).not.toContain(url);
+    const expired = platforms({ [url + 'embed/']: embed, [url]: '<meta property="og:url" content="' + url + '"><meta property="og:image" content="' + cdn + 'fresh.jpg">', [cdn + 'fresh.jpg']: still });
+    expect(await resolveVideo(url, expired.fetch)).toMatchObject({ video: { thumbnail: PNG, title: 'On stage' } });
+  });
+
   it('takes a reel or any other link as it is, and refuses what is not a video', async () => {
     const { fetch, asked } = platforms({});
     expect(await resolveVideo('https://www.instagram.com/reel/C8Qk1zJy0aB/?igsh=x', fetch)).toEqual({ ok: true, playable: true, video: { url: 'https://www.instagram.com/reel/C8Qk1zJy0aB/', platform: 'instagram', title: null, thumbnail: null } });
     expect(await resolveVideo('https://club.example.org/events/spring-fair', fetch)).toMatchObject({ ok: true, playable: false, video: { platform: 'other' } });
-    expect(asked).toEqual([]);
+    expect(asked).toEqual(['https://www.instagram.com/reel/C8Qk1zJy0aB/embed/', 'https://www.instagram.com/reel/C8Qk1zJy0aB/']);
     expect(await resolveVideo('https://www.tiktok.com/@maya', fetch)).toMatchObject({ ok: false, code: 'invalid_value' });
     expect(await resolveVideo(null, fetch)).toMatchObject({ ok: false, code: 'invalid_value' });
   });
@@ -836,6 +1159,22 @@ describe('a podcast’s episodes, from Spotify’s Web API with Proovd’s own k
     ],
   });
 
+  it('reads only a Spotify-specific listener figure disclosed by the publisher, even when episodes come from Apple', async () => {
+    const url = 'https://open.spotify.com/show/' + SHOW;
+    const description = 'Our podcast reaches over 12,500 monthly listeners on Spotify.';
+    const { spotify } = api({ ok: true, show: { ...SHOWN, description } });
+    expect(await lookupChannel(url, platforms({}).fetch, nowhere, spotify)).toMatchObject({ audience: '12,500+ monthly listeners' });
+    const page = '<meta property="og:url" content="' + url + '"><meta property="og:description" content="' + description + '">';
+    const embed = 'https://open.spotify.com/embed/show/' + SHOW;
+    const entries = { [embed]: EMBED, [searchFor('Money Talks')]: APPLE, [lookupFor(555)]: APPLE };
+    expect(await lookupChannel(url, platforms({ ...entries, [url]: page }).fetch)).toMatchObject({ audience: '12,500+ monthly listeners', videos: [{ platform: 'apple' }] });
+    for (const other of ['We have 12,500 monthly listeners across platforms.', 'Our podcast has 12,500 monthly plays on Spotify.',
+      'Our guest has 12,500 monthly listeners on Spotify.', 'Our podcast has 12,500 monthly listeners on Spotify and Apple.']) {
+      expect(await lookupChannel(url, platforms({ ...entries, [url]: page.replace(description, other) }).fetch)).toMatchObject({ audience: null });
+    }
+    expect(await lookupChannel(url, platforms({ [url]: page.replace(SHOW, '7ywcdUyAXA3dNFKU4xjFeY') }).fetch)).toMatchObject({ audience: null });
+  });
+
   it('lists a show’s episodes from Spotify itself, to play in Spotify’s player, and asks nobody else', async () => {
     const picture = Buffer.from(PNG.split(',')[1]!, 'base64');
     const { fetch, asked } = platforms({ [LARGE]: picture });
@@ -898,14 +1237,17 @@ describe('what is written on a picture', () => {
     const parsed = parseShowcase({
       // The same picture twice is one picture, and the words sent with the second go with it, not with the next.
       pictures: [PNG, PNG, other],
-      captions: ['  The club’s   1st meeting ', 'lost with its picture', `${'word '.repeat(40)}`, 'for no picture'],
+      pictureCrops: [null, { fit: 'cover', x: 95, y: 50, zoom: 150 }, { fit: 'cover', x: 10, y: 35, zoom: 130 }],
+      captions: ['  The club’s   1st meeting ', 'lost with its picture', `${'word '.repeat(160)}`, 'for no picture'],
     });
     if (!parsed.ok) throw new Error(parsed.message);
     // The first picture keeps the words sent with it, tidied; the copy of it, and its words, are gone.
     expect(parsed.showcase.pictures[0]).toBe(PNG);
+    expect(parsed.showcase.pictureCrops).toEqual([null, { fit: 'cover', x: 10, y: 35, zoom: 130 }]);
+    expect(parseShowcase({ pictures: [PNG], pictureCrops: [{ fit: 'cover', x: 501, y: 50, zoom: 130 }] })).toMatchObject({ ok: false });
     expect(parsed.showcase.captions?.[0]).toBe('The club’s 1st meeting');
     expect(parsed.showcase.captions).toHaveLength(parsed.showcase.pictures.length);
-    expect((parsed.showcase.captions ?? []).every((caption) => caption.length <= 80)).toBe(true);
+    expect(parsed.showcase.captions?.[1]).toHaveLength(shared.SHOWCASE_LIMITS.caption);
     expect(parsed.showcase.captions).not.toContain('lost with its picture');
     // No words sent: every picture has none.
     expect(parseShowcase({ pictures: [PNG] })).toMatchObject({ ok: true, showcase: { pictures: [PNG], captions: [''] } });
@@ -946,7 +1288,7 @@ describe('community messages and other platforms', () => {
     expect(long.ok && long.showcase.messages[0]!.text.length).toBe(600);
   });
 
-  it('keeps up to four other platforms, each read from its own link', () => {
+  it('keeps every channel type, each read from its own link', () => {
     const parsed = parseShowcase({
       channels: [
         { platform: 'youtube', url: ' tiktok.com/@maya ', audience: ' 1.2M  followers ' },
@@ -974,7 +1316,9 @@ describe('community messages and other platforms', () => {
     };
     expect(refused([{ url: 'not an address', audience: '5K' }])).toBe('invalid_value');
     expect(refused([{ audience: '5K followers' }])).toBe('invalid_value');
-    expect(refused(['a', 'b', 'c', 'd', 'e'].map((name) => ({ url: `https://${name}.example/` })))).toBe('out_of_range');
+    const accounts = Array.from({ length: 24 }, (_, i) => ({ url: `https://www.youtube.com/@account${i}` }));
+    const saved = parseShowcase({ channels: accounts });
+    expect(saved.ok && saved.showcase.channels.map(channel => channel.url)).toEqual(accounts.map(channel => channel.url));
     for (const [address, platform] of [['https://www.youtube.com/@maya', 'youtube'], ['twitch.tv/maya', 'twitch'], ['https://kick.com/maya', 'kick'], ['https://www.reddit.com/r/money', 'reddit'], ['https://discord.gg/abc', 'discord'], ['https://podcasts.apple.com/us/podcast/id555', 'podcast'], ['https://mayaspeaks.example', 'website']] as const) {
       expect(shared.channelPlatformOf(address), address).toBe(platform);
       expect(restated.channelPlatformOf(address), address).toBe(platform);
@@ -999,13 +1343,36 @@ describe('community messages and other platforms', () => {
       ok: true,
       message: { community: 'x', text: 'just setting up my twttr & more\nsecond line pic.x.com/abc', username: '@jack', photo: null, url: 'https://x.com/jack/status/20' },
     });
-    expect(asked).toEqual([oembed('https://x.com/jack/status/20')]);
+    expect(asked).toEqual(['https://api.fxtwitter.com/2/status/20', oembed('https://x.com/jack/status/20')]);
     // A post X does not hand over says so; anything that is not a post is asked of nobody.
     expect(await readXPost('https://x.com/jack/status/21', fetch)).toMatchObject({ ok: false, code: 'unreadable' });
     const before = asked.length;
     expect(await readXPost('https://x.com/jack', fetch)).toMatchObject({ ok: false, code: 'invalid_value' });
     expect(await readXPost('https://evil.example/jack/status/20', fetch)).toMatchObject({ ok: false, code: 'invalid_value' });
     expect(asked).toHaveLength(before);
+  });
+
+  it('imports the avatar and ordered attachments of a media-only X post and keeps them when saved', async () => {
+    const photo = 'https://pbs.twimg.com/media/camera.jpg';
+    const poster = 'https://pbs.twimg.com/media/still.jpg';
+    const video = 'https://video.twimg.com/clip.mp4';
+    const gif = 'https://video.twimg.com/loop.mp4';
+    const avatar = 'https://pbs.twimg.com/profile_images/maya.jpg';
+    const { fetch, asked } = platforms({ 'https://api.fxtwitter.com/2/status/321': JSON.stringify({ status: {
+      id: '321', author: { screen_name: 'maya', avatar_url: avatar }, text: '', media: { all: [
+        { type: 'photo', url: photo, altText: 'A camera' },
+        { type: 'video', url: 'https://video.twimg.com/clip.m3u8', thumbnail_url: poster, formats: [{ container: 'mp4', url: video }] },
+        { type: 'gif', url: gif }, { type: 'photo', url: 'https://example.org/untrusted.jpg' },
+      ] },
+    } }) });
+    const imported = await readXPost('https://x.com/i/web/status/321', fetch);
+    const message = { community: 'x', text: '', url: 'https://x.com/maya/status/321', photo: avatar, username: '@maya', media: [
+      { type: 'photo', url: photo, alt: 'A camera' }, { type: 'video', url: video, poster }, { type: 'gif', url: gif },
+    ] };
+    expect(imported).toEqual({ ok: true, message });
+    expect(asked).toHaveLength(1);
+    expect(parseShowcase({ messages: [message] })).toMatchObject({ ok: true, showcase: { messages: [message] } });
+    expect(parseShowcase({ messages: [{ ...message, media: [{ type: 'video', url: 'https://example.org/movie.mp4' }] }] })).toMatchObject({ ok: false });
   });
 
   it('reads how many read a blog only where its own page says so', () => {
@@ -1119,4 +1486,19 @@ describe('a post that is writing, kept as words to read', () => {
     expect(await readPostArticle('https://club.example.org/gone.html', web)).toBeNull();
     expect(asked).toEqual(['https://club.example.org/week-zero.html', 'https://club.example.org/gone.html']);
   });
+});
+
+it('keeps a feedless newsletter edition with its cover and date if the article is unavailable', async () => {
+  const home = 'https://publisher.example/';
+  const date = '2026-11-20T10:00:00Z';
+  const record = 'a:' + JSON.stringify({ articles: [{ slug: 'issue-one', title: 'Issue One', publishDate: date }] }) + '\n';
+  const html = '<header><a href="/" aria-label="Homepage"><svg viewBox="0 0 20 20"><circle r="8"/></svg></a></header>' +
+    '<a href="/articles/issue-one"><img src="/cover.jpg"><h3>Issue One</h3><span>5 minutes</span></a>' +
+    '<script>self.__next_f.push(' + JSON.stringify([1, record]) + ')</script>';
+  const { web } = sites({ [home]: { type: 'text/html', body: html } });
+  const found = await lookupChannel(home, platforms({}).fetch, web);
+  expect(found).toMatchObject({ publicationLogo: expect.stringMatching(/^data:image\/svg\+xml;base64,/),
+    posts: [{ url: home + 'articles/issue-one', title: 'Issue One', publishedAt: new Date(date).toISOString(), cover: home + 'cover.jpg' }] });
+  const saved = parseShowcase({posts:[{url: home + 'articles/issue-one', title:'Issue One', publishedAt: date, body:[], cut:true}]});
+  expect(saved.ok && saved.showcase.posts[0]).toMatchObject({title:'Issue One', body:[], publishedAt: new Date(date).toISOString()});
 });

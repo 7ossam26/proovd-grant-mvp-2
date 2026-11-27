@@ -72,8 +72,9 @@ function CodeScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
   const { leave } = useFlowNav();
   const root = useRef<HTMLDivElement>(null);
   const boxes = useRef<Array<HTMLInputElement | null>>([]);
+  const stopArrival = useRef<() => void>(() => {});
   const submitLock = useRef(false);
-  const localTesting = canSkipEmailForLocalTesting({
+  const localTesting = loaded.localEmailTesting === true || canSkipEmailForLocalTesting({
     dev: import.meta.env.DEV,
     mode: import.meta.env.MODE,
     hostname: window.location.hostname,
@@ -99,7 +100,8 @@ function CodeScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
   if (direction.current === null) direction.current = flowDirection();
 
   useLayoutEffect(() => {
-    return stageRelayIn(root.current, direction.current ?? 1, RELAY);
+    stopArrival.current = stageRelayIn(root.current, direction.current ?? 1, RELAY);
+    return () => stopArrival.current();
     // Mount only: re-running it would stage the page a second time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -135,7 +137,7 @@ function CodeScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
         await beat;
         setRejected(true);
         setDigits(SLOTS.map(() => ''));
-        boxes.current[0]?.focus();
+        boxes.current[0]?.focus({ preventScroll: true });
       } finally {
         submitLock.current = false;
         setBusy(false);
@@ -149,7 +151,7 @@ function CodeScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
     const next = [...digits];
     next[index] = value;
     setDigits(next);
-    if (value && index < EMAIL_CODE_LENGTH - 1) boxes.current[index + 1]?.focus();
+    if (value && index < EMAIL_CODE_LENGTH - 1) boxes.current[index + 1]?.focus({ preventScroll: true });
     /*
      * The sixth digit advances, which is the reference's whole submit path.
      *
@@ -165,7 +167,7 @@ function CodeScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
     const pasted = value.replace(/\D/g, '').slice(0, EMAIL_CODE_LENGTH);
     if (!pasted) return;
     setDigits(SLOTS.map((slot) => pasted[slot] ?? ''));
-    boxes.current[Math.min(pasted.length, EMAIL_CODE_LENGTH) - 1]?.focus();
+    boxes.current[Math.min(pasted.length, EMAIL_CODE_LENGTH) - 1]?.focus({ preventScroll: true });
     if (pasted.length === EMAIL_CODE_LENGTH) void submit(pasted);
   }
 
@@ -180,7 +182,7 @@ function CodeScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
       setResendIn(EMAIL_CODE_RESEND_SECONDS);
       setDigits(SLOTS.map(() => ''));
       setRejected(false);
-      boxes.current[0]?.focus();
+      boxes.current[0]?.focus({ preventScroll: true });
     } catch {
       // Keep the current digits/code path intact and make Resend usable again.
       setResent(false);
@@ -198,11 +200,11 @@ function CodeScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
       <div className="ff-otp__stage">
         <div className="ff-otp__col" data-kb-group>
           <h1 className="ff-otp__head" data-stage-anim="head">
-            Enter the six digit code we just sent you
+            {localTesting ? 'Enter the six digit code for testing' : 'Enter the six digit code we just sent you'}
           </h1>
 
           <fieldset className="ff-otp__boxes" data-stage-anim="boxes" aria-busy={busy}>
-            <legend className="sr-only">The six-digit code we emailed you</legend>
+            <legend className="sr-only">{localTesting ? 'Six-digit test code' : 'The six-digit code we emailed you'}</legend>
             {/* The one sentence that keeps this screen from reading as a
                 sign-in, as the group's description. See the header. */}
             <p className="sr-only" id="ff-otp-scope">
@@ -232,7 +234,10 @@ function CodeScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
                     if (value.length === EMAIL_CODE_LENGTH) placeCode(value);
                     else place(index, value.slice(-1));
                   }}
-                  onFocus={(event) => event.currentTarget.select()}
+                  onFocus={(event) => {
+                    stopArrival.current();
+                    event.currentTarget.select();
+                  }}
                   onKeyDown={(event) => {
                     if (busy) return;
                     if (event.key === 'Enter') {
@@ -248,15 +253,15 @@ function CodeScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
                       const next = [...digits];
                       next[index - 1] = '';
                       setDigits(next);
-                      boxes.current[index - 1]?.focus();
+                      boxes.current[index - 1]?.focus({ preventScroll: true });
                     }
                     if (event.key === 'ArrowLeft' && index > 0) {
                       event.preventDefault();
-                      boxes.current[index - 1]?.focus();
+                      boxes.current[index - 1]?.focus({ preventScroll: true });
                     }
                     if (event.key === 'ArrowRight' && index < EMAIL_CODE_LENGTH - 1) {
                       event.preventDefault();
-                      boxes.current[index + 1]?.focus();
+                      boxes.current[index + 1]?.focus({ preventScroll: true });
                     }
                   }}
                   onPaste={(event) => {
@@ -277,7 +282,7 @@ function CodeScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
             {/* The reference's own sentence, verbatim — including the full stop
                 inside the bold address, the lower-case `didn’t`, and its curly
                 apostrophe. */}
-            <span className="ff-otp__destination">Code sent to <strong>{address}.</strong></span>{' '}
+            <span className="ff-otp__destination">{localTesting ? 'Testing with ' : 'Code sent to '}<strong>{address}.</strong></span>{' '}
             <span className="ff-otp__retry">didn&rsquo;t get a code?{' '}
             <button
               type="button"
@@ -302,7 +307,7 @@ function CodeScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
               {EMAIL_CODE_REJECTION}
             </p>
           ) : null}
-          {!rejected && resent ? (
+          {!rejected && (resent || localTesting) ? (
             <p className="ff-otp__alert is-quiet" role="status">
               {localTesting ? 'Use 000000 to continue testing.' : 'A new code is on its way.'}
             </p>

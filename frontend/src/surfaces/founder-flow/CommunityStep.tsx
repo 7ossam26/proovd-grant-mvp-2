@@ -1,3 +1,4 @@
+import { FlowPageHeader, FlowBackButton } from './FlowMobileChrome.js';
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { useParams } from 'react-router';
 import { SurfaceLoading } from '../../features/public/states.js';
@@ -124,7 +125,7 @@ export function CommunityScreen({ campaignId, initialUrl, locked, save, onBack, 
   async function submit() {
     if (submitting.current || !picked || locked) return;
     const url = normalizedLink(value);
-    if (!url) { setError(value.trim() ? 'That doesn’t look like a link.' : 'Paste a link first.'); input.current?.focus(); return; }
+    if (!url) { setError(value.trim() ? 'That doesn’t look like a link.' : 'Paste a link first.'); input.current?.focus({ preventScroll: true }); return; }
     const selected = picked;
     submitting.current = true; setPhase('saving'); setError('');
     try {
@@ -139,16 +140,16 @@ export function CommunityScreen({ campaignId, initialUrl, locked, save, onBack, 
     } catch {
       if (!mounted.current) return;
       submitting.current = false; setPhase('editing');
-      setError('We couldn’t save your link. Please try again.'); input.current?.focus();
+      setError('We couldn’t save your link. Please try again.'); input.current?.focus({ preventScroll: true });
     }
   }
 
   return <div className="community" data-page-stage aria-labelledby="community-heading">
     <div className="community__canvas">
-      <header className="community__header">
+      <FlowPageHeader as="header" className="community__header">
         <img src="/assets/proovd-logo.svg" alt="Proovd" />
         <HelpDrawer pageId="community" param={campaignId} trigger={<button type="button">HELP</button>} />
-      </header>
+      </FlowPageHeader>
       <h1 id="community-heading">Backers need a community</h1>
       <div className="community__field" role="group" aria-label="Choose your community" data-phase={phase} onPointerMove={drift} onPointerLeave={clearDrift}>
         {COMMUNITIES.map(community => {
@@ -166,7 +167,7 @@ export function CommunityScreen({ campaignId, initialUrl, locked, save, onBack, 
             {active && <>
               <form className="community__input-row" onSubmit={event => { event.preventDefault(); void submit(); }} noValidate>
                 <Mark community={community} className="community__avatar" />
-                <input ref={input} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" placeholder="Clip link" aria-label={`Community link for ${community.name}`} value={value} readOnly={locked} disabled={phase !== 'editing'} aria-invalid={!!error} aria-describedby={error ? 'community-error' : undefined} onChange={event => { setValue(event.target.value); setError(''); }} />
+                <input ref={input} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" placeholder="Paste link" aria-label={`Community link for ${community.name}`} value={value} readOnly={locked} disabled={phase !== 'editing'} aria-invalid={!!error} aria-describedby={error ? 'community-error' : undefined} onChange={event => { setValue(event.target.value); setError(''); }} />
                 <button className="community__send" type="submit" aria-label="Save community link" disabled={locked || phase !== 'editing'}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 18.5V5.5M6.5 11 12 5.5l5.5 5.5" /></svg>
                 </button>
@@ -186,9 +187,9 @@ export function CommunityScreen({ campaignId, initialUrl, locked, save, onBack, 
       {!picked && <button className="community__continue" type="button" onClick={onContinue}>{savedUrl ? 'Continue' : 'Skip'}</button>}
       <p className="community__sr" aria-live="polite">{announcement}</p>
     </div>
-    <button type="button" className="community__back" aria-label={backLabel} disabled={phase === 'saving' || phase === 'done'} onClick={onBack}>
+    <FlowBackButton type="button" className="community__back" aria-label={backLabel} disabled={phase === 'saving' || phase === 'done'} onClick={onBack}>
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
       Back
-    </button>
+    </FlowBackButton>
   </div>;
 }

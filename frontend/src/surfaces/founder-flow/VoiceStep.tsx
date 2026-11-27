@@ -1,3 +1,4 @@
+import { FlowBackButton, FlowPageHeader } from './FlowMobileChrome.js';
 /**
  * Step 23 — your brand voice, rebuilt 1:1 from the reference.
  *
@@ -70,6 +71,8 @@ import {
   useMemo,
   useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { Navigate, useParams } from 'react-router';
 import {
@@ -90,6 +93,7 @@ import { describeSaveState } from '../../lib/autosave.js';
 import { FlowPage, HelpDrawer, flowDirection, useFlowNav } from './FlowPage.js';
 import { useBuildFlow, type BuildFlowState } from './useBuild.js';
 import { isReferenceWalkthrough } from './referenceWalkthrough.js';
+import { CHECKOUT_PHONE, usePhoneLayout } from './usePhoneLayout.js';
 
 /* ── The stage ─────────────────────────────────────────────────────────────
    `fitStages()` for a page it treats as ordinary: the stage's own size as the
@@ -262,7 +266,7 @@ function VoiceScreen({
           destination only to a screen reader: the visible word is the
           reference's own `Back`, and §33.11.4's objectless-CTA rule is answered
           by the accessible name rather than by overriding its copy. */}
-      <button
+      <FlowBackButton
         type="button"
         className="ff-vc__back"
         aria-label={build.state?.model === 'product' ? 'Back to your internal target' : 'Back to your order threshold'}
@@ -282,9 +286,9 @@ function VoiceScreen({
           <path d="M15 5 8 12l7 7" />
         </svg>
         Back
-      </button>
+      </FlowBackButton>
 
-      <div className="ff-vc__top">
+      <FlowPageHeader className="ff-vc__top">
         {/* Not a link. A half-written campaign page is not a site, and the way
             out of a Founder's own form should not be the brand. */}
         <img className="ff-vc__logo" src="/assets/proovd-logo.svg" alt="Proovd" />
@@ -303,7 +307,7 @@ function VoiceScreen({
             </button>
           }
         />
-      </div>
+      </FlowPageHeader>
 
       <div className="ff-vc__stage" data-page-stage="1" ref={stage}>
         <div className="ff-vc__col">
@@ -402,6 +406,14 @@ function VoiceScreen({
             setSheet({ kind: 'none' });
             restoreOrigin();
           }}
+          // 2026-11-26, the owner: a word can be removed from its own sheet, as
+          // long as one is left. Focus goes to the first word that remains.
+          onDelete={words.length > 1 ? () => {
+            write({ words: words.filter((_, i) => i !== sheet.index) });
+            setSheet({ kind: 'none' });
+            originEl = null;
+            requestAnimationFrame(() => document.querySelector<HTMLElement>('.ff-vc__chip')?.focus({ preventScroll: true }));
+          } : undefined}
         />
       ) : null}
 
@@ -452,18 +464,38 @@ function restoreOrigin(): void {
   const el = originEl;
   originEl = null;
   // After the sheet has unmounted, so focus is never moved into a dying tree.
-  requestAnimationFrame(() => el?.focus());
+  requestAnimationFrame(() => el?.focus({ preventScroll: true }));
 }
 
-/** The two sheets' shared entrance, Escape handling and opening focus. */
+/**
+ * The two sheets' shared entrance, Escape handling and opening focus — and, on
+ * phones (2026-11-26, the owner: "I can't click off"), closing on a tap off
+ * the sheet, as Escape does. `scrim` goes on the backdrop. Only a tap that
+ * both starts and ends on the backdrop counts, so a drag that began inside the
+ * sheet (selecting words in "Tell us more", say) and was let go outside it
+ * does not throw the sheet away.
+ */
 function useSheet(onClose: () => void) {
   const box = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLButtonElement>(null);
+  const phone = usePhoneLayout(CHECKOUT_PHONE);
+  const pressedOff = useRef(false);
+  const scrim = phone
+    ? {
+        onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
+          pressedOff.current = event.target === event.currentTarget;
+        },
+        onClick: (event: ReactMouseEvent<HTMLDivElement>) => {
+          if (pressedOff.current && event.target === event.currentTarget) onClose();
+          pressedOff.current = false;
+        },
+      }
+    : undefined;
 
   useLayoutEffect(() => voiceSheetIn(box.current, origin), []);
 
   useEffect(() => {
-    first.current?.focus();
+    first.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
@@ -473,7 +505,7 @@ function useSheet(onClose: () => void) {
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  return { box, first };
+  return { box, first, scrim };
 }
 
 /**
@@ -493,14 +525,17 @@ function ReplaceSheet({
   index,
   onClose,
   onConfirm,
+  onDelete,
 }: {
   brand: string;
   word: string;
   index: number;
   onClose: () => void;
   onConfirm: (picked: string) => void;
+  /** Removes this word. Absent when it is the only word left. */
+  onDelete?: () => void;
 }) {
-  const { box, first } = useSheet(onClose);
+  const { box, first, scrim } = useSheet(onClose);
   const [pick, setPick] = useState<string | null>(null);
   const [customOpen, setCustomOpen] = useState(false);
   const [custom, setCustom] = useState('');
@@ -508,14 +543,14 @@ function ReplaceSheet({
   const customRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (customOpen) customRef.current?.focus();
+    if (customOpen) customRef.current?.focus({ preventScroll: true });
   }, [customOpen]);
 
   // `this.VOICE_SHORT.concat(st.voiceCustomWords || [])`.
   const options = [...BRAND_VOICE_WORDS_SHORT, ...own];
 
   return (
-    <div className="ff-vc__scrim">
+    <div className="ff-vc__scrim" {...scrim}>
       <div
         className="ff-vc__sheet"
         ref={box}
@@ -579,6 +614,13 @@ function ReplaceSheet({
             )}
           </div>
           <div className="ff-vc__sheet-foot">
+            {onDelete ? (
+              <button type="button" className="ff-vc__delete" aria-label={`Remove ${word}`} onClick={onDelete}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 7h16M9 7V4.5h6V7M6.5 7l.9 12.1a2 2 0 0 0 2 1.9h5.2a2 2 0 0 0 2-1.9L17.5 7M10.2 11v6M13.8 11v6" />
+                </svg>
+              </button>
+            ) : null}
             <button
               type="button"
               className={pick ? 'ff-vc__done' : 'ff-vc__done is-off'}
@@ -619,7 +661,7 @@ function AddSheet({
   onClose: () => void;
   onConfirm: (picks: readonly string[], more: string) => void;
 }) {
-  const { box, first } = useSheet(onClose);
+  const { box, first, scrim } = useSheet(onClose);
   const [picked, setPicked] = useState<readonly string[]>([]);
   const [customOpen, setCustomOpen] = useState(false);
   const [custom, setCustom] = useState('');
@@ -628,7 +670,7 @@ function AddSheet({
   const customRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (customOpen) customRef.current?.focus();
+    if (customOpen) customRef.current?.focus({ preventScroll: true });
   }, [customOpen]);
 
   // `this.VOICE_ALL.concat(st.addCustomWords || [])`.
@@ -639,7 +681,7 @@ function AddSheet({
     );
 
   return (
-    <div className="ff-vc__scrim">
+    <div className="ff-vc__scrim" {...scrim}>
       <div
         className="ff-vc__sheet ff-vc__sheet--add"
         ref={box}
@@ -748,6 +790,15 @@ function AddSheet({
             </p>
           </div>
         </div>
+        {/* Phones only (brand-voice.css): this sheet stands nearly as tall as
+            the screen, so little backdrop is left to tap off; a cross in its
+            top-right corner closes it too. After the card, not in it, so the
+            card's row-by-row entrance keeps its four steps. */}
+        <button type="button" className="ff-vc__sheet-close" aria-label="Close" onClick={onClose}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
       </div>
     </div>
   );

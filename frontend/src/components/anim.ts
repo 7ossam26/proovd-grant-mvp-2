@@ -1,3 +1,4 @@
+import { CHECKOUT_PHONE } from '../surfaces/founder-flow/usePhoneLayout.js';
 /**
  * React-state-driven motion helpers.
  *
@@ -1342,11 +1343,56 @@ function writtenHeight(field: HTMLElement, style: CSSStyleDeclaration): number {
 }
 
 export function problemReviewIntro(root: HTMLElement | null): () => void {
+  if (!root || !gsap() || !motionLive()) return () => {};
+  const head = root.querySelector<HTMLElement>('[data-prob-part="head"]');
+  if (!head || !window.matchMedia('(max-width: 600px)').matches) return runProblemReviewIntro(root);
+  const style = getComputedStyle(head);
+  const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const copy = head.textContent ?? '';
+  const images = Array.from(head.querySelectorAll('img'));
+  const fontsReady = !document.fonts || document.fonts.check(font, copy);
+  if (fontsReady && images.every(img => img.complete && img.naturalWidth > 0)) return runProblemReviewIntro(root);
+
+  // A cold font/image load can change line breaks after the intro has measured
+  // its center. Keep layout in place but defer those measurements until ready.
+  const visibility = root.style.visibility;
+  root.style.visibility = 'hidden';
+  let cancelled = false;
+  let frame = 0;
+  let stop = () => {};
+  const restore = () => { root.style.visibility = visibility; };
+  // Slow or failed assets should show a usable review, never a mismeasured intro.
+  const timeout = window.setTimeout(() => { cancelled = true; restore(); }, 1800);
+  const assets = images.map(img => img.decode());
+  if (document.fonts) assets.push(document.fonts.load(font, copy).then(() => {}));
+  void Promise.allSettled(assets).then(() => {
+    if (cancelled) return;
+    frame = requestAnimationFrame(() => {
+      if (cancelled) return;
+      window.clearTimeout(timeout);
+      restore();
+      if (document.fonts && !document.fonts.check(font, copy)) return;
+      stop = runProblemReviewIntro(root);
+    });
+  });
+  return () => {
+    cancelled = true;
+    window.clearTimeout(timeout);
+    cancelAnimationFrame(frame);
+    stop();
+    restore();
+  };
+}
+
+function runProblemReviewIntro(root: HTMLElement | null): () => void {
   const g = gsap();
   if (!g || !root || !motionLive()) return () => {};
   // Every duration and start time in this entrance, scaled together.
   const PACE = 0.8;
   const d = (seconds: number) => refDur(seconds * PACE);
+  const phone = window.matchMedia?.('(max-width: 600px)').matches === true;
+  // Let the full mobile headline settle before the remaining pieces arrive.
+  let afterHeading = phone ? 2.05 : 0;
   const pick = (name: string) => root.querySelector<HTMLElement>(`[data-prob-part="${name}"]`);
   const head = pick('head');
   const panel = pick('panel');
@@ -1359,12 +1405,13 @@ export function problemReviewIntro(root: HTMLElement | null): () => void {
     ? (Array.from(head.querySelectorAll<HTMLElement>('img')).find((img) => img.offsetParent !== null) ?? null)
     : null;
   const words = head ? Array.from(head.querySelectorAll<HTMLElement>('[data-prob-word]')) : [];
+  const ink = words.map(word => word.querySelector<HTMLElement>('[data-prob-ink]')).filter((el): el is HTMLElement => !!el);
   const lead = words.filter((w) => w.dataset['probWord'] !== 'last');
   const last = words.filter((w) => w.dataset['probWord'] === 'last');
   const pencil = edit?.querySelector<SVGElement>('svg:not(.ff-prob__edit-outline)') ?? null;
   const outline = edit?.querySelector<SVGRectElement>('.ff-prob__edit-outline rect') ?? null;
 
-  const parts = [head, panel, field, edit, cta, sticker, pencil, outline, ...words].filter(Boolean);
+  const parts = [head, panel, field, edit, cta, sticker, pencil, outline, ...words, ...ink].filter(Boolean);
   const clear = () => {
     g.set(parts, {
       clearProps: 'opacity,visibility,transform,transformOrigin,clipPath,strokeDashoffset',
@@ -1373,74 +1420,128 @@ export function problemReviewIntro(root: HTMLElement | null): () => void {
   };
   const tl = g.timeline({ onComplete: clear });
 
+  const centeredHeading = phone && head && words.length > 0;
+  if (centeredHeading) {
+    // Move the heading as one unit using its final line breaks throughout.
+    // Center its visible bounds rather than the full-width heading element.
+    const rects = [...words, ...(sticker ? [sticker] : [])].map(el => el.getBoundingClientRect());
+    const left = Math.min(...rects.map(rect => rect.left));
+    const right = Math.max(...rects.map(rect => rect.right));
+    const top = Math.min(...rects.map(rect => rect.top));
+    const bottom = Math.max(...rects.map(rect => rect.bottom));
+    const box = head.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const width = viewport?.width ?? window.innerWidth;
+    const height = viewport?.height ?? window.innerHeight;
+    const scale = Math.min(1.4, (width - 32) / (right - left));
+    const x = (viewport?.offsetLeft ?? 0) + width / 2 - box.left - ((left + right) / 2 - box.left) * scale;
+    const y = (viewport?.offsetTop ?? 0) + height / 2 - box.top - ((top + bottom) / 2 - box.top) * scale;
+    // The word wrapper is a stationary mask; only its text moves upward.
+    // Extra room protects letter overhangs and descenders, and the masks are
+    // removed entirely before the complete heading glides into place.
+    g.set(head, { x, y, scale, transformOrigin: '0% 0%' });
+    g.set(words, { clipPath: 'inset(-0.2em -0.15em -0.2em -0.15em)' });
+    tl.fromTo(ink, { yPercent: 130 }, {
+      yPercent: 0, duration: 0.48, stagger: 0.05, ease: 'power2.inOut',
+      onComplete: () => g.set(words, { clearProps: 'clipPath' }),
+    }, 0.1);
+    const wordsEnd = 0.1 + 0.48 + Math.max(0, ink.length - 1) * 0.05;
+    const stickerStart = wordsEnd + 0.06;
+    const stickerDuration = 0.32;
+    // Finish the final word, reveal the sticker, then allow a reading beat.
+    if (sticker) {
+      tl.fromTo(sticker, { scale: 0, transformOrigin: '50% 50%' }, {
+        scale: 1, duration: stickerDuration, ease: 'power3.out',
+      }, stickerStart);
+    }
+    const glideStart = (sticker ? stickerStart + stickerDuration : wordsEnd) + 0.5;
+    // One shared transform keeps the glide steady on small screens.
+    tl.to(head, { x: 0, y: 0, scale: 1, duration: 0.48, ease: 'power2.inOut' }, glideStart);
+    afterHeading = (glideStart + 0.48 + 0.04) / d(1) - 0.22;
+  }
   // A headline without word spans (the edit heading) still arrives.
   if (head && words.length === 0) {
     tl.fromTo(head, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: d(0.6), ease: 'power4.out' }, 0);
   }
-  if (lead.length) {
+  if (lead.length && !centeredHeading) {
     tl.fromTo(lead, { autoAlpha: 0, yPercent: 55, rotation: 3, transformOrigin: '0% 100%' }, {
       autoAlpha: 1, yPercent: 0, rotation: 0, duration: d(0.6), ease: 'power4.out', stagger: d(0.05),
     }, 0);
   }
-  if (sticker) {
+  if (sticker && !centeredHeading) {
     tl.fromTo(sticker, { autoAlpha: 0, scale: 0.2, rotation: -38, y: -14, transformOrigin: '50% 60%' }, {
       autoAlpha: 1, scale: 1, rotation: 0, y: 0, duration: d(0.6), ease: 'back.out(2.1)',
     }, d(0.34));
   }
-  if (last.length) {
+  if (last.length && !centeredHeading) {
     tl.fromTo(last, { autoAlpha: 0, yPercent: 55, rotation: 3, transformOrigin: '0% 100%' }, {
       autoAlpha: 1, yPercent: 0, rotation: 0, duration: d(0.6), ease: 'power4.out',
     }, d(0.46));
   }
+  const panelStart = d(0.22 + afterHeading);
+  const panelDuration = 0.28;
+  const fieldStart = panelStart + panelDuration;
   if (panel) {
-    tl.fromTo(panel, { autoAlpha: 0, y: 30, scale: 0.965, transformOrigin: '50% 100%' }, {
-      autoAlpha: 1, y: 0, scale: 1, duration: d(0.75), ease: 'back.out(1.25)',
-    }, d(0.22));
+    // Grow the frame first; the paragraph gets its own entrance afterward.
+    tl.fromTo(panel, { scale: 0, transformOrigin: '50% 50%' }, {
+      scale: 1, duration: panelDuration, ease: 'power3.out',
+    }, panelStart);
   }
-  if (field && window.matchMedia?.('(max-width: 600px)').matches) {
-    // Phones: the answer wraps onto several lines, and a wipe across them
-    // uncovered every line at once. Here it is read in: a soft edge runs
-    // down the written lines, so each line comes in after the one above it.
+  if (field && phone) {
+    // Fade the real rendered lines with a gentle lift, no duplicate text or blur.
     const style = getComputedStyle(field);
-    const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.4;
-    const written = writtenHeight(field, style);
-    const feather = line * 1.3;
-    const sweep = { y: 0 };
+    const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.42;
+    const paddingTop = parseFloat(style.paddingTop) || 0;
+    const count = Math.max(1, Math.ceil((field.clientHeight - paddingTop) / lineHeight));
+    const lines = Array.from({ length: count }, () => ({ alpha: 0 }));
+    const stagger = Math.min(0.05, 0.25 / Math.max(1, count - 1));
     const paint = () => {
-      const mask = `linear-gradient(to bottom, #000 ${sweep.y - feather}px, transparent ${sweep.y}px)`;
+      const mask = lines.map((line, index) => {
+        const top = paddingTop + index * lineHeight;
+        const bottom = top + lineHeight;
+        const color = `rgba(0,0,0,${line.alpha})`;
+        return `linear-gradient(to bottom, transparent ${top}px, ${color} ${top}px, ${color} ${bottom}px, transparent ${bottom}px)`;
+      }).join(',');
       field.style.maskImage = mask;
       field.style.webkitMaskImage = mask;
     };
     paint();
-    const lines = Math.max(1, written / line);
-    tl.to(sweep, {
-      y: written + feather, duration: d(Math.min(1.5, 0.35 + lines * 0.17)), ease: 'power1.inOut', onUpdate: paint,
-    }, d(0.55));
-    tl.fromTo(field, { y: 8 }, { y: 0, duration: d(0.9), ease: 'power3.out' }, d(0.55));
+    tl.fromTo(field, { y: 14 }, {
+      y: 0, duration: 0.3 + (count - 1) * stagger, ease: 'power2.out',
+    }, fieldStart + 0.04);
+    lines.forEach((line, index) => {
+      tl.to(line, { alpha: 1, duration: 0.3, ease: 'sine.inOut', onUpdate: paint }, fieldStart + 0.04 + index * stagger);
+    });
+    tl.call(() => {
+      field.style.maskImage = '';
+      field.style.webkitMaskImage = '';
+    }, [], fieldStart + 0.04 + 0.3 + (count - 1) * stagger);
   } else if (field) {
+    g.set(field, { visibility: 'hidden' });
+    tl.set(field, { visibility: 'visible' }, fieldStart);
     tl.fromTo(field, { clipPath: 'inset(0% 100% 0% 0%)' }, {
       clipPath: 'inset(0% 0% 0% 0%)', duration: d(0.8), ease: 'power2.inOut',
-    }, d(0.55));
+    }, fieldStart);
   }
   if (edit) {
     tl.fromTo(edit, { autoAlpha: 0, y: 10 }, {
       autoAlpha: 1, y: 0, duration: d(0.5), ease: 'power3.out',
-    }, d(0.95));
+    }, d(0.95 + afterHeading));
   }
   if (outline) {
     tl.fromTo(outline, { strokeDashoffset: 68 }, {
       strokeDashoffset: 0, duration: d(0.7), ease: 'power2.out',
-    }, d(0.95));
+    }, d(0.95 + afterHeading));
   }
   if (pencil) {
     tl.fromTo(pencil, { rotation: -32, transformOrigin: '15% 85%' }, {
       rotation: 0, duration: d(0.55), ease: 'back.out(2.6)',
-    }, d(1.02));
+    }, d(1.02 + afterHeading));
   }
   if (cta) {
     tl.fromTo(cta, { autoAlpha: 0, y: 22 }, {
       autoAlpha: 1, y: 0, duration: d(0.6), ease: 'power3.out',
-    }, d(1.05));
+    }, d(1.05 + afterHeading));
   }
 
   // Background tabs and a reduced-motion setting changed mid-intro must not
@@ -1449,7 +1550,7 @@ export function problemReviewIntro(root: HTMLElement | null): () => void {
   const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   const onMotion = () => { if (media?.matches) finish(); };
   media?.addEventListener('change', onMotion);
-  const fallback = window.setTimeout(finish, 3000);
+  const fallback = window.setTimeout(finish, Math.max(3000, tl.duration() * 1000 + 500));
   return () => {
     window.clearTimeout(fallback);
     media?.removeEventListener('change', onMotion);
@@ -1644,6 +1745,59 @@ export function problemIntro(
  * toggle two hundred milliseconds into the arrival would otherwise have two
  * owners of one transform.
  */
+export function problemEditorTransition(
+  root: HTMLElement,
+  sheet: HTMLElement,
+  origin: DOMRect,
+  entering: boolean,
+  complete?: () => void,
+): () => void {
+  const g = gsap();
+  const panel = root.querySelector<HTMLElement>('[data-prob-part="panel"]');
+  const surrounding = Array.from(root.querySelectorAll<HTMLElement>('[data-prob-part="head"], [data-prob-part="cta"], [data-prob-part="edit"]'));
+  const content = Array.from(sheet.querySelectorAll<HTMLElement>('[data-note-content]'));
+  // Keep the focused field and keyboard-tracking footer out of the growing frame.
+  const frame = sheet.querySelector<HTMLElement>('[data-note-frame]');
+  const surface = frame ?? sheet;
+  if (!g || !motionLive()) { complete?.(); return () => {}; }
+  const reset = () => {
+    g.set([...surrounding, ...content, ...(panel ? [panel] : [])], { clearProps: 'opacity,visibility,transform' });
+    g.set(surface, { clearProps: 'left,top,width,height,borderWidth,borderRadius,borderColor' });
+  };
+  const tl = g.timeline();
+  const target = sheet.getBoundingClientRect();
+  const panelStyle = panel ? getComputedStyle(panel) : null;
+  const card = { left: origin.left - (frame ? target.left : 0), top: origin.top - (frame ? target.top : 0), width: origin.width, height: origin.height,
+    borderWidth: panelStyle?.borderTopWidth ?? '7px', borderRadius: panelStyle?.borderTopLeftRadius ?? '22px',
+    borderColor: panelStyle?.borderTopColor ?? '#013f17' };
+  if (entering) {
+    if (panel) g.set(panel, { visibility: 'hidden' });
+    tl.to(surrounding, { autoAlpha: 0, y: -12, duration: 0.16, ease: 'power2.in' }, 0);
+    tl.fromTo(surface, card, {
+      left: frame ? 0 : target.left, top: frame ? 0 : target.top,
+      width: frame ? '100%' : target.width, height: frame ? '100%' : target.height,
+      borderWidth: 0, borderRadius: 0, duration: frame ? 0.48 : 0.38, ease: 'power3.inOut',
+      onComplete: () => g.set(surface, { clearProps: 'left,top,width,height,borderWidth,borderRadius,borderColor' }),
+    }, 0);
+    tl.fromTo(content, { opacity: 0, ...(frame ? {} : {y:12}) }, {
+      opacity: 1, ...(frame ? {} : {y:0}), duration: 0.24, stagger: 0.025, ease: 'power2.out',
+      clearProps: 'opacity,visibility,transform',
+    }, frame ? 0.24 : 0.22);
+  } else {
+    if (panel) g.set(panel, { visibility: 'hidden' });
+    g.set(surrounding, { autoAlpha: 0, y: -12 });
+    tl.to(content, { autoAlpha: 0, duration: 0.1 }, 0);
+    tl.to(surface, { ...card, duration: frame ? 0.36 : 0.3, ease: 'power3.inOut' }, 0);
+    tl.to(surrounding, { autoAlpha: 1, y: 0, duration: 0.18, ease: 'power2.out' }, 0.16);
+    tl.call(() => { reset(); complete?.(); });
+  }
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const finish = () => { tl.kill(); reset(); if (!entering) complete?.(); };
+  const onMotion = () => { if (motion.matches) finish(); };
+  motion.addEventListener('change', onMotion);
+  return () => { motion.removeEventListener('change', onMotion); tl.kill(); reset(); };
+}
+
 export function problemToggle(
   root: HTMLElement | null,
   head: HTMLElement | null,
@@ -1709,6 +1863,61 @@ export function keyboardSeatGlide(el: HTMLElement, fromY: number, toY: number): 
   }
   g.fromTo(el, { y: fromY }, { y: rest ? 0 : toY, duration: 0.55, ease: 'power4.out', ...(rest ? { clearProps: 'transform' } : {}) });
   return stop;
+}
+
+/** A focused iOS input must move in layout space, not on a transformed layer. */
+/** Scale only the heading's paint layer; never scale the focused inputs. */
+export function keyboardHeadingGlide(el: HTMLElement, fromScale: number): () => void {
+  const g = gsap();
+  if (!g || !motionLive() || Math.abs(fromScale - 1) < .001) return () => {};
+  g.fromTo(el, { scale: fromScale, transformOrigin: 'left top' }, {
+    scale: 1, duration: .28, ease: 'power2.out', overwrite: 'auto',
+    clearProps: 'transform,transformOrigin',
+  });
+  return () => { g.killTweensOf(el); g.set(el, { clearProps: 'transform,transformOrigin' }); };
+}
+
+/** Collapse only the heading; the flexible upload panel takes its space without moving the input. */
+export function keyboardCollapseGlide(el: HTMLElement, fromHeight: number, fromMargin: number, hidden: boolean): () => void {
+  const g = gsap();
+  if (!g || !motionLive()) return () => {};
+  const height = el.getBoundingClientRect().height;
+  const margin = parseFloat(getComputedStyle(el).marginBottom) || 0;
+  const title = el.querySelector('h1');
+  const restore = () => { el.style.removeProperty('height'); el.style.removeProperty('margin-bottom'); };
+  g.fromTo(el, { height:fromHeight, marginBottom:fromMargin }, {
+    height, marginBottom:margin, duration:.28, ease:'power2.out', onComplete:restore,
+  });
+  if (title) g.fromTo(title, { y:hidden ? 0 : -12 }, { y:hidden ? -12 : 0, duration:.28, ease:'power2.out', clearProps:'transform' });
+  return () => { g.killTweensOf(el); if (title) { g.killTweensOf(title); g.set(title,{clearProps:'transform'}); } restore(); };
+}
+
+/** A single entrance offset; viewport updates move its anchor without restarting it. */
+export function keyboardViewportGlide(el: HTMLElement, fromY: number): () => void {
+  const g = gsap();
+  const restore = () => el.style.removeProperty('--kb-enter-y');
+  if (!g || !motionLive() || Math.abs(fromY) < 1) { restore(); return () => {}; }
+  const offset = { y: fromY };
+  el.style.setProperty('--kb-enter-y', `${fromY}px`);
+  g.to(offset, { y: 0, duration: .24, ease: 'power2.out',
+    onUpdate: () => el.style.setProperty('--kb-enter-y', `${offset.y}px`), onComplete: restore });
+  return () => { g.killTweensOf(offset); restore(); };
+}
+
+export function keyboardLayoutGlide(el: HTMLElement, fromY: number, toY: number): () => void {
+  const g = gsap();
+  const originalTop = el.style.top;
+  const originalPosition = el.style.position;
+  const computed = getComputedStyle(el);
+  if (computed.position === 'static') el.style.position = 'relative';
+  const baseTop = computed.position === 'static' ? 0 : parseFloat(computed.top) || 0;
+  const restore = () => { el.style.top = originalTop; el.style.position = originalPosition; };
+  if (!g || !motionLive()) {
+    el.style.top = `${baseTop + toY}px`;
+    return restore;
+  }
+  g.fromTo(el, { top: baseTop + fromY }, { top: baseTop + toY, duration: 0.28, ease: 'power2.out', overwrite: 'auto' });
+  return () => { g.killTweensOf(el); restore(); };
 }
 
 export function problemGroupGlide(el: HTMLElement | null, deltaY: number): () => void {
@@ -2277,7 +2486,18 @@ export function stageRelayIn(
   // `playStage`'s (the head unveils, the panel settles, the button springs…).
   const stopStage = pieces.length || cascades ? playStage(g, root, pieces, direction) : () => {};
 
+  // Finish entrance transforms before a phone input acquires its native caret.
+  let entranceFinished = false;
+  const finishForInput = (event: FocusEvent) => {
+    if (!entranceFinished && window.matchMedia('(max-width: 600px)').matches && event.target instanceof HTMLElement
+      && event.target.matches('input, textarea, select, [contenteditable="true"]')) {
+      entranceFinished = true;
+      stopStage();
+    }
+  };
+  root.addEventListener('focusin', finishForInput, true);
   return () => {
+    root.removeEventListener('focusin', finishForInput, true);
     stopStage();
     stopBells.forEach((stop) => stop());
   };
@@ -3205,6 +3425,14 @@ export function feeSummaryIn(root: HTMLElement | null): () => void {
   const all = [...title, ...answers, ...intro, ...rows, ...panel, ...panelBits, ...bar, ...checkout, ...tick];
 
   const tl = g.timeline({ defaults: { ease: ease('out') } }); // power3.out
+  if (window.matchMedia(CHECKOUT_PHONE).matches) {
+    // At phone width the bonus list rises with the rest (2026-11-26); it used
+    // to sit there first. A phone held sideways keeps its carousel still.
+    const list = window.matchMedia('(max-width: 600px)').matches ? q('.ff-fee-summary__rows') : [];
+    const sections = [...title, ...answers, ...intro, ...list, ...panel];
+    tl.fromTo(sections, { y: 9, opacity: 0 }, { y: 0, opacity: 1, duration: .28, stagger: .045, clearProps: 'transform,opacity' }, 0);
+    return () => { tl.kill(); g.set(sections, { clearProps: 'transform,opacity' }); };
+  }
   tl.fromTo(title, { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: refDur(0.5), clearProps: 'transform,opacity' }, 0);
   tl.fromTo(answers, { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: refDur(0.45), clearProps: 'transform,opacity' }, refDur(0.08));
   for (const path of tick) {
@@ -3227,6 +3455,28 @@ export function feeSummaryIn(root: HTMLElement | null): () => void {
     tl.progress(1);
     tl.kill();
     g.killTweensOf(all);
+  };
+}
+
+/**
+ * Phones (2026-11-26): back on the fee page after finishing a bonus, that
+ * row's check arrives as the page settles. The mint disc pops in with a little
+ * overshoot and the tick draws itself, the brand's Check draw (0.5s,
+ * power3.out), once, on the one row the receipt line names.
+ */
+export function feeBonusTick(root: HTMLElement | null): () => void {
+  const g = gsap();
+  if (!g || !root || !motionLive()) return () => {};
+  const mark = root.querySelector<SVGSVGElement>('.ff-fee-summary__row[data-just-done] .ff-fee-summary__plus svg');
+  const path = mark?.querySelector<SVGPathElement>('path');
+  if (!mark || !path) return () => {};
+  const length = path.getTotalLength?.() ?? 16;
+  const tl = g.timeline({ delay: 0.3 });
+  tl.fromTo(mark, { scale: 0.4, transformOrigin: '50% 50%' }, { scale: 1, duration: 0.45, ease: 'back.out(2.4)', clearProps: 'transform' }, 0);
+  tl.fromTo(path, { strokeDasharray: length, strokeDashoffset: length }, { strokeDashoffset: 0, duration: 0.5, ease: 'power3.out', clearProps: 'strokeDasharray,strokeDashoffset' }, 0.12);
+  return () => {
+    tl.progress(1);
+    tl.kill();
   };
 }
 
@@ -3505,9 +3755,9 @@ export function reachIntro(
     // Distribute the cards across the rings in proportion to circumference,
     // then push the remainder into whichever ring has the most room. The two
     // guarded loops are the reference's own, counts and all.
-    // Half the reference's density (`REACH_PHONES`), each ring capped at
+    // Responsive density (`REACH_PHONES`), each ring capped at
     // what its circumference holds without two phones touching.
-    const total = Math.min(narrow ? REACH_PHONES.narrow : REACH_PHONES.wide, els.length);
+    const total = Math.min(vw <= 600 ? REACH_PHONES.phone : narrow ? REACH_PHONES.narrow : REACH_PHONES.wide, els.length);
     const sum = rings.reduce((a, r) => a + r.R, 0);
     const counts = rings.map((r) =>
       Math.min(r.cap, Math.max(4, Math.round((total * r.R) / sum))),
@@ -3707,8 +3957,9 @@ export function reachIntro(
   // (was 0.6s) on a gentler curve that gets them moving sooner, and each is
   // pushed off the screen whatever its place (`frame`).
   const exitStagger = { amount: refDur(0.1), from: 'center' as const };
-  // The full rings hold for a beat (0.6s) before they leave.
-  tl.to(cards, { spread: REACH_EXIT_SPREAD, duration: refDur(0.38), ease: 'power1.in', stagger: exitStagger }, '+=' + refDur(0.6));
+  // Give the fuller mobile orbit one extra beat without slowing the count or exit.
+  const orbitHold = refDur(0.6) + ((stage.clientWidth || window.innerWidth) <= 600 ? 0.9 : 0);
+  tl.to(cards, { spread: REACH_EXIT_SPREAD, duration: refDur(0.38), ease: 'power1.in', stagger: exitStagger }, '+=' + orbitHold);
   tl.to(cards, { pop: 0, duration: refDur(0.14), ease: 'power1.in', stagger: exitStagger }, '<' + refDur(0.26));
 
   // The exit, so the page does not sit still once the phones have gone: the
@@ -4756,4 +5007,79 @@ export function boxIn(stage: HTMLElement | null, el: HTMLElement | null): { left
   const b = el.getBoundingClientRect();
   if (!b.width) return null;
   return { left: b.left - s.left, top: b.top - s.top, width: b.width, height: b.height, radius: getComputedStyle(el).borderTopLeftRadius };
+}
+
+/* ── Set your plans on a phone (PlansPhone.tsx, 2026-11-26) ───────────────── */
+
+/** Another plan's form arriving in the window after a tab, an add or a removal. */
+export function planFormIn(el: HTMLElement | null): () => void {
+  const g = gsap();
+  if (!g || !el || !motionLive()) return () => {};
+  // Opacity, never visibility: a field focused in the same tap must keep its focus.
+  g.fromTo(el, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: .18, ease: 'power2.out', clearProps: 'opacity,transform' });
+  return () => { g.killTweensOf(el); g.set(el, { clearProps: 'opacity,transform' }); };
+}
+
+/** Glides a scroller to `top` on the keyboard's curve; a touch on it stops the glide. */
+export function planScrollGlide(el: HTMLElement, top: number): () => void {
+  const g = gsap();
+  if (!g || !motionLive() || Math.abs(el.scrollTop - top) < 1) { el.scrollTop = top; return () => {}; }
+  const at = { y: el.scrollTop };
+  const stop = () => { g.killTweensOf(at); el.removeEventListener('pointerdown', stop); };
+  el.addEventListener('pointerdown', stop);
+  g.to(at, { y: top, duration: .28, ease: 'power2.out', onUpdate: () => { el.scrollTop = at.y; }, onComplete: () => el.removeEventListener('pointerdown', stop) });
+  return stop;
+}
+
+/** Highlight on a phone: two plan tabs slide from their old places to their new ones, tint and all. */
+export function planTabsSwap(moves: Array<[HTMLElement, number]>): () => void {
+  const g = gsap();
+  if (!g || !motionLive()) return () => {};
+  const els = moves.filter(([, dx]) => Math.abs(dx) >= 1).map(([el]) => el);
+  if (!els.length) return () => {};
+  els.forEach((el) => { el.style.transition = 'none'; });
+  const restore = () => els.forEach((el) => el.style.removeProperty('transition'));
+  moves.forEach(([el, dx]) => {
+    if (Math.abs(dx) >= 1) g.fromTo(el, { x: dx }, { x: 0, duration: .28, ease: 'power2.out', clearProps: 'transform', onComplete: () => el.style.removeProperty('transition') });
+  });
+  return () => { g.killTweensOf(els); g.set(els, { clearProps: 'transform' }); restore(); };
+}
+
+/* ── FAQ preview on a phone (FaqsPreview.tsx, 2026-11-26) ─────────────────── */
+
+/** Preview Live switched on: the headline drifts up, the list's top line comes in, the questions rise one after another and settle. */
+export function faqPreviewIn(root: HTMLElement | null): () => void {
+  const g = gsap();
+  if (!g || !root || !motionLive()) return () => {};
+  const title = root.querySelector<HTMLElement>('h2');
+  const list = root.querySelector<HTMLElement>('.faqs-preview__list');
+  const items = Array.from(root.querySelectorAll<HTMLElement>('.faqs-preview__item, .faqs-preview__empty'));
+  const tl = g.timeline();
+  if (title) tl.fromTo(title, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .55, ease: 'power3.out', clearProps: 'opacity,transform' }, 0);
+  if (list) tl.fromTo(list, { borderTopColor: 'rgba(222,222,222,0)' }, { borderTopColor: 'rgba(222,222,222,1)', duration: .4, ease: 'power1.out', clearProps: 'borderTopColor' }, .12);
+  if (items.length) tl.fromTo(items, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: .5, ease: 'back.out(1.5)', stagger: .07, clearProps: 'opacity,transform' }, .16);
+  return () => { tl.kill(); g.set([title, list, ...items].filter(Boolean), { clearProps: 'opacity,transform,borderTopColor' }); };
+}
+
+/** A question opened: its answer slides open, the words drifting in just behind. */
+export function faqAnswerOpen(panel: HTMLElement, done: () => void): void {
+  const g = gsap();
+  if (!g) { done(); return; }
+  const text = panel.firstElementChild as HTMLElement | null;
+  g.killTweensOf([panel, text].filter(Boolean));
+  g.fromTo(panel, { height: 0 }, { height: 'auto', duration: .46, ease: 'power3.out', clearProps: 'height', onComplete: done });
+  if (text) g.fromTo(text, { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: .4, delay: .08, ease: 'power2.out', clearProps: 'opacity,transform' });
+}
+
+/** A question closed: the words fade, then the answer folds shut. `done` closes the row. */
+export function faqAnswerClose(panel: HTMLElement, done: () => void): void {
+  const g = gsap();
+  if (!g) { done(); return; }
+  const text = panel.firstElementChild as HTMLElement | null;
+  g.killTweensOf([panel, text].filter(Boolean));
+  if (text) g.to(text, { opacity: 0, duration: .16, ease: 'power1.in' });
+  g.fromTo(panel, { height: panel.offsetHeight }, { height: 0, duration: .34, ease: 'power2.inOut', onComplete: () => {
+    done();
+    g.set([panel, text].filter(Boolean), { clearProps: 'height,opacity,transform' });
+  } });
 }

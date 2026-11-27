@@ -1,0 +1,55 @@
+Design the public paid-preorder campaign page for Proovd. Read the attached product brief for the buyer journey, supported content, and campaign states. Create an original visual direction. You own the composition, typography, spacing, navigation, and interaction design.
+
+SCAN THE WHOLE PROJECT BEFORE DESIGNING
+
+Start by reading this prompt and the attached PDF from the first page through the last, including every table, media format and exception. If I also give you the Proovd repository, scan the full project tree on the supplied branch and inspect its current working files. Start with PROOVD-MASTER.md and the route definitions. Follow each relevant screen into its components, shared types, backend handlers and tests. Where a preview runs, walk the actual founder, affiliate and buyer flows, including the public campaign at desktop and phone widths. Treat older product rules, practice flows and sample records as historical or illustrative. The latest instructions here govern the design.
+
+Trace these journeys end to end:
+
+1. Founder: invitation, onboarding, uploads and use approvals, brand setup, offers and delivery promises, admin review, affiliate decisions, campaign preview, launch, updates, close and fulfillment. Record which steps can be skipped and what the buyer sees when they are.
+2. Affiliate: recruitment, portfolio, invitation, pitch, acceptance or pass, readiness, publishing, post submission, review, correction and removal. Cross-check every channel and post format across onboarding, admin import or manual entry, the founder's view, and the public renderer. Track which records identify a person, a particular post, or just a referral.
+3. Buyer: direct and referred arrivals, the first phone viewport, opening a post, choosing an offer, understanding the fee and balance, preordering, and returning for status or access. Follow what happens when an embed fails, an offer sells out, the campaign ends or the goal is missed.
+
+Use one concrete case to check that you followed the data: a founder uploads no shots, one affiliate submits a newsletter mention, and a buyer follows that affiliate's link. Determine what can appear before review, after approval, and after the post is removed. Check what happens to the offer and referral at each step. Then apply the same reasoning to all nine media-count combinations, multiple contributors, and every supported format.
+
+In the handoff, include a compact coverage table with the source page, screen or file inspected, the fact it establishes, and the design decision it informed. Call out material differences between what the brief requires and what the current product can render. If only the PDF is available, complete the scan against the PDF, identify what would require repo or runtime access to verify, and proceed with the design. A coverage note belongs alongside the finished work.
+
+WHAT PROOVD DOES
+
+Proovd helps a founder find out whether people will pay for a digital product before they finish building it. Proovd works with the founder on the offer and matches them with people who already reach likely buyers. An affiliate chooses whether to promote the campaign and may earn a share of qualifying sales. The founder sells the product and is responsible for delivery.
+
+Design for a person who has just opened a campaign link, often from someone they follow. They want to recognize the recommendation, understand what exists today, see what they would get, and decide whether to reserve it. There is one current campaign model. All products are digital.
+
+WHAT THE OFFER MUST COMMUNICATE
+
+Make the full price and the cost of reserving clear before the buyer acts. The reservation fee is charged if the campaign reaches its goal and is nonrefundable once charged. It counts toward the product price. Once the product exists and is ready, the buyer gets a reminder and confirms the balance. Use amounts from the selected offer. Explain the deadline, goal, delivery or access promise, seller, and what happens if the goal is missed. Keep an open campaign that has reached its goal distinct from a completed campaign or an individual payment.
+
+Use one fictional digital product to demonstrate the template. Choose the product, write specific copy, and use internally consistent example amounts. Identify illustrative data in the handoff.
+
+CONTENT THE TEMPLATE MUST ACCOMMODATE
+
+Start with a founder who uploaded zero product shots, one affiliate who published one useful post, and one preorder offer. This is a normal launch. Make it feel complete.
+
+Account for all nine combinations of zero, one, or several approved founder shots crossed with zero, one, or several publishable affiliate posts. Count contributors separately. Five posts by one person still represent one person. A private match, scheduled post, audience estimate, or portfolio sample is not evidence that someone publicly recommended this product. An approved founder asset can be a still or a video in any native proportion. Drafts, revoked assets, or unrelated samples must never fill a missing slot.
+
+A valid referral can identify the affiliate who brought the visitor. When reliably known and eligible, make that person's campaign contribution easy to find. The current referral does not identify the exact post the visitor clicked. Credit the actual author of each item. Viewing someone else's content must leave referral attribution intact.
+
+AFFILIATE FORMATS
+
+Use the existing common affiliate preview ratio of 376:556.5. Preserve the source material's natural proportions and reading or playback behavior inside it. Give each post an action suited to what is actually available.
+
+Cover YouTube videos, Shorts and live replays; TikTok videos and photo slideshows; Instagram Reels, feed photos, videos, carousels, legacy video and Stories; and X posts containing text only, media only, or text with ordered photos, video or GIFs. Preserve the dark treatment for X posts.
+
+Also cover podcast episodes, written newsletters and blog articles, messages in communities, a specific course or lesson mention, club or event photos and recaps, uploaded video, and other public links. The attachment enumerates the supported community platforms and source variations. Pay particular attention to posts with no artwork, several attachments, long text, restricted access or only a source link. Give an approved excerpt its proper credit. If an item loses its only usable public representation, the page should adapt. A buyer browsing photos within one post should be able to tell that apart from moving to another person's post.
+
+BRAND AND CAMPAIGN STATES
+
+The starting template is black and white. Founders can add their own logo and colors. Preserve the original appearance of affiliate content and product media. Plan for a missing logo, a founder-selected solid accent or gradient, a light or dark palette, and readable text and controls in each case.
+
+Handle one to three offers, a genuinely discounted offer, an offer with no later comparison price, sold-out options, and existing buyers returning after close. Founder interviews, transcripts, reviews, FAQs, community links and dated updates are optional and can exist independently. Give each the space its content warrants. Represent progress with actual preorders. Keep seller, payment, access and recovery information available wherever the buyer needs it.
+
+WHAT TO DELIVER
+
+Lead with the design. Produce a finished full-length desktop campaign and the same campaign at a 390px phone width. Show the first phone viewport at readable size. Include the common one-post, zero-founder-shot case, a compact coverage sheet for media counts, representative affiliate posts across formats, and one founder-branded version of the same design. Include the essential availability and closed states.
+
+If your environment supports interaction, wire up offer selection, post browsing, opening a reader or player, and returning to the campaign. Finish with a short handoff explaining the decisions that make the template work when the founder supplies very little content and when many affiliates publish. Keep the visual choices yours.

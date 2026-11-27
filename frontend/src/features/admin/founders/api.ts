@@ -27,6 +27,7 @@ export interface FounderListRow {
   prospectId: string;
   recordReference: string;
   legalName: string;
+  avatar?: string | null;
   preferredName: string;
   email: string;
   productName: string;
@@ -227,6 +228,7 @@ export interface FounderOperationsView {
 }
 
 export interface FounderWorkspaceDetail {
+  testJourneyRestart?: boolean;
   header: {
     prospectId: string;
     recordReference: string;
@@ -610,6 +612,17 @@ export const resendFounderInvitation = (prospectId: string): Promise<SendResult>
   call(`/api/admin/founders/${encodeURIComponent(prospectId)}/invitation/new`, {
     method: 'POST',
     body: JSON.stringify({}),
+  });
+
+export interface TestJourneyRestartResult {
+  invitationUrl: string;
+  affiliates: { prospectId: string; name: string; invitationUrl: string | null; shared: 'account' | 'invitation' | null }[];
+}
+
+export const restartFounderTestJourney = (prospectId: string, campaignId: string): Promise<TestJourneyRestartResult> =>
+  call(`/api/admin/founders/${encodeURIComponent(prospectId)}/restart-test-journey`, {
+    method: 'POST',
+    body: JSON.stringify({ campaignId }),
   });
 
 export const createFounderInvitationLink = (prospectId: string): Promise<SendResult> =>

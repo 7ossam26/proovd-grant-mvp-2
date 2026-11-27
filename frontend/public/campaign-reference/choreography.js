@@ -13,6 +13,13 @@
 
   var root = document.documentElement;
   var reduceQuery = matchMedia('(prefers-reduced-motion: reduce)');
+  function canAnimate() {
+    return !reduceQuery.matches && 'IntersectionObserver' in window && window.CSS && CSS.supports('translate', '0 1px');
+  }
+  if (canAnimate()) {
+    root.classList.add('cz-armed');
+    window.__czFailsafe = setTimeout(function () { root.classList.remove('cz-armed'); }, 4000);
+  }
   var noop = function () {};
   var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
   var expoOut = function (t) { return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t); };
@@ -24,11 +31,8 @@
   function Choreography(page, onLayout) {
     this.page = page || document.body;
     this.onLayout = typeof onLayout === 'function' ? onLayout : noop;
-    // Motion is off for a reader who asked for less of it, or a browser that can't run it: the boot
-    // script's own test (Main.dc.html). Not for a page that started in the editor, which takes `cz-armed`
-    // off (Admin's editor opens straight into editing), nor one whose 4s failsafe fired first: both used
-    // to stop the motion for good, and closing the editor brought none of it back (2026-11-17).
-    this.reduced = reduceQuery.matches || !('IntersectionObserver' in window) || !(window.CSS && CSS.supports('translate', '0 1px'));
+    // The editor and the failsafe can both clear cz-armed before the page starts.
+    this.reduced = !canAnimate();
     this.scrolling = false;
     this.velocity = 0;
     this.auto = null;

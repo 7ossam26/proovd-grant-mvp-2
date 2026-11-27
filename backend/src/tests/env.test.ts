@@ -27,6 +27,14 @@ const validBase = {
   ADMIN_REAUTH_WINDOW_SECONDS: '300',
 };
 
+it('permits email simulation only in a local testing environment', () => {
+  const local = { ...validBase, APP_BASE_URL: 'http://localhost:3000', LOCAL_EMAIL_TESTING: 'true' };
+  expect(validateEnv(local).LOCAL_EMAIL_TESTING).toBe(true);
+  expect(() => validateEnv({ ...local, APP_BASE_URL: 'https://app.example.com' })).toThrow(/LOCAL_EMAIL_TESTING/);
+  expect(() => validateEnv({ ...local, NODE_ENV: 'production' })).toThrow();
+  expect(validateEnv(validBase).LOCAL_EMAIL_TESTING).toBe(false);
+});
+
 describe('env.validateEnv — Stripe mode guard (Spec §6)', () => {
   it('accepts a valid test-mode configuration', () => {
     expect(() => validateEnv(validBase)).not.toThrow();

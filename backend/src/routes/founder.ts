@@ -1,3 +1,4 @@
+import { readOptimizedAsset } from '../storage/image-optimization.js';
 /**
  * The signed-in Founder's workspace — Spec §12, §5.2, §33.3.1–4.
  *
@@ -702,8 +703,8 @@ export function createFounderRouter(config: FounderRouterConfig): Router {
     )).limit(1);
     if (!asset) { notFound(res); return; }
     try {
-      const object = await storage.getObject(asset.storageKey);
-      res.setHeader('Content-Type', asset.contentType);
+      const object = await readOptimizedAsset(db, storage, asset.id, asset.storageKey);
+      res.setHeader('Content-Type', object.contentType);
       res.setHeader('Cache-Control', 'private, no-store');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");

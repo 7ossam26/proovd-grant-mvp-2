@@ -31,11 +31,13 @@ import { useState, type FormEvent } from 'react';
 import { AdminRequestError } from './api.js';
 import { US_LOCATIONS } from './us-locations.js';
 import { Overlay } from './dialogs/Overlay.js';
+import { FounderPictureField } from './stages/founderPicture.js';
 
 /** The reference's own `wg` check, verbatim. */
 const EMAIL = /^\S+@\S+\.\S+$/;
 
 export interface CreateFounderValues {
+  picture: string | null;
   name: string;
   email: string;
   company: string;
@@ -56,16 +58,20 @@ interface Props {
 
 export function CreateFounderDialog({ onSubmit, onClose, onRefuse }: Props) {
   const [busy, setBusy] = useState(false);
+  const [name, setName] = useState('');
+  const [picture, setPicture] = useState<string | null>(null);
+  const [pendingPicture, setPendingPicture] = useState(false);
   const [error, setError] = useState<AdminRequestError | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || pendingPicture) return;
 
     const form = new FormData(event.currentTarget);
     const read = (key: string) => String(form.get(key) ?? '').trim();
 
     const values: CreateFounderValues = {
+      picture,
       name: read('name'),
       email: read('email'),
       company: read('company'),
@@ -107,6 +113,8 @@ export function CreateFounderDialog({ onSubmit, onClose, onRefuse }: Props) {
               required
               placeholder="Maya Hassan"
               name="name"
+              value={name}
+              onChange={event => setName(event.target.value)}
               autoComplete="off"
               autoCapitalize="words"
             />
@@ -158,6 +166,15 @@ export function CreateFounderDialog({ onSubmit, onClose, onRefuse }: Props) {
           </label>
         </div>
 
+        <FounderPictureField
+          creating
+          founderName={name}
+          picture={picture}
+          onChange={setPicture}
+          disabled={busy}
+          onPendingChange={setPendingPicture}
+        />
+
         <p className="form-note">
           A separate campaign record opens in Invite. Complete its invitation and onboarding fields,
           then use Send invite when you are ready.
@@ -175,7 +192,7 @@ export function CreateFounderDialog({ onSubmit, onClose, onRefuse }: Props) {
           <button type="button" onClick={onClose}>
             Cancel
           </button>
-          <button className="primary" type="submit" disabled={busy}>
+          <button className="primary" type="submit" disabled={busy || pendingPicture}>
             {busy ? 'Creating…' : 'Create Founder'}
           </button>
         </div>

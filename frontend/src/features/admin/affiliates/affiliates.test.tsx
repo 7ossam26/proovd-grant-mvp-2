@@ -14,8 +14,7 @@ import { CampaignMatchesSection } from './CampaignMatches.js';
 import { channelLabel, percentFrom, type AdminMatch, type AffiliateCampaign, type AffiliateListRow, type AffiliateRecord, type CampaignMatches, type MatchPost, type PoolAffiliate } from './api.js';
 import type { FounderMatch } from '../../../surfaces/founder/api.js';
 
-// The Founder's own view of an affiliate is the Founder screen's component. Here it only keeps what it was given,
-// and says which words are an audience's the way that screen does.
+// Capture the match sent to the founder preview.
 const founderView = vi.hoisted(() => ({ seen: [] as unknown[] }));
 vi.mock('../../../surfaces/founder-flow/AffiliatePreview.js', async () => {
   const { createElement } = await import('react');
@@ -24,7 +23,6 @@ vi.mock('../../../surfaces/founder-flow/AffiliatePreview.js', async () => {
       founderView.seen.push(match);
       return createElement('div', { 'data-testid': 'founder-view' });
     },
-    repeatsAudience: (label: string) => /^(followers|subscribers|listeners|readers|members|students)$/i.test(label.trim()),
   };
 });
 /** What the Founder's view was last drawn from. */
@@ -33,10 +31,12 @@ const lastFounderView = () => founderView.seen[founderView.seen.length - 1] as F
 // jsdom has no canvas to shrink a picture on: the resize stands in, and says what it was given.
 const PHOTO = 'data:image/webp;base64,UklGRhIAAABXRUJQVlA4IAYAAAAwAQCdASoBAAEAAkA0JaQAA3AA/vuUAAA=';
 vi.mock('../photo.js', () => ({
+  youtubeCoverFile: vi.fn(async (file: File) => file),
+  originalShowcasePicture: vi.fn(async (file: File) => file.name.endsWith('.png') ? PHOTO : Promise.reject(new Error('This image could not be opened.'))),
   photoDataUrl: vi.fn(async (file: File) => (file.name.endsWith('.png') ? PHOTO : Promise.reject(new Error('That photo is too large even when shrunk. Try a smaller one.')))),
   showcasePictureDataUrl: vi.fn(async (file: File) => (file.name.endsWith('.png') ? PHOTO : Promise.reject(new Error('That picture is too large even when shrunk. Try a smaller one.')))),
   // A picture the server read from its address: cropped and shrunk as an upload is. Here it says which it was given.
-  photoFromDataUrl: vi.fn(async (dataUrl: string) => `${dataUrl}#shrunk`),
+  photoFromDataUrl: vi.fn(async (dataUrl: string, resize?: unknown) => resize ? PHOTO : `${dataUrl}#shrunk`),
 }));
 
 /** An episode in Apple's directory, as the lookup lists it. */
@@ -57,8 +57,8 @@ const readPostAnswer = (url: string) => ({
 });
 
 /** A video on the stand-in YouTube channel, as its feed lists it, and as the showcase keeps it. */
-const listed = (n: number) => ({ ...kept(n), views: n * 1000, likes: n * 10, publishedAt: `2026-11-1${n}T10:00:00+00:00` });
-const kept = (n: number): ShowcaseVideo => ({ url: `https://www.youtube.com/watch?v=${String(n).repeat(11)}`, platform: 'youtube', title: `Video ${n}`, thumbnail: `https://i.ytimg.com/vi/${String(n).repeat(11)}/hqdefault.jpg` });
+const listed = (n: number) => ({ ...kept(n), thumbnail: `https://i.ytimg.com/vi/${String(n).repeat(11)}/hqdefault.jpg`, views: n * 1000, likes: n * 10, publishedAt: `2026-11-1${n}T10:00:00+00:00` });
+const kept = (n: number): ShowcaseVideo => ({ url: `https://www.youtube.com/watch?v=${String(n).repeat(11)}`, platform: 'youtube', title: `Video ${n}`, thumbnail: PHOTO });
 
 const post = (over: Partial<MatchPost> = {}): MatchPost => ({
   id: 's-1', url: 'https://www.tiktok.com/@mayaspeaks/video/1', channel: 'tiktok', submittedAt: '2026-11-16T09:00:00.000Z', status: 'submitted', ...over,
@@ -196,6 +196,7 @@ beforeEach(() => {
       return respond(201, { url: 'https://proovd.test/creator-invitation/raw-token-value', expiresAt: '2026-12-16T10:00:00.000Z', associationId: 'a-1' });
     }
     if (url === '/api/admin/affiliate-directory') return respond(200, { affiliates: list });
+    if (url === '/api/admin/creators/p-1/send-invitation' && method === 'POST') return respond(200, { simulated: true });
     const gone = /^\/api\/admin\/creators\/([^/]+)$/.exec(url);
     if (gone && method === 'DELETE') {
       const answer = deleteAnswers[gone[1]!];
@@ -204,8 +205,15 @@ beforeEach(() => {
       return respond(200, { deleted: true, email: body?.['confirmation'] ?? null, associationCount: 0, deletedAccount: false, deletedRows: 1, legalName: null });
     }
     if (url === '/api/admin/creators' && method === 'POST') return respond(201, { prospectId: 'p-9' });
+    if (url === '/api/admin/affiliate-channel/message' && method === 'POST') return respond(200, { message: {
+      community: 'x', text: '', username: '@linacooks', photo: 'https://pbs.twimg.com/profile_images/lina.jpg', url: body?.url,
+      media: [{ type: 'photo', url: 'https://pbs.twimg.com/media/lunch.jpg', alt: 'Lunch on the table' }],
+    } });
     // One post, read whole; a blog's front page is not one.
     if (url === '/api/admin/affiliate-channel/post' && method === 'POST') {
+      if (body?.['feed'] && body['url'] === 'https://mayaspeaks.example/older') {
+        return respond(422, { error: 'unreadable', title: 'That article is unavailable.' });
+      }
       if (body?.['url'] === 'https://mayaspeaks.example/') {
         return respond(422, { error: 'not_a_post', title: 'That post could not be read', whatHappened: 'That is the blog’s front page, not one of its posts.', next: 'Put it in the link at the top to choose from its posts, or paste the address of one post.' });
       }
@@ -223,6 +231,23 @@ beforeEach(() => {
     }
     // A channel read from its address: YouTube and TikTok list their videos and say who they are; Instagram gives only the name in its address.
     if (url === '/api/admin/affiliate-channel/videos' && method === 'POST') {
+      if (body?.['url'] === 'https://course.example/promotion/') return respond(200, {
+        platform: 'other', listed: false, profile: { handle: null, name: null, photo: null },
+        videos: [], audience: null, suggested: [], sitePictures: [], pageReadFailed: true,
+        note: 'This site requires browser verification, so Proovd could not read the page.',
+      });
+      if (body?.['url'] === 'https://www.instagram.com/gridartist/reels/') {
+        const gridOrder = ['PinnedA', 'PinnedB', 'PinnedC', ...Array.from({ length: 27 }, (_, at) => 'Clip' + (99 - at))];
+        return respond(200, { platform: 'instagram', listed: true, profile: { handle: '@gridartist', name: null, photo: null },
+          gridOrder, videos: gridOrder.map(id => ({ url: 'https://www.instagram.com/reel/' + id + '/', platform: 'instagram',
+            thumbnail: PHOTO, title: id, views: 100, likes: null, publishedAt: null })), audience: null, suggested: [], sitePictures: [], note: null });
+      }
+      if (String(body?.['url']).includes('instagram.com/publicartist')) return respond(200, {
+        platform: 'instagram', listed: true, profile: { handle: '@publicartist', name: null, photo: null },
+        videos: [1, 2, 3, 4].map(n => ({ url: `https://www.instagram.com/reel/Clip00${n}/`, platform: 'instagram',
+          title: `Clip ${n}`, thumbnail: null, coverSource: `https://photos.cdninstagram.com/${n}.jpg`, views: null, likes: null, publishedAt: null })),
+        audience: null, suggested: [], sitePictures: [], note: null,
+      });
       // A podcast Apple's directory also has: its episodes, listed from there.
       if (String(body?.['url']).includes('1Ii04MZEAoxLdHnjRtd5cG')) {
         return respond(200, {
@@ -249,7 +274,7 @@ beforeEach(() => {
       // A podcast: Spotify gives its show's name and art, and its latest episode alone.
       if (String(body?.['url']).includes('spotify.com')) {
         return respond(200, {
-          platform: 'spotify', listed: true, audience: null, suggested: [], sitePictures: [],
+          platform: 'spotify', listed: true, audience: String(body?.['url']).includes('0PublishedExample00001') ? '14K monthly listeners' : null, suggested: [], sitePictures: [],
           videos: [{ url: 'https://open.spotify.com/episode/7ywcdUyAXA3dNFKU4xjFeY', platform: 'spotify', title: '#12 Budgeting', thumbnail: PHOTO, views: null, likes: null, publishedAt: '2026-11-11T00:06:00.000Z' }],
           profile: { handle: null, name: 'Money Talks', photo: 'data:image/jpeg;base64,SHOWART' },
           note: 'Spotify only gives a show’s latest episode this way. For more, paste each episode’s own address below.',
@@ -278,12 +303,12 @@ beforeEach(() => {
       }
       return String(body?.['url']).includes('youtube.com')
         ? respond(200, { platform: 'youtube', listed: true, videos: [1, 2, 3, 4].map(listed), suggested: [{ label: 'Average views', value: '5K' }, { label: 'Engagement rate', value: '4%' }], audience: '12.4K subscribers', profile: { handle: '@linacooksyt', name: 'Lina Cooks', photo: PHOTO }, sitePictures: [], note: null })
-        : respond(200, { platform: 'instagram', listed: false, videos: [], suggested: [], audience: null, profile: { handle: '@linacooks', name: null, photo: null }, sitePictures: [], note: 'Instagram does not let Proovd read a channel’s reels. Paste the addresses of three of their videos instead.' });
+        : respond(200, { platform: 'instagram', listed: false, videos: [], suggested: [], audience: null, profile: { handle: '@linacooks', name: null, photo: null }, sitePictures: [], profileRestricted: true, note: 'Instagram limits posts from @linacooks to viewers aged 24 and over.' });
     }
     if (url === '/api/admin/affiliate-channel/video' && method === 'POST') {
       const address = readVideoAddress(String(body?.['url']));
       return address
-        ? respond(200, { video: { url: address.url, platform: address.platform, title: null, thumbnail: null }, playable: address.embed !== null })
+        ? respond(200, { video: { url: address.url, platform: address.platform, title: null, thumbnail: address.id === 'LargeCover' ? 'data:image/jpeg;base64,' + 'A'.repeat(200_000) : null }, playable: address.embed !== null })
         : respond(400, { error: 'invalid_value', title: 'That video could not be read', whatHappened: 'That is not the address of a video.' });
     }
     if (/^\/api\/admin\/creators\/[^/]+\/showcase$/.test(url) && method === 'PUT' && body) {
@@ -959,10 +984,10 @@ describe('the Affiliates tab', () => {
     const router = renderPanel();
     await user.click(await screen.findByRole('button', { name: 'Add affiliate' }));
     const dialog = screen.getByRole('dialog', { name: 'Add affiliate' });
-    // Step 1 asks where they post and nothing else: the nine places, no field to type in, and no way on yet.
+    // Step 1 asks where they post and nothing else: the channel choices, no field to type in, and no way on yet.
     const where = within(dialog).getByRole('group', { name: 'Where do they post?' });
     expect(within(where).getAllByRole('checkbox').map(box => box.closest('label')?.textContent))
-      .toEqual(['YouTube', 'TikTok', 'Instagram', 'Newsletter or blog', 'Podcast', 'Community', 'Course', 'Student', 'Niche marketer']);
+      .toEqual(['YouTube', 'TikTok', 'Instagram', 'X', 'Newsletter or blog', 'Podcast', 'Community', 'Course', 'Student club', 'Niche marketer']);
     expect(within(dialog).queryByRole('textbox')).toBeNull();
     expect(within(dialog).queryByRole('button', { name: 'Add affiliate' })).toBeNull();
     expect((within(dialog).getByRole('button', { name: 'Next' }) as HTMLButtonElement).disabled).toBe(true);
@@ -1014,6 +1039,30 @@ describe('the Affiliates tab', () => {
     expect((await screen.findByRole('status')).textContent).toBe('Maya is set for Ada at 35%.');
   });
 
+  it('sends a test invitation from the affiliate record and copies its link', async () => {
+    const user = userEvent.setup();
+    record = { prospectId: 'p-1', name: 'Maya', handle: '@maya', email: 'maya@example.com', platform: 'x',
+      audience: null, niche: null, bio: null, hasAccount: false, photo: null, open: [],
+      campaigns: [{ associationId: 'a-1', campaignId: CAMPAIGN, campaignName: 'Datalink', founderName: 'Mohab',
+        founderProspectId: 'f-1', percent: 35, founderDecision: null, affiliateDecision: null, state: 'waiting',
+        addedAt: '2026-11-16T10:00:00.000Z', posts: [], simDay: null }] };
+    renderPanel('/admin/creators/p-1');
+    const panel = await screen.findByRole('region', { name: 'Copy and send it directly' });
+    const send = screen.getByRole('button', { name: 'Send invite email' });
+    expect(panel).toHaveClass('invite-link-panel');
+    expect(panel.parentElement).toHaveClass('workspace-inner');
+    expect(panel.nextElementSibling).toBe(panel.parentElement?.lastElementChild);
+    expect(send.closest('.actionbar')).toBe(panel.nextElementSibling);
+    expect(send).toHaveClass('primary');
+    await user.click(send);
+    expect(await screen.findByText('Test invitation simulated. No email was sent.')).toBeTruthy();
+    await user.click(within(panel).getByRole('button', { name: 'Copy link' }));
+    expect(within(panel).getByRole('textbox', { name: 'Active invite link' })).toHaveValue(await navigator.clipboard.readText());
+    expect(writes().map(([method, path]) => [method, path])).toEqual([
+      ['POST', '/api/admin/creators/p-1/send-invitation'], ['POST', '/api/admin/creators/p-1/invitation-link'],
+    ]);
+  });
+
   it('puts a profile picture on the record, and takes it off again', async () => {
     const user = userEvent.setup();
     record = {
@@ -1044,6 +1093,27 @@ describe('the Affiliates tab', () => {
     ]));
     expect((await screen.findByRole('status')).textContent).toBe('Maya’s picture is off.');
     expect(within(section).getByLabelText('Upload a picture')).toBeTruthy();
+  });
+
+  it('pastes and replaces the affiliate profile picture while the gallery is also open', async () => {
+    const user = userEvent.setup();
+    record = { prospectId: 'p-1', name: 'Maya Lin', handle: '@maya', email: null, platform: 'youtube', audience: null,
+      niche: null, bio: null, hasAccount: false, photo: null, campaigns: [], open: [] };
+    renderPanel('/admin/creators/p-1');
+    const profile = within(await screen.findByRole('region', { name: 'Profile picture' }));
+    await user.click(screen.getByRole('button', { name: 'Add their videos and numbers' }));
+    const gallery = within(screen.getByRole('region', { name: 'Pictures' }));
+    const target = profile.getByRole('textbox', { name: 'Paste a profile picture here' });
+    const put = ['PUT', '/api/admin/creators/p-1/photo', { photo: PHOTO }];
+    const file = new File(['screenshot'], 'screenshot.png', { type: 'image/png' });
+    await user.click(target);
+    expect(fireEvent.paste(target, { clipboardData: { files: [], items: [{ kind: 'file', getAsFile: () => file }] } })).toBe(false);
+    const avatar = await profile.findByRole('img', { name: 'Maya’s profile picture' });
+    expect(avatar.querySelector('img')).toHaveAttribute('src', PHOTO);
+    expect(writes()).toEqual([put]);
+    expect(fireEvent.paste(avatar, { clipboardData: { files: [file] } })).toBe(false);
+    await waitFor(() => expect(writes()).toEqual([put, put]));
+    expect(gallery.queryByRole('img', { name: 'Picture 1' })).toBeNull();
   });
 
   it('shows the posts an affiliate handed in, beside each Founder, and counts them on the list', async () => {
@@ -1355,6 +1425,58 @@ describe('what an affiliate has to show a Founder', () => {
     ['Their videos or episodes', 'Their posts', 'Community messages', 'Pictures', 'Their numbers', 'Their other platforms'].filter(name => within(dialog).queryByRole('region', { name }) !== null);
   const value = (field: HTMLElement) => (field as HTMLInputElement).value;
 
+  it('takes a whole copied Instagram grid and saves lifetime figures alongside the other channels', async () => {
+    const user = userEvent.setup();
+    const router = renderPanel();
+    const dialog = within(await openAdd(user, ['YouTube', 'Instagram']));
+    const fill = (name: string, value: string) => fireEvent.change(dialog.getByRole('textbox', { name }), { target: { value } });
+    fill('Channel link', 'https://www.youtube.com/@linacooks');
+    fill('YouTube lifetime views', '9,174,741');
+    fill('Audience size', '250000 subscribers');
+    fill('Instagram link', 'https://www.instagram.com/linacooks/');
+    fill('Instagram lifetime views', '800,000');
+    fill('Instagram audience', '54,295 followers');
+    const group = within(dialog.getByRole('group', { name: 'Instagram' }));
+    await user.click(group.getByText('Import up to 30 posts from this profile'));
+    const html = Array.from({ length: 36 }, (_, i) => '<a href="/linacooks/reel/Clip' + String(i).padStart(3, '0') +
+      '/"><img alt="Post ' + i + '" src="https://images.cdninstagram.com/' + i + '.jpg"></a>').join('');
+    fireEvent.paste(group.getByLabelText('Paste the profile grid'), { clipboardData: { getData: (type: string) => type === 'text/html' ? html : '' } });
+    expect(await group.findByRole('button', { name: 'View 30 videos' })).toBeEnabled();
+    await user.click(dialog.getByText('Choose stats'));
+    const totals = within(dialog.getByRole('group', { name: 'Statistics shown to the founder' }));
+    // Move the last statistic directly to the top, then drag the views above it.
+    await user.selectOptions(totals.getByRole('combobox', { name: 'Position for Their share' }), '1');
+    expect(lastFounderView().showcase?.reach?.statOrder?.[0]).toBe('share');
+    const transfer = { setData: vi.fn(), effectAllowed: '', dropEffect: '' };
+    const viewsRow = totals.getByRole('button', { name: 'Total all-time views' }).closest('li')!;
+    const shareRow = totals.getByRole('button', { name: 'Their share' }).closest('li')!;
+    fireEvent.dragStart(within(viewsRow).getByTitle('Drag to reorder'), { dataTransfer: transfer });
+    fireEvent.dragOver(shareRow, { dataTransfer: transfer });
+    fireEvent.drop(shareRow, { dataTransfer: transfer });
+    const savedOrder = lastFounderView().showcase?.reach?.statOrder;
+    expect(savedOrder?.slice(0, 2)).toEqual(['showViews', 'share']);
+    expect(totals.getByRole('combobox', { name: 'Position for Total all-time views' })).toHaveValue('1');
+
+    await user.click(totals.getByRole('button', { name: 'YouTube subscribers' }));
+    await user.click(totals.getByRole('button', { name: 'Instagram followers' }));
+    await user.click(totals.getByRole('button', { name: 'Their share' }));
+    const followers = totals.getByRole('button', { name: 'Total followers' });
+    const views = totals.getByRole('button', { name: 'Total all-time views' });
+    expect(followers).toHaveAttribute('aria-pressed', 'true');
+    await user.click(views);
+    expect(views).toHaveAttribute('aria-pressed', 'false');
+    await user.click(followers);
+    expect(lastFounderView().showcase?.reach).toMatchObject({ showFollowers: false, showViews: false });
+    await user.click(followers);
+    expect(followers).toHaveAttribute('aria-pressed', 'true');
+    expect(lastFounderView()).toMatchObject({ audience: '250000 subscribers', showcase: {
+      reach: { lifetimeViews: 9174741 }, channels: [{ audience: '54,295 followers', lifetimeViews: 800000 }] } });
+    await user.click(dialog.getByRole('button', { name: 'Add affiliate' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/creators/p-9'));
+    expect(writes().find(([, url]) => url === '/api/admin/creators/p-9/showcase')?.[2]).toMatchObject({
+      reach: { lifetimeViews: 9174741, showViews: false, hiddenStats: ['audience', 'channel:instagram', 'share'], statOrder: savedOrder }, channels: [{ lifetimeViews: 800000, audience: '54,295 followers' }] });
+  });
+
   it('reads a YouTube channel in Add affiliate, takes three of its videos and its numbers, and saves them with the new affiliate', async () => {
     const user = userEvent.setup();
     const router = renderPanel();
@@ -1373,7 +1495,18 @@ describe('what an affiliate has to show a Founder', () => {
     // Three is all a Founder is shown: a fourth cannot be chosen until one comes off.
     expect(picks.map(pick => [pick.getAttribute('aria-pressed'), (pick as HTMLButtonElement).disabled])).toEqual([['true', false], ['true', false], ['false', true], ['true', false]]);
     expect(within(dialog).getByText('Their latest 4 videos on YouTube. 3 of 3 chosen.')).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Edit video covers and crops (3)' })).toHaveAttribute('aria-expanded', 'true');
     expect(within(within(dialog).getByRole('list', { name: 'Chosen videos' })).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual([kept(1).url, kept(2).url, kept(4).url]);
+    await user.click(within(dialog).getAllByRole('button', { name: 'Adjust thumbnail crop' })[1]!);
+    const framing = within(dialog).getByRole('group', { name: 'Thumbnail framing' });
+    fireEvent.change(within(framing).getByRole('slider', { name: 'Horizontal position' }), { target: { value: '83' } });
+    fireEvent.change(within(framing).getByRole('slider', { name: 'Zoom' }), { target: { value: '125' } });
+    const crop = { fit: 'cover', x: 83, y: 50, zoom: 125 };
+    expect(lastFounderView().showcase?.videos[1]?.crop).toEqual(crop);
+    await user.selectOptions(within(framing).getByRole('combobox', { name: 'Framing' }), 'contain');
+    expect(dialog.querySelector('.thumbnail-crop__frame img')).toHaveStyle({ objectFit: 'contain', transform: 'scale(1)' });
+    await user.selectOptions(within(framing).getByRole('combobox', { name: 'Framing' }), 'cover');
+    expect(dialog.querySelector('.thumbnail-crop__frame img')).toHaveStyle({ objectPosition: '83% 50%', transform: 'scale(1.25)' });
     // The audience the channel states fills the field that was left empty; the handle Admin typed is left as typed.
     expect((within(dialog).getByRole('textbox', { name: 'Audience size' }) as HTMLInputElement).value).toBe('12.4K subscribers');
     expect((within(dialog).getByRole('textbox', { name: 'Handle' }) as HTMLInputElement).value).toBe('@linacooks');
@@ -1390,7 +1523,7 @@ describe('what an affiliate has to show a Founder', () => {
       ['POST', '/api/admin/affiliate-channel/videos', { url: 'https://www.youtube.com/@linacooks' }],
       ['POST', '/api/admin/creators', { ...LINA, platform: 'youtube', channelReference: 'https://www.youtube.com/@linacooks', audienceSize: '12.4K subscribers' }],
       // Their own write, straight after: the rows left empty are left out.
-      ['PUT', '/api/admin/creators/p-9/showcase', { posts: [], messages: [], channels: [], videos: [kept(1), kept(2), kept(4)], pictures: [], stats: [{ label: 'Average views', value: '5K' }, { label: 'Engagement rate', value: '4%' }] }],
+      ['PUT', '/api/admin/creators/p-9/showcase', { posts: [], messages: [], channels: [], videos: [kept(1), { ...kept(2), crop }, kept(4)], pictures: [], stats: [{ label: 'Average views', value: '5K' }, { label: 'Engagement rate', value: '4%' }] }],
       // And the channel's picture, as their profile picture.
       ['PUT', '/api/admin/creators/p-9/photo', { photo: PHOTO }],
     ]);
@@ -1421,13 +1554,39 @@ describe('what an affiliate has to show a Founder', () => {
     ]);
   });
 
+  it('lets admin review a public YouTube alternative and save chosen videos under their own platform', async () => {
+    const user = userEvent.setup();
+    const router = renderPanel();
+    const dialog = within(await openAdd(user, ['Instagram']));
+    const ig = 'https://www.instagram.com/linacooks/';
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Channel link' }), { target: { value: ig } });
+    await user.click(dialog.getByRole('button', { name: 'Find their videos' }));
+    await user.click(await dialog.findByRole('button', { name: 'Find @linacooks on YouTube' }));
+    const attach = await dialog.findByRole('button', { name: 'Use YouTube channel (4 videos)' });
+    expect(dialog.queryByRole('textbox', { name: 'YouTube link' })).toBeNull();
+    await user.click(attach);
+    expect(dialog.getByRole('textbox', { name: 'Channel link' })).toHaveValue(ig);
+    expect(dialog.getByRole('textbox', { name: 'YouTube link' })).toHaveValue('https://www.youtube.com/@linacooks');
+    const choices = await dialog.findByRole('list', { name: /Videos from YouTube/ });
+    await user.click(within(choices).getAllByRole('button')[0]!);
+    await user.click(dialog.getByRole('button', { name: 'Add affiliate' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/creators/p-9'));
+    expect(writes().find(([, url]) => url === '/api/admin/creators')?.[2]).toMatchObject({ platform: 'instagram', channelReference: ig });
+    expect(writes().find(([, url]) => url === '/api/admin/creators/p-9/showcase')?.[2]).toMatchObject({
+      videos: [{ platform: 'youtube' }], channels: [{ platform: 'youtube', url: 'https://www.youtube.com/@linacooks' }]
+    });
+  });
+
   it('says so when a channel cannot be read, and takes a video by its own link, pictures and a number of their own', async () => {
     const user = userEvent.setup();
     const router = renderPanel();
     const dialog = await openAdd(user, ['Instagram']);
     await user.type(within(dialog).getByRole('textbox', { name: 'Channel link' }), 'https://www.instagram.com/linacooks/');
     await user.click(within(dialog).getByRole('button', { name: 'Find their videos' }));
-    expect((await within(dialog).findByText(/Instagram does not let Proovd read a channel’s reels/)).getAttribute('role')).toBe('status');
+    expect((await within(dialog).findByText(/viewers aged 24 and over/)).getAttribute('role')).toBe('status');
+    expect(within(dialog).queryByRole('link', { name: 'Open profile on Instagram' })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Continue with profile' }));
+    expect(within(dialog).getByRole('heading', { name: 'About them' })).toHaveFocus();
     expect(within(dialog).queryByRole('list', { name: 'Videos on their channel' })).toBeNull();
 
     // By its own link, with the tracking left off; a video with no still of its own can be given a cover.
@@ -1437,15 +1596,12 @@ describe('what an affiliate has to show a Founder', () => {
     expect(within(chosen).getByRole('link').getAttribute('href')).toBe('https://www.tiktok.com/@linacooks/video/7137423965982592302');
     await user.upload(within(chosen).getByLabelText('Cover picture for video 1'), new File(['x'], 'cover.png', { type: 'image/png' }));
     expect(await within(chosen).findByText('Change its cover')).toBeTruthy();
+    expect(within(chosen).queryByRole('button', { name: 'Adjust thumbnail crop' })).toBeNull();
     // A channel's own address is not a video, and says so beside the field.
     await user.type(within(dialog).getByRole('textbox', { name: 'Or add one video by its link' }), 'https://www.tiktok.com/@linacooks');
     await user.click(within(dialog).getByRole('button', { name: 'Add video' }));
     expect((await within(dialog).findByRole('alert')).textContent).toContain('That is not the address of a video.');
 
-    // Pictures are not what Instagram calls for, so they are not asked for; they are one press away.
-    expect(within(dialog).queryByLabelText('Upload pictures')).toBeNull();
-    await user.click(within(dialog).getByRole('button', { name: 'Add something else' }));
-    await user.click(within(within(dialog).getByRole('group', { name: 'Something else to add' })).getByRole('button', { name: 'Pictures' }));
     await user.upload(within(dialog).getByLabelText('Upload pictures'), new File(['x'], 'club.png', { type: 'image/png' }));
     expect(await within(dialog).findByRole('img', { name: 'Picture 1' })).toBeTruthy();
     // The place ticked was Instagram, so the rows are a social channel's: the first is renamed to a number of their own.
@@ -1467,15 +1623,223 @@ describe('what an affiliate has to show a Founder', () => {
     ]);
   });
 
+  it('jumps to post order, mixes a course and videos, restores a removal and saves the final selection', async () => {
+    const user = userEvent.setup();
+    const router = renderPanel();
+    const dialog = within(await openAdd(user, ['YouTube', 'Course']));
+    await user.type(dialog.getByRole('textbox', { name: 'Channel link' }), 'https://www.youtube.com/@linacooks');
+    await user.click(dialog.getByRole('button', { name: 'Find their videos' }));
+    const picks = within(await dialog.findByRole('list', { name: 'Videos on their channel' })).getAllByRole('button');
+    await user.click(picks[0]!);
+    await user.click(picks[1]!);
+    await user.upload(dialog.getByLabelText('Cover picture for the course'), new File(['course'], 'course.png', { type: 'image/png' }));
+    await user.click(await dialog.findByRole('button', { name: 'Post order (3)' }));
+    expect(dialog.getByRole('heading', { name: 'Post order (3)' })).toHaveFocus();
+    const list = within(dialog.getByRole('list', { name: 'Posts in founder viewing order' }));
+    await user.selectOptions(list.getByRole('combobox', { name: 'Position for Course cover' }), '1');
+    await user.selectOptions(list.getByRole('combobox', { name: 'Position for Video 2' }), '2');
+    expect(lastFounderView()?.showcase).toMatchObject({ displayOrder: ['course', 'video', 'video'], videos: [kept(2), kept(1)] });
+    await user.click(list.getByRole('button', { name: 'Remove Course cover from post order' }));
+    expect(dialog.queryByAltText('Selected course cover')).toBeNull();
+    await user.click(dialog.getByRole('button', { name: 'Undo removal' }));
+    expect(list.getByRole('combobox', { name: 'Position for Course cover' })).toHaveValue('1');
+    await user.click(list.getByRole('button', { name: 'Remove Video 1 from post order' }));
+    expect(picks[0]).toHaveAttribute('aria-pressed', 'false');
+    await user.click(picks[2]!);
+    await user.click(dialog.getByRole('button', { name: 'Profile' }));
+    expect(dialog.getByRole('heading', { name: 'About them' })).toHaveFocus();
+    await user.click(dialog.getByRole('button', { name: 'Add affiliate' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/creators/p-9'));
+    expect(writes().find(([, url]) => url === '/api/admin/creators/p-9/showcase')?.[2]).toMatchObject({
+      displayOrder: ['course', 'video', 'video'], videos: [kept(2), kept(3)], course: { cover: PHOTO },
+    });
+  });
+
+  it('gives a course its own cover from its website, clipboard or file without changing the gallery or profile', async () => {
+    const user = userEvent.setup();
+    const router = renderPanel();
+    const dialog = within(await openAdd(user, ['Course']));
+    const course = within(dialog.getByRole('region', { name: 'Course cover' }));
+    // Manual entry works before any site has been read.
+    fireEvent.paste(course.getByRole('textbox', { name: /Paste a cover image/ }), {
+      clipboardData: { files: [new File(['cover'], 'clipboard.png', { type: 'image/png' })] },
+    });
+    expect(await course.findByAltText('Selected course cover')).toHaveAttribute('src', PHOTO);
+    await user.click(course.getByRole('button', { name: 'Remove course cover' }));
+    await user.upload(course.getByLabelText('Cover picture for the course'), new File(['cover'], 'cover.png', { type: 'image/png' }));
+    expect(await course.findByAltText('Selected course cover')).toHaveAttribute('src', PHOTO);
+    const link = 'https://financesoc.example/about';
+    await user.type(dialog.getByRole('textbox', { name: 'Channel link' }), link);
+    await user.click(dialog.getByRole('button', { name: 'Read their site' }));
+    const picks = within(await dialog.findByRole('list', { name: 'Pictures on their site' }));
+    await user.click(picks.getByRole('button', { name: 'Use picture 1 as course cover' }));
+    await waitFor(() => expect(course.getByRole('textbox', { name: 'Course name (optional)' })).toHaveValue('Finance Society'));
+    expect(picks.getByRole('button', { name: 'Use picture 1 as course cover', pressed: true })).toHaveTextContent('Course cover selected');
+    expect(picks.getByRole('button', { name: 'Picture 1 on their site' })).toHaveAttribute('aria-pressed', 'false');
+    expect(lastFounderView()).toMatchObject({ photo: null, showcase: { pictures: [], course: { cover: PHOTO, title: 'Finance Society', url: link } } });
+    await user.click(dialog.getByRole('button', { name: 'Add affiliate' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/creators/p-9'));
+    expect(writes().find(([, url]) => url === '/api/admin/creators/p-9/showcase')?.[2]).toMatchObject({
+      pictures: [], course: { cover: PHOTO, title: 'Finance Society', url: link },
+    });
+  });
+
+  it('explains a blocked course read and keeps its link when a cover is pasted', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    const dialog = within(await openAdd(user, ['Course']));
+    const url = 'https://course.example/promotion/';
+    await user.type(dialog.getByRole('textbox', { name: 'Channel link' }), url);
+    await user.click(dialog.getByRole('button', { name: 'Read their site' }));
+    expect(await dialog.findByText(/requires browser verification/)).toBeVisible();
+    expect(dialog.queryByText(/No course pictures were found/)).toBeNull();
+    const paste = dialog.getByRole('textbox', { name: 'Paste a cover image or image link for the course' });
+    expect(dialog.getByRole('link', { name: 'Paste or upload a course cover' })).toHaveAttribute('href', `#${paste.id}`);
+    fireEvent.paste(paste, { clipboardData: { files: [new File(['cover'], 'cover.png', { type: 'image/png' })] } });
+    expect(await dialog.findByAltText('Selected course cover')).toHaveAttribute('src', PHOTO);
+    expect(lastFounderView()).toMatchObject({ showcase: { course: { cover: PHOTO, url } } });
+  });
+
+  it('opens all 30 reels in Instagram tab order with the pinned reels first', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    const dialog = within(await openAdd(user, ['Instagram']));
+    await user.click(dialog.getByRole('textbox', { name: 'Channel link' }));
+    await user.paste('https://www.instagram.com/gridartist/reels/');
+    const grid = within(await dialog.findByRole('list', { name: 'Videos on their channel' }));
+    await waitFor(() => expect(grid.getAllByRole('button')).toHaveLength(30));
+    expect(grid.getAllByRole('button').slice(0, 3).map(button => button.title)).toEqual(
+      ['PinnedA', 'PinnedB', 'PinnedC'].map(id => 'https://www.instagram.com/reel/' + id + '/'));
+    expect(dialog.getByRole('combobox', { name: 'Sort videos' })).toHaveDisplayValue('Reels tab order');
+  });
+
+  it('imports three Instagram posts and stores their covers from a single pasted profile', async () => {
+    const user = userEvent.setup();
+    const router = renderPanel();
+    const dialog = within(await openAdd(user, ['Instagram']));
+    await user.click(dialog.getByRole('textbox', { name: 'Channel link' }));
+    await user.paste('https://www.instagram.com/publicartist/');
+    await user.click(await dialog.findByRole('button', { name: 'Use first 3 posts with covers' }));
+    expect(await dialog.findByText('3 Instagram posts selected.')).toBeVisible();
+    expect(lastFounderView().showcase?.videos.map(item => item.thumbnail)).toEqual([PHOTO, PHOTO, PHOTO]);
+    const picks = within(dialog.getByRole('list', { name: 'Videos on their channel' }));
+    expect(picks.getAllByRole('button', { pressed: true })).toHaveLength(3);
+    await user.click(dialog.getByRole('button', { name: 'Add affiliate' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/creators/p-9'));
+    expect(writes().find(([, url]) => url === '/api/admin/creators/p-9/showcase')?.[2]).toMatchObject({
+      videos: [1, 2, 3].map(n => ({ title: `Clip ${n}`, thumbnail: PHOTO })),
+    });
+  });
+
+  it('saves views from the entire pasted grid even with no showcase posts selected', async () => {
+    const user = userEvent.setup();
+    const router = renderPanel();
+    const dialog = within(await openAdd(user, ['Instagram']));
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Channel link' }), { target: { value: 'https://www.instagram.com/linacooks/' } });
+    await user.click(dialog.getByText('Import up to 30 posts from this profile'));
+    const grid = Array.from({ length: 38 }, (_, i) => '<a href="/linacooks/reel/Clip' + String(i).padStart(3, '0') + '/">1.2K views</a>').join('');
+    fireEvent.paste(dialog.getByRole('textbox', { name: 'Paste the profile grid' }), {
+      clipboardData: { getData: (type: string) => type === 'text/html' ? grid : '' },
+    });
+    await dialog.findByRole('button', { name: 'View 30 videos' });
+    expect(dialog.getByRole('textbox', { name: 'Instagram lifetime views' })).toHaveValue('45,600');
+    expect(lastFounderView().showcase?.videos).toEqual([]);
+    await user.click(dialog.getByRole('button', { name: 'Add affiliate' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/creators/p-9'));
+    expect(writes().find(([, path]) => path === '/api/admin/creators/p-9/showcase')?.[2]).toMatchObject({
+      reach: { postViews: { Clip000: 1200, Clip037: 1200 } }, videos: [],
+    });
+  });
+
+  it('automatically saves covers from individual links in the founder preview and the affiliate record', async () => {
+    const user = userEvent.setup();
+    const router = renderPanel();
+    const dialog = within(await openAdd(user, ['Instagram']));
+    const link = dialog.getByRole('textbox', { name: 'Or add one video by its link' });
+    await user.click(link);
+    await user.paste('https://www.instagram.com/reel/LargeCover/');
+    await waitFor(() => expect(lastFounderView().showcase?.videos[0]?.thumbnail).toBe(PHOTO));
+
+    await user.click(dialog.getByRole('textbox', { name: 'Channel link' }));
+    await user.paste('https://www.instagram.com/publicartist/');
+    await dialog.findByRole('button', { name: 'Use first 2 posts with covers' });
+    await user.click(link);
+    await user.paste('https://www.instagram.com/publicartist/p/Clip001/?igsh=shared');
+    await waitFor(() => expect(lastFounderView().showcase?.videos[1]).toMatchObject({ title: 'Clip 1', thumbnail: PHOTO }));
+    expect(writes().filter(([, path]) => path === '/api/admin/affiliate-channel/video')).toHaveLength(1);
+    await user.click(dialog.getByRole('button', { name: 'Add affiliate' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/creators/p-9'));
+    expect(writes().find(([, path]) => path === '/api/admin/creators/p-9/showcase')?.[2]).toMatchObject({
+      videos: [{ thumbnail: PHOTO }, { thumbnail: PHOTO }],
+    });
+  });
+
+  it('pastes a copied cover or its image link onto the intended Reel and saves both covers', async () => {
+    const user = userEvent.setup();
+    const router = renderPanel();
+    const dialog = within(await openAdd(user, ['Instagram']));
+    const reels = ['https://www.instagram.com/reel/Df7Y3GTylGG/', 'https://www.instagram.com/reel/SecondReel/'];
+    for (const [at, url] of reels.entries()) {
+      await user.type(dialog.getByRole('textbox', { name: 'Or add one video by its link' }), url);
+      await user.click(dialog.getByRole('button', { name: 'Add video' }));
+      await dialog.findByRole('button', { name: `Post order (${at + 1})` });
+    }
+    expect(dialog.getByRole('button', { name: 'Edit video covers and crops (2)' })).toHaveAttribute('aria-expanded', 'true');
+    const second = dialog.getByRole('textbox', { name: 'Paste a cover image or image link for video 2' });
+    fireEvent.paste(second, { clipboardData: { files: [new File(['cover'], 'clipboard.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(lastFounderView().showcase?.videos.map(v => v.thumbnail)).toEqual([null, PHOTO]));
+    const first = dialog.getByRole('textbox', { name: 'Paste a cover image or image link for video 1' });
+    await user.click(first);
+    await user.paste('https://images.example/cover.jpg');
+    await waitFor(() => expect(lastFounderView().showcase?.videos.map(v => v.thumbnail)).toEqual([PHOTO, PHOTO]));
+    expect(first).toHaveValue('');
+    await user.click(dialog.getByRole('button', { name: 'Add affiliate' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/creators/p-9'));
+    expect(writes().find(([, url]) => url === '/api/admin/creators/p-9/showcase')?.[2]).toMatchObject({
+      videos: reels.map(url => ({ url, thumbnail: PHOTO })),
+    });
+  });
+
+  it('replaces a nine-post creator with the new creator’s picker and clears the previous account total', async () => {
+    const user = userEvent.setup();
+    const original = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      if (String(input) !== '/api/admin/affiliate-channel/videos') return original(input, init);
+      const url = JSON.parse(String(init?.body)).url as string;
+      const handle = new URL(url).pathname.slice(1);
+      const small = handle === '@small.studio';
+      const videos = Array.from({ length: small ? 9 : 30 }, (_, i) => ({ url: url + '/video/' + String(7100000000000000000n + BigInt(i)),
+        platform: 'tiktok', title: handle + ' ' + i, views: 10, likes: null, thumbnail: null, publishedAt: null }));
+      return respond(200, { platform: 'tiktok', listed: true, counting: false, tiktokAccountId: small ? '101' : '202',
+        totalPosts: small ? 9 : 5000, videos, audience: null, suggested: [], sitePictures: [], note: null,
+        profile: { handle, name: null, photo: null } });
+    });
+    renderPanel();
+    const dialog = within(await openAdd(user, ['TikTok']));
+    const link = dialog.getByRole('textbox', { name: 'Channel link' });
+    const views = dialog.getByRole('textbox', { name: 'TikTok lifetime views' });
+    fireEvent.paste(link, { clipboardData: { getData: () => '@small.studio' } });
+    expect(await dialog.findByRole('button', { name: 'View 9 videos' })).toBeVisible();
+    fireEvent.change(views, { target: { value: '85021' } });
+    fireEvent.change(link, { target: { value: '@large_studio' } });
+    expect(views).toHaveValue('');
+    await user.click(dialog.getByRole('button', { name: 'Find their videos' }));
+    expect(await dialog.findByRole('button', { name: 'View 30 videos' })).toBeVisible();
+    expect(dialog.queryByText(/Their latest 9 videos/)).toBeNull();
+    expect(dialog.getAllByRole('list', { name: 'Videos on their channel' })).toHaveLength(1);
+  });
+
   it('reads a TikTok channel: its videos, its followers and its likes in all, and takes a full-size picture by its link', async () => {
     const user = userEvent.setup();
     const router = renderPanel();
     const dialog = await openAdd(user, ['TikTok'], 'left');
     await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Lina Farouk');
     await user.type(within(dialog).getByRole('textbox', { name: 'Email' }), 'lina@example.com');
-    await user.type(within(dialog).getByRole('textbox', { name: 'Channel link' }), 'https://www.tiktok.com/@linacooks');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Channel link' }), '@linacooks');
     await user.click(within(dialog).getByRole('button', { name: 'Find their videos' }));
     const picks = within(await within(dialog).findByRole('list', { name: 'Videos on their channel' })).getAllByRole('button');
+    expect(within(dialog).getByRole('textbox', { name: 'Channel link' })).toHaveValue('https://www.tiktok.com/@linacooks');
+    expect(within(dialog).getByRole('textbox', { name: 'TikTok lifetime views' })).toHaveValue('');
     expect(within(dialog).getByText('Their latest 2 videos on TikTok. 0 of 3 chosen.')).toBeTruthy();
     await user.click(picks[0]!);
     // Its followers fill the audience size, and are said with what else it gave.
@@ -1511,10 +1875,35 @@ describe('what an affiliate has to show a Founder', () => {
       ['PUT', '/api/admin/creators/p-9/showcase', { posts: [], messages: [], channels: [],
         videos: [{ url: 'https://www.tiktok.com/@linacooks/video/7137423965982592301', platform: 'tiktok', title: 'Clip 1', thumbnail: PHOTO }],
         pictures: [],
+        reach: { postViews: { '7137423965982592301': 1000, '7137423965982592302': 2000 } },
         stats: [{ label: 'Average views', value: '31K' }, { label: 'Total likes', value: '108M' }, { label: 'Posts a week', value: '5.4' }],
       }],
       ['PUT', '/api/admin/creators/p-9/photo', { photo: PHOTO }],
     ]);
+  });
+
+  it('fills Spotify listeners on a pasted show link and saves an audience total copied from the host', async () => {
+    const user = userEvent.setup();
+    const router = renderPanel();
+    const dialog = within(await openAdd(user, ['Podcast']));
+    await user.click(dialog.getByRole('textbox', { name: 'Channel link' }));
+    const url = 'https://open.spotify.com/show/0PublishedExample00001';
+    await user.paste(url);
+    const listeners = await dialog.findByRole('textbox', { name: 'Spotify listeners' });
+    await waitFor(() => expect(listeners).toHaveValue('14K monthly listeners'));
+    expect(lastFounderView()).toMatchObject({ audience: '14K monthly listeners' });
+    await user.click(listeners);
+    await user.paste('90,000 episode plays');
+    expect(listeners).toHaveValue('14K monthly listeners');
+    expect(dialog.getByText('Copy the Spotify audience total for one reporting period.')).toBeVisible();
+    await user.paste('Spotify audience\n21,045');
+    expect(listeners).toHaveValue('21,045 listeners');
+    await user.click(dialog.getByRole('button', { name: 'Find their episodes' }));
+    await waitFor(() => expect(dialog.getByRole('button', { name: 'Find their episodes' })).toBeEnabled());
+    expect(listeners).toHaveValue('21,045 listeners');
+    await user.click(dialog.getByRole('button', { name: 'Add affiliate' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/creators/p-9'));
+    expect(writes().find(([, path]) => path === '/api/admin/creators')?.[2]).toMatchObject({ audienceSize: '21,045 listeners' });
   });
 
   it('reads a podcast from its show on Spotify: the latest episode, more by their links, and the show’s art', async () => {
@@ -1535,6 +1924,7 @@ describe('what an affiliate has to show a Founder', () => {
     // Another, by its own link, wherever it was copied from.
     await user.type(within(dialog).getByRole('textbox', { name: 'Or add one video by its link' }), 'https://open.spotify.com/intl-fr/episode/1AbcDefGhiJklMnoPqrStu?si=x');
     await user.click(within(dialog).getByRole('button', { name: 'Add video' }));
+    expect(await within(dialog).findByRole('button', { name: 'Edit video covers and crops (2)' })).toHaveAttribute('aria-expanded', 'true');
     await waitFor(() => expect(within(within(dialog).getByRole('list', { name: 'Chosen videos' })).getAllByRole('link')).toHaveLength(2));
     // The show's art is their picture.
     expect(within(dialog).getByRole('img', { name: 'Their profile picture' }).getAttribute('src')).toBe('data:image/jpeg;base64,SHOWART');
@@ -1557,12 +1947,38 @@ describe('what an affiliate has to show a Founder', () => {
     ]);
   });
 
+  it('pastes a clipboard image into Pictures and saves it with its pasted caption', async () => {
+    const user = userEvent.setup();
+    const router = renderPanel();
+    const dialog = within(await openAdd(user, ['Student club']));
+    await user.type(dialog.getByRole('textbox', { name: 'Channel link' }), 'https://financesoc.example/about');
+    const gallery = within(dialog.getByRole('region', { name: 'Pictures' }));
+    const field = gallery.getByRole('textbox', { name: 'Paste a picture here' });
+    await user.click(field);
+    const file = new File(['clipboard'], 'screenshot.png', { type: 'image/png' });
+    const clipboardData = { files: [], items: [{ kind: 'file', getAsFile: () => file }], getData: () => '' };
+    expect(fireEvent.paste(field, { clipboardData })).toBe(false);
+    expect(await gallery.findByRole('img', { name: 'Picture 1' })).toHaveAttribute('src', PHOTO);
+    fireEvent.paste(field, { clipboardData: { files: [file] } });
+    expect(await gallery.findByRole('alert')).toHaveTextContent('That picture is already in the gallery.');
+    expect(gallery.queryByRole('img', { name: 'Picture 2' })).toBeNull();
+    await user.click(gallery.getByRole('button', { name: 'Edit crop' }));
+    fireEvent.change(gallery.getByRole('slider', { name: 'Zoom' }), { target: { value: '150' } });
+    expect(gallery.getByRole('img', { name: 'Picture 1' })).toHaveStyle({ transform: 'scale(1.5)' });
+    await user.click(gallery.getByRole('textbox', { name: 'Caption for picture 1' }));
+    await user.paste('Our first meeting');
+    await user.click(dialog.getByRole('button', { name: 'Add affiliate' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/creators/p-9'));
+    expect(writes()).toContainEqual(['PUT', '/api/admin/creators/p-9/showcase',
+      expect.objectContaining({ pictures: [PHOTO], captions: ['Our first meeting'], pictureCrops: [{ fit: 'cover', x: 50, y: 50, zoom: 150 }] })]);
+  });
+
   it('shows a club’s own website’s pictures to choose from, for their pictures and their profile picture', async () => {
     const user = userEvent.setup();
     const router = renderPanel();
-    const dialog = await openAdd(user, ['Student']);
+    const dialog = await openAdd(user, ['Student club']);
     // A club is asked for its pictures and its numbers, and nothing about videos, posts or messages.
-    expect(partsShown(dialog)).toEqual(['Pictures', 'Their numbers']);
+    expect(partsShown(dialog)).toEqual(['Their videos or episodes', 'Pictures', 'Their numbers']);
     await user.type(within(dialog).getByRole('textbox', { name: 'Channel link' }), 'https://financesoc.example/about');
     await user.click(within(dialog).getByRole('button', { name: 'Read their site' }));
     const site = await within(dialog).findByRole('list', { name: 'Pictures on their site' });
@@ -1613,7 +2029,10 @@ describe('what an affiliate has to show a Founder', () => {
     await user.type(within(dialog).getByRole('textbox', { name: 'Channel link' }), 'https://open.spotify.com/show/1Ii04MZEAoxLdHnjRtd5cG?si=c1c3fc3eed32446c');
     await user.click(within(dialog).getByRole('button', { name: 'Find their episodes' }));
     const grid = await within(dialog).findByRole('list', { name: 'Videos on their channel' });
-    expect(within(grid).getAllByRole('button')).toHaveLength(21);
+    expect(within(grid).getAllByRole('button')).toHaveLength(6);
+    await user.click(within(dialog).getByRole('button', { name: 'Show 6 more' }));
+    expect(within(grid).getAllByRole('button')).toHaveLength(12);
+    await user.click(within(dialog).getByRole('button', { name: 'Show fewer' }));
     // Where they are from, said plainly.
     expect(within(dialog).getByText('Their latest 21 episodes on Apple Podcasts. 0 of 3 chosen.')).toBeTruthy();
     expect(within(dialog).getByText(/so these are from Apple Podcasts, where the same show is listed/)).toBeTruthy();
@@ -1631,7 +2050,23 @@ describe('what an affiliate has to show a Founder', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Add affiliate' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin/creators/p-9'));
     const saved = writes().find(([method, url]) => method === 'PUT' && url === '/api/admin/creators/p-9/showcase')?.[2] as { videos: unknown[] };
-    expect(saved.videos).toEqual([{ url: 'https://podcasts.apple.com/us/podcast/id1691595080?i=1099', platform: 'apple', title: 'Financial Audit’s Marriage From Hell', thumbnail: 'https://is1-ssl.mzstatic.com/image/thumb/Podcasts1/v4/aa/bb/ep99.jpg/600x600bb.jpg' }]);
+    expect(saved.videos).toEqual([{ url: 'https://podcasts.apple.com/us/podcast/id1691595080?i=1099', platform: 'apple', title: 'Financial Audit’s Marriage From Hell', thumbnail: PHOTO }]);
+  });
+
+  it('saves a listed article and its date when the publisher blocks its body', async () => {
+    const user = userEvent.setup();
+    const router = renderPanel();
+    const dialog = await openAdd(user, ['Newsletter or blog']);
+    await user.type(within(dialog).getByRole('textbox', { name: 'Channel link' }), 'https://mayaspeaks.example/');
+    await user.click(within(dialog).getByRole('button', { name: 'Read their site' }));
+    const list = await within(dialog).findByRole('list', { name: 'Posts on their blog' });
+    await user.click(within(list).getByRole('button', { name: /Older and wiser/ }));
+    await within(dialog).findByRole('list', { name: 'Chosen posts' });
+    await user.click(within(dialog).getByRole('button', { name: 'Add affiliate' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/creators/p-9'));
+    expect(writes().find(([method, url]) => method === 'PUT' && url === '/api/admin/creators/p-9/showcase')?.[2]).toMatchObject({
+      posts: [{ title: 'Older and wiser', publishedAt: '2026-10-18T09:00:00.000Z', body: [], cut: true }],
+    });
   });
 
   it('lists a blog’s posts, reads a chosen one whole, and keeps it with its picture shrunk', async () => {
@@ -1665,6 +2100,7 @@ describe('what an affiliate has to show a Founder', () => {
     await user.clear(within(dialog).getByRole('textbox', { name: 'Or add one post by its link' }));
     await user.type(within(dialog).getByRole('textbox', { name: 'Or add one post by its link' }), 'https://mayaspeaks.example/older');
     await user.click(within(dialog).getByRole('button', { name: 'Add post' }));
+    expect(await within(dialog).findByRole('button', { name: 'Read selected articles (2)' })).toHaveAttribute('aria-expanded', 'true');
     await waitFor(() => expect(within(within(dialog).getByRole('list', { name: 'Chosen posts' })).getAllByRole('link')).toHaveLength(2));
 
     await user.click(within(dialog).getByRole('button', { name: 'Add affiliate' }));
@@ -1744,7 +2180,7 @@ describe('what an affiliate has to show a Founder', () => {
     // A place with a link and no audience typed is a platform all the same.
     await user.type(within(within(dialog).getByRole('group', { name: 'Podcast' })).getByRole('textbox', { name: 'Podcast link' }), 'https://open.spotify.com/show/2MAi0BvDc6GTFvKFPXnkCL');
     // "Their other platforms" is not asked again: the places ticked are it.
-    expect(partsShown(dialog)).toEqual(['Their videos or episodes', 'Their numbers']);
+    expect(partsShown(dialog)).toEqual(['Their videos or episodes', 'Pictures', 'Their numbers']);
     await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Lina Farouk');
     await user.type(within(dialog).getByRole('textbox', { name: 'Email' }), 'lina@example.com');
     await user.type(within(dialog).getByRole('textbox', { name: 'Handle' }), '@linacooks');
@@ -1762,7 +2198,44 @@ describe('what an affiliate has to show a Founder', () => {
     ]);
   });
 
-  it('shows only the parts the places ticked call for, and brings in the rest with “Add something else”', async () => {
+  it('adds platforms from Their links and saves more than nine additional accounts', async () => {
+    const user = userEvent.setup();
+    const router = renderPanel();
+    const dialog = await openAdd(user, ['Community']);
+    const links = within(dialog).getByRole('region', { name: 'Their links' });
+    const add = within(links).getByRole('button', { name: 'Add platform' });
+    const mainLink = 'https://discord.gg/lina';
+    fireEvent.change(within(links).getByRole('textbox', { name: 'Channel link' }), { target: { value: mainLink } });
+    const urls: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      const label = i < 2 ? 'YouTube' : 'Other platform';
+      fireEvent.click(add);
+      fireEvent.click(within(within(links).getByRole('group', { name: 'Choose a platform to add' })).getByRole('button', { name: label }));
+      const row = within(links).getAllByRole('group', { name: label }).at(-1)!;
+      const url = i < 2 ? `https://www.youtube.com/@lina${i}` : `https://lina${i}.example/`;
+      fireEvent.change(within(row).getByRole('textbox', { name: label + ' link' }), { target: { value: url } });
+      urls.push(url);
+    }
+    fireEvent.click(within(links).getAllByRole('button', { name: 'Remove Other platform' }).at(-1)!);
+    urls.pop();
+    expect(lastFounderView().showcase?.channels.map(row => row.url)).toEqual(urls);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add affiliate' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/creators/p-9'));
+    expect(writes()).toContainEqual(['POST', '/api/admin/creators', { ...LINA, platform: 'community', channelReference: mainLink }]);
+    expect(writes()).toContainEqual(['PUT', '/api/admin/creators/p-9/showcase', expect.objectContaining({
+      channels: urls.map(url => expect.objectContaining({ url })),
+    })]);
+  });
+
+  it('offers both file uploads when adding a community', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    const dialog = within(await openAdd(user, ['Community']));
+    expect(dialog.getByLabelText('Upload pictures')).toHaveAttribute('type', 'file');
+    expect(dialog.getByLabelText(/Upload a video/)).toHaveAttribute('type', 'file');
+  });
+
+  it('shows only the parts the places ticked call for, and brings in the rest with "Add something else"', async () => {
     const user = userEvent.setup();
     renderPanel();
     const dialog = await openAdd(user, ['Newsletter or blog'], 'left');
@@ -1770,7 +2243,7 @@ describe('what an affiliate has to show a Founder', () => {
     // The rest is one press away, each part once.
     await user.click(within(dialog).getByRole('button', { name: 'Add something else' }));
     const more = within(dialog).getByRole('group', { name: 'Something else to add' });
-    expect(within(more).getAllByRole('button').map(button => button.textContent)).toEqual(['Videos or episodes', 'Community messages', 'Pictures']);
+    expect(within(more).getAllByRole('button').map(button => button.textContent)).toEqual(['Videos or episodes', 'X posts', 'Community messages', 'Course cover', 'Pictures']);
     await user.click(within(more).getByRole('button', { name: 'Community messages' }));
     expect(partsShown(dialog)).toEqual(['Their posts', 'Community messages', 'Their numbers']);
 
@@ -1778,10 +2251,10 @@ describe('what an affiliate has to show a Founder', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Back' }));
     await user.click(within(dialog).getByRole('checkbox', { name: 'Course' }));
     await user.click(within(dialog).getByRole('button', { name: 'Next' }));
-    expect(partsShown(dialog)).toEqual(['Their posts', 'Community messages', 'Pictures', 'Their numbers']);
-    await user.click(within(dialog).getByRole('button', { name: 'Add something else' }));
-    await user.click(within(within(dialog).getByRole('group', { name: 'Something else to add' })).getByRole('button', { name: 'Videos or episodes' }));
     expect(partsShown(dialog)).toEqual(['Their videos or episodes', 'Their posts', 'Community messages', 'Pictures', 'Their numbers']);
+    await user.click(within(dialog).getByRole('button', { name: 'Add something else' }));
+    await user.click(within(dialog).getByRole('button', { name: 'X posts' }));
+    expect(within(dialog).getByRole('region', { name: 'X posts' })).toBeTruthy();
     // With every part drawn there is nothing else to add.
     expect(within(dialog).queryByRole('button', { name: 'Add something else' })).toBeNull();
   });
@@ -1841,30 +2314,20 @@ describe('what an affiliate has to show a Founder', () => {
 
   /* ── Nothing twice (2026-11-20) ── */
 
-  const FOLLOWERS_TWICE = 'Followers is already shown from their audience above. Remove this number.';
-
-  it('refuses a number that says their audience again, where it is typed, and adds nobody until it is gone', async () => {
+  it('saves a manually entered Followers figure when adding an affiliate with a different audience on file', async () => {
     const user = userEvent.setup();
     const router = renderPanel();
     const dialog = await openAdd(user, ['Community']);
     await user.type(within(dialog).getByRole('textbox', { name: 'What number 1 counts' }), 'Followers');
-    // Said under the row, as soon as it is typed: why, and what to do.
-    expect(within(dialog).getByRole('alert').textContent).toBe(FOLLOWERS_TWICE);
-    await user.type(within(dialog).getByRole('textbox', { name: 'Followers' }), '61.9K');
-    await user.click(within(dialog).getByRole('button', { name: 'Add affiliate' }));
-    // And again beside the button that would not go.
-    expect(within(dialog).getAllByRole('alert').map(alert => alert.textContent)).toEqual([FOLLOWERS_TWICE, FOLLOWERS_TWICE]);
-    expect(writes()).toEqual([]);
-
-    // Removed, nothing is in the way. The only row is cleared rather than taken away.
-    await user.click(within(dialog).getByRole('button', { name: 'Remove number 1' }));
+    await user.type(within(dialog).getByRole('textbox', { name: 'Followers' }), '268.7K');
     expect(within(dialog).queryByRole('alert')).toBeNull();
-    expect(within(dialog).getAllByRole('textbox', { name: /^What number \d counts$/ }).map(value)).toEqual(['']);
-    // Their audience goes where it is asked for.
     await user.type(within(dialog).getByRole('textbox', { name: 'Audience size' }), '61.9K followers');
     await user.click(within(dialog).getByRole('button', { name: 'Add affiliate' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin/creators/p-9'));
-    expect(writes()).toEqual([['POST', '/api/admin/creators', { ...LINA, platform: 'community', audienceSize: '61.9K followers' }]]);
+    expect(writes()).toEqual([
+      ['POST', '/api/admin/creators', { ...LINA, platform: 'community', audienceSize: '61.9K followers' }],
+      ['PUT', '/api/admin/creators/p-9/showcase', { videos: [], posts: [], messages: [], pictures: [], stats: [{ label: 'Followers', value: '268.7K' }], channels: [] }],
+    ]);
   });
 
   it('takes a channel’s numbers without its followers, which are their audience already', async () => {
@@ -1905,30 +2368,24 @@ describe('what an affiliate has to show a Founder', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin/creators/p-9'));
     expect(writes()).toEqual([
       ['POST', '/api/admin/creators', { ...LINA, platform: 'youtube', channelReference: 'https://www.youtube.com/@linacooks' }],
-      ['PUT', '/api/admin/creators/p-9/showcase', { videos: [], posts: [], messages: [], pictures: [], stats: [], channels: [{ platform: 'discord', url: 'https://discord.gg/linacooks', handle: null, audience: null }] }],
+      ['PUT', '/api/admin/creators/p-9/showcase', { videos: [], posts: [], messages: [], pictures: [], stats: [], channels: [{ platform: 'discord', kind: 'community', url: 'https://discord.gg/linacooks', handle: null, audience: null }] }],
     ]);
   });
 
-  it('refuses, on their record, a number that says their audience again and a link given twice', async () => {
+  it('edits a saved follower figure on their record while still catching repeated platform links', async () => {
     const user = userEvent.setup();
     record = {
       prospectId: 'p-1', name: 'Maya Lin', handle: '@mayaspeaks', email: 'maya@example.com', platform: 'youtube', audience: '61.9K followers',
       niche: 'Finance for students', bio: null, hasAccount: false, photo: null, channelLink: 'https://www.youtube.com/@mayaspeaks',
-      // On file from before repeats were refused.
       showcase: { videos: [], posts: [], messages: [], channels: [], pictures: [], stats: [{ label: 'Followers', value: '61.9K' }, { label: 'Average views', value: '320K' }] },
       campaigns: [], open: [],
     };
     renderPanel('/admin/creators/p-1');
     const section = await screen.findByRole('region', { name: 'What a Founder sees of Maya' });
-    // Said on the record before anything is opened.
-    expect(within(section).getByText(`${FOLLOWERS_TWICE} You can do that under “Change these”.`)).toBeTruthy();
     await user.click(within(section).getByRole('button', { name: 'Change these' }));
-    expect(within(section).getByRole('alert').textContent).toBe(FOLLOWERS_TWICE);
-    // It cannot be saved as it is.
-    await user.click(within(section).getByRole('button', { name: 'Save' }));
-    expect(screen.getAllByRole('alert').map(alert => alert.textContent)).toEqual([FOLLOWERS_TWICE, FOLLOWERS_TWICE]);
-    expect(writes()).toEqual([]);
-    await user.click(within(section).getByRole('button', { name: 'Remove number 1' }));
+    const followers = within(section).getByRole('textbox', { name: 'Followers' });
+    await user.clear(followers);
+    await user.type(followers, '268.7K');
     expect(within(section).queryByRole('alert')).toBeNull();
 
     // Their main link again among their other platforms, however it is typed.
@@ -1952,12 +2409,58 @@ describe('what an affiliate has to show a Founder', () => {
     await user.click(within(section).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(writes()).toEqual([['PUT', '/api/admin/creators/p-1/showcase', {
       videos: [], posts: [], messages: [], pictures: [],
-      stats: [{ label: 'Average views', value: '320K' }],
+      stats: [{ label: 'Followers', value: '268.7K' }, { label: 'Average views', value: '320K' }],
       channels: [{ platform: 'tiktok', url: 'https://www.tiktok.com/@maya', handle: null, audience: null }],
     }]]));
   });
 
   /* ── The Founder's own view, beside what is set (2026-11-20) ── */
+
+  it('keeps both channel catalogs, allows three posts per platform and saves all six selections', async () => {
+    const user = userEvent.setup();
+    const router = renderPanel();
+    const dialog = within(await openAdd(user, ['YouTube', 'TikTok']));
+    const find = (platform: string) => within(dialog.getByRole('group', { name: platform })).getByRole('button', { name: 'Find their videos' });
+    await user.type(dialog.getByRole('textbox', { name: 'Channel link' }), 'https://www.youtube.com/@linacooks');
+    await user.click(find('YouTube'));
+    const original = within(await dialog.findByRole('list', { name: 'Videos on their channel' })).getAllByRole('button');
+    await user.click(original[0]!);
+    const minimum = dialog.getByRole('spinbutton', { name: 'Minimum views' });
+    await user.type(minimum, '3000');
+    await user.selectOptions(dialog.getByRole('combobox', { name: 'Sort videos' }), 'views');
+    const filtered = within(dialog.getByRole('list', { name: 'Videos on their channel' })).getAllByRole('button');
+    expect(filtered).toEqual([original[3], original[2]]);
+    await user.clear(minimum);
+    await user.selectOptions(dialog.getByRole('combobox', { name: 'Sort videos' }), 'recent');
+    expect(original[0]).toHaveAttribute('aria-pressed', 'true');
+    await user.type(dialog.getByRole('textbox', { name: 'TikTok link' }), 'https://www.tiktok.com/@linacooks');
+    await user.click(find('TikTok'));
+    const clips = within(await dialog.findByRole('list', { name: /Videos from TikTok/ })).getAllByRole('button');
+    const youtube = () => within(dialog.getByRole('list', { name: /Videos from YouTube/ })).getAllByRole('button');
+    expect(youtube()[0]).toHaveAttribute('aria-pressed', 'true');
+    await user.click(youtube()[1]!);
+    await user.click(youtube()[2]!);
+    expect(youtube()[3]).toBeDisabled();
+    for (const clip of clips) await user.click(clip);
+
+    const manual = dialog.getByRole('textbox', { name: 'Or add one video by its link' });
+    await user.type(manual, 'https://www.tiktok.com/@linacooks/video/7137423965982592303');
+    await user.click(dialog.getByRole('button', { name: 'Add video' }));
+    expect(await dialog.findByText('Their latest 2 videos on TikTok. 3 of 3 chosen.')).toBeTruthy();
+    await user.type(manual, 'https://www.tiktok.com/@linacooks/video/7137423965982592304');
+    await user.click(dialog.getByRole('button', { name: 'Add video' }));
+    expect(await dialog.findByText(/Three posts from TikTok are already chosen/)).toBeTruthy();
+    await user.clear(manual);
+    await user.click(find('YouTube'));
+    expect(await dialog.findByText('Their latest 4 videos on YouTube. 3 of 3 chosen.')).toBeTruthy();
+    expect(dialog.getAllByRole('list', { name: /Videos from/ })).toHaveLength(2);
+    expect(within(dialog.getByRole('list', { name: /Videos from TikTok/ })).getAllByRole('button', { pressed: true })).toHaveLength(2);
+    const picked = lastFounderView().showcase!.videos;
+    expect(picked.map(video => video.platform)).toEqual(['youtube', 'youtube', 'youtube', 'tiktok', 'tiktok', 'tiktok']);
+    await user.click(dialog.getByRole('button', { name: 'Add affiliate' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/creators/p-9'));
+    expect(writes().find(([, url]) => url === '/api/admin/creators/p-9/showcase')?.[2]).toMatchObject({ videos: picked });
+  });
 
   it('draws the Founder’s view from the form as it is filled', async () => {
     const user = userEvent.setup();
@@ -1996,6 +2499,49 @@ describe('what an affiliate has to show a Founder', () => {
     expect(writes().filter(([, url]) => String(url).startsWith('/api/admin/creators'))).toEqual([]);
   });
 
+  it('adds X as the main channel and edits its posts independently of Facebook messages', async () => {
+    const user = userEvent.setup();
+    const router = renderPanel();
+    const dialog = within(await openAdd(user, ['X', 'Community']));
+    const x = within(dialog.getByRole('region', { name: 'X posts' }));
+    const community = within(dialog.getByRole('region', { name: 'Community messages' }));
+    await user.type(dialog.getByRole('textbox', { name: 'Channel link' }), 'https://x.com/linacooks');
+    await user.type(x.getByRole('textbox', { name: 'Its words' }), 'First post');
+    await user.click(x.getByRole('button', { name: 'Add X post' }));
+    await user.click(community.getByRole('radio', { name: 'Facebook' }));
+    await user.type(community.getByRole('textbox', { name: 'Message' }), 'Community meetup');
+    await user.click(community.getByRole('button', { name: 'Add the message' }));
+    await user.type(x.getByRole('textbox', { name: 'Its words' }), 'Second post');
+    await user.click(x.getByRole('button', { name: 'Add X post' }));
+    await user.click(x.getByRole('button', { name: 'Take X post 1 off' }));
+    expect(community.getByText('Community meetup')).toBeTruthy();
+    await user.click(dialog.getByRole('button', { name: 'Add affiliate' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/creators/p-9'));
+    expect(writes().find(([, url]) => url === '/api/admin/creators')?.[2]).toMatchObject({ platform: 'x' });
+    expect(writes().find(([, url]) => url === '/api/admin/creators/p-9/showcase')?.[2]).toMatchObject({ messages: [
+      { community: 'facebook', text: 'Community meetup' }, { community: 'x', text: 'Second post' },
+    ] });
+  });
+
+  it('imports a pasted X post and saves its photo even when it has no caption', async () => {
+    const user = userEvent.setup();
+    const router = renderPanel();
+    const dialog = within(await openAdd(user, ['X']));
+    const x = within(dialog.getByRole('region', { name: 'X posts' }));
+    await user.type(dialog.getByRole('textbox', { name: 'Channel link' }), 'https://x.com/linacooks');
+    await user.click(x.getByRole('textbox', { name: 'Link to the post on X' }));
+    const url = 'https://x.com/linacooks/status/321';
+    await user.paste(url);
+    expect(await x.findByAltText('Lunch on the table')).toHaveAttribute('src', 'https://pbs.twimg.com/media/lunch.jpg');
+    expect(x.getByAltText('Their picture')).toHaveAttribute('src', 'https://pbs.twimg.com/profile_images/lina.jpg');
+    await user.click(x.getByRole('button', { name: 'Add X post' }));
+    await user.click(dialog.getByRole('button', { name: 'Add affiliate' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/creators/p-9'));
+    expect(writes().find(([, path]) => path === '/api/admin/creators/p-9/showcase')?.[2]).toMatchObject({ messages: [{
+      url, text: '', photo: 'https://pbs.twimg.com/profile_images/lina.jpg', media: [{ type: 'photo', url: 'https://pbs.twimg.com/media/lunch.jpg' }],
+    }] });
+  });
+
   it('adds a community message, another platform and words on a picture on their record', async () => {
     const user = userEvent.setup();
     record = {
@@ -2012,7 +2558,7 @@ describe('what an affiliate has to show a Founder', () => {
     await user.type(within(section).getByRole('textbox', { name: 'Caption for picture 1' }), 'Our first meeting');
 
     // A message: where it was posted, chosen by the community's mark; its words; the name it was posted under.
-    expect(within(section).getAllByRole('radio').map((mark) => mark.getAttribute('aria-label'))).toEqual(['Discord', 'Reddit', 'Twitch', 'YouTube', 'TikTok', 'Kick', 'Instagram', 'X']);
+    expect(within(section).getAllByRole('radio').map((mark) => mark.getAttribute('aria-label'))).toEqual(['Discord', 'Reddit', 'Twitch', 'YouTube', 'TikTok', 'Kick', 'Instagram', 'Facebook']);
     expect((within(section).getByRole('button', { name: 'Add the message' }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(within(section).getByRole('radio', { name: 'Reddit' }));
     await user.type(within(section).getByRole('textbox', { name: 'Message' }), 'Budget template is up');
@@ -2022,7 +2568,8 @@ describe('what an affiliate has to show a Founder', () => {
     expect(within(chosen).getByText('Budget template is up')).toBeTruthy();
     expect(within(chosen).getByText('Reddit · u/maya')).toBeTruthy();
     // X asks for the post's link, to read it from.
-    await user.click(within(section).getByRole('radio', { name: 'X' }));
+    expect(within(section).queryByRole('radio', { name: 'X' })).toBeNull();
+    expect(within(section).getByRole('region', { name: 'X posts' })).toBeTruthy();
     expect(within(section).getByRole('textbox', { name: 'Link to the post on X' })).toBeTruthy();
 
     // Another platform: its link says which one it is.
@@ -2039,6 +2586,7 @@ describe('what an affiliate has to show a Founder', () => {
       videos: [kept(1)],
       posts: [],
       messages: [{ community: 'reddit', text: 'Budget template is up', username: 'u/maya', photo: null, url: null }],
+      displayOrder: ['video', 'picture', 'message'],
       pictures: [PHOTO],
       captions: ['Our first meeting'],
       stats: [{ label: 'Average views', value: '320K' }],
@@ -2057,7 +2605,7 @@ describe('what an affiliate has to show a Founder', () => {
     renderPanel('/admin/creators/p-1');
     const section = await screen.findByRole('region', { name: 'What a Founder sees of Maya' });
     expect(within(section).getByRole('link', { name: 'Video 1' }).getAttribute('href')).toBe(kept(1).url);
-    expect(within(section).getByText('Average views').nextElementSibling?.textContent).toBe('320K');
+    expect(within(section).getByText('Average views', { selector: 'dt' }).nextElementSibling?.textContent).toBe('320K');
     // Beside it, the Founder's own view, drawn from what is on file.
     expect(within(within(section).getByRole('complementary', { name: 'On a Founder’s screen' })).getByTestId('founder-view')).toBeTruthy();
     expect(lastFounderView()).toEqual({
@@ -2090,7 +2638,7 @@ describe('what an affiliate has to show a Founder', () => {
     await waitFor(() => expect(within(screen.getByRole('region', { name: 'What a Founder sees of Maya' })).queryByRole('button', { name: 'Use as their profile picture' })).toBeNull());
     await user.click(within(screen.getByRole('region', { name: 'What a Founder sees of Maya' })).getByRole('button', { name: 'Cancel' }));
     expect(within(after).queryByRole('textbox')).toBeNull();
-    expect(within(after).getByText('Average views').nextElementSibling?.textContent).toBe('410K');
+    expect(within(after).getByText('Average views', { selector: 'dt' }).nextElementSibling?.textContent).toBe('410K');
   });
 
   it('says so on the record of an affiliate with nothing to show yet', async () => {

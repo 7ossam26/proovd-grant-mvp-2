@@ -181,6 +181,7 @@ export interface AffiliateInvitationRecord {
 export async function readInvitation(
   db: Database,
   associationId: string,
+  useBusinessName = false,
 ): Promise<AffiliateInvitationRecord | null> {
   const [row] = await db
     .select({
@@ -189,6 +190,7 @@ export async function readInvitation(
       founderName: founderProspects.preferredName,
       founderLegalName: founderProspects.legalName,
       productName: founderProspects.productName,
+      businessName: founderProspects.businessName,
     })
     .from(campaignAffiliateAssociations)
     .innerJoin(
@@ -250,7 +252,7 @@ export async function readInvitation(
     senderName: row.association.senderName,
     senderEmail: row.association.senderEmail,
     founderName: row.founderName || row.founderLegalName,
-    productName: row.productName,
+    productName: row.productName || (useBusinessName ? row.businessName : null),
     sends,
     lastSentAt: sends[0]?.sentAt ?? null,
     hasLiveToken: live.length > 0,
@@ -330,6 +332,7 @@ export async function previewAffiliateInvitation(
 /* ── Sending and resending (§8) ───────────────────────────────────────────── */
 
 export interface SendAffiliateInvitationInput {
+  directorySender?: { name: string; email: string };
   associationId: string;
   actor: string;
   context: AffiliateInvitationContext;
@@ -349,8 +352,15 @@ export async function sendAffiliateInvitation(
   { db, tokens, notifier }: AffiliateInvitationDeps,
   input: SendAffiliateInvitationInput,
 ): Promise<SendAffiliateInvitationResult> {
-  const record = await readInvitation(db, input.associationId);
+  const record = await readInvitation(db, input.associationId, Boolean(input.directorySender));
   if (!record) return { ok: false, message: 'That recruitment record does not exist.' };
+
+  if (input.directorySender) {
+    record.senderName ||= input.directorySender.name;
+    record.senderEmail ||= input.directorySender.email;
+    record.whyRecruited ||= 'We would like to introduce this campaign to your audience. You can review the pitch before deciding whether to take part.';
+    record.reviewedPresence ||= record.channelReference || record.publicHandle;
+  }
 
   if (record.invitationStatus === 'claimed') {
     return { ok: false, message: 'This invitation has already been claimed.' };

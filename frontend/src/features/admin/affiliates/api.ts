@@ -1,3 +1,4 @@
+import { withBrowserPosts, type Capture } from './profileReader.js';
 /**
  * The Admin client for affiliates and matches (2026-11-16).
  *
@@ -9,8 +10,10 @@
  * changes and removes matches and never answers for either side.
  */
 
-import { AFFILIATE_SUBTYPE_DEFINITIONS, CREATOR_CHANNEL_TILES, type AffiliateShowcase, type PostBlock, type ShowcaseMessage, type ShowcasePlatform, type ShowcaseStat, type ShowcaseVideo } from '@proovd/shared';
+import { AFFILIATE_SUBTYPE_DEFINITIONS, CREATOR_CHANNEL_TILES, SHOWCASE_LIMITS, type AffiliateShowcase, type CardStatKey, type PostBlock, type ShowcaseMessage, type ShowcasePlatform, type ShowcaseStat, type ShowcaseVideo } from '@proovd/shared';
 import { call } from '../api.js';
+import { photoFromDataUrl, showcasePictureDataUrl, youtubeCoverFile } from '../photo.js';
+import { isBandedStill, thumbnailSources } from '../../../lib/postStill.js';
 
 const enc = encodeURIComponent;
 
@@ -166,6 +169,9 @@ export interface AffiliateListRow {
 export const listAffiliates = (): Promise<{ affiliates: AffiliateListRow[] }> =>
   call('/api/admin/affiliate-directory');
 
+export const listAffiliateAudiences = (): Promise<{ audiences: (string | null)[] }> =>
+  call('/api/admin/affiliate-directory/audiences');
+
 export interface AffiliateCampaign {
   associationId: string;
   campaignId: string;
@@ -202,6 +208,12 @@ export interface AffiliateRecord {
   open: { campaignId: string; campaignName: string; founderName: string | null }[];
 }
 
+export const setStatOrder = (prospectId: string, order: CardStatKey[]): Promise<{ ok: true }> =>
+  call(`/api/admin/creators/${enc(prospectId)}/showcase/stat-order`, { method: 'PATCH', body: JSON.stringify({ order }) });
+
+export const setStatVisibility = (prospectId: string, metric: CardStatKey, visible: boolean): Promise<{ ok: true }> =>
+  call(`/api/admin/creators/${enc(prospectId)}/showcase/stat-visibility`, { method: 'PATCH', body: JSON.stringify({ metric, visible }) });
+
 export const fetchAffiliate = (prospectId: string): Promise<AffiliateRecord> =>
   call(`/api/admin/creators/${enc(prospectId)}/matches`);
 
@@ -213,6 +225,7 @@ export const setAffiliatePhoto = (prospectId: string, photo: string | null): Pro
 
 /** One video on a channel, with what its platform says of it. */
 export interface ListedVideo extends ShowcaseVideo {
+  coverSource?: string | null;
   views: number | null;
   likes: number | null;
   publishedAt: string | null;
@@ -230,6 +243,18 @@ export interface ChannelProfile {
 
 /** A channel read from its address. YouTube's and TikTok's videos can be listed; the rest say so in `note`. */
 export interface ChannelLookup {
+  publicationLogo?: string;
+  publicPostViewsTotal?: number;
+  tiktokAccountId?: string;
+  previousImportAt?: number;
+  counting?: boolean;
+  totalPosts?: number;
+  verificationRequired?: boolean;
+  gridOrder?: string[];
+  profileRestricted?: true;
+  lifetimeViews?: number;
+  postViews?: Record<string, number>;
+  audienceCount?: number;
   platform: ShowcasePlatform;
   listed: boolean;
   videos: ListedVideo[];
@@ -240,6 +265,7 @@ export interface ChannelLookup {
   profile: ChannelProfile;
   /** A website's own pictures, by their addresses, to choose from; empty for a channel. */
   sitePictures: string[];
+  pageReadFailed?: true;
   /** A blog's latest posts, to choose from; empty for anything else. Absent from an older reply. */
   posts?: ListedPost[];
   /** The blog's feed, sent back with a chosen post so its whole text is taken from there. */
@@ -283,12 +309,61 @@ export const readPost = (url: string, feed: string | null): Promise<{ post: Read
  */
 export const sitePictureUrl = (url: string): string => `/api/admin/affiliate-channel/site-picture?url=${enc(url)}`;
 
-export const lookupChannel = (url: string): Promise<ChannelLookup> =>
-  call('/api/admin/affiliate-channel/videos', { method: 'POST', body: JSON.stringify({ url }) });
+/** Fetches an image from a public site through the existing admin image endpoint. */
+export async function sitePicture(address: string): Promise<File> {
+  const response = await fetch(sitePictureUrl(address), { credentials: 'same-origin' });
+  if (!response.ok) throw new Error('That picture could not be read. Choose another.');
+  const blob = await response.blob();
+  return new File([blob], 'picture.png', { type: blob.type || 'image/png' });
+}
+
+export async function lookupChannel(url: string, pasted?: Capture, interactive = false): Promise<ChannelLookup> {
+  const found = await withBrowserPosts(url, () => call<ChannelLookup>('/api/admin/affiliate-channel/videos', { method: 'POST', body: JSON.stringify({ url }) }), pasted, interactive);
+  if (found.platform !== 'other' || found.profile.photo || !(found.publicationLogo || found.posts?.length)) return found;
+  const site = /^https?:\/\//i.test(url) ? url : 'https://' + url;
+  const favicon = () => call<{icon: string | null}>('/api/affiliate-channel/site-icon?url=' + enc(site)).then(result => result.icon);
+  for (const source of [() => Promise.resolve(found.publicationLogo), favicon]) {
+    try {
+      const src = await source();
+      if (!src?.startsWith('data:image/')) continue;
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 320;
+      const scale = 320 / Math.max(image.naturalWidth, image.naturalHeight);
+      const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+      const ctx = canvas.getContext('2d');
+      if (!ctx || !w || !h) continue;
+      ctx.drawImage(image, (320 - w) / 2, (320 - h) / 2, w, h);
+      return { ...found, profile: { ...found.profile, photo: canvas.toDataURL('image/webp', 0.86) } };
+    } catch { /* An unreadable logo still leaves the site's favicon and articles available. */ }
+  }
+  return found;
+}
+
+/** Only selected artwork is encoded. Expiring platform URLs never become the saved cover. */
+export async function prepareVideoThumbnail(video: ShowcaseVideo & { coverSource?: string | null }): Promise<string | null> {
+  const candidates = new Set(thumbnailSources(video));
+  if (video.coverSource) candidates.add(video.coverSource);
+  for (const src of candidates) {
+    try {
+      if (src.startsWith('data:image/')) return await photoFromDataUrl(src, showcasePictureDataUrl);
+      const file = await sitePicture(src);
+      const picture = src.startsWith('https://i.ytimg.com/vi/') ? await youtubeCoverFile(file, isBandedStill(src)) : file;
+      return await showcasePictureDataUrl(picture);
+    } catch {
+      // A platform may offer a second source when its first image is missing or unreadable.
+    }
+  }
+  return null;
+}
 
 /** One video by its own address: its plain address, title and still, where its platform gives them. */
-export const resolveVideo = (url: string): Promise<{ video: ShowcaseVideo; playable: boolean }> =>
-  call('/api/admin/affiliate-channel/video', { method: 'POST', body: JSON.stringify({ url }) });
+export async function resolveVideo(url: string) {
+  const result = await call<{ video: ShowcaseVideo; playable: boolean; minimumAge?: number }>('/api/admin/affiliate-channel/video', { method: 'POST', body: JSON.stringify({ url }) });
+  return { ...result, video: { ...result.video, thumbnail: await prepareVideoThumbnail(result.video) } };
+}
 
 /**
  * A profile picture read from its own address on YouTube, TikTok or Instagram: the large one a platform shows on a
@@ -298,8 +373,32 @@ export const readChannelPicture = (url: string): Promise<{ picture: string }> =>
   call('/api/admin/affiliate-channel/picture', { method: 'POST', body: JSON.stringify({ url }) });
 
 /** Sets what the affiliate has to show, whole: the three lists replace the ones on file. */
-export const setAffiliateShowcase = (prospectId: string, showcase: AffiliateShowcase): Promise<{ showcase: AffiliateShowcase }> =>
-  call(`/api/admin/creators/${enc(prospectId)}/showcase`, { method: 'PUT', body: JSON.stringify(showcase) });
+export async function setAffiliateShowcase(prospectId: string, showcase: AffiliateShowcase): Promise<{ showcase: AffiliateShowcase }> {
+  const path = `/api/admin/creators/${enc(prospectId)}/showcase`;
+  const stored = new Map<string, string>();
+  // Small originals fit the existing inline record. Larger files go straight to object storage.
+  for (const src of new Set([...showcase.pictures, showcase.course?.cover, ...showcase.videos.map(video => video.url)])) {
+    const video = src?.startsWith('data:video/mp4;base64,');
+    if (!src?.startsWith('data:') || (!video && src.length <= SHOWCASE_LIMITS.picture)) continue;
+    const comma = src.indexOf(',');
+    const type = src.slice(5, src.indexOf(';'));
+    const decoded = atob(src.slice(comma + 1));
+    const bytes = new Uint8Array(decoded.length);
+    for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+    const upload = await call<{ url: string; requiredHeaders: Record<string, string>; src: string }>(`${path}/${video ? 'videos' : 'images'}`, {
+      method: 'POST', body: JSON.stringify({ hash, type, size: bytes.length }),
+    });
+    const put = await fetch(upload.url, { method: 'PUT', credentials: 'omit', headers: upload.requiredHeaders, body: bytes });
+    if (!put.ok) throw new Error(`The ${video ? 'video' : 'original image'} could not be uploaded. Try saving again.`);
+    stored.set(src, upload.src);
+  }
+  const saved = { ...showcase, videos: showcase.videos.map(video => stored.has(video.url) ? { ...video, url: stored.get(video.url)! } : video),
+    pictures: showcase.pictures.map(src => stored.get(src) ?? src),
+    ...(showcase.course && { course: { ...showcase.course, cover: stored.get(showcase.course.cover) ?? showcase.course.cover } }) };
+  return call(path, { method: 'PUT', body: JSON.stringify(saved) });
+}
 
 export interface NewAffiliate {
   legalName: string;
@@ -345,11 +444,14 @@ export interface InvitationLink {
 }
 
 /** A fresh invitation link to pass on by hand. It replaces any earlier link. */
-export const issueInvitationLink = (prospectId: string): Promise<InvitationLink> =>
+export const issueInvitationLink = (prospectId: string, reuse = false): Promise<InvitationLink> =>
   call(`/api/admin/creators/${enc(prospectId)}/invitation-link`, {
     method: 'POST',
-    body: JSON.stringify({}),
+    body: JSON.stringify(reuse ? { reuse: true } : {}),
   });
+
+export const sendAffiliateEmail = (prospectId: string): Promise<{ simulated: boolean }> =>
+  call(`/api/admin/creators/${enc(prospectId)}/send-invitation`, { method: 'POST' });
 
 /* ── Words ────────────────────────────────────────────────────────────────── */
 

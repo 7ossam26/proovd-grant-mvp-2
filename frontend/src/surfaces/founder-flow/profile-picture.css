@@ -145,19 +145,15 @@
   .ff-pp__confirm { margin-top:clamp(22px, 3svh, 36px); }
 }
 
-/* Thumbs (2026-11-20). In a browser with its bars showing the screen is about
-   635-665px tall and this page was 707-715: everything was on the first
-   screen but the page still scrolled, with nothing below. The paddings, the
-   card's own padding and Confirm follow the screen's own height (100svh,
-   steady while a browser's bars slide away): unchanged at 812px, and at
-   635px the page is exactly one screen. The title comes down with them, so
-   on a short screen it sits on one line instead of two. The picture and the
-   row of choices keep their size. */
+/* Center the card and Confirm together below the mobile navigation. The
+   taller card distributes its space around the picture and thumbnail row;
+   viewport sizing keeps the full group within the browser's visible area. */
 @media (max-width:600px) {
-  .ff-pp { padding-top:clamp(76px, calc(9.04svh + 18.6px), 92px); padding-bottom:calc(clamp(68px, calc(9.04svh + 10.6px), 84px) + env(safe-area-inset-bottom)); }
+  .ff-pp { height:100svh; padding-top:72px; padding-bottom:max(16px, env(safe-area-inset-bottom)); }
   .ff-pp__help { padding-inline:8px; margin-inline:-8px; }
-  .ff-pp__card { padding:clamp(24px, calc(4.52svh - 4.7px), 32px) 0; }
+  .ff-pp__card { display:flex; flex-direction:column; justify-content:space-between; min-height:min(68svh, calc(100svh - 168px)); padding:clamp(24px, calc(4.52svh - 4.7px), 32px) 0; }
   .ff-pp h1 { margin-bottom:clamp(14px, calc(5.65svh - 21.9px), 24px); font-size:clamp(23px, calc(2.54svh + 7.4px), 28px); }
   .ff-pp__strip { margin-top:clamp(20px, calc(4.52svh - 8.7px), 28px); }
   .ff-pp__confirm { height:clamp(52px, calc(4.52svh + 23.3px), 60px); margin-top:clamp(14px, calc(3.39svh - 7.5px), 20px); font-size:clamp(21px, calc(1.7svh + 10.2px), 24px); }
+  .ff-pp__error:empty { display:none; }
 }

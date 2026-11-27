@@ -12,6 +12,9 @@
  const IMAGES = '#product img, #workflow .workflow-portrait img';
  const LOGO = '#campaign-logo';
  const SKIP = '#hero-media, .cz-edit-ui, script, style, svg, [aria-hidden="true"]';
+ /* Phones (2026-11-26): what is tapped is selected, and the editor's sheet edits it (editor.js, proovd-editor.css).
+    No typing straight into the page, no file picker on the first tap, and no toolbar beside the selection. */
+ const phoneSheet = () => matchMedia('(max-width:680px)').matches;
  const NAMES = { hero: 'Hero', product: 'Product shots', 'feature-suggestions': 'Feature ideas', story: 'Story', love: 'Reviews', rewards: 'Pricing', maker: 'Founder interview', updates: 'Updates', workflow: 'How it works', questions: 'Questions', closing: 'Closing' };
 
  /* ================================================================ storage
@@ -510,15 +513,9 @@
  }, true);
 
  /* ---------- uploads (from clicks on the page) */
- async function shrink(file, max, type) {
-  if (file.type === 'image/svg+xml') return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
-  const bmp = await createImageBitmap(file);
-  const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  let url = c.toDataURL(type, .86);
-  if (!url.startsWith('data:' + type)) url = c.toDataURL('image/png');
-  return url;
+ async function shrink(file, max) {
+  const { imageDataUrl } = await import('/image-compression/client.js');
+  return imageDataUrl(file, { maxEdge: max });
  }
  let shotPick = false, pendingShot = null;
  function pick() {
@@ -651,7 +648,7 @@
    const f = e.target.files[0];
    if (shotPick) { shotPick = false; if (f) post({ type: 'clipzy:edit:shot', file: f }); return; }
    const t = sel; if (!f || !t) return;
-   try { const url = await shrink(f, t.kind === 'logo' ? 600 : 1400, t.kind === 'logo' ? 'image/png' : 'image/webp'); setProp(pathOf(t.el), t.kind === 'logo' ? 'logo' : 'src', url); }
+   try { const url = await shrink(f, t.kind === 'logo' ? 600 : 1400); setProp(pathOf(t.el), t.kind === 'logo' ? 'logo' : 'src', url); }
    catch { post({ type: 'clipzy:edit:error', message: 'That file couldn’t be read as an image.' }); }
   });
   addEventListener('resize', () => renderToolbar());
@@ -669,7 +666,7 @@
  function renderToolbar() {
   if (!ui) return;
   const tb = $('.tb'), d = describe(sel);
-  if (!d) { tb.replaceChildren(); tbKey = ''; tb.style.display = 'none'; closePop(); return; }
+  if (!d || phoneSheet()) { tb.replaceChildren(); tbKey = ''; tb.style.display = 'none'; closePop(); return; }
   const compact = innerWidth < 640;
   const key = [d.key, d.kind, d.textKey, d.inline, d.hasFill, d.bg && d.bg.key, anyEdit(d), !!editing, compact].join('|');
   if (key !== tbKey) {
@@ -801,7 +798,7 @@
   if (!t || !sel || t.el !== sel.el) closePop();
   sel = t;
   renderToolbar();
-  post({ type: 'clipzy:edit:select', item: describe(t), focusPanel });
+  post({ type: 'clipzy:edit:select', item: describe(t), focusPanel, picked: true });   // picked: chosen now, not described again
  }
  const focusLabel = () => { const inp = $('.tb input'); if (inp) { inp.focus(); inp.select(); } };
 
@@ -817,9 +814,10 @@
   if (t && t.kind === 'panel' && t.group === 'shot') { select(null); pendingShot = t.el; return; }   // the click that follows picks the file
   if (t && t.kind === 'panel') { select(null); post({ type: 'clipzy:edit:panel', group: t.group }); return; }
   select(t);
-  pendingPick =t && (t.kind === 'image' || t.kind === 'logo') ? t : null;
-  if (t && t.kind === 'text' && inlineOk(t.el)) { startInline(t.el, e.clientX, e.clientY); renderToolbar(); }
-  else if (t && textElOf(t)) setTimeout(focusLabel);
+  const sheet = phoneSheet();
+  pendingPick = !sheet && t && (t.kind === 'image' || t.kind === 'logo') ? t : null;
+  if (!sheet && t && t.kind === 'text' && inlineOk(t.el)) { startInline(t.el, e.clientX, e.clientY); renderToolbar(); }
+  else if (!sheet && t && textElOf(t)) setTimeout(focusLabel);
  }
  function onClick(e) {
   if (inUI(e)) return;
@@ -853,7 +851,8 @@
 
  /* every listener editing needs, so it can be switched on and off: while the editor shows its full-screen
     preview the page behaves exactly like the real one */
- const onMove = e => { hover = inUI(e) ? null : (editing && editing.el.contains(e.target) ? null : hit(e.target)); };
+ // A finger has no hover: a drag across the page (a scroll) labels nothing ("Click to replace" and the like).
+ const onMove = e => { hover = inUI(e) || e.pointerType === 'touch' ? null : (editing && editing.el.contains(e.target) ? null : hit(e.target)); };
  const onLeave = () => { hover = null; };
  const onBlur = () => { hover = null; if (editing) commitInline(); };            // clicking into the editor's panel finishes typing
  const onPaste = e => { if (!editing || !editing.el.contains(e.target)) return; e.preventDefault(); e.stopPropagation(); document.execCommand('insertText', false, (e.clipboardData.getData('text/plain') || '').replace(/\s*\n\s*/g, ' ')); };
@@ -987,11 +986,16 @@
   e.preventDefault(); window.open(a.href, '_blank', 'noopener');
  });
  addEventListener('keydown', e => { if (!enabled && e.key === 'Escape') post({ type: 'clipzy:edit:esc' }); });
- /* tell the editor once the page has rendered, so it can drop its loading screen */
- const pageReady = () => post({ type: 'clipzy:edit:pageReady', count: Object.keys(data.items).length });
- if (live()) requestAnimationFrame(pageReady);
- else { const mo = new MutationObserver(() => { if (live()) { mo.disconnect(); requestAnimationFrame(() => requestAnimationFrame(pageReady)); } }); mo.observe(document.documentElement, { childList: true, subtree: true }); }
+ /* tell the editor once the page has rendered, so it can drop its loading screen: after the next frame, or a moment
+    later where no frame comes. iOS runs no frames in this page while it is out of sight, under the loading screens
+    over it (2026-11-26: a Founder's phone waited 16 seconds, once minutes, until the screen was touched). Said once. */
+ let readySaid = false;
+ const pageReady = () => { if (readySaid) return; readySaid = true; post({ type: 'clipzy:edit:pageReady', count: Object.keys(data.items).length }); };
+ const afterDrawn = frames => { const next = n => requestAnimationFrame(() => n > 1 ? next(n - 1) : pageReady()); next(frames); setTimeout(pageReady, 150 * frames); };
+ if (live()) afterDrawn(1);
+ else { const mo = new MutationObserver(() => { if (live()) { mo.disconnect(); afterDrawn(2); } }); mo.observe(document.documentElement, { childList: true, subtree: true }); }
 
+ let revealFrame = 0;
  addEventListener('message', e => {
   if (!parentOk(e) || !e.data || typeof e.data.type !== 'string' || !e.data.type.startsWith('clipzy:edit:')) return;
   const m = e.data;
@@ -1014,6 +1018,19 @@
   if (m.type === 'clipzy:edit:deselect') select(null);
   if (m.type === 'clipzy:edit:selectBg') { const el = resolve(m.key); if (el) select({ kind: isSectionEl(el) ? 'section' : 'card', el }); }
   if (m.type === 'clipzy:edit:refresh') post({ type: 'clipzy:edit:select', item: describe(sel) });
+  // Phones: the editor's sheet covers the foot of the page (and, while typing, the keyboard covers more); keep what is
+  // selected in sight in what still shows, top to room in this page's own view. Taller than that, its start shows, or
+  // its end while it is being typed (end).
+  if (m.type === 'clipzy:edit:reveal' && typeof m.room === 'number') {
+   cancelAnimationFrame(revealFrame);
+   revealFrame = requestAnimationFrame(() => {                     // measured once the change it follows has been laid out
+    if (!sel || !sel.el) return;
+    const r = sel.el.getBoundingClientRect(), top = Math.max(0, +m.top || 0), room = Math.max(top + 80, m.room), space = room - top;
+    if (r.top >= top + 12 && r.bottom <= room - 12) return;
+    const want = r.height <= space - 24 ? top + (space - r.height) / 2 : m.end ? room - 12 - r.height : top + 12;
+    scrollBy({ top: r.top - want, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+   });
+  }
   if (m.type === 'clipzy:edit:goto') {
    const el = resolve(m.key);
    if (el) { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); flash = { el, until: performance.now() + 1400 }; }

@@ -77,7 +77,7 @@ describe('creator matches', () => {
   it('draws a real match from what the affiliate shows publicly, with their share and no invented photo', () => {
     const creator = matchCreator(match(), 0);
     expect(creator).toMatchObject({
-      id: 'assoc-1', name: '@mayaspeaks', handle: 'YouTube', followers: '250K', audienceWord: 'Subscribers',
+      id: 'assoc-1', name: '@mayaspeaks', handle: 'YouTube', followers: '250K', audienceWord: 'YouTube subscribers',
       bio: 'Short videos about money for students.', share: 30, theirAnswer: null, avatar: '', portrait: '',
     });
     expect(creator.decision).toBeUndefined();
@@ -97,7 +97,7 @@ describe('creator matches', () => {
     const creators = [matchCreator(match(), 0)];
     render(<CreatorMatchesScreen campaignId="real" creators={creators} demo={false} onDecide={onDecide} onFinalize={vi.fn()} />);
     expect(screen.getByText('Their share').parentElement).toHaveTextContent('30%');
-    expect(screen.getByText('Subscribers').parentElement).toHaveTextContent('250K');
+    expect(screen.getByText('YouTube subscribers').parentElement).toHaveTextContent('250K');
     // An affiliate who has not answered yet says nothing under the buttons (owner, 2026-11-19).
     expect(screen.queryByText(/has not answered your pitch yet/)).toBeNull();
 
@@ -211,20 +211,85 @@ describe('creator matches: their work and their numbers', () => {
     stats: [{ label: 'Average views', value: '320K' }, { label: 'Engagement rate', value: '4.1%' }],
   };
 
+  it('uses the saved stat order on the founder card and keeps a hidden statistic in its place when restored', () => {
+    const reach = { statOrder: ['stat:missing', 'share', 'showViews', 'stat:engagement rate'] as import('@proovd/shared').CardStatKey[] };
+    const creator = (hiddenStats: string[]) => matchCreator(match({ showcase: { ...showcase, reach: { ...reach, hiddenStats } } }), 0);
+    const card = (hidden: string[]) => <CreatorMatchesScreen campaignId="real" creators={[creator(hidden)]} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />;
+    const seen = render(card(['share']));
+    const labels = () => screen.getAllByRole('term').map(term => term.textContent);
+    expect(labels()).toEqual(['Total all-time views', 'Engagement rate', 'YouTube subscribers', 'Average views', 'Total followers']);
+    seen.rerender(card([]));
+    expect(labels()[0]).toBe('Their share');
+    expect(labels()[1]).toBe('Total all-time views');
+  });
+
   it('puts the numbers Admin recorded beside the portrait, between their audience and their share', () => {
     render(<CreatorMatchesScreen campaignId="real" creators={[matchCreator(match({ showcase }), 0)]} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
     expect(screen.getAllByRole('term').map(term => [term.textContent, term.nextElementSibling?.textContent]))
-      .toEqual([['Subscribers', '250K'], ['Average views', '320K'], ['Engagement rate', '4.1%'], ['Their share', '30%']]);
+      .toEqual([['YouTube subscribers', '250K'], ['Average views', '320K'], ['Engagement rate', '4.1%'], ['Total followers', '≈ 250K'], ['Total all-time views', '—'], ['Their share', '30%']]);
     // A club's size is its own number: 240 members is 240.
     cleanup();
     render(<CreatorMatchesScreen campaignId="real" creators={[matchCreator(match({ platform: 'community', audience: '240 members' }), 0)]} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
-    expect(screen.getAllByRole('term').map(term => [term.textContent, term.nextElementSibling?.textContent])).toEqual([['Members', '240'], ['Their share', '30%']]);
+    expect(screen.getAllByRole('term').map(term => [term.textContent, term.nextElementSibling?.textContent])).toEqual([['Members', '240'], ['Total followers', '—'], ['Total all-time views', '—'], ['Their share', '30%']]);
+  });
+
+  it('shows a standalone linked course cover followed by the separate gallery picture', async () => {
+    const user = userEvent.setup();
+    const course = { cover: 'data:image/png;base64,AAAA', title: 'Design basics', description: 'Inside the first lesson.', url: 'https://classes.example/design' };
+    const creator = matchCreator(match({ showcase: { ...showcase, videos: [], course } }), 0);
+    render(<CreatorMatchesScreen campaignId="real" creators={[creator]} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
+    const card = screen.getByRole('link', { name: 'Open Design basics in a new tab' });
+    expect(card).toHaveAttribute('href', course.url);
+    expect(within(card).getByAltText('Course cover')).toHaveAttribute('src', course.cover);
+    const expand = screen.getByRole('button', { name: 'View course cover full screen' });
+    await user.click(expand);
+    const viewer = screen.getByRole('dialog', { name: 'Design basics' });
+    expect(viewer).toHaveAccessibleDescription(course.description);
+    expect(within(viewer).getByRole('img')).toHaveAttribute('src', course.cover);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(expand).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Show picture 1' }));
+    expect(screen.queryByAltText('Course cover')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Show course' }));
+    expect(screen.getByText('Design basics')).toBeVisible();
+  });
+
+  it('opens on the first selected item and advances in the saved cross-platform order', async () => {
+    const user = userEvent.setup();
+    const creator = matchCreator(match({ showcase: {
+      ...showcase, videos: [showcase.videos[0]!], course: { cover: showcase.pictures[0]!, title: 'Course first', url: 'https://classes.example/course' },
+      displayOrder: ['course', 'picture', 'video'],
+    } }), 0);
+    render(<CreatorMatchesScreen campaignId="real" creators={[creator]} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
+    expect(screen.getByRole('link', { name: 'Open Course first in a new tab' })).toBeVisible();
+    const dots = screen.getAllByRole('button', { name: /^Show (course|picture|video)/i });
+    expect(dots.map(button => button.getAttribute('aria-label'))).toEqual(['Show course', 'Show picture 1', 'Show video 1']);
+    await user.click(dots[1]!);
+    expect(dots[1]).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('reaches every video in a multi-platform showcase from the founder card', async () => {
+    const user = userEvent.setup();
+    const videos = ([0, 1, 2] as const).flatMap(platform => [1, 2, 3].map(n => {
+      const video = showcase.videos[platform]!;
+      return { ...video, url: video.url + `#${n}`, title: `${video.platform} piece ${n}` };
+    }));
+    const creator = matchCreator(match({ showcase: { ...showcase, videos, pictures: [] } }), 0);
+    render(<CreatorMatchesScreen campaignId="real" creators={[creator]} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Show the one before' }));
+    expect(screen.getByRole('link', { name: 'Open other piece 3, in a new tab' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Show video 9 of 9' })).toHaveAttribute('aria-current', 'true');
+    await user.click(screen.getByRole('button', { name: 'Show the next one' }));
+    expect(screen.getByRole('button', { name: 'Play youtube piece 1' })).toBeVisible();
   });
 
   it('shows each video and picture as a card of one shape, opening on the first, and plays a video in place', async () => {
     const user = userEvent.setup();
+    const framed = { ...showcase, videos: showcase.videos.map((video, index) => index === 0
+      ? { ...video, crop: { fit: 'cover' as const, x: 92, y: 27, zoom: 150 } } : video) };
     const creators = [
-      matchCreator(match({ showcase, photo: 'data:image/png;base64,BBBB' }), 0),
+      matchCreator(match({ showcase: framed, photo: 'data:image/png;base64,BBBB' }), 0),
       matchCreator(match({ associationId: 'assoc-2', handle: '@second', photo: 'data:image/png;base64,CCCC' }), 1),
       matchCreator(match({ associationId: 'assoc-3', handle: '@third' }), 2),
     ];
@@ -255,6 +320,7 @@ describe('creator matches: their work and their numbers', () => {
     expect(first.querySelector('svg.home-live__play')).toBeTruthy();
     // YouTube's larger still, without the small one's black bands, is tried first.
     expect(first.querySelector('img')?.getAttribute('src')).toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/hq720.jpg');
+    expect(first.querySelector('img')).toHaveStyle({ objectFit: 'cover', objectPosition: '92% 27%', transform: 'scale(1.5)' });
     await user.click(first);
     expect(screen.getByTitle('How I budget').getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0&playsinline=1');
     expect(screen.getByTitle('How I budget').closest('.home-live__media')).toBeTruthy();
@@ -295,7 +361,7 @@ describe('creator matches: their work and their numbers', () => {
     await user.click(screen.getByRole('button', { name: 'View @second' }));
     expect(screen.queryByRole('group', { name: /’s work/ })).toBeNull();
     expect(screen.getByRole('img', { name: '@second' }).closest('.home-live__media')).toBeTruthy();
-    expect(screen.getAllByRole('term').map(term => term.textContent)).toEqual(['Subscribers', 'Their share']);
+    expect(screen.getAllByRole('term').map(term => term.textContent)).toEqual(['YouTube subscribers', 'Total followers', 'Total all-time views', 'Their share']);
     // One with no picture either: their initials.
     await user.click(screen.getByRole('button', { name: 'View @third' }));
     expect(screen.getByLabelText('No photo available for @third').textContent).toBe('TH');
@@ -336,7 +402,7 @@ describe('creator matches: their work and their numbers', () => {
     expect(screen.getByRole('button', { name: 'Play Spotify episode 2' })).toBeTruthy();
     expect(within(dots).getByText('Episode 2 of 2')).toBeTruthy();
     // A podcast has listeners.
-    expect(screen.getAllByRole('term').map(term => [term.textContent, term.nextElementSibling?.textContent])).toEqual([['Listeners', '12K'], ['Their share', '30%']]);
+    expect(screen.getAllByRole('term').map(term => [term.textContent, term.nextElementSibling?.textContent])).toEqual([['Listeners', '12K'], ['Total followers', '—'], ['Total all-time views', '—'], ['Their share', '30%']]);
   });
 
   it('plays an Apple Podcasts episode in Apple’s own player', async () => {
@@ -416,7 +482,7 @@ describe('creator matches: their work and their numbers', () => {
     expect(screen.getByRole('link', { name: '@mayaspeaks on X, opens in a new tab' }).getAttribute('href')).toBe('https://x.com/maya');
     // Their audience on another platform joins the numbers, after their own.
     expect(screen.getAllByRole('term').map(term => [term.textContent, term.nextElementSibling?.textContent]))
-      .toEqual([['Subscribers', '250K'], ['TikTok followers', '1.2M'], ['Average views', '320K'], ['Their share', '30%']]);
+      .toEqual([['YouTube subscribers', '250K'], ['TikTok followers', '1.2M'], ['Average views', '320K'], ['Total followers', '≈ 1.45M'], ['Total all-time views', '—'], ['Their share', '30%']]);
   });
 
   it('says each of their numbers once, and draws each place they are found once (owner, 2026-11-20)', () => {
@@ -430,7 +496,7 @@ describe('creator matches: their work and their numbers', () => {
 
     // What the Founder was shown: their audience, and under it a number somebody typed with the word Followers.
     draw({ stats: [{ label: 'Followers', value: '61.9K' }, { label: 'Average views', value: '320K' }] });
-    expect(rows()).toEqual([['Followers', '61.9K'], ['Average views', '320K'], ['Their share', '30%']]);
+    expect(rows()).toEqual([['Followers', '61.9K'], ['Average views', '320K'], ['Total followers', '≈ 61.9K'], ['Total all-time views', '—'], ['Their share', '30%']]);
 
     // Their own channel again among their other platforms, however its link is written: not a second row, and not a
     // second mark under their name. Another platform beside it keeps both.
@@ -440,7 +506,7 @@ describe('creator matches: their work and their numbers', () => {
         { platform: 'youtube' as const, url: 'https://www.youtube.com/@mayaspeaks', handle: null, audience: '12K subscribers' },
       ],
     });
-    expect(rows()).toEqual([['Followers', '61.9K'], ['YouTube subscribers', '12K'], ['Average views', '320K'], ['Engagement rate', '4.1%'], ['Their share', '30%']]);
+    expect(rows()).toEqual([['Followers', '61.9K'], ['YouTube subscribers', '12K'], ['Average views', '320K'], ['Engagement rate', '4.1%'], ['Total followers', '≈ 73.9K'], ['Total all-time views', '—'], ['Their share', '30%']]);
     expect(screen.getAllByRole('link', { name: '@mayaspeaks on TikTok, opens in a new tab' })).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: '@mayaspeaks on YouTube, opens in a new tab' })).toHaveLength(1);
 
@@ -452,7 +518,7 @@ describe('creator matches: their work and their numbers', () => {
         { platform: 'youtube' as const, url: 'https://www.youtube.com/@mayaspeaks/', handle: null, audience: '12K subscribers' },
       ],
     });
-    expect(rows()).toEqual([['Followers', '61.9K'], ['YouTube subscribers', '12K'], ['Average views', '320K'], ['Their share', '30%']]);
+    expect(rows()).toEqual([['TikTok followers', '61.9K'], ['YouTube subscribers', '12K'], ['Average views', '320K'], ['Total followers', '≈ 73.9K'], ['Total all-time views', '—'], ['Their share', '30%']]);
     expect(screen.getAllByRole('link', { name: '@mayaspeaks on YouTube, opens in a new tab' })).toHaveLength(1);
     // So no two of them share a key.
     expect(errors.mock.calls.filter(call => String(call[0]).includes('same key'))).toEqual([]);

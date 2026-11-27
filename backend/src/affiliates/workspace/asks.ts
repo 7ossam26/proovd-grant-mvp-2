@@ -20,7 +20,7 @@
 import { eq } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import { affiliateProspects } from '../../db/schema/affiliates.js';
-import { affiliateSignupProfiles } from '../../db/schema/affiliate-signup.js';
+import { affiliateSignupProfiles, currentAffiliateSignup } from '../../db/schema/affiliate-signup.js';
 import type { Notifier } from '../../notifications/send.js';
 import { AFFILIATE_CORRECTION_REQUEST } from '../../notifications/events.js';
 import { renderPlainNotice } from '../../notifications/templates/plain.js';
@@ -80,7 +80,7 @@ export async function sendCorrectionRequest(
   const [profile] = await deps.db
     .select({ email: affiliateSignupProfiles.email })
     .from(affiliateSignupProfiles)
-    .where(eq(affiliateSignupProfiles.prospectId, input.prospectId))
+    .where(currentAffiliateSignup(eq(affiliateSignupProfiles.prospectId, input.prospectId)))
     .limit(1);
 
   const to = profile?.email ?? prospect.email;

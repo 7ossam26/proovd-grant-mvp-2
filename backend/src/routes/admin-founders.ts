@@ -58,6 +58,7 @@
 import { Router, type RequestHandler, type Request, type Response, type NextFunction } from 'express';
 import express from 'express';
 import { eq } from 'drizzle-orm';
+import { restartTestJourney, TestRestartRefused } from '../founders/test-journey.js';
 import type { Database } from '../db/client.js';
 import type { Auth } from '../auth/auth.js';
 import type { AuditWriter } from '../auth/audit.js';
@@ -114,7 +115,6 @@ import {
   setInvitationOverride,
   setNextCampaignReadiness,
   updateFounderField,
-  type ActorContext,
   type FounderMutationDeps,
 } from '../founders/mutations.js';
 import type { OnboardingContext } from '../payments/onboarding.js';
@@ -125,6 +125,7 @@ export const ADMIN_FOUNDERS_PATH = '/api/admin/founders';
 export const ADMIN_CAMPAIGNS_PATH = '/api/admin/campaigns';
 
 export interface AdminFoundersDeps {
+  testJourneyRestart?: boolean;
   db: Database;
   auth: Auth;
   audit: AuditWriter;
@@ -164,7 +165,7 @@ function actorOf(req: Request): string {
  * §25.6/§28.2's actor context, taken from the guarded session rather than the
  * body. The database cannot see either fact, which is why they are recorded.
  */
-function whoOf(req: Request): ActorContext {
+function whoOf(req: Request) {
   const session = req.authSession;
   return {
     actor: actorOf(req),
@@ -240,6 +241,7 @@ export function createAdminFoundersRouter({
   notifier,
   context,
   onboarding,
+  testJourneyRestart,
 }: AdminFoundersDeps): Router {
   const router = Router();
   const admin = requireAdmin(auth);
@@ -280,7 +282,28 @@ export function createAdminFoundersRouter({
       notFound(res, 'No such Founder', 'There is no Founder at that address.');
       return;
     }
-    res.json(detail);
+    res.json(testJourneyRestart ? { ...detail, testJourneyRestart: true } : detail);
+  }
+
+  if (testJourneyRestart) {
+    router.post(`${ADMIN_FOUNDERS_PATH}/:prospectId/restart-test-journey`, admin, fresh, json, async (req, res) => {
+      const prospectId = req.params['prospectId'] as string;
+      const campaignId = req.body?.campaignId;
+      if (!looksLikeRecordId(prospectId) || typeof campaignId !== 'string' || !looksLikeRecordId(campaignId)) {
+        badRequest(res, 'Choose the current campaign for this founder.', 'Refresh the founder record.');
+        return;
+      }
+      try {
+        const result = await restartTestJourney(db, tokens, context, {
+          prospectId, campaignId, who: whoOf(req), senderName: req.authUser!.name, senderEmail: req.authUser!.email,
+        });
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(201).json(result);
+      } catch (error) {
+        if (!(error instanceof TestRestartRefused)) throw error;
+        refused(res, 'The test journey could not restart', error.message);
+      }
+    });
   }
 
   /**

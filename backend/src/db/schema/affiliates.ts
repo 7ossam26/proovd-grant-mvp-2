@@ -46,12 +46,34 @@ import {
   uuid,
   text,
   integer,
+  bigint,
+  primaryKey,
   timestamp,
   jsonb,
   index,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { campaigns, campaignAffiliateAssociations, invitationStatus } from './domain.js';
+import type { AccountInsights } from '../../affiliates/showcase-shape.js';
+
+export const publicAccountInsights = pgTable('public_account_insights', {
+  url: text('url').primaryKey(),
+  snapshot: jsonb('snapshot').$type<AccountInsights>(),
+  progress: jsonb('progress').$type<AccountInsights>(),
+  scannedAt: timestamp('scanned_at', { withTimezone: true }),
+  runId: text('run_id'),
+});
+
+export const tiktokPublicPosts = pgTable('tiktok_public_posts', {
+  accountId: text('account_id').notNull(),
+  postId: text('post_id').notNull(),
+  views: bigint('views', { mode: 'number' }),
+  video: jsonb('video').$type<{ url: string; title: string | null; coverSource: string | null; publishedAt: string | null }>(),
+  seenAt: timestamp('seen_at', { withTimezone: true }).notNull(),
+}, table => [
+  primaryKey({ columns: [table.accountId, table.postId] }),
+  index('tiktok_public_posts_seen_at_idx').on(table.seenAt),
+]);
 
 /**
  * §5.3's seven subtypes. Mirrors shared `AFFILIATE_SUBTYPES`; drift-tested in
@@ -305,7 +327,11 @@ export const affiliateShowcases = pgTable('affiliate_showcases', {
   messages: jsonb('messages').notNull().default([]),
   channels: jsonb('channels').notNull().default([]),
   pictures: jsonb('pictures').notNull().default([]),
+  course: jsonb('course'),
+  displayOrder: jsonb('display_order'),
+  reach: jsonb('reach'),
   /** What is written on each picture, by its place among them (2026-11-19, migration 0092). */
+  pictureCrops: jsonb('picture_crops'),
   captions: jsonb('captions').notNull().default([]),
   stats: jsonb('stats').notNull().default([]),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

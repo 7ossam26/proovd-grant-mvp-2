@@ -1,3 +1,5 @@
+import { FlowHeading } from './FlowHeading.js';
+import { FlowPageHeader, FlowBackButton } from './FlowMobileChrome.js';
 /** Brand colors share the existing branding answer and its server-calculated discount. */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
@@ -120,9 +122,9 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
   // The entrance: pill, title, the picker card, Next, and the palette cascading in.
   const stageRoot = useRef<HTMLDivElement>(null);
   const arrival = useRef(flowDirection());
-  useLayoutEffect(() => stageRelayIn(stageRoot.current, arrival.current ?? 1, ['pill', 'head', 'panel', 'cta']), []);
-  const locked = state.listingPaid;
   const phone = usePhoneLayout();
+  useLayoutEffect(() => { if (!phone) return stageRelayIn(stageRoot.current, arrival.current ?? 1, ['pill', 'head', 'panel', 'cta']); }, [phone]);
+  const locked = state.listingPaid;
   const draft = hsvHex(h, s, v);
   const solid = withOpacity(draft, opacity);
   const currentStops = stops.map((value, index) => index === stop ? solid : value);
@@ -262,18 +264,26 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
     void autosave.flush().then(() => leave(`${founderFlowPath('branding', campaignId)}${fromReview ? backQuery : ''}`, -1));
   }
   const arrow = <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M20 12H4m7-7-7 7 7 7" /></svg>;
-  return <div className="ff-colors" ref={stageRoot} data-mode={mode} data-locked={locked || undefined}>
-    <header className="ff-colors__top">
+  return <div className="ff-colors" ref={stageRoot} data-mode={mode} data-locked={locked || undefined} onClick={(event) => {
+    // Safari does not reliably blur a text field when a touch activates a
+    // button. Picker actions should leave typing mode just like tapping away.
+    if (!phone || !(event.target instanceof Element) || event.target.closest('input, select, textarea, label')) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement && stageRoot.current?.contains(active)) active.blur();
+  }}>
+    <FlowPageHeader as="header" className="ff-colors__top">
       <img src="/assets/proovd-logo.svg" alt="Proovd" />
       <HelpDrawer pageId="color" param={campaignId} trigger={<button type="button" className="ff-colors__help">Help</button>} />
-    </header>
-    <div className="ff-colors__content" data-kb-group>
-      <DiscountPill fee={state.fee} item="branding" className="ff-colors__pill" celebration={celebration} />
-      <h1 data-stage-anim="head">Show us your colors!</h1>
-      <div className="ff-colors__panel" data-stage-anim="panel">
+    </FlowPageHeader>
+    <div className="ff-colors__content" data-kb-group data-kb-viewport>
+
+      <div className="ff-colors__heading" data-kb-collapse>
+        <FlowHeading guides={4} discount={<DiscountPill fee={state.fee} item="branding" className="ff-colors__pill" celebration={celebration} />}><h1 data-stage-anim="head">Show us your colors!</h1></FlowHeading>
+      </div>
+      <div className="ff-colors__panel" data-guide-reveal data-stage-anim="panel">
         <div className="ff-colors__picker">
           <div className="ff-colors__tabs" role="tablist" aria-label="Color type">
-            {(['color', 'gradient'] as const).map((value) => <button key={value} id={`color-tab-${value}`} type="button" role="tab" aria-selected={mode === value} aria-controls="color-picker" tabIndex={mode === value ? 0 : -1} onClick={() => setMode(value)} onKeyDown={(event) => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) { event.preventDefault(); const other = event.key === 'Home' ? 'color' : event.key === 'End' ? 'gradient' : mode === 'color' ? 'gradient' : 'color'; setMode(other); document.getElementById(`color-tab-${other}`)?.focus(); } }}>{value === 'color' ? 'Color' : 'Gradient'}</button>)}
+            {(['color', 'gradient'] as const).map((value) => <button key={value} id={`color-tab-${value}`} type="button" role="tab" aria-selected={mode === value} aria-controls="color-picker" tabIndex={mode === value ? 0 : -1} onClick={() => setMode(value)} onKeyDown={(event) => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) { event.preventDefault(); const other = event.key === 'Home' ? 'color' : event.key === 'End' ? 'gradient' : mode === 'color' ? 'gradient' : 'color'; setMode(other); document.getElementById(`color-tab-${other}`)?.focus({ preventScroll: true }); } }}>{value === 'color' ? 'Color' : 'Gradient'}</button>)}
           </div>
           <div id="color-picker" role="tabpanel" aria-labelledby={`color-tab-${mode}`}>
             {mode === 'gradient' && <div className="ff-colors__gradient">
@@ -297,7 +307,7 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
                 // already applied as it is typed). Desktop: Enter adds the colour.
                 if (phone) event.currentTarget.blur(); else commit();
               }} />
-              <label><input aria-label="Color opacity" type="number" inputMode="numeric" min="0" max="100" value={opacity} disabled={locked} onChange={(event) => setOpacity(Math.max(0, Math.min(100, Number(event.target.value))))} /><span>%</span></label>
+              <label><input aria-label="Color opacity" type="number" inputMode="numeric" enterKeyHint="done" min="0" max="100" value={opacity} disabled={locked} onChange={(event) => setOpacity(Math.max(0, Math.min(100, Number(event.target.value))))} onKeyDown={(event) => { if (phone && event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }} /><span>%</span></label>
             </div>
             <div className="ff-colors__hue" tabIndex={locked ? -1 : 0} role="slider" aria-label="Colour" aria-valuemin={0} aria-valuemax={360} aria-valuenow={Math.round(h)} onPointerDown={(event) => startDrag(event, 'hue')} onKeyDown={hueKeys}>
               <span className="ff-colors__handle" style={{ left: `${h / 360 * 100}%` }} />
@@ -314,16 +324,16 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
             return color ? <div key={color} className="ff-colors__saved" data-palette-slot={index + 1} data-stage-each style={{ background: color }}>
               <button type="button" aria-label={`Remove ${color.toUpperCase()}`} disabled={locked} onClick={() => removeColor(color)}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
               <span>{color.startsWith('linear-gradient') ? 'Gradient' : color.toUpperCase()}</span>
-            </div> : <button type="button" key={index} className="ff-colors__empty" data-stage-each aria-label={phone ? 'Add this color' : 'Choose another color'} disabled={locked} onClick={() => { if (phone) commit(); else document.getElementById('brand-color-code')?.focus(); }}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M12 3v18M3 12h18" /></svg></button>;
+            </div> : <button type="button" key={index} className="ff-colors__empty" data-stage-each aria-label={phone ? 'Add this color' : 'Choose another color'} disabled={locked} onClick={() => { if (phone) commit(); else document.getElementById('brand-color-code')?.focus({ preventScroll: true }); }}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M12 3v18M3 12h18" /></svg></button>;
           })}
         </div>
       </div>
-      <div className="ff-colors__feedback" role="status" aria-live="polite">
+      <div className="ff-colors__feedback" data-guide-reveal role="status" aria-live="polite">
         {locked ? 'Your listing fee is paid, so your campaign colors stay as they were checked.' : autosave.state.status === 'failed' || autosave.state.status === 'retrying' ? describeSaveState(autosave.state) : said}
         {autosave.state.status === 'failed' && <button type="button" onClick={() => void autosave.flush()}>Retry save</button>}
       </div>
-      <button type="button" className="ff-colors__next" data-stage-anim="cta" aria-label={fromReview ? 'Next \u2014 back to Last look' : 'Next \u2014 your interview'} onClick={next}>Next</button>
+      <button type="button" className="ff-colors__next" data-guide-reveal data-stage-anim="cta" aria-label={fromReview ? 'Next \u2014 back to Last look' : 'Next \u2014 your interview'} onClick={next}>Next</button>
     </div>
-    <button type="button" className="ff-colors__back" aria-label="Back to your brand" onClick={back}>{arrow}Back</button>
+    <FlowBackButton type="button" className="ff-colors__back" aria-label="Back to your brand" onClick={back}>{arrow}Back</FlowBackButton>
   </div>;
 }

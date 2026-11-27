@@ -54,7 +54,7 @@
 .faqs-editor__status { min-height: calc(30 * var(--faq-unit)); margin-top: calc(16 * var(--faq-unit)); color: #6b7c70; font-size: max(12px, calc(16 * var(--faq-unit))); }
 .faqs-editor__status p { margin: 0; color: #a12424; }
 .faqs-editor__status button { margin-left: 12px; padding: 0; border: 0; background: none; text-decoration: underline; color: #013f17; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
   .faqs-editor { --faq-unit: .7px; }
   .faqs-editor__canvas { position: relative; top: auto; left: auto; transform: none; width: 100%; height: auto; min-height: 100%; padding: 104px 24px 32px; }
   .faqs-editor__header { top: 28px; left: 24px; right: 24px; }
@@ -93,7 +93,7 @@
 .faqs-editor__guide .support-shelf__cover-hit span { top:calc(100% + 19 * var(--faq-unit)); font-size:calc(18 * var(--faq-unit)); }
 .faqs-editor__guide .support-shelf:not([data-book-phase='shelved']) .support-shelf__bar { opacity:0; }
 .faqs-editor__back { position:absolute; bottom:calc(104 * var(--faq-unit)); left:calc(80 * var(--faq-unit)); display:flex; gap:calc(12 * var(--faq-unit)); align-items:center; border:0; padding:0; background:none; color:#013f17; font-size:calc(24 * var(--faq-unit)); }
-@media(max-width:760px) {
+@media (max-width:760px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  .faqs-editor__guide { position:relative; height:150px; }
  .faqs-editor__guide .support-shelf { --cover-height:130px; --cover-width:90px; --shelf-height:80px; }
  .faqs-editor__guide .support-shelf__cover-hit span { font-size:12px; }
@@ -102,7 +102,7 @@
 }
 
 /* Updated reference: centered editor, suggestions left, guide lower right. */
-@media(min-width:761px) {
+@media (min-width:761px) and (not ((pointer:coarse) and (max-height:500px) and (max-width:960px))) {
  .faqs-editor__sidebar { position:static; width:auto; }
  .faqs-editor h1 { position:absolute; top:calc(160 * var(--faq-unit)); left:calc(770 * var(--faq-unit)); }
  .faqs-editor__toggle { position:absolute; top:calc(282 * var(--faq-unit)); left:calc(771 * var(--faq-unit)); margin:0; }
@@ -130,7 +130,7 @@
 .faqs-editor[data-preview='true'] .faqs-editor__toggle > span:first-child::before { width:30px; }
 .faqs-editor[data-preview='true'] .faqs-editor__toggle[aria-checked='true'] > span:first-child::before { transform:translateX(30px); }
 .faqs-editor[data-preview='true'] .faqs-editor__content { position:static; width:100%; flex:none; margin:0 0 auto; }
-@media(max-width:760px) {
+@media (max-width:760px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
  .faqs-editor[data-preview='true'] .faqs-editor__canvas { gap:40px; }
 }
 
@@ -143,7 +143,7 @@
       on this scrolling page it floated over the question box. Here it is the
       last thing on the page and scrolls with it.
    3. Suggestion chips were 13px text in 40px rows; they take iOS sizes. */
-@media (max-width: 760px) {
+@media (max-width: 760px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
   .faqs-editor:not([data-preview='true']) .faqs-editor__sidebar { display: contents; }
   .faqs-editor:not([data-preview='true']) .faqs-editor__canvas { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   .faqs-editor:not([data-preview='true']) .faqs-editor__content { order: 1; }
@@ -165,7 +165,7 @@
    the keyboard (keyboardLift.ts sets --kb-height): the title, switch, chips,
    Back and guide step aside, and the questions, Add and Next sit right on the
    keyboard with the card being typed in scrolled into view. */
-@media (max-width: 600px) {
+@media (max-width: 600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
   .faqs-editor:not([data-preview='true']) { overflow: hidden; }
   .faqs-editor:not([data-preview='true']) .faqs-editor__canvas {
     height: 100%; min-height: 0; justify-content: center;
@@ -246,7 +246,7 @@
    while a browser's bars slide away): unchanged at 812px, and at 635px they
    give up about 85px, so the window shows a whole card (question and answer).
    HELP and the Preview Live switch answer a touch over 44px. */
-@media (max-width: 600px) {
+@media (max-width: 600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
   .faqs-editor:not([data-preview='true']) .faqs-editor__canvas {
     padding-top: clamp(64px, calc(6.78svh + 20.9px), 76px);
     padding-bottom: calc(clamp(68px, calc(9.04svh + 10.6px), 84px) + env(safe-area-inset-bottom));

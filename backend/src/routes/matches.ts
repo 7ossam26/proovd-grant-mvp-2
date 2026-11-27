@@ -1,3 +1,4 @@
+import { readOptimizedAsset } from '../storage/image-optimization.js';
 /**
  * Matches (2026-11-16) — the affiliates Admin sets for a Founder, and what
  * each side says. One router for all three sides, because they read and write
@@ -40,14 +41,18 @@ import { notifyPostVerification, type LaunchNotificationContext } from '../launc
 import { notifyPostVerificationDue } from '../notifications/internal-queue.js';
 import { setSimDay } from '../campaign/sim.js';
 import logger from '../lib/logger.js';
+import { sendAffiliateInvitation } from '../affiliates/invitation.js';
 import { keepPostStill, readKeptStillForAdmin, type PostStills } from '../live/post-stills.js';
 import {
   affiliateAsset,
+  affiliateInvitationTarget,
   createAffiliate,
   decideMatchPost,
   endAffiliateMatch,
+  founderSeesProspect,
   issueInvitationLink,
   listAffiliateDirectory,
+  listAffiliateAudiences,
   listCampaignMatches,
   listFounderMatches,
   moveMatchPostStill,
@@ -63,12 +68,26 @@ import {
   submitMatchPost,
   type MatchRefusal,
 } from '../affiliates/matches.js';
-import { lookupChannel, readPicture, readSitePicture, readXPost, resolveVideo, setAffiliateShowcase, type PublicFetch } from '../affiliates/showcase.js';
+import { publicInstagramGrid } from '../affiliates/instagram.js';
+import { completedTikTokGrid, profileCountProgress } from '../affiliates/profile-grid.js';
+import { socialAccount } from '../affiliates/account-insights.js';
+import { accountInsightImports } from '../affiliates/account-insight-imports.js';
+import { rememberTikTokPosts, rememberBrowserTikTokGrid, finishSavedTikTokViews } from '../affiliates/tiktok-history.js';
+import { channelMetricsReader } from '../affiliates/channel-metrics.js';
+import { tikTokFeedReader } from '../affiliates/tiktok-feed.js';
+import { tikTokImports } from '../affiliates/tiktok-imports.js';
+import { readVideoAddress, SHOWCASE_LIMITS } from '../affiliates/showcase-shape.js';
+import { PASTED_PICTURE_MAX, lookupChannel, readChannelAddress, readPicture, readSitePicture, readXPost, resolveVideo, setAffiliateShowcase, setStatOrder, setStatVisibility, type PublicFetch } from '../affiliates/showcase.js';
 import type { WebGet } from '../affiliates/public-web.js';
+import { siteIconReader } from '../affiliates/site-icon.js';
+import { isLinkedOriginal, isLinkedVideo, readShowcaseOriginal, readShowcaseVideo, showcaseImageRef, showcaseVideoRef } from '../affiliates/showcase-images.js';
+import { ALLOWED_IMAGE_TYPES, MAX_UPLOAD_BYTES } from '../storage/media.js';
+import { affiliateProspects } from '../db/schema/affiliates.js';
 import type { SpotifyApi } from '../affiliates/spotify-api.js';
 import { readPost } from '../affiliates/blog.js';
 
 export interface MatchesRouterDeps {
+  localEmailTesting?: boolean;
   db: Database;
   auth: Auth;
   /** §17's check writes its own audit event, so deciding a post needs the writer every other decision uses. */
@@ -125,17 +144,75 @@ const param = (req: Request, name: string): string => String(req.params[name] ??
 const bodyOf = (req: Request): Record<string, unknown> =>
   req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? (req.body as Record<string, unknown>) : {};
 
-export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseUrl, notifier, context, internalRecipient, publicFetch, publicWeb, spotify, postStills }: MatchesRouterDeps): Router {
+export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseUrl, notifier, context, localEmailTesting, internalRecipient, publicFetch, publicWeb, spotify, postStills }: MatchesRouterDeps): Router {
   const router = Router();
   const admin = requireAdmin(auth);
   const fresh = requireFreshSession(auth, () => readAdminReauthWindowSeconds(db));
   const founder = requireRole(auth, 'founder');
   const affiliate = requireRole(auth, 'affiliate');
+  const publicMetrics = channelMetricsReader(publicFetch);
+  const insights = accountInsightImports(db, process.env['APIFY_TIKTOK_FREE_TOKEN']);
+  const publicTikTokFeed = tikTokFeedReader(publicWeb);
+  const useApify = Boolean(process.env['APIFY_TIKTOK_FREE_TOKEN'] && process.env['INSTAGRAM_REELS_READER_URL']);
+  const readTikTokAccount: typeof publicTikTokFeed = async (handle, publish) => {
+    // Keep the free recent-post preview while the reader handles the full account in one Apify run.
+    const preview = await publicTikTokFeed(handle, useApify ? undefined : publish);
+    if (preview && 'inventoryComplete' in preview && preview.inventoryComplete)
+      await insights.saveTikTok(handle, preview, new Date()).catch(error => logger.warn({ err: error }, 'could not save account insights'));
+    if (useApify && preview) publish?.(preview);
+    return preview;
+  };
+  const accountImports = tikTokImports(async (handle, publish) => {
+    const seenAt = new Date();
+    const readGrid: typeof completedTikTokGrid = async (name, progress) => {
+      const grid = await completedTikTokGrid(name, progress);
+      await insights.saveTikTok(name, grid, seenAt).catch(error => logger.warn({ err: error }, 'could not save account insights'));
+      return grid;
+    };
+    const result = await lookupChannel('https://www.tiktok.com/@' + handle, publicFetch, publicWeb, spotify ?? null, Date.now,
+      publicInstagramGrid, readGrid, readTikTokAccount, publish);
+    if ('ok' in result) throw new Error(result.message);
+    return rememberTikTokPosts(db, result, seenAt).catch(error => {
+      logger.warn({ err: error }, 'could not retain public TikTok import');
+      return result;
+    });
+  });
+  function finishSavedImports(req: Request, prospectId: string, channelLinks: string[]) {
+    void finishSavedTikTokViews(db, whoOf(req), prospectId, channelLinks, accountImports.completion)
+      .catch(err => logger.warn({ err, prospectId }, 'could not save completed TikTok views'));
+  }
+  router.get('/api/affiliate-channel/metrics', requireRole(auth, 'admin', 'founder'), async (req, res) => {
+    const metrics = await publicMetrics(req.query['url']);
+    res.setHeader('Cache-Control', 'private, max-age=60');
+    res.json(metrics);
+  });
+  const siteIcon = siteIconReader(publicWeb);
+  router.get('/api/affiliate-channel/site-icon', requireRole(auth, 'admin', 'founder'), async (req, res) => {
+    const icon = await siteIcon(req.query['url']);
+    res.setHeader('Cache-Control', `private, max-age=${icon ? 86400 : 300}`);
+    res.json({ icon });
+  });
   const json: RequestHandler = express.json({ limit: '32kb' });
+  router.get('/api/affiliate-channel/insights', requireRole(auth, 'admin', 'founder'), async (req, res) => {
+    const account = socialAccount(req.query['url']);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json(account ? await insights.read(account, account.platform !== 'tiktok') : { status: 'empty', snapshot: null });
+  });
+  router.get('/api/admin/affiliate-channel/insights', admin, async (req, res) => {
+    const account = socialAccount(req.query['url']);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json(account ? await insights.read(account, true) : { status: 'empty', snapshot: null });
+  });
+  router.post('/api/admin/affiliate-channel/insights', admin, json, async (req, res) => {
+    const account = socialAccount(bodyOf(req)['url']);
+    if (!account) { res.status(400).json({ title: 'Enter a public profile link.' }); return; }
+    try { res.json(await insights.start(account)); }
+    catch { res.status(502).json({ title: 'The account scan could not start. Check the provider connection and available credits.' }); }
+  });
   /** A profile picture: a data URL under 200 KB, and the JSON around it. */
   const photoJson: RequestHandler = express.json({ limit: '320kb' });
-  /** A showcase: up to three pictures, three video covers and three post covers, each a data URL under 200 KB, and three posts' text. */
-  const showcaseJson: RequestHandler = express.json({ limit: '2500kb' });
+  /** A multi-platform showcase can include 200 KB covers and article text for each selected post. */
+  const showcaseJson: RequestHandler = express.json({ limit: '12mb' });
 
   /* ══ Admin ═══════════════════════════════════════════════════════════════ */
 
@@ -343,6 +420,7 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
       sendRefusal(res, result, 'The affiliate was not added');
       return;
     }
+    finishSavedImports(req, result.prospectId, []);
     res.status(201).json({ prospectId: result.prospectId });
   });
 
@@ -353,6 +431,10 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
    * read as an id, and `/api/admin/affiliates` is `admin-affiliates.ts`'s list
    * of ONE campaign's relationships, which refuses a request with no campaign.
    */
+  router.get('/api/admin/affiliate-directory/audiences', admin, async (_req, res) => {
+    res.json({ audiences: await listAffiliateAudiences(db) });
+  });
+
   router.get('/api/admin/affiliate-directory', admin, async (_req, res) => {
     res.setHeader('Cache-Control', 'private, no-store');
     res.json({ affiliates: await listAffiliateDirectory(db) });
@@ -389,27 +471,104 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
    * pictures and numbers, set whole.
    */
   router.put('/api/admin/creators/:prospectId/showcase', admin, fresh, showcaseJson, async (req, res) => {
-    const result = await setAffiliateShowcase(db, whoOf(req), { prospectId: param(req, 'prospectId'), showcase: bodyOf(req) });
+    const result = await setAffiliateShowcase(db, whoOf(req), { prospectId: param(req, 'prospectId'), showcase: bodyOf(req) }, storage);
     if (!result.ok) {
       sendRefusal(res, result, 'That was not saved');
       return;
     }
+    finishSavedImports(req, param(req, 'prospectId'), result.showcase.channels.map(channel => channel.url));
     res.json({ showcase: result.showcase });
+  });
+
+  router.patch('/api/admin/creators/:prospectId/showcase/stat-order', admin, fresh, json, async (req, res) => {
+    const result = await setStatOrder(db, whoOf(req), param(req, 'prospectId'), bodyOf(req).order);
+    if (!result.ok) { sendRefusal(res, result, 'The order was not saved'); return; }
+    res.json({ ok: true });
+  });
+
+  router.patch(['/api/admin/creators/:prospectId/showcase/stat-visibility', '/api/admin/creators/:prospectId/showcase/totals'], admin, fresh, json, async (req, res) => {
+    const { metric, visible } = bodyOf(req);
+    const result = await setStatVisibility(db, whoOf(req), param(req, 'prospectId'), metric, visible);
+    if (!result.ok) { sendRefusal(res, result, 'The statistic was not saved'); return; }
+    res.json({ ok: true });
+  });
+
+  router.post(['/api/admin/creators/:prospectId/showcase/images', '/api/admin/creators/:prospectId/showcase/videos'], admin, fresh, json, async (req, res) => {
+    const { hash, type, size } = bodyOf(req);
+    const video = req.path.endsWith('/videos');
+    const src = `/api/affiliate-showcase/${video ? 'videos' : 'images'}/${param(req, 'prospectId')}/${hash}`;
+    const ref = video ? showcaseVideoRef(src) : showcaseImageRef(src);
+    const contentType = video ? (type === 'video/mp4' ? type : null) : ALLOWED_IMAGE_TYPES.find(mime => mime === type);
+    if (!ref || !contentType || typeof size !== 'number' || !Number.isSafeInteger(size) || size < 1 || size > MAX_UPLOAD_BYTES) {
+      res.status(400).json({ whatHappened: video ? 'Choose an MP4 up to 25 MB.' : 'Choose a JPG, PNG, WebP or GIF up to 25 MB.' });
+      return;
+    }
+    const [prospect] = await db.select({ id: affiliateProspects.id }).from(affiliateProspects).where(eq(affiliateProspects.id, ref.prospectId)).limit(1);
+    if (!prospect) { res.sendStatus(404); return; }
+    if (!storage.configured) { res.status(503).json({ whatHappened: 'Media storage is unavailable. Try saving again later.' }); return; }
+    const { url, requiredHeaders } = await storage.presignUpload({ key: ref.key, contentType, contentLength: size });
+    res.json({ url: storage.browserUploadReceiver ? new URL(url).pathname : url, requiredHeaders, src });
+  });
+
+  router.get('/api/affiliate-showcase/videos/:prospectId/:hash', requireRole(auth, 'admin', 'founder'), async (req, res) => {
+    const ref = showcaseVideoRef(req.path);
+    if (!ref || (req.authUser?.role !== 'admin' && !(await founderSeesProspect(db, req.authUser!.id, ref.prospectId))) ||
+        !(await isLinkedVideo(db, ref))) { res.sendStatus(404); return; }
+    const bytes = await readShowcaseVideo(storage, ref);
+    if (!bytes) { res.sendStatus(404); return; }
+    res.set({ 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-cache', 'X-Content-Type-Options': 'nosniff' }).type('video/mp4');
+    const ranges = req.range(bytes.length);
+    if (ranges === -1) { res.set('Content-Range', `bytes */${bytes.length}`).status(416).end(); return; }
+    if (Array.isArray(ranges) && ranges.type === 'bytes' && ranges.length === 1) {
+      const { start, end } = ranges[0]!;
+      res.set('Content-Range', `bytes ${start}-${end}/${bytes.length}`).status(206).send(bytes.subarray(start, end + 1));
+    } else res.send(bytes);
+  });
+
+  router.get('/api/affiliate-showcase/images/:prospectId/:hash', requireRole(auth, 'admin', 'founder'), async (req, res) => {
+    const ref = showcaseImageRef(req.path);
+    if (!ref || (req.authUser?.role !== 'admin' && !(await founderSeesProspect(db, req.authUser!.id, ref.prospectId)))) {
+      res.sendStatus(404); return;
+    }
+    const image = await isLinkedOriginal(db, ref) && await readShowcaseOriginal(storage, ref);
+    if (!image) { res.sendStatus(404); return; }
+    res.set('Cache-Control', 'private, no-cache').set('X-Content-Type-Options', 'nosniff').type(image.type).send(image.bytes);
   });
 
   /**
    * A channel read from its address: its latest videos, to pick three from,
    * and the numbers they add up to. Their own address, outside
    * `/api/admin/creators/:prospectId`, since they are about no one on file yet.
-   * A POST so the address travels in the body; nothing is stored.
+   * Public TikTok observations are shared across admin sessions by creator ID.
    */
+  router.get('/api/admin/affiliate-channel/instagram-counts/:handle', admin, async (req, res) => {
+    res.set('Cache-Control', 'private, no-store').json(await profileCountProgress('instagram', param(req, 'handle')));
+  });
+  router.get('/api/admin/affiliate-channel/tiktok-counts/:handle', admin, async (req, res) => {
+    res.set('Cache-Control', 'private, no-store').json(await profileCountProgress('tiktok', param(req, 'handle')));
+  });
+  router.get('/api/admin/affiliate-channel/tiktok-result/:handle', admin, async (req, res) => {
+    res.set('Cache-Control', 'private, no-store').json(accountImports.latest(param(req, 'handle')));
+  });
+  router.post('/api/admin/affiliate-channel/tiktok-history/:handle', admin, photoJson, async (req, res) => {
+    const handle = param(req, 'handle').toLowerCase();
+    if (!/^[\w.]{1,32}$/.test(handle)) { res.sendStatus(400); return; }
+    res.set('Cache-Control', 'private, no-store').json({ saved: await rememberBrowserTikTokGrid(db, handle, req.body) });
+  });
+
   router.post('/api/admin/affiliate-channel/videos', admin, json, async (req, res) => {
-    const result = await lookupChannel(bodyOf(req)['url'], publicFetch, publicWeb, spotify ?? null);
+    const url = bodyOf(req)['url'];
+    const channel = typeof url === 'string' && url.trim().length <= SHOWCASE_LIMITS.url ? readChannelAddress(url) : null;
+    res.set('Cache-Control', 'private, no-store');
+    if (channel?.platform === 'tiktok' && channel.handle && readVideoAddress(url as string)?.platform !== 'tiktok') {
+      res.json(await accountImports.read(channel.handle.slice(1)));
+      return;
+    }
+    const result = await lookupChannel(url, publicFetch, publicWeb, spotify ?? null, Date.now, publicInstagramGrid);
     if ('ok' in result) {
       sendRefusal(res, result, 'That channel could not be read');
       return;
     }
-    res.setHeader('Cache-Control', 'private, no-store');
     res.json(result);
   });
 
@@ -429,11 +588,7 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
     res.json({ post: result.post });
   });
 
-  /**
-   * A post on X, read from its link for a community message (2026-11-19): its
-   * words and who posted it. Any other community's message is pasted. Nothing
-   * is stored.
-   */
+  /** Read the public post and its attachments for the showcase editor. */
   router.post('/api/admin/affiliate-channel/message', admin, json, async (req, res) => {
     const result = await readXPost(bodyOf(req)['url'], publicFetch);
     if (!result.ok) {
@@ -444,15 +599,24 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
     res.json({ message: result.message });
   });
 
+  // Older X posts already have their edited text saved. Their visible card only needs the missing media.
+  router.get('/api/affiliate-channel/x-post', requireRole(auth, 'admin', 'founder'), async (req, res) => {
+    const result = await readXPost(req.query['url'], publicFetch);
+    if (!result.ok) { sendRefusal(res, result, 'That post could not be read'); return; }
+    const { media, photo } = result.message;
+    res.setHeader('Cache-Control', 'private, max-age=' + (media ? 3600 : 60));
+    res.json({ media, photo });
+  });
+
   /** One video read from its address: its plain address, title and still, where its platform gives them. */
   router.post('/api/admin/affiliate-channel/video', admin, json, async (req, res) => {
-    const result = await resolveVideo(bodyOf(req)['url'], publicFetch);
+    const result = await resolveVideo(bodyOf(req)['url'], publicFetch, PASTED_PICTURE_MAX);
     if (!result.ok) {
       sendRefusal(res, result, 'That video could not be read');
       return;
     }
     res.setHeader('Cache-Control', 'private, no-store');
-    res.json({ video: result.video, playable: result.playable });
+    res.json({ video: result.video, playable: result.playable, minimumAge: result.minimumAge });
   });
 
   /**
@@ -489,12 +653,29 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
     res.json({ picture: result.picture });
   });
 
+  router.post('/api/admin/creators/:prospectId/send-invitation', admin, fresh, async (req, res) => {
+    const target = await affiliateInvitationTarget(db, param(req, 'prospectId'));
+    if (!target.ok) { sendRefusal(res, target, 'Invitation was not sent'); return; }
+    if (!notifier || !context) { res.sendStatus(503); return; }
+    const result = await sendAffiliateInvitation({ db, tokens, notifier }, {
+      associationId: target.associationId, actor: whoOf(req).actor, context,
+      directorySender: { name: req.authUser!.name, email: req.authUser!.email },
+    });
+    if (!result.ok) {
+      res.status(400).json({ error: 'send_refused', title: 'Invitation was not sent', whatHappened: result.message,
+        next: result.unresolved?.length ? 'Complete the invitation details: ' + result.unresolved.join(', ') : '' });
+      return;
+    }
+    res.json({ simulated: localEmailTesting === true });
+  });
+
   router.post('/api/admin/creators/:prospectId/invitation-link', admin, fresh, json, async (req, res) => {
-    const result = await issueInvitationLink(db, tokens, whoOf(req), { prospectId: param(req, 'prospectId'), appBaseUrl });
+    const result = await issueInvitationLink(db, tokens, whoOf(req), { prospectId: param(req, 'prospectId'), appBaseUrl, reuse: bodyOf(req).reuse === true });
     if (!result.ok) {
       sendRefusal(res, result, 'No invitation link was made');
       return;
     }
+    res.setHeader('Cache-Control', 'private, no-store');
     res.status(201).json({ url: result.url, expiresAt: result.expiresAt, associationId: result.associationId });
   });
 
@@ -646,8 +827,8 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
       return;
     }
     try {
-      const object = await storage.getObject(asset.storageKey);
-      res.setHeader('Content-Type', asset.contentType);
+      const object = await readOptimizedAsset(db, storage, param(req, 'assetId'), asset.storageKey);
+      res.setHeader('Content-Type', object.contentType);
       res.setHeader('Cache-Control', 'private, no-store');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");

@@ -4,8 +4,8 @@
    profile, under that screen's own rules (creator-matches.css). Nothing of the profile is restated here. This sheet
    only stands the window in a box instead of over the browser, and tells it how wide it is:
 
-   · A box under 540 wide is a narrow window. The screen's narrow arrangement shows, in its own pixels: the card,
-     the dots, the numbers in a row, then their name and their words. As tall as what is in it.
+   · A box under 540 wide is a narrow window. The screen's narrow arrangement shows, in its own pixels: the numbers beside
+     the card, the dots beneath the card, then their name and their words. As tall as what is in it.
    · From 540, the composition shows: the numbers, the card and their words side by side, scaled so the three fill
      the box, and as tall as the card and its dots however much is written. 540 is where the composition is as large
      as on the smallest window a Founder can have it on (761 wide, where one of its units is 0.37 of a pixel). Under

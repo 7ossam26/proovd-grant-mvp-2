@@ -1,5 +1,4 @@
-/* Reference: 2048 × 1265. The picker and palette retain their proportions;
-   phone layouts use full-size controls and natural document scrolling. */
+/* Reference: 2048 × 1265. Phone controls share the available viewport height. */
 .ff[data-flow-page='color'] .ff__top { display:none; }
 .ff[data-flow-page='color'] .ff__stage { padding:0; gap:0; }
 .ff[data-flow-page='color'] .ff__body { display:block; width:100%; max-width:none; margin:0; padding:0; }
@@ -11,6 +10,7 @@
 .ff-colors__top img { width:clamp(100px,6.94vw,142px); height:auto; }
 .ff-colors__help { min-height:44px; padding:0; border:0; background:none; color:#41ed98; font-size:clamp(16px,.98vw,20px); font-weight:900; text-transform:uppercase; text-decoration:underline; text-underline-offset:4px; }
 .ff-colors__content { width:min(76vw,72.1svh,912px); margin:0 auto; container-type:inline-size; }
+.ff-colors__heading { display:contents; }
 .ff-colors__pill { display:table; margin:0 auto 7.8cqw; padding:1.65cqw 2cqw; border-radius:1.6cqw; background:#f9fcd3; color:#013f17; font-size:3cqw; font-weight:700; line-height:1.2; white-space:nowrap; }
 .ff-colors h1 { margin:0 0 4.61cqw; font-size:7.7cqw; line-height:1.15; font-weight:500; text-align:center; letter-spacing:.015em; }
 .ff-colors__panel { display:grid; grid-template-columns:40% 53%; gap:6.7%; padding:0 2.7cqw; align-items:start; }
@@ -201,4 +201,50 @@
  .ff-colors__tabs button::after { content:''; position:absolute; inset:-4px 0; }
  .ff[data-flow-page='color'] { position:relative; }
  .ff[data-flow-page='color'] > .support-shelf.support-shelf { position:absolute; }
+}
+
+/* The shade plane absorbs changes in screen height, leaving readable fields,
+   the complete palette and Next inside the screen without document scrolling. */
+@media(max-width:600px) {
+ .ff[data-flow-page='color'] { --kb-nav-clear:60px; --kb-clearance:12px; }
+ .ff[data-flow-page='color'][data-viewport-locked] .ff-colors { height:100svh; min-height:0; padding:68px 20px max(12px,env(safe-area-inset-bottom,0px)); }
+ .ff-colors__content { position:relative; top:var(--kb-enter-y,0px); display:flex; flex-direction:column; flex:1; min-height:0; width:100%; margin:0; }
+ .ff-colors__heading { display:block; flex:none; overflow:hidden; margin-bottom:16px; }
+ .ff .ff-colors__heading .ff-guide-heading { margin:0; }
+ .ff .ff-colors__heading h1 { font-size:clamp(26px,7vw,30px); line-height:1.15; }
+ .ff .ff-colors__heading .ff-guide-heading__discount { margin-top:10px; }
+ .ff-colors__panel { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) 64px; gap:12px; padding:0; align-items:stretch; }
+ .ff-colors__picker,.ff-colors__picker > [role='tabpanel'] { display:flex; flex-direction:column; min-height:0; }
+ .ff-colors__picker > [role='tabpanel'] { flex:1; }
+ .ff-colors__tabs { flex:none; height:40px; min-height:40px; margin-bottom:8px; }
+ .ff-colors:is([data-mode='color'],[data-mode='gradient']) .ff-colors__plane { flex:1; min-height:0; height:auto; aspect-ratio:auto; }
+ .ff-colors__gradient { flex:none; height:36px; margin-bottom:8px; }
+ .ff-colors__values { flex:none; height:44px; min-height:44px; margin-top:8px; font-size:16px; }
+ .ff-colors__values > input,.ff-colors__values label input { height:44px; line-height:24px; padding-block:10px; box-sizing:border-box; appearance:none; -webkit-appearance:none; caret-color:#013f17; }
+ .ff-colors__content[data-kb-settling] input { caret-color:transparent; }
+ .ff-colors__hue { flex:none; height:24px; margin-top:10px; }
+ .ff-colors__swatches { height:100%; min-height:0; }
+ .ff-colors__addcard,.ff-colors__saved,.ff-colors__empty { height:100%; min-height:0; }
+ .ff-colors__feedback { flex:none; min-height:14px; padding:2px 0; font-size:12px; line-height:16px; }
+ .ff-colors__next { flex:none; height:52px; margin-top:6px; }
+ /* A stable viewport anchor replaces the generic whole-page lift. The same
+    input remains mounted while the plane makes room for the keyboard. */
+ .ff[data-flow-page='color'][data-input-active='true'] .ff-colors__content {
+   position:fixed; z-index:20; top:calc(var(--kb-top,0px) + 60px + clamp(0px,var(--kb-enter-y,0px),var(--kb-travel-room,0px))); left:20px; right:20px;
+   width:auto; height:var(--kb-room); margin:0;
+ }
+ .ff[data-flow-page='color'][data-input-active='true'] > .ff-mobile-nav { top:calc(var(--kb-top,0px) + 8px); }
+ .ff[data-input-active='true'] .ff-colors__heading { height:0; max-height:max(0px,calc(var(--kb-room) - 176px)); margin-bottom:0; pointer-events:none; }
+ .ff[data-input-active='true'] .ff-colors :is(.ff-colors__tabs,.ff-colors__gradient,.ff-colors__next) { display:none; }
+ .ff[data-input-active='true'] .ff-colors__panel { grid-template-rows:minmax(0,1fr) 56px; gap:10px; }
+ .ff[data-input-active='true'] .ff-colors__feedback:empty { min-height:0; padding:0; }
+}
+@media(max-width:600px) and (max-height:610px) {
+ .ff[data-flow-page='color'][data-viewport-locked] .ff-colors { padding-top:60px; padding-bottom:8px; }
+ .ff-colors__heading { margin-bottom:10px; }
+ .ff .ff-colors__heading h1 { font-size:26px; }
+ .ff-colors__panel { grid-template-rows:minmax(0,1fr) 56px; gap:10px; }
+ .ff-colors__tabs { height:36px; min-height:36px; }
+ .ff-colors__feedback:empty { min-height:8px; }
+ .ff-colors__next { height:48px; margin-top:4px; }
 }

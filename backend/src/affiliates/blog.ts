@@ -299,7 +299,7 @@ const isoDate = (raw: string | null | undefined): string | null => {
 };
 
 /** What a page's `<meta>` tags say: `og:title`, `article:published_time`, and the rest. */
-function metaOf(html: string): Map<string, string> {
+export function metaOf(html: string): Map<string, string> {
   const out = new Map<string, string>();
   for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
     const key = (attributeOf(tag, 'property') ?? attributeOf(tag, 'name') ?? attributeOf(tag, 'itemprop') ?? '').toLowerCase();
@@ -333,6 +333,18 @@ function linkedData(html: string): Record<string, unknown>[] {
 const ARTICLE_TYPES = /^(Article|BlogPosting|NewsArticle|TechArticle|Report|SocialMediaPosting|OpinionNewsArticle|AnalysisNewsArticle)$/;
 const typesOf = (node: Record<string, unknown>): string[] => (Array.isArray(node['@type']) ? node['@type'] : [node['@type']]).filter((value): value is string => typeof value === 'string');
 const stringOf = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);
+
+export function publisherLogo(html: string, base: string): string | null {
+  for (const node of linkedData(html)) {
+    const publisher = node['publisher'] ?? (/Organization|NewsMediaOrganization/i.test(typesOf(node).join(' ')) ? node : null);
+    if (!publisher || typeof publisher !== 'object') continue;
+    const logo = (publisher as Record<string, unknown>)['logo'];
+    const image = logo && typeof logo === 'object' ? logo as Record<string, unknown> : null;
+    const address = addressFrom(stringOf(logo) ?? stringOf(image?.['url']) ?? stringOf(image?.['contentUrl']), base);
+    if (address) return address;
+  }
+  return null;
+}
 
 /* ── Finding the writing on a page ────────────────────────────────────────── */
 
@@ -708,6 +720,11 @@ export async function readPost(rawUrl: unknown, rawFeed: unknown, web: WebGet = 
   }
 
   if (!title || wordsIn(blocks) < LEAST_WORDS) {
+    if (title && (item || read?.article)) {
+      return { ok: true, post: { url: item?.url ?? page?.url ?? url, title: title.slice(0, SHOWCASE_LIMITS.title),
+        site: read?.site ?? feed?.title ?? null, publishedAt: item?.publishedAt ?? read?.publishedAt ?? null,
+        cover: read?.cover ?? item?.cover ?? null, body: [], cut: true } };
+    }
     return refuse(
       'unreadable',
       page ? 'Proovd could not find the writing on that page.' : 'That page could not be read.',

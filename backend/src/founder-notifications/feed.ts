@@ -26,7 +26,7 @@ import { founderNotificationPreferences, founderNotifications } from '../db/sche
 import { campaignAffiliateAssociations, campaigns } from '../db/schema/domain.js';
 import { founderClaimProfiles } from '../db/schema/vetting.js';
 import { affiliateProspects } from '../db/schema/affiliates.js';
-import { affiliateSignupProfiles } from '../db/schema/affiliate-signup.js';
+import { affiliateSignupProfiles, currentAffiliateSignup } from '../db/schema/affiliate-signup.js';
 import logger from '../lib/logger.js';
 import {
   FOUNDER_NOTIFICATION_GROUP_IDS,
@@ -182,7 +182,7 @@ export async function affiliateHandleOf(db: Executor, associationId: string): Pr
       .select({ own: affiliateSignupProfiles.publicHandle, recorded: affiliateProspects.publicHandle })
       .from(campaignAffiliateAssociations)
       .innerJoin(affiliateProspects, eq(affiliateProspects.id, campaignAffiliateAssociations.prospectId))
-      .leftJoin(affiliateSignupProfiles, eq(affiliateSignupProfiles.prospectId, affiliateProspects.id))
+      .leftJoin(affiliateSignupProfiles, currentAffiliateSignup(eq(affiliateSignupProfiles.prospectId, affiliateProspects.id)))
       .where(eq(campaignAffiliateAssociations.id, associationId))
       .limit(1);
     return row?.own?.trim() || row?.recorded?.trim() || null;

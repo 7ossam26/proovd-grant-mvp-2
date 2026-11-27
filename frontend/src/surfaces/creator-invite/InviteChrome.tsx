@@ -22,6 +22,7 @@ export type GsapTimeline = {
   fromTo: (targets: unknown, from: Record<string, unknown>, to: Record<string, unknown>, at?: number | string) => GsapTimeline;
   set: (targets: unknown, vars: Record<string, unknown>, at?: number | string) => GsapTimeline;
   call: (fn: () => void, params?: unknown[], at?: number | string) => GsapTimeline;
+  add: (child: unknown, at?: number | string) => GsapTimeline;
   addLabel: (label: string, at?: number | string) => GsapTimeline;
   seek: (at: number | string) => GsapTimeline;
   kill: () => void;

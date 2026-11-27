@@ -30,7 +30,7 @@
 import { desc, eq, inArray, or } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import { affiliateProspects, affiliateInvitationSends, campaignKitAccess } from '../../db/schema/affiliates.js';
-import { affiliateSignupProfiles } from '../../db/schema/affiliate-signup.js';
+import { affiliateSignupProfiles, currentAffiliateSignup } from '../../db/schema/affiliate-signup.js';
 import {
   affiliateAccessActions,
   affiliateDeletionRequests,
@@ -154,7 +154,7 @@ export async function readCreatorHistory(
       payoutStatusUpdatedAt: affiliateSignupProfiles.payoutStatusUpdatedAt,
     })
     .from(affiliateSignupProfiles)
-    .where(eq(affiliateSignupProfiles.prospectId, scope.prospectId))
+    .where(currentAffiliateSignup(eq(affiliateSignupProfiles.prospectId, scope.prospectId)))
     .limit(1);
   if (signup?.claimedAt) {
     drafts.push({
@@ -451,7 +451,7 @@ export async function readCreatorHistory(
   const [payoutAccount] = await db
     .select({ connectedAccountId: affiliateSignupProfiles.connectedAccountId })
     .from(affiliateSignupProfiles)
-    .where(eq(affiliateSignupProfiles.prospectId, scope.prospectId))
+    .where(currentAffiliateSignup(eq(affiliateSignupProfiles.prospectId, scope.prospectId)))
     .limit(1);
 
   if (payoutAccount?.connectedAccountId) {

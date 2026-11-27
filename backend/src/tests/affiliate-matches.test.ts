@@ -8,10 +8,10 @@
  * match leaves behind, and an affiliate set for a second Founder.
  */
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import zlib from 'node:zlib';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { campaigns, campaignAffiliateAssociations } from '../db/schema/domain.js';
 import { trackingLinks } from '../db/schema/decisions.js';
@@ -21,13 +21,15 @@ import { policyConsents } from '../db/schema/vetting.js';
 import { user } from '../db/schema/auth.js';
 import { seedAdminReauthWindow } from '../settings/service.js';
 import { startHarness, type Harness } from './app-harness.js';
+import { createDevelopmentStorage } from '../storage/object-storage.js';
+import { MAX_UPLOAD_BYTES } from '../storage/media.js';
 import { cookiesOf, createAdmin, signInPlain, TEST_PASSWORD, type AdminSession } from './admin-session.js';
 
 let h: Harness;
 let admin: AdminSession;
 
 beforeAll(async () => {
-  h = await startHarness({}, 'affiliate-matches');
+  h = await startHarness({ objectStorage: createDevelopmentStorage({ appBaseUrl: 'http://localhost:3000', maxBytes: MAX_UPLOAD_BYTES }) }, 'affiliate-matches');
   admin = await createAdmin(h, 'affiliate-matches');
   await seedAdminReauthWindow(h.db, 3600);
 });
@@ -94,7 +96,7 @@ const setMatch = (campaignId: string, prospectId: string, percent: unknown) =>
   request(h.app).post(matchesOf(campaignId)).set('cookie', admin.cookie).send({ prospectId, percent });
 
 /** A real square PNG, so the server's own checks pass on it (as in admin-content-edits.test.ts). */
-function png(shade = 102, size = 4): Buffer {
+function png(shade = 102, size = 4, compression = -1): Buffer {
   const row = Buffer.alloc(1 + size * 3);
   for (let x = 0; x < size; x++) row.set([14, 124, shade], 1 + x * 3);
   const raw = Buffer.concat(Array.from({ length: size }, () => row));
@@ -124,7 +126,7 @@ function png(shade = 102, size = 4): Buffer {
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk('IHDR', ihdr),
-    chunk('IDAT', zlib.deflateSync(raw)),
+    chunk('IDAT', zlib.deflateSync(raw, { level: compression })),
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }
@@ -148,6 +150,23 @@ async function onboard(prospectId: string, email: string): Promise<{ cookie: str
 }
 
 describe('Admin sets affiliates for a Founder before payment, and both sides answer', () => {
+  it('emails the affiliate invitation and copies the same working link without resending', async () => {
+    const { campaignId } = await founderCampaign();
+    const { prospectId, email } = await addAffiliate('directory-invite');
+    const path = '/api/admin/creators/' + prospectId;
+    await request(h.app).post(path + '/send-invitation').set('cookie', admin.cookie).expect(422);
+    await setMatch(campaignId, prospectId, 35).expect(201);
+    const before = h.sentEmails.messages.length;
+    await request(h.app).post(path + '/send-invitation').set('cookie', admin.cookie).expect(200);
+    const message = h.sentEmails.messages[before]!;
+    expect(message.to).toBe(email);
+    for (let i = 0; i < 2; i++) {
+      const link = await request(h.app).post(path + '/invitation-link').set('cookie', admin.cookie).send({ reuse: true }).expect(201);
+      expect(message.text).toContain(link.body.url);
+      await request(h.app).get(new URL(link.body.url).pathname.replace('/creator-invitation/', '/api/affiliate-invitation/')).expect(200);
+    }
+    expect(h.sentEmails.messages).toHaveLength(before + 1);
+  });
   it('walks the whole loop: set, invite, account, pitch, both accept, link', async () => {
     const { campaignId, founderCookie } = await founderCampaign();
     const [campaign] = await h.db.select({ status: campaigns.status }).from(campaigns).where(eq(campaigns.id, campaignId));
@@ -548,6 +567,88 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
     await request(h.app).put('/api/creator/details').set('cookie', founderCookie).send({ handle: '@x' }).expect(403);
   });
 
+  it('preserves a large original for the matched Founder and removes access with the picture', async () => {
+    const { campaignId, founderCookie } = await founderCampaign();
+    const other = await founderCampaign();
+    const maya = await addAffiliate('maya-original');
+    await setMatch(campaignId, maya.prospectId, 35).expect(201);
+    const path = `/api/admin/creators/${maya.prospectId}/showcase`;
+    const bytes = png(62, 512, 0);
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    const { body: grant } = await request(h.app).post(`${path}/images`).set('cookie', admin.cookie)
+      .send({ hash, type: 'image/png', size: bytes.length }).expect(200);
+    const save = (body: object) => request(h.app).put(path).set('cookie', admin.cookie).send(body);
+    await save({ pictures: [grant.src] }).expect(400);
+    await request(h.app).put(grant.url).set(grant.requiredHeaders).send(bytes).expect(201);
+    await save({ pictures: [grant.src], captions: ['Lesson one'] }).expect(200);
+    const matches = await request(h.app).get(`/api/founder/campaigns/${campaignId}/matches`).set('cookie', founderCookie).expect(200);
+    expect(matches.body.matches[0].showcase.pictures).toEqual([grant.src]);
+    const image = await request(h.app).get(grant.src).set('cookie', founderCookie).expect(200).expect('Content-Type', 'image/png');
+    expect(Buffer.compare(image.body, bytes)).toBe(0);
+    await request(h.app).get(grant.src).set('cookie', other.founderCookie).expect(404);
+    await save({}).expect(200);
+    await request(h.app).get(grant.src).set('cookie', founderCookie).expect(404);
+  });
+
+  it('saves uploaded MP4s and serves a byte range to the matched founder', async () => {
+    const { campaignId, founderCookie } = await founderCampaign();
+    const other = await founderCampaign();
+    const maya = await addAffiliate('maya-video');
+    await setMatch(campaignId, maya.prospectId, 35).expect(201);
+    const path = `/api/admin/creators/${maya.prospectId}/showcase`;
+    const bytes = Buffer.from('000000146674797069736f6d0000000069736f6d', 'hex');
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    const { body: grant } = await request(h.app).post(path + '/videos').set('cookie', admin.cookie)
+      .send({ hash, type: 'video/mp4', size: bytes.length }).expect(200);
+    const save = (body: object) => request(h.app).put(path).set('cookie', admin.cookie).send(body);
+    const showcase = { videos: [{ url: grant.src, title: 'Preview' }] };
+    await save(showcase).expect(400);
+    await request(h.app).put(grant.url).set(grant.requiredHeaders).send(bytes).expect(201);
+    await save(showcase).expect(200);
+    await request(h.app).get(grant.src).set('cookie', founderCookie).set('Range', 'bytes=2-5')
+      .expect(206).expect('Content-Range', `bytes 2-5/${bytes.length}`).expect('Content-Length', '4');
+    await request(h.app).get(grant.src).set('cookie', other.founderCookie).expect(404);
+    await save({}).expect(200);
+    await request(h.app).get(grant.src).set('cookie', founderCookie).expect(404);
+  });
+
+  it('shows the primary audience statistic for each directory channel even when total followers is set', async () => {
+    const examples = [
+      ['podcast', 'Listeners', '125 listeners'],
+      ['newsletter', 'Readers', '125 readers'],
+      ['community', 'Members', '125 members'],
+      ['course', 'Students', '125 students'],
+      ['student', 'Club members', '125 members'],
+      ['niche_marketer', 'People', '125 people'],
+    ] as const;
+    for (const [platform, label, audience] of examples) {
+      const made = await request(h.app).post('/api/admin/creators').set('cookie', admin.cookie)
+        .send({ legalName: 'Directory example', publicHandle: '@example', email: randomUUID() + '@example.com', platform }).expect(201);
+      await request(h.app).put('/api/admin/creators/' + made.body.prospectId + '/showcase').set('cookie', admin.cookie)
+        .send({ stats: [{ label: 'Total followers', value: '9K' }, { label, value: '125' }] }).expect(200);
+      const directory = await request(h.app).get('/api/admin/affiliate-directory').set('cookie', admin.cookie).expect(200);
+      expect(directory.body.affiliates).toContainEqual(expect.objectContaining({ prospectId: made.body.prospectId, audience }));
+    }
+  });
+
+  it('saves X as the main channel and returns X and Facebook posts in the founder match', async () => {
+    const { campaignId, founderCookie } = await founderCampaign();
+    const made = await request(h.app).post('/api/admin/creators').set('cookie', admin.cookie)
+      .send({ legalName: 'Maya', publicHandle: 'mayaposts', email: `maya-${randomUUID()}@example.com`, platform: 'x' }).expect(201);
+    const messages = [
+      { community: 'x', text: 'First look', username: '@mayaposts', photo: null, url: 'https://x.com/mayaposts/status/123' },
+      { community: 'facebook', text: 'Meet the group', username: 'Maya', photo: null, url: null },
+    ];
+    await request(h.app).put(`/api/admin/creators/${made.body.prospectId}/showcase`).set('cookie', admin.cookie).send({ messages, stats: [{ label: 'Total followers', value: '12.5K' }] }).expect(200);
+    const directory = await request(h.app).get('/api/admin/affiliate-directory').set('cookie', admin.cookie).expect(200);
+    expect(directory.body.affiliates).toContainEqual(expect.objectContaining({ prospectId: made.body.prospectId, audience: '12.5K followers' }));
+    const counts = await request(h.app).get('/api/admin/affiliate-directory/audiences').set('cookie', admin.cookie).expect(200);
+    expect(counts.body.audiences).toEqual(expect.arrayContaining(['12.5K followers']));
+    await setMatch(campaignId, made.body.prospectId, 35).expect(201);
+    const response = await request(h.app).get(`/api/founder/campaigns/${campaignId}/matches`).set('cookie', founderCookie).expect(200);
+    expect(response.body.matches[0]).toMatchObject({ platform: 'x', profileUrl: 'https://x.com/mayaposts', showcase: { messages } });
+  });
+
   it('takes what an affiliate has to show from Admin, and gives it to the Founder with the match', async () => {
     const { campaignId, founderCookie } = await founderCampaign();
     const maya = await addAffiliate('maya-shows');
@@ -581,7 +682,11 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
       pictures: [picture],
       captions: ['Our first meeting'],
       stats: [{ label: 'Average views', value: '320K' }, { label: 'Engagement rate', value: '4.1%' }, { label: 'Posts a week', value: '3' }],
-      channels: [{ platform: 'tiktok', url: 'https://www.tiktok.com/@mayaspeaks', handle: null, audience: '1.2M followers' }],
+      reach: { lifetimeViews: 9_174_741, audience: '250000 subscribers' },
+      channels: [
+        { platform: 'tiktok', url: 'https://www.tiktok.com/@mayaspeaks', handle: null, audience: '1444 followers', lifetimeViews: 0 },
+        ...Array.from({ length: 10 }, (_, i) => ({ platform: 'website', url: `https://maya${i}.example/`, handle: null, audience: null })),
+      ],
     };
     // Sent with tracking on the address and the platform wrong: stored plain, and read from the address.
     const saved = await put({
@@ -601,9 +706,11 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
       // A message is recorded by where it was posted, never by its words.
       messages: ['discord'],
       pictures: 1,
+      hasCourse: false,
       captions: ['Our first meeting'],
       stats: ['Average views: 320K', 'Engagement rate: 4.1%', 'Posts a week: 3'],
-      channels: ['https://www.tiktok.com/@mayaspeaks'],
+      reach: showcase.reach,
+      channels: showcase.channels.map(channel => channel.url),
     });
     expect(JSON.stringify(trail)).not.toContain('New finance tool');
     expect(JSON.stringify(trail)).not.toContain(picture.slice(30, 60));
@@ -618,6 +725,29 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
     expect(JSON.stringify(theirs.body)).not.toContain(maya.email);
     // An answer comes back as the list gave the match, with what they show: the Founder's screen puts the answered
     // match in the profile's place, and one sent back without it emptied the card and the numbers until a reload.
+    const visibility = (metric: string, visible: boolean) => request(h.app)
+      .patch(`/api/admin/creators/${maya.prospectId}/showcase/stat-visibility`).set('cookie', admin.cookie).send({ metric, visible });
+    await Promise.all([visibility('showFollowers', false).expect(200), visibility('showViews', false).expect(200)]);
+    const founderReach = async () => (await request(h.app).get(`/api/founder/campaigns/${campaignId}/matches`)
+      .set('cookie', founderCookie).expect(200)).body.matches[0].showcase.reach;
+    expect(await founderReach()).toEqual({ ...showcase.reach, showFollowers: false, showViews: false });
+    await visibility('showFollowers', true).expect(200);
+    expect(await founderReach()).toEqual({ ...showcase.reach, showViews: false });
+    await visibility('stat:engagement rate', false).expect(200);
+    await visibility('share', false).expect(200);
+    expect(await founderReach()).toEqual({ ...showcase.reach, showViews: false, hiddenStats: ['stat:engagement rate', 'share'] });
+    await visibility('stat:engagement rate', true).expect(200);
+    expect(await founderReach()).toEqual({ ...showcase.reach, showViews: false, hiddenStats: ['share'] });
+    const reorder = (order: unknown) => request(h.app).patch(`/api/admin/creators/${maya.prospectId}/showcase/stat-order`)
+      .set('cookie', admin.cookie).send({ order });
+    const order = ['share', 'showViews', 'channel:tiktok', 'audience'];
+    await Promise.all([reorder(order).expect(200), visibility('share', true).expect(200)]);
+    await reorder(['share', 'share']).expect(400);
+    await reorder(['other']).expect(400);
+    expect(await founderReach()).toEqual({ ...showcase.reach, showViews: false, statOrder: order });
+    await visibility('showViews', true).expect(200);
+    expect(await founderReach()).toEqual({ ...showcase.reach, statOrder: order });
+    await reorder([]).expect(200);
     const shown = theirs.body.matches[0] as { associationId: string };
     const answered = await request(h.app)
       .post(`/api/founder/campaigns/${campaignId}/matches/${shown.associationId}/decision`)
@@ -647,12 +777,16 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
     await request(h.app).put(showcaseOf(maya.prospectId)).set('cookie', founderCookie).send(showcase).expect(403);
     await request(h.app).put(showcaseOf(randomUUID())).set('cookie', admin.cookie).send(showcase).expect(404);
 
-    // Reading a channel is Admin's too. A platform that cannot be read says so without asking anyone.
+    // Reading a channel is Admin's too. An unavailable profile still gives its handle.
     await request(h.app).post('/api/admin/affiliate-channel/videos').send({ url: 'https://www.instagram.com/mayaspeaks/' }).expect(401);
     await request(h.app).post('/api/admin/affiliate-channel/videos').set('cookie', founderCookie).send({ url: 'https://www.instagram.com/mayaspeaks/' }).expect(403);
-    const instagram = await request(h.app).post('/api/admin/affiliate-channel/videos').set('cookie', admin.cookie).send({ url: 'https://www.instagram.com/mayaspeaks/' }).expect(200);
-    // Nothing of an Instagram channel is read but the name in its address.
-    expect(instagram.body).toMatchObject({ platform: 'instagram', listed: false, videos: [], profile: { handle: '@mayaspeaks', name: null, photo: null } });
+    const unavailable = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 404 }));
+    try {
+      const instagram = await request(h.app).post('/api/admin/affiliate-channel/videos').set('cookie', admin.cookie).send({ url: 'https://www.instagram.com/mayaspeaks/' }).expect(200);
+      expect(instagram.body).toMatchObject({ platform: 'instagram', listed: false, videos: [], profile: { handle: '@mayaspeaks', name: null, photo: null } });
+    } finally {
+      unavailable.mockRestore();
+    }
     expect((await request(h.app).post('/api/admin/affiliate-channel/videos').set('cookie', admin.cookie).send({ url: 'https://youtu.be/dQw4w9WgXcQ' }).expect(400)).body.error).toBe('invalid_value');
     // One video by its address: a reel is taken as it is.
     const reel = await request(h.app).post('/api/admin/affiliate-channel/video').set('cookie', admin.cookie).send({ url: 'https://www.instagram.com/reels/C8Qk1zJy0aB/?igsh=x' }).expect(200);

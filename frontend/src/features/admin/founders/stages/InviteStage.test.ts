@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { inviteCanSend, inviteFieldsReady, type InviteFieldSnapshot } from './InviteStage.js';
+import { sumAffiliateAudiences, inviteCanSend, inviteFieldsReady, type InviteFieldSnapshot } from './InviteStage.js';
 import { readPanel } from './recordGroup.js';
+
+it('adds the directory audiences, expanding abbreviated counts and skipping missing counts', () => {
+  const audiences = ['150 members', '25 students', '2400 members', '12500 listeners', '2400 readers',
+    '268.7K followers', '94.6K subscribers', '6.78K subscribers', '45,100 followers', '18,600 followers', '11,900 followers'];
+  expect(sumAffiliateAudiences([...audiences, null, 'Not recorded'])).toEqual({ total: 463155, counted: 11 });
+});
 
 const COMPLETE: InviteFieldSnapshot = {
   name: 'Mohsen',
