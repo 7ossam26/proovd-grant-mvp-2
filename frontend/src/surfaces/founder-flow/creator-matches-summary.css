@@ -1,0 +1,101 @@
+/* Choose your affiliates, after the last answer (2026-11-27, the owner's approved sketch): every face sorts itself into
+   who you accepted and who you passed on, then Finalize or Change something. A layer over the matches screen, which
+   stays under it, so Change something has it back as it was. On a phone it is drawn under the bar, whose logo and Help
+   stay; on a computer it is the composition's own size (`--match-unit`). */
+.cms { position:absolute; inset:0; z-index:4; display:flex; flex-direction:column; overflow:hidden; color:#001407; font-family:'Satoshi', sans-serif; -webkit-tap-highlight-color:transparent; }
+.cms > :not(.cms__ground) { position:relative; }
+/* The screen under it stands back as the faces leave it. */
+.cms__ground { position:absolute; inset:0; background:#fafafa; opacity:0; transition:opacity .35s ease; }
+.cms:not([data-stage='set']) .cms__ground { opacity:1; }
+.cms.is-leaving { opacity:0; transition:opacity .3s ease; }
+.cms__sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.cms__title:focus { outline:none; }
+.cms__count { font-variant-numeric:tabular-nums; }
+.cms__groups { display:flex; flex-direction:column; }
+.cms__grid { margin:0; padding:0; list-style:none; }
+.cms__grid[data-answer='accepted'] { --size:var(--yes); --gap:var(--yes-gap); }
+.cms__grid[data-answer='passed'] { --size:var(--no); --gap:var(--no-gap); }
+
+/* A face: grey as the screen drew it, flying from its top left corner; once sorted, an accepted one in colour in
+   Proovd's green ring, a passed one tinted red as the desktop's row tints it, and each with its name. */
+.cms__cell { display:flex; flex-direction:column; min-width:0; transform-origin:0 0; }
+.cms__face { position:relative; display:grid; place-items:center; flex:none; width:var(--size); height:var(--size); border-radius:50%; background:#e4e9e6; color:#013f17; font-size:calc(var(--size) * .3); font-weight:700; outline:2px solid transparent; outline-offset:2px; transition:outline-color .4s ease; }
+.cms__face img { display:block; width:100%; height:100%; border-radius:50%; object-fit:cover; filter:grayscale(1); transition:filter .5s ease; }
+.cms__face::after { content:''; position:absolute; inset:0; border-radius:50%; background:transparent; transition:background-color .5s ease; }
+.cms__cell b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#4b5a51; font-weight:600; opacity:0; transition:opacity .4s ease; }
+.cms__cell[data-answer='passed'] b { color:#77817e; }
+.cms[data-stage='sorted'] .cms__cell b { opacity:1; }
+.cms[data-stage='sorted'] .cms__cell[data-answer='accepted'] .cms__face { outline-color:#41ed98; }
+.cms[data-stage='sorted'] .cms__cell[data-answer='accepted'] img { filter:none; }
+.cms[data-stage='sorted'] .cms__cell[data-answer='passed'] .cms__face::after { background:rgb(255 59 48 / 44%); }
+
+.cms__kicker { margin:0; color:#77817e; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
+/* The words and the two ways on come in once the faces are on their way. */
+.cms__rise { opacity:0; translate:0 12px; transition:opacity .45s ease, translate .6s cubic-bezier(.2, .9, .3, 1.15); }
+.cms[data-stage='sorted'] .cms__rise { opacity:1; translate:none; transition-delay:var(--d, 0s); }
+.cms:not([data-stage='sorted']) .cms__actions { pointer-events:none; }
+.cms .cms__actions button { margin:0; padding:0; cursor:pointer; }
+.cms .cms__actions button:disabled { cursor:default; }
+
+/* ── On a phone: under the bar, four faces to a row from the page's left margin, each name starting where its face
+   does; tighter when that would not fit one screen. ─────────────────────────── */
+.cms.cms--phone {
+  --cols:4; --yes:60px; --no:44px; --row:15px;
+  padding:calc(66px + env(safe-area-inset-top, 0px)) 20px calc(14px + env(safe-area-inset-bottom, 0px));
+}
+.cms.cms--phone[data-tier='1'] { --cols:5; --yes:52px; --no:40px; --row:13px; }
+.cms.cms--phone[data-tier='2'] { --cols:6; --yes:44px; --no:36px; --row:11px; }
+.cms--phone .cms__title { margin:10px 2px 0; font-size:32px; font-weight:500; line-height:1.08; letter-spacing:-.025em; }
+.cms--phone .cms__sub { margin:7px 2px 0; color:#77817e; font-size:16px; font-weight:500; line-height:1.4; }
+.cms--phone .cms__kicker { margin:30px 0 11px; font-size:12px; line-height:15px; }
+.cms--phone[data-tier='2'] .cms__kicker { margin:22px 0 9px; }
+.cms--phone .cms__grid { display:grid; grid-template-columns:repeat(var(--cols), minmax(0, 1fr)); row-gap:var(--row); }
+.cms--phone .cms__cell { align-items:flex-start; }
+.cms--phone .cms__cell b { width:calc(100% - 8px); margin-top:8px; font-size:12px; line-height:15px; }
+.cms--phone[data-tier='2'] .cms__cell b { margin-top:6px; font-size:11px; line-height:14px; }
+.cms--phone .cms__actions { display:grid; gap:10px; margin-top:auto; padding-top:14px; }
+.cms--phone .cms__actions button { height:50px; border:0; border-radius:14px; font:700 17px/1 'Satoshi', sans-serif; transition:transform .3s cubic-bezier(.2, .9, .3, 1.2); }
+.cms--phone .cms__actions button:active:not(:disabled) { transform:scale(.96); }
+.cms--phone .cms__actions .cms__go { background:#41ed98; color:#fafafa; }
+.cms--phone .cms__actions .cms__change { background:#e4e9e6; color:#013f17; }
+
+/* ── On a computer: in the composition's units, centred, the two ways on in the profile's own two buttons. ──── */
+.cms.cms--desk {
+  --u:var(--match-unit);
+  --yes:calc(134 * var(--u)); --yes-gap:calc(64 * var(--u)); --no:calc(90 * var(--u)); --no-gap:calc(90 * var(--u));
+  align-items:center; text-align:center;
+  padding:calc(var(--match-pad) + 176 * var(--u)) calc(120 * var(--u)) calc(var(--match-pad) + 112 * var(--u));
+}
+.cms.cms--desk[data-tier='1'] { --yes:calc(104 * var(--u)); --yes-gap:calc(48 * var(--u)); --no:calc(72 * var(--u)); --no-gap:calc(64 * var(--u)); }
+.cms.cms--desk[data-tier='2'] { --yes:calc(84 * var(--u)); --yes-gap:calc(40 * var(--u)); --no:calc(60 * var(--u)); --no-gap:calc(48 * var(--u)); }
+.cms--desk .cms__words { max-width:calc(1760 * var(--u)); }
+.cms--desk .cms__title { margin:0; font-size:calc(80 * var(--u)); font-weight:500; line-height:1.08; letter-spacing:-.025em; }
+.cms--desk .cms__sub { margin:calc(23 * var(--u)) 0 0; color:#77817e; font-size:calc(30 * var(--u)); font-weight:500; line-height:1.4; }
+.cms--desk .cms__groups { align-items:center; width:100%; }
+.cms--desk .cms__group { display:flex; flex-direction:column; align-items:center; width:100%; }
+.cms--desk .cms__kicker { margin:calc(92 * var(--u)) 0 calc(36 * var(--u)); font-size:calc(19 * var(--u)); line-height:1.2; }
+.cms--desk .cms__group + .cms__group .cms__kicker { margin-top:calc(64 * var(--u)); }
+.cms--desk[data-tier='2'] .cms__kicker { margin:calc(56 * var(--u)) 0 calc(26 * var(--u)); }
+.cms--desk .cms__grid { display:flex; flex-wrap:wrap; justify-content:center; column-gap:var(--gap); row-gap:calc(36 * var(--u)); max-width:calc(1760 * var(--u)); }
+.cms--desk .cms__cell { align-items:center; width:var(--size); }
+.cms--desk .cms__cell b { width:calc(var(--size) + var(--gap) - 8 * var(--u)); margin-top:calc(14 * var(--u)); font-size:calc(22 * var(--u)); line-height:1.3; }
+.cms--desk .cms__face { outline-width:calc(3 * var(--u)); outline-offset:calc(4 * var(--u)); }
+.cms--desk .cms__actions { display:grid; grid-template-columns:repeat(2, calc(416 * var(--u))); gap:calc(26 * var(--u)); margin-top:auto; padding-top:calc(40 * var(--u)); }
+.cms--desk .cms__actions button { height:calc(102 * var(--u)); border-radius:calc(19 * var(--u)); font-size:calc(35 * var(--u)); line-height:1.2; transition:background-color .2s ease; }
+.cms--desk .cms__actions .cms__change { border:1px solid #454545; color:#082114; }
+.cms--desk .cms__actions .cms__change:hover:not(:disabled) { background:#edf9f2; }
+.cms--desk .cms__actions .cms__go { background:#38e995; color:#fff; font-weight:900; box-shadow:inset 0 2px 7px 2px #c1ffd8; }
+.cms--desk .cms__actions .cms__go:hover:not(:disabled) { background:#24df83; }
+
+/* After Change something: back on the matches, every answer kept, for a moment. */
+.creator-matches__back-note { position:absolute; left:50%; top:50%; z-index:6; margin:0; padding:12px 18px; border-radius:14px; background:#fafafa; box-shadow:inset 0 0 0 2px #41ed98; color:#001407; font:600 15px/1.3 'Satoshi', sans-serif; white-space:nowrap; pointer-events:none; transform:translate(-50%, -50%); animation:cm-back-note 2.4s ease both; }
+.creator-matches:not(.creator-matches--phone) .creator-matches__back-note { padding:calc(26 * var(--match-unit)) calc(38 * var(--match-unit)); border-radius:calc(20 * var(--match-unit)); font-size:max(15px, calc(30 * var(--match-unit))); }
+@keyframes cm-back-note { 0% { opacity:0; } 12%, 80% { opacity:1; } 100% { opacity:0; } }
+
+/* The phone's screen, in one piece under the summary: the page's own column, as if this box were not there. */
+.creator-matches--phone .cmp__screen { display:contents; }
+@media (max-width:600px) {
+  /* The bar's pill stands back while the summary shows: its faces have come out of it. */
+  .ff[data-flow-page='creator-matches'] > .ff-mobile-nav .cmp-bar { transition:opacity .3s ease; }
+  .ff[data-flow-page='creator-matches'] > .ff-mobile-nav .cmp-bar[data-away] { opacity:0; pointer-events:none; }
+}

@@ -65,11 +65,56 @@ describe('creator matches: the last answer', () => {
     expect(face('@mayaspeaks').dataset['decision']).toBe('accepted');
     expect(face('@mayaspeaks').getAttribute('aria-description')).toBe('Accepted');
 
-    // A pass is an answer too: with nobody left waiting, the page goes on.
+    // A pass is an answer too: with nobody left waiting, who you accepted and who you passed on comes up by itself.
     await user.click(screen.getByRole('button', { name: 'Pass' }));
-    await waitFor(() => expect(onFinalize).toHaveBeenCalledTimes(1), { timeout: 2000 });
     expect(face('@second').dataset['decision']).toBe('passed');
     expect(face('@second').getAttribute('aria-description')).toBe('Passed');
+    const sorted = await screen.findByRole('region', { name: 'Your matches, sorted' }, { timeout: 2000 });
+    expect(within(sorted).getByRole('heading', { name: 'You accepted 1 of your 2 affiliates' })).toBeTruthy();
+    expect(onFinalize).not.toHaveBeenCalled();
+    await user.click(within(sorted).getByRole('button', { name: 'Finalize' }));
+    expect(onFinalize).toHaveBeenCalledTimes(1);
+  });
+
+  it('sorts every face by your answer, and Change something goes back with every answer kept', async () => {
+    const user = userEvent.setup();
+    const onDecide = vi.fn().mockResolvedValue(undefined);
+    const onFinalize = vi.fn();
+    // The one answered last is in the middle of the list: where it is does not matter, only that none is left waiting.
+    const creators = [
+      matchCreator(match({ decision: 'accept' }), 0),
+      matchCreator(match({ associationId: 'assoc-2', handle: '@second' }), 1),
+      matchCreator(match({ associationId: 'assoc-3', handle: '@third', decision: 'pass' }), 2),
+    ];
+    render(<CreatorMatchesScreen campaignId="real" creators={creators} demo={false} onDecide={onDecide} onFinalize={onFinalize} />);
+    await user.click(screen.getByRole('button', { name: 'View @second' }));
+    await user.click(screen.getByRole('button', { name: 'Accept' }));
+    const sorted = await screen.findByRole('region', { name: 'Your matches, sorted' }, { timeout: 2000 });
+    expect(within(sorted).getByRole('heading', { name: 'You accepted 2 of your 3 affiliates' })).toBeTruthy();
+    expect(within(sorted).getByText('You passed on 1. Each can still be changed before you go on.')).toBeTruthy();
+    const names = (group: string) => within(within(sorted).getByRole('region', { name: group })).getAllByRole('listitem').map(item => item.querySelector('b')?.textContent);
+    expect(names('Accepted')).toEqual(['@mayaspeaks', '@second']);
+    expect(names('Passed')).toEqual(['@third']);
+    // The two ways on, and nothing else to press.
+    expect(within(sorted).getAllByRole('button').map(button => button.textContent)).toEqual(['Change something', 'Finalize']);
+
+    // Change something: back on the one showing, every answer as it was.
+    await user.click(within(sorted).getByRole('button', { name: 'Change something' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Your matches, sorted' })).toBeNull());
+    expect(screen.getByRole('status')).toHaveTextContent('Back on your matches, every answer kept');
+    expect(screen.getByRole('heading', { name: '@second' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Accepted' })).toHaveAttribute('aria-pressed', 'true');
+    expect(onFinalize).not.toHaveBeenCalled();
+
+    // A changed answer, with all of them answered, brings it back up, sorted again.
+    await user.click(screen.getByRole('button', { name: 'View @third' }));
+    await user.click(screen.getByRole('button', { name: 'Accept' }));
+    expect(onDecide).toHaveBeenLastCalledWith(creators[2], 'accepted');
+    const again = await screen.findByRole('region', { name: 'Your matches, sorted' }, { timeout: 2000 });
+    expect(within(again).getByRole('heading', { name: 'You accepted 3 of your 3 affiliates' })).toBeTruthy();
+    expect(within(again).queryByRole('region', { name: 'Passed' })).toBeNull();
+    await user.click(within(again).getByRole('button', { name: 'Finalize' }));
+    expect(onFinalize).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -124,10 +169,11 @@ describe('creator matches', () => {
     expect(screen.queryByText(/accepted your pitch/)).toBeNull();
     expect(document.querySelector('.creator-matches__notice')).toBeNull();
     expect(screen.getByRole('button', { name: 'Accepted' })).toHaveAttribute('aria-pressed', 'true');
-    // Accepting again is nothing to save.
+    // Accepting again is nothing to save: with every one answered, it brings up the summary.
     await user.click(screen.getByRole('button', { name: 'Accepted' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(onDecide).not.toHaveBeenCalled();
+    await user.click(within(screen.getByRole('region', { name: 'Your matches, sorted' })).getByRole('button', { name: 'Change something' }));
 
     await user.click(screen.getByRole('button', { name: 'Pass' }));
     await waitFor(() => expect(onDecide).toHaveBeenCalledWith(creators[0], 'passed'));
@@ -140,6 +186,22 @@ describe('creator matches', () => {
     render(<CreatorMatchesScreen campaignId="real" creators={creators} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
     expect(screen.getByText('@mayaspeaks passed on this campaign.')).toBeVisible();
     expect(screen.queryByText(/accepted your pitch/)).toBeNull();
+  });
+
+  it('brings up the summary from any of them when every one already has an answer, kept by tapping it again', async () => {
+    const user = userEvent.setup();
+    const onDecide = vi.fn();
+    const finalize = vi.fn();
+    const creators = [matchCreator(match({ decision: 'accept' }), 0), matchCreator(match({ associationId: 'assoc-2', handle: '@second', decision: 'pass' }), 1)];
+    render(<CreatorMatchesScreen campaignId="real" creators={creators} demo={false} onDecide={onDecide} onFinalize={finalize} />);
+    expect(screen.queryByRole('region', { name: 'Your matches, sorted' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Accepted' }));
+    const sorted = screen.getByRole('region', { name: 'Your matches, sorted' });
+    expect(within(sorted).getByRole('heading', { name: 'You accepted 1 of your 2 affiliates' })).toBeTruthy();
+    expect(onDecide).not.toHaveBeenCalled();
+    expect(finalize).not.toHaveBeenCalled();
+    await user.click(within(sorted).getByRole('button', { name: 'Finalize' }));
+    expect(finalize).toHaveBeenCalledTimes(1);
   });
 
   it('keeps independent decisions while browsing all six profiles and revisiting the screen', async () => {
@@ -157,8 +219,9 @@ describe('creator matches', () => {
     expect(screen.getByText('2 / 6 Creators Accepted')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'View Creator 6' }));
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Finalize' }));
-    expect(finalize).toHaveBeenCalledOnce();
+    // No Finalize (owner, 2026-11-27): with some still waiting, nothing closes the matches.
+    expect(screen.queryByRole('button', { name: 'Finalize' })).toBeNull();
+    expect(finalize).not.toHaveBeenCalled();
     expect(readCreatorDecisions('a')['reference-david']).toBe('passed');
     expect(readCreatorDecisions('b')).toEqual({});
     view.unmount();

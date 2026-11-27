@@ -64,6 +64,7 @@ import { AUDIENCE_WORDS, channelOf } from './matchWords.js';
 import '../founder/founder-home.css';
 import './creator-matches.css';
 import './creator-matches-phone.css';
+import './creator-matches-summary.css';
 
 /** How many of Admin's numbers the column holds, beside the audience and the share: as many as Admin can record. */
 const MOST_STATS = SHOWCASE_LIMITS.stats;
@@ -682,20 +683,25 @@ function MatchFace({ creator }: { creator: CreatorMatch }) {
  */
 function PhoneProfile({ creator, decision, onAbout }: { creator: CreatorMatch; decision?: CreatorDecision; onAbout: () => void }) {
   const metrics = useMatchMetrics(creator);
+  const compact = metrics.length === 1;
+  const stats = metrics.length > 0 && <dl className="cmp__nums" data-compact={compact || undefined} data-pair={metrics.length === 2 || undefined} aria-label="Affiliate statistics">
+    {metrics.map(({ key, label, value, title }) => <div key={key} title={title}><dt>{label}</dt><dd style={{ '--chars': Math.max(value.length, 4) } as CSSProperties}>{value}</dd></div>)}
+  </dl>;
   // Under their name, what they make where Admin recorded it; a sample keeps its handle there (a real one's name is its handle).
   const subtitle = creator.niche && creator.niche !== creator.bio ? creator.niche : creator.profile ? null : creator.handle || null;
   return <>
-    <header className="cmp__head">
+    <header className="cmp__head" data-compact={compact || undefined}>
       <span className="cmp__face" data-decision={decision}><MatchFace creator={creator} /></span>
       <div className="cmp__who">
         <h1 className="cmp__name">{creator.name}</h1>
         {subtitle ? <p className="cmp__niche">{subtitle}</p> : null}
       </div>
-      <ChannelMarks creator={creator} />
+      <div className="cmp__channels">
+        <ChannelMarks creator={creator} />
+        {compact && stats}
+      </div>
     </header>
-    {metrics.length > 0 && <dl className="cmp__nums" aria-label="Affiliate statistics">
-      {metrics.map(({ key, label, value, title }) => <div key={key} title={title}><dt>{label}</dt><dd style={{ '--chars': Math.max(value.length, 4) } as CSSProperties}>{value}</dd></div>)}
-    </dl>}
+    {!compact && stats}
     <PhoneShelf creator={creator} />
     <div className="cmp__words">
       <p className="cmp__bio">{creator.bio}</p>
@@ -709,23 +715,177 @@ function PhoneProfile({ creator, decision, onAbout }: { creator: CreatorMatch; d
  * which of them this is and three faces, this one in colour in Proovd's green ring and the others grey as the desktop's
  * row draws them, tinted by your answer; it opens all of them. Help stays where it is.
  */
-function MatchesBar({ creators, index, decisions, campaignId, onOpen }: {
-  creators: CreatorMatch[]; index: number; decisions: Record<string, CreatorDecision>; campaignId: string; onOpen: () => void;
+function MatchesBar({ creators, index, decisions, campaignId, away = false, onOpen }: {
+  creators: CreatorMatch[]; index: number; decisions: Record<string, CreatorDecision>; campaignId: string;
+  /** While the summary shows: its faces have come out of here, so it stands back. */
+  away?: boolean; onOpen: () => void;
 }) {
-  const first = Math.max(0, Math.min(index, creators.length - 3));
+  const first = Math.min(index - index % 3, Math.max(0, creators.length - 3));
   return <FlowPageHeader>
     <img className="cmp-bar__logo" src="/assets/proovd-logo.svg" alt="Proovd" />
-    <div className="cmp-bar">
+    <div className="cmp-bar" data-away={away || undefined} inert={away || undefined}>
       <button type="button" className="cmp-bar__all" aria-haspopup="dialog" aria-label={`Your matches: ${index + 1} of ${creators.length}`} onClick={onOpen}>
         <span className="cmp-bar__count">{index + 1}/{creators.length}</span>
         <span className="cmp-bar__faces">
-          {creators.slice(first, first + 3).map((item, offset) => <span key={item.id} data-current={first + offset === index || undefined} data-decision={decisions[item.id]}><MatchFace creator={item} /></span>)}
+          {creators.slice(first, first + 3).map((item, offset) => <span key={item.id} data-id={item.id} data-current={first + offset === index || undefined} data-decision={decisions[item.id]}><MatchFace creator={item} /></span>)}
         </span>
         <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" /></svg>
       </button>
     </div>
     <HelpDrawer pageId="creator-matches" param={campaignId} trigger={<button type="button">Help</button>} />
   </FlowPageHeader>;
+}
+
+/* ── After the last answer (2026-11-27, the owner) ────────────────────────────
+   The answer that leaves none of them waiting, wherever that one is in the list, brings every face out to sort itself
+   into who you accepted and who you passed on: on a phone out of the bar's pill, on a computer up out of the row of
+   faces. Finalize goes on; Change something sends the faces back where they came from, with every answer kept. */
+
+/** Where each face starts from, measured off the screen under the summary, by affiliate. */
+type FaceOrigins = () => Map<string, DOMRect>;
+
+const SORT_SPRING = 'cubic-bezier(.2, .9, .3, 1.15)';
+/** How tightly the faces sit, from roomy to tight: the summary takes the first that fits one screen. */
+const SUMMARY_TIERS = 3;
+
+function summaryLines(yes: number, no: number, total: number, phone: boolean) {
+  const affiliates = (count: number) => (count === 1 ? 'affiliate' : 'affiliates');
+  // The title around its count, which runs up as the faces land.
+  if (!phone) {
+    const after = ` of your ${total} ${affiliates(total)}`;
+    return { after, title: `You accepted ${yes}${after}`, sub: `${no ? `You passed on ${no}. ` : ''}Each can still be changed before you go on.` };
+  }
+  const sub = !no ? (total === 1 ? 'Your one affiliate.' : `All ${total} of your affiliates.`)
+    : no === total ? (total === 1 ? 'You passed on your one affiliate.' : `You passed on all ${total} of your affiliates.`)
+    : `and passed on ${no} of your ${total} ${affiliates(total)}.`;
+  return { after: '', title: `You accepted ${yes}`, sub };
+}
+
+function MatchesSummary({ creators, decisions, phone, origins, onFinalize, onChange }: {
+  creators: CreatorMatch[]; decisions: Record<string, CreatorDecision>; phone: boolean;
+  origins: FaceOrigins; onFinalize: () => void; onChange: () => void;
+}) {
+  const yes = creators.filter(item => decisions[item.id] === 'accepted');
+  const no = creators.filter(item => decisions[item.id] === 'passed');
+  const lines = summaryLines(yes.length, no.length, creators.length, phone);
+  // Without motion it is all there at once.
+  const live = useRef(motionLive() && typeof Element.prototype.animate === 'function').current;
+  const [stage, setStage] = useState<'set' | 'sorting' | 'sorted' | 'going'>(live ? 'set' : 'sorted');
+  const [tier, setTier] = useState(0);
+  const [leaving, setLeaving] = useState(false);
+  const [done, setDone] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const count = useRef<HTMLSpanElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const frame = useRef(0);
+  const later = (run: () => void, ms: number) => { timers.current.push(setTimeout(run, ms)); };
+  useEffect(() => () => { timers.current.forEach(clearTimeout); cancelAnimationFrame(frame.current); }, []);
+
+  const faces = () => [...(root.current?.querySelectorAll<HTMLElement>('[data-face]') ?? [])];
+  /** How far a face, at rest in its group, is from where it came from: a move and a scale from its top left corner. */
+  const away = (cell: HTMLElement, from: Map<string, DOMRect>) => {
+    const start = from.get(cell.dataset.face!), circle = cell.querySelector('.cms__face')?.getBoundingClientRect();
+    if (!start || !circle || !start.width || !circle.width) return null;
+    return `translate(${start.left - circle.left}px, ${start.top - circle.top}px) scale(${start.width / circle.width})`;
+  };
+
+  // The roomiest arrangement that fits one screen; then, laid out, the faces fly out to it.
+  useLayoutEffect(() => {
+    const box = root.current;
+    if (!box) return;
+    // Laid out, not as drawn (offsets leave out the rise the buttons start from): do the buttons end inside the screen?
+    const actions = box.querySelector<HTMLElement>('.cms__actions');
+    const floor = box.clientHeight - parseFloat(getComputedStyle(box).paddingBottom || '0');
+    if (tier < SUMMARY_TIERS - 1 && actions && actions.offsetHeight > 0 && actions.offsetTop + actions.offsetHeight > floor + 1) { setTier(tier + 1); return; }
+    heading.current?.focus({ preventScroll: true });
+    if (!live) { if (count.current) count.current.textContent = String(yes.length); return; }
+    if (count.current) count.current.textContent = '0';
+    // Measured at rest: anything a run before this one started (React runs this twice in development) is undone first.
+    const cells = faces();
+    cells.forEach(cell => cell.getAnimations().forEach(animation => animation.cancel()));
+    const from = origins();
+    const flights = cells.flatMap((cell, k) => {
+      const delay = 60 + k * 70, start = away(cell, from);
+      return [
+        start && cell.animate([{ transform: start }, { transform: 'none' }], { duration: phone ? 850 : 950, delay, easing: SORT_SPRING, fill: 'backwards' }),
+        (phone || !start) && cell.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay, easing: 'ease', fill: 'backwards' }),
+      ].filter(Boolean) as Animation[];
+    });
+    setStage('sorting');
+    const waits: ReturnType<typeof setTimeout>[] = [];
+    waits.push(setTimeout(() => {
+      setStage('sorted');
+      const node = count.current, target = yes.length, began = performance.now();
+      const step = (now: number) => {
+        const progress = Math.min(1, (now - began) / 700);
+        if (node) node.textContent = String(Math.round(target * (1 - (1 - progress) ** 3)));
+        if (progress < 1) frame.current = requestAnimationFrame(step);
+      };
+      frame.current = requestAnimationFrame(step);
+      // Frames can be held back (a hidden tab); the count still ends on the right number.
+      waits.push(setTimeout(() => { if (node) node.textContent = String(target); }, 780));
+    }, 320));
+    return () => { waits.forEach(clearTimeout); cancelAnimationFrame(frame.current); flights.forEach(flight => flight.cancel()); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tier]);
+
+  function change() {
+    if (done) return;
+    setDone(true);
+    if (!live) { onChange(); return; }
+    setStage('going');
+    // Back where they came from, each as it landed, then the screen under them returns.
+    const cells = faces();
+    cells.forEach(cell => cell.getAnimations().forEach(animation => animation.cancel()));
+    const to = origins();
+    cells.forEach((cell, k) => {
+      const end = away(cell, to), delay = k * 30;
+      if (end) cell.animate([{ transform: 'none' }, { transform: end }], { duration: 600, delay, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' });
+      if (phone || !end) cell.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, delay: delay + (end ? 400 : 0), easing: 'ease', fill: 'forwards' });
+    });
+    later(() => setLeaving(true), 560 + Math.min(cells.length, 12) * 15);
+    later(onChange, 900 + Math.min(cells.length, 12) * 15);
+  }
+  function finalize() {
+    if (done) return;
+    setDone(true);
+    onFinalize();
+  }
+
+  const group = (name: string, answer: CreatorDecision, these: CreatorMatch[], delay: number) => these.length ? <section className="cms__group" aria-label={name}>
+    <p className="cms__kicker cms__rise" style={{ '--d': `${delay}s` } as CSSProperties}>{name}</p>
+    <ul className="cms__grid" data-answer={answer}>
+      {these.map(item => <li key={item.id} className="cms__cell" data-face={item.id} data-answer={answer}>
+        <span className="cms__face"><MatchFace creator={item} /></span>
+        <b>{item.name}</b>
+      </li>)}
+    </ul>
+  </section> : null;
+
+  return <div ref={root} className={`cms ${phone ? 'cms--phone' : 'cms--desk'}${leaving ? ' is-leaving' : ''}`} data-stage={stage} data-tier={tier} role="region" aria-label="Your matches, sorted">
+    <span className="cms__ground" aria-hidden="true" />
+    <div className="cms__words">
+      <h1 ref={heading} className="cms__title cms__rise" tabIndex={-1} style={{ '--d': '.1s' } as CSSProperties}>
+        <span aria-hidden="true">You accepted <span ref={count} className="cms__count" />{lines.after}</span>
+        <span className="cms__sr">{lines.title}</span>
+      </h1>
+      <p className="cms__sub cms__rise" style={{ '--d': '.2s' } as CSSProperties}>{lines.sub}</p>
+    </div>
+    <div className="cms__groups">
+      {group('Accepted', 'accepted', yes, 0.25)}
+      {group('Passed', 'passed', no, 0.3)}
+    </div>
+    <div className="cms__actions cms__rise" style={{ '--d': '.55s' } as CSSProperties}>
+      {phone ? <>
+        <button type="button" className="cms__go" onClick={finalize} disabled={done}>Finalize</button>
+        <button type="button" className="cms__change" onClick={change} disabled={done}>Change something</button>
+      </> : <>
+        <button type="button" className="cms__change" onClick={change} disabled={done}>Change something</button>
+        <button type="button" className="cms__go" onClick={finalize} disabled={done}>Finalize</button>
+      </>}
+    </div>
+  </div>;
 }
 
 export function CreatorMatchesStep() {
@@ -797,11 +957,14 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onDecide, onF
   }));
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
-  const finishSoon = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  // On a phone an answer shows for a beat before the next affiliate comes; nothing else is answered meanwhile.
+  // An answer shows for a beat before the next affiliate, or the summary, comes; nothing else is answered meanwhile.
   const moveSoon = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const moving = useRef(false);
-  useEffect(() => () => { clearTimeout(finishSoon.current); clearTimeout(moveSoon.current); }, []);
+  const [summary, setSummary] = useState(false);
+  // "Back on your matches", for a moment, after Change something.
+  const [backNote, setBackNote] = useState(false);
+  const noteSoon = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => { clearTimeout(moveSoon.current); clearTimeout(noteSoon.current); }, []);
   const phone = usePhoneLayout();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -826,38 +989,74 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onDecide, onF
     document.documentElement.dataset.matchesWay = way;
     page.startViewTransition(() => flushSync(apply));
   }
-  /**
-   * After an answer on a phone: the next affiliate, in order. After the last, the matches close once every one has an
-   * answer (owner: it finishes by itself when you have gone through them all); else the first still waiting comes back.
-   */
+  /** After an answer on a phone, with some still waiting: the next affiliate, in order; after the last, the first still waiting. */
   function moveOn(answers: Record<string, CreatorDecision>) {
     moving.current = false;
     if (index < creators.length - 1) { go(index + 1, 'on'); return; }
     const waiting = creators.findIndex(item => !answers[item.id]);
-    if (waiting < 0) finishSoon.current = setTimeout(onFinalize, 480);
-    else go(waiting, 'back');
+    if (waiting < 0) openSummary(); else go(waiting, 'back');
+  }
+  /** Who you accepted and who you passed on, with Finalize, once none of them is waiting (owner, 2026-11-27). */
+  function openSummary() {
+    moving.current = false;
+    clearTimeout(noteSoon.current);
+    setDialog(null); setError(''); setNotice(''); setBackNote(false);
+    setSummary(true);
+  }
+  /** Change something: back on the affiliate showing before, every answer kept; the next answer brings the summary back. */
+  function closeSummary() {
+    setSummary(false);
+    setBackNote(true);
+    clearTimeout(noteSoon.current);
+    noteSoon.current = setTimeout(() => setBackNote(false), 2400);
+  }
+  /** Where the summary's faces come from: the bar's three on a phone, the row along the foot on a computer. */
+  function faceOrigins() {
+    const found = new Map<string, DOMRect>();
+    if (phone) {
+      const slots = [...document.querySelectorAll<HTMLElement>('.cmp-bar__faces > span')];
+      creators.forEach((item, k) => {
+        const slot = slots.find(face => face.dataset.id === item.id) ?? slots[Math.min(k, slots.length - 1)];
+        if (slot) found.set(item.id, slot.getBoundingClientRect());
+      });
+    } else {
+      document.querySelectorAll<HTMLElement>('.creator-matches__avatar[data-id]').forEach(avatar => {
+        found.set(avatar.dataset.id!, (avatar.firstElementChild ?? avatar).getBoundingClientRect());
+      });
+    }
+    return found;
   }
   async function decide(next: CreatorDecision) {
-    if (!canDecide || saving.current || moving.current) return;
-    // On a phone the answer already given, tapped again, keeps it and goes on.
-    if (decisions[creator.id] === next) { if (phone) moveOn(decisions); else setDialog(null); return; }
+    if (!canDecide || saving.current || moving.current || summary) return;
+    // The answer already given, tapped again, keeps it: with every one answered that brings the summary up (the way on
+    // for a Founder who comes back to this page with all of them answered, or after Change something); otherwise on a
+    // phone it goes on.
+    if (decisions[creator.id] === next) {
+      if (creators.every(item => decisions[item.id])) openSummary();
+      else if (phone) moveOn(decisions);
+      else setDialog(null);
+      return;
+    }
     saving.current = true; setBusy(true); setError('');
     try {
       if (!demo) await onDecide!(creator, next);
       const updated = { ...decisions, [creator.id]: next };
       if (demo) writeCreatorDecisions(campaignId, updated);
       setDecisions(updated); setDialog(null);
+      // The answer that leaves none of them waiting, wherever it is in the list, brings the summary up by itself (owner,
+      // 2026-11-27), a beat after the answer shows; so does changing one once all are in.
+      const allIn = creators.every(item => updated[item.id]);
+      moving.current = true;
       if (phone) {
-        moving.current = true;
-        moveSoon.current = setTimeout(() => moveOn(updated), 420);
+        moveSoon.current = setTimeout(() => (allIn ? openSummary() : moveOn(updated)), 420);
         return;
       }
       setNotice(next === 'accepted' ? `You accepted ${creator.name}.` : `You passed on ${creator.name}.`);
-      // The answer that leaves none of them waiting, an accept or a pass, goes on by itself (owner, 2026-11-17 and
-      // 2026-11-19): a beat after the confirmation shows, rather than leaving the Founder to find Finalize. Changing
-      // an answer once all are in does not: that is a correction, not the last of them.
-      if (creators.some(item => !decisions[item.id]) && creators.every(item => updated[item.id])) finishSoon.current = setTimeout(onFinalize, 900);
-      else if (index < creators.length - 1) setIndex(index + 1);
+      if (allIn) moveSoon.current = setTimeout(openSummary, 700);
+      else {
+        moving.current = false;
+        if (index < creators.length - 1) setIndex(index + 1);
+      }
     } catch { setError('We couldn’t save your choice. Please try again.'); }
     finally { saving.current = false; setBusy(false); }
   }
@@ -898,7 +1097,8 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onDecide, onF
     <Dialog.Portal><Dialog.Overlay className="creator-matches-dialog__overlay" /><Dialog.Content className="creator-matches-dialog creator-matches-dialog--sheet creator-matches-dialog--list" aria-describedby={undefined}>
       <p className="creator-matches-dialog__kicker">Your matches</p>
       <Dialog.Title>{creators.length === 1 ? '1 affiliate' : `${creators.length} affiliates`}</Dialog.Title>
-      <p className="creator-matches-dialog__tally">{groups.map(([name, answer]) => `${creators.filter(item => decisions[item.id] === answer).length} ${answer ? name.toLowerCase() : 'left'}`).join(' · ')}</p>
+      {/* The counts side by side, spaced apart with no dots between them (owner, 2026-11-27). */}
+      <p className="creator-matches-dialog__tally">{groups.map(([name, answer]) => <span key={name}>{`${creators.filter(item => decisions[item.id] === answer).length} ${answer ? name.toLowerCase() : 'left'}`}</span>)}</p>
       {groups.map(([name, answer]) => {
         const these = creators.map((item, number) => ({ item, number })).filter(({ item }) => decisions[item.id] === answer);
         return these.length ? <section key={name} aria-label={name}>
@@ -914,30 +1114,36 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onDecide, onF
     </Dialog.Content></Dialog.Portal>
   </Dialog.Root>;
 
+  const summaryLayer = summary && <MatchesSummary creators={creators} decisions={decisions} phone={phone} origins={faceOrigins} onFinalize={onFinalize} onChange={closeSummary} />;
+  const backNoteLine = backNote && <p className="creator-matches__back-note" role="status">Back on your matches, every answer kept</p>;
+
   if (phone) return <section className="creator-matches creator-matches--phone" data-page-stage aria-label="Choose your creators">
-    <MatchesBar creators={creators} index={index} decisions={decisions} campaignId={campaignId} onOpen={() => setDialog('list')} />
-    <div className="cmp" key={creator.id}>
-      <PhoneProfile creator={creator} decision={decision} onAbout={() => setDialog('about')} />
+    <MatchesBar creators={creators} index={index} decisions={decisions} campaignId={campaignId} away={summary} onOpen={() => setDialog('list')} />
+    <div className="cmp__screen" inert={summary || undefined}>
+      <div className="cmp" key={creator.id}>
+        <PhoneProfile creator={creator} decision={decision} onAbout={() => setDialog('about')} />
+      </div>
+      <div className="cmp__notices">
+        {creator.share != null && theirAnswerLine(creator) && <p className="creator-matches__notice">{theirAnswerLine(creator)}</p>}
+        {error && !dialog && <p className="creator-matches__notice" role="alert">{error}</p>}
+        {notice && <p className="creator-matches__notice" role="status">{notice}</p>}
+      </div>
+      <MatchDecisionButtons decision={decision} disabled={busy || !canDecide} onDecide={next => void decide(next)} />
     </div>
-    <div className="cmp__notices">
-      {creator.share != null && theirAnswerLine(creator) && <p className="creator-matches__notice">{theirAnswerLine(creator)}</p>}
-      {error && !dialog && <p className="creator-matches__notice" role="alert">{error}</p>}
-      {notice && <p className="creator-matches__notice" role="status">{notice}</p>}
-    </div>
-    <MatchDecisionButtons decision={decision} disabled={busy || !canDecide} onDecide={next => void decide(next)} />
     {/* No Back on this page's bar (owner): the faces in its middle are the way to any of them. Kept, hidden, so the flow
         still draws its phone bar, whose middle this page fills. */}
     {onBack && <FlowBackButton type="button" className="creator-matches__back" hidden aria-label="Back to affiliate parade" onClick={onBack}><Arrow direction="left" />Back</FlowBackButton>}
+    {summaryLayer}
+    {backNoteLine}
     {callDialog}
     {aboutDialog}
     {listDialog}
   </section>;
 
   return <section className="creator-matches" data-page-stage aria-label="Choose your creators">
-    <div className="creator-matches__canvas">
+    <div className="creator-matches__canvas" inert={summary || undefined}>
       <header className="creator-matches__finish">
         <p aria-live="polite">{accepted} / {creators.length} Creators Accepted</p>
-        <button type="button" disabled={busy} onClick={onFinalize}>Finalize</button>
       </header>
 
       <MatchProfile
@@ -951,18 +1157,21 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onDecide, onF
           {notice && <p className="creator-matches__notice" role="status">{notice}</p>}
         </div>
       </MatchProfile>
-      {/* The profiles to go through sit under the one showing; the count and Finalize above it (owner, 2026-11-19). */}
+      {/* The profiles to go through sit under the one showing; the count above it (owner, 2026-11-19), and no Finalize
+          (2026-11-27): the last answer goes on by itself. */}
       <nav className="creator-matches__nav" aria-label="Creator profiles">
         <button className="creator-matches__previous" type="button" disabled={index === 0 || busy} onClick={() => select(index - 1)}><Arrow direction="left" />Previous</button>
         <div className="creator-matches__avatars">
-          {creators.map((item, number) => <button type="button" key={item.id} className="creator-matches__avatar" data-decision={decisions[item.id]} aria-description={decisions[item.id] === 'accepted' ? 'Accepted' : decisions[item.id] === 'passed' ? 'Passed' : undefined} aria-label={`View ${item.name}`} aria-current={number === index ? 'true' : undefined} disabled={busy} onClick={() => select(number)}>
+          {creators.map((item, number) => <button type="button" key={item.id} className="creator-matches__avatar" data-id={item.id} data-decision={decisions[item.id]} aria-description={decisions[item.id] === 'accepted' ? 'Accepted' : decisions[item.id] === 'passed' ? 'Passed' : undefined} aria-label={`View ${item.name}`} aria-current={number === index ? 'true' : undefined} disabled={busy} onClick={() => select(number)}>
             {item.avatar ? <img src={item.avatar} alt="" draggable="false" /> : <span className="creator-matches__initials" aria-hidden="true">{item.name.replace(/^@/, '').slice(0, 2).toUpperCase()}</span>}
           </button>)}
         </div>
         <button className="creator-matches__next" type="button" disabled={index === creators.length - 1 || busy} onClick={() => select(index + 1)}>Next<Arrow direction="right" /></button>
       </nav>
     </div>
-    {onBack && <FlowBackButton type="button" className="creator-matches__back" aria-label="Back to affiliate parade" disabled={busy} onClick={onBack}><Arrow direction="left" />Back</FlowBackButton>}
+    {/* No Back here on a computer (2026-11-27, the owner): Previous, the faces and Next are the ways about. */}
+    {summaryLayer}
+    {backNoteLine}
     {callDialog}
   </section>;
 }

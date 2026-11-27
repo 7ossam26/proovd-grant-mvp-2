@@ -3308,6 +3308,13 @@ function stubStage5(
         }
       : undefined,
   );
+  // An answer to one of them, saved (2026-11-27: with no Finalize, answering the last of them is how the screen ends).
+  handlers.push((url, init) => {
+    const decided = /\/matches\/([^/]+)\/decision$/.exec(url);
+    if (!decided || init?.method !== 'POST') return undefined;
+    const { decision } = JSON.parse(String(init.body ?? '{}')) as { decision?: string };
+    return { status: 200, body: { match: { associationId: decided[1], handle: decided[1] === 'creator-1' ? '@creator-one' : '@creator-two', platform: 'youtube', audience: null, niche: null, bio: null, percent: 30, decision: decision ?? null, affiliateDecision: null, state: 'waiting' } } };
+  });
   handlers.push((url) =>
     /\/roster$/.test(url)
       ? {
@@ -3874,11 +3881,17 @@ describe('the founder dashboard handoff', () => {
     expect(screen.getByText('Their share').parentElement).toHaveTextContent('30%');
     expect(screen.queryByText(/has not answered your pitch yet/)).toBeNull();
     expect(requests.some(request => /\/roster$/.test(request.url))).toBe(false);
-    await userEvent.click(screen.getByRole('button', { name: 'Finalize' }));
-    const frame = await screen.findByTitle<HTMLIFrameElement>('Founder dashboard');
+    // An answer to each; the last brings up who you accepted, and Finalize goes on.
+    await userEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    expect(await screen.findByRole('heading', { name: '@creator-two' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Finalize' }, { timeout: 3000 }));
+    const frame = await screen.findByTitle<HTMLIFrameElement>('Founder dashboard', {}, { timeout: 3000 });
     expect(new URL(frame.src).pathname).toBe('/founder-dashboard-final.html');
     expect(new URL(frame.src).searchParams.get('campaign')).toBe(CAMPAIGN);
-    expect(requests.every(request => request.method === 'GET')).toBe(true);
+    // Nothing but the two answers is sent.
+    expect(requests.filter(request => request.method !== 'GET').map(request => new URL(request.url, 'http://localhost').pathname))
+      .toEqual([`/api/founder/campaigns/${CAMPAIGN}/matches/creator-1/decision`, `/api/founder/campaigns/${CAMPAIGN}/matches/creator-2/decision`]);
   });
 
   it('redirects the password URL to the connected dashboard intro', async () => {

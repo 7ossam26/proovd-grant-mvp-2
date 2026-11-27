@@ -115,7 +115,7 @@ const HELP: Readonly<Record<string, HelpTopic>> = {
   },
   'creator-matches': {
     title: 'Your creator matches',
-    body: 'Browse the profiles with Previous, Next, or their avatars. Each shows the share of every sale that affiliate earns. Accept or pass on each one; you can change an answer. The partnership starts when the affiliate accepts too. Finalize to continue to your homepage.',
+    body: 'Browse the profiles with Previous, Next, or their avatars. Each shows the share of every sale that affiliate earns. Accept or pass on each one; you can change an answer. The partnership starts when the affiliate accepts too. Once every affiliate has an answer, you see who you accepted and who you passed on: Finalize goes on to your homepage, and Change something takes you back with every answer kept.',
   },
 };
 

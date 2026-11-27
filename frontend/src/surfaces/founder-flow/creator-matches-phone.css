@@ -39,6 +39,16 @@
 .creator-matches--phone .cmp__nums > div { flex:none; display:flex; flex-direction:column; }
 .creator-matches--phone .cmp__nums dd { order:-1; margin:0; font-size:19px; font-weight:700; line-height:1.15; letter-spacing:-.02em; white-space:nowrap; }
 .creator-matches--phone .cmp__nums dt { margin-top:3px; color:var(--cmp-grey); font-size:12px; font-weight:500; line-height:1.25; white-space:nowrap; }
+.creator-matches--phone .cmp__head[data-compact] { grid-template-columns:52px minmax(0, 1fr) fit-content(38%); }
+.creator-matches--phone .cmp__channels { min-width:0; display:grid; justify-items:end; }
+.creator-matches--phone .cmp__head[data-compact] .creator-matches__socials { justify-content:flex-end; flex-wrap:wrap; max-width:calc(100% + 6px); }
+.creator-matches--phone .cmp__nums[data-compact] { display:grid; justify-items:end; gap:3px; margin:0; padding:0; overflow:visible; }
+.creator-matches--phone .cmp__nums[data-compact] > div { flex-direction:row; align-items:baseline; justify-content:flex-end; gap:4px; text-align:right; }
+.creator-matches--phone .cmp__nums[data-compact] dd { font-size:15px; }
+.creator-matches--phone .cmp__nums[data-compact] dt { margin:0; white-space:normal; overflow-wrap:anywhere; }
+.creator-matches--phone .cmp__nums[data-pair] { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); text-align:left; margin:0; padding:0; }
+.creator-matches--phone .cmp__nums[data-pair] > div:last-child { text-align:right; }
+.creator-matches--phone .cmp__nums[data-pair] :is(dt, dd) { white-space:normal; overflow-wrap:anywhere; }
 
 /* Their work: every piece in a row you swipe through, the next peeking in, each the dashboard's Live Posts card in its
    own shape (376 x 556.5), as tall as the screen leaves room for. */
@@ -121,7 +131,7 @@ body:has(.creator-matches-dialog--sheet) .creator-matches-dialog__overlay { back
 /* From the bar: all of them, by your answer, each opening their profile. */
 .creator-matches-dialog.creator-matches-dialog--list { max-height:82svh; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; }
 .creator-matches-dialog.creator-matches-dialog--list::-webkit-scrollbar { display:none; }
-.creator-matches-dialog.creator-matches-dialog--sheet .creator-matches-dialog__tally { margin:0 0 4px; color:#77817e; font-size:15px; font-weight:500; }
+.creator-matches-dialog.creator-matches-dialog--sheet .creator-matches-dialog__tally { display:flex; flex-wrap:wrap; gap:4px 16px; margin:0 0 4px; color:#77817e; font-size:15px; font-weight:500; }
 .creator-matches-dialog.creator-matches-dialog--sheet .creator-matches-dialog__group { margin:16px 0 2px; color:#77817e; font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
 .creator-matches-dialog__who { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; margin:0; padding:0; border:0; background:none; box-shadow:inset 0 -1px 0 #e1e6e3; color:#001407; font-family:'Satoshi', sans-serif; text-align:left; cursor:pointer; }
 .creator-matches-dialog__who:last-child { box-shadow:none; }

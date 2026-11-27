@@ -76,7 +76,13 @@ describe('Begin Tour in the pitch build', () => {
   it('goes on to the practice run once the affiliates are chosen', async () => {
     const user = userEvent.setup();
     const router = renderAt('/campaigns/reference/setup/creator-matches');
-    await user.click(await screen.findByRole('button', { name: 'Finalize' }));
+    await screen.findByRole('heading', { name: 'David warhul' });
+    // An answer to each one still waiting; the last brings up who you accepted and who you passed on, with Finalize.
+    for (let step = 0; step < 6 && !screen.queryByRole('button', { name: 'Finalize' }); step++) {
+      const accept = screen.queryByRole('button', { name: 'Accept' });
+      await user.click(accept ?? screen.getByRole('button', { name: 'Next' }));
+    }
+    await user.click(await screen.findByRole('button', { name: 'Finalize' }, { timeout: 3000 }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/campaigns/reference/home/practice'));
     expect(await screen.findByRole('heading', { name: PRACTICE })).toBeTruthy();
   });
