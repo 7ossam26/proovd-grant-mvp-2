@@ -68,6 +68,19 @@ import {
   type PreorderSuccess,
 } from './api.js';
 import { mountCardElement, stripeConfigured, type StripeCard } from './stripe.js';
+import { SavedState, TermsSheet, dollars, planLabel } from './CheckoutSaved.js';
+
+/** The backer's own time zone, so the close time is said in it; the server falls back to UTC without one. */
+const viewerTimeZone = (): string | undefined => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/** Pre-orders are for people 18 or older with a US billing address: ticked on Step 1 of an Idea checkout (2026-11-29). */
+export const AGE_US_LABEL = 'I’m 18 or older and my billing address is in the US.';
 
 /** The lead line, verbatim, everywhere in this phase (§19, B.2). */
 export const PREORDER_SAVED_LEAD = 'Pre-order saved — you were not charged';
@@ -312,6 +325,36 @@ function ChoiceQuestion({
  * One of the consents: a switch (the browser's own checkbox, said as a
  * switch), its words beside it, and "Optional" where it is. Off until pressed.
  */
+/** The tick's own mark: the box it draws over the browser's checkbox, and the check that draws in. */
+const TICK_MARK = (
+  <span className="co-box" aria-hidden="true">
+    <svg viewBox="0 0 16 16"><path d="M3.6 8.4 6.6 11.3 12.4 4.9" /></svg>
+  </span>
+);
+
+/**
+ * A box they tick, as a plain row: the browser's own checkbox kept over the box it draws, and its words beside it
+ * (2026-11-29: Step 1's "I'm 18 or older…", in the checkout remake). Not a switch: it is agreeing to something.
+ */
+function Tick({ label, checked, onChange, invalid, describedBy }: { label: string; checked: boolean; onChange: (checked: boolean) => void; invalid: boolean; describedBy?: string }) {
+  const id = useId();
+  return (
+    <label className="co-tick" data-invalid={invalid || undefined}>
+      <input
+        className="co-check"
+        type="checkbox"
+        checked={checked}
+        aria-labelledby={`${id}-label`}
+        aria-describedby={describedBy}
+        aria-invalid={invalid || undefined}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      {TICK_MARK}
+      <span id={`${id}-label`}>{label}</span>
+    </label>
+  );
+}
+
 function Switch({ label, optional, checked, onChange }: { label: string; optional?: boolean; checked: boolean; onChange: (checked: boolean) => void }) {
   const id = useId();
   return (
@@ -362,6 +405,15 @@ export function CheckoutSteps(props: CheckoutStepsProps) {
   const [answerErrors, setAnswerErrors] = useState<CheckoutAnswerErrors>({});
 
   const [ageOk, setAgeOk] = useState(false);
+  const [ageError, setAgeError] = useState<string | null>(null);
+  // The Idea review step (2026-11-29): one tick for the two charges, what went wrong said beside the button, the terms sheet.
+  const [chargeLaterOk, setChargeLaterOk] = useState(false);
+  const [actionError, setActionError] = useState<{ kind: 'tick' | 'card' | 'save'; message: string } | null>(null);
+  const [termsOpen, setTermsOpen] = useState(false);
+  const tickRef = useRef<HTMLInputElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
+  const reviewId = useId();
   const [marketing, setMarketing] = useState(false);
   const [newsletter, setNewsletter] = useState(false);
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -379,6 +431,10 @@ export function CheckoutSteps(props: CheckoutStepsProps) {
 
   const injectedCard = !props.preview && props.createPaymentMethodFn !== undefined;
   const cardLabel = useId();
+  // An Idea campaign asks the 18+ tick on Step 1, so its last step carries one tick (the checkout remake, 2026-11-29).
+  const ageOnStepOne = props.preview === true || props.model === 'idea';
+  // The remade review step and saved page, where the server has worded the two charges and the terms.
+  const remade = !props.preview && props.model === 'idea' && Boolean(quote?.chargeLater && quote?.terms);
 
   // The form as this campaign asks it, read as the checkout opens.
   useEffect(() => {
@@ -400,8 +456,9 @@ export function CheckoutSteps(props: CheckoutStepsProps) {
   // Mount the Stripe card field once the review step is shown. Card data lives
   // in Stripe's iframe, never here (§28.3). Skipped in tests that inject a
   // payment-method function instead, and never mounted in a preview.
+  const simulated = quote?.simulated === true;
   useEffect(() => {
-    if (step !== 'review' || preview || injectedCard) return;
+    if (step !== 'review' || preview || injectedCard || simulated) return;
     let cancelled = false;
     void (async () => {
       if (!cardRef.current) return;
@@ -414,7 +471,20 @@ export function CheckoutSteps(props: CheckoutStepsProps) {
       cancelled = true;
       cardHandle.current?.element.unmount();
     };
-  }, [step, preview, injectedCard]);
+  }, [step, preview, injectedCard, simulated]);
+
+  // On the remade review step the action group rides at the foot of the window; its hairline shows only while it floats.
+  useEffect(() => {
+    if (step !== 'review' || !remade || typeof IntersectionObserver === 'undefined') return;
+    const back = backRef.current;
+    const actions = actionsRef.current;
+    if (!back || !actions) return;
+    const watch = new IntersectionObserver(([entry]) => {
+      actions.toggleAttribute('data-stuck', Boolean(entry && !entry.isIntersecting && entry.boundingClientRect.top > 0));
+    });
+    watch.observe(back);
+    return () => watch.disconnect();
+  }, [step, remade]);
 
   // What is typed is kept for the visit, so the checkout can be left and come back to.
   useEffect(() => {
@@ -437,7 +507,10 @@ export function CheckoutSteps(props: CheckoutStepsProps) {
     onStep.current?.(step);
     if (shownStep.current === step) return;
     shownStep.current = step;
-    stepLine.current?.focus();
+    // The page is what scrolls. Focus alone does not bring it back up when the step's line sits in a column that
+    // stays put (the remade review step's left side), so it is taken to the top first.
+    root.current?.closest<HTMLElement>('.co-page')?.scrollTo?.({ top: 0 });
+    stepLine.current?.focus({ preventScroll: true });
   }, [step]);
 
   const billing = { country: 'US', postalCode: postalCode.trim(), ...(stateCode.trim() ? { state: stateCode.trim() } : {}) };
@@ -466,7 +539,9 @@ export function CheckoutSteps(props: CheckoutStepsProps) {
     const errors: Partial<Record<WhoField, string>> = contact.ok ? {} : { ...contact.errors };
     if (!postalCode.trim()) errors.postalCode = 'Enter your billing postal code.';
     setWhoErrors(errors);
-    if (Object.keys(errors).length > 0) {
+    const ageMissing = ageOnStepOne && !ageOk;
+    setAgeError(ageMissing ? 'Tick the box to go on. Pre-orders are for people 18 or older with a US billing address.' : null);
+    if (Object.keys(errors).length > 0 || ageMissing) {
       setRefused((count) => count + 1);
       return;
     }
@@ -487,14 +562,74 @@ export function CheckoutSteps(props: CheckoutStepsProps) {
       return;
     }
     setBusy(true);
-    const result = await (props.fetchQuoteFn ?? defaultFetchQuote)(props.campaignId, { rewardSku: props.reward.sku, billing });
+    const timeZone = viewerTimeZone();
+    const result = await (props.fetchQuoteFn ?? defaultFetchQuote)(props.campaignId, { rewardSku: props.reward.sku, billing, ...(timeZone ? { timeZone } : {}) });
     setBusy(false);
     if (!result.ok) {
       setError(result.error);
       return;
     }
     setQuote(result.quote);
+    setChargeLaterOk(false);
+    setActionError(null);
     setStep('review');
+  }
+
+  /** Says what is missing beside the button, and takes the backer there. */
+  function missingTick() {
+    setActionError({ kind: 'tick', message: 'Tick the box to pre-order.' });
+    const tick = tickRef.current;
+    if (!tick) return;
+    tick.focus({ preventScroll: true });
+    tick.closest('.co-ack')?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }
+
+  /**
+   * The remade review step's one action (2026-11-29): the tick for the two charges, then the card, then the
+   * pre-order, with the terms that were shown (their version and hash) and the backer's own time zone. What goes
+   * wrong is said beside the button. The two optional asks are not sent from here any more: they are on the saved page.
+   */
+  async function preorder() {
+    if (props.preview || !quote?.terms) return;
+    setActionError(null);
+    if (!chargeLaterOk) {
+      missingTick();
+      return;
+    }
+    const simulatedCard = async () => ({ ok: true as const, paymentMethodId: `pm_sim_${Math.random().toString(36).slice(2, 14)}` });
+    const createPm = props.createPaymentMethodFn ?? (simulated ? simulatedCard : async (b: Record<string, unknown>) => {
+      if (!cardHandle.current) return { ok: false as const, message: 'The card field is not available yet.' };
+      return cardHandle.current.createPaymentMethod(b);
+    });
+    setBusy(true);
+    const pm = await createPm({ email: email.trim(), address: { postal_code: postalCode, country: 'US' } });
+    if (!pm.ok) {
+      setBusy(false);
+      setActionError({ kind: 'card', message: pm.message });
+      return;
+    }
+    const timeZone = viewerTimeZone();
+    const result = await (props.submitFn ?? defaultSubmit)(props.campaignId, {
+      rewardSku: props.reward.sku,
+      contact: { name: name.trim(), email: email.trim(), ...(phone.trim() ? { phone: phone.trim() } : {}) },
+      billing,
+      ageConfirmed: ageOk,
+      form: answers,
+      operationalSharingAck: true,
+      chargeLaterAck: true,
+      termsVersion: quote.terms.version,
+      termsHash: quote.terms.hash,
+      ...(timeZone ? { timeZone } : {}),
+      paymentMethodId: pm.paymentMethodId,
+    });
+    setBusy(false);
+    if (!result.ok) {
+      await refusedByServer(result.error);
+      return;
+    }
+    if (draft) for (const key of Object.keys(draft) as Array<keyof CheckoutDraft>) delete draft[key];
+    setSuccess(result.success);
+    setStep('done');
   }
 
   async function authorize() {
@@ -504,7 +639,9 @@ export function CheckoutSteps(props: CheckoutStepsProps) {
       setError({ code: 'age', message: 'Please confirm you are 18+ and billing in the US.', field: 'ageConfirmed' });
       return;
     }
-    const createPm = props.createPaymentMethodFn ?? (async (b) => {
+    // A local test server's pre-order has a test card of its own: nothing is typed and nothing reaches Stripe.
+    const simulatedCard = async () => ({ ok: true as const, paymentMethodId: `pm_sim_${Math.random().toString(36).slice(2, 14)}` });
+    const createPm = props.createPaymentMethodFn ?? (simulated ? simulatedCard : async (b: Record<string, unknown>) => {
       if (!cardHandle.current) return { ok: false as const, message: 'The card field is not available yet.' };
       return cardHandle.current.createPaymentMethod(b);
     });
@@ -529,7 +666,7 @@ export function CheckoutSteps(props: CheckoutStepsProps) {
     });
     setBusy(false);
     if (!result.ok) {
-      refusedByServer(result.error);
+      await refusedByServer(result.error);
       return;
     }
     // The pre-order is saved: nothing typed needs keeping any longer.
@@ -543,9 +680,24 @@ export function CheckoutSteps(props: CheckoutStepsProps) {
    * it was open, say) goes back to the step it belongs to and is said under
    * its field; anything else is said at the top of the step the backer is on.
    */
-  function refusedByServer(refusal: PreorderError) {
+  async function refusedByServer(refusal: PreorderError) {
     const [part, field] = (refusal.field ?? '').split('.');
-    if (part === 'contact' && (field === 'name' || field === 'email' || field === 'phone')) {
+    if (part === 'ageConfirmed' && ageOnStepOne) {
+      setAgeOk(false);
+      setAgeError(refusal.message);
+      setStep('you');
+      setRefused((count) => count + 1);
+    } else if (part === 'chargeLaterAck' || refusal.code === 'charge_later_required') {
+      setChargeLaterOk(false);
+      missingTick();
+    } else if (refusal.code === 'terms_changed' && !props.preview) {
+      // Read again, so what is shown is what they agree to; nothing is ticked for them.
+      const timeZone = viewerTimeZone();
+      const again = await (props.fetchQuoteFn ?? defaultFetchQuote)(props.campaignId, { rewardSku: props.reward.sku, billing, ...(timeZone ? { timeZone } : {}) });
+      if (again.ok) setQuote(again.quote);
+      setChargeLaterOk(false);
+      setActionError({ kind: 'save', message: refusal.message });
+    } else if (part === 'contact' && (field === 'name' || field === 'email' || field === 'phone')) {
       setWhoErrors({ [field]: refusal.message });
       setStep('you');
       setRefused((count) => count + 1);
@@ -553,9 +705,14 @@ export function CheckoutSteps(props: CheckoutStepsProps) {
       setAnswerErrors({ [field as CheckoutAnswerField]: refusal.message });
       setStep('questions');
       setRefused((count) => count + 1);
+    } else if (remade) {
+      setActionError({ kind: 'save', message: [refusal.message, refusal.next].filter(Boolean).join(' ') });
     } else setError(refusal);
   }
 
+  if (step === 'done' && success && remade && quote) {
+    return <SavedState success={success} quote={quote} email={email.trim()} />;
+  }
   if (step === 'done' && success) {
     return <DoneState success={success} {...(props.onLeave ? { onLeave: props.onLeave } : {})} {...(props.product ? { product: props.product } : {})} />;
   }
@@ -584,16 +741,18 @@ export function CheckoutSteps(props: CheckoutStepsProps) {
   }
   const form = formRead.form;
   const stepNumber = CHECKOUT_STEPS.indexOf(step as (typeof CHECKOUT_STEPS)[number]) + 1;
-  const cardUnavailable = !injectedCard && (!stripeConfigured() || !cardReady);
+  const cardUnavailable = !injectedCard && !simulated && (!stripeConfigured() || !cardReady);
 
   return (
     <div className="co-steps" ref={root}>
       {/* Keyed by step, so each one arrives as a new page of its own (the stylesheet's short rise). */}
       <div className="co-step" key={step}>
         {/* The step in words, which is what a screen reader reads, and where focus goes when a step opens. */}
-        <p className="co-stepline" ref={stepLine} tabIndex={-1}>
-          {preview ? 'Preview · ' : ''}Step {stepNumber} of {CHECKOUT_STEPS.length}
-        </p>
+        {step === 'review' && remade ? null : (
+          <p className="co-stepline" ref={stepLine} tabIndex={-1}>
+            {preview ? 'Preview · ' : ''}Step {stepNumber} of {CHECKOUT_STEPS.length}
+          </p>
+        )}
 
         {error ? (
           <p className="co-alert" role="alert">
@@ -618,7 +777,7 @@ export function CheckoutSteps(props: CheckoutStepsProps) {
               <div className="co-pair">
                 <TextField
                   label="Billing postal code"
-                  hint="US billing only."
+                  {...(ageOnStepOne ? {} : { hint: 'US billing only.' })}
                   autoComplete="postal-code"
                   value={postalCode}
                   error={whoErrors.postalCode}
@@ -626,6 +785,25 @@ export function CheckoutSteps(props: CheckoutStepsProps) {
                 />
                 <TextField label="State (2-letter)" autoComplete="address-level1" maxLength={2} value={stateCode} error={undefined} onChange={(e) => setStateCode(e.target.value)} />
               </div>
+              {ageOnStepOne ? (
+                <div className="co-agefield">
+                  <Tick
+                    label={AGE_US_LABEL}
+                    checked={ageOk}
+                    invalid={Boolean(ageError)}
+                    {...(ageError ? { describedBy: `${reviewId}-age-error` } : {})}
+                    onChange={(next) => {
+                      setAgeOk(next);
+                      if (next) setAgeError(null);
+                    }}
+                  />
+                  {ageError ? (
+                    <p className="co-error" id={`${reviewId}-age-error`} role="alert">
+                      {ageError}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
             </fieldset>
 
             <div className="co-actions co-actions--stick">
@@ -742,12 +920,150 @@ export function CheckoutSteps(props: CheckoutStepsProps) {
               </div>
             ) : null}
             <button type="button" className="co-link" onClick={() => setStep('questions')}>
-              Back
+              Back to your answers
             </button>
           </>
         ) : null}
 
-        {step === 'review' && !props.preview && quote ? (
+        {step === 'review' && remade && quote?.chargeLater && quote.terms ? (
+          /*
+           * The remade review step (2026-11-29, approved from a mockup). The owner's fear first, in the biggest type:
+           * nothing today. Then the two later charges in one card that ends in the one tick agreeing to them, the
+           * plan's price as their sum, the one line about what is shared, the card, and one button. The full terms
+           * are one tap away. On a wide window the left column says what it is, the right is the deal and the paying.
+           */
+          <div className="co-review">
+            <div className="co-left">
+              <div className="co-head">
+                <p className="co-stepline" ref={stepLine} tabIndex={-1}>
+                  Step {stepNumber} of {CHECKOUT_STEPS.length}
+                </p>
+                <h2 className="co-hero">{quote.chargedToday === '0.00' ? 'Nothing today.' : `${dollars(quote.chargedToday)} today.`}</h2>
+                <p className="co-hero__sub">Your card is saved, not charged.</p>
+              </div>
+              <p className="co-what">
+                <span className="co-what__plan">
+                  {quote.campaignTitle} · {planLabel(quote.rewardTitle)}
+                </span>{' '}
+                <span className="co-what__seller">Sold by {quote.founderLegalName}</span>
+              </p>
+              <dl className="co-sum" aria-label="Price">
+                <div><dt>Plan</dt><dd>{dollars(quote.rewardSubtotal)}</dd></div>
+                <div><dt>Sales tax</dt><dd>{dollars(quote.salesTax)}</dd></div>
+                <div className="co-sum__total"><dt>Total</dt><dd>{dollars(quote.totalAuthorized)}</dd></div>
+              </dl>
+            </div>
+
+            <div className="co-right">
+              <div
+                className="co-promise"
+                data-checked={chargeLaterOk || undefined}
+                data-invalid={actionError?.kind === 'tick' || undefined}
+              >
+                {quote.chargeLater.rows.map((row) => (
+                  <div className="co-promise__row" id={`${reviewId}-${row.key}`} key={row.key}>
+                    <p className="co-amt">{row.amount}</p>
+                    <div className="co-promise__text">
+                      <p className="co-cond">{row.condition}</p>
+                      <p className="co-detail">
+                        {row.detail.map((line, index) => (
+                          <span key={index}>{line} </span>
+                        ))}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+                {/* Only this row is the tick's label: a tap on the charges never ticks it. Its name carries both. */}
+                <label className="co-ack">
+                  <input
+                    ref={tickRef}
+                    type="checkbox"
+                    className="co-check"
+                    checked={chargeLaterOk}
+                    aria-labelledby={[`${reviewId}-ack`, ...quote.chargeLater.rows.map((row) => `${reviewId}-${row.key}`)].join(' ')}
+                    aria-invalid={actionError?.kind === 'tick' || undefined}
+                    onChange={(e) => {
+                      setChargeLaterOk(e.target.checked);
+                      if (e.target.checked && actionError?.kind === 'tick') setActionError(null);
+                    }}
+                  />
+                  {TICK_MARK}
+                  <span id={`${reviewId}-ack`}>{quote.chargeLater.label}</span>
+                </label>
+              </div>
+
+              <p className="co-share">{quote.sharingDisclosure}</p>
+
+              <div className="co-pay">
+                <span className="co-label" id={cardLabel}>
+                  Card
+                </span>
+                {injectedCard ? (
+                  <p className="co-note">Card entry is handled by Stripe.</p>
+                ) : simulated ? (
+                  <div className="co-card co-card--test" role="note">
+                    <strong>Test card · Visa ending 4242</strong>
+                    <small>This is a test server, so the pre-order is saved with a test card and nothing is charged.</small>
+                  </div>
+                ) : stripeConfigured() ? (
+                  <div ref={cardRef} className="co-card" role="group" aria-labelledby={cardLabel} data-invalid={actionError?.kind === 'card' || undefined} />
+                ) : (
+                  <p className="co-card co-card--off" id={`${reviewId}-off`}>
+                    Card entry isn’t available right now. You were not charged.
+                  </p>
+                )}
+                <p className="co-secure">
+                  <svg viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="6.2" width="9" height="6.3" rx="1.6" /><path d="M4.6 6.2V4.6a2.4 2.4 0 0 1 4.8 0v1.6" /></svg>
+                  <span>
+                    {simulated ? '' : 'Saved securely by Stripe. '}Charges show as <span className="co-nowrap">{quote.statementDescriptor}</span>.
+                  </span>
+                </p>
+              </div>
+
+              <div className="co-actions co-actions--review" ref={actionsRef}>
+                {actionError ? (
+                  <p className="co-actions__msg" role="alert">
+                    <svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.25" /><path d="M9 5.2v4.6M9 12.6v.1" /></svg>
+                    <span>{actionError.message}</span>
+                  </p>
+                ) : null}
+                <p className="co-agree">
+                  By tapping <span className="co-nowrap">Pre-order</span>, you agree to the{' '}
+                  <button type="button" className="co-tlink" onClick={() => setTermsOpen(true)}>
+                    pre-order terms
+                  </button>
+                  .
+                </p>
+                <button
+                  type="button"
+                  className="co-button"
+                  data-ready={chargeLaterOk ? 'true' : 'false'}
+                  aria-busy={busy || undefined}
+                  disabled={cardUnavailable}
+                  {...(cardUnavailable && !stripeConfigured() ? { 'aria-describedby': `${reviewId}-off` } : {})}
+                  onClick={() => {
+                    if (!busy) void preorder();
+                  }}
+                >
+                  {busy ? (
+                    <>
+                      <span className="co-button__spin" aria-hidden="true" />
+                      <span>Saving…</span>
+                    </>
+                  ) : (
+                    quote.terms.actionLabel
+                  )}
+                </button>
+              </div>
+              <button type="button" ref={backRef} className="co-link co-back" onClick={() => setStep('questions')} disabled={busy}>
+                Back to your answers
+              </button>
+            </div>
+            <TermsSheet terms={quote.terms} open={termsOpen} onOpenChange={setTermsOpen} />
+          </div>
+        ) : null}
+
+        {step === 'review' && !props.preview && quote && !remade ? (
           <>
             <h2 className="co-headline co-headline--step">Review your preorder</h2>
             {/*
@@ -813,6 +1129,14 @@ export function CheckoutSteps(props: CheckoutStepsProps) {
 
             {injectedCard ? (
               <p className="co-note">Card entry is handled by Stripe.</p>
+            ) : simulated ? (
+              <div className="co-field">
+                <span className="co-label">Card details</span>
+                <div className="co-card co-card--test" role="note">
+                  <strong>Test card · Visa ending 4242</strong>
+                  <small>This is a test server, so the pre-order is saved with a test card and nothing is charged.</small>
+                </div>
+              </div>
             ) : stripeConfigured() ? (
               <div className="co-field">
                 <span className="co-label" id={cardLabel}>

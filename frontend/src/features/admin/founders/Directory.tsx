@@ -41,6 +41,8 @@ import {
   type FounderListRow,
 } from './api.js';
 import { AffiliateFace } from '../affiliates/AffiliateParts.js';
+import { CountDot } from '../CountDot.js';
+import { postsWaitingLabel } from '../postsAwaiting.js';
 import { CreateFounderDialog, type CreateFounderValues } from './CreateFounderDialog.js';
 import { buildSearchCorpus, SearchDialog, type SearchItem } from './dialogs/SearchDialog.js';
 import { DetailDialog } from './dialogs/DetailDialog.js';
@@ -384,7 +386,11 @@ export function Directory({ onOpenFounder }: Props) {
                     <span className="directory-founder-identity">
                       <AffiliateFace photo={row.avatar?.replace(/^preset:(\d{2})$/, '/assets/avatars/cutout-$1.webp') ?? null} name={row.legalName} />
                       <span>
-                        <strong>{row.legalName}</strong>
+                        <strong>
+                          <span>{row.legalName}</span>
+                          {/* Posts waiting on Admin for this Founder (2026-11-29): their page lists them. */}
+                          <CountDot count={row.postsAwaitingReview} label={postsWaitingLabel(row.postsAwaitingReview ?? 0)} />
+                        </strong>
                         <small>{row.email}</small>
                       </span>
                     </span>

@@ -13,6 +13,9 @@
 .ff-story-v2__pill { display:inline-block; padding:12px 18px; border-radius:12px; font-size:clamp(16px,2.95cqw,27px); font-weight:700; line-height:1.2; background:#f9fcd3; color:#013f17; }
 .ff-story-v2__panel { position:relative; height:55.36cqw; margin-top:4.8cqw; border:max(1px,.16cqw) solid #a2afa8; border-radius:1.1cqw; overflow:hidden; background:#fafafa; transition:height .3s ease,border-color .2s ease; }
 .ff-story-v2__field { display:block; box-sizing:border-box; width:100%; height:100%; padding:3.3cqw 3.2cqw 15cqw; border:0; outline:0; resize:none; background:transparent; color:#013f17; font:400 3.5cqw/1.4 'Satoshi',sans-serif; box-shadow:none; caret-color:#013f17; scrollbar-width:thin; scrollbar-color:#41ed98 transparent; }
+/* No browser scrollbar: the problem and solution answers' scroll mark instead (ScrollMark.tsx, 2026-11-30). */
+.ff-story-v2__field { scrollbar-width:none; }
+.ff-story-v2__field::-webkit-scrollbar { display:none; width:0; height:0; }
 .ff-story-v2__field::placeholder { color:rgb(162 175 168 / .57); opacity:1; }
 .ff-story-v2__field:focus { outline:0; box-shadow:none; }
 .ff-story-v2__field:focus::placeholder { color:transparent; }

@@ -90,7 +90,7 @@ export function CreatorManagement({ sectionRef, brand }: { sectionRef: RefObject
   const rank = everyone.indexOf(creator) + 1;
   // On a real campaign's own homepage the Posts tab shows this creator's accepted posts, each with its own still.
   const realPosts = useRealPosts();
-  const ownPosts = useMemo(() => realPosts?.filter(post => post.place === rank - 1).map(post => ({ still: post.still, stillX: post.stillX ?? null, url: post.url, article: post.article ?? null })), [realPosts, rank]);
+  const ownPosts = useMemo(() => realPosts?.filter(post => post.place === rank - 1).map(post => ({ still: post.still, stillX: post.stillX ?? null, url: post.url, article: post.article ?? null, caption: post.caption ?? null, description: post.description ?? null })), [realPosts, rank]);
   // Where they post: one of the four the design has a mark for, or, for one of a Founder's own who posts
   // somewhere else, the place by name and no mark.
   const mark = detail.platform ? PLATFORM_MARKS[detail.platform] : null;
@@ -204,6 +204,8 @@ export function CreatorManagement({ sectionRef, brand }: { sectionRef: RefObject
           <Avatar creator={entry} className="home-manage__card-avatar" />
           <span className="home-copy home-copy--center home-manage__card-role" style={at(0, 151.5, 20.4, 400)}>{entry.role}</span>
           <span className={`home-copy home-copy--center home-manage__card-handle${entry.own ? ' is-own' : ''}`} style={at(0, 180.5, 20, 500)}>{entry.handle}</span>
+          {/* A bonus the Founder gifted them, on their card in the list too (2026-11-29, the owner: "I wanna see it on my dashboard"). */}
+          {(gifts[entry.id] ?? 0) > 0 && <span className="home-manage__card-bonus"><span className="sr-only">Gifted bonus: </span>+{gifts[entry.id]}%</span>}
         </button>
       </li>)}
       {listed.length === 0 && <li className="home-manage__empty">No creators match “{query.trim()}”</li>}
@@ -251,11 +253,13 @@ export function CreatorManagement({ sectionRef, brand }: { sectionRef: RefObject
             onBonus={next => setBonuses(current => ({ ...current, [creator.id]: next }))}
             gifted={gifts[creator.id] ?? null}
             onGift={percent => gift(creator.id, percent)}
+            final={kept?.final ?? false}
+            problem={kept?.problems?.[creator.id] ?? null}
           />
         </>}
-        {tab === 'review' && <ReviewRequests key={creator.id} name={detail.name} />}
+        {tab === 'review' && <ReviewRequests key={creator.id} name={detail.name} creatorId={creator.id} />}
         {tab === 'performance' && <CreatorPerformance creator={creator} />}
-        {tab === 'history' && <CreatorHistory key={creator.id} name={detail.name} onShowPosts={() => pickTab('posts')} />}
+        {tab === 'history' && <CreatorHistory key={creator.id} name={detail.name} creatorId={creator.id} onShowPosts={() => pickTab('posts')} />}
         {tab === 'posts' && <CreatorPosts
           key={creator.id}
           creator={creator}

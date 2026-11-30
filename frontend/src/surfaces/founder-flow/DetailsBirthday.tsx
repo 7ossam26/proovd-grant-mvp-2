@@ -25,7 +25,7 @@ export function DetailsBirthday({value,onPick}:{value:string|null;onPick:(value:
   const start:WheelDate = complete ? { year, month, day } : { year:String(latestYear-10), month:'01', day:'01' };
   if (Number(start.day) > daysIn(start.year,start.month)) start.day = String(daysIn(start.year,start.month)).padStart(2,'0');
   return <div className="ff-hl__row ff-hl__row--dob">
-    <span className="ff-hl__label" id="ff-birthday-label">Birthdate:</span>
+    <span className="ff-hl__label" id="ff-birthday-label">Birthdate (required)</span>
     <button ref={field} type="button" className="ff-birthday__field" aria-labelledby="ff-birthday-label ff-birthday-value" aria-haspopup="dialog" aria-expanded={sheet} data-placeholder={!complete || undefined} onClick={()=>setSheet(true)}>
       <span id="ff-birthday-value">{complete ? `${months[Number(month)-1]} ${Number(day)}, ${year}` : 'Select your birthdate'}</span>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>

@@ -9,6 +9,9 @@
  *
  * `GET  …/page`                          the campaign + this Backer's transactions
  * `POST …/reservations/:id/cancel`       §20 cancellation (one action, no cost)
+ * `PUT  …/reservations/:id/optional-consents`  checkout v2's saved page (2026-11-29):
+ *                                        the founder's updates and Proovd's monthly
+ *                                        email, each its own yes, and undone the same way
  * `POST …/reservations/:id/change-reward`§19 Idea reward change (replacement-first)
  * `POST …/reservations/:id/update-card`  §21's B.5 recovery (Phase 18b): save a
  *                                        new card, retry once under the next
@@ -400,6 +403,76 @@ export function createBackerRouter(deps: BackerRouterDeps): Router {
     // `canceled` and `already_canceled` both report success — a duplicate cancel
     // is harmless (§33.7.3).
     res.json({ status: outcome.status, amountCharged: 'US$0' });
+  });
+
+  /**
+   * The two optional asks, on the saved page after a pre-order (2026-11-29, checkout v2): the checkout no longer asks
+   * them before paying. Each is its own yes, from the backer this link is for, about one of their own pre-orders;
+   * Undo sends `false`. The same answer again changes nothing (and keeps the time it was first given). What the page
+   * said when they answered is kept in the audit record with the answer.
+   */
+  router.put(`${base}/reservations/:reservationId/optional-consents`, guard, async (req, res) => {
+    const subject = req.magicLinkSubject!;
+    const reservationId = String(req.params.reservationId);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const consent = body['consent'];
+    const value = body['value'];
+    const shownText = typeof body['shownText'] === 'string' ? body['shownText'].trim().slice(0, 1000) : '';
+    if ((consent !== 'founder_marketing' && consent !== 'newsletter') || typeof value !== 'boolean') {
+      res.status(422).json({
+        error: 'invalid_request',
+        title: 'That answer could not be saved',
+        whatHappened: 'The answer was not one this page asks.',
+        next: 'Reload the page and try again.',
+      });
+      return;
+    }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reservationId)) {
+      res.status(404).json({ error: 'not_found' });
+      return;
+    }
+    const [row] = await deps.db
+      .select({
+        id: reservations.id,
+        founderMarketingConsent: reservations.founderMarketingConsent,
+        newsletterConsent: reservations.newsletterConsent,
+      })
+      .from(reservations)
+      .where(
+        and(
+          eq(reservations.id, reservationId),
+          eq(reservations.backerIdentityId, subject.backerIdentityId),
+          eq(reservations.campaignId, subject.campaignId),
+        ),
+      )
+      .limit(1);
+    if (!row) {
+      res.status(404).json({ error: 'not_found' });
+      return;
+    }
+    const founder = consent === 'founder_marketing';
+    const prior = founder ? row.founderMarketingConsent : row.newsletterConsent;
+    if (prior !== value) {
+      const now = new Date();
+      await deps.db
+        .update(reservations)
+        .set(
+          founder
+            ? { founderMarketingConsent: value, founderMarketingConsentAt: value ? now : null }
+            : { newsletterConsent: value, newsletterConsentAt: value ? now : null },
+        )
+        .where(eq(reservations.id, row.id));
+      await deps.audit({
+        action: value ? 'reservation.optional_consent_given' : 'reservation.optional_consent_withdrawn',
+        targetType: 'reservation',
+        targetId: row.id,
+        internalReason: `Backer ${value ? 'said yes to' : 'withdrew'} ${founder ? 'the founder’s updates and marketing' : 'Proovd’s monthly email'} on the saved page.`,
+        priorValue: { consent, value: prior },
+        newValue: { consent, value, shownText, at: now.toISOString() },
+        actorId: `backer:${subject.backerIdentityId}`,
+      });
+    }
+    res.json({ consent, value });
   });
 
   router.post(`${base}/reservations/:reservationId/change-reward`, guard, async (req, res) => {

@@ -5,7 +5,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import type { MeetingProvider } from '@proovd/shared';
 import { SurfaceLoading } from '../../features/public/states.js';
-import { StatePanel, NO_ACTION } from '../../components/index.js';
+import { NO_ACTION, LoadFailure } from '../../components/index.js';
 import { bookInterview, rescheduleInterview, FounderRequestError, type WorkspaceState } from '../founder/api.js';
 import { InterviewEmbed } from '../founder/InterviewBooking.js';
 import { stageRelayIn } from '../../components/anim.js';
@@ -22,17 +22,38 @@ const PLATFORMS = [
   { id: 'zoom', icon: 'zoom', label: 'Zoom' },
   { id: 'microsoft_teams', icon: 'teams', label: 'Teams' },
 ] as const;
-// U.S. states and territories. Separate Arizona/Hawaii choices preserve their
-// year-round offsets instead of applying Denver/Adak daylight-saving rules.
-const ZONES = [
-  ['America/New_York', 'Eastern'], ['America/Chicago', 'Central'],
-  ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'],
-  ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'],
-  ['America/Adak', 'Aleutian'], ['Pacific/Honolulu', 'Hawaii'],
-  ['America/Puerto_Rico', 'Atlantic'], ['Pacific/Pago_Pago', 'Samoa'],
-  ['Pacific/Guam', 'Chamorro'],
-];
-const HOURS = Array.from({ length:12 }, (_, index) => index + 8);
+// IANA zone.tab locations, including US territories.
+const ZONES = {
+  'United States': [
+    'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
+    'America/Phoenix', 'America/Anchorage', 'Pacific/Honolulu', 'America/Adak',
+    'America/Detroit', 'America/Kentucky/Louisville', 'America/Kentucky/Monticello',
+    'America/Indiana/Indianapolis', 'America/Indiana/Vincennes', 'America/Indiana/Winamac',
+    'America/Indiana/Marengo', 'America/Indiana/Petersburg', 'America/Indiana/Vevay',
+    'America/Indiana/Tell_City', 'America/Indiana/Knox', 'America/Menominee',
+    'America/North_Dakota/Center', 'America/North_Dakota/New_Salem', 'America/North_Dakota/Beulah',
+    'America/Boise', 'America/Juneau', 'America/Sitka', 'America/Metlakatla', 'America/Yakutat',
+    'America/Nome', 'America/Puerto_Rico', 'America/St_Thomas', 'Pacific/Pago_Pago',
+    'Pacific/Guam', 'Pacific/Saipan', 'Pacific/Midway', 'Pacific/Wake',
+  ],
+  Canada: [
+    'America/St_Johns', 'America/Halifax', 'America/Toronto', 'America/Winnipeg',
+    'America/Regina', 'America/Edmonton', 'America/Vancouver', 'America/Whitehorse',
+    'America/Glace_Bay', 'America/Moncton', 'America/Goose_Bay', 'America/Blanc-Sablon',
+    'America/Iqaluit', 'America/Atikokan', 'America/Resolute', 'America/Rankin_Inlet',
+    'America/Swift_Current', 'America/Cambridge_Bay', 'America/Inuvik', 'America/Creston',
+    'America/Dawson_Creek', 'America/Fort_Nelson', 'America/Dawson',
+  ],
+};
+const zoneNames: Record<string,string> = {
+  'America/New_York':'Eastern New York', 'America/Chicago':'Central Chicago',
+  'America/Denver':'Mountain Denver', 'America/Los_Angeles':'Pacific Los Angeles',
+  'America/St_Johns':"Newfoundland St. John's", 'America/Halifax':'Atlantic Halifax',
+  'America/Toronto':'Eastern Toronto', 'America/Winnipeg':'Central Winnipeg',
+  'America/Edmonton':'Mountain Edmonton', 'America/Vancouver':'Pacific Vancouver',
+};
+function zoneName(zone:string) { return zoneNames[zone] ?? zone.split('/').slice(1).join(' ').replace(/_/g,' '); }
+const SLOT_MINUTES = Array.from({ length:12 }, (_, index) => (index + 8) * 60);
 const DURATIONS = ['10', '15', '30'];
 function dateKey(at: Date, timezone: string) {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: timezone, year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(at);
@@ -42,10 +63,18 @@ function dateKey(at: Date, timezone: string) {
 function dateLabel(key: string) {
   return new Intl.DateTimeFormat('en-US', { timeZone:'UTC', weekday:'short', month:'short', day:'numeric' }).format(new Date(`${key}T12:00:00Z`));
 }
-function timeLabel(hour: number) { return `${hour % 12 || 12}:00 ${hour < 12 ? 'AM' : 'PM'}`; }
+function localMinutes(at:Date, timezone:string) {
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone:timezone, hour:'2-digit', minute:'2-digit', hourCycle:'h23' }).format(at);
+  const [hours, minutes] = time.split(':');
+  return Number(hours) * 60 + Number(minutes);
+}
+function timeLabel(minutes:number) {
+  const hour = Math.floor(minutes / 60);
+  return `${hour % 12 || 12}:${String(minutes % 60).padStart(2,'0')} ${hour < 12 ? 'AM' : 'PM'}`;
+}
 /** Resolve wall-clock time in the chosen zone, including its offset on that date. */
-function scheduledInstant(key: string, hour: number, timezone: string) {
-  const wall = Date.parse(`${key}T${String(hour).padStart(2, '0')}:00:00Z`);
+function scheduledInstant(key: string, minutes: number, timezone: string) {
+  const wall = Date.parse(`${key}T00:00:00Z`) + minutes * 60000;
   let instant = wall;
   const formatter = new Intl.DateTimeFormat('en-GB', { timeZone:timezone, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23' });
   for (let pass = 0; pass < 3; pass++) {
@@ -66,7 +95,7 @@ export function InterviewStep() {
     return (
       <FlowPage pageId="interview" param={campaignId}>
         <div className="ff-int__failure">
-          <StatePanel
+          <LoadFailure
             state="We could not open your campaign"
             whatHappened={setup.failure}
             next="Reload the page. Nothing you have saved is affected — this is only about reading it back."
@@ -105,10 +134,22 @@ function InterviewScreen({ campaignId, state, refresh }: {
   const [now] = useState(() => new Date());
   // Older bookings from elsewhere display the same instant in Eastern time;
   // their stored time stays untouched unless the founder selects a new time.
-  const [timezone, setTimezone] = useState(ZONES.some(([zone]) => zone === booking?.timezone) ? booking!.timezone! : 'America/New_York');
+  const [timezone, setTimezone] = useState(() => {
+    const zones = Object.values(ZONES).flat();
+    const preferred = booking?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return zones.includes(preferred) ? preferred : 'America/New_York';
+  });
   const [platform, setPlatform] = useState<MeetingProvider | null>((PLATFORMS.find((entry) => entry.id === booking?.provider)?.id) ?? null);
   const [day, setDay] = useState<string | null>(booking?.scheduledAt ? dateKey(new Date(booking.scheduledAt), timezone) : null);
-  const [hour, setHour] = useState<number | null>(booking?.scheduledAt ? Number(new Intl.DateTimeFormat('en-GB', { timeZone:timezone, hour:'2-digit', hourCycle:'h23' }).format(new Date(booking.scheduledAt))) : null);
+  const [minutes, setMinutes] = useState<number | null>(booking?.scheduledAt ? localMinutes(new Date(booking.scheduledAt), timezone) : null);
+  const zoneOffsets = useMemo(() => {
+    const at = day ? scheduledInstant(day, minutes ?? 720, timezone) : now;
+    return Object.fromEntries(Object.values(ZONES).flat().map(zone => {
+      const parts = new Intl.DateTimeFormat('en', { timeZone: zone, timeZoneName: 'shortOffset' }).formatToParts(at);
+      const offset = parts.find(part => part.type === 'timeZoneName')!.value.replace('GMT', 'UTC');
+      return [zone, offset];
+    }));
+  }, [day, minutes, timezone, now]);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [needPlatform, setNeedPlatform] = useState(false);
@@ -126,8 +167,8 @@ function InterviewScreen({ campaignId, state, refresh }: {
   const locked = state.listingPaid;
   const disabled = busy || locked;
   const bookedDay = booking?.scheduledAt ? dateKey(new Date(booking.scheduledAt), timezone) : null;
-  const bookedHour = booking?.scheduledAt ? Number(new Intl.DateTimeFormat('en-GB', { timeZone:timezone, hour:'2-digit', hourCycle:'h23' }).format(new Date(booking.scheduledAt))) : null;
-  const timeChanged = live && (day !== bookedDay || hour !== bookedHour);
+  const bookedMinutes = booking?.scheduledAt ? localMinutes(new Date(booking.scheduledAt), timezone) : null;
+  const timeChanged = live && (day !== bookedDay || minutes !== bookedMinutes);
   const days = useMemo(() => {
     const today = new Date(`${dateKey(now, timezone)}T12:00:00Z`);
     return Array.from({ length:14 }, (_, index) => {
@@ -137,11 +178,11 @@ function InterviewScreen({ campaignId, state, refresh }: {
     });
   }, [now, timezone]);
 
-  async function save(selectedPlatform: MeetingProvider, selectedDay: string, selectedHour: number) {
+  async function save(selectedPlatform: MeetingProvider, selectedDay: string, selectedMinutes: number) {
     if (disabled) return false;
     if (saving.current) return saving.current;
     setBusy(true); setFailure(null);
-    const at = scheduledInstant(selectedDay, selectedHour, timezone);
+    const at = scheduledInstant(selectedDay, selectedMinutes, timezone);
     const work = refresh(live && booking
       ? rescheduleInterview(campaignId, booking.id, at.toISOString())
       : bookInterview(campaignId, { meetingProvider:selectedPlatform, scheduledAt:at.toISOString(), timezone }))
@@ -160,28 +201,39 @@ function InterviewScreen({ campaignId, state, refresh }: {
   function pickDay(value: string | null) {
     setDay(value); setFailure(null);
   }
-  function pickHour(value: string | null) {
-    setHour(value === null ? null : Number(value)); setFailure(null);
+  function pickMinutes(value: string | null) {
+    setMinutes(value === null ? null : Number(value)); setFailure(null);
   }
   async function next() {
     if (saving.current) { if (!await saving.current) return; }
     // The optional interview can be skipped only when nothing is selected.
     // Any partial selection must be completed before saving or navigating.
-    else if (!locked && (platform !== null || day !== null || hour !== null) && (!platform || day === null || hour === null)) {
-      const missing = [!platform && 'a meeting platform', day === null && 'a day', hour === null && 'a time'].filter(Boolean);
+    else if (!locked && (platform !== null || day !== null || minutes !== null) && (!platform || day === null || minutes === null)) {
+      const missing = [!platform && 'a meeting platform', day === null && 'a day', minutes === null && 'a time'].filter(Boolean);
       setNeedPlatform(!platform);
       setFailure(`Choose ${missing.join(' and ')} before continuing.`);
       return;
     }
     else if (!locked && (!live || timeChanged)) {
-      if (platform && day && hour !== null && !await save(platform, day, hour)) return;
+      if (platform && day && minutes !== null && !await save(platform, day, minutes)) return;
     }
     leaveToPage(fromReview ? backPage : 'story', 1);
   }
   const dateOptions = days.map((entry) => ({ value:entry.key, label:entry.label, accessibleLabel:dateLabel(entry.key) }));
+  const times = [...new Set([...SLOT_MINUTES, ...[minutes, bookedMinutes].filter((v): v is number => v !== null)])].sort((a,b)=>a-b);
+  function changeZone(zone:string) {
+    if (day && minutes !== null) {
+      const instant = live && !timeChanged && booking?.scheduledAt ? new Date(booking.scheduledAt) : scheduledInstant(day,minutes,timezone);
+      setDay(dateKey(instant,zone));
+      setMinutes(localMinutes(instant,zone));
+    }
+    setTimezone(zone);
+    setFailure(null);
+  }
   // Keep the saved row in place while scrolling away from it, including dates
   // outside the current two-week window. Removing it would shift every slot.
   if (bookedDay && !dateOptions.some((entry) => entry.value === bookedDay)) dateOptions.unshift({ value:bookedDay, label:dateLabel(bookedDay), accessibleLabel:dateLabel(bookedDay) });
+  if (day && !dateOptions.some(entry => entry.value === day)) dateOptions.push({ value:day, label:dateLabel(day), accessibleLabel:dateLabel(day) });
   return <div className="ff-interview" ref={stageRoot}>
     <FlowPageHeader as="header" className="ff-interview__top">
       <img src="/assets/proovd-logo.svg" alt="Proovd" />
@@ -200,13 +252,10 @@ function InterviewScreen({ campaignId, state, refresh }: {
               const durationSelect = <select aria-label="Interview duration" value={duration} disabled={disabled} onChange={(event) => setDuration(event.target.value)}>
                 {DURATIONS.map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}
               </select>;
-              const zoneOptions = ZONES.map(([zone, label]) => {
-                const at = day ? scheduledInstant(day, 12, zone!) : now;
-                const short = new Intl.DateTimeFormat('en-US', { timeZone:zone, timeZoneName:'short' }).formatToParts(at).find((part) => part.type === 'timeZoneName')?.value;
-                return { zone, text:`${label} (${short})` };
-              });
-              const zoneSelect = <select aria-label="Interview timezone" value={timezone} disabled={disabled || live} onChange={(event) => { setTimezone(event.target.value); setDay(null); setHour(null); setFailure(null); setNeedPlatform(false); }}>
-                {zoneOptions.map((option) => <option key={option.zone} value={option.zone}>{option.text}</option>)}
+              const zoneSelect = <select aria-label="Interview timezone" value={timezone} disabled={busy} onChange={event => changeZone(event.target.value)}>
+                {Object.entries(ZONES).map(([country,zones]) => <optgroup key={country} label={country}>
+                  {zones.map(zone => <option key={zone} value={zone}>{zoneName(zone)} ({zoneOffsets[zone]})</option>)}
+                </optgroup>)}
               </select>;
               if (!phone) return <>{durationSelect}{zoneSelect}</>;
               // Phones: each shows its value with the chevron right beside it,
@@ -215,20 +264,20 @@ function InterviewScreen({ campaignId, state, refresh }: {
               const chevron = <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>;
               return <>
                 <label className="ff-interview__picker"><span>{duration} min</span>{chevron}{durationSelect}</label>
-                <label className="ff-interview__picker"><span>{zoneOptions.find((option) => option.zone === timezone)?.text ?? timezone}</span>{chevron}{zoneSelect}</label>
+                <label className="ff-interview__picker"><span>{zoneName(timezone)}</span>{chevron}{zoneSelect}</label>
               </>;
             })()}
           </div>
           <div className="ff-interview__wheels">
             <div className="ff-interview__selection" aria-hidden="true" />
             <InterviewWheel label="Pick a date" options={dateOptions} value={day} disabled={disabled} onChange={pickDay} />
-            <InterviewWheel label="Pick a time" options={HOURS.map((value) => ({ value:String(value), label:timeLabel(value) }))} value={hour === null ? null : String(hour)} disabled={disabled} onChange={pickHour} />
+            <InterviewWheel label="Pick a time" options={times.map((value) => ({ value:String(value), label:timeLabel(value) }))} value={minutes === null ? null : String(minutes)} disabled={disabled} onChange={pickMinutes} />
           </div>
         </div>
       </div>
       <div className="ff-interview__status" role="status" aria-live="polite">
         {busy ? 'Saving your time...' : failure ? failure : locked ? 'Your listing fee is paid, so your interview selection is locked.' : timeChanged ? 'New time selected. Press Next to save.' : live ? booking?.status === 'confirmed' ? 'Your interview is confirmed.' : 'Time selected. Awaiting confirmation.' : ''}
-        {failure && platform && day && hour !== null && <button type="button" onClick={() => void save(platform,day,hour)}>Try again</button>}
+        {failure && platform && day && minutes !== null && <button type="button" onClick={() => void save(platform,day,minutes)}>Try again</button>}
       </div>
       <button type="button" className="ff-interview__next" data-stage-anim="cta" aria-label={fromReview ? 'Next - back to Last look' : 'Next - your story'} disabled={busy} onClick={() => void next()}>Next</button>
       {interview.embed.available && interview.embed.eventTypeLink && interview.embed.reference && !live && !locked && <details className="ff-interview__embed"><summary>Book it on the calendar instead</summary><InterviewEmbed eventTypeLink={interview.embed.eventTypeLink} reference={interview.embed.reference} /></details>}

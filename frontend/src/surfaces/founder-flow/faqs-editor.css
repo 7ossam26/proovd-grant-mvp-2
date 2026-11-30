@@ -34,7 +34,24 @@
 .faqs-editor__suggestions button:hover:not(:disabled) { border-color: #41ed98; }
 .faqs-editor__guide { position: absolute; top: calc(455 * var(--faq-unit)); left: calc(4 * var(--faq-unit)); display: flex; flex-direction: column; align-items: center; width: calc(198 * var(--faq-unit)); gap: calc(19 * var(--faq-unit)); }
 .faqs-editor__content { position: absolute; top: calc(290 * var(--faq-unit)); left: calc(875 * var(--faq-unit)); width: calc(1045 * var(--faq-unit)); }
-.faqs-editor__questions { max-height: calc(560 * var(--faq-unit)); overflow-y: auto; overflow-x: visible; scrollbar-width: thin; scrollbar-color: #a2afa8 transparent; margin-right: calc(-8 * var(--faq-unit)); padding-right: calc(8 * var(--faq-unit)); }
+.faqs-editor__questions { max-height: calc(560 * var(--faq-unit)); overflow-y: auto; overflow-x: visible; margin-right: calc(-8 * var(--faq-unit)); padding-right: calc(8 * var(--faq-unit)); }
+/* Proovd's scrollbar, on the list and in the answers (2026-11-30, the owner: "a custom proovd scroller no up and
+   down arrows and make it grey"): a thin rounded grey thumb on no track. Chrome and Safari draw it from these
+   pseudo-elements, which never have arrows; Firefox, which has no arrows either, from the standard properties. */
+:is(.faqs-editor__questions, .faqs-editor__question textarea)::-webkit-scrollbar { width: 6px; height: 6px; }
+:is(.faqs-editor__questions, .faqs-editor__question textarea)::-webkit-scrollbar-track { background: transparent; }
+:is(.faqs-editor__questions, .faqs-editor__question textarea)::-webkit-scrollbar-thumb { border-radius: 999px; background: #c9d1cc; }
+:is(.faqs-editor__questions, .faqs-editor__question textarea)::-webkit-scrollbar-thumb:hover { background: #a2afa8; }
+:is(.faqs-editor__questions, .faqs-editor__question textarea)::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+/* Where the pseudo-elements draw it, nothing inherited may take over (Chrome ignores them once scrollbar-color is set). */
+@supports selector(::-webkit-scrollbar) {
+  :is(.faqs-editor__questions, .faqs-editor__question textarea) { scrollbar-width: auto; scrollbar-color: auto; }
+}
+@supports not selector(::-webkit-scrollbar) {
+  :is(.faqs-editor__questions, .faqs-editor__question textarea) { scrollbar-width: thin; scrollbar-color: #c9d1cc transparent; }
+}
+/* Grey until there are three questions with answers (2026-11-30); pressed, it says so and opens the next one. */
+.faqs-editor__next[data-short] { background: #a2afa8; }
 .faqs-editor__question { padding-bottom: calc(31 * var(--faq-unit)); border-bottom: 1px solid #d6d6d6; }
 .faqs-editor__question + .faqs-editor__question { padding-top: calc(30 * var(--faq-unit)); }
 .faqs-editor__question-line { display: flex; width: calc(100% + 8 * var(--faq-unit)); height: calc(89 * var(--faq-unit)); border: 1px solid #d6d6d6; border-radius: calc(18 * var(--faq-unit)); background: #fefefe; overflow: hidden; }
@@ -53,6 +70,9 @@
 .faqs-editor__next:disabled { background: #a2afa8; }
 .faqs-editor__status { min-height: calc(30 * var(--faq-unit)); margin-top: calc(16 * var(--faq-unit)); color: #6b7c70; font-size: max(12px, calc(16 * var(--faq-unit))); }
 .faqs-editor__status p { margin: 0; color: #a12424; }
+/* A refusal is centred under Next and large enough to read (2026-12-01, the owner). */
+.faqs-editor__status[data-error] { text-align: center; }
+.faqs-editor__status[data-error] p { font-size: max(16px, calc(22 * var(--faq-unit))); font-weight: 500; line-height: 1.35; }
 .faqs-editor__status button { margin-left: 12px; padding: 0; border: 0; background: none; text-decoration: underline; color: #013f17; }
 @media (max-width: 760px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
   .faqs-editor { --faq-unit: .7px; }
@@ -107,8 +127,9 @@
  .faqs-editor h1 { position:absolute; top:calc(160 * var(--faq-unit)); left:calc(770 * var(--faq-unit)); }
  .faqs-editor__toggle { position:absolute; top:calc(282 * var(--faq-unit)); left:calc(771 * var(--faq-unit)); margin:0; }
  .faqs-editor__suggestions { position:absolute; top:calc(431 * var(--faq-unit)); left:calc(90 * var(--faq-unit)); margin:0; }
- .faqs-editor__suggestions button:nth-of-type(3) { width:calc(283 * var(--faq-unit)); }
- .faqs-editor__suggestions button:nth-of-type(4) { width:calc(237 * var(--faq-unit)); }
+ /* Each suggestion as wide as its words: the fixed widths were drawn for shorter questions, and the fourth's words ran
+    out past its edge (2026-12-01). */
+ .faqs-editor__suggestions button:nth-of-type(n) { width:fit-content; }
  .faqs-editor__content { top:calc(382 * var(--faq-unit)); left:calc(506 * var(--faq-unit)); }
  .faqs-editor__questions { max-height:calc(500 * var(--faq-unit)); }
  .faqs-editor__guide { top:calc(844 * var(--faq-unit)); left:calc(1791 * var(--faq-unit)); }

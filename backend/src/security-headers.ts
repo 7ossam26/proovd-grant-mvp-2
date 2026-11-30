@@ -12,7 +12,7 @@ export function createSecurityHeaders(storage: ObjectStorage): RequestHandler {
   // and a video's still is its platform's own picture (YouTube's, Apple's, Spotify's). These origins and no others;
   // the rest stays same-origin.
   const frameSrc = ["'self'", 'https://www.youtube-nocookie.com', 'https://www.tiktok.com', 'https://www.instagram.com', 'https://open.spotify.com', 'https://embed.podcasts.apple.com', 'https://www.loom.com'];
-  const imgSrc = ["'self'", 'data:', 'https://i.ytimg.com', 'https://*.mzstatic.com', 'https://i.scdn.co', 'https://pbs.twimg.com'];
+  const imgSrc = ["'self'", 'data:', 'https://i.ytimg.com', 'https://*.mzstatic.com', 'https://i.scdn.co', 'https://pbs.twimg.com', 'blob:'];
 
   const standardHeaders = helmet({
     contentSecurityPolicy: {
@@ -23,7 +23,7 @@ export function createSecurityHeaders(storage: ObjectStorage): RequestHandler {
         connectSrc,
         frameSrc,
         imgSrc,
-        mediaSrc: ["'self'", 'data:', 'https:'],
+        mediaSrc: ["'self'", 'data:', 'https:', 'blob:'],
       },
     },
   });

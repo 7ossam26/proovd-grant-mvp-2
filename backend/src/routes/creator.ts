@@ -31,6 +31,8 @@
  * there is no route here to reach them early — not a disabled one, absent.
  */
 
+import { issuePostUpload, validPostUpload } from '../live/post-media.js';
+import { unconfiguredStorage } from '../storage/object-storage.js';
 import { Router, type RequestHandler } from 'express';
 import express from 'express';
 import { and, eq } from 'drizzle-orm';
@@ -74,6 +76,7 @@ export const CREATOR_PATH = '/api/creator';
  * call site for one message.
  */
 export interface CreatorRouterExtras {
+  storage?: import('../storage/object-storage.js').ObjectStorage;
   notifier?: Notifier | undefined;
   context?: LaunchNotificationContext | undefined;
   /** §27.6's inbox. Absent → the submission is still in the Admin queue. */
@@ -195,6 +198,12 @@ export function createCreatorRouter(
    * as one that does not exist. Refused until the link is live (post third,
    * after link second).
    */
+  router.post(`${CREATOR_PATH}/campaigns/:associationId/post-upload`, creator, json, async (req, res) => {
+    const id = String(req.params['associationId']);
+    if (!await ownsAssociation(id, actorId(req))) { res.sendStatus(404); return; }
+    await issuePostUpload(extras.storage ?? unconfiguredStorage, id, req.body ?? {}, res);
+  });
+
   router.post(`${CREATOR_PATH}/campaigns/:associationId/submit-post`, creator, json, async (req, res) => {
     const associationId = req.params['associationId'] as string;
     const userId = actorId(req);
@@ -205,7 +214,7 @@ export function createCreatorRouter(
 
     const body = (req.body ?? {}) as Record<string, unknown>;
     const postUrl = typeof body['postUrl'] === 'string' ? body['postUrl'].trim() : '';
-    if (!/^https?:\/\/\S+$/i.test(postUrl)) {
+    if (!/^https?:\/\/\S+$/i.test(postUrl) && !await validPostUpload(extras.storage, associationId, postUrl)) {
       res.status(422).json({
         error: 'invalid_url',
         whatHappened: 'Enter the full public URL of your post, starting with http:// or https://.',

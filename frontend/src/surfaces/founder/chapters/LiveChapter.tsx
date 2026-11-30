@@ -50,6 +50,8 @@
  * refusal on a card behind a panel that has just vanished.
  */
 
+import { postUploadRef } from '@proovd/shared';
+import { PostPreviewButton } from '../../../components/PostContent.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ACT_CAUGHT_UP,
@@ -72,23 +74,7 @@ import {
   type EditTier,
   type UpdateAudience,
 } from '@proovd/shared';
-import {
-  Accordion,
-  Button,
-  Card,
-  Copylink,
-  Field,
-  Input,
-  Link,
-  Measure,
-  NO_ACTION,
-  Section,
-  StatePanel,
-  Stat,
-  Tag,
-  Textarea,
-  Toggle,
-} from '../../../components/index.js';
+import { Accordion, Button, Card, Copylink, Field, Input, Link, Measure, NO_ACTION, Section, StatePanel, Stat, Tag, Textarea, Toggle, LoadFailure } from '../../../components/index.js';
 import { SurfaceLoading, supportMailto } from '../../../features/public/states.js';
 import {
   acknowledgeCreatorPost,
@@ -210,7 +196,7 @@ export function LiveChapter({ campaignId }: { campaignId: string }) {
           <h1 className="h2" id="fd-live-error">
             We could not load your campaign
           </h1>
-          <StatePanel
+          <LoadFailure
             state="We could not load your campaign"
             whatHappened={failure}
             next="Reload the page. Nothing about your campaign has changed."
@@ -931,7 +917,8 @@ function PostsPanel({ campaignId }: { campaignId: string }) {
                 <span className="quiet">{localDate(post.submittedAt)}</span>
               </p>
               <p>
-                <Link href={post.postUrl}>{post.postUrl}</Link>
+                {post.status === 'passed' ? <PostPreviewButton url={post.postUrl} />
+                  : postUploadRef(post.postUrl) ? 'Uploaded file' : <Link href={post.postUrl}>{post.postUrl}</Link>}
               </p>
 
               {post.acknowledgedAt ? (

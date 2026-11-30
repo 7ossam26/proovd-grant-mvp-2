@@ -28,9 +28,11 @@
   .support-shelf__anchor,.support-shelf__cover-hit { width:calc(var(--cover-height) * .66593); left:calc(50% - var(--cover-height) * .332965); }
   .support-shelf__spine-hit { min-width:14px; }
 }
-.support-reader__scrim { position:fixed; inset:0; z-index:1000; background:#fafafa; animation:support-reader-fade .36s linear; }
+/* A very dark room around the open book (2026-11-30, the owner). */
+.support-reader__scrim { position:fixed; inset:0; z-index:1000; background:rgb(0 0 0 / 86%); animation:support-reader-fade .36s linear; }
 @keyframes support-reader-fade { from { opacity:0; } to { opacity:1; } }
-.support-reader { --page-width:min(44vw,53.274svh); position:fixed; inset:0; z-index:1001; font-family:'Satoshi',sans-serif; color:#013f17; pointer-events:none; }
+/* Bigger (2026-11-30): 90% of the window's height, always leaving 64px beside it for the X and the download. */
+.support-reader { --page-width:min(46vw,59.94svh,calc(50vw - 64px)); position:fixed; inset:0; z-index:1001; font-family:'Satoshi',sans-serif; color:#013f17; pointer-events:none; }
 .support-reader__flight { position:absolute; left:50%; top:50%; width:var(--page-width); height:calc(var(--page-width) / .66593); margin-top:calc(var(--page-width) / -.66593 / 2); transform-origin:0 50%; }
 .support-reader__case-position { position:absolute; inset:0; transform:translateX(-50%); perspective:calc(var(--page-width) * 2.6); }
 .support-reader__case { position:absolute; inset:0; transform-style:preserve-3d; }
@@ -52,14 +54,29 @@
 .support-reader__page a { color:#013f17; text-underline-offset:4px; }
 .support-reader__folio { position:absolute; bottom:4%; color:#a2afa8; font-size:.85em; }
 .support-reader__page--right .support-reader__folio { right:11%; }
-.support-reader__close { position:absolute; z-index:2; top:max(12px,calc(50% - var(--page-width) / .66593 / 2 - 60px)); right:calc(50% - var(--page-width)); width:44px; height:44px; border:0; padding:10px; border-radius:50%; color:#fff; background:#41ed98; cursor:pointer; pointer-events:auto; }
-.support-reader__close:hover { background:#2ddd88; }
-.support-reader__close svg { width:24px; height:24px; }
+/* A plain white X beside the book's top right corner, no circle (2026-11-30); the download under it. */
+.support-reader__close,.support-reader__download { position:absolute; z-index:2; top:calc(50% - var(--page-width) / .66593 / 2); right:max(8px,calc(50% - var(--page-width) - 56px)); width:44px; height:44px; border:0; padding:10px; border-radius:8px; color:#fff; background:transparent; cursor:pointer; pointer-events:auto; }
+.support-reader__download { top:calc(50% - var(--page-width) / .66593 / 2 + 52px); }
+.support-reader__close:hover,.support-reader__download:hover { background:rgb(255 255 255 / 12%); }
+.support-reader__close svg,.support-reader__download svg { display:block; width:24px; height:24px; }
 .support-reader button:focus-visible,.support-reader a:focus-visible { outline:2px solid #013f17; outline-offset:3px; }
+.support-reader .support-reader__close:focus-visible,.support-reader .support-reader__download:focus-visible { outline-color:#fff; }
 /* One page, on a narrow screen: it stays where the book landed, the cover swung away to its left, with the close button at its corner. */
-.support-reader[data-single] .support-reader__page--right { left:3.5%; border-left:0; }
-.support-reader[data-single] .support-reader__folio { display:none; }
-.support-reader[data-single] .support-reader__close { right:max(12px,calc(50% - var(--page-width) / 2)); }
+.support-reader[data-single] { --page-width:min(calc(100vw - 32px),520px); overflow:hidden; }
+.support-reader[data-single] .support-reader__flight {
+  --reader-height:min(calc(var(--page-width) / .66593),calc(100dvh - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  height:var(--reader-height); margin-top:calc(var(--reader-height) / -2);
+}
+.support-reader[data-single] .support-reader__page--right {
+  inset:6px; border:0; padding:0; overflow:hidden; display:flex; flex-direction:column; font-size:16px;
+}
+.support-reader[data-single] .support-reader__words { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:24px 22px 12px; }
+.support-reader[data-single][data-reader-state="open"] .support-reader__leaf { visibility:hidden; }
+.support-reader__pager { display:flex; align-items:center; justify-content:space-between; padding:2px 10px; border-top:1px solid #e1e6e3; font-size:14px; }
+.support-reader__pager button { width:44px; height:44px; border:0; background:transparent; color:inherit; font-size:22px; cursor:pointer; }
+.support-reader__pager button:disabled { opacity:.3; cursor:default; }
+.support-reader[data-single] .support-reader__close { top:calc(8px + env(safe-area-inset-top)); right:calc(8px + env(safe-area-inset-right)); }
+.support-reader[data-single] .support-reader__download { top:calc(8px + env(safe-area-inset-top)); right:calc(56px + env(safe-area-inset-right)); }
 @media(prefers-reduced-motion:reduce) { .support-shelf,.support-shelf__perspective { transition:none; } .support-shelf__book[data-floating] .support-shelf__perspective,.support-reader__scrim { animation:none; } }
 
 /* Phones: the guide rests in the bottom-right corner, on Back's line, fully on

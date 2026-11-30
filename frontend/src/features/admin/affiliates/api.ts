@@ -12,6 +12,7 @@ import { withBrowserPosts, type Capture } from './profileReader.js';
 
 import { AFFILIATE_SUBTYPE_DEFINITIONS, CREATOR_CHANNEL_TILES, SHOWCASE_LIMITS, type AffiliateShowcase, type CardStatKey, type PostBlock, type ShowcaseMessage, type ShowcasePlatform, type ShowcaseStat, type ShowcaseVideo } from '@proovd/shared';
 import { call } from '../api.js';
+import { announcePostsChanged } from '../postsAwaiting.js';
 import { photoFromDataUrl, showcasePictureDataUrl, youtubeCoverFile } from '../photo.js';
 import { isBandedStill, thumbnailSources } from '../../../lib/postStill.js';
 
@@ -99,6 +100,13 @@ export const removeCampaignMatch = (
     method: 'DELETE',
   });
 
+/** The order the Founder meets these affiliates in, first to last (2026-12-01). */
+export const orderCampaignMatches = (campaignId: string, order: string[]): Promise<CampaignMatches> =>
+  call(`/api/admin/campaigns/${enc(campaignId)}/matches/order`, {
+    method: 'PUT',
+    body: JSON.stringify({ order }),
+  });
+
 /* ── Posts and the dashboard sim (2026-11-19) ─────────────────────────────── */
 
 /** What Admin says of a post after opening it. */
@@ -112,16 +120,20 @@ export const SIM_DAYS = 14;
 
 /**
  * Accepts one handed-in post, or asks for a change to it in Admin's own words. The first post accepted for a
- * Founder starts that Founder's dashboard sim at Day 1, so the day comes back with the post.
+ * Founder starts that Founder's dashboard sim at Day 1, so the day comes back with the post. Once it is decided,
+ * the panel's counts of waiting posts and its other lists of them read again (`postsAwaiting.ts`).
  */
 export const decidePost = (
   submissionId: string,
   outcome: PostOutcome,
   detail?: string,
 ): Promise<{ post: MatchPost; simDay: number | null }> =>
-  call(`/api/admin/post-submissions/${enc(submissionId)}/decide`, {
+  call<{ post: MatchPost; simDay: number | null }>(`/api/admin/post-submissions/${enc(submissionId)}/decide`, {
     method: 'POST',
     body: JSON.stringify(outcome === 'ask_for_change' ? { outcome, detail } : { outcome }),
+  }).then((decided) => {
+    announcePostsChanged();
+    return decided;
   });
 
 /**

@@ -4,6 +4,8 @@
  * builds (see FounderHome).
  */
 
+import type { ShopTarget } from './FounderHomeShop.js';
+
 export type Metric = 'views' | 'clicks' | 'sales';
 export type Range = 'week' | 'today' | '3day';
 
@@ -647,6 +649,9 @@ export interface RealPost {
   /** Which of Reach's channels it went out on (one of HOME_CHANNELS' ids). */
   channel: string;
   url: string;
+  /** What its affiliate wrote about it (2026-11-30): a caption, and where and how it went out. */
+  caption?: string | null;
+  description?: string | null;
 }
 
 /** The sample's figures for a place by sales; past the last place the design gives, a little less each time. */
@@ -873,21 +878,30 @@ export function litBars(raised: number): number {
 export interface MoneyTask {
   id: string;
   label: string;
-  /** Where "Go to task" leads, inside the founder's own campaign. */
-  path: (campaignId: string) => string;
+  /**
+   * Where "Go to task" leads: a page of the app (a Creator's, their campaign's own page or Resources), or with
+   * `external`, a site of the founder's in a tab of its own.
+   */
+  path?: (campaignId: string) => string;
+  external?: boolean;
+  /**
+   * A Founder's: the screen of Manage Shop the task is about, or the page itself in its editor (2026-11-29, the
+   * owner: "it goes to the invite which is insane"). They used to open the setup flow's pages, which are the
+   * invitation's, not a running campaign's; Manage Shop is where a running campaign changes.
+   */
+  shop?: ShopTarget;
 }
-const campaignPath = (campaignId: string, rest: string) => `/campaigns/${encodeURIComponent(campaignId)}/${rest}`;
 /** The three the design shows first. */
 export const MONEY_TASKS: readonly MoneyTask[] = [
-  { id: 'reward', label: 'Strengthen your main reward', path: id => campaignPath(id, 'setup/rewards') },
-  { id: 'hero', label: 'Improve your Hero Visual', path: id => campaignPath(id, 'setup/visuals') },
-  { id: 'update', label: 'Share an update with your current backers', path: id => campaignPath(id, 'updates') },
+  { id: 'reward', label: 'Strengthen your main reward', shop: 'pricing' },
+  { id: 'hero', label: 'Improve your Hero Visual', shop: 'edit' },
+  { id: 'update', label: 'Share an update with your current backers', shop: 'update' },
 ];
-/** The ones More Tasks brings in. The design doesn't name these yet; each opens a real page of the campaign. */
+/** The ones More Tasks brings in, each at the screen of Manage Shop it is about. */
 export const MORE_MONEY_TASKS: readonly MoneyTask[] = [
-  { id: 'faqs', label: 'Answer your backers’ top questions in your FAQs', path: id => campaignPath(id, 'setup/faqs') },
-  { id: 'story', label: 'Tighten the story on your campaign page', path: id => campaignPath(id, 'setup/story') },
-  { id: 'community', label: 'Invite your community to back you', path: id => campaignPath(id, 'setup/community') },
+  { id: 'faqs', label: 'Answer your backers’ top questions in your FAQs', shop: 'faqs' },
+  { id: 'story', label: 'Tighten the story on your campaign page', shop: 'edit' },
+  { id: 'community', label: 'Invite your community to back you', shop: 'community' },
 ];
 
 /**

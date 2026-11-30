@@ -1569,6 +1569,17 @@ export async function resolveVideo(raw: unknown, fetcher: PublicFetch = defaultF
         video.title ??= words(listed.text, SHOWCASE_LIMITS.title);
       }
     }
+    // A video further back than that list (seen 2026-11-29 on a Creator's handed-in post, which then showed
+    // on the Founder's Live Posts with no picture): tikwm, already read for a creator's own feed
+    // (tiktok-feed.ts), gives any public video's cover, kept only from TikTok's own picture hosts as above.
+    if (!video.thumbnail) {
+      const found = await facts(`https://www.tikwm.com/api/?url=${encodeURIComponent(address.url)}`);
+      const data = found['code'] === 0 && found['data'] && typeof found['data'] === 'object' ? (found['data'] as Record<string, unknown>) : null;
+      if (data) {
+        video.thumbnail = (await pictureFrom(data['cover'], TIKTOK_PICTURES, fetcher, most)) ?? (await pictureFrom(data['origin_cover'], TIKTOK_PICTURES, fetcher, most));
+        video.title ??= words(data['title'], SHOWCASE_LIMITS.title);
+      }
+    }
   } else if (address.platform === 'instagram' && address.embed && address.id) {
     const tried = new Set<string>();
     for (const url of [address.embed + '/', address.url]) {

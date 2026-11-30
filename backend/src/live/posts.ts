@@ -5,7 +5,9 @@
  * ── The read is §11's projection, and it adds no column ─────────────────────
  * A §17 post submission carries the public post URL, the channel, the seven
  * verification checks, the correction detail, and the enforcement reason. The
- * Founder gets the first two, the outcome, and nothing else: the checklist is
+ * Founder gets the first two, the outcome, and the affiliate's own caption and
+ * description of it (2026-11-30: words they write for the Founder to read), and
+ * nothing else: the checklist is
  * Admin's working record, the correction detail is between Proovd and the
  * Creator, and the enforcement reason is §25.6's internal column. The person
  * behind the handle stays behind it — the query joins `affiliate_prospects` for
@@ -50,6 +52,13 @@ export interface CreatorPostView {
   /** §17 step 4: "the public post URL." A public post, on a public page. */
   postUrl: string;
   channel: string | null;
+  /**
+   * The affiliate's own words about the post (2026-11-30, the owner: a club's or a community's post, handed in as a
+   * file, with "caption and description ... display that in the founder dashboard"). Written by them for the Founder
+   * to read; null when not written.
+   */
+  caption: string | null;
+  description: string | null;
   submittedAt: string;
   /** §17's own outcome. Already Founder-visible through Explore section 5. */
   status: string;
@@ -105,6 +114,8 @@ export async function listCreatorPosts(
       publicHandle: affiliateProspects.publicHandle,
       postUrl: creatorPostSubmissions.postUrl,
       channel: creatorPostSubmissions.channel,
+      caption: creatorPostSubmissions.caption,
+      description: creatorPostSubmissions.description,
       submittedAt: creatorPostSubmissions.submittedAt,
       status: creatorPostSubmissions.status,
       // An open dashboard asks for this list every few seconds: a picture Proovd holds is said to be held, never
@@ -152,6 +163,8 @@ export async function listCreatorPosts(
     publicHandle: row.publicHandle,
     postUrl: row.postUrl,
     channel: row.channel,
+    caption: row.caption,
+    description: row.description,
     submittedAt: row.submittedAt.toISOString(),
     status: row.status,
     acknowledgedAt: acknowledged.get(row.submissionId) ?? null,

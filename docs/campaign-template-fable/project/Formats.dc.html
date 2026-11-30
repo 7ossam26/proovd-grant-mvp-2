@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Affiliate post formats in the 376:556.5 frame</title>
+<script src="./support.js"></script>
+<script src="./data.js"></script>
+<link rel="stylesheet" href="./campaign.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,100..900&amp;display=swap">
+<style>
+body { margin: 0; background: #f5f5f5; }
+</style>
+</helmet>
+<div style="width: 1740px; padding: 40px; box-sizing: border-box; background: #f5f5f5; color: #000; font-family: 'Inter', system-ui, -apple-system, sans-serif">
+<div style="display: grid; grid-template-columns: repeat(5, 300px); gap: 36px 40px; align-items: start">
+<sc-for list="{{ cards }}" as="c" hint-placeholder-count="5">
+<div style="display: grid; gap: 10px">
+<div style="width: 300px"><dc-import name="PostCard" post-id="{{ c.id }}" hint-size="300px,444px"></dc-import></div>
+<p style="margin: 0; font-size: 13px; line-height: 18px; font-weight: 500; color: #595959">{{ c.kind }}</p>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1740,"height":2586}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      cards: [
+        { id: 'noor-112', kind: 'Newsletter, no artwork', note: 'Approved excerpt reads in the frame; Read opens the reader, the source link opens the issue. Credit: author and publication.' },
+        { id: 'jules-blog', kind: 'Blog article, cover', note: 'Cover at 16:9 above the title; the excerpt is shorter. Same actions as a newsletter.' },
+        { id: 'ftw-link', kind: 'Other website, source only', note: 'No readable content or artwork: the domain, title and one honest action, Open the page. Never shown as a video.' },
+        { id: 'mara-discord', kind: 'Discord, private server', note: 'Speaker, server and channel kept. The excerpt is cleared for public display; there is no original to open.' },
+        { id: 'mara-reddit', kind: 'Reddit, long text', note: 'Long post clamps with a fade and Read all; Open on Reddit goes to the original. Long author names ellipsise in the header.' },
+        { id: 'marcus-review', kind: 'YouTube, video 16:9', note: 'Wide still fitted in the portrait frame; red play is the platform’s. The mention chip jumps to 6:12 in the player.' },
+        { id: 'marcus-short', kind: 'YouTube Short, 9:16', note: 'Tall video fills the frame height, pillarboxed. Overlay carries handle and caption as the platform does.' },
+        { id: 'marcus-live', kind: 'YouTube live replay, embed failed', note: 'Still stays, play is withdrawn, and the card says playback is unavailable here with the source link in its place.' },
+        { id: 'dana-tiktok', kind: 'TikTok, video', note: 'Same tall treatment with TikTok’s mark and side counters. Watch opens the player; the source link opens TikTok.' },
+        { id: 'dana-slides', kind: 'TikTok, photo post, 6 photos', note: 'Browsing photos happens inside the frame (arrows, dots, 1/6). Moving to another post is the outer control under the frame.' },
+        { id: 'priya-carousel', kind: 'Instagram, carousel 4:5', note: 'Order preserved; the inner arrows never change the post. View all opens the photos sheet.' },
+        { id: 'priya-reel', kind: 'Instagram, Reel', note: 'Tall video with the Instagram mark. Playback in the player; Instagram link as the source action.' },
+        { id: 'priya-photo', kind: 'Instagram, single photo 1:1', note: 'A single photo gets no dots or arrows. Caption below.' },
+        { id: 'priya-igtv', kind: 'Instagram, legacy video 4:5', note: 'A 4:5 video keeps its shape with the body below; the mention chip shows the timestamp.' },
+        { id: 'priya-story', kind: 'Instagram Story, expired', note: 'Only an author-approved capture remains, labelled as such. No play, no source link: there is nothing to open.' },
+        { id: 'kenji-x-photos', kind: 'X, text and two photos', note: 'Dark treatment kept. Line breaks preserved, photos in order; Open on X for replies.' },
+        { id: 'kenji-x-text', kind: 'X, text only', note: 'No thumbnail, so nothing pretends to be a video. The thread context is a line, not a fake embed.' },
+        { id: 'kenji-x-gif', kind: 'X, media only (GIF)', note: 'No text: the GIF fills the card with its badge. Watch opens the player.' },
+        { id: 'solo-48', kind: 'Spotify, episode with timestamp', note: 'Artwork, episode, hosts; Spotify’s green play. The marker and Jump to 31:40 exist only because a timestamp was supplied.' },
+        { id: 'solo-apple', kind: 'Apple Podcasts, no timestamp', note: 'Same anatomy in Apple’s light treatment. Without a timestamp there is only Listen.' },
+        { id: 'amaka-lesson', kind: 'Course, lesson with public preview', note: 'Course, lesson, instructor, and the mention in words. Play previews the lesson; Open goes to it.' },
+        { id: 'amaka-restricted', kind: 'Course, restricted, approved excerpt', note: 'A course cover alone proves nothing; here an excerpt from a restricted lesson stands in, labelled.' },
+        { id: 'psu-night', kind: 'Student club, event photos and recap', note: 'Three photos browse inside the frame; the recap reads below. No public permalink, so no source link.' },
+        { id: 'sam-loom', kind: 'Recorded walkthrough (Loom)', note: 'An uploaded or recorded video: still, duration and play; the recording link as the source action.' },
+        { id: 'noor-113', kind: 'Newsletter, second issue, same author', note: 'Distinct work by the same person stays; a repeat submission of the same issue would be one record.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

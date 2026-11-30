@@ -39,18 +39,7 @@ import {
   wrapAbsence,
   type WrapAbsenceId,
 } from '@proovd/shared';
-import {
-  Button,
-  Card,
-  Field,
-  Measure,
-  NO_ACTION,
-  Section,
-  StatePanel,
-  Stat,
-  Tag,
-  Textarea,
-} from '../../../components/index.js';
+import { Button, Card, Field, Measure, NO_ACTION, Section, StatePanel, Stat, Tag, Textarea, LoadFailure } from '../../../components/index.js';
 import { SurfaceLoading, supportMailto } from '../../../features/public/states.js';
 import { NextCampaign } from '../NextCampaign.js';
 import {
@@ -285,7 +274,7 @@ export function WrapChapter({ campaignId }: { campaignId: string }) {
           <h1 className="h2" id="wrap-error">
             We could not load your campaign
           </h1>
-          <StatePanel
+          <LoadFailure
             state="This page did not load"
             whatHappened={failure}
             next="Reload the page. Everything here is read fresh, so nothing was lost."

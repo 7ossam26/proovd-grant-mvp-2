@@ -1,3 +1,7 @@
+import { pitchAssetUrl } from '../affiliates/pitch-media.js';
+import { POST_FILE_LIMIT, postFileExtension, postUploadRef } from '../live/post-file-types.js';
+import { creatorPostSubmissions } from '../db/schema/launch.js';
+import { issuePostUpload, matchesPostFile, readPostUpload } from '../live/post-media.js';
 import { readOptimizedAsset } from '../storage/image-optimization.js';
 /**
  * Matches (2026-11-16) — the affiliates Admin sets for a Founder, and what
@@ -48,7 +52,9 @@ import {
   affiliateInvitationTarget,
   createAffiliate,
   decideMatchPost,
+  editMatchPost,
   endAffiliateMatch,
+  withdrawMatchPost,
   founderSeesProspect,
   issueInvitationLink,
   listAffiliateDirectory,
@@ -60,16 +66,23 @@ import {
   readAffiliateRecord,
   recordAffiliateDecision,
   recordFounderDecision,
+  giftMatchBonus,
+  sendCreatorRequest,
+  answerCreatorRequest,
   removeCampaignMatch,
+  orderCampaignMatches,
   removeMatchPost,
   saveOwnAffiliateDetails,
   setAffiliatePhoto,
   setCampaignMatch,
+  canUploadMatchPost,
+  countPostsAwaitingAdmin,
   submitMatchPost,
   type MatchRefusal,
 } from '../affiliates/matches.js';
 import { publicInstagramGrid } from '../affiliates/instagram.js';
-import { completedTikTokGrid, profileCountProgress } from '../affiliates/profile-grid.js';
+import { completedTikTokGrid, profileCountProgress, useReaderApifyToken } from '../affiliates/profile-grid.js';
+import type { ApifyTokens } from '../integrations/apify-token.js';
 import { socialAccount } from '../affiliates/account-insights.js';
 import { accountInsightImports } from '../affiliates/account-insight-imports.js';
 import { rememberTikTokPosts, rememberBrowserTikTokGrid, finishSavedTikTokViews } from '../affiliates/tiktok-history.js';
@@ -78,7 +91,7 @@ import { tikTokFeedReader } from '../affiliates/tiktok-feed.js';
 import { tikTokImports } from '../affiliates/tiktok-imports.js';
 import { readVideoAddress, SHOWCASE_LIMITS } from '../affiliates/showcase-shape.js';
 import { PASTED_PICTURE_MAX, lookupChannel, readChannelAddress, readPicture, readSitePicture, readXPost, resolveVideo, setAffiliateShowcase, setStatOrder, setStatVisibility, type PublicFetch } from '../affiliates/showcase.js';
-import type { WebGet } from '../affiliates/public-web.js';
+import { webGet, type WebGet } from '../affiliates/public-web.js';
 import { siteIconReader } from '../affiliates/site-icon.js';
 import { isLinkedOriginal, isLinkedVideo, readShowcaseOriginal, readShowcaseVideo, showcaseImageRef, showcaseVideoRef } from '../affiliates/showcase-images.js';
 import { ALLOWED_IMAGE_TYPES, MAX_UPLOAD_BYTES } from '../storage/media.js';
@@ -115,6 +128,8 @@ export interface MatchesRouterDeps {
    * accepted (the test harness, which must not reach the network).
    */
   postStills?: PostStills | undefined;
+  /** The Apify token Admin can change in the panel (2026-11-30). Without it, the server's own. */
+  apify?: ApifyTokens | undefined;
 }
 
 function whoOf(req: Request): PanelActor {
@@ -144,17 +159,21 @@ const param = (req: Request, name: string): string => String(req.params[name] ??
 const bodyOf = (req: Request): Record<string, unknown> =>
   req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? (req.body as Record<string, unknown>) : {};
 
-export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseUrl, notifier, context, localEmailTesting, internalRecipient, publicFetch, publicWeb, spotify, postStills }: MatchesRouterDeps): Router {
+export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseUrl, notifier, context, localEmailTesting, internalRecipient, publicFetch, publicWeb, spotify, postStills, apify }: MatchesRouterDeps): Router {
   const router = Router();
   const admin = requireAdmin(auth);
   const fresh = requireFreshSession(auth, () => readAdminReauthWindowSeconds(db));
   const founder = requireRole(auth, 'founder');
   const affiliate = requireRole(auth, 'affiliate');
   const publicMetrics = channelMetricsReader(publicFetch);
-  const insights = accountInsightImports(db, process.env['APIFY_TIKTOK_FREE_TOKEN']);
+  // The Apify token Admin saved in the panel, else the server's (2026-11-30, `integrations/apify-token.ts`): asked for
+  // on each import, so a change in the panel applies to the next one.
+  const apifyToken = apify ? () => apify.current() : async () => process.env['APIFY_TIKTOK_FREE_TOKEN'] || undefined;
+  if (apify) useReaderApifyToken(() => apify.adminToken());
+  const insights = accountInsightImports(db, apifyToken);
   const publicTikTokFeed = tikTokFeedReader(publicWeb);
-  const useApify = Boolean(process.env['APIFY_TIKTOK_FREE_TOKEN'] && process.env['INSTAGRAM_REELS_READER_URL']);
   const readTikTokAccount: typeof publicTikTokFeed = async (handle, publish) => {
+    const useApify = Boolean(await apifyToken() && process.env['INSTAGRAM_REELS_READER_URL']);
     // Keep the free recent-post preview while the reader handles the full account in one Apify run.
     const preview = await publicTikTokFeed(handle, useApify ? undefined : publish);
     if (preview && 'inventoryComplete' in preview && preview.inventoryComplete)
@@ -248,6 +267,17 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
     await sendCampaignMatches(res, campaignId, 201);
   });
 
+  /** Admin's order for this Founder's affiliates, first to last (2026-12-01): `{ order: associationId[] }`. */
+  router.put(`${ADMIN_MATCHES}/order`, admin, fresh, json, async (req, res) => {
+    const campaignId = param(req, 'campaignId');
+    const result = await orderCampaignMatches(db, whoOf(req), { campaignId, order: bodyOf(req)['order'] });
+    if (!result.ok) {
+      sendRefusal(res, result);
+      return;
+    }
+    await sendCampaignMatches(res, campaignId);
+  });
+
   router.delete(`${ADMIN_MATCHES}/:associationId`, admin, fresh, json, async (req, res) => {
     const campaignId = param(req, 'campaignId');
     const result = await removeCampaignMatch(db, whoOf(req), { campaignId, associationId: param(req, 'associationId') });
@@ -256,6 +286,18 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
       return;
     }
     await sendCampaignMatches(res, campaignId);
+  });
+
+  /**
+   * How many handed-in posts wait on Admin (2026-11-29): the count the panel's Founders tab carries, and each
+   * campaign's share of it. Only a count is read, so the panel can ask again whenever it comes back into view.
+   */
+  router.get('/api/admin/post-submissions/awaiting', admin, async (_req, res) => {
+    const byCampaign = await countPostsAwaitingAdmin(db);
+    let total = 0;
+    for (const waiting of byCampaign.values()) total += waiting;
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ total, campaigns: Object.fromEntries(byCampaign) });
   });
 
   /**
@@ -728,14 +770,55 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
     res.json({ match: result.match });
   });
 
+  /** A bonus gifted from the Founder's homepage: extra percent on this affiliate's own sales (2026-11-29). */
+  router.post('/api/founder/campaigns/:campaignId/matches/:associationId/bonus', founder, json, async (req, res) => {
+    const campaignId = param(req, 'campaignId');
+    if (!(await ownsCampaign(campaignId, req.authUser?.id ?? ''))) {
+      notYours(res);
+      return;
+    }
+    const result = await giftMatchBonus(db, {
+      campaignId,
+      associationId: param(req, 'associationId'),
+      percent: bodyOf(req)['percent'],
+      founderUserId: req.authUser?.id ?? '',
+    });
+    if (!result.ok) {
+      sendRefusal(res, result, 'The bonus was not gifted');
+      return;
+    }
+    res.json({ bonus: result.bonus });
+  });
+
+  /** The Founder's answer to what an affiliate asked of them (2026-11-29): accept, decline, or a reply. */
+  router.post('/api/founder/campaigns/:campaignId/matches/:associationId/requests/:requestId/answer', founder, json, async (req, res) => {
+    const campaignId = param(req, 'campaignId');
+    if (!(await ownsCampaign(campaignId, req.authUser?.id ?? ''))) {
+      notYours(res);
+      return;
+    }
+    const body = bodyOf(req);
+    const result = await answerCreatorRequest(db, {
+      campaignId,
+      associationId: param(req, 'associationId'),
+      requestId: param(req, 'requestId'),
+      answer: body['answer'],
+      reply: body['reply'],
+    });
+    if (!result.ok) {
+      sendRefusal(res, result, 'Your answer was not sent');
+      return;
+    }
+    res.json({ request: result.request });
+  });
+
   /* ══ The affiliate ═══════════════════════════════════════════════════════ */
 
-  const assetUrl = (associationId: string, assetId: string) =>
-    `/api/creator/matches/${encodeURIComponent(associationId)}/assets/${encodeURIComponent(assetId)}`;
+
 
   /** Who they are and every Founder pitch they are set for: what the flow and the homepage draw. */
   router.get('/api/creator/matches', affiliate, async (req, res) => {
-    const view = await readAffiliateMatches(db, req.authUser?.id ?? '', { appBaseUrl, assetUrl });
+    const view = await readAffiliateMatches(db, req.authUser?.id ?? '', { appBaseUrl, assetUrl: pitchAssetUrl });
     res.setHeader('Cache-Control', 'private, no-store');
     if (!view) {
       res.status(404).json({
@@ -776,15 +859,112 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
     res.json({ state: result.state });
   });
 
+  /** What the affiliate asks of the Founder they partner with (2026-11-29): a tone, a meeting, or a message. */
+  router.post('/api/creator/matches/:associationId/requests', affiliate, json, async (req, res) => {
+    const body = bodyOf(req);
+    const result = await sendCreatorRequest(db, {
+      userId: req.authUser?.id ?? '',
+      associationId: param(req, 'associationId'),
+      kind: body['kind'],
+      detail: body['detail'],
+      message: body['message'],
+    });
+    if (!result.ok) {
+      sendRefusal(res, result, 'Your request was not sent');
+      return;
+    }
+    res.status(201).json({ request: result.request });
+  });
+
   /** A post the affiliate made for a partnership: recorded for Admin to see and check (§17). */
+  router.post('/api/creator/matches/:associationId/post-upload', affiliate, json, async (req, res) => {
+    const id = param(req, 'associationId');
+    if (!await canUploadMatchPost(db, req.authUser!.id, id)) { res.sendStatus(404); return; }
+    await issuePostUpload(storage, id, bodyOf(req), res);
+  });
+
+  router.get('/api/post-media/:associationId/:file', requireRole(auth, 'admin', 'founder', 'affiliate'), async (req, res) => {
+    const src = '/api/post-media/' + param(req, 'associationId') + '/' + param(req, 'file');
+    const ref = postUploadRef(src);
+    if (!ref) { res.sendStatus(404); return; }
+    const user = req.authUser!;
+    const posts = creatorPostSubmissions;
+    const [visible] = await db.select({ id: posts.id }).from(posts)
+      .leftJoin(founderClaimProfiles, eq(founderClaimProfiles.campaignId, posts.campaignId))
+      .where(and(eq(posts.associationId, ref.associationId), eq(posts.postUrl, src),
+        user.role === 'affiliate' ? eq(posts.submittedBy, 'user:' + user.id) : undefined,
+        user.role === 'founder' ? and(eq(posts.status, 'passed'), eq(founderClaimProfiles.claimedUserId, user.id)) : undefined)).limit(1);
+    const bytes = visible && await readPostUpload(storage, ref);
+    if (!bytes) { res.sendStatus(404); return; }
+    // Its address is its own content's hash, so it never changes: held for a day, it is not fetched again each time a
+    // card is drawn (2026-11-29, the owner: pictures lagged on the dashboard).
+    res.set({ 'Cache-Control': 'private, max-age=86400', 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; frame-ancestors 'self'" }).type(ref.type);
+    const ranges = req.range(bytes.length);
+    if (ranges === -1) { res.set('Content-Range', 'bytes */' + bytes.length).status(416).end(); return; }
+    if (Array.isArray(ranges) && ranges.type === 'bytes' && ranges.length === 1) {
+      const { start, end } = ranges[0]!;
+      res.set('Content-Range', 'bytes ' + start + '-' + end + '/' + bytes.length).status(206).send(bytes.subarray(start, end + 1));
+      return;
+    }
+    res.send(bytes);
+  });
+
+  router.get('/api/post-preview/document', requireRole(auth, 'admin', 'founder', 'affiliate'), async (req, res) => {
+    const input = req.query['url'];
+    if (typeof input !== 'string' || input.length > 2000 || !URL.canParse(input)) { res.sendStatus(422); return; }
+    const ext = postFileExtension(new URL(input).pathname);
+    if (ext !== 'pdf' && ext !== 'txt') { res.sendStatus(422); return; }
+    const file = await (publicWeb ?? webGet)(input, { maxBytes: POST_FILE_LIMIT });
+    if (!file || !matchesPostFile(file.bytes, ext === 'pdf' ? 'application/pdf' : 'text/plain')) { res.sendStatus(404); return; }
+    res.set({ 'Cache-Control': 'private, max-age=120', 'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; frame-ancestors 'self'" })
+      .type(ext === 'pdf' ? 'application/pdf' : 'text/plain').send(file.bytes);
+  });
+
+  router.get('/api/post-preview/image', requireRole(auth, 'admin', 'founder', 'affiliate'), async (req, res) => {
+    const result = await readSitePicture(req.query['url'], publicWeb);
+    if (!result.ok) { res.sendStatus(404); return; }
+    res.set('Cache-Control', 'private, max-age=300').type(result.type).send(result.bytes);
+  });
+
+  router.get('/api/post-preview', requireRole(auth, 'admin', 'founder', 'affiliate'), async (req, res) => {
+    const url = req.query['url'];
+    if (typeof url !== 'string' || url.length > 2000) { res.sendStatus(422); return; }
+    res.set('Cache-Control', 'private, max-age=120');
+    if (/^https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\//i.test(url)) {
+      const result = await readXPost(url, publicFetch);
+      res.json(result.ok ? { message: result.message } : {});
+    } else if (readVideoAddress(url)?.platform === 'tiktok') {
+      const target = readVideoAddress(url)?.id ? url : (await (publicWeb ?? webGet)(url, { maxBytes: 2_000_000 }))?.url ?? url;
+      const result = await resolveVideo(target, publicFetch, PASTED_PICTURE_MAX);
+      res.json(result.ok ? { video: result.video } : {});
+    } else {
+      const result = await readPost(url, undefined, publicWeb);
+      res.json(result.ok ? { post: result.post } : {});
+    }
+  });
+
   router.post('/api/creator/matches/:associationId/posts', affiliate, json, async (req, res) => {
     const body = bodyOf(req);
+    // A TikTok share link (vm.tiktok.com, tiktok.com/t/…, what the app's Share copies) names no video until it
+    // is followed (2026-11-29): kept as it was, the Founder's Live Posts had no still and no player for it. It is
+    // followed here, as the post preview does, and kept as the video's own address; a post's address can't change
+    // once it is handed in. One that leads nowhere is kept as it was pasted.
+    let url = body['url'];
+    if (typeof url === 'string' && url.length <= 2000 && readVideoAddress(url)?.platform === 'tiktok' && !readVideoAddress(url)?.id) {
+      const landed = (await (publicWeb ?? webGet)(url, { maxBytes: 2_000_000 }).catch(() => null))?.url;
+      const video = landed ? readVideoAddress(landed) : null;
+      if (video?.platform === 'tiktok' && video.id) url = video.url;
+    }
     const result = await submitMatchPost(db, {
       userId: req.authUser?.id ?? '',
       associationId: param(req, 'associationId'),
-      url: body['url'],
+      url,
       channel: body['channel'],
-    });
+      caption: body['caption'],
+      description: body['description'],
+    }, storage);
     if (!result.ok) {
       sendRefusal(res, result, 'Your post was not handed in');
       return;
@@ -804,6 +984,38 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
       );
     }
     res.status(result.alreadyHandedIn ? 200 : 201).json({ post: result.post });
+  });
+
+  /** The affiliate changes what they wrote about one of their posts, and where it went up (2026-11-30). */
+  router.patch('/api/creator/matches/:associationId/posts/:postId', affiliate, json, async (req, res) => {
+    const body = bodyOf(req);
+    const result = await editMatchPost(db, {
+      userId: req.authUser?.id ?? '',
+      associationId: param(req, 'associationId'),
+      postId: param(req, 'postId'),
+      caption: body['caption'],
+      description: body['description'],
+      channel: body['channel'],
+    });
+    if (!result.ok) {
+      sendRefusal(res, result, 'Your post was not changed');
+      return;
+    }
+    res.json({ post: result.post });
+  });
+
+  /** The affiliate takes one of their posts back (2026-11-30): it stops counting and the Founder no longer sees it. */
+  router.delete('/api/creator/matches/:associationId/posts/:postId', affiliate, async (req, res) => {
+    const result = await withdrawMatchPost(db, {
+      userId: req.authUser?.id ?? '',
+      associationId: param(req, 'associationId'),
+      postId: param(req, 'postId'),
+    });
+    if (!result.ok) {
+      sendRefusal(res, result, 'Your post was not removed');
+      return;
+    }
+    res.json({ removed: true });
   });
 
   router.post('/api/creator/matches/:associationId/end', affiliate, json, async (req, res) => {
@@ -829,9 +1041,22 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
     try {
       const object = await readOptimizedAsset(db, storage, param(req, 'assetId'), asset.storageKey);
       res.setHeader('Content-Type', object.contentType);
-      res.setHeader('Cache-Control', 'private, no-store');
+      // An upload never changes under its id: held for an hour, the founder's logo and product shots are there at once
+      // each time the affiliate's dashboard draws them again (2026-11-29, the owner: they lagged or didn't show).
+      res.setHeader('Cache-Control', 'private, max-age=3600');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+      if (/^(audio|video)\//.test(object.contentType)) {
+        const bytes = object.body;
+        res.set('Accept-Ranges', 'bytes');
+        const ranges = req.range(bytes.length);
+        if (ranges === -1) { res.set('Content-Range', 'bytes */' + bytes.length).status(416).end(); return; }
+        if (Array.isArray(ranges) && ranges.type === 'bytes' && ranges.length === 1) {
+          const { start, end } = ranges[0]!;
+          res.set('Content-Range', `bytes ${start}-${end}/${bytes.length}`).status(206).send(bytes.subarray(start, end + 1));
+          return;
+        }
+      }
       res.send(object.body);
     } catch {
       res.status(404).json({ error: 'not_found' });

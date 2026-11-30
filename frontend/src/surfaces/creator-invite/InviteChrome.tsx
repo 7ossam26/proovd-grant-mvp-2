@@ -129,6 +129,8 @@ export function PlatformIcon({ platform }: { platform: string | null }) {
   if (platform === 'youtube') return <svg className="ci-icon" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#ff0000" /><path d="M11 5.6v8.8l7.6-4.4z" fill="#fff" /></svg>;
   if (platform === 'tiktok') return <svg className="ci-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 3c.4 2.2 1.8 3.7 4 4v3.1a7.3 7.3 0 0 1-4-1.2v6.3A6.1 6.1 0 1 1 10.5 9v3.2a3 3 0 1 0 2.9 3V3h3.2Z" fill="#111" /></svg>;
   if (platform === 'instagram') return <svg className="ci-icon" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="ci-ig" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#f9b13a" /><stop offset=".5" stopColor="#e1306c" /><stop offset="1" stopColor="#7b3fe4" /></linearGradient></defs><rect x="2" y="2" width="20" height="20" rx="6" fill="url(#ci-ig)" /><circle cx="12" cy="12" r="4.3" fill="none" stroke="#fff" strokeWidth="2" /><circle cx="17.4" cy="6.6" r="1.3" fill="#fff" /></svg>;
-  if (platform === 'podcast') return <svg className="ci-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="#7b3fe4" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="#7b3fe4" strokeWidth="2" strokeLinecap="round" /></svg>;
-  return <svg className="ci-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#41ed98" /><path d="m8 12.5 2.6 2.6L16.5 9" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+  // A podcast is Spotify's mark on the affiliate's side (2026-11-29, the owner), as the Founder's side already draws it (ChannelLogo).
+  if (platform === 'podcast') return <img className="ci-icon" src="/assets/social-spotify.svg" alt="" />;
+  // A channel with no logo of its own shows no mark at all (owner, 2026-11-29: no stand-in check mark).
+  return null;
 }

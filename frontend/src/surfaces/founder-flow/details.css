@@ -137,6 +137,10 @@
 .ff-hl .ff-hl__art[data-art='avatar'] { position:relative; overflow:hidden; background:hsl(184 84% 80%); }
 .ff-hl__art-figure { position:absolute; left:50%; bottom:-6%; height:90%; width:auto; max-width:none; transform:translateX(-50%); pointer-events:none; user-select:none; }
 .ff-hl .ff-hl__art[data-art='photo'] { object-fit:cover; object-position:center; }
+/* No picture chosen yet (2026-11-30): their initial, as an affiliate's photo shows one
+   (creator-invite.css `.ci-photo__initial`), sized by the frame so every breakpoint keeps it. */
+.ff-hl .ff-hl__art--initial { display:grid; place-items:center; overflow:hidden; background:#e7efe9; container-type:size; }
+.ff-hl__art--initial > span { color:#013f17; font:700 46cqh/1 'Satoshi',sans-serif; user-select:none; }
 
 /* Phones: "Good to have you, [username]!" — the username is an inline field in
    the headline, as wide as what is typed (a hidden copy of the text sizes the
@@ -172,3 +176,4 @@
  .ff-hl__art-blur { position:absolute; inset:-30px; width:calc(100% + 60px); height:calc(100% + 60px); max-width:none; object-fit:cover; filter:blur(22px) saturate(1.15); pointer-events:none; user-select:none; }
  .ff-hl__art-photo { position:relative; display:block; width:100%; height:100%; object-fit:contain; }
 }
+.ff-hl .ff-hl__cta:disabled { opacity: .5; cursor: default; }

@@ -11,7 +11,7 @@ import { FlowBackButton, FlowPageHeader } from './FlowMobileChrome.js';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { ORDER_THRESHOLD_IS_A_COUNT } from '@proovd/shared';
-import { NO_ACTION, StatePanel } from '../../components/index.js';
+import { NO_ACTION, LoadFailure } from '../../components/index.js';
 import {
   referenceDrawerClose,
   referenceDrawerOpen,
@@ -49,7 +49,8 @@ const SCREENS = {
     label: 'Order threshold, in pre-orders',
     example: '100',
     limit: 'Min.  40',
-    body: ORDER_THRESHOLD_IS_A_COUNT,
+    // What the number should be, in the owner's words (2026-12-01); how charging works stays in Help.
+    body: 'This is the number of pre-orders. It should be high enough that you and your affiliates are excited, and reachable in 14 days.',
     show: (n: number) => n.toLocaleString('en-US'),
     min: 40,
     max: null,
@@ -94,7 +95,7 @@ export function ThresholdStep() {
     return (
       <FlowPage pageId="threshold" param={campaignId}>
         <div className="ff-threshold__state">
-          <StatePanel state="We could not open your campaign page" whatHappened={build.failure}
+          <LoadFailure state="We could not open your campaign page" whatHappened={build.failure}
             next="Reload the page. Everything you have already saved is on your campaign."
             owner="Proovd" nextUpdate="As soon as you reload" action={NO_ACTION}
             reference={campaignId} getHelp={{ href: '/support' }} ring />

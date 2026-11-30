@@ -44,7 +44,7 @@ const asset = (name: string) => `/assets/creator-matches/${name}.png`;
 export const REFERENCE_CREATOR_MATCHES: CreatorMatch[] = [
   {
     id: 'reference-david', name: 'David warhul', handle: '@davewarhul',
-    avatar: asset('avatar-1'), portrait: asset('david-portrait'),
+    avatar: asset('avatar-1'), portrait: '/assets/creator-matches/david-portrait.webp',
     followers: '96K', reach: '410K', engagement: '9.2%',
     bio: 'Fast product discovery videos for Cairo and Alexandria. Good at turning comments into follow-up videos.',
     socials: [

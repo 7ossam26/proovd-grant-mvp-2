@@ -66,7 +66,6 @@ export function PageExtras(props: {
 const PICTURE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif';
 const PICTURE_TYPE = /^image\/(png|jpeg|webp|gif)$/i;
 /** The page's own sample, which it shows there until a campaign has a picture (`Main.dc.html`). */
-const SAMPLE_SHOT = '/campaign-reference/assets/83382832cc373dfab3d5542a8c137aa0.webp';
 
 /** Why a file cannot be that picture, or null when it can go up. Said before anything is sent. */
 export function workflowShotProblem(file: File): string | null {
@@ -132,7 +131,7 @@ export function WorkflowShotEditor({
     ? { src: own.src, from: 'Replaced with your picture' }
     : first
       ? { src: first.src, from: 'The Founder’s first product shot' }
-      : { src: SAMPLE_SHOT, from: 'The page’s sample' };
+      : { src: null, from: 'No product shot yet' };
   const off = live || busy !== null;
   return (
     <section className="record-group page-extras" aria-labelledby={`${id}-title`}>
@@ -144,11 +143,13 @@ export function WorkflowShotEditor({
         <p className="page-extras__hint">
           {live
             ? 'The campaign is live. This picture changes before launch, like the page’s other files.'
-            : 'The picture in the page’s “Keep the moment” section. Left alone, it is the Founder’s first product shot (the page’s sample until there is one). Put another picture there, or go back to the default at any time before launch. PNG, JPEG, WebP or GIF, up to 25 MB.'}
+            : 'The picture in the page’s “Keep the moment” section. Left alone, it is the Founder’s first product shot (a placeholder until there is one). Put another picture there, or go back to the default at any time before launch. PNG, JPEG, WebP or GIF, up to 25 MB.'}
         </p>
         <ul className="content-media__visuals">
           <li>
-            <img src={shown.src} alt="The picture in “Keep the moment” now" loading="lazy" />
+            {shown.src
+              ? <img src={shown.src} alt="The picture in “Keep the moment” now" loading="lazy" />
+              : <span className="content-media__none">The page shows a placeholder until the Founder adds a product shot.</span>}
             <span className="content-media__tile-actions">
               <span>On the page now</span>
             </span>

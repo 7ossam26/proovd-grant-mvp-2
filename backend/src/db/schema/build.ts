@@ -125,6 +125,12 @@ export const campaignRewardPackages = pgTable(
     title: text('title').notNull(),
     priceCents: bigint('price_cents', { mode: 'bigint' }).notNull(),
     afterLaunchPriceCents: bigint('after_launch_price_cents', { mode: 'bigint' }),
+    /**
+     * How often the plan's prices are charged (2026-11-30): `month`, `year`, or the
+     * Founder's own words (`every 3 months`, `once`). Null on plans saved before it
+     * existed, which show no period.
+     */
+    billingPeriod: text('billing_period'),
     contents: text('contents').notNull(),
     fulfillmentCommitment: text('fulfillment_commitment').notNull(),
     delivery: text('delivery').notNull(),

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useParams, useSearchParams } from 'react-router';
 import { founderFlowPath } from '@proovd/shared';
 import { SurfaceLoading } from '../../features/public/states.js';
-import { StatePanel, NO_ACTION } from '../../components/index.js';
+import { NO_ACTION, LoadFailure } from '../../components/index.js';
 import { describeSaveState } from '../../lib/autosave.js';
 import type { WorkspaceState } from '../founder/api.js';
 import { stageRelayIn } from '../../components/anim.js';
@@ -14,6 +14,7 @@ import { bonusReturn } from './bonusReturn.js';
 import { useSetupWorkspace, type SetupWorkspace } from './useSetup.js';
 import { usePhoneLayout } from './usePhoneLayout.js';
 import { DiscountPill } from './DiscountPill.js';
+import { useToast } from '../../motion/MotionProvider.js';
 import './colors.css';
 
 const SLOTS = 4;
@@ -72,7 +73,7 @@ export function ColorStep() {
     return (
       <FlowPage pageId="color" param={campaignId}>
         <div className="ff-col__failure">
-          <StatePanel
+          <LoadFailure
             state="We could not open your campaign"
             whatHappened={setup.failure}
             next="Reload the page. Nothing you have saved is affected — this is only about reading it back."
@@ -146,6 +147,24 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
     autosave.queue({ brandColors: next });
   }, [autosave]);
 
+  /*
+    The first colour adds itself (2026-12-01, the owner: "if the user moves the color around add the first color for
+    them and make a toast pop up saying color added"). Once a Founder with an empty palette lets go of the picker (or
+    stops nudging it with the arrow keys), the colour they landed on goes in as their first, and a toast says so.
+    Once a visit, only in Color (a gradient is still being built), and never over a palette that has colours. A code
+    typed into the box is left to Add or Enter: they may still be reaching for the button.
+  */
+  const toast = useToast();
+  const firstAdd = useRef<{ done: boolean; timer?: number }>({ done: false });
+  const latestCommit = useRef<(auto?: boolean) => boolean>(() => false);
+  const addFirstSoon = useCallback((after: number) => {
+    const first = firstAdd.current;
+    if (first.done) return;
+    window.clearTimeout(first.timer);
+    first.timer = window.setTimeout(() => { latestCommit.current(true); }, after);
+  }, []);
+  useEffect(() => () => window.clearTimeout(firstAdd.current.timer), []);
+
   function validRgb(value: string) {
     const parts = value.split(',').map((part) => part.trim());
     return parts.length === 3 && parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255);
@@ -167,6 +186,8 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
       if (locked) return;
       const el = event.currentTarget;
       setHexDraft(null);
+      // A new press is still choosing: the first colour waits for its release.
+      window.clearTimeout(firstAdd.current.timer);
 
       const apply = (ev: PointerEvent | React.PointerEvent) => {
         const r = el.getBoundingClientRect();
@@ -189,13 +210,14 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
         el.removeEventListener('pointermove', move);
         el.removeEventListener('pointerup', up);
         el.removeEventListener('pointercancel', up);
+        addFirstSoon(150);
       };
       el.addEventListener('pointermove', move);
       el.addEventListener('pointerup', up);
       el.addEventListener('pointercancel', up);
       apply(event);
     },
-    [locked],
+    [locked, addFirstSoon],
   );
 
   /**
@@ -223,6 +245,29 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
     setHexDraft(null);
     if (ds) setS((current) => Math.min(1, Math.max(0, current + ds)));
     if (dv) setV((current) => Math.min(1, Math.max(0, current + dv)));
+    addFirstSoon(900);
+  }
+
+  /** The direction dial: pressing or dragging on it points the gradient where the pointer is. */
+  function turnDial(event: React.PointerEvent<HTMLSpanElement>) {
+    if (locked) return;
+    event.preventDefault();
+    const el = event.currentTarget;
+    const point = (ev: PointerEvent | React.PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      const degrees = Math.atan2(ev.clientX - (r.left + r.width / 2), (r.top + r.height / 2) - ev.clientY) * 180 / Math.PI;
+      setAngle(Math.round((degrees + 360) % 360));
+    };
+    try { el.setPointerCapture(event.pointerId); } catch { /* as the plane's drag: it still tracks */ }
+    const up = () => {
+      el.removeEventListener('pointermove', point);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+    };
+    el.addEventListener('pointermove', point);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    point(event);
   }
 
   function hueKeys(event: React.KeyboardEvent<HTMLDivElement>) {
@@ -237,19 +282,26 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
     event.preventDefault();
     setHexDraft(null);
     setH((current) => Math.min(360, Math.max(0, current + dh)));
+    addFirstSoon(900);
   }
 
 
-  function commit() {
-    if (locked || !validInput) return;
-    if (saved.length >= SLOTS) { setSaid('You have four colors saved. Remove one to add another.'); return; }
-    if (saved.includes(paint.toLowerCase())) { setSaid('This color is already in your palette.'); return; }
+  /** Adds what is picked. `auto`: the first colour adding itself, which says so in a toast instead. */
+  function commit(auto = false): boolean {
+    if (locked || !validInput) return false;
+    if (auto && (firstAdd.current.done || mode !== 'color' || saved.length > 0)) return false;
+    if (saved.length >= SLOTS) { setSaid('You have four colors saved. Remove one to add another.'); return false; }
+    if (saved.includes(paint.toLowerCase())) { setSaid('This color is already in your palette.'); return false; }
     const line = `${paint} - `;
     pendingCelebration.current = true;
     write(colors.trim() ? `${colors.trimEnd()}\n${line}` : line);
     void autosave.flush();
-    setSaid(mode === 'gradient' ? 'Gradient added.' : `${draft} added.`);
+    firstAdd.current.done = true;
+    if (auto) { setSaid(''); toast('Color added', { hold: 1.2 }); }
+    else setSaid(mode === 'gradient' ? 'Gradient added.' : `${draft} added.`);
+    return true;
   }
+  latestCommit.current = commit;
   function removeColor(value: string) {
     if (locked) return;
     pendingCelebration.current = false;
@@ -288,7 +340,9 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
           <div id="color-picker" role="tabpanel" aria-labelledby={`color-tab-${mode}`}>
             {mode === 'gradient' && <div className="ff-colors__gradient">
               <div aria-label="Gradient stops">{currentStops.map((value, index) => <button type="button" key={index} aria-label={`Edit gradient stop ${index + 1}`} aria-pressed={stop === index} style={{ background: value }} onClick={() => changeStop(index)} />)}</div>
-              <label className="ff-colors__angle"><span>Angle</span><input aria-label="Gradient angle" type="range" min="0" max="360" step="1" value={angle} disabled={locked} onChange={(event) => setAngle(Number(event.target.value))} /><output>{angle}{String.fromCharCode(176)}</output></label>
+              {/* The degrees, and beside them which way the colours run (2026-11-30, the owner: "most people don't know
+                  degrees"): an arrow turned as the gradient is, 0 pointing up. It can be turned by hand too. */}
+              <label className="ff-colors__angle"><span>Angle</span><input aria-label="Gradient angle" type="range" min="0" max="360" step="1" value={angle} disabled={locked} style={{ '--along': angle / 360 } as React.CSSProperties} onChange={(event) => setAngle(Number(event.target.value))} /><span className="ff-colors__dial" aria-hidden="true" onPointerDown={turnDial}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m-4.5 4.5L12 5l4.5 4.5" transform={`rotate(${angle} 12 12)`} /></svg></span><output>{angle}{String.fromCharCode(176)}</output></label>
             </div>}
             <div className="ff-colors__plane" style={{ backgroundColor: hsvHex(h, 1, 1) }} tabIndex={locked ? -1 : 0} role="group" aria-label="Pick a shade. Left and right change saturation; up and down change brightness." onPointerDown={(event) => startDrag(event, 'sv')} onKeyDown={planeKeys}>
               <span className="ff-colors__handle" style={{ left: `${s * 100}%`, top: `${(1 - v) * 100}%` }} />
@@ -319,7 +373,7 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
             const color = saved[index];
             if (!color && index === saved.length) return <div key={`draft-${index}`} className="ff-colors__addcard" data-palette-slot={index + 1} data-stage-each>
               <div style={{ background: paint }} aria-label="Selected color preview" />
-              <button type="button" disabled={locked || !validInput} onClick={commit}>Add</button>
+              <button type="button" disabled={locked || !validInput} onClick={() => commit()}>Add</button>
             </div>;
             return color ? <div key={color} className="ff-colors__saved" data-palette-slot={index + 1} data-stage-each style={{ background: color }}>
               <button type="button" aria-label={`Remove ${color.toUpperCase()}`} disabled={locked} onClick={() => removeColor(color)}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 6 12 12M18 6 6 18" /></svg></button>

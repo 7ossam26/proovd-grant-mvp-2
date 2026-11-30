@@ -9,7 +9,7 @@ import { LEADERBOARD, MONEY_RAISED, ordinal, type LeaderboardCreator, type Raise
 import { endMatch } from '../creator/api.js';
 import { linkText, resourcesFor } from './creator-home-data.js';
 import type { Invite } from './invite.js';
-import { aboutFor, matchOf, postsFor, updateMatch, type Pitch, type PostPlatform, type SubmittedPost } from './pitches.js';
+import { aboutFor, matchOf, postsFor, updateMatch, type Pitch, type ScriptPitch, type SubmittedPost } from './pitches.js';
 
 /* ── The creator leaderboard ──────────────────────────────────────────────── */
 
@@ -106,6 +106,8 @@ export function campaignRaised(pitch: Pitch, board: readonly LeaderboardCreator[
 
 export interface FounderNote { text: string; at: string }
 export interface CampaignPost extends SubmittedPost {
+  /** One the Creator handed in (an account's, or this visit's): theirs to edit or take back. The sample's figures' posts are not. */
+  own?: boolean;
   /** A still from the video, as the platform shows it in a grid; null until it's been fetched. */
   thumb: string | null;
   /** How it's doing, once it's been tracked a while; null for a post just handed in. */
@@ -131,7 +133,7 @@ const SAMPLE_POSTS: Record<string, readonly SamplePost[]> = {
       notes: [{ text: 'The before-and-after at the start is perfect. Could you pin your link in the first comment? A few people asked where to get it.', at: '2026-11-07T09:10:00Z' }],
     },
     {
-      path: reel('DBx3kQ2tVnz'), platform: 'instagram', at: '2026-11-03T16:05:00Z', thumb: '/assets/creator-invite/clipzy/shot-1.webp', views: 9_200, clicks: 174,
+      path: reel('DBx3kQ2tVnz'), platform: 'instagram', at: '2026-11-03T16:05:00Z', thumb: null, views: 9_200, clicks: 174,
       notes: [{ text: 'Love this one! Try the 15 second script next, it’s converting best for the other creators.', at: '2026-11-04T11:30:00Z' }],
     },
   ],
@@ -157,13 +159,13 @@ const SAMPLE_POSTS: Record<string, readonly SamplePost[]> = {
 
 /** A campaign's posts, newest first: those handed in on this visit, then (for the sample) the ones behind its figures. */
 export function campaignPosts(invite: Invite, pitch: Pitch): readonly CampaignPost[] {
-  const handed = [...postsFor(invite, pitch)].reverse().map(post => ({ ...post, thumb: null, views: null, clicks: null, notes: [] }));
+  const handed = [...postsFor(invite, pitch)].reverse().map(post => ({ ...post, own: true, thumb: null, views: null, clicks: null, notes: [] }));
   const handle = invite.profile.handle.replace(/^@/, '').trim() || 'you';
   const sample = invite.sample && pitch.running ? SAMPLE_POSTS[pitch.id] ?? [] : [];
   return [...handed, ...sample.map(({ path, ...post }) => ({ ...post, url: path(handle) }))];
 }
 
-export const PLATFORM_NAME: Record<PostPlatform, string> = { tiktok: 'TikTok', instagram: 'Instagram', youtube: 'YouTube', other: 'Web' };
+export { POST_CHANNEL_NAMES as PLATFORM_NAME } from './pitches.js';
 
 /** 6 Nov, as the founder dash writes its dates. */
 export const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -186,7 +188,7 @@ const quote = (text: string) => `“${text.replace(/[.]$/, '')}.”`.replace(/([
  * wrong without it, what it does, and the way to it. A pitch that's missing a
  * part gets a direction there instead.
  */
-export function scriptsFor(pitch: Pitch): readonly CampaignScript[] {
+export function scriptsFor(pitch: ScriptPitch): readonly CampaignScript[] {
   const hooks = resourcesFor(pitch)?.hooks ?? [];
   const about = aboutFor(pitch);
   const hook = (index: number) => hooks[index] ?? hooks[0] ?? (pitch.problem ? firstSentence(pitch.problem) : about ?? `You need to see ${pitch.product}.`);
@@ -239,7 +241,7 @@ export function scriptText(pitch: Pitch, script: CampaignScript, link: string): 
 /* ── Hooks ────────────────────────────────────────────────────────────────── */
 
 /** The campaign's openers: the founder's hooks, or lines made from what the founder wrote. */
-export function hooksFor(pitch: Pitch): readonly string[] {
+export function hooksFor(pitch: ScriptPitch): readonly string[] {
   const written = resourcesFor(pitch)?.hooks ?? [];
   if (written.length) return written;
   const about = aboutFor(pitch);
@@ -277,7 +279,10 @@ export function assetFiles(invite: Invite, pitch: Pitch): KitFile[] {
   const link = linkText(invite, pitch);
   return [
     ...(pitch.interview ? [{ name: `founder-interview/interview${extensionOf(pitch.interview)}`, url: pitch.interview }] : []),
-    ...pitch.shots.map((shot, index) => ({ name: `product-shots/shot-${index + 1}${extensionOf(shot)}`, url: shot })),
+    ...(pitch.media?.audio ? [{ name: 'founder-interview/recording.' + ({ 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/webm': 'webm', 'audio/ogg': 'ogg' }[pitch.media.audio.contentType.split(';')[0]!] ?? 'audio'), url: pitch.media.audio.src }] : []),
+    ...(pitch.media?.transcript ? [{ name: 'founder-interview/transcript.txt', text: pitch.media.transcript }] : []),
+    ...(pitch.media?.visuals.filter(item => item.kind === 'video').map((item, i) => ({ name: 'product-videos/video-' + (i + 1) + extensionOf(item.src), url: item.src })) ?? []),
+    ...(pitch.media ? pitch.media.visuals.filter(item => item.kind === 'image').map(item => item.src) : pitch.shots).map((shot, index) => ({ name: `product-shots/shot-${index + 1}${extensionOf(shot)}`, url: shot })),
     ...(pitch.logo ? [{ name: `brand/logo${extensionOf(pitch.logo)}`, url: pitch.logo }] : []),
     ...(pitch.colors.length ? [{ name: 'brand/colours.txt', text: `${pitch.product} brand colours\n\n${pitch.colors.map(color => color.toUpperCase()).join('\n')}\n` }] : []),
     ...scriptsFor(pitch).map(script => ({ name: `scripts/${script.seconds}s-script.txt`, text: `${scriptText(pitch, script, link)}\n` })),
@@ -287,7 +292,8 @@ export function assetFiles(invite: Invite, pitch: Pitch): KitFile[] {
 /** What the assets zip holds, in the card's words. */
 export function assetContents(pitch: Pitch): string[] {
   return [
-    ...(pitch.interview ? ['The founder interview'] : []),
+    ...(pitch.media?.audio || pitch.media?.transcript || pitch.interview ? ['The founder interview'] : []),
+    ...(pitch.media?.visuals.some(item => item.kind === 'video') ? ['Product videos'] : []),
     ...(pitch.shots.length ? ['All product shots'] : []),
     ...(pitch.logo || pitch.colors.length ? ['All logo and brand related files'] : []),
     'Scripts for 15, 30 and 90 second videos',

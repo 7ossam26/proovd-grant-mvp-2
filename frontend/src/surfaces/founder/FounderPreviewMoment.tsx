@@ -9,8 +9,14 @@
  * sticker and its count step aside to the left and a sentence rises in beside
  * them, a word at a time through its own line: that this is how their company
  * could look in two weeks, and that it is there to make them comfortable. The
- * count runs on to 100%, and the whole of it lifts away: the dark field
- * itself goes up, off the sky that was under it, and the recap plays there.
+ * count runs on to 100%, and the sticker and the sentence rise away. Then
+ * DEMO (2026-11-30, the owner, then: "white and to stretch up and then up again
+ * off the screen not horizontally and make it quicker and make it smoother and
+ * make it bigger"): one big white word rises from below the window stretched
+ * tall, settles in the middle, and stretches up again off the top. (A flashing
+ * version was tried after it, and the owner went back to this one.)
+ * Then the dark field itself goes up, off the sky that was under it, and the
+ * recap plays there.
  *
  * The load is for show, and always takes the same seven seconds (the user: "a
  * fake load", first five seconds, then "make it 7 seconds"); nothing is measured. A click, Enter,
@@ -52,6 +58,18 @@ const ASIDE_S = 1.1;
 const PICTURE_WAIT_MS = 1200;
 /** Phones and small tablets stack the two rather than set them side by side (founder-preview.css). */
 const NARROW = 700;
+/** DEMO's beat: in, held, and out, all on the one timeline. */
+/** DEMO's one move, from below the window to above it, in seconds. */
+const DEMO_S = 0.85;
+/**
+ * Fast in, slowest through the middle without ever stopping, fast out (2026-11-30, the owner: its pause "comes off
+ * more glitchy remove it"). A cubic that is still at the middle, mixed with a straight line so it never quite is:
+ * through the middle it moves at about a fifth of an even pace.
+ */
+const throughTheMiddle = (t: number) => {
+  const from = 2 * t - 1;
+  return 0.18 * t + 0.82 * (0.5 + 0.5 * Math.sign(from) * Math.abs(from) ** 3);
+};
 /** The design is drawn 2000 × 1239; the sticker and its count move 521 of that to the left. */
 const DESIGN = { width: 2000, height: 1239, aside: 521 };
 
@@ -238,6 +256,8 @@ export function PreviewMoment({ label, sentence, recap, onGone, fromNight = fals
     const words = all('[data-word]');
     const say = all('[data-say]');
     const recapStage = all('[data-recap]');
+    const demo = all('[data-demo]');
+    const word = all('[data-demo-word]');
     const skipButton = all('[data-skip]');
 
     // The night comes up over the page. The sky waits under it, close, for the recap: out of sight until the
@@ -253,6 +273,11 @@ export function PreviewMoment({ label, sentence, recap, onGone, fromNight = fals
     // Out of sight until their turn, from the first frame.
     g.set([...crank, ...row], { autoAlpha: 0 });
     g.set(words, { yPercent: 118 });
+    g.set(demo, { autoAlpha: 0 });
+    // DEMO starts below the window and leaves above it: a little over half the window's height from the middle.
+    const below = Math.round(window.innerHeight * 0.75);
+    // How far the sticker and its count rise as they go.
+    const rise = Math.round(window.innerHeight * 0.14);
 
     const loaded = { value: 0 };
     const tl = g.timeline({ paused: true, onComplete: finish });
@@ -264,17 +289,31 @@ export function PreviewMoment({ label, sentence, recap, onGone, fromNight = fals
       // They step aside in one long, soft move, and the sentence rises in beside them as they land.
       .to(load, { ...aside, duration: ASIDE_S, ease: 'power3.inOut' }, ASIDE_AT_S)
       .fromTo(words, { yPercent: 118 }, { yPercent: 0, duration: 0.95, ease: 'power3.out', stagger: 0.04 }, ASIDE_AT_S + ASIDE_S * 0.45)
-      // Loaded: a beat at 100%, and it all lifts away. The sentence and the sticker go first, as they always
-      // did, and the night follows them up, off the sky that has been waiting under it.
+      // Loaded: a beat at 100%, and the sentence and the sticker rise away, the words up out of their lines and
+      // the sticker with its count up and out of sight.
       .addLabel('out', LOAD_S + 0.35)
-      .to(words, { yPercent: -118, duration: 0.5, ease: 'power2.in', stagger: 0.018 }, 'out')
-      .to(load, { autoAlpha: 0, yPercent: -6, duration: 0.45, ease: 'power2.in' }, 'out+=0.05')
-      .set(sky, { autoAlpha: 1 }, 'out')
-      .addLabel('sheet', 'out+=0.3')
+      .to(words, { yPercent: -118, duration: 0.42, ease: 'power3.in', stagger: 0.01 }, 'out')
+      .to(load, { y: `-=${rise}`, autoAlpha: 0, duration: 0.45, ease: 'power3.in' }, 'out')
+      // The sky is made ready under the night while the count runs, once the night is whole: drawn for the first
+      // time here, its picture would cost the rise and DEMO a frame (2026-11-30).
+      .set(sky, { autoAlpha: 1 }, fromNight ? 0.2 : 0.6)
+      // As the last word leaves: everything is going up, so DEMO rising after it reads as one move.
+      .addLabel('demo', `out+=${0.42 + 0.01 * words.length - 0.05}`)
+      // The sticker stops being cut out once it is out of sight, so DEMO, the lift and the recap after it have
+      // every frame to themselves.
+      .call(() => haltCrank.current(), null, 'demo')
+      // DEMO, one word moving as one, in one move: up from below the window stretched tall, through the middle at
+      // its slowest and its own size, and stretching tall again up off the top. No stop anywhere (throughTheMiddle).
+      .set(demo, { autoAlpha: 1 }, 'demo')
+      .fromTo(word, { y: below }, { y: -below, duration: DEMO_S, ease: throughTheMiddle, force3D: true }, 'demo')
+      // The stretch lets go on the way in, so the word reads as it passes, and takes hold again on the way out.
+      .fromTo(word, { scaleY: 3.6 }, { scaleY: 1, duration: DEMO_S / 2, ease: 'power3.out', force3D: true }, 'demo')
+      .to(word, { scaleY: 4, duration: DEMO_S / 2, ease: 'power3.in', force3D: true }, `demo+=${DEMO_S / 2}`)
+      .set(demo, { autoAlpha: 0 }, `demo+=${DEMO_S}`)
+      // As DEMO goes, the night goes up after it, off the sky that has been waiting under it: the same way, so the
+      // word riding up on it only speeds it on.
+      .addLabel('sheet', `demo+=${DEMO_S * 0.78}`)
       .call(enterRecap, null, 'sheet')
-      // The sticker stops being cut out as the night starts to go (it is most of the way faded, and still from
-      // here), so that the lift and the recap after it have every frame to themselves.
-      .call(() => haltCrank.current(), null, 'sheet')
       .to(night, { yPercent: -100, duration: 0.9, ease: 'power2.inOut' }, 'sheet')
       // The sky settles once and then rests: a picture this size that keeps drifting shimmers.
       .fromTo(sky, { scale: 1.1 }, { scale: 1, duration: 2.4, ease: 'power2.out' }, 'sheet')
@@ -306,8 +345,8 @@ export function PreviewMoment({ label, sentence, recap, onGone, fromNight = fals
         onComplete: () => {
           if (!alive) return;
           haltCrank.current();
-          enterRecap();
-          tl.play('sheet');
+          // DEMO still has its moment, then the night goes up.
+          tl.play('demo');
         },
       });
     };
@@ -339,7 +378,7 @@ export function PreviewMoment({ label, sentence, recap, onGone, fromNight = fals
         button.removeEventListener('pointerleave', leanBack);
       });
       tl.kill();
-      g.killTweensOf([...sky, ...night, ...load, ...say, ...recapParts, ...skipIcon, loaded]);
+      g.killTweensOf([...sky, ...night, ...load, ...say, ...demo, ...word, ...recapParts, ...skipIcon, loaded]);
     };
     // The intro is mounted for what it says and plays once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -375,6 +414,8 @@ export function PreviewMoment({ label, sentence, recap, onGone, fromNight = fals
         {/* A space after each word, outside its mask, so the sentence still wraps and reads as one. */}
         {sentence.split(/\s+/).filter(Boolean).map((word, index) => <span key={index}><span className="fp-w"><span className="fp-w__in" data-word>{word}</span></span>{' '}</span>)}
       </p>
+      {/* DEMO, between the loading and the recap: one word, moving as one. */}
+      <p className="fp-demo" data-demo aria-hidden="true"><span data-demo-word>DEMO</span></p>
     </div>
     <button type="button" className="fp-moment__next">Continue</button>
     <SkipRecap onSkip={() => skip.current()} />

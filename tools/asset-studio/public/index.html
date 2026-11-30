@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proovd Asset Studio</title>
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="top__title">
+      <h1>Asset Studio</h1>
+      <p class="top__sub" id="sub">Reading the repo…</p>
+    </div>
+    <div class="top__actions">
+      <button class="btn btn--ghost" id="rescan" type="button" title="Read the repo again after code or files changed">Rescan</button>
+      <button class="btn btn--ghost" id="open-pages" type="button">Pages</button>
+      <button class="btn btn--ghost" id="open-history" type="button">Changes</button>
+      <button class="btn" id="shoot" type="button">Take screenshots</button>
+    </div>
+  </header>
+
+  <section class="totals" id="totals" aria-label="Totals"></section>
+  <div class="crawlbar" id="crawlbar" hidden></div>
+
+  <nav class="filters" aria-label="Filter">
+    <input id="q" type="search" placeholder="Search by name, folder or code file" autocomplete="off">
+    <div class="chips" id="chips"></div>
+    <button class="chip chip--select" id="group-versions" type="button" aria-pressed="true" title="Show a picture saved several times as one card">Versions together</button>
+    <button class="chip chip--select" id="select" type="button" aria-pressed="false">Select</button>
+    <label class="sort">Sort
+      <select id="sort">
+        <option value="size">Biggest first</option>
+        <option value="saving">Most to save</option>
+        <option value="name">Name</option>
+      </select>
+    </label>
+  </nav>
+
+  <main id="groups"></main>
+
+  <section class="extras" id="extras"></section>
+
+  <aside class="panel" id="panel" hidden aria-modal="true" role="dialog">
+    <div class="panel__scrim" data-close></div>
+    <div class="panel__sheet" id="sheet"></div>
+  </aside>
+
+  <div class="selbar" id="selbar" hidden></div>
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <template id="empty-note"><p class="muted">Nothing here.</p></template>
+</body>
+</html>

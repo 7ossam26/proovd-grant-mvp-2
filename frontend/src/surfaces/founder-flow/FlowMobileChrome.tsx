@@ -8,6 +8,7 @@ type Slot = 'back' | 'header';
 const Chrome = createContext<{
   target: HTMLElement | null;
   active: boolean;
+  sharedHeader: boolean;
   register: (slot: Slot) => () => void;
 } | null>(null);
 
@@ -23,10 +24,11 @@ export function FlowMobileChrome({ enabled, pageId, param, children }: {
     return () => setSlots(current => ({ ...current, [slot]: current[slot] - 1 }));
   }, []);
   const active = enabled && phone && slots.back > 0;
-  const context = useMemo(() => ({ target, active, register }), [target, active, register]);
+  const sharedHeader = !phone && ['fee', 'threshold', 'voice', 'rewards'].includes(pageId);
+  const context = useMemo(() => ({ target, active, sharedHeader, register }), [target, active, sharedHeader, register]);
   return <Chrome.Provider value={context}>
     {children}
-    <nav className="ff-mobile-nav" aria-label="Page navigation" ref={setTarget} hidden={!active}>
+    <nav className={sharedHeader ? 'ff-setup-nav' : 'ff-mobile-nav'} aria-label="Page navigation" ref={setTarget} hidden={!active && !(sharedHeader && slots.header > 0)}>
       {active && slots.header === 0 && <div className="ff-mobile-nav__main">
         <img src="/assets/proovd-logo.svg" alt="Proovd" />
         <HelpDrawer pageId={pageId} param={param} trigger={<button type="button">Help</button>} />
@@ -51,6 +53,6 @@ export function FlowPageHeader({ children, as: Tag = 'div', ...props }: HTMLAttr
   const chrome = useContext(Chrome);
   const register = chrome?.register;
   useLayoutEffect(() => register?.('header'), [register]);
-  if (!chrome?.active || !chrome.target) return <Tag {...props}>{children}</Tag>;
+  if (!chrome?.target || !(chrome.active || chrome.sharedHeader)) return <Tag {...props}>{children}</Tag>;
   return createPortal(<div className="ff-mobile-nav__main" inert={props.inert} hidden={props.hidden || props.inert}>{children}</div>, chrome.target);
 }

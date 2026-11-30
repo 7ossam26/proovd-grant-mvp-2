@@ -11,6 +11,13 @@ export interface FilterRow<T extends string> {
   baseline: number;
   /** What the closed pill reads, when that differs from the row. */
   pill?: string;
+  /**
+   * Where this row's words start, in Figma units from the row's left, when not where the menu's others do (its
+   * `--text`): a longer label set further left so it stays centred (2026-12-01). With it, `check` is where the
+   * chevron stands when this row is the one picked.
+   */
+  text?: number;
+  check?: number;
 }
 
 /* The chart menus, shared by the homepage chart and a creator's Performance tab.
@@ -214,6 +221,13 @@ export function FounderHomeFilter<T extends string>({ kind, pillClass = `home-pi
       .to(parts.icon, { ...pose.icon, ...FILL_IN }, 0.14);
   };
 
+  // The demo's list step points into this menu once it is open (2026-12-01).
+  useEffect(() => {
+    if (kind !== 'posts' || !open) return;
+    tourNote('postsMenuOpen', true);
+    return () => tourNote('postsMenuOpen', false);
+  }, [kind, open]);
+
   // The demo says how to get through the page once the dock's menu is open, and counts a scroll only from then on.
   useEffect(() => {
     if (kind !== 'dock' || !open) return;
@@ -240,6 +254,8 @@ export function FounderHomeFilter<T extends string>({ kind, pillClass = `home-pi
     shownBaseline.current = current.baseline;
     const gsap = liveGsap();
     if (gsap && check.current) gsap.fromTo(check.current, { '--baseline': from }, { '--baseline': current.baseline, duration: CHEVRON_TRAVEL, ease: 'power3.inOut' });
+    // …and across to where that row's words start, where they start somewhere of their own.
+    if (check.current) check.current.style.setProperty('--check', current.check === undefined ? '' : String(current.check));
   }, [current.baseline]);
 
   const onOpenChange = (next: boolean) => {
@@ -290,13 +306,16 @@ export function FounderHomeFilter<T extends string>({ kind, pillClass = `home-pi
         type="button"
         className={pillClass}
         data-filter={kind}
-        onPointerDown={event => {
+        onPointerDownCapture={event => {
           openedByPointer.current = true;
           touchPress.current = event.pointerType === 'touch' || event.pointerType === 'pen';
-          if (touchPress.current) event.preventDefault();
+          // Skip Radix's press-to-open handler but keep the native tap. Cancelling
+          // pointerdown here also suppresses the subsequent click in WebKit.
+          if (touchPress.current) event.stopPropagation();
         }}
-        onClick={() => {
-          if (!touchPress.current) return;
+        onPointerCancel={() => { touchPress.current = false; }}
+        onClick={event => {
+          if (!touchPress.current && event.detail !== 0) return;
           touchPress.current = false;
           if (!open) onOpenChange(true);
         }}
@@ -308,7 +327,7 @@ export function FounderHomeFilter<T extends string>({ kind, pillClass = `home-pi
     {/* Focus goes back to the pill only for keyboard users; after a mouse open it would leave the focus ring stuck on. */}
     {open && <DropdownMenu.Content forceMount ref={anchor} className={`home-filter-anchor home-filter-anchor--${kind}`} side="bottom" align={align} avoidCollisions={false} aria-labelledby={undefined} aria-label={label} onCloseAutoFocus={event => { if (openedByPointer.current) event.preventDefault(); }}>
       <div ref={panel} className={`home-filter home-filter--${kind}`} style={{ '--rows': rows.length } as CSSProperties}>
-        <span ref={check} className="home-filter__check" style={{ '--baseline': current.baseline } as CSSProperties}><Chevron /></span>
+        <span ref={check} className="home-filter__check" style={{ '--baseline': current.baseline, ...(current.check === undefined ? {} : { '--check': current.check }) } as CSSProperties}><Chevron /></span>
         <DropdownMenu.RadioGroup value={value} onValueChange={next => {
           justPicked.current = next !== value;
           // The demo waits on a section being picked from the dock's menu.
@@ -320,7 +339,7 @@ export function FounderHomeFilter<T extends string>({ kind, pillClass = `home-pi
             value={row.value}
             data-value={row.value}
             className="home-filter__row"
-            style={{ '--baseline': row.baseline } as CSSProperties}
+            style={{ '--baseline': row.baseline, ...(row.text === undefined ? {} : { '--text': row.text }) } as CSSProperties}
             // The menu opens under the cursor, so releasing the opening press must not pick the row beneath it.
             onPointerUp={event => event.preventDefault()}
           >

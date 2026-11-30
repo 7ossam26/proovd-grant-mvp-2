@@ -37,18 +37,31 @@
  * both halves — §30 forbids a generic error with no data status and no
  * recovery, and "four of seven saved" is exactly the status a person needs.
  *
- * ── Schedule launch and Launch now ─────────────────────────────────────────
- * `Schedule launch` opens a sheet that collects the instant and posts it to
- * `POST …/schedule-live`, which is the route that writes `campaign_live_at`.
- * `Launch now` calls `POST …/launch`, which refuses until the scheduled time
- * arrives; that refusal is rendered as it comes back rather than predicted
- * here.
+ * ── It launches by itself; Launch earlier (2026-12-01) ─────────────────────
+ * The owner: "i don't want the admins to launch i want it to launch
+ * automatically after two days and I want the button to say launch earlier".
+ * Two days after the campaign reached this stage the server's launch job gives
+ * it a launch time of that moment and launches it (`launch/auto-launch.ts`),
+ * under every check a launch has. The strip says when. `Launch earlier` is
+ * `POST …/launch`: now, whether or not a time was set (one still to come is
+ * brought forward). Schedule launch is gone: there is nothing to schedule.
+ *
+ * ── Everything so far, the affiliates, and the numbers (2026-12-01) ────────
+ * The owner: "I want every single thing up to this stage to be there and be
+ * editable, and I want to be able to see all affiliates and the numbers chart
+ * copy from the founder dashboard". So under the recap: the Founder dashboard's
+ * chart (`LaunchNumbers`), every affiliate set (`CampaignMatchesSection`, the
+ * Matching stage's own list), and each earlier stage's own screen, opened one at
+ * a time and drawn inside this page (`StageEmbedded`), with the same controls
+ * and writes it has on its own stage.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState, type ComponentType } from 'react';
 import { AdminRequestError, call } from '../../api.js';
+import { CampaignMatchesSection } from '../../affiliates/CampaignMatches.js';
 import {
   DecisionDialog,
+  StageEmbedded,
   StageFrame,
   StateStrip,
   asRequestError,
@@ -57,6 +70,36 @@ import {
   type StageProps,
 } from './recordGroup.js';
 import { buildLaunchGroups, readSupplement, type LaunchField } from './setupFields.js';
+import { LaunchNumbers } from './LaunchNumbers.js';
+import { InviteStage } from './InviteStage.js';
+import { OnboardingStage } from './OnboardingStage.js';
+import { ApplicationReviewStage } from './ApplicationReviewStage.js';
+import { ListingFeeStage } from './ListingFeeStage.js';
+import { CampaignSetupStage } from './CampaignSetupStage.js';
+
+/** The stages before this one, in order, each drawn here by its own screen. */
+const EARLIER: ReadonlyArray<{ id: string; label: string; Screen: ComponentType<StageProps> }> = [
+  { id: 'invite', label: 'Invite', Screen: InviteStage },
+  { id: 'onboarding', label: 'Onboarding', Screen: OnboardingStage },
+  { id: 'review', label: 'Application review', Screen: ApplicationReviewStage },
+  { id: 'fee', label: 'Listing fee', Screen: ListingFeeStage },
+  { id: 'setup', label: 'Campaign setup', Screen: CampaignSetupStage },
+];
+
+/** An earlier stage, closed until opened: its screen (and the reads it makes) mounts only then. */
+function EarlierStage({ label, children }: { label: string; children: () => React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="launch-earlier" onToggle={(event) => setOpen((event.currentTarget as HTMLDetailsElement).open)}>
+      <summary>{label}</summary>
+      {open ? children() : null}
+    </details>
+  );
+}
+
+/** "Wed 3 Dec, 14:00", in the Admin's own timezone. */
+const when = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 const enc = encodeURIComponent;
 
@@ -74,12 +117,6 @@ const saveSetupField = (
     body: JSON.stringify({ value, internalReason }),
   });
 
-const scheduleLive = (campaignId: string, liveAt: string): Promise<unknown> =>
-  call(`/api/admin/campaigns/${enc(campaignId)}/schedule-live`, {
-    method: 'POST',
-    body: JSON.stringify({ liveAt }),
-  });
-
 const launchCampaign = (
   campaignId: string,
 ): Promise<{ launch?: { status?: string; campaignCloseAt?: string } }> =>
@@ -88,77 +125,7 @@ const launchCampaign = (
     body: JSON.stringify({}),
   });
 
-/* ── The Schedule launch sheet ────────────────────────────────────────────── */
-
-function ScheduleDialog({
-  busy,
-  refusal,
-  onSchedule,
-  onClose,
-}: {
-  busy?: boolean;
-  refusal?: string | null;
-  onSchedule: (liveAt: string) => void;
-  onClose: () => void;
-}) {
-  const [liveAt, setLiveAt] = useState('');
-  const ref = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('input')?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  return (
-    <div className="overlay">
-      <section className="dialog" role="dialog" aria-modal="true" ref={ref}>
-        <button className="close-button" type="button" onClick={onClose}>
-          Close
-        </button>
-        <form
-          className="decision-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (liveAt) onSchedule(new Date(liveAt).toISOString());
-          }}
-        >
-          <p className="dialog-kicker">Admin decision</p>
-          <h2>Schedule launch</h2>
-          <p className="dialog-lead">
-            This writes the one launch time for the campaign. Enter it in your own timezone; it is
-            stored in UTC and every deadline the close path measures is anchored to it.
-          </p>
-          <label>
-            <span>Launch time</span>
-            <input
-              className="manual-edit-input"
-              type="datetime-local"
-              value={liveAt}
-              onChange={(e) => setLiveAt(e.target.value)}
-            />
-          </label>
-          {refusal ? <p className="form-note">{refusal}</p> : null}
-          <div className="dialog-actions">
-            <button type="button" onClick={onClose}>
-              Cancel
-            </button>
-            <button className="primary" type="submit" disabled={busy || !liveAt}>
-              Schedule launch
-            </button>
-          </div>
-        </form>
-      </section>
-    </div>
-  );
-}
-
-/* ── The stage ────────────────────────────────────────────────────────────── */
-
-export function ReadyToLaunchStage({ detail, panel, onSaved }: StageProps) {
+export function ReadyToLaunchStage({ detail, panel, onSaved, onOpenStage }: StageProps) {
   const supplement = readSupplement(panel);
   const campaignId = detail.campaigns.current?.campaignId ?? null;
   const groups = buildLaunchGroups({ detail, panel: supplement });
@@ -171,7 +138,13 @@ export function ReadyToLaunchStage({ detail, panel, onSaved }: StageProps) {
    * the browser's.
    */
   const [edits, setEdits] = useState<Record<string, string>>({});
-  const [sheet, setSheet] = useState<'save' | 'schedule' | null>(null);
+  const [sheet, setSheet] = useState<'save' | null>(null);
+  /** The dashboard-sim day, read with the affiliates; the numbers chart draws that day. */
+  const [simDay, setSimDay] = useState<number | null>(null);
+  const founderName = detail.header.preferredName ?? detail.header.legalName ?? '';
+  // When it launches by itself (2026-12-01): a time already set, else two days after it reached this stage.
+  const launchAt = launch?.liveAt ?? launch?.autoLaunchAt ?? null;
+  const launchSoon = launchAt ? `Launches by itself ${when(launchAt)}` : 'Launches by itself two days after approval';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AdminRequestError | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -260,13 +233,13 @@ export function ReadyToLaunchStage({ detail, panel, onSaved }: StageProps) {
         lead="Review and directly edit every saved Founder, campaign, payment, Creator, page, reward, FAQ, timing and launch value."
       >
         <StateStrip
-          status={launch?.status ?? 'Waiting for final checks'}
+          status={launchSoon}
           lastChange={
             version === null || version === undefined
               ? 'No campaign version recorded'
               : `Campaign version ${version}`
           }
-          next="Save the recap, schedule, or launch"
+          next="Nothing to do: it goes live by itself. Launch earlier to go now."
         />
 
         <div className="record-groups">
@@ -357,6 +330,53 @@ export function ReadyToLaunchStage({ detail, panel, onSaved }: StageProps) {
             </section>
           ))}
 
+          {campaignId ? (
+            <>
+              <section className="launch-section" aria-labelledby="launch-numbers-title">
+                <header>
+                  <h2 id="launch-numbers-title">Numbers</h2>
+                  <p>The Founder dashboard’s chart, as the Founder sees it.</p>
+                </header>
+                <LaunchNumbers simDay={simDay} />
+              </section>
+
+              <section className="launch-section" aria-labelledby="launch-affiliates-title">
+                <header>
+                  <h2 id="launch-affiliates-title">All affiliates</h2>
+                  <p>Everyone set for this Founder, what each side said, and their posts.</p>
+                </header>
+                <CampaignMatchesSection
+                  campaignId={campaignId}
+                  founderName={founderName}
+                  onChanged={onSaved}
+                  onLoaded={(view) => setSimDay(view.matches[0]?.simDay ?? null)}
+                />
+              </section>
+
+              <section className="launch-section" aria-labelledby="launch-earlier-title">
+                <header>
+                  <h2 id="launch-earlier-title">Everything so far</h2>
+                  <p>Each earlier stage as it stands, editable here as on its own stage. Open one to work in it.</p>
+                </header>
+                <StageEmbedded.Provider value={true}>
+                  {EARLIER.map(({ id, label, Screen }) => (
+                    <EarlierStage key={id} label={label}>
+                      {() => (
+                        <Screen
+                          detail={detail}
+                          panel={panel}
+                          stageId={id}
+                          onSaved={onSaved}
+                          {...(onOpenStage ? { onOpenStage } : {})}
+                        />
+                      )}
+                    </EarlierStage>
+                  ))}
+                </StageEmbedded.Provider>
+              </section>
+            </>
+          ) : null}
+
           <div className="actionbar">
             <div>
               <small>{barText}</small>
@@ -369,14 +389,6 @@ export function ReadyToLaunchStage({ detail, panel, onSaved }: StageProps) {
                 onClick={campaignId ? () => setSheet('save') : undefined}
               >
                 Save all changes
-              </button>
-              <button
-                type="button"
-                disabled={busy || !campaignId}
-                aria-disabled={busy || !campaignId}
-                onClick={campaignId ? () => setSheet('schedule') : undefined}
-              >
-                Schedule launch
               </button>
               <button
                 className="primary"
@@ -397,7 +409,7 @@ export function ReadyToLaunchStage({ detail, panel, onSaved }: StageProps) {
                     : undefined
                 }
               >
-                Launch now
+                Launch earlier
               </button>
             </div>
           </div>
@@ -417,19 +429,6 @@ export function ReadyToLaunchStage({ detail, panel, onSaved }: StageProps) {
         />
       ) : null}
 
-      {sheet === 'schedule' && campaignId ? (
-        <ScheduleDialog
-          busy={busy}
-          refusal={refusalLine(error)}
-          onClose={() => setSheet(null)}
-          onSchedule={(liveAt) =>
-            void run(
-              () => scheduleLive(campaignId, liveAt),
-              'Launch scheduled. The time is stored once and cannot be moved.',
-            )
-          }
-        />
-      ) : null}
     </>
   );
 }

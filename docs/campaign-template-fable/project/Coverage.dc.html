@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Coverage: founder designs by affiliate posts</title>
+<script src="./support.js"></script>
+<script src="./data.js"></script>
+<link rel="stylesheet" href="./campaign.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,100..900&amp;display=swap">
+<style>
+body { margin: 0; background: #f5f5f5; }
+.cov { width: 1560px; padding: 40px; box-sizing: border-box; background: #f5f5f5; color: #000; font-family: 'Inter', system-ui, -apple-system, sans-serif; font-optical-sizing: auto; }
+.cov-grid { display: grid; grid-template-columns: 150px 430px 430px 430px; gap: 28px 24px; align-items: start; }
+.cov-label { margin: 0; font-size: 13px; line-height: 18px; font-weight: 500; color: #595959; }
+.cov-row { padding-top: 8px; }
+.cov-cell { width: 430px; height: 540px; overflow: hidden; position: relative; border-radius: 8px; background: #fff; border: 1px solid #e6e6e6; box-sizing: border-box; }
+.cov-cell > div { width: 1280px; transform: scale(0.3344); transform-origin: 0 0; position: absolute; left: 0; top: 0; }
+</style>
+</helmet>
+<div class="cov">
+<div class="cov-grid">
+<div></div>
+<p class="cov-label">No eligible post</p>
+<p class="cov-label">One eligible post</p>
+<p class="cov-label">Several posts, several people</p>
+<sc-for list="{{ rows }}" as="row" hint-placeholder-count="3">
+<div class="cov-row"><p class="cov-label">{{ row.label }}</p></div>
+<sc-for list="{{ row.cells }}" as="cell" hint-placeholder-count="3">
+<div class="cov-cell"><div><dc-import name="Main" variant="{{ cell.variant }}" hint-size="1280px,1608px"></dc-import></div></div>
+</sc-for>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1560,"height":1800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      rows: [
+        { label: 'No founder design', note: 'The founder uploaded nothing usable. The product section is heading, description, how paragraph, Where this is and the inclusions block; no frame, no gap, no placeholder.', cells: [
+          { variant: 'c00', note: 'Text first. No referrer line, no frame row; the product section rises under the hero. The slip is unchanged.' },
+          { variant: 'c01', note: 'The one credited post leads: frame and credit, no pager, no index. The visitor arrived through its author.' },
+          { variant: 'c0n', note: 'Four posts by three people. The referrer (Kenji) leads with Post 3 of 4; the pager says the credit never changes; the index lists every post.' } ] },
+        { label: 'One approved design', note: 'A single design at its own ratio.', cells: [
+          { variant: 'c10', note: 'No post, so the design takes the frame slot in the hero with its caption. Design, not a screenshot. The product section keeps no second copy.' },
+          { variant: 'c11', note: 'The post leads; the design sits in the product section between the description and the how paragraph. Authorship never mixes.' },
+          { variant: 'c1n', note: 'Direct arrival: no referrer line, Post 1 of 4 in publication order, the index lists everyone, the single design stays in its section.' } ] },
+        { label: 'Several designs', note: 'Four designs: window, phone, chart, and a prototype walkthrough video.', cells: [
+          { variant: 'cn0', note: 'The first design takes the frame slot; the other three are thumbnails in the product section that swap into the large frame.' },
+          { variant: 'cn1', note: 'One podcast post leads; the four designs stay in the product section with the video as a still, play glyph and length.' },
+          { variant: 'cnn', note: 'Both collections, separately counted: From 4 people, 5 posts, in the frame; four designs in the product section.' } ] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

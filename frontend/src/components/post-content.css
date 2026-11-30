@@ -1,0 +1,60 @@
+.submitted-post { display: grid; width: 100%; min-width: 0; gap: .65rem; color: #173421; font: 400 1rem/1.5 system-ui, sans-serif; text-align: start; }
+.submitted-post :is(img, video, audio, iframe) { display: block; width: 100%; max-height: min(60dvh, 36rem); border: 0; border-radius: .6rem; object-fit: contain; }
+.submitted-post iframe { height: min(55dvh, 28rem); background: #f3f5f3; }
+.submitted-post article { max-height: 55dvh; overflow: auto; overflow-wrap: anywhere; padding: .75rem; border: 1px solid #d6ded8; border-radius: .65rem; background: white; }
+.submitted-post p { margin: .4rem 0; }
+.submitted-post__words { white-space: pre-wrap; }
+.submitted-post__original { justify-self: start; font-size: .875rem; text-decoration: underline; color: inherit; }
+.submitted-post-dialog { box-sizing: border-box; width: min(40rem, calc(100vw - 2rem)); max-height: 90dvh; margin: auto; padding: 1rem; border: 1px solid #c5d1c8; border-radius: 1rem; background: white; color: #173421; }
+.submitted-post-dialog::backdrop { background: rgb(7 24 14 / 65%); }
+.submitted-post-dialog header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+.submitted-post-dialog button { padding: .5rem .85rem; font: inherit; cursor: pointer; }
+/* The post as a file: the founder flow's upload box and file card (founder-flow/visuals.css), with text dark enough to read. */
+.post-file { --post-file-unit: 1px; position: relative; display: grid; gap: 12px; min-width: 0; font-family: 'Satoshi', system-ui, sans-serif; }
+.post-file__input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.post-file__drop { display: flex; align-items: center; gap: calc(18 * var(--post-file-unit)); width: 100%; min-height: calc(84 * var(--post-file-unit)); padding: calc(14 * var(--post-file-unit)) calc(24 * var(--post-file-unit)); border: 1px dashed #41ed98; border-radius: calc(22 * var(--post-file-unit)); background: rgb(65 237 152 / 3%); color: #41ed98; font: inherit; text-align: left; cursor: pointer; transition: background-color .2s ease, border-color .2s ease; }
+.post-file__drop:hover, .post-file__drop[data-over] { background: rgb(65 237 152 / 10%); }
+.post-file__drop[data-over] { border-style: solid; }
+.post-file__drop:focus-visible { outline: 2px solid #013f17; outline-offset: 3px; }
+.post-file__drop:disabled { cursor: default; opacity: .6; }
+.post-file__drop svg { flex: none; width: calc(38 * var(--post-file-unit)); height: calc(38 * var(--post-file-unit)); }
+.post-file__words { display: grid; gap: calc(4 * var(--post-file-unit)); min-width: 0; }
+.post-file__label { color: #0f7f47; font-size: calc(20 * var(--post-file-unit)); font-weight: 700; line-height: 1.25; }
+.post-file__types { color: #6a746f; font-size: calc(15 * var(--post-file-unit)); font-weight: 400; line-height: 1.35; text-wrap: balance; }
+.post-file__card { display: flex; align-items: center; gap: calc(14 * var(--post-file-unit)); min-width: 0; min-height: calc(72 * var(--post-file-unit)); padding: calc(12 * var(--post-file-unit)) calc(16 * var(--post-file-unit)) calc(12 * var(--post-file-unit)) calc(24 * var(--post-file-unit)); border-radius: calc(22 * var(--post-file-unit)); background: #defafc; color: #006fbf; }
+.post-file__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(20 * var(--post-file-unit)); font-weight: 500; line-height: 1.3; }
+.post-file__size { flex: none; color: #3d7fae; font-size: calc(15 * var(--post-file-unit)); font-variant-numeric: tabular-nums; }
+.post-file__remove { position: relative; flex: none; display: grid; place-items: center; width: max(32px, calc(36 * var(--post-file-unit))); height: max(32px, calc(36 * var(--post-file-unit))); padding: 0; border: 0; border-radius: 50%; background: #0095ff; color: #fafafa; cursor: pointer; transition: background-color .2s ease; }
+.post-file__remove::after { content: ''; position: absolute; inset: -6px; }
+.post-file__remove:hover { background: #0080db; }
+.post-file__remove:focus-visible { outline: 2px solid #013f17; outline-offset: 3px; }
+.post-file__remove svg { width: 46%; height: 46%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+@media (max-width: 900px) {
+  .post-file__drop { min-height: 72px; padding: 12px 16px; gap: 14px; border-radius: 16px; }
+  .post-file__drop svg { width: 30px; height: 30px; }
+  .post-file__label { font-size: 16px; }
+  .post-file__types { font-size: 13px; }
+  .post-file__card { min-height: 60px; padding: 10px 10px 10px 16px; border-radius: 16px; gap: 10px; }
+  .post-file__name { font-size: 16px; }
+  .post-file__size { font-size: 13px; }
+}
+
+/* What its Creator wrote about a post (2026-11-30), above it in the post sheet. */
+.submitted-post__about { display: grid; gap: .3rem; margin-bottom: .9rem; padding: .75rem .9rem; border-radius: .75rem; background: #f1f8f3; font-family: 'Satoshi', system-ui, sans-serif; }
+.submitted-post__about p { margin: 0; overflow-wrap: anywhere; }
+.submitted-post__caption { color: #012d10; font-weight: 700; line-height: 1.35; }
+.submitted-post__description { color: #3f4c45; font-size: .95rem; line-height: 1.5; white-space: pre-line; }
+
+/* The post itself, filling a card's frame (PostFace). */
+.post-face { position: absolute; inset: 0; display: grid; overflow: hidden; background: #eef0ef; color: #173421; font: 400 14px/1.45 'Satoshi', system-ui, sans-serif; text-align: start; }
+.post-face > :is(img, video, iframe) { display: block; width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; }
+.post-face > img { object-fit: cover; object-position: 50% 35%; color: transparent; }
+.post-face > video { object-fit: cover; background: #112319; }
+.post-face > iframe { background: #fff; }
+.post-face > audio { align-self: end; width: calc(100% - 20px); margin: 0 10px 12px; }
+.post-face[data-kind='audio']::before { content: ''; position: absolute; inset: 0 0 64px; background: no-repeat center / 34% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2341ed98' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M9 18V6l11-2v12'/%3E%3Ccircle cx='6.5' cy='18' r='2.5'/%3E%3Ccircle cx='17.5' cy='16' r='2.5'/%3E%3C/svg%3E"); }
+.post-face > article { overflow: auto; overflow-wrap: anywhere; padding: 14px 16px; background: #fff; scrollbar-width: thin; scrollbar-color: #7ff0b6 transparent; }
+.post-face > article :is(img, video) { display: block; width: 100%; max-height: none; margin: 8px 0; border-radius: 8px; }
+.post-face > article h3 { margin: 0 0 8px; font-size: 16px; line-height: 1.3; }
+.post-face > article p { margin: 6px 0; }
+.post-face > p { align-self: center; margin: 0; padding: 0 14%; color: #77817e; font-weight: 500; text-align: center; }

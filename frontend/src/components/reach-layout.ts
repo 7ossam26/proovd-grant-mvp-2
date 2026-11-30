@@ -37,7 +37,9 @@ export const REACH_PHONES = { wide: 45, narrow: 36, phone: 54 } as const;
 
 /** How fast the rings turn, by stage width. */
 export function reachSpin(width: number): number {
-  return width <= 600 ? 8 : 3 * (width <= 1024 ? 2.5 : width < 1280 ? 1.5 : 1);
+  if (width <= 600) return 8;
+  if (width <= 1024) return 7.5;
+  return width < 1280 ? 6.75 : 4.5;
 }
 
 /** Phones and portrait tablets: the reference's `narrow`. */

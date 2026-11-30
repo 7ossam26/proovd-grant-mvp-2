@@ -7,6 +7,8 @@
 .home-fb-screen { --ink:#000; position:absolute; left:0; top:calc(var(--screen-i) * var(--screen) - var(--pulled-up, 0) * var(--u) * 2.5); width:100%; height:var(--screen); color:var(--ink); }
 .home-fb-screen--questions,
 .home-fb-screen--table { --ink:#111; }
+/* A real campaign's page shows only the screens it has something for (2026-11-29): the stage is as tall as those. */
+.home--feedback > .home__stage--feedback[data-screens] { min-height:calc(var(--screen) * var(--screens) - var(--pulled-up, 0) * var(--u) * 2.5); }
 /*
  * Data overview and User Recommendations sit a little smaller than drawn. Each
  * lays out in its own reference pixel and is moved in by half of what it gives
@@ -116,6 +118,9 @@ html.is-grabbing * { cursor:grabbing !important; }
 .home-fb-tool { --s:24.7; position:absolute; left:0; top:calc((455.1 + var(--row) * 77) * var(--p)); width:100%; height:calc(77 * var(--p)); cursor:default; }
 .home-fb-tool.is-active { --s:25.2; }
 .home-fb-tool__label { position:absolute; left:calc(187.5 * var(--p)); top:calc((38.5 - .881 * var(--s)) * var(--p)); font-size:calc(var(--s) * var(--p)); font-weight:400; line-height:1; white-space:nowrap; transition:font-weight .25s ease; }
+/* A backer's own long answer stops short of its bar (2026-11-29); the whole of it shows on hover. */
+.home-fb-tool__label { max-width:calc(365 * var(--p)); padding-bottom:.12em; overflow:hidden; text-overflow:ellipsis; }
+.home-fb-occupation__label { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .home-fb-tool.is-active .home-fb-tool__label { font-weight:600; }
 .home-fb-tool__bar { position:absolute; left:calc(577 * var(--p)); top:calc(10.9 * var(--p)); width:calc(var(--share) * 28.07 * var(--p)); height:calc(35 * var(--p)); border-radius:999px; background:#c6fae0; box-shadow:inset 0 0 0 calc(2 * var(--p)) #58e29f; transform-origin:0 50%; transition:background-color .3s ease, box-shadow .3s ease; }
 .home-fb-tool.is-active .home-fb-tool__bar { background:#42ed98; box-shadow:inset 0 0 0 0 #42ed98; }
@@ -150,6 +155,9 @@ html.is-grabbing * { cursor:grabbing !important; }
 .home-fb-question__emailed { top:calc((31.5 - .881 * 16.3) * var(--p)); color:#7d8580; font-size:calc(16.3 * var(--p)); font-weight:400; }
 .home-fb-question__publish { left:calc(26 * var(--p)); top:calc(514 * var(--p)); width:calc(370 * var(--p)); background:#42ed98; color:#fff; font-size:calc(20.9 * var(--p)); }
 .home-fb-question__publish:disabled { opacity:.5; cursor:default; }
+/* Why an answer did not save, or saved without its update (2026-11-29): over the field, in the card's small type. */
+.home-fb-question__problem { position:absolute; left:calc(26 * var(--p)); right:calc(26 * var(--p)); bottom:calc(100% - 276 * var(--p)); margin:0; color:#c0284a; font-size:calc(15 * var(--p)); font-weight:500; line-height:1.35; }
+.home-fb-question.is-answered .home-fb-question__problem { bottom:auto; top:calc(462 * var(--p)); text-align:center; }
 .home-fb-question__cancel { position:absolute; left:50%; top:calc((616.5 - .881 * 18) * var(--p)); padding:0; border:0; background:none; color:var(--ink); font-family:inherit; font-size:calc(18 * var(--p)); font-weight:500; line-height:1; text-decoration:underline; text-underline-offset:calc(4 * var(--p)); cursor:pointer; translate:-50% 0; }
 .home-fb-question__answered { position:absolute; left:calc(35 * var(--p)); top:calc(270 * var(--p)); display:flex; align-items:center; gap:calc(8 * var(--p)); margin:0; color:#1fb873; font-size:calc(17 * var(--p)); font-weight:600; }
 .home-fb-question__answered svg { width:calc(16 * var(--p)); height:calc(16 * var(--p)); fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
@@ -208,6 +216,18 @@ html.is-grabbing * { cursor:grabbing !important; }
 .home-fb-need--nice { background:#bcfadc; color:#14935a; }
 .home-fb-need--support { background:#f3e4f8; color:#a542cf; }
 .home-fb-table__none { color:#c3c9c6; }
+/*
+ * A real campaign's rows (2026-11-29): a pre-order still to be charged is a grey pill and a charged one the green
+ * pill, money that has come in; one that ended, and a backer who came without an affiliate, are said in soft words.
+ */
+.home-fb-need--quiet { background:#eff1f0; color:#4f5a54; }
+.home-fb-status { color:#757575; white-space:nowrap; }
+.home-fb-table__grid td.is-nowrap { white-space:nowrap; overflow-wrap:normal; }
+.home-fb-table__grid td.is-clip { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; overflow-wrap:normal; }
+/* A backer known only by their email: one line, in the name's place, a little smaller than a name. */
+.home-fb-backer__name.is-email { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:calc(19.5 * var(--p)); }
+a.home-fb-table__action { text-decoration:none; }
+.home-fb-table__retry { margin-left:.35em; padding:0; border:0; background:none; color:var(--ink); cursor:pointer; font:inherit; font-weight:700; text-decoration:underline; text-underline-offset:calc(4 * var(--p)); }
 .home-fb-table__empty { padding:calc(60 * var(--p)) 0 !important; color:#757575; text-align:center; }
 .home-fb-table__foot { display:flex; justify-content:space-between; align-items:center; height:calc(79 * var(--p)); padding:0 calc(26 * var(--p)) 0 calc(29 * var(--p)); border-top:1px solid #e8e8e8; }
 .home-fb-table__count { margin:0; color:#686868; font-size:calc(19.8 * var(--p)); }
@@ -245,6 +265,7 @@ html.is-grabbing * { cursor:grabbing !important; }
  */
 @media (max-width:900px) {
   .home__stage--feedback { min-height:auto; }
+  .home--feedback > .home__stage--feedback[data-screens] { min-height:auto; }
   .home-fb-screen { position:relative; top:auto; left:auto; width:auto; height:auto; margin-top:36px; }
   .home-fb-screen > .home-copy { position:relative; left:auto; top:auto; display:inline-block; vertical-align:baseline; white-space:normal; }
   .home-fb-screen > .home-fb-title { display:block; font-size:22px; line-height:1.15; }
@@ -315,6 +336,7 @@ html.is-grabbing * { cursor:grabbing !important; }
   .home-fb-tool__share,
   .home-fb-tool__bar { position:relative; left:auto; right:auto; top:auto; }
   .home-fb-tool__label { font-size:14px; }
+  .home-fb-tool__label { max-width:none; white-space:normal; }
   .home-fb-tool__share { grid-row:1; grid-column:2; font-size:15px; }
   .home-fb-tool__bar { grid-row:2; grid-column:1 / -1; width:calc(var(--share) / 38 * 100%); height:16px; box-shadow:inset 0 0 0 1.5px #58e29f; }
 

@@ -73,6 +73,9 @@ const STATUS_FOR: Record<PreorderRefusalCode, number> = {
   setup_failed: 402,
   idea_already_active: 409,
   provider_error: 502,
+  // Checkout v2 (2026-11-29): the box not ticked is the caller's to fix; terms that moved under the page are a conflict.
+  charge_later_required: 422,
+  terms_changed: 409,
 };
 
 export function createBackerPreorderRouter(deps: BackerPreorderRouterDeps): Router {
@@ -91,6 +94,7 @@ export function createBackerPreorderRouter(deps: BackerPreorderRouterDeps): Rout
     const body = req.body as {
       rewardSku?: unknown;
       billing?: { country?: unknown; postalCode?: unknown; state?: unknown; city?: unknown; line1?: unknown };
+      timeZone?: unknown;
     };
     if (typeof body.rewardSku !== 'string' || !body.billing || typeof body.billing.postalCode !== 'string') {
       res.status(422).json({ error: 'invalid_request' });
@@ -102,6 +106,7 @@ export function createBackerPreorderRouter(deps: BackerPreorderRouterDeps): Rout
       {
         campaignId,
         rewardSku: body.rewardSku,
+        ...(str(body.timeZone) ? { timeZone: str(body.timeZone) } : {}),
         billing: {
           country: str(body.billing.country) ?? 'US',
           postalCode: body.billing.postalCode,
@@ -194,6 +199,10 @@ export function createBackerPreorderRouter(deps: BackerPreorderRouterDeps): Rout
         form: b['form'],
         survey: { why: survey['why'], recommend: survey['recommend'] },
         operationalSharingAck: b['operationalSharingAck'] === true,
+        chargeLaterAck: b['chargeLaterAck'] === true,
+        ...(str(b['termsVersion']) ? { termsVersion: str(b['termsVersion']) } : {}),
+        ...(str(b['termsHash']) ? { termsHash: str(b['termsHash']) } : {}),
+        ...(str(b['timeZone']) ? { timeZone: str(b['timeZone']) } : {}),
         founderMarketingConsent: b['founderMarketingConsent'] === true,
         newsletterConsent: b['newsletterConsent'] === true,
         paymentMethodId: b['paymentMethodId'] as string,

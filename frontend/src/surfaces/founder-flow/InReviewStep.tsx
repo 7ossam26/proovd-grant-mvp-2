@@ -33,7 +33,7 @@ import {
   ROSTER_CHIPS_ARE_RECORDED,
   founderFlowPath,
 } from '@proovd/shared';
-import { Button, StatePanel, Tag, NO_ACTION } from '../../components/index.js';
+import { Button, StatePanel, Tag, NO_ACTION, LoadFailure } from '../../components/index.js';
 import { SurfaceLoading } from '../../features/public/states.js';
 import { FlowPage, useFlowNav } from './FlowPage.js';
 import { fetchBuild, fetchRoster, FounderRequestError } from '../founder/api.js';
@@ -110,7 +110,7 @@ export function InReviewStep() {
     return (
       <FlowPage pageId="in-review" param={campaignId}>
         <div className="ff-wait">
-          <StatePanel
+          <LoadFailure
             state="We could not read where your campaign stands"
             whatHappened={failure}
             next="Reload the page. Nothing about your campaign has changed."

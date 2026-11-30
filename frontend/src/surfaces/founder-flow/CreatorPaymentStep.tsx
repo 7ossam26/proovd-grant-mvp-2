@@ -2,7 +2,7 @@ import { FlowBackButton, FlowPageHeader } from './FlowMobileChrome.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { founderFlowPath } from '@proovd/shared';
-import { StatePanel, NO_ACTION } from '../../components/index.js';
+import { NO_ACTION, LoadFailure } from '../../components/index.js';
 import { motionLive } from '../../components/anim.js';
 import { SurfaceLoading } from '../../features/public/states.js';
 import {
@@ -73,7 +73,7 @@ export function CreatorPaymentStep() {
   if (failure) {
     return (
       <FlowPage pageId="creator-payment" param={campaignId}>
-        <StatePanel
+        <LoadFailure
           state="We could not open this step"
           whatHappened={failure}
           next="Reload the page. Nothing about your campaign has changed."
@@ -230,9 +230,9 @@ function ArrowButton({ direction, onClick }: { direction: 'left' | 'right'; onCl
 
 /** How each sale is shared, biggest first: the three cakes, as the dashboard's Payouts page draws them. */
 const SHARES = [
-  { id: 'founder', art: '/assets/payment-founder-cake.png', share: 57, label: 'You keep' },
-  { id: 'creators', art: '/assets/payment-creator-cake.png', share: 35, label: 'Creators' },
-  { id: 'proovd', art: '/assets/payment-proovd-cake.png', share: 8, label: 'Proovd' },
+  { id: 'founder', art: '/assets/founder-home/payout-cake-founder.webp', share: 57, label: 'You keep' },
+  { id: 'creators', art: '/assets/founder-home/payout-cake-creators.webp', share: 35, label: 'Creators' },
+  { id: 'proovd', art: '/assets/founder-home/payout-cake-proovd.webp', share: 8, label: 'Proovd' },
 ] as const;
 
 /** The parts of GSAP this screen uses. */

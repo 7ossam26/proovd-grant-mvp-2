@@ -102,6 +102,11 @@ export type TourSide = 'above' | 'below' | 'left' | 'right';
 export interface TourWhisper {
   id: string;
   text: string;
+  /**
+   * It stays where it was first said (2026-12-01): pointing at something that moves as the page scrolls (the scroll
+   * bar's thumb), it keeps its place on the page rather than riding along over the content.
+   */
+  stay?: boolean;
   /** Where they have to be for it, read from what the dashboard has noted (`page`, `at`). */
   when: (facts: TourFacts) => boolean;
   /** What it is about: the first of these on screen. */

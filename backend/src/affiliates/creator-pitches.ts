@@ -44,12 +44,13 @@ import { proposalVersions, trackingLinks } from '../db/schema/decisions.js';
 import { creatorPostSubmissions } from '../db/schema/launch.js';
 import { campaignBuild } from '../db/schema/build.js';
 import {
-  campaignAssets,
   campaignSocialProfiles,
   founderInterviewBookings,
 } from '../db/schema/workspace.js';
 import { midCampaignAdditions } from '../db/schema/live-editing.js';
 import { stripeConnectedAccounts } from '../db/schema/payments.js';
+import { pitchAssetUrl, pitchMedia } from './pitch-media.js';
+import { paletteHexes, readCampaignPageContent } from '../campaign/page-content.js';
 import { buildCampaignPreview } from '../campaign/preview.js';
 import { CAMPAIGN_RUN_DAYS } from '../campaign/logic.js';
 import { readCompensationSettings, resolveCell, readFormalOpportunity } from './decisions.js';
@@ -322,6 +323,7 @@ export interface PitchContent {
   };
   chargeRule: { campaignType: string; rule: string };
   materials: {
+    kit: { media: ReturnType<typeof pitchMedia>; logo: string | null; colors: string[] } | null;
     story: string | null;
     socials: Array<{ platform: string | null; url: string }>;
     /** Counts and a named absence — the file itself is Track A4 (§12). */
@@ -395,6 +397,7 @@ export async function readPitchContent(
     .select({
       associationId: campaignAffiliateAssociations.id,
       campaignId: campaignAffiliateAssociations.campaignId,
+      kitRevokedAt: campaignAffiliateAssociations.kitAccessRevokedAt,
       campaignType: campaigns.type,
       campaignStatus: campaigns.status,
       liveAt: campaigns.campaignLiveAt,
@@ -467,12 +470,9 @@ export async function readPitchContent(
       ),
     );
 
-  const [visuals] = await db
-    .select({ total: count() })
-    .from(campaignAssets)
-    .where(
-      and(eq(campaignAssets.campaignId, row.campaignId), eq(campaignAssets.state, 'stored')),
-    );
+  const page = row.kitRevokedAt ? null : await readCampaignPageContent(db, row.campaignId, id => pitchAssetUrl(input.associationId, id));
+  const kit = page ? { media: pitchMedia(page), logo: page.logo?.src ?? null, colors: paletteHexes(page.colors.join('\n')) } : null;
+  const visualCount = kit?.media.visuals.length ?? 0;
 
   const [booking] = await db
     .select({ status: founderInterviewBookings.status })
@@ -582,21 +582,18 @@ export async function readPitchContent(
           : 'Backers save a card now and are charged when the campaign closes. There is no threshold to reach.',
       },
       materials: {
+        kit,
         story: preview?.story ?? null,
         socials: socials.map((s) => ({ platform: s.platform, url: s.url })),
         visuals: {
-          count: Number(visuals?.total ?? 0),
-          available: Number(visuals?.total ?? 0) > 0,
-          unavailableBecause:
-            Number(visuals?.total ?? 0) > 0
-              ? null
-              : 'The Founder has not uploaded visuals for this campaign yet. They arrive in the Campaign kit on your work surface once the campaign launches.',
+          count: visualCount,
+          available: visualCount > 0,
+          unavailableBecause: visualCount ? null : 'No product visuals are available for this pitch yet.',
         },
         interview: {
           status: booking?.status ?? null,
-          available: false,
-          unavailableBecause:
-            'Proovd records whether the Founder interview happened, and does not keep a recording of it. What came out of it is in the material above.',
+          available: Boolean(kit?.media.audio || kit?.media.transcript),
+          unavailableBecause: kit?.media.audio || kit?.media.transcript ? null : 'No interview is available yet.',
         },
       },
       rewards: (preview?.rewards ?? []).map((r) => ({

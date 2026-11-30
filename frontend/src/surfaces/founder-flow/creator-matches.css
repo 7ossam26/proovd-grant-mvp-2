@@ -11,6 +11,9 @@
      profile (affiliate-preview.css), which stands these same rules in a box of its own: change one here and both
      follow. */
   --match-numbers:165; --match-card:472.28; --match-card-tall:699; --match-words:557; --match-between:77;
+  /* What the numbers' column takes to the eye (its widest line, "Engagement rate", is about 133 of its 165), so the
+     profile centres on what is seen; and the profile a step bigger than the composition (owner, 2026-11-29). */
+  --match-numbers-seen:136; --match-grow:1.1;
   position:fixed; inset:0; z-index:25; overflow:auto; background:#fafafa; color:#000;
   font-family:'Satoshi',sans-serif; -webkit-font-smoothing:antialiased;
   /* Which arrangement shows, the composition or the narrow one, is asked of this window's own width (the
@@ -54,7 +57,10 @@
    to the card's left, flush toward it; their name, words and the two buttons to its right. So the card stands left of
    the page's middle by half of what the words' column is wider than the numbers' (557 against 165: 196). Each column
    is centred on the card's own middle, however many numbers or lines it holds. */
-.creator-matches__profile { position:absolute; left:50%; top:calc(240 * var(--match-unit)); width:calc(var(--match-card) * var(--match-unit)); height:calc(var(--match-card-tall) * var(--match-unit)); transform:translateX(calc(-50% - (var(--match-words) - var(--match-numbers)) / 2 * var(--match-unit))); }
+.creator-matches__profile { position:absolute; left:50%; top:calc(240 * var(--match-unit)); width:calc(var(--match-card) * var(--match-unit)); height:calc(var(--match-card-tall) * var(--match-unit));
+  /* Grown about the middle of what is seen (numbers, card and words together), so it stays centred as it grows. */
+  transform-origin:calc(50% + (var(--match-words) - var(--match-numbers-seen)) / 2 * var(--match-unit)) 50%;
+  transform:translateX(calc(-50% - (var(--match-words) - var(--match-numbers-seen)) / 2 * var(--match-unit))) scale(var(--match-grow)); }
 .creator-matches__metrics { position:absolute; right:calc(100% + var(--match-between) * var(--match-unit)); top:50%; transform:translateY(-50%); width:calc(var(--match-numbers) * var(--match-unit)); display:flex; flex-direction:column; align-items:flex-end; gap:calc(92.4 * var(--match-unit)); margin:0; text-align:right; }
 .creator-matches__metrics > div { display:flex; flex-direction:column; align-items:flex-end; }
 /* The column is 165 wide: a figure longer than "250K" shrinks to fit it rather than run into the card. */
@@ -66,6 +72,10 @@
 .creator-matches__details .creator-matches__name { margin:0; max-width:none; color:#000; font-size:calc(46 * var(--match-unit)); font-weight:500; line-height:1.3; letter-spacing:-.015em; }
 .creator-matches__handle { min-height:calc(47 * var(--match-unit)); margin:calc(22 * var(--match-unit)) 0 0; color:#a2afa8; font-size:calc(36 * var(--match-unit)); line-height:1.3; }
 .creator-matches__links { display:flex; align-items:flex-end; justify-content:space-between; height:calc(40 * var(--match-unit)); margin-top:calc(22 * var(--match-unit)); }
+/* What the row is, small and grey at its left (owner, 2026-11-30). */
+.creator-matches__links-label { flex:none; display:flex; align-items:center; height:calc(37 * var(--match-unit)); margin-right:calc(14 * var(--match-unit)); color:#a2afa8; font-size:calc(18 * var(--match-unit)); line-height:1.25; white-space:nowrap; }
+/* The label and the marks keep together at the left; the call stays at the right. */
+.creator-matches__links .creator-matches__socials { margin-right:auto; }
 .creator-matches__socials { display:flex; align-items:center; gap:calc(17 * var(--match-unit)); }
 .creator-matches__socials > a, .creator-matches__socials > span { display:flex; width:calc(34 * var(--match-unit)); height:calc(37 * var(--match-unit)); align-items:center; }
 /* A community's own mark, from its own file, in its own colour. */
@@ -172,7 +182,8 @@
 .creator-matches__course-name { display:flex; align-items:center; gap:calc(9 * var(--p)); }
 .affiliate-site-mark { display:inline-grid; place-items:center; flex:none; width:1.2em; height:1.2em; }
 .affiliate-site-mark img, .affiliate-site-mark svg { display:block; width:100%; height:100%; object-fit:contain; }
-.creator-matches__course-caption strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; font-size:calc(29 * var(--p)); line-height:1.1; }
+/* Satoshi's own box is 1.25em (ascent 1.01em, descent .24em): at 1.1 the clamp cut the descenders off (owner, 2026-11-30), so a little over it. */
+.creator-matches__course-caption strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; font-size:calc(29 * var(--p)); line-height:1.3; }
 
 /* A video: the dashboard's play mark on its still. Played, its platform's own player fills the card. */
 .creator-matches .creator-matches__card[data-kind='video'] { background:#012d10; }

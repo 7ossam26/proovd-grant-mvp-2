@@ -31,6 +31,18 @@ import { checkLiveMoneyPermitted } from '../live-mode/guard.js';
 import { reservations, reservationStatusHistory, type Reservation } from '../db/schema/domain.js';
 import { founderOperationalShares, backerIdentities } from '../db/schema/reservations.js';
 import { recordProviderObject } from '../payments/provider-objects.js';
+import { isSimulatedId } from '../payments/simulated-preorders.js';
+import {
+  CHARGE_LATER_VERSION,
+  buildChargeLater,
+  buildTerms,
+  chargeLaterView,
+  ideaSharingDisclosure,
+  viewerZone,
+  type ChargeLater,
+  type ChargeLaterFacts,
+  type PreorderTerms,
+} from './charge-later.js';
 import type { StripeGateway } from '../payments/stripe-client.js';
 import type { AuditWriter } from '../auth/audit.js';
 import type { TokenService } from '../auth/token-service.js';
@@ -85,6 +97,15 @@ export interface CreatePreorderInput {
   newsletterConsent: boolean;
   /** A PaymentMethod created client-side via Stripe Elements. */
   paymentMethodId: string;
+  /**
+   * The checkout v2 page (2026-11-29, `charge-later.ts`): the backer ticked "I understand these two charges.", the
+   * terms version and the hash of the terms they were shown, and their time zone, which the shown times were in.
+   * A caller that sends no `termsVersion` keeps the earlier flow.
+   */
+  chargeLaterAck?: boolean | undefined;
+  termsVersion?: string | undefined;
+  termsHash?: string | undefined;
+  timeZone?: string | undefined;
   /** Stabilises the SetupIntent idempotency key across a double-submit. */
   requestId?: string | undefined;
   /** The raw Cookie header, for the §18 winner cookie. */
@@ -127,7 +148,11 @@ export type PreorderRefusalCode =
   | 'cap_exceeded'
   | 'setup_failed'
   | 'idea_already_active'
-  | 'provider_error';
+  | 'provider_error'
+  /** Checkout v2: the "I understand these two charges." box was not ticked. */
+  | 'charge_later_required'
+  /** Checkout v2: the terms changed between the quote and the press. */
+  | 'terms_changed';
 
 export interface PreorderRefusal {
   code: PreorderRefusalCode;
@@ -153,6 +178,16 @@ export interface PreorderSuccess {
   statementDescriptor: string;
   magicLinkUrl: string;
   suspectedDuplicate: boolean;
+  /** Checkout v2 (2026-11-29): the two later charges, in the backer's zone; nulls for a Product campaign. */
+  holdAmount: string | null;
+  restAmount: string | null;
+  closeAt: string;
+  closeLocal: string;
+  closeLocalLong: string;
+  closeUtc: string;
+  releaseMonth: string | null;
+  orderThreshold: number | null;
+  chargeLater: ChargeLater | null;
 }
 
 export type PreorderResult =
@@ -160,6 +195,25 @@ export type PreorderResult =
   | { ok: false; refusal: PreorderRefusal };
 
 const NOT_CHARGED_LEAD = 'Pre-order saved — you were not charged';
+
+/** What the two later charges and the v2 terms are worded from (`charge-later.ts`). */
+function chargeLaterFacts(
+  context: PreorderContext,
+  reward: { title: string },
+  subtotalCents: bigint,
+  taxCents: bigint,
+): ChargeLaterFacts {
+  return {
+    product: context.title,
+    plan: reward.title,
+    seller: context.founder.legalName,
+    statementDescriptor: context.statementDescriptor,
+    orderThreshold: context.orderThreshold,
+    subtotalCents,
+    taxCents,
+    closeAt: context.closeAt,
+  };
+}
 
 /**
  * §19: the mandatory Founder operational-sharing acknowledgment, disclosed
@@ -318,6 +372,12 @@ export async function createPreorder(
       field: 'paymentMethodId',
     });
   }
+  // Checkout v2 (2026-11-29): the page sends its terms version; its one tick agrees to the two later charges.
+  const v2 = input.termsVersion === CHARGE_LATER_VERSION && context.model === 'idea';
+  const zone = viewerZone(input.timeZone);
+  if (v2 && input.chargeLaterAck !== true) {
+    return refuse('charge_later_required', 'Tick the box to pre-order.', { field: 'chargeLaterAck' });
+  }
 
   // 3.5 — the practical-unique Backer, and the Idea one-active rule (§4.1, §33.5.7).
   const resolved = await findOrCreateBackerIdentity(db, deps.secret, input.campaignId, {
@@ -348,6 +408,19 @@ export async function createPreorder(
   });
   if (!taxResult.ok) return refuse(taxResult.code, taxResult.message);
   const { tax, totalCents } = taxResult;
+
+  // Checkout v2: the terms the backer was shown, worded again here in their zone; a different hash means they changed.
+  const facts = chargeLaterFacts(context, reward, subtotalCents, tax.taxCents);
+  let shown: { chargeLater: ChargeLater; terms: PreorderTerms } | null = null;
+  if (v2) {
+    shown = { chargeLater: buildChargeLater(facts, zone), terms: buildTerms(facts, zone) };
+    if (input.termsHash !== shown.terms.hash) {
+      return refuse(
+        'terms_changed',
+        'The pre-order terms changed while this page was open. Read them again, then pre-order. You were not charged.',
+      );
+    }
+  }
 
   // 5 — the exact consent, resolved from the ledger and hashed (§19, §25.2).
   const consent = buildConsent({
@@ -474,6 +547,20 @@ export async function createPreorder(
           consentText: consent.text,
           policyVersions: {
             referenced: ['terms', 'acceptable-use', 'refund', 'fulfillment', 'privacy'],
+            // Checkout v2 (2026-11-29): the two charges the backer ticked and the terms they were shown, word for
+            // word, with the terms' hash, their zone and when they ticked.
+            ...(shown
+              ? {
+                  chargeLater: {
+                    version: CHARGE_LATER_VERSION,
+                    text: shown.chargeLater.text,
+                    termsHash: shown.terms.hash,
+                    terms: shown.terms.paragraphs,
+                    timeZone: zone,
+                    acceptedAt: now.toISOString(),
+                  },
+                }
+              : {}),
             // §24.10/§33.9.1: the immutable Founder policy version — identity,
             // exact text, and its hash — preserved with THIS transaction. A
             // later website edit changes the build row, never this record.
@@ -639,6 +726,7 @@ export async function createPreorder(
       statementDescriptor: context.statementDescriptor,
       magicLinkUrl: link.url,
       suspectedDuplicate: created.cases.length > 0,
+      ...chargeLaterView(facts, zone, context.model === 'idea'),
     };
 
     // The confirmation email (B.2). A provider refusal is recorded, never
@@ -710,6 +798,20 @@ export interface PreorderQuote {
   sharingDisclosure: string;
   cancellationPath: string;
   capacity: { capCents: string; reservedSubtotalCents: string } | null;
+  /** The campaign's goal, in pre-orders; null where it has none. */
+  orderThreshold: number | null;
+  /** A local test server's pre-order, with a test card and nothing at Stripe (`payments/simulated-preorders.ts`). */
+  simulated: boolean;
+  /** Checkout v2 (2026-11-29, `charge-later.ts`): the two later charges and the terms, in the viewer's zone; nulls for Product. */
+  holdAmount: string | null;
+  restAmount: string | null;
+  closeAt: string;
+  closeLocal: string;
+  closeLocalLong: string;
+  closeUtc: string;
+  releaseMonth: string | null;
+  chargeLater: ChargeLater | null;
+  terms: PreorderTerms | null;
 }
 
 export type PreorderQuoteResult =
@@ -728,6 +830,8 @@ export async function quotePreorder(
   input: {
     campaignId: string;
     rewardSku: string;
+    /** The viewer's IANA zone, which the shown times are in; UTC when missing or not one. */
+    timeZone?: string | undefined;
     billing: {
       country: string;
       postalCode: string;
@@ -781,6 +885,9 @@ export async function quotePreorder(
   });
 
   const capacity = await readCapacity(deps.db, input.campaignId);
+  const idea = context.model === 'idea';
+  const zone = viewerZone(input.timeZone);
+  const facts = chargeLaterFacts(context, reward, reward.priceCents, taxResult.tax.taxCents);
 
   return {
     ok: true,
@@ -800,7 +907,8 @@ export async function quotePreorder(
       consentAppendix: consent.appendix,
       consentText: consent.text,
       marketingLabel: consent.marketingLabel,
-      sharingDisclosure: OPERATIONAL_SHARING_DISCLOSURE,
+      // An Idea checkout says the sharing in plain words, with the seller's name (2026-11-29).
+      sharingDisclosure: idea ? ideaSharingDisclosure(context.founder.legalName) : OPERATIONAL_SHARING_DISCLOSURE,
       cancellationPath: 'Cancel free any time before the charge date from your backer page.',
       capacity: capacity
         ? {
@@ -808,6 +916,9 @@ export async function quotePreorder(
             reservedSubtotalCents: capacity.reservedSubtotalCents.toString(),
           }
         : null,
+      simulated: isSimulatedId(context.founder.connectedAccountId),
+      ...chargeLaterView(facts, zone, idea),
+      terms: idea ? buildTerms(facts, zone) : null,
     },
   };
 }
@@ -1106,6 +1217,7 @@ export async function replaceIdeaReward(
       statementDescriptor: context.statementDescriptor,
       magicLinkUrl: link.url,
       suspectedDuplicate: false,
+      ...chargeLaterView(chargeLaterFacts(context, reward, reward.priceCents, tax.taxCents), 'UTC', true),
     };
     return { ok: true, reservation: created, success };
   } catch (error) {

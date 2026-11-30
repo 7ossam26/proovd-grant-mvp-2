@@ -29,6 +29,8 @@ import { createDraftRouter } from './routes/draft.js';
 import { createVettingRouter } from './routes/vetting.js';
 import { createCreatorRouter } from './routes/creator.js';
 import { createMatchesRouter } from './routes/matches.js';
+import { createAdminIntegrationsRouter } from './routes/admin-integrations.js';
+import { apifyTokens } from './integrations/apify-token.js';
 import { createFounderRouter } from './routes/founder.js';
 import { createAdminWorkspaceRouter } from './routes/admin-workspace.js';
 import { unconfiguredStorage, type ObjectStorage } from './storage/object-storage.js';
@@ -75,8 +77,10 @@ import { createAdminLaunchRouter } from './routes/admin-launch.js';
 import { createFounderCreatorPaymentRouter } from './routes/founder-creator-payment.js';
 import { createAdminCreatorReadinessRouter } from './routes/admin-creator-readiness.js';
 import { createFounderHomeRouter } from './routes/founder-home.js';
+import { createFounderBackersRouter } from './routes/founder-backers.js';
 import { createFounderSettingsRouter } from './routes/founder-settings.js';
 import { createFounderNotificationsRouter } from './routes/founder-notifications.js';
+import { createCreatorNotificationsRouter } from './routes/creator-notifications.js';
 import { createNotificationsRouter } from './routes/notifications.js';
 import {
   createFounderLiveEditRouter,
@@ -438,6 +442,10 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
   // everything under /api/admin requires a session and the admin role, and
   // every write additionally requires a recent sign-in.
   app.use(createAdminRouter({ db, auth, environment: config.prerequisiteEnvironment }));
+  // The Apify token Admin's account imports run on, which Admin can change in the panel (2026-11-30): the one saved
+  // there, else the server's own. Kept encrypted under the auth secret.
+  const apify = apifyTokens(db, config.authSecret);
+  app.use(createAdminIntegrationsRouter({ db, auth, apify }));
   // Phase 24 (§34, Appendix C). The live-mode gate: the eleven conditions with
   // their filed evidence, the one named pilot enablement and its rollback, the
   // three pre-first-reservation confirmations, and the recorded Appendix C
@@ -709,6 +717,7 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
       ...(config.internalRecipient ? { internalRecipient: config.internalRecipient } : {}),
       // Creator Flow v2 Session F: the work surface renders a named absence
       // rather than a dead download control while R2 is unconfigured.
+      storage: config.objectStorage ?? unconfiguredStorage,
       storageConfigured: (config.objectStorage ?? unconfiguredStorage).configured,
     }),
   );
@@ -734,6 +743,7 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
       ...(config.spotify ? { spotify: config.spotify } : {}),
       // An accepted post's still, for the Founder's homepage.
       postStills,
+      apify,
     }),
   );
   // Phase 09a (§12, §33.3.1–4). The signed-in Founder's campaign workspace: the
@@ -833,8 +843,11 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
   // §20's "only after the rendered state is successfully delivered". No Stripe
   // dependency — it reads records every earlier phase already wrote.
   app.use(
-    createFounderHomeRouter({ db, auth, audit, notifier, notificationContext: launchContext, postStills }),
+    createFounderHomeRouter({ db, auth, audit, notifier, notificationContext: launchContext, postStills, localEmailTesting: config.localEmailTesting }),
   );
+  // The homepage's Backers page (2026-11-29): the campaign page checkout's real
+  // pre-orders, read only, for the campaign's own Founder.
+  app.use(createFounderBackersRouter({ db, auth, audit }));
   // Phase 17b (§20, §15, §33.6.12). One Founder edit route, and §20's tier
   // register decides what it does: written now with version history, routed to
   // Admin as a change request, or refused outright. A route per tier would let a
@@ -849,6 +862,10 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
   // The Founder's notifications (2026-11-19): the list on their homepage, with
   // what is new marked until it is read. Apart from the email history below.
   app.use(createFounderNotificationsRouter({ db, auth }));
+  // The Creator's notifications (2026-11-29): the list behind the bell on their
+  // homepage, worked out from their matches and posts. Mounted after the
+  // `/api/creator` gates above, as the matches router is.
+  app.use(createCreatorNotificationsRouter({ db, auth }));
   // Phase 22c (§27.7). The digest preference and the notification history, one
   // router mounted three times with the audience bound at construction — an
   // `?audience=` parameter would let a Creator ask for the Founder view. The

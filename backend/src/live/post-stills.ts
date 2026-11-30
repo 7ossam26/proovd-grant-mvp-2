@@ -54,7 +54,7 @@
  * and the number so Admin sees the frame they are moving.
  */
 
-import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, eq, isNull, lt, notLike, or, sql } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
 import type { AuditWriter } from '../auth/audit.js';
 import { creatorPostSubmissions } from '../db/schema/launch.js';
@@ -215,7 +215,7 @@ export async function keepPostStill(db: Database, submissionId: string, fetcher?
       .from(creatorPostSubmissions)
       .where(eq(creatorPostSubmissions.id, submissionId))
       .limit(1);
-    if (!row) return null;
+    if (!row || row.postUrl.startsWith('/api/post-media/')) return null;
     const now = new Date();
     const still = row.still ?? (await readPostStill(row.postUrl, fetcher, web));
     const set: Partial<typeof creatorPostSubmissions.$inferInsert> = {};
@@ -242,6 +242,7 @@ export async function keepMissingStills(db: Database, campaignId: string, fetche
       and(
         eq(creatorPostSubmissions.campaignId, campaignId),
         eq(creatorPostSubmissions.status, 'passed'),
+        notLike(creatorPostSubmissions.postUrl, '/api/post-media/%'),
         or(
           and(
             isNull(creatorPostSubmissions.still),

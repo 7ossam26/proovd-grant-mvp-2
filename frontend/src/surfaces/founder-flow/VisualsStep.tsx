@@ -10,7 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { EVIDENCE_REJECTIONS, founderFlowPath } from '@proovd/shared';
 import { SurfaceLoading } from '../../features/public/states.js';
-import { StatePanel, NO_ACTION } from '../../components/index.js';
+import { NO_ACTION, LoadFailure } from '../../components/index.js';
 import { socialAddPop, socialNudge, stageRelayIn } from '../../components/anim.js';
 import {
   fileChecksum,
@@ -47,7 +47,7 @@ export function VisualsStep() {
     return (
       <FlowPage pageId="visuals" param={campaignId}>
         <div className="ff-product__failure">
-          <StatePanel
+          <LoadFailure
             state="We could not open your campaign"
             whatHappened={setup.failure}
             next="Reload the page. Nothing you have saved is affected — this is only about reading it back."

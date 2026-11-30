@@ -122,7 +122,7 @@ import {
   resolveListingFeeConsent,
   type OptionalItemKey,
 } from '@proovd/shared';
-import { Button, Option, StatePanel, NO_ACTION } from '../../components/index.js';
+import { Button, Option, StatePanel, NO_ACTION, LoadFailure } from '../../components/index.js';
 import {
   paySheetIn,
   referenceDrawerClose,
@@ -274,7 +274,7 @@ export function FeeStep() {
         <Shell>
           <div className="ff-fee__state">
             <h1 className="ff-fee__state-title">Your listing fee</h1>
-            <StatePanel
+            <LoadFailure
               state="We could not open your listing fee"
               whatHappened={problem}
               next="Nothing has been charged. Reload the page, or contact support if it keeps happening."

@@ -50,6 +50,7 @@ import {
 } from './templates/decisions.js';
 import {
   renderCampaignLiveFounder,
+  renderFounderDesktopLink,
   renderCampaignLiveAffiliate,
   renderFirstPostPass,
   renderFirstPostCorrection,
@@ -129,6 +130,7 @@ const CLOSE_UTC = '2026-09-14 17:00 UTC';
 export const NOTIFICATION_CATALOG: Record<NotificationEventKey, () => Promise<RenderedMessage>> = {
   /* ── §27.3 Founder ──────────────────────────────────────────────────────── */
 
+  founder_desktop_link: () => renderFounderDesktopLink('dashboard', APP + '/campaigns/example/home', REF, SUPPORT),
   founder_invitation: () =>
     renderFounderInvitation({
       recipientName: 'Ada',

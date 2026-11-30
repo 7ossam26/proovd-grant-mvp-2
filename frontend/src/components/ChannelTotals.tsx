@@ -66,7 +66,7 @@ function AccountStatsField({ url, disabled, importedViews, result, additionalPos
     </button>
     <small aria-live="polite">{running ? (result?.reconnecting ? 'Reconnecting to the current import.' :
       result?.progress ? 'Counted ' + format.format(result.progress.posts) + ' public posts so far.' : 'Waiting for the first posts from this import.') :
-      result?.status === 'unconfigured' ? 'Connect Apify to import this account.' :
+      result?.status === 'unconfigured' ? 'Add an Apify token in Admin’s Settings to import this account.' :
       result?.status === 'unavailable' && result.progress ? 'Import stopped. Showing the posts counted so far.' :
       result?.status === 'unavailable' || result?.status === 'error' ? 'Account stats are unavailable. You can retry the import.' :
       'Imports public views, likes and engagement using Apify credits.'}</small>

@@ -1,0 +1,12 @@
+/* Admin's Settings tab (2026-11-30): its cards are the panel's own record groups; only the facts list is new. */
+.directory .admin-settings { max-width: 56rem; margin: var(--sp-40, 40px) 0 0; }
+.directory .admin-settings .page-extras__field input { max-width: 36rem; }
+.admin-apify__facts { display: grid; gap: var(--sp-8, 8px); margin: 0; }
+.admin-apify__facts > div { display: grid; grid-template-columns: minmax(8rem, 11rem) minmax(0, 1fr); gap: var(--sp-12, 12px); align-items: baseline; }
+.admin-apify__facts dt { color: var(--muted, #5b6660); font-size: .875rem; font-weight: 700; }
+.admin-apify__facts dd { margin: 0; color: var(--ink, #12201a); overflow-wrap: anywhere; }
+.admin-apify .page-extras__hint.page-extras__bad { color: var(--danger, #a42a2a); }
+.admin-apify form { display: grid; gap: var(--sp-8, 8px); }
+@media (max-width: 600px) {
+  .admin-apify__facts > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}

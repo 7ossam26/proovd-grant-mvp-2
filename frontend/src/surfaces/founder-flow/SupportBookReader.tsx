@@ -1,29 +1,53 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Dialog } from 'radix-ui';
 import { helpTopic } from './HelpDrawer.js';
+import { usePhoneLayout, CHECKOUT_PHONE } from './usePhoneLayout.js';
 
-export interface SupportBook { page:string; file:string; cover?:string; title:string; color:string }
+export interface SupportBook { page:string; file:string; cover?:string; title:string; color:string; keepSpread?:boolean }
 export interface BookOrigin { x:number; y:number; height:number; spine:boolean }
 /** A book's own two pages, for one that isn't a founder help topic. */
 export interface BookPages { left:ReactNode; right:ReactNode }
 
 /** What counts as the book: a click anywhere else closes it. */
-const BOOK_PARTS = '.support-reader__page,.support-reader__board,.support-reader__side,.support-reader__case,.support-reader__close';
+const BOOK_PARTS = '.support-reader__page,.support-reader__board,.support-reader__side,.support-reader__case,.support-reader__close,.support-reader__download';
+
+/** The book's words as plain text: headings and paragraphs on lines of their own, a link followed by its address. */
+function plainText(node: Node): string {
+  if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? '';
+  if (!(node instanceof Element)) return '';
+  const inner = Array.from(node.childNodes, plainText).join('');
+  if (node instanceof HTMLAnchorElement && node.href) return `${inner} (${node.href})`;
+  return /^(H[1-6]|P|LI|DIV|SECTION|OL|UL)$/.test(node.tagName) ? `\n${inner.trim()}\n` : inner;
+}
+
+/** Saves the book's words as a text file named after it (2026-11-30). */
+function downloadBook(title: string, words: HTMLElement | null) {
+  const body = (words ? plainText(words) : '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  const url = URL.createObjectURL(new Blob([`${title}\n\n${body}\n`], { type: 'text/plain;charset=utf-8' }));
+  const link = Object.assign(document.createElement('a'), { href: url, download: `${title.replace(/[\\/:*?"<>|]+/g, '').trim() || 'Proovd guide'}.txt` });
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 /** Reference choreography: lift/fly 560ms, open the cover 640ms;
  * close the cover 520ms, then turn and fly back to its shelf in 560ms. */
-export function SupportBookReader({book,origin,param,onClose,returnTarget,returnSpine=true,face,pages,single=false,className}: {
+export function SupportBookReader({book,origin,param,onClose,returnTarget,returnSpine=true,face,pages,singlePageMedia=CHECKOUT_PHONE,className}: {
   book:SupportBook; origin:BookOrigin; param:string; onClose:()=>void; returnTarget:()=>HTMLElement|null; returnSpine?:boolean;
   /** Drawn in place of the cover image: a cover made on the page. */
   face?:ReactNode;
   /** The book's own pages, in place of its help topic and "Need a hand?". */
   pages?:BookPages;
-  /** One page, for a narrow screen: the cover swings away and the page stays where the book landed, holding both pages' words. */
-  single?:boolean;
+  singlePageMedia?:string;
   className?:string;
 }) {
+  const single = usePhoneLayout(singlePageMedia) && !book.keepSpread;
+  const [page,setPage] = useState(1);
   const [element,setElement] = useState<HTMLDivElement|null>(null);
   const close = useRef<()=>void>(() => {});
+  const words = useRef<HTMLDivElement>(null);
+  // Both pages' words are drawn (hidden) only for the moment of a download, so the page that is not showing stays out of the page.
+  const [saving,setSaving] = useState(false);
+  useEffect(() => { if (!saving) return; downloadBook(book.title,words.current); setSaving(false); },[saving,book.title]);
   const topic = helpTopic(book.page);
   useLayoutEffect(() => {
     if (!element) return;
@@ -104,7 +128,8 @@ export function SupportBookReader({book,origin,param,onClose,returnTarget,return
   },[element,book,origin,onClose,returnTarget,returnSpine,single]);
   const art = face ?? <img src={book.cover ?? `/assets/support-books/${book.file}.webp`} alt="" />;
   const title = <Dialog.Title>{book.title}</Dialog.Title>;
-  const leftWords = pages ? <div id="support-reader-description">{pages.left}</div> : <p id="support-reader-description">{topic.body}</p>;
+  const leftBody = pages ? pages.left : topic.body;
+  const leftWords = pages ? <div id="support-reader-description">{leftBody}</div> : <p id="support-reader-description">{leftBody}</p>;
   const rightWords = pages ? pages.right : <><h3>Need a hand?</h3><p>Contact Proovd support for help with this step.</p><a href={`/support?reference=${encodeURIComponent(param)}`}>Contact Proovd support</a></>;
   return <Dialog.Root open onOpenChange={open => {if(!open)close.current();}}>
     <Dialog.Portal>
@@ -112,9 +137,11 @@ export function SupportBookReader({book,origin,param,onClose,returnTarget,return
       {/* The content box covers the screen (Radix gives it pointer events), so a click
           beside the book lands on it rather than "outside": anything but the book
           itself closes it, as the X does. */}
-      <Dialog.Content ref={setElement} className={className ? `support-reader ${className}` : 'support-reader'} data-single={single || undefined} style={{'--book-color':book.color} as CSSProperties} aria-describedby="support-reader-description" onCloseAutoFocus={event=>{event.preventDefault();returnTarget()?.focus();}}
+      <Dialog.Content ref={setElement} className={className ? `support-reader ${className}` : 'support-reader'} data-single={single || undefined} style={{'--book-color':book.color} as CSSProperties} aria-describedby={single ? undefined : 'support-reader-description'} onCloseAutoFocus={event=>{event.preventDefault();returnTarget()?.focus();}}
         onClick={event=>{if(!(event.target as Element).closest(BOOK_PARTS))close.current();}}>
         <button className="support-reader__close" type="button" aria-label="Close book" onClick={()=>close.current()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
+        <button className="support-reader__download" type="button" aria-label="Download this guide" title="Download this guide" onClick={()=>setSaving(true)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19h14" /></svg></button>
+        {saving && <div ref={words} hidden><div>{pages ? leftBody : <p>{leftBody}</p>}</div><div>{rightWords}</div></div>}
         <div className="support-reader__flight" data-reader-flight>
           <div className="support-reader__case-position"><div className="support-reader__case" data-reader-case aria-hidden="true">
             <div className="support-reader__case-front">{art}</div>
@@ -122,7 +149,17 @@ export function SupportBookReader({book,origin,param,onClose,returnTarget,return
           </div></div>
           <div className="support-reader__spread" data-reader-spread>
             <div className="support-reader__board" />
-            <section className="support-reader__page support-reader__page--right">{single ? <>{title}{leftWords}{rightWords}</> : rightWords}<span className="support-reader__folio">{single ? 1 : 2}</span></section>
+            <section className="support-reader__page support-reader__page--right">{single ? <>
+              <div className="support-reader__words" key={page} tabIndex={0}>
+                <div hidden={page !== 1}>{title}{page === 1 && leftWords}</div>
+                {page === 2 && rightWords}
+              </div>
+              <nav className="support-reader__pager" aria-label="Book pages">
+                <button type="button" disabled={page === 1} onClick={()=>setPage(1)} aria-label="Previous page">←</button>
+                <span aria-live="polite" aria-atomic="true">Page {page} of 2</span>
+                <button type="button" disabled={page === 2} onClick={()=>setPage(2)} aria-label="Next page">→</button>
+              </nav>
+            </> : <>{rightWords}<span className="support-reader__folio">2</span></>}</section>
             <div className="support-reader__leaf" data-reader-leaf>
               <div className="support-reader__side support-reader__side--front" aria-hidden="true">{art}<i data-reader-shade /></div>
               <div className="support-reader__side support-reader__side--back">{single ? <section className="support-reader__page support-reader__page--left" aria-hidden="true" /> : <section className="support-reader__page support-reader__page--left">{title}{leftWords}<span className="support-reader__folio">1</span></section>}</div>

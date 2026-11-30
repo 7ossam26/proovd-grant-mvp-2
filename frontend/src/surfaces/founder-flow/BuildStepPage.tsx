@@ -27,7 +27,7 @@
 
 import type { ReactNode } from 'react';
 import { BUILD_STEPS_ARE_NOT_THE_WHOLE_BUILD, buildFlowStepsFor } from '@proovd/shared';
-import { Button, StatePanel, NO_ACTION } from '../../components/index.js';
+import { Button, NO_ACTION, LoadFailure } from '../../components/index.js';
 import { SurfaceLoading } from '../../features/public/states.js';
 import { describeSaveState } from '../../lib/autosave.js';
 import { FlowPage, useFlowNav } from './FlowPage.js';
@@ -52,7 +52,7 @@ export function BuildStepPage({
     return (
       <FlowPage pageId={pageId} param={campaignId}>
         <div className="ff-build">
-          <StatePanel
+          <LoadFailure
             state="We could not open your campaign page"
             whatHappened={build.failure}
             next="Reload the page. Everything you have already saved is on your campaign."

@@ -11,7 +11,7 @@ afterEach(() => vi.restoreAllMocks());
 const page = (checkout?: { job: string | null; alternatives: string[]; segments: string[] }) =>
   ({ name: 'Data link', visuals: [], design: { v: 1, brand: null, items: {}, ...(checkout ? { checkout } : {}) } }) as unknown as CampaignPageContent;
 
-const job = () => screen.getByRole('textbox', { name: 'The job in question 1' });
+const job = () => screen.getByRole('textbox', { name: 'Question 1' });
 const alternatives = () => screen.getByRole('textbox', { name: 'Alternatives the Founder named' });
 const segments = () => screen.getByRole('textbox', { name: 'Who question 4 offers' });
 
@@ -23,21 +23,22 @@ describe('The checkout form’s questions, set by Admin (2026-11-20)', () => {
     expect(screen.getByRole('heading', { name: 'Reviews' })).toBeInTheDocument();
   });
 
-  it('says nothing is set yet, shows question 1 as a backer will read it, and saves the three parts', async () => {
+  it('says nothing is set yet, takes question 1 whole as Admin writes it, and saves the three parts', async () => {
     const user = userEvent.setup();
     const save = vi.spyOn(edits, 'savePageDesign').mockResolvedValue({});
     const onSaved = vi.fn();
     render(<CheckoutQuestionsEditor campaignId="c1" content={page()} live={false} onSaved={onSaved} />);
 
     expect(screen.getByText('Not set yet')).toBeInTheDocument();
-    expect(screen.getByText('Backers read: “What do you mostly use today to …?”')).toBeInTheDocument();
+    // Admin writes the whole question (2026-11-30): no wording is put around it, and nothing says how it reads.
+    expect(job()).toHaveAttribute('placeholder', 'What do you mostly use today for this?');
+    expect(screen.queryByText(/Backers read/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Save checkout questions' })).toBeDisabled();
     // Nothing is there to clear.
     expect(screen.queryByRole('button', { name: 'Clear them' })).toBeNull();
 
-    // A "to" in front and a question mark after would be said twice, so they are left off.
-    await user.type(job(), 'to keep track of client invoices?');
-    expect(screen.getByText('Backers read: “What do you mostly use today to keep track of client invoices?”')).toBeInTheDocument();
+    // Tidied, with one question mark at its end.
+    await user.type(job(), 'Which app do  you keep client invoices in');
     await user.type(alternatives(), 'FreshBooks{Enter}  QuickBooks {Enter}{Enter}freshbooks');
     await user.type(segments(), 'Freelancer{Enter}Agency owner{Enter}Bookkeeper');
     await user.click(screen.getByRole('button', { name: 'Save checkout questions' }));
@@ -45,7 +46,7 @@ describe('The checkout form’s questions, set by Admin (2026-11-20)', () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     expect(save).toHaveBeenCalledWith(
       'c1',
-      { checkout: { job: 'keep track of client invoices', alternatives: ['FreshBooks', 'QuickBooks'], segments: ['Freelancer', 'Agency owner', 'Bookkeeper'] } },
+      { checkout: { job: 'Which app do you keep client invoices in?', alternatives: ['FreshBooks', 'QuickBooks'], segments: ['Freelancer', 'Agency owner', 'Bookkeeper'] } },
       '',
     );
     expect(screen.getByRole('status')).toHaveTextContent('Checkout questions saved. The next backer is asked them.');
@@ -58,7 +59,8 @@ describe('The checkout form’s questions, set by Admin (2026-11-20)', () => {
     render(<CheckoutQuestionsEditor campaignId="c1" content={saved} live={false} onSaved={vi.fn()} />);
 
     expect(screen.getByText('Set for this campaign')).toBeInTheDocument();
-    expect(job()).toHaveValue('stay on one task');
+    // Saved before Admin wrote whole questions, it shows as the question backers are asked.
+    expect(job()).toHaveValue('What do you mostly use today to stay on one task?');
     expect(alternatives()).toHaveValue('Pomodoro apps\nA kitchen timer');
     expect(segments()).toHaveValue('Student');
     // Nothing has been changed yet, so there is nothing to save.
@@ -92,7 +94,7 @@ describe('The checkout form’s questions, set by Admin (2026-11-20)', () => {
     const save = vi.spyOn(edits, 'savePageDesign').mockResolvedValue({});
     render(<CheckoutQuestionsEditor campaignId="c1" content={page()} live onSaved={vi.fn()} />);
 
-    await user.type(job(), 'stay on one task');
+    await user.type(job(), 'How do you stay on one task?');
     await user.click(screen.getByRole('button', { name: 'Save checkout questions' }));
     expect(screen.getByRole('status')).toHaveTextContent('The campaign is live, so say why the questions change now.');
     expect(save).not.toHaveBeenCalled();
@@ -100,7 +102,7 @@ describe('The checkout form’s questions, set by Admin (2026-11-20)', () => {
     await user.type(screen.getByRole('textbox', { name: 'Reason for changing the questions' }), 'The Founder named the job after launch.');
     await user.click(screen.getByRole('button', { name: 'Save checkout questions' }));
     await waitFor(() =>
-      expect(save).toHaveBeenCalledWith('c1', { checkout: { job: 'stay on one task', alternatives: [], segments: [] } }, 'The Founder named the job after launch.'),
+      expect(save).toHaveBeenCalledWith('c1', { checkout: { job: 'How do you stay on one task?', alternatives: [], segments: [] } }, 'The Founder named the job after launch.'),
     );
   });
 

@@ -78,13 +78,28 @@ export function zipBlob(files: readonly { name: string; data: Uint8Array }[]): B
   return new Blob([zipBytes(files).buffer as ArrayBuffer], { type: 'application/zip' });
 }
 
+// Protected campaign asset URLs end in an ID. Name those files using the served media type.
+const mediaExtensions: Record<string, string> = {
+  'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'image/svg+xml': 'svg',
+  'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov',
+  'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/x-wav': 'wav',
+};
+
+function downloadName(name: string, response: Response): string {
+  const type = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+  const extension = type && mediaExtensions[type];
+  return extension && !/\.[a-z0-9]+$/i.test(name) ? `${name}.${extension}` : name;
+}
+
 /** The files' own bytes: fetched from the site, or the text written for them. */
 export async function kitBytes(files: readonly KitFile[]): Promise<{ name: string; data: Uint8Array }[]> {
   const encoder = new TextEncoder();
-  return Promise.all(files.map(async file => ({
-    name: file.name,
-    data: file.url ? new Uint8Array(await (await fetch(file.url)).arrayBuffer()) : encoder.encode(file.text ?? ''),
-  })));
+  return Promise.all(files.map(async file => {
+    if (!file.url) return { name: file.name, data: encoder.encode(file.text ?? '') };
+    const response = await fetch(file.url);
+    if (!response.ok) throw new Error('Could not download ' + file.name);
+    return { name: downloadName(file.name, response), data: new Uint8Array(await response.arrayBuffer()) };
+  }));
 }
 
 /** How big a zip of these files will be, from the sizes the site gives for them; null when it doesn't say. */
@@ -92,13 +107,13 @@ export async function kitSize(files: readonly KitFile[]): Promise<number | null>
   const encoder = new TextEncoder();
   try {
     const sizes = await Promise.all(files.map(async file => {
-      if (!file.url) return encoder.encode(file.text ?? '').length;
-      const length = (await fetch(file.url, { method: 'HEAD' })).headers.get('content-length');
-      if (length === null) throw new Error('no size');
-      return Number(length);
+      if (!file.url) return encoder.encode(file.text ?? '').length + 2 * encoder.encode(file.name).length;
+      const response = await fetch(file.url, { method: 'HEAD' });
+      const length = response.headers.get('content-length');
+      if (!response.ok || length === null) throw new Error('no size');
+      return Number(length) + 2 * encoder.encode(downloadName(file.name, response)).length;
     }));
-    const names = files.reduce((sum, file) => sum + encoder.encode(file.name).length * 2, 0);
-    return sizes.reduce((sum, size) => sum + size, 0) + names + files.length * 76 + 22;
+    return sizes.reduce((sum, size) => sum + size, 0) + files.length * 76 + 22;
   } catch {
     return null;
   }

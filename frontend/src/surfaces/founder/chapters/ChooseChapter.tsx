@@ -56,19 +56,7 @@ import {
   revisionRange,
   type BonusTriggerUnitId,
 } from '@proovd/shared';
-import {
-  Button,
-  Card,
-  Field,
-  Input,
-  Measure,
-  NO_ACTION,
-  Section,
-  StatePanel,
-  Stepper,
-  Tag,
-  Textarea,
-} from '../../../components/index.js';
+import { Button, Card, Field, Input, Measure, NO_ACTION, Section, StatePanel, Stepper, Tag, Textarea, LoadFailure } from '../../../components/index.js';
 import { SurfaceLoading, supportMailto } from '../../../features/public/states.js';
 import { CreatorReadiness } from '../CreatorReadiness.js';
 import {
@@ -156,7 +144,7 @@ export function ChooseChapter({
           <h1 className="h2" id="fd-choose-error">
             We could not open your roster
           </h1>
-          <StatePanel
+          <LoadFailure
             state="Your roster is not available"
             whatHappened={state.whatHappened}
             next="Reload the page. Nothing about your campaign or anyone's terms changed."

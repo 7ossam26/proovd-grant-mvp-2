@@ -523,6 +523,7 @@ export function ApplicationReviewStage({ detail, panel, onSaved }: StageProps) {
              otherwise the select opens on nothing and a save writes a blank. */
           initialValue={open.row.value ?? ''}
           options={editOptions(open.row.key)}
+          phone={open.row.key === 'phone'}
           reasonRequired={reasonRequired}
           busy={busy}
           refusal={refusalLine(error)}

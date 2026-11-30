@@ -20,7 +20,6 @@ import { invalidateSession } from '../../lib/session.js';
 import { signInWithPassword } from '../auth/api.js';
 import { createInviteAccount } from '../creator/api.js';
 import { InviteGate, KeyboardHost, useLeave } from './InviteChrome.js';
-import { usePhoneLayout } from '../founder-flow/usePhoneLayout.js';
 import { ACCOUNT_TOKEN, forgetAccount, invitePath, useInvite, type Invite } from './invite.js';
 
 /** What the server said, in its own words, or what is and is not known. */
@@ -63,13 +62,13 @@ function PasswordFields({ invite }: { invite: Invite }) {
   const ready = strong && confirmation === password && !continuing;
   const mismatch = confirmTouched && confirmation.length > 0 && confirmation !== password;
   const confirmField = useRef<HTMLInputElement>(null);
-  // Phones, while a password is being typed: the keyboard covers the bottom of
-  // the screen, so the requirements move up under the title, as on the
-  // founder's password screen.
-  const phone = usePhoneLayout();
-  const [typing, setTyping] = useState(false);
-  const requirementsUp = phone && typing;
-  useLayoutEffect(() => stageRelayIn(root.current, 1, ['art', 'content']), []);
+  // As the founder's password screen, exactly (owner, 2026-11-29): nothing moves under the title while typing, the
+  // entrance stops once a field is used, and a tap on the other field moves the caret without scrolling.
+  const stopArrival = useRef<() => void>(() => {});
+  useLayoutEffect(() => {
+    stopArrival.current = stageRelayIn(root.current, 1, ['art', 'content']);
+    return () => stopArrival.current();
+  }, []);
 
   async function makeAccount(chosen: string) {
     let email: string;
@@ -107,14 +106,20 @@ function PasswordFields({ invite }: { invite: Invite }) {
     <div className="ff-draft-pw" ref={root}>
       <div className="ff-draft-pw__layout">
         <div className="ff-draft-pw__placeholder" data-stage-anim="art" aria-hidden="true" />
-        <section className="ff-draft-pw__content" data-kb-group data-stage-anim="content" data-strong={strong || undefined} aria-labelledby="ci-password-heading">
+        <section className="ff-draft-pw__content" data-kb-group data-kb-fit data-stage-anim="content" data-strong={strong || undefined} aria-labelledby="ci-password-heading">
           <h1 id="ci-password-heading">Don’t lose your progress!</h1>
-          {requirementsUp
-            ? requirementList('ff-draft-pw__requirements--up')
-            : <p className="ff-draft-pw__intro">Set a password to access your last save point and later on your dashboard</p>}
+          <p className="ff-draft-pw__intro">Set a password to access your last save point and later on your dashboard</p>
           <form
-            onFocus={() => setTyping(true)}
-            onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setTyping(false); }}
+            onFocus={() => stopArrival.current()}
+            onPointerDown={event => {
+              const target = event.target;
+              if (target instanceof HTMLInputElement && document.activeElement !== target
+                && window.matchMedia('(max-width: 600px)').matches
+                && root.current?.closest('[data-input-active="true"]')) {
+                event.preventDefault();
+                target.focus({ preventScroll: true });
+              }
+            }}
             onSubmit={event => {
             event.preventDefault();
             if (!ready || madeAs) return;
@@ -133,7 +138,7 @@ function PasswordFields({ invite }: { invite: Invite }) {
                 {/* The eye inside the field shows or hides both fields. */}
                 <div className="ff-draft-pw__input">
                   <input id="ci-new-password" type={visible ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false} enterKeyHint="next" aria-describedby={strong ? undefined : 'ci-password-requirements'} value={password} onChange={event => setPassword(event.target.value)}
-                    onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); confirmField.current?.focus(); } }} />
+                    onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); confirmField.current?.focus({ preventScroll: true }); } }} />
                   <button type="button" className="ff-draft-pw__show" aria-pressed={visible} aria-label={visible ? 'Hide password' : 'Show password'} onClick={() => setVisible(!visible)}>
                     {visible
                       ? <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.4 5.2A9.8 9.8 0 0 1 12 4.9c5.2 0 8.8 4.6 9.8 7.1a11.7 11.7 0 0 1-2.9 4M6.3 6.6C4.3 8 2.9 10 2.2 12c1 2.5 4.6 7.1 9.8 7.1 1.8 0 3.4-.5 4.8-1.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -158,7 +163,7 @@ function PasswordFields({ invite }: { invite: Invite }) {
               Your account is made, but signing you in didn’t go through. <Link to={`/signin?next=${encodeURIComponent(invitePath('match', ACCOUNT_TOKEN))}`}>Sign in</Link> with {madeAs} and the password you just set.
             </p>}
             <div className="ff-draft-pw__completion">
-              {strong ? <button className="ff-draft-pw__continue" type="submit" disabled={!ready || !!madeAs}>{continuing ? (invite.sample ? 'Continuing…' : 'Making your account…') : 'Continue'}</button> : requirementsUp ? null : requirementList()}
+              {strong ? <button className="ff-draft-pw__continue" type="submit" disabled={!ready || !!madeAs}>{continuing ? (invite.sample ? 'Continuing…' : 'Making your account…') : 'Continue'}</button> : requirementList()}
             </div>
           </form>
         </section>

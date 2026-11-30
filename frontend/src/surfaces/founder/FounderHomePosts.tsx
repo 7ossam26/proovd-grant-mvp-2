@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import { PostArticleButton, PostPlayer, postPlay } from './FounderHomeLivePosts.js';
+import { PostArticleButton, PostLink, PostPlayer, postPlay } from './FounderHomeLivePosts.js';
 import { formatTick, stillLook, type LeaderboardCreator, type RealArticle } from './founder-home-data.js';
 
 /*
@@ -9,7 +9,7 @@ import { formatTick, stillLook, type LeaderboardCreator, type RealArticle } from
  */
 
 /** One of a real campaign's creator's accepted posts, as their Posts tab needs it. `stillX` is where Proovd slid its picture to (`stillLook`). */
-export interface OwnPost { still: string | null; stillX?: number | null; url: string; article?: RealArticle | null }
+export interface OwnPost { still: string | null; stillX?: number | null; url: string; article?: RealArticle | null; caption?: string | null; description?: string | null }
 
 export interface CreatorPost {
   id: string;
@@ -21,6 +21,8 @@ export interface CreatorPost {
   url?: string;
   /** A real post that is writing (a blog post) opens to be read instead. */
   article?: RealArticle;
+  /** What its affiliate wrote about it (2026-11-30), shown above it when it is opened. */
+  about?: { caption: string | null; description: string | null };
   /** A video gets the play mark over its picture. */
   video: boolean;
   views: number;
@@ -55,7 +57,7 @@ export function creatorPosts(creator: LeaderboardCreator, postsLive: number, vid
     id: `post-${index + 1}`,
     image: stills ? stills[index] ?? null : creator.image,
     ...(typeof own?.[index]?.stillX === 'number' ? { imageX: own[index]!.stillX! } : {}),
-    ...(own?.[index] ? { url: own[index]!.url, ...(own[index]!.article ? { article: own[index]!.article! } : {}) } : {}),
+    ...(own?.[index] ? { url: own[index]!.url, ...(own[index]!.article ? { article: own[index]!.article! } : {}), about: { caption: own[index]!.caption ?? null, description: own[index]!.description ?? null } } : {}),
     video,
     views: Math.round(creator.views / (stills?.length ?? postsLive)),
     clicks: Math.round(creator.clicks / (stills?.length ?? postsLive)),
@@ -117,7 +119,7 @@ export function CreatorPosts({ creator, name, postsLive, platform, mark, video, 
                   {post.image && <img src={post.image} alt="" loading="lazy" style={stillLook(post.imageX, post.image)} />}
                 </PostArticleButton>
               : post.url
-              ? <PostPlayer play={postPlay(post.url)} label={`${name}’s ${label}`} className="home-posts__playable">
+              ? <PostPlayer play={postPlay(post.url, post.about)} label={`${name}’s ${label}`} className="home-posts__playable">
                   {post.image && <img src={post.image} alt="" loading="lazy" style={stillLook(post.imageX, post.image)} />}
                   {post.video && <PlayMark />}
                 </PostPlayer>
@@ -133,9 +135,7 @@ export function CreatorPosts({ creator, name, postsLive, platform, mark, video, 
           </dl>
           <div className="home-posts__foot">
             <span className={`home-posts__where${drawn ? ' is-tiktok' : ''}`}>{drawn ? <TikTokMark /> : mark}{where}</span>
-            <button type="button" className="home-posts__icon" aria-disabled="true" aria-label={`Copy link to ${label}`}>
-              <svg viewBox="1.4 1.4 21.2 21.2" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>
-            </button>
+            <PostLink url={post.url} label={label} className="home-posts__icon" />
             <button type="button" className="home-posts__icon home-posts__icon--star" aria-pressed={starred.has(post.id)} aria-label={`Star ${label}`} onClick={() => toggleStar(post.id)}>
               <svg viewBox="1.6 1.6 20.8 20" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.58 1.1 6.47L12 17.45 6.2 20.5l1.1-6.47L2.6 9.45l6.5-.95z" /></svg>
             </button>

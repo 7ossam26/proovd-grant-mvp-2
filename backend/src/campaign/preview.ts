@@ -71,6 +71,7 @@ export interface CampaignPreview {
     title: string;
     priceCents: string;
     afterLaunchPriceCents?: string | null;
+    billingPeriod?: string | null;
     contents: string[];
     delivery: string;
     fulfillment: string;
@@ -218,6 +219,7 @@ export async function buildCampaignPreview(
       title: r.title,
       priceCents: r.priceCents.toString(),
       afterLaunchPriceCents: r.afterLaunchPriceCents?.toString() ?? null,
+      billingPeriod: r.billingPeriod ?? null,
       contents: r.contents.split('\n').filter((line) => line.trim().length > 0),
       delivery: r.delivery,
       fulfillment: r.fulfillmentCommitment,

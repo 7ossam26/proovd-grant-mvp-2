@@ -55,6 +55,9 @@
   .affiliate-preview > .creator-matches {
     --affiliate-preview-unit:min(1px, calc(100cqw / (var(--match-numbers) + var(--match-card) + var(--match-words) + 2 * var(--match-between) + 2 * var(--affiliate-preview-side))));
     --match-unit:var(--affiliate-preview-unit);
+    /* The box is sized to the composition as drawn: the Founder screen's step-bigger profile and its centring on
+       what is seen (creator-matches.css, 2026-11-29) stay on that screen. */
+    --match-grow:1; --match-numbers-seen:var(--match-numbers);
     width:max(100%, 761px);
     margin-left:min(0px, calc((100% - 761px) / 2));
     /* The card, the space under it, and the dots at their tallest: kept whether or not there are dots, so the box

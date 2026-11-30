@@ -5,9 +5,11 @@ import { stageRelayIn } from '../../components/anim.js';
 import { supportMailto } from '../../features/public/states.js';
 import { CalendarMark, InviteGate, inviteGsap, useLeave } from './InviteChrome.js';
 import { invitePath, useInvite, type Invite } from './invite.js';
-import { decisionFor, matchOf, pitchesFor, recordDecision, type Decision, type Pitch } from './pitches.js';
+import { decisionFor, goalWords, hasFounderKit, matchOf, pitchesFor, recordDecision, type Decision, type Pitch } from './pitches.js';
 import { homePath } from './creator-home-data.js';
-import { BrandKit, EffortBar, FounderFace } from './PitchStep.js';
+import { ProovdReady } from './ProovdReady.js';
+import { PageRail } from '../founder/FounderHomePageRail.js';
+import { EffortBar, FounderFace, FounderPieces, InterviewTile } from './PitchStep.js';
 import './pitch.css';
 
 /**
@@ -57,6 +59,20 @@ function Application({ invite, index }: { invite: Invite; index: number }) {
     return () => io.disconnect();
   }, []);
 
+  // The founder's pieces float where they sit, as they do on the pitch's head start, each on its own slow swing.
+  useLayoutEffect(() => {
+    const host = root.current;
+    const gsap = inviteGsap();
+    if (!host || !gsap) return;
+    const ctx = gsap.context(() => {
+      host.querySelectorAll<HTMLElement>('.ci-app-kit [data-pitch-float]').forEach((piece, i) => {
+        const side = i % 2 ? 1 : -1;
+        gsap.to(piece, { y: -6 * side, rotate: 1.2 * side, duration: 2.1 + (i % 3) * 0.4, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: i * 0.12 });
+      });
+    }, host);
+    return () => ctx.revert();
+  }, []);
+
   if (!pitch) return <Navigate to={pitches.length ? invitePath('pitch', invite.token, 1) : homePath(invite.token)} replace />;
 
   const decide = async (next: Decision) => {
@@ -81,9 +97,12 @@ function Application({ invite, index }: { invite: Invite; index: number }) {
     ? match.founderDecision === 'accept' ? `${pitch.founder ?? 'The founder'} accepted too: the partnership is on.` : `It starts once ${pitch.founder ?? 'the founder'} accepts too.`
     : null;
   const showMeeting = !!pitch.meetingUrl || invite.sample;
-  const hasSocials = !!(pitch.socials.instagram || pitch.socials.tiktok || pitch.socials.discord);
+  const hasSocials = Object.values(pitch.socials).some(Boolean);
+  const transcript = pitch.media?.transcript ?? null;
+  const interview = Boolean(pitch.media?.audio || transcript || pitch.interview);
 
   return <main className="ci-page ci-app" ref={root}>
+    <PageRail />
     <div className="ci-app__top">
       <button type="button" className="ci-app__back" aria-label={`Back to ${pitch.product}’s pitch`} onClick={() => leave(root.current, invitePath('pitch', invite.token, index + 1))}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
@@ -105,39 +124,40 @@ function Application({ invite, index }: { invite: Invite; index: number }) {
         {pitch.story && <Section heading={`${pitch.founder ?? pitch.product}’s Story`}>{pitch.story}</Section>}
         {pitch.competition && <Section heading="Competition">{pitch.competition}</Section>}
 
-        {pitch.shots.length > 0 && <section className="ci-app__section" data-app-section>
-          <h2>Product shots</h2>
-          <div className="ci-app__shots">{pitch.shots.map((shot, at) => <img key={shot} src={shot} alt={`${pitch.product} product shot ${at + 1}`} />)}</div>
+        {/* The founder's materials, set out as the pitch's head start and story set them (2026-11-30). */}
+        {hasFounderKit(pitch) && <section className="ci-app__section ci-app-kit" data-app-section aria-labelledby="ci-app-kit-heading">
+          <h2 id="ci-app-kit-heading">From {pitch.founder ?? pitch.product}</h2>
+          <FounderPieces pitch={pitch} />
+          {interview && <div className="ci-app-kit__interview">
+            <div className="ci-pitch__assets"><InterviewTile pitch={pitch} /></div>
+            {transcript && <div className="ci-kit__transcript">
+              <p className="ci-kit__transcript-title">What {pitch.founder ?? 'they'} said</p>
+              <p>{transcript}</p>
+            </div>}
+          </div>}
         </section>}
 
-        {(pitch.logo || pitch.colors.length > 0) && <section className="ci-app__section" data-app-section>
-          <h2>Logo and branding</h2>
-          <div className="ci-app__brand">
-            {pitch.logo && <span className="ci-app__logo"><img src={pitch.logo} alt={`${pitch.product} logo`} /></span>}
-            {pitch.colors.map(color => <span key={color} className="ci-app__swatch" style={{ background: color }} title={color} />)}
-          </div>
-        </section>}
+        {/* Proovd's own, as the campaign's page in Management and Resources show it (2026-11-30). */}
+        <section className="ci-app__section ci-app__ready" data-app-section aria-labelledby="ci-app-ready-heading">
+          <h2 id="ci-app-ready-heading">Ready for you from Proovd</h2>
+          <ProovdReady invite={invite} pitch={pitch} />
+        </section>
 
-        {pitch.tones.length > 0 && <section className="ci-app__section" data-app-section>
-          <h2>{pitch.product}’s brand tone</h2>
-          <div className="ci-app__tones">{pitch.tones.map(tone => <span key={tone.label} style={{ background: tone.color }}>{tone.label}</span>)}</div>
-        </section>}
-
-        {pitch.interview && <section className="ci-app__section" data-app-section>
-          <h2>Full Founder interview</h2>
-          <img className="ci-app__interview" src={pitch.interview} alt={`${pitch.founder ?? 'The founder'}’s interview`} />
-          <p className="ci-app__note">You get access to clips once you accept</p>
-        </section>}
-
+        {/* Every place the Founder gave on the Socials step, and their community (2026-11-30: X and the website were left off). */}
         {hasSocials && <div className="ci-app__socials" data-app-section>
+          {pitch.socials.website && <a href={pitch.socials.website} target="_blank" rel="noreferrer" aria-label={`${pitch.product}’s website`}><img src="/assets/social-website.svg" alt="" /></a>}
           {pitch.socials.instagram && <a href={pitch.socials.instagram} target="_blank" rel="noreferrer" aria-label={`${pitch.product} on Instagram`}><img src="/assets/social-instagram.svg" alt="" /></a>}
+          {pitch.socials.x && <a className="ci-app__mark" href={pitch.socials.x} target="_blank" rel="noreferrer" aria-label={`${pitch.product} on X`}><img src="/assets/community/x.svg" alt="" /></a>}
           {pitch.socials.tiktok && <a href={pitch.socials.tiktok} target="_blank" rel="noreferrer" aria-label={`${pitch.product} on TikTok`}><TikTokMark /></a>}
+          {pitch.socials.youtube && <a className="ci-app__mark" href={pitch.socials.youtube} target="_blank" rel="noreferrer" aria-label={`${pitch.product} on YouTube`}><img src="/assets/community/youtube.svg" alt="" /></a>}
           {pitch.socials.discord && <a className="ci-app__discord" href={pitch.socials.discord} target="_blank" rel="noreferrer"><DiscordMark />Join the Discord</a>}
         </div>}
       </article>
 
       <aside className="ci-app__panel" data-stage-anim="panel" aria-label="Your decision">
         {pitch.commission != null && <h2 className="ci-app__earn">Earn {pitch.commission}% Per Sale</h2>}
+        {pitch.reservationBonus != null && <p>Plus ${pitch.reservationBonus} per reservation.</p>}
+        {pitch.goal && <p className="ci-app__goal"><span>The goal</span>{goalWords(pitch.goal)}</p>}
         {pitch.effort && <div className="ci-app__effort">
           <p>Campaign effort:</p>
           <div><b>{pitch.effort}</b><EffortBar effort={pitch.effort} /></div>

@@ -8,6 +8,13 @@
 .ci-home .ci-home__stage { align-self:flex-start; min-height:var(--screen); overflow:visible; }
 /* The pins take the whole screen, so the dock sits at its foot, but take no room from the page beneath. */
 @media (min-width:901px) { .ci-home .ci-home__pins { margin-bottom:calc(-1 * var(--screen)); } }
+/*
+ * The help tab, as tall as the Practice run tab beside it and wider, with a bigger question mark (2026-11-29, the
+ * owner: "the help button in the affiliate dashboard is too small"). Its right edge stays where it was.
+ */
+@media (min-width:901px) {
+  :is(.ci-home, .home[data-kit='creator']) .home__help { left:calc(1902 * var(--p)); top:0; width:calc(64 * var(--p)); height:calc(84 * var(--p)); padding-top:calc(15 * var(--p)); border-radius:calc(7 * var(--p)); font-size:calc(34 * var(--p)); line-height:calc(34 * var(--p)); }
+}
 .ci-home__body { display:flex; flex-direction:column; align-items:center; min-height:var(--screen); padding:calc(200 * var(--p)) 0 calc(140 * var(--p)); color:#013f17; }
 .ci-home__body :is(h1, h2, h3, p) { max-width:none; margin:0; color:inherit; }
 

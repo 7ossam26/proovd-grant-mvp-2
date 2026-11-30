@@ -27,7 +27,7 @@ describe('ErrorBoundary', () => {
     expect(screen.getByText('the surface')).toBeTruthy();
   });
 
-  it('answers §27.1 six questions and names the error as technical detail', () => {
+  it('says the page broke, in Proovd’s voice, with what was kept, a reload, a way to help, and the error as detail', () => {
     // React logs the caught error itself; the boundary logs its own line. Both
     // are noise here and neither is what the test is about.
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -38,19 +38,18 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>,
     );
 
-    expect(screen.getByText('This screen could not be displayed')).toBeTruthy();
-    // What happened, named where — not a generic apology (§30).
-    expect(screen.getByText(/on the Creators workspace/)).toBeTruthy();
-    // Money/data status, which §30 requires an error state to carry.
-    expect(screen.getByText(/Nothing you had already saved was changed/)).toBeTruthy();
-    // Who owns it, when the next update is, what to do, and how to get help.
-    expect(screen.getByText('Proovd')).toBeTruthy();
-    expect(screen.getByText(/No update is pending/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Reload this page' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Get help/i })).toBeTruthy();
-    // The thrower's own words appear, but as the reference — never as the
+    // Drawn as the 404 page is (2026-11-30): one title, one line, one button.
+    expect(screen.getByRole('heading', { level: 1, name: 'Well, that broke…' })).toBeTruthy();
+    // Where, and the money/data status §30 requires an error state to carry.
+    expect(screen.getByText(/tripped over itself on the Creators workspace/)).toBeTruthy();
+    expect(screen.getByText(/Nothing you saved was changed/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reload the page' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Help' }).getAttribute('href')).toBe('/support');
+    expect(screen.getByRole('link', { name: 'Tell us' }).getAttribute('href')).toBe('/support');
+    expect(screen.getByRole('link', { name: 'Go to the Proovd homepage' }).getAttribute('href')).toBe('/');
+    // The thrower's own words appear, but as small detail — never as the
     // explanation, because whoever threw wrote them for a developer.
-    expect(screen.getByText(/the registry payload had no subtypes/)).toBeTruthy();
+    expect(screen.getByText('Error: the registry payload had no subtypes')).toBeTruthy();
   });
 
   it('has no axe violations in the failure state', async () => {

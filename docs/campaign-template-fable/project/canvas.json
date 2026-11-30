@@ -1,0 +1,163 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-27T16:05:00Z"
+  },
+  "title": "Proovd campaign page — paid preorder template",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 4107,
+      "title": "Desktop · one plan, one affiliate post, no designs yet",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "ThreePlans.dc.html": {
+      "x": 1360,
+      "y": 0,
+      "w": 1280,
+      "h": 4837,
+      "title": "Desktop · three plans",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "WithShots.dc.html": {
+      "x": 2720,
+      "y": 0,
+      "w": 1280,
+      "h": 5627,
+      "title": "Desktop · with the founder’s designs",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Phone.dc.html": {
+      "x": 4080,
+      "y": 0,
+      "w": 390,
+      "h": 4924,
+      "title": "Phone 390 · full length",
+      "is_interactive": true
+    },
+    "PhoneFirst.dc.html": {
+      "x": 4550,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Phone · first viewport, 390 × 844"
+    },
+    "Full.dc.html": {
+      "x": 0,
+      "y": 6000,
+      "w": 1280,
+      "h": 6118,
+      "title": "Desktop · four designs, seven posts by five people, three plans, goal reached",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Branded.dc.html": {
+      "x": 1360,
+      "y": 6000,
+      "w": 1280,
+      "h": 4611,
+      "title": "Founder brand · logo mark and one solid accent",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Coverage.dc.html": {
+      "x": 0,
+      "y": 12500,
+      "w": 1560,
+      "h": 1800,
+      "title": "Media coverage · founder designs × affiliate posts"
+    },
+    "Formats.dc.html": {
+      "x": 1640,
+      "y": 12500,
+      "w": 1740,
+      "h": 2586,
+      "title": "Affiliate post formats in the 376 : 556.5 frame",
+      "is_interactive": true
+    },
+    "States.dc.html": {
+      "x": 0,
+      "y": 15450,
+      "w": 3960,
+      "h": 1207,
+      "title": "Availability, closed and unavailable states"
+    },
+    "Handoff.dc.html": {
+      "x": 0,
+      "y": 17000,
+      "w": 1280,
+      "h": 1044,
+      "title": "How the template decides",
+      "expand": "fill"
+    },
+    "PostCard.dc.html": {
+      "x": 1360,
+      "y": 17000,
+      "w": 376,
+      "h": 557,
+      "title": "Post frame · component"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "ThreePlans.dc.html",
+    "WithShots.dc.html",
+    "Phone.dc.html",
+    "PhoneFirst.dc.html",
+    "Full.dc.html",
+    "Branded.dc.html",
+    "Coverage.dc.html",
+    "Formats.dc.html",
+    "States.dc.html",
+    "Handoff.dc.html",
+    "PostCard.dc.html"
+  ],
+  "notes": {
+    "n1": {
+      "x": 0,
+      "y": -250,
+      "text": "The campaign a buyer opens: one plan, three plans, with the founder’s designs, and on a phone",
+      "kind": "title1",
+      "maxW": 4940
+    },
+    "n2": {
+      "x": 0,
+      "y": 5750,
+      "text": "Everything supplied, and a founder brand",
+      "kind": "title1",
+      "maxW": 4000
+    },
+    "n3": {
+      "x": 0,
+      "y": 12250,
+      "text": "Media coverage and affiliate formats",
+      "kind": "title1",
+      "maxW": 3380
+    },
+    "n4": {
+      "x": 0,
+      "y": 15200,
+      "text": "Availability and closed states, at phone width",
+      "kind": "title1",
+      "maxW": 3960
+    },
+    "n5": {
+      "x": 0,
+      "y": 16750,
+      "text": "How it decides",
+      "kind": "title1",
+      "maxW": 1736
+    }
+  },
+  "designSystems": []
+}

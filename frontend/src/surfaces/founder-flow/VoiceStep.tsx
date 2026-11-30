@@ -71,6 +71,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
@@ -86,7 +87,7 @@ import {
   founderFlowPath,
   parseBrandVoice,
 } from '@proovd/shared';
-import { StatePanel, NO_ACTION } from '../../components/index.js';
+import { NO_ACTION, LoadFailure } from '../../components/index.js';
 import { SurfaceLoading } from '../../features/public/states.js';
 import { stageRelayIn, voiceSheetIn } from '../../components/anim.js';
 import { describeSaveState } from '../../lib/autosave.js';
@@ -148,7 +149,7 @@ export function VoiceStep() {
     return (
       <FlowPage pageId="voice" param={campaignId}>
         <div className="ff-vc__state">
-          <StatePanel
+          <LoadFailure
             state="We could not open your campaign page"
             whatHappened={build.failure}
             next="Reload the page. Everything you have already saved is on your campaign."
@@ -318,7 +319,11 @@ function VoiceScreen({
             {NOTE}
           </h1>
 
-          <div className="ff-vc__panel" data-stage-anim="panel">
+          <div
+            className="ff-vc__panel"
+            data-stage-anim="panel"
+            style={{ '--extra-traits': Math.max(0, words.length - 2) } as CSSProperties}
+          >
             <span className="ff-vc__brand">{brand} is</span>
             {words.length === 0 ? (
               <span className="ff-vc__empty">{BRAND_VOICE_NO_WORDS_YET}</span>

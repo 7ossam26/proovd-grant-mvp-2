@@ -513,6 +513,8 @@ export async function readCreatorRelationship(
       .select()
       .from(creatorBonuses)
       .where(eq(creatorBonuses.associationId, associationId))
+      // A Founder's raise is a new, higher offer (0113): the highest is the one that counts.
+      .orderBy(desc(creatorBonuses.additionalPercent))
       .limit(1),
     db
       .select()

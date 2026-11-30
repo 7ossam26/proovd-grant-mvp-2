@@ -24,6 +24,8 @@
  * window §25.8 sets, and it should fail visibly at boot instead.
  */
 
+import { sweepAutoLaunches } from '../launch/auto-launch.js';
+import type { StripeModeValue } from '../payments/stripe-client.js';
 import { PgBoss } from 'pg-boss';
 import type { ObjectStorage } from '../storage/object-storage.js';
 import { optimizePendingImages } from '../storage/image-optimization.js';
@@ -272,6 +274,11 @@ export interface SchedulerDeps {
   launch?: {
     notifier: Notifier;
     context: LaunchNotificationContext;
+    /**
+     * A campaign two days into Ready to launch is given a launch time of now (`sweepAutoLaunches`, 2026-12-01), under
+     * the rules Admin's launch is held to. Without them the sweep launches only what already has a time.
+     */
+    scheduleRules?: { mode: StripeModeValue; creatorlessLaunch?: boolean };
   };
   /** Phase 15b. The §20 pre-charge reminder; without it the reminder does not
       send (an unconfigured transport would refuse loudly anyway). */
@@ -449,6 +456,14 @@ export async function startScheduler({
 
   await boss.createQueue(CAMPAIGN_LAUNCH_JOB);
   await boss.work(CAMPAIGN_LAUNCH_JOB, async () => {
+    // Two days into Ready to launch, a campaign launches by itself: it is given a launch time of now here, and the
+    // sweep below launches it on the same run.
+    if (launch?.scheduleRules) {
+      const auto = await sweepAutoLaunches(db, { audit, ...launch.scheduleRules });
+      if (auto.scheduled.length || auto.held.length) {
+        log('automatic launch times set', { scheduled: auto.scheduled.length, held: auto.held });
+      }
+    }
     const { result, launches } = await sweepScheduledLaunches(db, { audit });
     if (launch) {
       for (const outcome of launches) {

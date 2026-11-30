@@ -20,7 +20,7 @@ import {
   type CheckoutFormFacts,
 } from './checkout-form.js';
 
-const SETTINGS = { job: 'stay on one task', alternatives: ['Pomodoro apps', 'A kitchen timer'], segments: ['Freelancer', 'Student'] };
+const SETTINGS = { job: 'What do you mostly use today to stay on one task?', alternatives: ['Pomodoro apps', 'A kitchen timer'], segments: ['Freelancer', 'Student'] };
 const facts = (over: Partial<CheckoutFormFacts> = {}): CheckoutFormFacts => ({
   model: 'product',
   product: 'Focus Timer',
@@ -94,15 +94,16 @@ describe('the form, word for word', () => {
 });
 
 describe('what Admin sets', () => {
-  it('takes the job as question 1 ends with it, two to four alternatives or none, and up to eight kinds of people', () => {
-    expect(checkoutJob('  to   keep track of invoices?? ')).toBe('keep track of invoices');
-    expect(normalizeCheckoutSettings({ job: 'To keep track of invoices.', alternatives: [' FreshBooks ', 'freshbooks', 'QuickBooks'], segments: ['Freelancer', ''] })).toEqual({
-      job: 'keep track of invoices',
+  it('takes question 1 whole as Admin wrote it, two to four alternatives or none, and up to eight kinds of people', () => {
+    expect(checkoutJob('  Which app   do you track invoices in?? ')).toBe('Which app do you track invoices in?');
+    expect(checkoutJob('Which app do you track invoices in.')).toBe('Which app do you track invoices in?');
+    expect(normalizeCheckoutSettings({ job: 'How do you track invoices today', alternatives: [' FreshBooks ', 'freshbooks', 'QuickBooks'], segments: ['Freelancer', ''] })).toEqual({
+      job: 'How do you track invoices today?',
       alternatives: ['FreshBooks', 'QuickBooks'],
       segments: ['Freelancer'],
     });
     // Any one of the three may be set alone.
-    expect(normalizeCheckoutSettings({ job: 'stay on one task' })).toEqual({ job: 'stay on one task', alternatives: [], segments: [] });
+    expect(normalizeCheckoutSettings({ job: 'What do you mostly use today to stay on one task?' })).toEqual({ job: 'What do you mostly use today to stay on one task?', alternatives: [], segments: [] });
     expect(normalizeCheckoutSettings({ segments: ['Student'] })).toEqual({ job: null, alternatives: [], segments: ['Student'] });
     // Nothing set is nothing kept.
     expect(normalizeCheckoutSettings(null)).toBeNull();
@@ -141,7 +142,7 @@ describe('reading an answer', () => {
       ok: true,
       value: {
         v: 1,
-        asked: { model: 'product', product: 'Focus Timer', job: 'stay on one task' },
+        asked: { model: 'product', product: 'Focus Timer', job: 'What do you mostly use today to stay on one task?' },
         uses: { kind: 'other', text: 'A wall calendar' },
         feeling: 'support',
         want: 'Plan the morning.',

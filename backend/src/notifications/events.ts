@@ -21,6 +21,7 @@
 
 /** §27.3 — "Personalized invitation". Sent by `invitations/service.ts`. */
 export const FOUNDER_INVITATION = 'founder_invitation' as const;
+export const FOUNDER_DESKTOP_LINK = 'founder_desktop_link' as const;
 
 /**
  * §27.4 — "Campaign-specific invitation". Sent by `affiliates/invitation.ts`.
@@ -603,6 +604,7 @@ export const AFFILIATE_TRANSFER_UPDATE = 'affiliate_transfer_update' as const;
 
 export const BACKEND_NOTIFICATION_EVENTS = [
   FOUNDER_INVITATION,
+  FOUNDER_DESKTOP_LINK,
   AFFILIATE_CAMPAIGN_INVITATION,
   AFFILIATE_SIGNUP_CONFIRMED,
   AFFILIATE_FOUNDER_SIGNUP_COMPLETED,

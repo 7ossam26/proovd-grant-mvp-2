@@ -228,7 +228,9 @@ export const creatorBonuses = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
-    associationIdx: uniqueIndex('creator_bonuses_association_idx').on(t.associationId),
+    // Several per association since 0113 (a Founder's raise is a new, higher offer), never two of one percent.
+    associationIdx: index('creator_bonuses_association_idx').on(t.associationId),
+    associationPercentIdx: uniqueIndex('creator_bonuses_association_percent_idx').on(t.associationId, t.additionalPercent),
     campaignIdx: index('creator_bonuses_campaign_idx').on(t.campaignId),
   }),
 );

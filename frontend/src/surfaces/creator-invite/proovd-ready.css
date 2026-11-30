@@ -1,0 +1,25 @@
+/*
+ * Ready for you from Proovd (ProovdReady.tsx): a campaign page's script and kit cards (campaign-manage.css) and
+ * the creator library's books (creator-resources.css), in those pages' own reference pixels (--p). Whoever shows
+ * it sets --p for its column: the founder's application, and the pitch's own beat.
+ */
+.ci-ready { --p:calc(min(1040px, 100vw - 48px) / 1340); color:#001407; text-align:left; }
+.ci-ready :is(h3, h4, p) { max-width:none; }
+.ci-ready h3, .ci-ready h4 { margin-bottom:0; }
+:is(.ci-ready) > .ci-manage__subtitle:first-child { margin-top:0; }
+.ci-ready .ci-manage__kits { margin-top:calc(64 * var(--p)); }
+.ci-ready > .ci-manage__subtitle:not(:first-child) { margin-top:calc(96 * var(--p)); }
+
+/* The library's books on one shelf that runs sideways, the shelf's line under them as in Resources. */
+.ci-ready__shelf { margin:0 calc(-24 * var(--p)); }
+.ci-ready .ci-shelf { display:flex; gap:calc(70 * var(--p)); margin:calc(20 * var(--p)) 0 0; padding:calc(44 * var(--p)) calc(74 * var(--p)) calc(16 * var(--p)); overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:thin; scrollbar-color:#7ff0b6 transparent; }
+.ci-ready .ci-book { flex:none; width:calc(214 * var(--p)); }
+
+@media (max-width:900px) {
+  .ci-ready { --p:calc((100vw - 44px) / 1340); }
+  .ci-ready .ci-manage__kits { margin-top:24px; }
+  .ci-ready > .ci-manage__subtitle:not(:first-child) { margin-top:36px; }
+  .ci-ready__shelf { margin:0 -22px; }
+  .ci-ready .ci-shelf { gap:14px; margin:4px 0 0; padding:14px 22px 8px; }
+  .ci-ready .ci-book { width:128px; }
+}

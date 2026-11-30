@@ -32,7 +32,8 @@ describe('reach scene unit (the reference sizing)', () => {
     expect(REACH_PHONES).toEqual({ wide: 45, narrow: 36, phone: 54 });
     expect(reachSpin(390)).toBe(8);
     expect(reachSpin(768)).toBe(7.5);
-    expect(reachSpin(1440)).toBe(3);
+    expect(reachSpin(1100)).toBe(6.75);
+    expect(reachSpin(1440)).toBe(4.5);
   });
 });
 

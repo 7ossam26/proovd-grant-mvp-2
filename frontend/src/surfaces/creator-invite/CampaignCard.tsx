@@ -1,4 +1,7 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactElement } from 'react';
+import { uploadAffiliatePost } from '../creator/api.js';
+import { PostContent } from '../../components/PostContent.js';
+import { PostFilePicker, postFileProblem } from '../../components/PostFilePicker.js';
 import { PLACES, glintData, shimmer, shine } from '../founder/FounderHomeLeaderboard.js';
 import { dollars } from '../founder/founder-payouts-data.js';
 import { revealCards } from './card-reveal.js';
@@ -8,7 +11,7 @@ import { PlatformIcon, inviteGsap } from './InviteChrome.js';
 import type { Invite } from './invite.js';
 import { FounderFace } from './PitchStep.js';
 import { AdminRequestError } from '../../features/admin/api.js';
-import { POST_PLATFORMS, canHandInPosts, earnedFrom, handInPost, platformOfLink, statusWord, type Pitch, type PostPlatform } from './pitches.js';
+import { POST_CAPTION_MAX, POST_CHANNEL_NAMES, POST_DESCRIPTION_MAX, POST_PLATFORMS, startingPlatform, canHandInPosts, earnedFrom, handInPost, platformOfLink, statusWord, writesAbout, type Pitch, type PostPlatform } from './pitches.js';
 import { tourNote } from '../tour/tour.js';
 import './campaign-card.css';
 
@@ -20,7 +23,6 @@ import './campaign-card.css';
  * and say where it went up. The same quiet card as the Pitches page's.
  */
 
-const PLATFORM_WORD: Record<PostPlatform, string> = { tiktok: 'TikTok', instagram: 'Instagram', youtube: 'YouTube', other: '' };
 
 /*
  * The creator rankings' medals, for where the Creator stands on a campaign's
@@ -219,11 +221,11 @@ export function CampaignCard({ invite, pitch, onManage }: { invite: Invite; pitc
           </button>
         </div>
       : <p className="ci-ccard__pending">Your affiliate link arrives once {founder} accepts too.</p>}
-    {link && !counting && <p className="ci-ccard__pending ci-ccard__pending--note">Not counting clicks yet: Proovd switches it on when {pitch.product} goes live.</p>}
 
     {phase === 'composing'
       ? <PostForm
           pitch={pitch}
+          allowUpload={Boolean(invite.account)}
           initial={startingPlatform(invite.profile.platform)}
           opened
           onCancel={() => setPhase('idle')}
@@ -236,7 +238,7 @@ export function CampaignCard({ invite, pitch, onManage }: { invite: Invite; pitc
           }}
         />
       : phase === 'thanks' && handedIn
-        ? <p className="ci-ccard__thanks" role="status"><CheckIcon />Your {PLATFORM_WORD[handedIn] ? `${PLATFORM_WORD[handedIn]} ` : ''}post is in. We’ll track how it does.</p>
+        ? <p className="ci-ccard__thanks" role="status"><CheckIcon />Your {handedIn === 'other' ? '' : `${POST_CHANNEL_NAMES[handedIn]} `}post is in. We’ll track how it does.</p>
         : <div className="ci-ccard__actions" ref={actions}>
             <button type="button" className="ci-ccard__manage" ref={manageButton} onClick={onManage}>Manage campaign<span className="sr-only">, {pitch.product}</span></button>
             {/* An account hands posts in once both sides have accepted (2026-11-16). */}
@@ -253,8 +255,31 @@ function rowShape(row: HTMLElement) {
 }
 
 /** Where a post usually goes up for this Creator: their own platform, when it's one a post can be on. */
-export function startingPlatform(platform: string | null): PostPlatform {
-  return POST_PLATFORMS.find(item => item.id === platform)?.id ?? 'tiktok';
+
+/**
+ * What the Creator writes about a post that isn't a link to a public post (2026-11-30, the owner: student clubs,
+ * communities): a caption, and where and how it went out. The Founder sees both with the post. Each is optional.
+ */
+export function PostWords({ caption, description, founder, disabled, onCaption, onDescription }: {
+  caption: string;
+  description: string;
+  founder: string | null;
+  disabled: boolean;
+  onCaption: (value: string) => void;
+  onDescription: (value: string) => void;
+}) {
+  return <div className="ci-post-words">
+    <label className="ci-post-words__field">
+      <span>Caption</span>
+      <input type="text" maxLength={POST_CAPTION_MAX} value={caption} disabled={disabled} placeholder="What the post says, in a line" onChange={event => onCaption(event.target.value)} />
+    </label>
+    <label className="ci-post-words__field">
+      <span>Description</span>
+      <textarea rows={3} maxLength={POST_DESCRIPTION_MAX} value={description} disabled={disabled}
+        placeholder="Where it went out and who saw it, like “Pinned in our 300-member coding club’s group chat”" onChange={event => onDescription(event.target.value)} />
+    </label>
+    <p className="ci-post-words__note">Both optional. {founder ?? 'The founder'} sees them with your post.</p>
+  </div>;
 }
 
 /**
@@ -263,14 +288,18 @@ export function startingPlatform(platform: string | null): PostPlatform {
  * card its parts come in, the link takes the cursor, and they go before it
  * closes; on a campaign's own page it's simply there, with nothing to close.
  */
-export function PostForm({ pitch, initial, opened = false, onCancel, onHandIn }: {
+export function PostForm({ pitch, initial, opened = false, allowUpload = false, onCancel, onHandIn }: {
   pitch: Pitch;
   initial: PostPlatform;
   opened?: boolean;
+  allowUpload?: boolean;
   onCancel?: () => void;
   /** May be async: while it runs the form waits, and if it rejects the form says why and keeps the link. */
-  onHandIn: (post: { url: string; platform: PostPlatform; at: string }) => void | Promise<void>;
+  onHandIn: (post: { url: string; platform: PostPlatform; at: string; caption?: string; description?: string }) => void | Promise<void>;
 }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [caption, setCaption] = useState('');
+  const [description, setDescription] = useState('');
   const [platform, setPlatform] = useState(initial);
   const [link, setLink] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -289,7 +318,7 @@ export function PostForm({ pitch, initial, opened = false, onCancel, onHandIn }:
   useEffect(() => { if (opened) input.current?.focus(); }, [opened]);
 
   const close = () => {
-    if (leaving.current || !onCancel) return;
+    if (sending || leaving.current || !onCancel) return;
     leaving.current = true;
     const gsap = inviteGsap();
     if (!gsap) { onCancel(); return; }
@@ -299,42 +328,64 @@ export function PostForm({ pitch, initial, opened = false, onCancel, onHandIn }:
     setLink(value);
     setProblem(null);
     const found = platformOfLink(value.trim());
-    if (found) setPlatform(found);
+    if (!found) return;
+    const basic = (value: PostPlatform) => POST_PLATFORMS.some(option => option.id === value);
+    if (!allowUpload && !basic(found)) setPlatform('other');
+    else setPlatform(current => found === 'other' && !basic(current) ? current : found);
   };
   const handIn = async (event: FormEvent) => {
     event.preventDefault();
     if (sending) return;
     const address = link.trim();
-    if (!platformOfLink(address)) {
+    if (file && postFileProblem(file)) { setProblem(postFileProblem(file)); return; }
+    if (!file && !platformOfLink(address)) {
       setProblem('Paste the whole link to your post, starting with https://');
       input.current?.focus();
       return;
     }
     setSending(true);
     try {
-      await onHandIn({ url: address, platform, at: new Date().toISOString() });
+      const url = file ? await uploadAffiliatePost(pitch.id, file, 'matches') : address;
+      // What they wrote about it, for a post that is a file or went out with no post of its own to link (2026-11-30).
+      const words = writesAbout(platform, !!file) ? { ...(caption.trim() ? { caption: caption.trim() } : {}), ...(description.trim() ? { description: description.trim() } : {}) } : {};
+      await onHandIn({ url, platform, at: new Date().toISOString(), ...words });
     } catch (caught: unknown) {
       const detail = caught instanceof AdminRequestError ? caught.detail : null;
-      setProblem([detail?.whatHappened, detail?.next].filter(Boolean).join(' ') || 'Your post was not handed in. Try again.');
+      setProblem([detail?.whatHappened, detail?.next].filter(Boolean).join(' ') || (caught instanceof Error ? caught.message : 'Your post was not handed in. Try again.'));
       input.current?.focus();
     } finally {
       setSending(false);
     }
   };
 
+  const actions = <>
+    <button type="submit" className="ci-ccard__send" disabled={sending}>{sending ? 'Submitting…' : 'Submit'}<span className="sr-only"> post</span></button>
+    {onCancel && <button type="button" className="ci-ccard__cancel" disabled={sending} onClick={close} aria-label="Cancel"><CrossIcon /></button>}
+  </>;
+  /*
+   * Where it went up, as the platforms' own icons (2026-11-29: the owner
+   * preferred these to the drop-down a signed-in Creator had been given). An
+   * account's own kind of channel (a newsletter, a community…) comes first
+   * when it isn't one of the four, and so does one a pasted link names (X, a
+   * podcast), so whatever is picked is always one of the icons.
+   */
+  const basics: readonly PostPlatform[] = POST_PLATFORMS.map(option => option.id);
+  const extras = allowUpload ? [...new Set([initial, platform])].filter(channel => !basics.includes(channel)) : [];
+  const options = [...extras.map(channel => ({ id: channel, label: POST_CHANNEL_NAMES[channel] })), ...POST_PLATFORMS];
   // `data-ready` once the link is one that can be handed in: a practice run's hint then points at Submit.
-  return <form className="ci-ccard__compose" data-ready={platformOfLink(link.trim()) ? '' : undefined} aria-busy={sending || undefined} ref={form} onSubmit={event => void handIn(event)} onKeyDown={event => { if (event.key === 'Escape') close(); }} noValidate aria-label={`Submit a post for ${pitch.product}`}>
+  return <form className="ci-ccard__compose" data-ready={file || platformOfLink(link.trim()) ? '' : undefined} aria-busy={sending || undefined} ref={form} onSubmit={event => void handIn(event)} onKeyDown={event => { if (event.key === 'Escape') close(); }} noValidate aria-label={`Submit a post for ${pitch.product}`}>
     <div className="ci-ccard__bar">
-      <fieldset className="ci-ccard__platforms">
+      <fieldset className="ci-ccard__platforms" disabled={sending}>
         <legend className="sr-only">Where it went up</legend>
-        {POST_PLATFORMS.map(option => <label key={option.id} className="ci-ccard__platform" title={option.label}>
+        {options.map(option => <label key={option.id} className="ci-ccard__platform" title={option.label}>
           <input type="radio" name={`${id}-platform`} value={option.id} checked={platform === option.id} onChange={() => setPlatform(option.id)} />
-          {option.id === 'other' ? <LinkIcon /> : <PlatformIcon platform={option.id} />}
+          <ChannelIcon platform={option.id} />
           <span className="sr-only">{option.label}</span>
         </label>)}
       </fieldset>
       <input
         ref={input}
+        disabled={sending || !!file}
         className="ci-ccard__input"
         type="url"
         inputMode="url"
@@ -343,16 +394,18 @@ export function PostForm({ pitch, initial, opened = false, onCancel, onHandIn }:
         autoCorrect="off"
         spellCheck={false}
         enterKeyHint="send"
-        placeholder="Paste the link to your post"
+        placeholder={file ? 'Your file goes in instead of a link' : 'Paste the link to your post'}
         value={link}
         onChange={event => change(event.target.value)}
         aria-label="Link to your post"
         aria-invalid={problem ? true : undefined}
         aria-describedby={problem ? `${id}-problem` : undefined}
       />
-      <button type="submit" className="ci-ccard__send" disabled={sending}>Submit<span className="sr-only"> post</span></button>
-      {onCancel && <button type="button" className="ci-ccard__cancel" onClick={close} aria-label="Cancel"><CrossIcon /></button>}
+      {actions}
     </div>
+    {allowUpload && <PostFilePicker file={file} disabled={sending} onChange={next => { setFile(next); setProblem(next && postFileProblem(next)); }} />}
+    {writesAbout(platform, !!file) && <PostWords caption={caption} description={description} founder={pitch.founder} disabled={sending} onCaption={setCaption} onDescription={setDescription} />}
+    {!file && platformOfLink(link.trim()) && <PostContent url={link.trim()} />}
     {problem && <p className="ci-ccard__problem" id={`${id}-problem`} role="alert">{problem}</p>}
   </form>;
 }
@@ -405,4 +458,20 @@ function CrossIcon() {
 }
 export function LinkIcon() {
   return <svg className="ci-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2" fill="none" stroke="#013f17" strokeWidth="2" strokeLinecap="round" /></svg>;
+}
+/** Line marks, in the link icon's green and weight, for the kinds of channel that have no logo of their own. */
+const CHANNEL_LINES: Partial<Record<PostPlatform, ReactElement>> = {
+  newsletter: <><rect x="3" y="5.5" width="18" height="13" rx="2.5" /><path d="m4 7.5 8 6 8-6" /></>,
+  community: <><circle cx="9" cy="9" r="3.2" /><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5" /><circle cx="16.6" cy="8.6" r="2.5" /><path d="M15.8 13.7c2.5-.2 4.4 1.5 4.8 4.3" /></>,
+  course: <><path d="M12 6.6C10 5.2 7.4 4.6 4 4.6v13c3.4 0 6 .6 8 2 2-1.4 4.6-2 8-2v-13c-3.4 0-6 .6-8 2z" /><path d="M12 6.6v13" /></>,
+  student: <><path d="m2.5 9.2 9.5-4.6 9.5 4.6-9.5 4.6z" /><path d="M6.5 11.3v4.4c1.5 1.4 3.4 2.1 5.5 2.1s4-.7 5.5-2.1v-4.4M21.5 9.2v5.3" /></>,
+  niche_marketer: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.6" /><circle cx="12" cy="12" r="1" fill="#013f17" /></>,
+};
+/** A channel's mark in the post bar: its logo, a line mark for a kind of channel, or the link for anywhere else. */
+function ChannelIcon({ platform }: { platform: PostPlatform }) {
+  if (platform === 'other') return <LinkIcon />;
+  if (platform === 'x') return <svg className="ci-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 3h3.1l-6.8 7.8L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8zm-1.1 16.2h1.7L7.4 4.7H5.6z" fill="#111" /></svg>;
+  const line = CHANNEL_LINES[platform];
+  if (line) return <svg className="ci-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#013f17" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{line}</svg>;
+  return <PlatformIcon platform={platform} />;
 }

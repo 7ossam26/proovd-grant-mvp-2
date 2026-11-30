@@ -68,7 +68,7 @@ function open(page: Partial<Parameters<typeof CheckoutPage>[0]> = {}) {
   return router;
 }
 
-const checkoutPage = () => screen.findByRole('dialog', { name: 'Preorder Team plan' });
+const checkoutPage = () => screen.findByRole('dialog', { name: 'Pre-order Team plan' });
 
 describe('the checkout is a page of its own', () => {
   it('fills the window as a named dialog with the Founder’s mark, a way back and three parts of progress, and nothing of the drawer', async () => {
@@ -95,7 +95,7 @@ describe('the checkout is a page of its own', () => {
     expect(await within(page).findByText('Help Dana out with building Lumen Labs the way you want it')).toBeInTheDocument();
     expect(within(page).getByText('Step 1 of 3')).toBeInTheDocument();
     // Proovd is named once, plainly, at the foot.
-    expect(page.querySelector('.co-foot')).toHaveTextContent('Preorders on this page are run by Proovd. Card details are handled by Stripe.');
+    expect(page.querySelector('.co-foot')).toHaveTextContent('Pre-orders on this page are run by Proovd. Card details are handled by Stripe.');
     // Focus is in the page, on its column and not on the way out of it.
     expect(page.querySelector('.co-main')).toHaveFocus();
   });
@@ -223,7 +223,7 @@ describe('a Founder’s preview says so in its name', () => {
     const router = createMemoryRouter([{ path: '/', element: <PreviewHost /> }]);
     render(<RouterProvider router={router} />);
     await userEvent.setup().click(screen.getByRole('button', { name: 'Preorder' }));
-    const page = await screen.findByRole('dialog', { name: 'Preview: preorder Team plan' });
+    const page = await screen.findByRole('dialog', { name: 'Preview: pre-order Team plan' });
     expect(await within(page).findByText('Preview · Step 1 of 3')).toBeInTheDocument();
   });
 });

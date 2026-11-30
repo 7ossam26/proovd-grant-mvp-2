@@ -73,8 +73,9 @@ export function founderPreview({ own = false, feedbackNote }: { own?: boolean; f
         clear: '.home__posts',
         clearGap: 'arrow',
         done: facts => creatorsPicked(facts) >= 1,
-        // The chart splits by the one picked before the next is asked for.
-        linger: 700,
+        // The chart comes in with the first pick (it waits until then, 2026-12-01) and splits by the one picked
+        // before the next is asked for.
+        linger: 1900,
         away: BACK_TO_CREATORS,
       },
       {
@@ -94,9 +95,23 @@ export function founderPreview({ own = false, feedbackNote }: { own?: boolean; f
         away: BACK_TO_CREATORS,
       },
       {
+        id: 'views',
+        // After the two creators, the list's other ways (2026-12-01, the owner: "add a step after selecting the two
+        // creators to choose one of these"): the menu above the list, then Active posts or Channel in it.
+        task: 'See your posts or channels',
+        hint: facts => (facts['postsMenuOpen'] === true ? 'Choose Active posts or Channel.' : 'Open this to see your posts or your channels.'),
+        targets: facts => (facts['postsMenuOpen'] === true ? ['.home-filter--posts [data-value="posts"]'] : ['.home__posts-menu']),
+        done: facts => typeof facts['view'] === 'string' && facts['view'] !== 'creators',
+        linger: 1500,
+        away: () => BACK_TO_REACH,
+      },
+      {
         id: 'sections',
         // The bar's line for this part, in the user's words (2026-11-18).
         task: 'Click through or scroll through the page',
+        /* 2026-12-01, the owner: this "should go away after 1". One screen opened from the tab (or scrolled to) is
+           enough to show the way through; the next step points at the scroll bar for the rest. The words below are
+           the earlier rule's, kept for how the ring moves while the menu is open. */
         // The way through this page, as a step of its own before the last (the user's order, 2026-11-18): the tab
         // that names the screen they are on. It goes on until they have been through every screen (the user: "go
         // through all sections THEN the last one happens"). With its menu open the dashed ring is on the next screen
@@ -107,13 +122,27 @@ export function founderPreview({ own = false, feedbackNote }: { own?: boolean; f
         targets: facts => (facts['dockOpen'] === true
           ? [`.home-filter--dock [data-value="${typeof facts['nextSection'] === 'string' && facts['nextSection'] ? facts['nextSection'] : 'quick-facts'}"]`]
           : ['[data-filter="dock"]']),
+        done: facts => typeof facts['section'] === 'string' || facts['scrolled'] === true || facts['sectionsLeft'] === 0,
+        // Time to take in the screen they just opened before the scroll tip comes over it (2026-12-01, the owner: it
+        // came straight in over Quick Facts; "make it animate a bit after").
+        linger: 2600,
+        away: () => BACK_TO_REACH,
+      },
+      {
+        id: 'scroll',
+        // The bar says it all, so the card can step aside (below) and the bar carries it alone.
+        task: 'Scroll through the page to the bottom',
+        // Beside the page's own scroll bar (2026-12-01, the owner: "a tip next to the scroll bar that says scroll
+        // through the page to the bottom"). Done once every screen of the page has been passed, the last at the bottom.
+        hint: 'Scroll through the page to the bottom.',
+        targets: () => ['.home__page-thumb'],
+        side: 'left',
+        // Off the content the moment they start scrolling (the owner, the same day: "it gets in the way of content and
+        // we're showcasing the content"): the ring stays on the scroll bar and the bar keeps saying it.
+        hush: (facts, shown) => !!shown && facts['scrollMoves'] !== shown['scrollMoves'],
         done: facts => facts['sectionsLeft'] === 0,
-        // Once it has been seen and they have gone on to another screen, the card comes off the page they are looking
-        // at: the ring stays on the tab, and the bar goes on saying the task. Opening the tab's menu brings the card
-        // back, beside the row that is ringed. Scrolling about before this step began does not hush it: it has to be seen.
-        hush: (facts, shown) => !!shown && facts['dockOpen'] !== true && facts['at'] !== shown['at'],
         // Time on the last screen before the last thing is asked.
-        linger: 2000,
+        linger: 1500,
         away: () => BACK_TO_REACH,
       },
       {
@@ -126,6 +155,19 @@ export function founderPreview({ own = false, feedbackNote }: { own?: boolean; f
         targets: () => ['.home-menu__item[data-page="money"]', 'button[aria-label="Open menu"]'],
         done: facts => facts['page'] === 'money',
         away: () => 'Open the menu at the top left and choose Money Raised.',
+      },
+    ],
+    whispers: [
+      {
+        // On Money Raised, once the steps are done (2026-12-01, the owner): what is left is theirs, and how to leave.
+        id: 'look-around',
+        text: 'Scroll through this page too, and all the other pages. When you’re ready, press Go to my dashboard.',
+        when: facts => facts['page'] === 'money',
+        targets: ['.home__page-thumb'],
+        side: 'left',
+        // Where it was first said, not riding the thumb down over the page (2026-12-01, the owner).
+        stay: true,
+        hold: 9000,
       },
     ],
   };

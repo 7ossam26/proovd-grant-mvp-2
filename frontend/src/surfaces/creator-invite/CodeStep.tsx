@@ -38,7 +38,13 @@ function CodeScreen({ invite }: { invite: Invite }) {
   const resendLock = useRef(false);
   const address = invite.profile.email || 'your email address';
 
-  useLayoutEffect(() => stageRelayIn(root.current, 1, RELAY), []);
+  // As the founder's screen: the entrance stops the moment a box is used, and focus moves without scrolling, so
+  // the page holds still under a phone's keyboard as each digit lands (owner, 2026-11-29: it jumped every digit).
+  const stopArrival = useRef<() => void>(() => {});
+  useLayoutEffect(() => {
+    stopArrival.current = stageRelayIn(root.current, 1, RELAY);
+    return () => stopArrival.current();
+  }, []);
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -60,7 +66,7 @@ function CodeScreen({ invite }: { invite: Invite }) {
       await beat;
       setRejected(true);
       setDigits(SLOTS.map(() => ''));
-      boxes.current[0]?.focus();
+      boxes.current[0]?.focus({ preventScroll: true });
     } finally {
       submitLock.current = false;
       setBusy(false);
@@ -72,7 +78,7 @@ function CodeScreen({ invite }: { invite: Invite }) {
     const next = [...digits];
     next[index] = value;
     setDigits(next);
-    if (value && index < EMAIL_CODE_LENGTH - 1) boxes.current[index + 1]?.focus();
+    if (value && index < EMAIL_CODE_LENGTH - 1) boxes.current[index + 1]?.focus({ preventScroll: true });
     // Over the slots, not the joined value: every string contains the empty string.
     if (next.every(digit => digit !== '')) void submit(next.join(''));
   }
@@ -82,7 +88,7 @@ function CodeScreen({ invite }: { invite: Invite }) {
     const pasted = value.replace(/\D/g, '').slice(0, EMAIL_CODE_LENGTH);
     if (!pasted) return;
     setDigits(SLOTS.map(slot => pasted[slot] ?? ''));
-    boxes.current[Math.min(pasted.length, EMAIL_CODE_LENGTH) - 1]?.focus();
+    boxes.current[Math.min(pasted.length, EMAIL_CODE_LENGTH) - 1]?.focus({ preventScroll: true });
     if (pasted.length === EMAIL_CODE_LENGTH) void submit(pasted);
   }
 
@@ -96,7 +102,7 @@ function CodeScreen({ invite }: { invite: Invite }) {
       setResendIn(EMAIL_CODE_RESEND_SECONDS);
       setDigits(SLOTS.map(() => ''));
       setRejected(false);
-      boxes.current[0]?.focus();
+      boxes.current[0]?.focus({ preventScroll: true });
     } catch {
       setResent(false);
     } finally {
@@ -137,7 +143,7 @@ function CodeScreen({ invite }: { invite: Invite }) {
                     if (value.length === EMAIL_CODE_LENGTH) placeCode(value);
                     else place(index, value.slice(-1));
                   }}
-                  onFocus={event => event.currentTarget.select()}
+                  onFocus={event => { stopArrival.current(); event.currentTarget.select(); }}
                   onKeyDown={event => {
                     if (busy) return;
                     if (event.key === 'Enter') { event.preventDefault(); void submit(code); return; }
@@ -146,10 +152,10 @@ function CodeScreen({ invite }: { invite: Invite }) {
                       const next = [...digits];
                       next[index - 1] = '';
                       setDigits(next);
-                      boxes.current[index - 1]?.focus();
+                      boxes.current[index - 1]?.focus({ preventScroll: true });
                     }
-                    if (event.key === 'ArrowLeft' && index > 0) { event.preventDefault(); boxes.current[index - 1]?.focus(); }
-                    if (event.key === 'ArrowRight' && index < EMAIL_CODE_LENGTH - 1) { event.preventDefault(); boxes.current[index + 1]?.focus(); }
+                    if (event.key === 'ArrowLeft' && index > 0) { event.preventDefault(); boxes.current[index - 1]?.focus({ preventScroll: true }); }
+                    if (event.key === 'ArrowRight' && index < EMAIL_CODE_LENGTH - 1) { event.preventDefault(); boxes.current[index + 1]?.focus({ preventScroll: true }); }
                   }}
                   onPaste={event => {
                     const pasted = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, EMAIL_CODE_LENGTH);

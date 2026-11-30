@@ -1,11 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { BackersTable } from './FounderHomeBackersTable.js';
 import { BackerQuestions, CurrentTools, ReasonsToBack, RecommendationNotes, WhosBuying, buildScreenReveal } from './FounderHomeFeedbackMore.js';
 import { HomeHead } from './FounderHomeHead.js';
 import { FounderHomeFilter, type FilterRow } from './FounderHomeFilter.js';
 import { FounderHomeMenu, type HomePage } from './FounderHomeMenu.js';
 import { Copy, liveGsap, settleOnto, type Timeline } from './FounderHomeScreens.js';
-import { useFeedback } from './home-kit.js';
+import { useFeedback, type FeedbackKit } from './home-kit.js';
+import { BACKERS_ASK_AGAIN_MS } from './real-backers.js';
 import './founder-feedback.css';
 import {
   BACKER_SENTIMENT,
@@ -62,8 +63,7 @@ function Shape({ shape, index, filled }: { shape: SentimentShape; index: number;
   </span>;
 }
 
-function SentimentColumn({ sentiment, index, rank }: { sentiment: BackerSentiment; index: number; rank: number }) {
-  const percent = sentimentPercent(sentiment.count);
+function SentimentColumn({ sentiment, percent, index, rank }: { sentiment: BackerSentiment; percent: number; index: number; rank: number }) {
   const filled = filledShapes(percent);
   const type = RANK_TYPE[Math.min(rank, RANK_TYPE.length - 1)]!;
   // Pointing at a column sends a ripple through its filled shapes.
@@ -89,11 +89,15 @@ function SentimentColumn({ sentiment, index, rank }: { sentiment: BackerSentimen
 
 /** The Sentiment Overview: three grids of how backers feel, and under them what most of them said. */
 function SentimentOverview() {
-  const BACKER_INSIGHTS = useFeedback().content.insights;
-  const ranked = [...BACKER_SENTIMENT].sort((a, b) => b.count - a.count);
+  const { content, real } = useFeedback();
+  const BACKER_INSIGHTS = content.insights;
+  // A real campaign's are its backers' answers to question 2, each a share of those who answered.
+  const sentiments = real?.sentiment ?? BACKER_SENTIMENT;
+  const percentOf = real ? (count: number) => (real.answered > 0 ? Math.round((count / real.answered) * 100) : 0) : sentimentPercent;
+  const ranked = [...sentiments].sort((a, b) => b.count - a.count);
   return <>
     <Copy x={110} base={226.5} size={25.3} weight={500} className="home-feedback__title">Sentiment Overview</Copy>
-    {BACKER_SENTIMENT.map((sentiment, index) => <SentimentColumn key={sentiment.id} sentiment={sentiment} index={index} rank={ranked.indexOf(sentiment)} />)}
+    {sentiments.map((sentiment, index) => <SentimentColumn key={sentiment.id} sentiment={sentiment} percent={percentOf(sentiment.count)} index={index} rank={ranked.indexOf(sentiment)} />)}
     <div className="home-feedback__band" aria-hidden="true" />
     {BACKER_INSIGHTS.map((insight, index) => {
       const type = INSIGHT_TYPE[index] ?? INSIGHT_TYPE[0];
@@ -111,24 +115,57 @@ function SentimentOverview() {
   </>;
 }
 
-export function FounderFeedbackScreen({ campaignId, shopName, onPage }: {
+interface FeedbackProps {
   campaignId: string;
   shopName: string;
   onPage: (page: HomePage) => void;
-}) {
+}
+
+/**
+ * Whether a screen has anything to show. The example has all of them; a real campaign's page shows a screen only
+ * once its backers' answers give it something (2026-11-29), and never Reasons To Back, which the checkout does not
+ * ask. Its table is always there, saying so when nobody has reserved yet.
+ */
+function shows(id: FeedbackView, kit: FeedbackKit): boolean {
+  const { real, content } = kit;
+  if (!real || id === 'table') return true;
+  if (id === 'overview' || id === 'buying') return real.answered > 0;
+  if (id === 'notes') return content.notes.length > 0;
+  if (id === 'reasons') return content.reasons.length > 0;
+  if (id === 'tools') return content.tools.length > 0;
+  return content.questions.length > 0;
+}
+
+export function FounderFeedbackScreen(props: FeedbackProps) {
+  const kit = useFeedback();
+  // A real campaign's page asks again while it is open, so a backer who reserves now shows without a reload.
+  const refresh = kit.real?.refresh;
+  useEffect(() => {
+    if (!refresh) return;
+    refresh();
+    const again = window.setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, BACKERS_ASK_AGAIN_MS);
+    return () => window.clearInterval(again);
+  }, [refresh]);
+  const screens = useMemo(() => PAGE.filter(screen => shows(screen.id, kit)), [kit]);
+  // A screen arriving or leaving is a page of another length: it is laid out and watched afresh.
+  return <FeedbackPage key={screens.map(screen => screen.id).join()} screens={screens} {...props} />;
+}
+
+function FeedbackPage({ campaignId, shopName, onPage, screens }: FeedbackProps & { screens: readonly FeedbackScreenSpec[] }) {
   const root = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [view, setView] = useState<FeedbackView>(PAGE[0]!.id);
+  const [view, setView] = useState<FeedbackView>(screens[0]!.id);
   // In a demo: that it is one, said from the top of the page.
   const { note } = useFeedback();
   const sections = () => Array.from(root.current?.querySelectorAll<HTMLElement>('section[data-screen]') ?? []);
+  const layout = useMemo(() => pageLayout(screens), [screens]);
 
   useEffect(() => {
     if (!root.current) return;
-    return watchFeedback(root.current, sections(), index => setView(PAGE[index]?.id ?? PAGE[0]!.id));
-  }, []);
+    return watchFeedback(root.current, sections(), index => setView(screens[index]?.id ?? screens[0]!.id));
+  }, [screens]);
 
   // The dock's tab reissues itself when the screen it names changes, as on Reach.
   const shownView = useRef(view);
@@ -141,7 +178,7 @@ export function FounderFeedbackScreen({ campaignId, shopName, onPage }: {
 
   const pickDock = (next: FeedbackView) => {
     setView(next);
-    const index = PAGE.findIndex(screen => screen.id === next);
+    const index = screens.findIndex(screen => screen.id === next);
     // A phone's stacked screens get a little room above their title.
     const room = window.matchMedia?.('(min-width:901px)').matches === false ? PHONE_ROOM : 0;
     root.current?.scrollTo?.({ top: index > 0 ? Math.max(0, (sections()[index]?.offsetTop ?? 0) - room) : 0, behavior: 'smooth' });
@@ -149,21 +186,26 @@ export function FounderFeedbackScreen({ campaignId, shopName, onPage }: {
 
   return <div className="home home--feedback" ref={root}>
     <PageRail />
-    <div className="home__stage home__stage--feedback" style={{ '--pulled-up': PULLED_UP_TOTAL } as CSSProperties}>
+    <div
+      className="home__stage home__stage--feedback"
+      // A page with fewer screens than the example's seven says how many, so the stage is as tall as they are.
+      {...(screens.length !== PAGE.length ? { 'data-screens': screens.length } : {})}
+      style={{ '--pulled-up': layout.total, '--screens': screens.length } as CSSProperties}
+    >
       <div className="home__pins">
         <HomeHead campaignId={campaignId} shopName={shopName} menuButton={menuButton} menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} note={note} />
         <div className="home__dock" ref={dock}>
-          <FounderHomeFilter kind="dock" pillClass="home__dock-tab home__dock-tab--data" align="end" label="Sections" value={view} rows={DOCK_ROWS} onPick={pickDock} />
+          <FounderHomeFilter kind="dock" pillClass="home__dock-tab home__dock-tab--data" align="end" label="Sections" value={view} rows={layout.dock} onPick={pickDock} />
           <a className="home__help" href="/support" aria-label="Get help"><span>?</span></a>
         </div>
         <FounderHomeMenu open={menuOpen} onClosed={() => setMenuOpen(false)} returnFocusTo={menuButton} page="feedback" onPage={onPage} />
       </div>
 
-      {PAGE.map(({ id, label, render }, index) => <section
+      {screens.map(({ id, label, render }, index) => <section
         key={id}
         data-screen={id}
         className={id === 'overview' ? 'home-feedback' : `home-fb-screen home-fb-screen--${id}`}
-        style={{ '--screen-i': index, '--pulled-up': PULLED_UP[index] } as CSSProperties}
+        style={{ '--screen-i': index, '--pulled-up': layout.pulledUp[index] } as CSSProperties}
         aria-label={label}
       >
         {render(campaignId)}
@@ -182,7 +224,8 @@ type FeedbackView = 'table' | 'overview' | 'notes' | 'buying' | 'reasons' | 'too
  * pixels), measured to stop short of this screen's last content and the next
  * one's title, so a screen at rest shows nothing of its neighbours.
  */
-const PAGE: readonly { id: FeedbackView; label: string; dock: string; trim: number; render: (campaignId: string) => ReactNode }[] = [
+interface FeedbackScreenSpec { id: FeedbackView; label: string; dock: string; trim: number; render: (campaignId: string) => ReactNode }
+const PAGE: readonly FeedbackScreenSpec[] = [
   { id: 'table', label: 'Backers', dock: 'All Backers', trim: 84, render: () => <BackersTable /> },
   { id: 'overview', label: 'Sentiment overview', dock: 'Data overview', trim: 133, render: () => <SentimentOverview /> },
   { id: 'notes', label: 'User recommendations', dock: 'User Recommendations', trim: 200, render: () => <RecommendationNotes /> },
@@ -191,16 +234,25 @@ const PAGE: readonly { id: FeedbackView; label: string; dock: string; trim: numb
   { id: 'tools', label: 'Most backers currently use', dock: 'Current Tools', trim: 200, render: () => <CurrentTools /> },
   { id: 'questions', label: 'Questions', dock: 'Questions', trim: 0, render: campaignId => <BackerQuestions campaignId={campaignId} /> },
 ];
-/** How far up each screen starts, in reference pixels: the empty foot of every screen before it, given over. */
-const PULLED_UP = PAGE.map((_, index) => PAGE.slice(0, index).reduce((sum, screen) => sum + screen.trim, 0));
-const PULLED_UP_TOTAL = PAGE.reduce((sum, screen) => sum + screen.trim, 0);
-
 /** Pixels left above a screen's title when the dock jumps to it on a phone. */
 const PHONE_ROOM = 20;
 
 /** Row baselines in the dock's menu: Reach's five, carried on at the same pitch. */
 const DOCK_BASELINES = [191.7, 355.6, 516, 678, 840, 1002, 1164] as const;
-const DOCK_ROWS: readonly FilterRow<FeedbackView>[] = PAGE.map((screen, index) => ({ value: screen.id, label: screen.dock, baseline: DOCK_BASELINES[index]! }));
+
+/**
+ * The screens' places: how far up each starts, in reference pixels (the empty foot of every screen before it,
+ * given over), how much the stage gives over in all, and the dock's menu in page order. The last screen has no
+ * next one to tuck under its foot, so it gives nothing over (the example's last, Questions, trims nothing).
+ */
+function pageLayout(screens: readonly FeedbackScreenSpec[]): { pulledUp: number[]; total: number; dock: FilterRow<FeedbackView>[] } {
+  const trims = screens.map((screen, index) => (index === screens.length - 1 ? 0 : screen.trim));
+  return {
+    pulledUp: screens.map((_, index) => trims.slice(0, index).reduce((sum, trim) => sum + trim, 0)),
+    total: trims.reduce((sum, trim) => sum + trim, 0),
+    dock: screens.map((screen, index) => ({ value: screen.id, label: screen.dock, baseline: DOCK_BASELINES[index]! })),
+  };
+}
 
 /**
  * The page's scrolling: the dock names the screen in view, the page settles

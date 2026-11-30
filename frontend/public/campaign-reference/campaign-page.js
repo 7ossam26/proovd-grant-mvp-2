@@ -2,7 +2,7 @@
 window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
   constructor(props) {
     super(props);
-    this.state = { slide: 0, hProgress: 0, hPlaying: true, update: 0, idea: '', typeIdx: 0, typeLen: 0, typeHold: 0, typeDeleting: false, page: window.ProovdPageContent ? window.ProovdPageContent.get() : null };
+    this.state = { yearly: false, slide: 0, hProgress: 0, hPlaying: true, update: 0, idea: '', typeIdx: 0, typeLen: 0, typeHold: 0, typeDeleting: false, page: window.ProovdPageContent ? window.ProovdPageContent.get() : null };
     // The public campaign page, the one a backer opens, frames this page with host=public (2026-11-20). It is the
     // only host where the Preorder buttons start a real preorder; see `tellHost`.
     const host = window.parent !== window ? new URLSearchParams(location.search).get('host') : null;
@@ -242,12 +242,12 @@ window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
   }
   heroSlides() {
     return [
-      { kind: 'tiktok', tab: 'TikTok', caption: 'Maya Chen’s video', link: '#', source: 'TikTok', who: '@mayaplays', media: './assets/30b2c5d764be821984e6074eeb1dae03.webp', mw: 690, mh: 1021, alt: 'Creator video 1', heading: '', body: '', meta: '' },
-      { kind: 'tiktok', tab: 'TikTok', caption: 'Jordan Ellis’s video', link: '#', source: 'TikTok', who: '@jordanlive', media: './assets/hero-reference.webp', mw: 690, mh: 1021, alt: 'Creator video 2', heading: '', body: '', meta: '' },
-      { kind: 'youtube', tab: 'YouTube', caption: 'Stream Notes’ video', link: '#', source: 'YouTube', who: 'Stream Notes', handle: '@streamnotes', likes: '2.3K likes', comments: '396', comment: 'Sample comment. A viewer’s real comment about Clipzy goes here, cut off after about two lines.', channelAvatar: './assets/4f24fbc1f9e9a1e19ba4a7f69aff0692.webp', media: './assets/4f24fbc1f9e9a1e19ba4a7f69aff0692.webp', mw: 1624, mh: 912, alt: 'YouTube video', heading: 'How I turn one stream into a week of Shorts', body: '', meta: '48K views  3 days ago' },
+      { kind: 'tiktok', tab: 'TikTok', caption: 'Maya Chen’s video', link: '#', source: 'TikTok', who: '@mayaplays', media: '/assets/founder-home/charles-post-2.webp', mw: 690, mh: 1021, alt: 'Creator video 1', heading: '', body: '', meta: '' },
+      { kind: 'tiktok', tab: 'TikTok', caption: 'Jordan Ellis’s video', link: '#', source: 'TikTok', who: '@jordanlive', media: '/assets/creator-matches/david-portrait.webp', mw: 690, mh: 1021, alt: 'Creator video 2', heading: '', body: '', meta: '' },
+      { kind: 'youtube', tab: 'YouTube', caption: 'Stream Notes’ video', link: '#', source: 'YouTube', who: 'Stream Notes', handle: '@streamnotes', likes: '2.3K likes', comments: '396', comment: 'Sample comment. A viewer’s real comment about Clipzy goes here, cut off after about two lines.', channelAvatar: '/assets/founder-home/post-blog.webp', media: '/assets/founder-home/post-blog.webp', mw: 1624, mh: 912, alt: 'YouTube video', heading: 'How I turn one stream into a week of Shorts', body: '', meta: '48K views  3 days ago' },
       { kind: 'podcast', tab: 'Podcast', caption: 'Financial Audit clip', link: '#', source: 'Podcast', who: 'Financial Audit', creator: 'Caleb Hammer', episodeTitle: "Financial Audit's Most Toxic Wife", media: './assets/75fe3098431d2b4b967731855e73e198.webp', mw: 756, mh: 732, alt: 'Financial Audit podcast cover artwork', heading: '', body: '', meta: '' },
-      { kind: 'club', tab: 'Club', caption: 'NYU Finance Club', link: '#', source: 'In person', who: 'NYU Finance Club', media: './assets/0d55fa6dbf0e3ed4ef9eeb686e092715.webp', mw: 752, mh: 884, alt: 'NYU Finance Club members at their first meeting', overlay: 'The NYU Finance Club’s 1st meeting', heading: '', body: '', meta: 'Sep 18, 2026' },
-      { kind: 'tweet', tab: 'Post', caption: 'Ksenia’s post', link: '#', source: 'Post on X', who: 'Ksenia Moskalenko', media: './assets/e649542698102ccb9ad8dd41eb9065e4.webp', mw: 824, mh: 199, alt: 'Ksenia Moskalenko, @kseniam0s', heading: '', body: 'Sample post. Ksenia’s real post about Clipzy goes here, word for word, at about this length.', meta: '9:41 AM  Oct 14, 2026  12.4K Views' },
+      { kind: 'club', tab: 'Club', caption: 'NYU Finance Club', link: '#', source: 'In person', who: 'NYU Finance Club', media: '/assets/founder-home/post-club.webp', mw: 752, mh: 884, alt: 'NYU Finance Club members at their first meeting', overlay: 'The NYU Finance Club’s 1st meeting', heading: '', body: '', meta: 'Sep 18, 2026' },
+      { kind: 'tweet', tab: 'Post', caption: 'Ksenia’s post', link: '#', source: 'Post on X', who: 'Ksenia Moskalenko', media: '/assets/founder-home/post-thread-header.webp', mw: 824, mh: 199, alt: 'Ksenia Moskalenko, @kseniam0s', heading: '', body: 'Sample post. Ksenia’s real post about Clipzy goes here, word for word, at about this length.', meta: '9:41 AM  Oct 14, 2026  12.4K Views' },
       { kind: 'blog', tab: 'Blog', caption: 'The Creator Ledger', link: '#', source: 'Blog', who: 'The Creator Ledger', heading: 'The cheapest way to turn your streams into short videos', body: 'Sample excerpt. The sentence or two where the post mentions Clipzy goes here.', meta: 'Alex Morgan  Oct 2, 2026' },
       this.heroCommunity(),
       { kind: 'course', tab: 'Course', caption: 'Personal Finance Fundamentals', link: '#', source: 'Course', who: 'Taylor Brooks', media: './assets/course-thumbnail.webp', mw: 480, mh: 270, alt: 'Course thumbnail showing a presenter beside savings and financial growth artwork', heading: 'Personal Finance Fundamentals', body: '', meta: '' }
@@ -272,7 +272,7 @@ window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
   heroCommunity() {
     const page = this.state.page && typeof this.state.page === 'object' ? this.state.page : null;
     const C = window.ProovdCommunities;
-    const card = { kind: 'discord', link: '#', who: 'nightowl', avatar: './assets/401eedd3a3be9ff06ffc8a9ecf0aa1f1.webp', heading: '', meta: '' };
+    const card = { kind: 'discord', link: '#', who: 'nightowl', avatar: '/assets/founder-home/discord-avatar.webp', heading: '', meta: '' };
     if (!page || !C) {
       const discord = C && C.byId('discord');
       return Object.assign(card, { tab: 'Discord', caption: 'Clip Lab on Discord', source: 'Discord', body: 'Sample message. The member’s real message about Clipzy goes here.', community: 'Clip Lab', place: 'general', hash: true, composer: 'Message #general', icon: discord ? discord.icon : '', iconLabel: 'Discord logo' });
@@ -396,6 +396,16 @@ window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
     const list = (v) => Array.isArray(v) ? v : [];
     const safeImage = (src) => typeof src === 'string' && (/^\/(?!\/)/.test(src) || /^\.\//.test(src) || /^data:image\/(png|jpe?g|webp);base64,/i.test(src)) ? src : '';
     const safeLink = (href) => { try { const u = new URL(href); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; } };
+    /* How often a plan is charged (2026-11-30, the rewards step's billing.ts): "/month", "/year", or the
+       Founder's own words (" every 3 months", " once"). A plan saved before periods existed shows none. */
+    const perOf = (period) => {
+      if (!has(period)) return '';
+      const words = period.trim().toLowerCase();
+      if (words === 'month' || words === 'year') return '/' + words;
+      // Offered monthly and yearly (2026-11-30): its prices are monthly; the toggle shows them by the year.
+      if (words === 'both') return '/month';
+      return ' ' + (/^\d/.test(words) ? 'every ' + words : words);
+    };
     const money = (cents) => { const n = Number(cents) / 100; if (!Number.isFinite(n)) return ''; return '$' + (Number.isInteger(n) ? n.toLocaleString('en-US') : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })); };
     // Two balanced lines for the hero's line-by-line entrance.
     const twoLines = (text) => {
@@ -419,7 +429,18 @@ window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
     const [headA, headB] = page ? twoLines(has(page.headline) ? page.headline : 'Headline not written yet') : ['Make captioned social media', 'videos, right from your phone.'];
     const founderName = page && page.founder && has(page.founder.name) ? page.founder.name.trim() : (page ? 'the founder' : 'FrOzair');
     const founderFirst = page && page.founder && has(page.founder.name) ? page.founder.name.trim().split(/\s+/)[0] : founderName;
-    const founderPhoto = (page && page.founder && safeImage(page.founder.avatar)) || './assets/2bb088f4b33bdec910ad83fe7233be41.webp';
+    /* With no photo of the Founder, the first letter of their name (2026-11-30: the sample founder photo is gone).
+       It is on the page's own neutral grey and ink, so it sits with any brand (a picture cannot take the brand's
+       colours); with no name, the grey alone. Same idea as the app's initialPicture(). */
+    const initialPhoto = (name) => {
+      const letter = (Array.from(String(name || '').trim())[0] || '').toUpperCase().replace(/[<>&"']/g, '');
+      const text = letter
+        ? '<text x="50" y="50" dy=".35em" text-anchor="middle" font-family="DM Sans, Segoe UI, Arial, sans-serif" font-weight="600" font-size="46" fill="#121212">' + letter + '</text>'
+        : '';
+      return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#f5f5f5"/>' + text + '</svg>');
+    };
+    const founderPhoto = (page && page.founder && safeImage(page.founder.avatar))
+      || initialPhoto(page ? (page.founder && has(page.founder.name) ? page.founder.name : '') : founderName);
 
     /* Product visuals: one card for each one the Founder approved. Each keeps its own shape (2026-11-20): the card
        shows the whole picture or video, sized from the width and height on file, then from the file's real size once
@@ -459,9 +480,11 @@ window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
        is shown the same way. With none set, the Founder's first picture stays. */
     const adminShot = page && page.workflowShot && safeImage(page.workflowShot.src) ? page.workflowShot : null;
     const ownShot = adminShot || shotVisual;
+    /* With neither, the frame stays empty and says it is a placeholder (2026-11-30: the sample product shot is gone;
+       a product shot is something the Founder uploads). */
     const shot = ownShot
       ? { src: ownShot.src, alt: has(ownShot.alt) ? ownShot.alt : brand + ' product shot', width: sizeOf(ownShot, false)[0], height: sizeOf(ownShot, false)[1], kind: 'own' }
-      : { src: './assets/83382832cc373dfab3d5542a8c137aa0.webp', alt: 'Clipzy vertical editor with a stacked layout, trim timeline, and caption control', width: 917, height: 2048, kind: 'phone' };
+      : { src: '', alt: '', width: 636, height: 856, kind: 'empty' };
     /* "Good moments deserve another view" holds a video (2026-11-16): the Founder's first video, else a placeholder. */
     const storyVideo = visuals.find((v) => v.kind === 'video');
     // The frame takes the video's own shape (2026-11-17): the Founder's as uploaded, or the sample's, a phone video of
@@ -484,6 +507,12 @@ window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
     /* Plans: the Founder's reward packages, the second one highlighted as the rewards step shows it. */
     const founderPlans = page ? list(page.plans).filter((p) => p && has(p.title)) : [];
     const highlight = founderPlans.length > 1 ? 1 : 0;
+    /* A plan offered monthly and yearly (billingPeriod 'both', 2026-11-30, the owner: "in the campaign page that should
+       translate to a yearly price toggle"): Monthly shows its prices as they are, Yearly twelve times them. */
+    const isBoth = (p) => has(p.billingPeriod) && p.billingPeriod.trim().toLowerCase() === 'both';
+    const plansBoth = founderPlans.some(isBoth);
+    const yearly = plansBoth && this.state.yearly;
+    const byYear = (p) => yearly && isBoth(p);
     const plans = founderPlans.map((p, i) => ({
       // The reward package this plan is, and its button's press (the public campaign page only; see `preorder`).
       id: has(p.id) ? p.id : '',
@@ -492,7 +521,8 @@ window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
       titleKey: 'reward.' + p.id + '.title', featuresKey: 'reward.' + p.id + '.contents', descriptionKey: 'reward.' + p.id + '.fulfillment_commitment',
       order: i === highlight ? '0' : '1',
       title: p.title.trim(),
-      price: money(p.priceCents),
+      price: money(byYear(p) ? Number(p.priceCents) * 12 : p.priceCents),
+      per: byYear(p) ? '/year' : perOf(p.billingPeriod),
       // A perk can carry a description after " — " (perkLine.ts, 2026-11-16), shown smaller under its name. Admin's
       // editor keeps the whole line as one piece of text, so editing it there never drops the description.
       features: list(p.features).filter(has).map((line) => {
@@ -501,7 +531,7 @@ window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
       }),
       hasDescription: has(p.description), description: has(p.description) ? p.description.trim() : '',
       buttonClass: i === highlight ? 'plan-preorder campaign-primary' : 'plan-preorder',
-      hasLater: !!p.afterLaunchPriceCents && money(p.afterLaunchPriceCents) !== '', later: p.afterLaunchPriceCents ? money(p.afterLaunchPriceCents) : ''
+      hasLater: !!p.afterLaunchPriceCents && money(p.afterLaunchPriceCents) !== '', later: p.afterLaunchPriceCents ? money(byYear(p) ? Number(p.afterLaunchPriceCents) * 12 : p.afterLaunchPriceCents) + (byYear(p) ? '/year' : perOf(p.billingPeriod)) : ''
     }));
 
     const faqs = page ? list(page.faqs).filter((f) => f && has(f.question) && has(f.answer)).map((f, i) => ({ question: f.question.trim(), answer: f.answer.trim(), open: i === 0, questionKey: 'faq.' + f.id + '.question', answerKey: 'faq.' + f.id + '.answer' })) : [];
@@ -546,10 +576,9 @@ window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
       fundingPercent: String(fundingPercent),
       fundingValueText: page ? fmt(backers) + ofGoal + ' preorders' : '412 of 500 preorders',
       plansValueText: page ? fmt(backers) + ofGoal + ' reserved' : '412 of 500 reserved',
-      productShown: !page || productTiles.length > 0,
-      productSample: !page,
+      productShown: productTiles.length > 0,
       productTiles,
-      productCount: String(page ? productTiles.length : 3),
+      productCount: String(productTiles.length),
       productLabel: brand + (page ? ' product visuals' : ' product screenshots'),
       storyText: page ? (has(page.story) ? page.story.trim() : 'Story not written yet.') : 'Your stream keeps moving. Clipzy helps you revisit the moments, pick your favorites, and make them ready for a vertical feed.',
       // Without the Founder's own video a sample vertical one plays (2026-11-17), marked as placeholder content.
@@ -576,8 +605,9 @@ window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
       },
       workflowShot: shot.src, workflowShotAlt: shot.alt, workflowShotWidth: shot.width, workflowShotHeight: shot.height,
       workflowShotKind: shot.kind,
+      workflowShotShown: !!ownShot,
       // A campaign with no picture of its own shows the reference's, marked as a placeholder.
-      workflowShotPlaceholder: page && !ownShot ? 'true' : 'false',
+      workflowShotPlaceholder: !ownShot ? 'true' : 'false',
       workflowCaptionShown: !page || !!ownShot,
       // The caption is the first picture's own heading, so it goes only with that picture; Admin's carries the name.
       workflowCaption: page ? (!adminShot && shotVisual && has(shotVisual.title) ? shotVisual.title.trim() : brand) : 'Clipzy’s current app  iPhone & Android',
@@ -595,6 +625,11 @@ window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
       samplePlusPreorder: () => this.preorder('sample-plus'),
       plans,
       planCount: String(page ? plans.length : 3),
+      plansBoth,
+      plansMonthlyPressed: yearly ? 'false' : 'true',
+      plansYearlyPressed: yearly ? 'true' : 'false',
+      showMonthly: () => this.setState({ yearly: false }),
+      showYearly: () => this.setState({ yearly: true }),
       interviewHeading: '3 mins with ' + founderFirst,
       interviewIntro: 'The story behind ' + brand + ', in 3 mins.',
       founderName, founderPhoto,

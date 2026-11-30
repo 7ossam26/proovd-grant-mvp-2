@@ -33,13 +33,16 @@ export function BellMark() {
 }
 
 /** The bell in the head. It rings once when something new arrives while the page is open. */
-export function HomeBell({ button, open, onOpen }: {
+export function HomeBell({ button, open, onOpen, count, className }: {
   button: RefObject<HTMLButtonElement | null>;
   open: boolean;
   onOpen: () => void;
+  /** What is new, where it isn't a Founder's account's (a Creator's own, from their kit). */
+  count?: number;
+  className?: string;
 }) {
   const account = useHomeAccount();
-  const unread = account?.unread ?? 0;
+  const unread = count ?? account?.unread ?? 0;
   const before = useRef(unread);
   useEffect(() => {
     const rose = unread > before.current;
@@ -56,10 +59,10 @@ export function HomeBell({ button, open, onOpen }: {
       .to(mark, { rotation: 0, duration: 0.18 });
     return () => ring.kill();
   }, [unread, button]);
-  if (!account) return null;
+  if (!account && count === undefined) return null;
   return <button
     type="button"
-    className="home__bell"
+    className={className ? `home__bell ${className}` : 'home__bell'}
     ref={button}
     aria-label={unread > 0 ? `Notifications, ${unread} new` : 'Notifications'}
     aria-haspopup="dialog"

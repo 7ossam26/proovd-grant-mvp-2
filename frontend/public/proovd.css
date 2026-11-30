@@ -302,6 +302,8 @@ html.ff-transitioning .state-panel {
 
 *, *::before, *::after { box-sizing: border-box; }
 
+/* Light only: Chrome's and Samsung Internet's forced dark mode leave a page alone that says so (2026-12-01). */
+:root { color-scheme: only light; }
 html { background: var(--white); }
 
 body {
@@ -14850,6 +14852,55 @@ html.no-motion .ff-story__say { transition: none; }
   background: var(--dark);
   color: var(--white);
 }
+/* The small print under the help page's button (2026-11-30): quiet, and short. */
+.state-screen__note {
+  max-width: 40rem;
+  display: grid;
+  gap: var(--sp-8);
+  color: var(--muted, #5b6660);
+  font-size: clamp(0.85rem, 1vw, 1rem);
+  font-weight: 500;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.state-screen__note p { max-width: none; margin: 0; }
+.state-screen__note code { font-size: 0.95em; }
+/* The crash screen (2026-11-30): its button is a button, and the thrower's words sit small and quiet for a developer. */
+button.state-screen__action { cursor: pointer; font-family: inherit; }
+/* Round, on every one of these screens, Help in the corner included (2026-11-30, the owner: "round the buttons for all of these"). */
+.state-screen__action, .state-screen__help { border-radius: 999px; }
+/* The help page's box (2026-11-30), the founder flow's first answer box (positioning.css): grey edge, dark green while
+   typing, the button grey until something is written. On a phone it opens the flow's notes sheet instead. */
+.state-screen:has(.help-ask) { overflow: auto; }
+.help-ask { width: min(100%, 36rem); display: grid; gap: var(--sp-16); }
+.help-ask__panel { position: relative; overflow: hidden; border: 1.5px solid #a2afa8; border-radius: 1.4rem; background: #fafafa; transition: border-color 0.25s ease; }
+.help-ask__panel:focus-within { border-color: #013f17; }
+.help-ask__field { box-sizing: border-box; display: block; width: 100%; height: clamp(8.5rem, 21vh, 12.5rem); margin: 0; padding: 1rem 1.3rem; border: 0; border-radius: inherit; outline: 0; resize: none; background: transparent; color: #013f17; caret-color: #013f17; font: 400 clamp(1.05rem, 1.25vw, 1.3rem) / 1.4 'Satoshi', sans-serif; text-align: left; box-shadow: none; scrollbar-width: thin; scrollbar-color: #41ed98 transparent; }
+.help-ask__field::placeholder { color: rgb(162 175 168 / 83%); opacity: 1; }
+.help-ask .help-ask__send { width: 100%; margin-top: 0; }
+.help-ask__send:disabled { border-color: #a2afa8; background: #a2afa8; color: var(--white); cursor: default; }
+/* A screen whose own read failed (LoadFailure, 2026-11-30): the 404 page's language inside the page it failed on, so
+   no header of its own. The screen's own retry, where it has one, is drawn as the same round button. */
+.load-failure { box-sizing: border-box; width: 100%; min-height: min(72svh, 46rem); display: grid; place-content: center; justify-items: center; gap: clamp(0.75rem, 1.6vw, 1.5rem); padding: clamp(2rem, 6vh, 4rem) var(--gutter, 1.25rem); color: var(--dark); text-align: center; }
+.load-failure__art { display: block; width: clamp(6.5rem, 9vw, 10rem); height: auto; filter: brightness(1.5) saturate(1.25); }
+.load-failure__title { max-width: 48rem; margin: 0; color: var(--brand); font-size: clamp(1.75rem, 3vw, 3.25rem); font-weight: 900; line-height: 1.06; letter-spacing: -0.03em; text-wrap: balance; }
+.load-failure__line { max-width: 42rem; margin: 0; color: var(--dark); font-size: clamp(1rem, 1.25vw, 1.3rem); font-weight: 700; line-height: 1.4; text-wrap: balance; }
+.load-failure__action { width: min(100%, 30rem); display: grid; }
+.load-failure__action > :is(button, a) { width: 100%; min-height: clamp(3.5rem, 4.8vw, 4.5rem); margin-top: 0; border-radius: 999px; font-size: clamp(1.15rem, 1.6vw, 1.6rem); }
+.load-failure__note { max-width: 36rem; }
+.load-failure__help { padding: 0; border: 0; background: none; color: var(--brand); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.load-failure__details { margin-top: var(--sp-4); }
+.load-failure__details summary { display: inline-flex; align-items: center; gap: 0.35em; min-height: 2.25rem; color: var(--muted, #5b6660); font-weight: 600; cursor: pointer; list-style: none; }
+.load-failure__details summary::-webkit-details-marker { display: none; }
+.load-failure__details summary::after { content: ''; width: 0.45em; height: 0.45em; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; translate: 0 -0.15em; transition: rotate 0.2s ease; }
+.load-failure__details[open] summary::after { rotate: 225deg; translate: 0 0.1em; }
+.load-failure__details dl { display: grid; gap: var(--sp-4); margin: var(--sp-8) 0 0; text-align: left; }
+.load-failure__details dl > div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: var(--sp-8); }
+.load-failure__details dt { color: var(--muted, #5b6660); font-weight: 700; }
+.load-failure__details dd { margin: 0; overflow-wrap: anywhere; }
+.state-screen--broke .state-screen__artwork { filter: brightness(1.5) saturate(1.25); }
+.state-screen__note a { color: var(--brand); font-weight: 700; }
+.state-screen__detail { color: var(--muted, #5b6660); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8em; opacity: 0.8; overflow-wrap: anywhere; }
 
 /* The layout must keep the complete message and recovery control above the
    fold on landscape phones and small laptop windows. */
@@ -14885,6 +14936,12 @@ html.no-motion .ff-story__say { transition: none; }
     min-height: 3.75rem;
     margin-top: var(--sp-8);
   }
+  /* With a picture, the title runs the screen's width; the button keeps the page's edges (the help page, 2026-11-30). */
+  .state-screen--artwork .state-screen__action { width: calc(100vw - 2.5rem); }
+  .state-screen__note { padding-inline: 1.25rem; }
+  .help-ask { width: calc(100vw - 2.5rem); gap: var(--sp-12); }
+  .state-screen--artwork .help-ask .help-ask__send { width: 100%; }
+  .help-ask__field { height: 7.5rem; font-size: 1rem; cursor: text; }
 }
 
 @media (max-height: 700px) and (min-width: 601px) {

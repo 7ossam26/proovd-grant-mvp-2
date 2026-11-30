@@ -22,10 +22,13 @@ export function DetailsPhone({ value, onChange, onBlur }: {
     if (!digits) return;
     if (text.trim().startsWith('+') || digits.length >= 10) {
       const parsed = phoneParts(text);
+      if (parsed.national.length > (parsed.international ? 15 : 10)) return;
       onChange(`${parsed.international ? '+' : '+1'}${parsed.national}`);
       focus(parsed.national.length - 1);
     } else {
-      update(national.slice(0, index) + digits + national.slice(index + digits.length));
+      const next = national.slice(0, index) + digits + national.slice(index + digits.length);
+      if (next.length > (international ? 15 : 10)) return;
+      update(next);
       focus(index + digits.length);
     }
   };

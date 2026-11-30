@@ -148,16 +148,27 @@ export function bonusPitch(name: string, pronoun: string): string {
  * the card says it is done: the slider holds the gifted amount, and Undo takes
  * it back. On the sample homepage it stays for the visit, like the rest.
  */
-export function RelationshipExtras({ bonus, onBonus, gifted, onGift, name, pronoun }: {
+export function RelationshipExtras({ bonus, onBonus, gifted, onGift, name, pronoun, final = false, problem = null }: {
   bonus: number; onBonus: (next: number) => void;
   /** The percent gifted to this creator, or null. */
   gifted: number | null; onGift: (percent: number | null) => void;
   name: string; pronoun: string;
+  /** A real campaign's (2026-11-29): the affiliate is told of a gift at once, so it has no Undo. */
+  final?: boolean;
+  /** Why the last gift did not save. */
+  problem?: string | null;
 }) {
   const [app, setApp] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const first = name.split(' ')[0] || name;
+  // A real campaign's gift can be raised, never lowered (2026-11-29, the owner: "when I increase the bonus for an
+  // affiliate it doesn't show in the affiliate dashboard"): the slider moves again from what was gifted, up, and a
+  // higher amount is raised to with the same one confirmation a gift has.
+  const raising = final && gifted !== null;
+  const shown = gifted === null ? bonus : raising ? Math.max(bonus, gifted) : gifted;
+  const higher = raising && shown > gifted!;
+  const failed = Boolean(problem && !confirming);
   return <div className="home-extras">
     {/*
       The bonus is its own card, so it reads as one piece as the panel scrolls
@@ -165,20 +176,29 @@ export function RelationshipExtras({ bonus, onBonus, gifted, onGift, name, prono
     */}
     <section className="home-bonus-card" aria-label="Creator bonus" data-gifted={gifted !== null || undefined}>
       <h3 className="home-copy home-extras__heading" style={at(40, 64, 34, 400)}>Creator Bonus</h3>
-      <p className="home-extras__pitch">{gifted !== null ? `${name} gets an extra ${gifted}% on every sale from now until the campaign ends.` : bonusPitch(name, pronoun)}</p>
-      <BonusSlider value={gifted ?? bonus} onChange={onBonus} locked={gifted !== null} />
-      {gifted !== null ? (
+      {failed && <p className="home-extras__pitch home-extras__problem" role="alert">{problem}</p>}
+      <p className="home-extras__pitch" hidden={failed}>{confirming && final
+        ? gifted !== null
+          ? `${first} goes from an extra ${gifted}% to an extra ${shown}% on their own sales, and sees it on their dashboard right away. A bonus can be raised, never lowered.`
+          : `${first} gets an extra ${bonus}% on their own sales only, and sees it on their dashboard right away. Once gifted, it stays until the campaign ends.`
+        : gifted !== null
+          ? `${name} gets an extra ${gifted}% on every sale they bring in, from now until the campaign ends.${raising && !higher ? ' Slide it up to raise it.' : ''}`
+          : bonusPitch(name, pronoun)}</p>
+      <BonusSlider value={shown} onChange={raising ? next => onBonus(Math.max(next, gifted!)) : onBonus} locked={gifted !== null && !raising} />
+      {confirming ? (
+        <div className="home-extras__confirm" role="group" aria-label={gifted !== null ? 'Confirm the raise' : 'Confirm the bonus'}>
+          <button type="button" className="home-extras__cancel" onClick={() => setConfirming(false)}>Cancel</button>
+          <button type="button" className="home-extras__gift home-extras__gift--confirm" autoFocus onClick={() => { setConfirming(false); onGift(gifted !== null ? shown : bonus); }}>
+            {gifted !== null ? `Raise ${first} to ${shown}%` : `Gift ${first} ${bonus}%`}
+          </button>
+        </div>
+      ) : higher ? (
+        <button type="button" className="home-extras__gift" onClick={() => setConfirming(true)}>Raise to {shown}%</button>
+      ) : gifted !== null ? (
         <div className="home-extras__gifted" role="status">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
           <span>{gifted}% bonus gifted to {first}</span>
-          <button type="button" className="home-extras__undo" onClick={() => onGift(null)}>Undo</button>
-        </div>
-      ) : confirming ? (
-        <div className="home-extras__confirm" role="group" aria-label="Confirm the bonus">
-          <button type="button" className="home-extras__cancel" onClick={() => setConfirming(false)}>Cancel</button>
-          <button type="button" className="home-extras__gift home-extras__gift--confirm" autoFocus onClick={() => { setConfirming(false); onGift(bonus); }}>
-            Gift {first} {bonus}%
-          </button>
+          {!final && <button type="button" className="home-extras__undo" onClick={() => onGift(null)}>Undo</button>}
         </div>
       ) : (
         <button type="button" className="home-extras__gift" onClick={() => setConfirming(true)}>Gift Bonus</button>

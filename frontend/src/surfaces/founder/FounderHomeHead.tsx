@@ -3,6 +3,7 @@ import { campaignPagePath, useHomeKit } from './home-kit.js';
 import { useHomeAccount } from './home-account.js';
 import { HomeBell, HomeNotifications } from './FounderHomeNotifications.js';
 import { HomeSettings } from './FounderHomeSettings.js';
+import { initialPicture } from '../../lib/initialPicture.js';
 
 /** The small "opens elsewhere" mark beside links and on selected cards. */
 export function OpenIcon() {
@@ -39,7 +40,7 @@ export function HomeHead({ campaignId, shopName, menuButton, menuOpen, onOpenMen
   const bell = useRef<HTMLButtonElement>(null);
   const me = useRef<HTMLButtonElement>(null);
   const [panel, setPanel] = useState<'news' | 'me' | null>(null);
-  const picture = own?.avatar ?? kit.avatar ?? '/assets/founder-home/shop-avatar.webp';
+  const picture = own?.avatar ?? kit.avatar ?? initialPicture(shopName);
   return <>
     <header className="home__head">
       <button type="button" className="home__toggle" ref={menuButton} aria-label="Open menu" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={onOpenMenu}>
@@ -53,6 +54,8 @@ export function HomeHead({ campaignId, shopName, menuButton, menuOpen, onOpenMen
           <OpenIcon />
         </a>
       </div>}
+      {/* A Creator's own bell, just before their picture (2026-11-29). */}
+      {own?.news && <HomeBell button={bell} open={panel === 'news'} onOpen={() => setPanel('news')} count={own.news.unread} className="home__bell--own" />}
       {account || settings
         ? <button type="button" className="home__me" ref={me} aria-label="Settings" aria-haspopup="dialog" aria-expanded={panel === 'me'} onClick={() => setPanel('me')}>
             <img className="home__avatar" src={picture} alt="" />
@@ -63,5 +66,6 @@ export function HomeHead({ campaignId, shopName, menuButton, menuOpen, onOpenMen
     {account && <HomeNotifications open={panel === 'news'} onClosed={() => setPanel(null)} anchor={bell} />}
     {account && <HomeSettings open={panel === 'me'} onClosed={() => setPanel(null)} anchor={me} picture={picture} />}
     {settings?.({ open: panel === 'me', onClosed: () => setPanel(null), anchor: me, picture })}
+    {own?.news?.panel({ open: panel === 'news', onClosed: () => setPanel(null), anchor: bell })}
   </>;
 }

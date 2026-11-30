@@ -36,6 +36,11 @@ export const NOTIFICATION_EVENTS = {
     specRef: '§27.3',
     description: 'Personalized invitation',
   },
+  founder_desktop_link: {
+    audience: 'founder',
+    specRef: '§27.3',
+    description: 'Requested desktop link to the campaign demo or dashboard',
+  },
   founder_email_verification: {
     audience: 'founder',
     specRef: '§27.3',

@@ -45,6 +45,12 @@
   animation-delay:0s;
 }
 
+/* A Creator's own bell (2026-11-29): no shop's name to sit before, so it sits the same 30 before their picture,
+   level with it as the Founder's is with theirs. Phones keep the row's own order (menu, bell, picture). */
+@media (min-width:901px) {
+  .home__bell.home__bell--own { left:calc((1892 - 30 - 36.1) * var(--p)); right:auto; top:calc(71.9 * var(--p)); }
+}
+
 /* A finished demo's bar moves to the top of a desktop's window and reaches to within a bell's width of the
    shop's name (tour.css, .tour-bar.is-top). While it is there a long name is cut short with an ellipsis sooner,
    so neither it nor the bell before it ends up under the bar. */
@@ -222,12 +228,8 @@ body:has(.home-panel--me) .date-wheel__ghost { z-index:1601; }
 /* ── Phones: the sheet fills the width, pinned to the window as the menu is ── */
 
 @media (max-width:900px) {
-  /* Room before the shop's name for the bell, which hangs off its left. */
-  /* The bell hangs off the left of the shop's name, with room kept for it however long the name is. The name is
-     made the bell's frame outright: left to itself it is one only while an entrance has left a transform on it. */
-  .home__shop:has(.home__bell) { position:relative; top:auto; right:auto; margin-left:45px; }
-  .home__bell { right:calc(100% + 12px); top:2px; width:33px; height:36px; }
-  .home__bell .home__bell-count { --p:.5px; }
+  .home__bell { position:relative; inset:auto; flex:none; width:44px; height:44px; padding:11px 12px; }
+  .home__bell .home__bell-count { left:24px; bottom:24px; min-width:14px; height:14px; padding:0 3px; font-size:10px; }
   .home__me { position:static; flex:none; width:48px; height:48px; }
   .home .home-panel {
     --p:.8px;
@@ -240,8 +242,7 @@ body:has(.home-panel--me) .date-wheel__ghost { z-index:1601; }
   }
   .home .home-panel--news { height:min(572px, calc(100dvh - 16px)); min-height:0; }
   .home .home-panel__title { margin:14px 96px 0 22px; }
-  /* A phone's bell is mid-row, where the list's title is: the list shows its bell in its corner instead, and
-     the bell travels back onto the head's as the list folds away (FounderHomePanel). */
+  /* The list's bell sits in its corner and returns to the header as the panel closes. */
   .home .home-panel--news .home-panel__close { right:18px; top:14px; width:33px; height:36px; }
   .home-panel__body { margin-top:14px; padding:0 10px 16px; }
   .home-panel__foot { margin:0 22px; }
@@ -253,10 +254,7 @@ body:has(.home-panel--me) .date-wheel__ghost { z-index:1601; }
    * A thumb's sizes (2026-11-20; founder-home.css says the same of the rest of the page). The Founder's own
    * homepage only: the affiliate's settings open from the same sheet and keep their own sizes.
    */
-  /* The bell takes a thumb's 44px round the mark it draws, which stays where it was; so does its twin in the list. */
-  .home:not(.ci-home, [data-kit='creator']) .home__bell { right:calc(100% + 6.5px); top:-2px; width:44px; height:44px; padding:4px 5.5px; }
-  .home:not(.ci-home, [data-kit='creator']) .home__bell .home__bell-count { left:24px; bottom:25px; }
-  .home:not(.ci-home, [data-kit='creator']) .home-panel--news .home-panel__close { right:12.5px; top:10px; width:44px; height:44px; padding:4px 5.5px; }
+  .home:not(.ci-home, [data-kit='creator']) .home-panel--news .home-panel__close { right:12.5px; top:10px; width:44px; height:44px; padding:11px 12px; }
   /* Both sheets fill the phone's height, as the side menu does, so the settings' way out is under the thumb. */
   .home:not(.ci-home, [data-kit='creator']) .home-panel,
   .home:not(.ci-home, [data-kit='creator']) .home-panel--news { height:calc(100dvh - 16px - env(safe-area-inset-bottom, 0px)); max-height:none; }

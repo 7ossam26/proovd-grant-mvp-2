@@ -328,6 +328,9 @@ export const campaignAffiliateAssociations = pgTable(
        creates sets it. */
     prospectId: uuid('prospect_id'),
 
+    /** Where Admin put this affiliate in the Founder's list (2026-12-01, migration 0117); null until placed. */
+    displayOrder: integer('display_order'),
+
     /** §8, §25.4. Recorded per campaign, not per person. */
     recruitmentSource: text('recruitment_source'),
     recruitingAdmin: text('recruiting_admin'),

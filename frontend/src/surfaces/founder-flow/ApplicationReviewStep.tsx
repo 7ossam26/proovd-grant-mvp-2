@@ -2,7 +2,7 @@ import { FlowPageHeader } from './FlowMobileChrome.js';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { founderFlowPath } from '@proovd/shared';
-import { NO_ACTION, StatePanel } from '../../components/index.js';
+import { NO_ACTION, LoadFailure } from '../../components/index.js';
 import { SurfaceLoading } from '../../features/public/states.js';
 import {
   fetchApplicationReview,
@@ -110,7 +110,7 @@ export function ApplicationReviewStep() {
     return (
       <FlowPage pageId="application-review" param={campaignId}>
         <div className="ff-wait">
-          <StatePanel
+          <LoadFailure
             state="We could not read your Application Review"
             whatHappened={failure}
             next="Reload this page. Nothing about your application has changed."

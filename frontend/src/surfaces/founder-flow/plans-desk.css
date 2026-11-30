@@ -1,0 +1,204 @@
+/* "Set your plans" on a desktop screen (PlansDesk.tsx; the design the owner approved on 2026-11-30).
+
+   One centred column, composed on a 1440×900 screen and scaled as one picture:
+   --u is one design pixel. The column is 640u wide and scrolls as a page under
+   Proovd's own drawn scroll bar (the dashboard's: a pale track and a short dark
+   thumb down the right edge, gone when there is nothing to scroll); the browser's
+   own bar never shows. Next is held at the foot over a soft fade, and a band at
+   the top keeps scrolled content off the logo row. Fields are 58u boxes ringed in
+   a 1.5u hairline (mint 2u in use) under 15u labels. Perks are lines, not boxes. */
+.plans-desk {
+  --u: min(calc(100vw / 1440), calc(100svh / 900));
+  --ink: #013f17; --mute: #7f8e86; --mute2: #505b58; --ghost: #a2afa8; --edge: #cfd8d3;
+  --mint: #41ed98; --mintd: #00754e; --pale: #e9ffe1; --err: #b42318; --page: #fafafa;
+  position: fixed; inset: 0; z-index: 25; overflow: hidden; overflow: clip;
+  background: var(--page); color: var(--ink); font-family: 'Satoshi', sans-serif;
+}
+.plans-desk *, .plans-desk *::before, .plans-desk *::after { box-sizing: border-box; }
+.plans-desk button { font-family: inherit; cursor: pointer; }
+.plans-desk button:focus-visible, .plans-desk select:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.plans-desk input, .plans-desk textarea { display: block; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: none;
+  color: var(--ink); caret-color: var(--ink); font: inherit; -webkit-appearance: none; appearance: none; }
+.plans-desk input::placeholder, .plans-desk textarea::placeholder { color: var(--ghost); opacity: 1; }
+.plans-desk[data-held] :is(.plans-desk__column, .plans-desk__back, .plans-desk__dock) { visibility: hidden; }
+
+/* The logo and HELP normally move into the flow's shared nav; this is their place if they stay. */
+.plans-desk__header { position: absolute; z-index: 4; top: var(--setup-nav-top, 48px); left: var(--setup-gutter-start, 4.2vw); right: var(--setup-gutter-end, 7.7vw); height: 44px; display: flex; align-items: center; justify-content: space-between; }
+.plans-desk__header img { width: var(--setup-logo-width, clamp(112px, 7.9vw, 162px)); }
+.plans-desk__back { position: absolute; z-index: 4; left: max(24px, 4.2vw); bottom: clamp(20px, 4svh, 56px); display: flex; align-items: center; gap: calc(10 * var(--u));
+  padding: 0; border: 0; background: none; color: var(--ink); font: 500 calc(22 * var(--u)) / 1.2 'Satoshi', sans-serif; }
+.plans-desk__back svg { width: calc(20 * var(--u)); height: calc(20 * var(--u)); }
+.ff[data-back-navigation] .plans-desk button.plans-desk__back { display: flex !important; }
+
+/* The page: it scrolls; the browser's own bar stays hidden (the drawn one is below). */
+.plans-desk__scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.plans-desk__scroll::-webkit-scrollbar { display: none; }
+.plans-desk__column { width: calc(640 * var(--u)); margin: 0 auto; padding: calc(100 * var(--u)) 0 calc(190 * var(--u)); display: flex; flex-direction: column; }
+/* Scrolled content passes under a soft band, never under the logo and HELP. */
+.plans-desk__top { position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: calc(96 * var(--u)); pointer-events: none; background: linear-gradient(var(--page) 62%, rgb(250 250 250 / 0)); }
+/* Next, held at the foot of the column over a fade. */
+.plans-desk__dock { position: absolute; z-index: 3; left: 50%; bottom: 0; width: calc(700 * var(--u)); margin-left: calc(-350 * var(--u)); padding: calc(64 * var(--u)) calc(30 * var(--u)) calc(56 * var(--u));
+  pointer-events: none; background: linear-gradient(to bottom, rgb(250 250 250 / 0), var(--page) calc(56 * var(--u))); }
+.plans-desk__dock > * { pointer-events: auto; }
+
+/* Proovd's own scroll bar, as the dashboard's page rail: a pale track, a short dark thumb; take hold anywhere on it. */
+.plans-desk__rail { position: absolute; z-index: 4; right: max(2px, calc(4 * var(--u))); top: calc(150 * var(--u)); bottom: calc(120 * var(--u)); width: max(6px, calc(8 * var(--u))); border-radius: 999px; background: #eef2f0; touch-action: none; cursor: default; }
+.plans-desk__rail::before { content: ''; position: absolute; inset: 0 -8px; }
+.plans-desk__rail > span { position: absolute; left: 1.5px; right: 1.5px; top: 0; height: max(26px, calc(60 * var(--u))); border-radius: 999px; background: #012d10; }
+.plans-desk__rail:hover > span, .plans-desk__rail.is-held > span { background: var(--ink); }
+.plans-desk__rail.is-idle { display: none; }
+
+/* The title row: "Set your plans" at the left, Preview live at the right. */
+.plans-desk__head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: calc(24 * var(--u)); }
+/* The switch stays on top of the preview, in the same place, to flip back. */
+.plans-desk__switch { position: relative; z-index: 70; flex: none; display: flex; align-items: center; gap: calc(12 * var(--u)); padding: 0; border: 0; background: none;
+  color: var(--ink); font-size: calc(17 * var(--u)); font-weight: 500; white-space: nowrap; }
+.plans-desk__track { position: relative; width: calc(50 * var(--u)); height: calc(30 * var(--u)); border-radius: 999px; background: #e6ebe8; transition: background-color .3s ease; }
+.plans-desk__track::after { content: ''; position: absolute; top: calc(3 * var(--u)); left: calc(3 * var(--u)); width: calc(24 * var(--u)); height: calc(24 * var(--u)); border-radius: 50%;
+  background: var(--page); transition: transform .42s cubic-bezier(.3, 1.6, .5, 1); }
+.plans-desk__switch[aria-checked='true'] .plans-desk__track { background: var(--mint); }
+.plans-desk__switch[aria-checked='true'] .plans-desk__track::after { transform: translateX(calc(20 * var(--u))); }
+
+/* Preview live: the campaign's plan cards over the page (PlansPreview), the editor out of the way underneath. */
+.plans-desk .plans-preview { background: transparent; }
+.plans-desk[data-covered] :is(.plans-desk__title, .plans-desk__tabs, .plans-desk__form, .plans-desk__error, .plans-desk__next, .plans-desk__back, .plans-desk__rail, .plans-desk__top) { visibility: hidden; }
+/* The empty card outlines that carry each plan between the editor and its card. */
+.plans-desk__shells { position: absolute; inset: 0; z-index: 65; pointer-events: none; }
+.plans-desk__shell { position: absolute; }
+
+.plans-desk__title { flex: none; margin: 0; font-size: calc(34 * var(--u)); font-weight: 500; letter-spacing: -.025em; line-height: 1.1; color: var(--ink); }
+.plans-desk__title .w { display: inline-block; overflow: hidden; vertical-align: top; padding: 0 .04em .16em; margin: 0 -.04em -.16em; white-space: pre; }
+.plans-desk__title .w > span { display: inline-block; }
+
+/* Plan tabs: one ringed bar in thirds; the chosen plan sits in a pale mint pill that slides between them.
+   The highlighted plan's name is Proovd green, one step bolder (owner, 2026-11-30). */
+.plans-desk__tabs { position: relative; flex: none; margin-top: calc(26 * var(--u)); height: calc(58 * var(--u)); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: calc(14 * var(--u)); box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--edge); }
+.plans-desk__pill { position: absolute; top: 0; bottom: 0; left: 0; width: 33.3333%; border-radius: calc(14 * var(--u)); background: var(--pale); box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--mint); pointer-events: none; }
+.plans-desk__tab { position: relative; z-index: 1; min-width: 0; padding: 0 calc(16 * var(--u)); border: 0; border-radius: calc(14 * var(--u)); background: none;
+  color: var(--mute2); font-size: calc(19 * var(--u)); font-weight: 500; transition: color .2s; }
+.plans-desk__tab > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plans-desk__tab:hover, .plans-desk__tab[aria-selected='true'] { color: var(--ink); }
+.plans-desk__tab[data-highlighted] { color: var(--mint); font-weight: 600; }
+.plans-desk__tab--add { color: var(--mute); }
+.plans-desk__tab--add:disabled { cursor: default; opacity: .6; }
+
+.plans-desk__form { flex: none; display: flex; flex-direction: column; }
+/* In review or live: the plans are read-only, and the page says why, quietly, under the tabs. */
+.plans-desk__locked { flex: none; margin: calc(16 * var(--u)) 0 0; padding: calc(12 * var(--u)) calc(16 * var(--u)); border-radius: calc(12 * var(--u)); background: #eef2f0;
+  color: var(--mute2); font-size: calc(15 * var(--u)); font-weight: 500; line-height: 1.4; }
+.plans-desk__form[data-locked] .plans-desk__box, .plans-desk__form[data-locked] .plans-desk__box:hover { box-shadow: inset 0 0 0 calc(1.5 * var(--u)) #e3e8e5; }
+.plans-desk__form[data-locked] .plans-desk__add-perk, .plans-desk__form[data-locked] .plans-desk__chev { display: none; }
+.plans-desk__field { flex: none; margin-top: calc(18 * var(--u)); }
+.plans-desk__field:first-child { margin-top: calc(24 * var(--u)); }
+.plans-desk__label { height: calc(20 * var(--u)); margin-bottom: calc(6 * var(--u)); display: flex; align-items: center; gap: calc(18 * var(--u));
+  font-size: calc(15 * var(--u)); font-weight: 500; color: var(--mute2); white-space: nowrap; }
+.plans-desk__label > span:first-child { margin-right: auto; }
+.plans-desk__needed { color: var(--mintd); font-size: calc(14 * var(--u)); }
+.plans-desk__low { color: var(--err); font-size: calc(14 * var(--u)); }
+
+/* A box: the whole of it takes the click; a hairline at rest, mint while in use. */
+.plans-desk__box { display: flex; align-items: center; gap: calc(2 * var(--u)); height: calc(58 * var(--u)); padding: 0 calc(18 * var(--u)); border-radius: calc(14 * var(--u));
+  box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--edge); font-size: calc(19 * var(--u)); font-weight: 500; cursor: text; transition: box-shadow .2s; }
+.plans-desk__box:hover { box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--ghost); }
+.plans-desk__box:focus-within, .plans-desk__box[data-flag] { box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--mint); }
+.plans-desk__box[data-low] { box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--err); }
+.plans-desk__box input { flex: 1; width: 0; height: 100%; font-size: inherit; font-weight: inherit; }
+.plans-desk__box--money { font-variant-numeric: tabular-nums; }
+.plans-desk__currency { color: var(--ink); }
+.plans-desk__box--money:has(input:placeholder-shown) .plans-desk__currency { color: var(--ghost); }
+/* How often beside each price: "/mo", "/yr", or a short custom period. */
+.plans-desk__per { flex: 0 1 auto; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mute); font-size: calc(16 * var(--u)); font-weight: 500; }
+.plans-desk__three { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.05fr); column-gap: calc(14 * var(--u)); }
+/* Billed: a quiet box over the native list; Custom turns it into a field with a way back. */
+.plans-desk__often { position: relative; cursor: pointer; font-size: calc(18 * var(--u)); }
+/* Billed is a button now (PlansBilledMenu): the box's look, none of a button's own. */
+button.plans-desk__often { width: 100%; border: 0; background: none; color: inherit; text-align: left; }
+/* Its mint ring is its focus mark, as the other boxes' is: no second outline over it when the menu hands focus back. */
+button.plans-desk__often:focus-visible { outline: none; }
+.plans-desk__often > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plans-desk__often select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.plans-desk__chev { flex: none; width: calc(14 * var(--u)); height: calc(14 * var(--u)); margin-left: auto; color: var(--mute); }
+.plans-desk__often:has(input) { cursor: text; }
+.plans-desk__often-undo { flex: none; display: grid; place-items: center; width: calc(30 * var(--u)); height: calc(30 * var(--u)); margin-right: calc(-8 * var(--u)); padding: 0; border: 0; border-radius: calc(8 * var(--u));
+  background: none; color: var(--ghost); transition: color .15s; }
+.plans-desk__often-undo:hover { color: var(--ink); }
+.plans-desk__often-undo svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); }
+
+/* The perks: lines, not boxes. A tick, the perk's words (they wrap), and under them a quieter line to
+   describe it that opens while you are on it (or once it has words). No rules between perks. */
+.plans-desk__perks-head { flex: none; margin-top: calc(30 * var(--u)); display: flex; align-items: baseline; justify-content: space-between;
+  font-size: calc(19 * var(--u)); font-weight: 500; color: var(--ink); }
+.plans-desk__perks-head small { font-size: calc(14 * var(--u)); font-weight: 500; color: var(--mute); }
+.plans-desk__perks-head .plans-desk__needed { font-size: calc(14 * var(--u)); }
+.plans-desk__perks { flex: none; margin-top: calc(6 * var(--u)); display: flex; flex-direction: column; }
+.plans-desk__perk { position: relative; display: grid; grid-template-columns: calc(22 * var(--u)) minmax(0, 1fr) calc(30 * var(--u)); column-gap: calc(12 * var(--u)); padding: calc(11 * var(--u)) 0; }
+.plans-desk__perk[data-fresh] { animation: plans-desk-perk-in .34s cubic-bezier(.3, 1, .4, 1) both; overflow: hidden; }
+@keyframes plans-desk-perk-in { from { max-height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; } to { max-height: calc(160 * var(--u)); opacity: 1; } }
+.plans-desk__tick { width: calc(20 * var(--u)); height: calc(20 * var(--u)); margin-top: calc(3 * var(--u)); color: var(--ink); }
+.plans-desk__perk[data-flag] .plans-desk__tick { color: var(--mintd); }
+.plans-desk__perk-words { min-width: 0; }
+.plans-desk__perk-words textarea { display: block; width: 100%; min-height: calc(26 * var(--u)); resize: none; overflow: hidden; field-sizing: content;
+  font-size: calc(18 * var(--u)); font-weight: 500; line-height: 1.42; }
+.plans-desk__desc { width: 100%; height: 0; opacity: 0; font-size: calc(15 * var(--u)); font-weight: 400; color: var(--mute2);
+  transition: height .28s cubic-bezier(.3, 1, .4, 1), opacity .2s, margin .28s; }
+.plans-desk__perk:focus-within .plans-desk__desc, .plans-desk__perk[data-has-detail] .plans-desk__desc { height: calc(22 * var(--u)); opacity: 1; margin: calc(9 * var(--u)) 0 calc(5 * var(--u)); }
+.plans-desk__perk-remove { display: grid; place-items: center; width: calc(28 * var(--u)); height: calc(28 * var(--u)); padding: 0; border: 0; border-radius: calc(8 * var(--u));
+  background: none; color: var(--ghost); opacity: 0; transition: opacity .15s, color .15s; }
+.plans-desk__perk:hover .plans-desk__perk-remove, .plans-desk__perk:focus-within .plans-desk__perk-remove { opacity: 1; }
+.plans-desk__perk-remove:hover { color: var(--err); }
+.plans-desk__perk-remove svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); }
+/* "+ Add a perk": Proovd green, no ring round the plus (owner, 2026-11-30). */
+.plans-desk__add-perk { align-self: flex-start; display: flex; align-items: center; gap: calc(8 * var(--u)); height: calc(44 * var(--u)); margin-top: calc(4 * var(--u)); padding: 0; border: 0;
+  background: none; color: #8a968f; font-size: calc(17 * var(--u)); font-weight: 600; transition: color .15s; }
+/* Grey, a quiet way to add one more (2026-11-30, the owner). */
+.plans-desk__add-perk:hover { color: #4b5a51; }
+/* What a monthly-and-yearly plan costs by the year: twelve times its prices. */
+/* Room above it, so it reads as a line of its own under the prices (2026-11-30, the owner). */
+.plans-desk__yearly { margin: calc(14 * var(--u)) 0 0; color: #4b5a51; font-size: calc(15 * var(--u)); font-weight: 500; line-height: 1.4; }
+.plans-desk__yearly b { color: #013f17; font-weight: 700; }
+.plans-desk__add-perk > span { width: calc(22 * var(--u)); text-align: center; font-size: calc(21 * var(--u)); font-weight: 500; line-height: 1; }
+
+/* At the end of the plan: the switch that makes it the highlighted one, then Remove. */
+.plans-desk__end { flex: none; margin-top: calc(34 * var(--u)); display: flex; flex-direction: column; align-items: flex-start; gap: calc(14 * var(--u)); }
+.plans-desk__setrow { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: calc(18 * var(--u)); min-height: calc(76 * var(--u));
+  padding: calc(14 * var(--u)) calc(18 * var(--u)); border-radius: calc(14 * var(--u)); box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--edge); cursor: pointer; }
+.plans-desk__setrow b { display: block; font-size: calc(17 * var(--u)); font-weight: 500; }
+.plans-desk__setrow small { display: block; margin-top: calc(3 * var(--u)); font-size: calc(14 * var(--u)); font-weight: 500; color: var(--mute); }
+.plans-desk__setswitch { position: relative; flex: none; width: calc(50 * var(--u)); height: calc(30 * var(--u)); padding: 0; border: 0; border-radius: 999px; background: #e6ebe8; transition: background-color .3s; }
+.plans-desk__setswitch::after { content: ''; position: absolute; top: calc(3 * var(--u)); left: calc(3 * var(--u)); width: calc(24 * var(--u)); height: calc(24 * var(--u)); border-radius: 50%;
+  background: var(--page); box-shadow: 0 1px 3px rgb(1 40 15 / 18%); transition: transform .42s cubic-bezier(.3, 1.6, .5, 1); }
+.plans-desk__setswitch[aria-checked='true'] { background: var(--mint); cursor: default; }
+.plans-desk__setswitch[aria-checked='true']::after { transform: translateX(calc(20 * var(--u))); }
+.plans-desk__remove { height: calc(48 * var(--u)); padding: 0 calc(22 * var(--u)); border: 0; border-radius: calc(14 * var(--u)); background: none; box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--edge);
+  color: var(--mute2); font-size: calc(16 * var(--u)); font-weight: 500; transition: box-shadow .2s, color .2s, background-color .2s; }
+.plans-desk__remove:hover:not(:disabled) { color: var(--err); box-shadow: inset 0 0 0 calc(1.5 * var(--u)) rgb(180 35 24 / 50%); background: rgb(180 35 24 / 4%); }
+
+.plans-desk__error { margin: 0 0 calc(12 * var(--u)); color: var(--err); font-size: calc(15 * var(--u)); font-weight: 500; text-align: center; }
+/* Next: grey until every plan will save; the mint wipes across the moment the last thing is filled in. */
+.plans-desk__next { position: relative; display: block; overflow: hidden; width: 100%; height: calc(64 * var(--u)); padding: 0; border: 0; border-radius: calc(18 * var(--u));
+  background: var(--ghost); color: var(--page); font-size: calc(22 * var(--u)); font-weight: 700; }
+.plans-desk__next:disabled { cursor: progress; }
+.plans-desk__next-fill { position: absolute; inset: 0; background: var(--mint); clip-path: inset(0 100% 0 0); }
+.plans-desk__next-label { position: relative; display: inline-block; }
+
+@media (prefers-reduced-motion: reduce) {
+  .plans-desk *, .plans-desk *::before { transition: none !important; animation: none !important; }
+}
+
+/* Billed's menu (PlansBilledMenu.tsx): the dashboard's own dropdown (FounderHomeFilter), a light panel ringed in
+   mint, as wide as the box. Drawn on the page's body, so it carries the editor's unit and colours itself. */
+.plans-desk__often[data-state='open'] { box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--mint); }
+.plans-desk__often[data-state='open'] .plans-desk__chev { transform: rotate(180deg); }
+.plans-desk__chev { transition: transform .25s cubic-bezier(.22, 1, .36, 1); }
+.plans-desk-menu { --u: min(calc(100vw / 1440), calc(100svh / 900)); --ink: #013f17; --mint: #41ed98;
+  z-index: 40; width: var(--radix-dropdown-menu-trigger-width); font-family: 'Satoshi', sans-serif; outline: none; }
+.plans-desk-menu__panel { display: flex; flex-direction: column; padding: calc(8 * var(--u)) 0; border-radius: calc(14 * var(--u));
+  background: #fafafa; box-shadow: 0 0 0 calc(2 * var(--u)) var(--mint), 0 calc(10 * var(--u)) calc(28 * var(--u)) rgb(1 40 15 / 8%); transform-origin: top center; }
+.plans-desk-menu__row { display: flex; align-items: center; justify-content: space-between; gap: calc(12 * var(--u)); height: calc(48 * var(--u));
+  padding: 0 calc(18 * var(--u)); color: var(--ink); font-size: calc(18 * var(--u)); font-weight: 500; cursor: pointer; outline: none; user-select: none; }
+.plans-desk-menu__row span { transition: color .2s ease, transform .3s cubic-bezier(.22, 1, .36, 1); }
+/* The row under the pointer, or the keyboard's: its words in Proovd's mint, as the dashboard's. */
+.plans-desk-menu__row[data-highlighted] span { color: var(--mint); transform: translateX(calc(6 * var(--u))); }
+.plans-desk-menu__tick { display: grid; place-items: center; width: calc(20 * var(--u)); height: calc(20 * var(--u)); color: var(--ink); }
+.plans-desk-menu__tick svg { width: 100%; height: 100%; }

@@ -6,14 +6,14 @@
  * Its wording is fixed. Three things in it are the campaign's own, and Admin
  * sets them here, under the page, where the rest of the campaign page is set:
  *
- *  · the job question 1 asks about ("What do you mostly use today to [job]?");
+ *  · question 1, which Admin writes whole (2026-11-30, the owner);
  *  · the two to four alternatives the Founder named, which question 1 lists;
  *  · the kinds of people question 4 offers: the Founder's target segments and
  *    a couple of neighbouring ones. Roles or situations only.
  *
  * [founder], [company] and [product] come from the campaign and are not set
- * here. Until Admin sets anything the form still works: question 1 asks what
- * the backer uses "for this" and names no alternative, and question 4 is a
+ * here. Until Admin sets anything the form still works: question 1 asks "What
+ * do you mostly use today for this?" and names no alternative, and question 4 is a
  * line the backer writes. Nothing is made up on the Founder's behalf.
  *
  * Saved to the campaign's page design (`PUT …/setup/page-design`, `checkout`).
@@ -45,7 +45,7 @@ interface Draft {
 
 const draftOf = (content: CampaignPageContent | null): Draft => {
   const saved = content?.design?.checkout;
-  return { job: saved?.job ?? '', alternatives: (saved?.alternatives ?? []).join('\n'), segments: (saved?.segments ?? []).join('\n') };
+  return { job: saved?.job ? checkoutUsesQuestion(saved.job) : '', alternatives: (saved?.alternatives ?? []).join('\n'), segments: (saved?.segments ?? []).join('\n') };
 };
 
 /** A box of lines as a list: tidied, with empty lines and repeats left out, as the server keeps it. */
@@ -67,7 +67,7 @@ export function checkoutQuestionsProblem(draft: Draft): string | null {
   if (segments.length > CHECKOUT_SEGMENTS_MAX) return 'List at most eight kinds of people.';
   const long = [...alternatives, ...segments].find((name) => name.length > CHECKOUT_CHOICE_MAX);
   if (long) return `“${long}” is over ${CHECKOUT_CHOICE_MAX} characters. Shorten it.`;
-  if (checkoutJob(draft.job).length > CHECKOUT_JOB_MAX) return `Keep the job to ${CHECKOUT_JOB_MAX} characters.`;
+  if (checkoutJob(draft.job).length > CHECKOUT_JOB_MAX) return `Keep question 1 to ${CHECKOUT_JOB_MAX} characters.`;
   return null;
 }
 
@@ -132,24 +132,21 @@ export function CheckoutQuestionsEditor({
         <p className="page-extras__hint">
           What a backer is asked when they preorder. The questions are the same for every campaign; these three parts are this
           campaign’s own. The Founder’s name, the company and the product come from the campaign. Until you set them, question 1
-          asks what the backer uses “for this” and names no alternatives, and question 4 is a line the backer writes
+          asks “What do you mostly use today for this?” and names no alternatives, and question 4 is a line the backer writes
           {live ? '. The campaign is live, so each change carries a reason' : ''}.
         </p>
 
         <label className="page-extras__field">
-          <span>The job in question 1</span>
+          <span>Question 1</span>
           <input
             type="text"
             maxLength={CHECKOUT_JOB_MAX + 4}
             value={draft.job}
+            placeholder="What do you mostly use today for this?"
             disabled={busy}
-            aria-describedby={`${id}-job`}
             onChange={(e) => setDraft((d) => ({ ...d, job: e.target.value }))}
           />
         </label>
-        <p className="page-extras__hint" id={`${id}-job`}>
-          Backers read: “{job ? checkoutUsesQuestion(job) : 'What do you mostly use today to …?'}”
-        </p>
 
         <label className="page-extras__field">
           <span>Alternatives the Founder named</span>

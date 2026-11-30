@@ -38,12 +38,24 @@
 .ci-intro[data-still][data-phase='setup'] .ci-intro__setup { visibility:visible; }
 
 /* ── How we have you on file ── */
-.ci-page { position:fixed; inset:0; overflow:auto; background:#fafafa; color:#013f17; font-family:'Satoshi',sans-serif; }
+.ci-page { position:fixed; inset:0; overflow:auto; background:#fafafa; color:#013f17; font-family:'Satoshi',sans-serif; scrollbar-width:none; }
+/* No browser scrollbar (2026-11-29, the owner): a page that scrolls draws the dashboard's own (FounderHomePageRail). */
+.ci-page::-webkit-scrollbar { display:none; width:0; height:0; }
+/* Drawn here whole, as founder-home.css draws the dashboard's: this page may open before that sheet has loaded. */
+.ci-page > .home__page-rail { position:fixed; z-index:4; right:4px; top:max(96px, 12svh); bottom:10px; width:8px; border-radius:999px; background:#eef2f0; touch-action:none; cursor:default; }
+.ci-page > .home__page-rail::before { content:''; position:absolute; inset:0 -8px; }
+.ci-page > .home__page-rail .home__page-thumb { position:absolute; left:1.5px; right:1.5px; top:2px; height:max(44px, 7svh); border-radius:999px; background:#012d10; }
+.ci-page > .home__page-rail:hover .home__page-thumb, .ci-page > .home__page-rail.is-held .home__page-thumb { background:#013f17; }
+.ci-page > .home__page-rail.is-idle { display:none; }
+@media (max-width:900px) { .ci-page > .home__page-rail { right:2px; width:6px; top:88px; } }
 /* Anchored from the top, so the photo stays put while the card swaps for its fields. */
-.ci-profile { display:flex; align-items:flex-start; justify-content:center; padding:27svh 24px 7svh; }
+.ci-profile { display:flex; align-items:center; justify-content:center; box-sizing:border-box; min-height:100%; padding:max(120px, 15svh) 24px max(32px, 6svh); }
+/* Never past the window (2026-11-29, the owner: Confirm went off the bottom under a long bio). Everything here is
+   sized in the stage's own width, so ProfileStep narrows the stage until all of it fits the window's height. */
 .ci-profile__stage { width:min(59vw, 1180px, calc(64svh * 1.67)); margin:0 auto; container-type:inline-size; }
-.ci-profile__grid { display:grid; grid-template-columns:40.68% minmax(0,1fr); column-gap:6.27%; align-items:start; }
-.ci-profile__photo { aspect-ratio:480 / 515; border-radius:3.4cqw; overflow:hidden; font-size:12cqw; }
+.ci-profile__grid { display:grid; grid-template-columns:40.68% minmax(0,1fr); column-gap:6.27%; align-items:stretch; }
+/* As tall as what's beside it (2026-11-29), and never shorter than drawn (480 × 515); the picture fills it. */
+.ci-profile__photo { min-height:43.65cqw; border-radius:3.4cqw; overflow:hidden; font-size:12cqw; }
 .ci-profile__card { min-width:0; }
 .ci-profile__kicker { margin:-1.1cqw 0 0; max-width:none; color:#a2afa8; font-size:2.54cqw; font-weight:400; line-height:1.2; letter-spacing:0; }
 .ci-profile__who { display:flex; align-items:baseline; flex-wrap:wrap; gap:1cqw 2.8cqw; margin-top:4.07cqw; }
@@ -55,7 +67,7 @@
 .ci-profile__edit { display:inline-flex; align-items:center; gap:.85cqw; height:4.4cqw; margin-top:5.34cqw; padding:0 2.8cqw; border:.17cqw dashed #5d8a6c; border-radius:2.2cqw; background:transparent; color:#4a7d5b; font:500 2.37cqw/1 'Satoshi',sans-serif; cursor:pointer; transition:background-color .2s ease, color .2s ease; }
 .ci-profile__edit svg { width:1.86cqw; height:1.86cqw; fill:currentColor; }
 /* The brand mint a step lighter (the Confirm button's ring), with the label darkened to stay readable on it. */
-.ci-profile__edit:hover { background:#7ff3b9; color:#013f17; }
+.ci-profile__edit:hover { background:rgb(1 63 23 / 4%); border-color:#013f17; color:#013f17; }
 .ci-profile__confirm { display:block; width:100%; height:8.22cqw; margin-top:7.97cqw; border:.17cqw solid #7ff3b9; border-radius:1.4cqw; background:#41ed98; color:#fafafa; font:700 3.39cqw/1 'Satoshi',sans-serif; cursor:pointer; transition:background-color .2s ease; }
 .ci-profile__confirm:hover { background:#2fdc87; }
 .ci-profile__edit:focus-visible, .ci-profile__confirm:focus-visible, .ci-profile__done:focus-visible { outline:2px solid #013f17; outline-offset:4px; }
@@ -75,12 +87,8 @@
 .ci-profile__field--count { width:auto; min-width:9cqw; height:7.8cqw; padding:0 1.6cqw; font-size:4.4cqw; font-weight:500; field-sizing:content; }
 .ci-profile__field--bio { width:calc(100% + 2.46cqw); height:16.8cqw; margin-top:3.9cqw; padding:2.3cqw 2.46cqw; color:#4b5a51; font-size:2.7cqw; font-weight:400; line-height:1.45; resize:none; }
 .ci-profile__error { margin:1.6cqw 0 0; max-width:none; color:#b42318; font-size:1.7cqw; line-height:1.4; }
-.ci-profile__done { display:inline-grid; place-items:center; min-width:17.8cqw; height:5.68cqw; margin-top:4.5cqw; padding:0 3cqw; border:.17cqw solid #4f7d5f; border-radius:2.9cqw; background:transparent; color:#4f7d5f; font:500 3.05cqw/1 'Satoshi',sans-serif; cursor:pointer; transition:background-color .2s ease; }
+.ci-profile__done { display:inline-grid; place-items:center; min-width:12.5cqw; height:4.4cqw; margin-top:4.5cqw; padding:0 2.8cqw; border:.17cqw solid #4f7d5f; border-radius:2.2cqw; background:transparent; color:#4f7d5f; font:500 2.37cqw/1 'Satoshi',sans-serif; cursor:pointer; transition:background-color .2s ease; }
 .ci-profile__done:hover { background:rgb(79 125 95 / 8%); }
-
-/* ── The match: the founder sequence, with the pitches' words ── */
-.ci-match .match-sequence__copy h1 { margin:0; max-width:none; color:#013f17; font-size:clamp(36px,4.95vw,104px); font-weight:900; line-height:1.2; letter-spacing:-.01em; white-space:nowrap; font-variant-numeric:tabular-nums; }
-.ci-match .match-sequence__subtitle { max-width:none; color:#013f17; margin-top:3vw; }
 
 @media (max-width:700px) {
   .ci-head { top:22px; left:20px; right:20px; }
@@ -88,7 +96,7 @@
   .ci-profile { align-items:flex-start; padding:96px 20px 40px; }
   .ci-profile__stage { width:100%; container-type:normal; }
   .ci-profile__grid { grid-template-columns:1fr; row-gap:24px; }
-  .ci-profile__photo { width:min(62vw, 260px); border-radius:24px; font-size:96px; }
+  .ci-profile__photo { width:min(62vw, 260px); min-height:0; aspect-ratio:480 / 515; border-radius:24px; font-size:96px; }
   .ci-profile__kicker { margin:0; font-size:17px; }
   .ci-profile__who { margin-top:14px; gap:8px 14px; }
   .ci-profile__handle { font-size:26px; }
@@ -109,8 +117,7 @@
   .ci-profile__field--count { min-width:96px; height:56px; padding:0 14px; font-size:26px; }
   .ci-profile__field--bio { width:100%; height:150px; margin-top:14px; padding:14px; font-size:17px; }
   .ci-profile__error { font-size:15px; margin-top:10px; }
-  .ci-profile__done { min-width:120px; height:48px; margin-top:20px; border-width:2px; border-radius:24px; font-size:20px; }
-  .ci-match .match-sequence__copy h1 { font-size:40px; white-space:normal; }
+  .ci-profile__done { min-width:96px; height:40px; margin-top:20px; border-width:1.5px; border-radius:20px; font-size:17px; }
   /* While a field is being typed in (keyboardLift.ts marks the page): the photo
      folds away and the fields sit whole above the keyboard, as the founder
      flow's password screen does with its art. */

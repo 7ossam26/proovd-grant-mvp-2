@@ -823,12 +823,29 @@ describe('§25.6 editing a Founder’s own record takes a reason and is recorded
     await request(h.app)
       .put(`/api/admin/founders/${founder.prospectId}/fields/phone`)
       .set('cookie', admin.cookie)
-      .send({ value: '+1 555 0100' })
+      .send({ value: '+1 415 555 0100' })
       .expect(200);
 
     const [event] = await auditRows(FOUNDER_FIELD_UPDATED, founder.prospectId);
     // The audit row still says something true rather than nothing.
     expect(event!.internalReason).toContain('before the account was claimed');
+  });
+
+  it('refuses a phone number with extra digits, and lets the Admin leave it empty', async () => {
+    const founder = await createFounder('phone-check');
+    const before = (await auditRows(FOUNDER_FIELD_UPDATED, founder.prospectId)).length;
+    await request(h.app)
+      .put(`/api/admin/founders/${founder.prospectId}/fields/phone`)
+      .set('cookie', admin.cookie)
+      .send({ value: '+1 325 460 415222' })
+      .expect(400);
+    expect(await auditRows(FOUNDER_FIELD_UPDATED, founder.prospectId)).toHaveLength(before);
+
+    await request(h.app)
+      .put(`/api/admin/founders/${founder.prospectId}/fields/phone`)
+      .set('cookie', admin.cookie)
+      .send({ value: '' })
+      .expect(200);
   });
 
   it('refuses an unregistered field key by name, and writes nothing', async () => {

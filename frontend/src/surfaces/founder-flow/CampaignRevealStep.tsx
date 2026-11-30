@@ -157,12 +157,15 @@ export function CampaignRevealScreen({ campaignId, content, accepted = null, onC
             {/* Phones (2026-11-26), the owner: the page is ready and in review, said plainly in the headline, with
                 Proovd's advice to edit it on a laptop in one line, and one short way on here. */}
             <Dialog.Title>Your page is ready.<br />It’s in review.</Dialog.Title>
-            <Dialog.Description>We recommend you edit it on your laptop.</Dialog.Description>
+            {/* The owner's words (2026-12-01), as the desktop card's own line says it. */}
+            <Dialog.Description>On a laptop you can edit while you wait for acceptance. Our team will get in touch within one day.</Dialog.Description>
             <button className="campaign-review__primary" onClick={() => { setReviewOpen(false); mode('edit'); }}>Edit here</button>
           </> : <>
-            <Dialog.Title>Your campaign page<br />is ready.</Dialog.Title>
-            <Dialog.Description>We wrote it from everything you told us. Look it over, and make any detail feel more like you.</Dialog.Description>
-            <button className="campaign-review__primary" onClick={() => { setReviewOpen(false); mode('edit'); }}>Edit my campaign <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 12h16m-6-6 6 6-6 6" /></svg></button>
+            {/* The phone's words (owner, 2026-11-30); its laptop advice stays on phones, where it makes sense. */}
+            <Dialog.Title>Your page is ready.<br />It’s in review.</Dialog.Title>
+            {/* What to do meanwhile, and when they hear back (2026-11-30, the owner). */}
+            <Dialog.Description>You can edit while you wait for acceptance. Our team will get in touch by email within 1 day.</Dialog.Description>
+            <button className="campaign-review__primary" onClick={() => { setReviewOpen(false); mode('edit'); }}>Edit here <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 12h16m-6-6 6 6-6 6" /></svg></button>
           </>}
         </Dialog.Content>
       </Dialog.Portal>

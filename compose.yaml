@@ -50,10 +50,14 @@ services:
       DRAFT_VERIFY_LIMIT: 1000
       INVITATION_LINKS_REUSABLE: "true"
       DEVELOPMENT_STORAGE_DIR: /app/.development-storage
+      # Backers pre-order with a test card and nothing reaches Stripe (backend/src/payments/simulated-preorders.ts).
+      SIMULATED_PREORDERS: "true"
     ports:
       - "127.0.0.1:3000:3000"
     volumes:
-      - proovd_development_uploads:/app/.development-storage
+      # A folder in the checkout, not a Docker volume, so the dev server (`npm run dev:backend`, port 3100) reads and
+      # writes the same uploads: both use the one database, and a logo or post uploaded on one must show on the other.
+      - ./.development-storage:/app/.development-storage
     depends_on:
       reels-reader:
         condition: service_started

@@ -2,9 +2,11 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
 import { compressionAssets } from './compression/build.mjs';
+import { derivedPictures } from './derived-pictures/plugin.mjs';
 
 export default defineConfig({
-  plugins: [react(), compressionAssets()],
+  // derivedPictures: the avatars' round and square versions, drawn from their cut-outs (derived-pictures/).
+  plugins: [react(), compressionAssets(), derivedPictures()],
 
   // frontend/public/ is served verbatim — GSAP vendor files, proovd.css, and
   // proovd-motion.js must not be bundled or transformed (DNA §6.7).

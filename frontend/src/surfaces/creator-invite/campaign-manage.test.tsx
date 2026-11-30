@@ -73,7 +73,7 @@ describe('a running campaign’s own page', () => {
     // Everything else is in Resources: the same guides for every campaign.
     await user.click(screen.getByRole('button', { name: 'Need more? Scripts, hooks, email templates, copy and conversion guides' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/creator-invitation/reference/home/resources'));
-    expect(await screen.findByRole('heading', { level: 2, name: 'How to sell Proovd campaigns to your viewers' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: 'How to sell a Proovd campaign to your viewers' })).toBeTruthy();
   });
 
   it('plans posts on a campaign’s content calendar, by Proovd’s plan and by hand, in the Creator’s own words', async () => {
@@ -136,6 +136,42 @@ describe('a running campaign’s own page', () => {
     await user.click(book);
     expect(screen.getByText('Wed 14:00 on Zoom with David')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Change the meeting' })).toBeTruthy();
+  });
+
+  it('writes a caption and a description for a post with no public link, shows the post itself, and edits or takes it back (2026-11-30)', async () => {
+    const user = userEvent.setup();
+    renderAt('/creator-invitation/reference/home/management/notely');
+    const form = await screen.findByRole('form', { name: 'Submit a post for Notely' });
+    // A post on TikTok links to itself, so it asks for nothing more.
+    expect(within(form).queryByRole('textbox', { name: 'Caption' })).toBeNull();
+    // Somewhere else, like a club's group chat: its Creator says what it is.
+    await user.click(within(form).getByRole('radio', { name: 'Somewhere else' }));
+    await user.type(within(form).getByRole('textbox', { name: 'Link to your post' }), 'https://example.com/club/flyer.png');
+    await user.type(within(form).getByRole('textbox', { name: 'Caption' }), 'Our coding club’s flyer');
+    await user.type(within(form).getByRole('textbox', { name: 'Description' }), 'Pinned in the CS club chat.');
+    await user.click(within(form).getByRole('button', { name: 'Submit post' }));
+
+    const posts = screen.getByRole('list', { name: 'Posts you’ve handed in' });
+    const mine = posts.children[0] as HTMLElement;
+    // The post itself is in its frame while it waits, not only a sentence about it.
+    expect(mine.querySelector('.post-face img')).toBeTruthy();
+    expect(within(mine).getByText('Our coding club’s flyer')).toBeTruthy();
+    expect(within(mine).getByText('Pinned in the CS club chat.')).toBeTruthy();
+    expect(takeHeldPosts().notely?.[0]).toMatchObject({ platform: 'other', caption: 'Our coding club’s flyer', description: 'Pinned in the CS club chat.' });
+
+    await user.click(within(mine).getByRole('button', { name: /^Edit/ }));
+    const caption = within(mine).getByRole('textbox', { name: 'Caption' });
+    await user.clear(caption);
+    await user.type(caption, 'The flyer, week one');
+    await user.click(within(mine).getByRole('button', { name: 'Save' }));
+    expect(within(posts.children[0] as HTMLElement).getByText('The flyer, week one')).toBeTruthy();
+
+    await user.click(within(posts.children[0] as HTMLElement).getByRole('button', { name: /^Remove/ }));
+    expect(screen.getByText('Remove this post? It stops counting, and David won’t see it.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Remove post' }));
+    expect(screen.queryByText('The flyer, week one')).toBeNull();
+    // The sample's own posts, behind its figures, are not the Creator's to change.
+    expect(within(screen.getByRole('list', { name: 'Posts you’ve handed in' })).queryByRole('button', { name: /^Edit/ })).toBeNull();
   });
 
   it('ends a partnership only when asked twice, and Management says so', async () => {

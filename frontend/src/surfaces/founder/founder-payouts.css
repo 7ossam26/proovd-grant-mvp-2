@@ -131,6 +131,10 @@
 .home-setup__stripe:hover .home-setup__mark,
 .home-setup__stripe:focus-visible .home-setup__mark { rotate:-10deg; }
 .home-setup__note { position:absolute; left:0; right:0; top:calc((886 - .881 * 24.2) * var(--p)); margin:0; color:#e8e7ff; font-size:calc(24.2 * var(--p)); font-weight:400; line-height:1; text-align:center; }
+/* A real account's card (a Creator's): Contact Proovd as a link, a wait while Stripe is read or checking, and what Stripe needs in the note's place. */
+a.home-setup__stripe { text-decoration:none; }
+.home-setup__stripe:disabled { cursor:default; opacity:.8; translate:none; }
+.home-setup__note.is-status { padding:0 calc(90 * var(--p)); line-height:1.35; text-wrap:balance; }
 .home-setup__back { position:absolute; left:calc(946 * var(--p)); top:calc((1163 - .881 * 28.8) * var(--p)); display:flex; align-items:center; justify-content:center; gap:calc(13 * var(--p)); width:calc(108 * var(--p)); padding:0; border:0; background:none; color:#fafafa; cursor:pointer; font-family:inherit; font-size:calc(28.8 * var(--p)); font-weight:700; line-height:1; pointer-events:auto; }
 .home-setup__back svg { width:calc(24 * var(--p)); height:calc(20 * var(--p)); fill:none; stroke:currentColor; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; transition:translate .3s cubic-bezier(.34, 1.56, .64, 1); }
 .home-setup__back:hover svg,
@@ -240,6 +244,7 @@
   .home-setup__stripe { position:relative; left:auto; top:auto; width:100%; height:54px; margin-top:28px; gap:12px; border-radius:16px; font-size:19px; }
   .home-setup__mark { width:22px; height:20px; }
   .home-setup__note { position:static; margin-top:16px; font-size:12px; }
+  .home-setup__note.is-status { padding:0; font-size:14px; }
   .home-setup__back { position:static; width:auto; gap:8px; font-size:17px; }
   .home-setup__back svg { width:16px; height:14px; }
 

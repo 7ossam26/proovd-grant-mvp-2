@@ -80,11 +80,42 @@ function PointIcon({ icon }: { icon: (typeof PAYOUT_SETUP_POINTS)[number]['icon'
   return <svg className="home-setup__icon home-setup__icon--lock" viewBox="0 0 25 29" aria-hidden="true"><rect x="2" y="12.5" width="21" height="15" rx="4" /><path d="M6.5 12.5V8.3a6 6 0 0 1 12 0v4.2" /></svg>;
 }
 
-export function FounderPayoutsScreen({ campaignId, shopName, onPage, onBack }: {
+/**
+ * A real account's own Stripe setup, on the same card (a Creator's, 2026-11-29:
+ * the owner wanted their payouts page to be the Founder's). The button opens
+ * their Stripe instead of the sample's stand-in "all set"; what Stripe needs or
+ * is doing, or why it couldn't be opened, takes the note's place.
+ */
+export interface StripeSetup {
+  /** The button's words: "Setup with Stripe", "Finish with Stripe", "Opening Stripe…". */
+  label: string;
+  /** Opens Stripe; absent while there's nothing to do there (still being read, or under review). */
+  onStart?: () => void;
+  /** Where to ask a person instead, when Stripe has restricted the account. */
+  contact?: string;
+  /** What Stripe needs or is doing, or why it couldn't open. */
+  status?: string | null;
+  /** The status is a problem, said out loud. */
+  alert?: boolean;
+}
+
+export function FounderPayoutsScreen({ campaignId, shopName, onPage, onBack, stripe }: {
   campaignId: string;
   shopName: string;
   onPage: (page: HomePage) => void;
   /** Leaves the page without setting up, for wherever the founder came from. */
+  onBack: () => void;
+  /** An account not yet set up with Stripe: the setup card stays up, its button opening their own Stripe. */
+  stripe?: StripeSetup;
+}) {
+  if (stripe) return <PayoutsPage campaignId={campaignId} shopName={shopName} onPage={onPage} ready={false} onSetUp={() => undefined} onBack={onBack} stripe={stripe} />;
+  return <SamplePayoutsScreen campaignId={campaignId} shopName={shopName} onPage={onPage} onBack={onBack} />;
+}
+
+function SamplePayoutsScreen({ campaignId, shopName, onPage, onBack }: {
+  campaignId: string;
+  shopName: string;
+  onPage: (page: HomePage) => void;
   onBack: () => void;
 }) {
   const setUpBefore = useHomeKit().payouts.alreadySetUp ?? false;
@@ -99,13 +130,14 @@ export function FounderPayoutsScreen({ campaignId, shopName, onPage, onBack }: {
   return <PayoutsPage campaignId={campaignId} shopName={shopName} onPage={onPage} ready={ready} onSetUp={setUp} onBack={onBack} />;
 }
 
-function PayoutsPage({ campaignId, shopName, onPage, ready, onSetUp, onBack }: {
+function PayoutsPage({ campaignId, shopName, onPage, ready, onSetUp, onBack, stripe }: {
   campaignId: string;
   shopName: string;
   onPage: (page: HomePage) => void;
   ready: boolean;
   onSetUp: () => void;
   onBack: () => void;
+  stripe?: StripeSetup;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -202,12 +234,12 @@ function PayoutsPage({ campaignId, shopName, onPage, ready, onSetUp, onBack }: {
         </div>
       </section>
     </div>
-    {!ready && <SetupPayouts onSetUp={onSetUp} onBack={onBack} />}
+    {!ready && <SetupPayouts onSetUp={onSetUp} onBack={onBack} stripe={stripe} />}
   </div>;
 }
 
 /** The card that asks for payouts to be set up, over the dimmed page. */
-function SetupPayouts({ onSetUp, onBack }: { onSetUp: () => void; onBack: () => void }) {
+function SetupPayouts({ onSetUp, onBack, stripe }: { onSetUp: () => void; onBack: () => void; stripe?: StripeSetup | undefined }) {
   const overlay = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const setupButton = useRef<HTMLButtonElement>(null);
@@ -233,6 +265,12 @@ function SetupPayouts({ onSetUp, onBack }: { onSetUp: () => void; onBack: () => 
 
   // A press squashes the button; the card lifts away and the dimness turns to white for the next screen.
   const setUp = () => {
+    // A real account's: the press, then off to their own Stripe; the card stays until the page goes.
+    if (stripe) {
+      gsapNow()?.fromTo(setupButton.current, { scale: 1 }, { keyframes: [{ scale: 0.95, duration: 0.09 }, { scale: 1.02, duration: 0.14 }, { scale: 1, duration: 0.1 }] });
+      stripe.onStart?.();
+      return;
+    }
     if (leaving.current) return;
     leaving.current = true;
     const gsap = gsapNow();
@@ -266,8 +304,12 @@ function SetupPayouts({ onSetUp, onBack }: { onSetUp: () => void; onBack: () => 
               <p>{point.text}</p>
             </li>)}
           </ul>
-          <button type="button" ref={setupButton} className="home-setup__stripe" onClick={setUp}><StripeMark />Setup with Stripe</button>
-          <p className="home-setup__note">US bank accounts only, for now.</p>
+          {stripe?.contact
+            ? <a className="home-setup__stripe" href={stripe.contact}>Contact Proovd</a>
+            : <button type="button" ref={setupButton} className="home-setup__stripe" onClick={setUp} disabled={stripe ? !stripe.onStart : undefined}><StripeMark />{stripe?.label ?? 'Setup with Stripe'}</button>}
+          {stripe?.status
+            ? <p className="home-setup__note is-status" role={stripe.alert ? 'alert' : 'status'}>{stripe.status}</p>
+            : <p className="home-setup__note">US bank accounts only, for now.</p>}
         </div>
         <button type="button" className="home-setup__back" onClick={onBack}><ArrowLeft />Back</button>
       </div>

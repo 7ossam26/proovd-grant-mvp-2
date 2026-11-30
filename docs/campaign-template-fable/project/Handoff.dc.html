@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How the template decides</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./campaign.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,100..900&amp;display=swap">
+<style>
+body { margin: 0; background: #fff; }
+.ho { max-width: 1152px; margin: 0 auto; padding: 64px 64px 72px; color: #000; font-family: 'Inter', system-ui, -apple-system, sans-serif; font-optical-sizing: auto; }
+.ho h1 { margin: 0 0 12px; font-size: 40px; line-height: 44px; font-weight: 600; letter-spacing: -.02em; }
+.ho .lead { margin: 0 0 40px; font-size: 17px; line-height: 25px; color: #595959; max-width: 40em; }
+.ho ol { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 28px 56px; counter-reset: rule; }
+.ho li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; font-size: 16px; line-height: 24px; }
+.ho li::before { counter-increment: rule; content: counter(rule); font-size: 14px; line-height: 24px; font-weight: 500; color: #8a8a8a; font-variant-numeric: tabular-nums; }
+.ho li > div { min-width: 0; }
+.ho li b { display: block; font-weight: 600; margin-bottom: 2px; }
+.ho .foot { margin: 44px 0 0; padding-top: 20px; border-top: 1px solid #e6e6e6; font-size: 14px; line-height: 20px; color: #595959; max-width: 60em; }
+.ho .foot b { font-weight: 500; color: #000; }
+@media (max-width: 760px) { .ho { padding: 36px 20px 56px; } .ho ol { grid-template-columns: 1fr; } .ho h1 { font-size: 32px; line-height: 35px; } }
+</style>
+</helmet>
+<div class="ho">
+<h1>How the template decides</h1>
+<p class="lead">Eight rules. Everything on these boards is illustrative: the product, the founder, every affiliate, post, number and date.</p>
+<ol>
+<li><div><b>The slip is the decision.</b> One bordered panel holds the plan, the price, three ledger rows and one button: $0 today, $3 on 11 Dec if 150 have reserved, $117 when it ships. It fits inside the first phone screen and sits in a sticky rail at 1280. The card form and the receipt open inside the same panel, so the buyer never leaves it.</div></li>
+<li><div><b>Evidence in the order a doubtful buyer asks for it.</b> Who sent me here, what exists today, who is building it, what I get, how paying works. The order is fixed. A section with nothing in it does not render, and nothing stands in for it.</div></li>
+<li><div><b>The referrer is named first and never moves.</b> Shared by Noor Haddad, The Slow Ledger. Noor may earn a share if you reserve. Same price either way. Browsing other posts changes neither the credit nor the price, and the pager says so.</div></li>
+<li><div><b>The post wears its platform's clothes.</b> The 376:556.5 frame renders the post as its platform would. Under it sit the name, the source and date, one approved sentence and the outbound link. Reading, watching and listening happen in sheets, and Escape returns to the frame.</div></li>
+<li><div><b>Not built yet is said, and dated.</b> The status line, every caption that begins Design, not a screenshot, and Where this is, as of 27 Nov with its three rows: Built today, Being built, Ships. A founder with nothing built reads Built today, Nothing.</div></li>
+<li><div><b>One ink, one paper, three greys, the founder's accent.</b> The slip carries the page's only full-ink border. The accent paints the button and the selected segment, and only when it reads at 3:1 on white; otherwise ink. No gradients, shadows, dark mode, caps or tracking anywhere.</div></li>
+<li><div><b>Numbers earn their place.</b> The progress bar appears from 40 percent; under 15 percent the sentence gives the dates instead of a count. Goal reached says the $3 is charged after 11 Dec, not today. After the close, one heading and one sentence replace the slip.</div></li>
+<li><div><b>Motion answers the hand.</b> Nothing animates on load. The slip's height eases over 240 milliseconds between offer, form and receipt; the phone sheet slides up; a post swap cross-fades inside the frame; the waveform fills only while the interview plays. Reduced motion turns all of it off.</div></li>
+</ol>
+<p class="foot">The research digests, the four concepts with their scores and the full spec are <b>RESEARCH.md</b>, <b>CONCEPTS.md</b> and <b>SPEC.md</b>. The proposed-versus-existing table, the coverage table against the brief and the repository, the ship gates and the grep checklist are in <b>HANDOFF.md</b>. All four sit in docs/campaign-template-fable. Every board was rendered with the canvas runtime at 1280 and 390; nothing in a deployment was exercised.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1044}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

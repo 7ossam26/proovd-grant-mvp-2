@@ -167,6 +167,7 @@
 }
 /* Satoshi's bullet is a small dot; Verdana's reads as a proper password
    mask. Only while hidden — "Show password" switches back to Satoshi text. */
+.signin__field input[type='password']::-ms-reveal { display: none; }
 .signin__field input[type='password'] {
   font-family: Verdana, 'Satoshi', sans-serif;
   font-size: 26px;

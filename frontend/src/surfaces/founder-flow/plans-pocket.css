@@ -1,0 +1,149 @@
+/* "Set your plans" on a phone (PlansPocket.tsx; the design the owner approved on 2026-11-30).
+
+   The page scrolls under the phone's top bar (Back · logo · HELP, flow-mobile-chrome.css) with
+   Proovd's thin drawn rail at the right edge; Next stays at the foot over a fade. Every edge sits
+   on the bar's 20px gutter. Fields are 54px boxes ringed in a 1.5px hairline (mint 2px in use);
+   perks are lines, not boxes. While a field is in use the column is pinned between the bar and
+   the keyboard and Next goes under the keys, as on the other phone steps. */
+.plans-pocket {
+  --ink: #013f17; --mute: #7f8e86; --mute2: #505b58; --ghost: #a2afa8; --edge: #cfd8d3;
+  --mint: #41ed98; --mintd: #00754e; --pale: #e9ffe1; --err: #b42318; --page: #fafafa;
+  position: fixed; inset: 0; z-index: 25; overflow: hidden; overflow: clip;
+  background: var(--page); color: var(--ink); font-family: 'Satoshi', sans-serif;
+}
+.plans-pocket *, .plans-pocket *::before, .plans-pocket *::after { box-sizing: border-box; }
+.plans-pocket button { font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.plans-pocket button:focus-visible, .plans-pocket select:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.plans-pocket input, .plans-pocket textarea { display: block; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: none;
+  color: var(--ink); caret-color: var(--ink); font: inherit; -webkit-appearance: none; appearance: none; }
+.plans-pocket input::placeholder, .plans-pocket textarea::placeholder { color: var(--ghost); opacity: 1; }
+.plans-pocket[data-entrance='held'] [data-stage-anim] { visibility: hidden; }
+/* The page's own header and Back move into the phone's top bar; these only show if they stay. */
+.plans-pocket__header { display: none; }
+.plans-pocket__back { position: absolute; left: 20px; bottom: 24px; border: 0; background: none; color: inherit; font: inherit; }
+
+/* A soft band under the top bar: scrolled content fades out before it reaches the logo. */
+.plans-pocket::before { content: ''; position: absolute; z-index: 22; left: 0; right: 0; top: 0; height: calc(68px + env(safe-area-inset-top, 0px)); pointer-events: none;
+  background: linear-gradient(var(--page) 78%, rgb(250 250 250 / 0)); }
+
+.plans-pocket__column { position: absolute; inset: 0; }
+.plans-pocket__scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  padding: calc(92px + env(safe-area-inset-top, 0px)) 20px calc(150px + env(safe-area-inset-bottom, 0px)); }
+.plans-pocket__scroll::-webkit-scrollbar { display: none; }
+/* The flow's thin rail: 3px, a half-strength dark thumb, between the top bar and Next; gone when the page fits. */
+.plans-pocket__rail { position: absolute; z-index: 23; right: 3px; top: calc(76px + env(safe-area-inset-top, 0px)); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); width: 3px; pointer-events: none; }
+.plans-pocket__rail > span { position: absolute; left: 0; right: 0; top: 0; height: 32px; border-radius: 999px; background: #012d10; opacity: .5; }
+.plans-pocket__rail.is-idle { display: none; }
+/* Next at the foot, over a fade. */
+.plans-pocket__dock { position: absolute; z-index: 24; left: 0; right: 0; bottom: 0; padding: 44px 20px calc(18px + env(safe-area-inset-bottom, 0px)); pointer-events: none;
+  background: linear-gradient(to bottom, rgb(250 250 250 / 0), var(--page) 44px); }
+.plans-pocket__dock > * { pointer-events: auto; }
+.plans-pocket__next { display: block; width: 100%; height: 56px; padding: 0; border: 0; border-radius: 14px; background: var(--mint); color: #fff; font-size: 20px; font-weight: 700;
+  box-shadow: inset 0 3px 10px rgb(255 255 255 / 25%); transition: background-color .25s, scale .12s; }
+.plans-pocket__next[aria-disabled='true'] { background: var(--ghost); }
+.plans-pocket__next:active:not(:disabled):not([aria-disabled='true']) { scale: .99; }
+.plans-pocket__notice { margin: 0 0 12px; color: var(--err); font-size: 15px; font-weight: 500; text-align: center; }
+
+/* The head: the title with the guide docked beside it, then "Add plan" and Preview Live, then the tabs. */
+.ff .plans-pocket .ff-guide-heading { margin: 0; max-width: none; align-items: center; }
+.ff .plans-pocket .ff-guide-heading__dock { margin-top: 0; }
+.ff .plans-pocket h1 { margin: 0; text-align: left; font-size: 30px; font-weight: 500; letter-spacing: -.02em; line-height: 1.12; color: var(--ink); }
+/* Once the title scrolls up under the bar, its guide steps out of the way. */
+.ff[data-flow-page='rewards']:has(.plans-pocket[data-past-title]) .plans-guide-shelf .support-shelf[data-guide-docked] { opacity: 0; pointer-events: none; }
+.ff[data-flow-page='rewards'] .plans-guide-shelf .support-shelf[data-guide-docked] { transition: opacity .2s ease; }
+.plans-pocket__bar { display: flex; align-items: center; justify-content: space-between; height: 44px; margin-top: 20px; }
+.plans-pocket__add { display: inline-flex; align-items: center; gap: 6px; height: 44px; margin-left: -12px; padding: 0 12px; border: 0; background: none; color: #67736b; font-size: 16px; font-weight: 500; }
+.plans-pocket__add svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.plans-pocket__add:disabled { opacity: .5; }
+.plans-pocket__switch { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font-size: 17px; font-weight: 400; }
+.plans-pocket__switch > span { position: relative; width: 50px; height: 30px; border-radius: 999px; background: #e6ebe8; transition: background-color .3s; }
+.plans-pocket__switch > span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--page); box-shadow: 0 1px 3px rgb(1 40 15 / 18%); transition: transform .42s cubic-bezier(.3, 1.6, .5, 1); }
+.plans-pocket__switch[aria-checked='true'] > span { background: var(--mint); }
+.plans-pocket__switch[aria-checked='true'] > span::after { transform: translateX(20px); }
+/* Plan tabs: one ringed bar; the chosen plan in a pale mint pill; the highlighted plan's name Proovd green. */
+.plans-pocket__tabs { position: relative; display: grid; height: 50px; margin-top: 10px; border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--edge); }
+.plans-pocket__pill { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 14px; background: var(--pale); box-shadow: inset 0 0 0 2px var(--mint); pointer-events: none; transition: transform .45s cubic-bezier(.3, 1.2, .5, 1); }
+.plans-pocket__tab { position: relative; z-index: 1; min-width: 0; padding: 0 8px; border: 0; background: none; color: var(--mute2); font-size: 16px; font-weight: 500; }
+.plans-pocket__tab > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plans-pocket__tab[aria-selected='true'] { color: var(--ink); }
+.plans-pocket__tab[data-highlighted] { color: var(--mint); font-weight: 600; }
+
+/* In review or live: the plans are read-only, and the page says why. */
+.plans-pocket__locked { margin: 16px 0 0; padding: 12px 14px; border-radius: 12px; background: #eef2f0; color: var(--mute2); font-size: 14px; font-weight: 500; line-height: 1.4; }
+.plans-pocket__plan[data-locked] .plans-pocket__box { box-shadow: inset 0 0 0 1.5px #e3e8e5; }
+.plans-pocket__plan[data-locked] :is(.plans-pocket__add-perk, .plans-pocket__chev) { display: none; }
+
+/* The plan. */
+.plans-pocket__field { margin-top: 16px; }
+.plans-pocket__plan > .plans-pocket__field:first-child { margin-top: 20px; }
+.plans-pocket__label { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 18px; margin-bottom: 6px; font-size: 14px; font-weight: 500; color: var(--mute2); white-space: nowrap; }
+.plans-pocket__label em { font-style: normal; }
+.plans-pocket__needed { color: var(--mintd); font-size: 13px; }
+.plans-pocket__low { color: var(--err); }
+.plans-pocket__box { display: flex; align-items: center; gap: 2px; height: 54px; padding: 0 16px; border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--edge); font-size: 17px; font-weight: 500; cursor: text; transition: box-shadow .2s; }
+.plans-pocket__box:focus-within, .plans-pocket__box[data-flag] { box-shadow: inset 0 0 0 2px var(--mint); }
+.plans-pocket__box[data-low] { box-shadow: inset 0 0 0 2px var(--err); }
+.plans-pocket__box input { flex: 1; width: 0; height: 100%; font-size: 17px; }
+.plans-pocket__box--money { font-variant-numeric: tabular-nums; }
+.plans-pocket__box--money:has(input:placeholder-shown) .plans-pocket__currency { color: var(--ghost); }
+.plans-pocket__per { flex: 0 1 auto; max-width: 58%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mute); font-size: 15px; font-weight: 500; }
+.plans-pocket__two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.plans-pocket__often { position: relative; cursor: pointer; }
+.plans-pocket__often > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plans-pocket__often select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.plans-pocket__chev { flex: none; width: 14px; height: 14px; margin-left: auto; color: var(--mute); }
+.plans-pocket__often:has(input) { cursor: text; }
+.plans-pocket__often-undo { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; padding: 0; border: 0; background: none; color: var(--ghost); }
+.plans-pocket__often-undo svg { width: 14px; height: 14px; }
+
+/* Perks: lines. A tick, the words (they wrap), a quieter describe line while you are on it. No rules between. */
+.plans-pocket__perks-head { display: flex; align-items: baseline; justify-content: space-between; margin-top: 26px; font-size: 17px; font-weight: 500; }
+.plans-pocket__perks-head small { font-size: 13px; font-weight: 500; color: var(--mute); }
+.plans-pocket__perks { margin-top: 4px; display: flex; flex-direction: column; }
+.plans-pocket__perk { display: grid; grid-template-columns: 20px minmax(0, 1fr) 30px; column-gap: 12px; padding: 10px 0; }
+.plans-pocket__perk[data-fresh] { animation: plans-pocket-perk-in .34s cubic-bezier(.3, 1, .4, 1) both; overflow: hidden; }
+@keyframes plans-pocket-perk-in { from { max-height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; } to { max-height: 160px; opacity: 1; } }
+.plans-pocket__tick { width: 20px; height: 20px; margin-top: 2px; color: var(--ink); }
+.plans-pocket__perk-words { min-width: 0; }
+.plans-pocket__perk-words textarea { display: block; width: 100%; min-height: 24px; resize: none; overflow: hidden; field-sizing: content; font-size: 17px; font-weight: 500; line-height: 1.42; }
+.plans-pocket__desc { width: 100%; height: 0; opacity: 0; font-size: 15px; font-weight: 400; color: var(--mute2); transition: height .28s cubic-bezier(.3, 1, .4, 1), opacity .2s, margin .28s; }
+.plans-pocket__perk:focus-within .plans-pocket__desc, .plans-pocket__perk[data-has-detail] .plans-pocket__desc { height: 22px; opacity: 1; margin: 8px 0 4px; }
+/* A perk's × shows while you are on it (no hover on a phone). */
+.plans-pocket__perk-remove { display: grid; place-items: center; width: 30px; height: 30px; margin: -3px 0 0; padding: 0; border: 0; background: none; color: var(--ghost); opacity: 0; pointer-events: none; transition: opacity .15s; }
+.plans-pocket__perk:focus-within .plans-pocket__perk-remove { opacity: 1; pointer-events: auto; }
+.plans-pocket__perk-remove svg { width: 14px; height: 14px; }
+.plans-pocket__add-perk { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0; border: 0; background: none; color: #8a968f; font-size: 16px; font-weight: 600; }
+.plans-pocket__yearly { margin: 8px 0 0; color: #4b5a51; font-size: 13px; font-weight: 500; line-height: 1.4; }
+.plans-pocket__yearly b { color: #013f17; font-weight: 700; }
+.plans-pocket__add-perk > span { width: 20px; text-align: center; font-size: 21px; font-weight: 500; line-height: 1; }
+
+/* At the end of the plan: the switch that makes it the highlighted one, then Remove. */
+.plans-pocket__end { margin-top: 30px; display: flex; flex-direction: column; gap: 12px; }
+.plans-pocket__setrow { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 72px; padding: 12px 16px; border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--edge); cursor: pointer; }
+.plans-pocket__setrow b { display: block; font-size: 16px; font-weight: 500; }
+.plans-pocket__setrow small { display: block; margin-top: 3px; font-size: 13px; font-weight: 500; color: var(--mute); }
+.plans-pocket__setswitch { position: relative; flex: none; width: 50px; height: 30px; padding: 0; border: 0; border-radius: 999px; background: #e6ebe8; transition: background-color .3s; }
+.plans-pocket__setswitch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--page); box-shadow: 0 1px 3px rgb(1 40 15 / 18%); transition: transform .42s cubic-bezier(.3, 1.6, .5, 1); }
+.plans-pocket__setswitch[aria-checked='true'] { background: var(--mint); cursor: default; }
+.plans-pocket__setswitch[aria-checked='true']::after { transform: translateX(20px); }
+.plans-pocket__remove { height: 50px; padding: 0 20px; border: 0; border-radius: 14px; background: none; box-shadow: inset 0 0 0 1.5px var(--edge); color: var(--mute2); font-size: 16px; font-weight: 500; }
+.plans-pocket__remove:active:not(:disabled) { color: var(--err); box-shadow: inset 0 0 0 1.5px rgb(180 35 24 / 50%); }
+
+/* Preview Live: the campaign's cards over the page, with the switch to come back. */
+.plans-pocket__preview { position: fixed; inset: 0; z-index: 60; }
+.plans-pocket__preview-bar { position: fixed; z-index: 70; top: calc(60px + env(safe-area-inset-top, 0px)); right: 20px; }
+
+/* A field in use: pinned between the top bar and the keyboard; Next goes under the keys. */
+.ff[data-input-active='true'] .plans-pocket__column {
+  position: fixed; z-index: 20; top: calc(var(--kb-top, 0px) + 60px + clamp(0px, var(--kb-enter-y, 0px), var(--kb-travel-room, 0px))); bottom: auto; left: 0; right: 0;
+  height: var(--kb-room);
+}
+.ff[data-input-active='true'] .plans-pocket__scroll { padding-top: 8px; padding-bottom: 20px; }
+.ff[data-input-active='true'] .plans-pocket :is(.plans-pocket__dock) { display: none; }
+.ff[data-input-active='true'] .plans-pocket__rail { top: 8px; bottom: 8px; }
+.ff[data-input-active='true'] .plans-pocket::before { display: none; }
+.plans-pocket__column[data-kb-settling] :is(input, textarea) { caret-color: transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  .plans-pocket *, .plans-pocket *::before, .plans-pocket *::after { transition: none !important; animation: none !important; }
+}

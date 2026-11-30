@@ -92,7 +92,7 @@ async function capture(platform, handle, publish) {
   }
 }
 
-function start(platform, handle, key) {
+function start(platform, handle, key, token) {
   let ready;
   const first = new Promise(resolve => { ready = resolve; });
   const job = { first, latest: null };
@@ -102,7 +102,8 @@ function start(platform, handle, key) {
   };
   jobs.set(key, job);
   const progress = grid => publish({ ...grid, counting: true });
-  const apifyToken = platform === 'tiktok' && process.env.APIFY_TIKTOK_FREE_TOKEN;
+  // The token Admin saved in the panel comes with the request (2026-11-30); else this service's own.
+  const apifyToken = platform === 'tiktok' && (token || process.env.APIFY_TIKTOK_FREE_TOKEN);
   const channelKey = platform === 'tiktok' && process.env.APISH_TIKTOK_FREE_KEY;
   let previewTimer;
   if (platform === 'tiktok') {
@@ -161,7 +162,9 @@ createServer(async (req, res) => {
   }
   if (cached) return void res.end(JSON.stringify(cached));
   if (!job && (jobs.size >= 128 || (platform === 'instagram' && active >= 2))) return void res.writeHead(503).end('{}');
-  job ??= start(platform, handle, key);
+  const sent = req.headers['x-apify-token'];
+  const token = typeof sent === 'string' && /^[A-Za-z0-9_-]{16,200}$/.test(sent) ? sent : undefined;
+  job ??= start(platform, handle, key, token);
   await job.first;
   res.end(JSON.stringify(job.latest ?? cache.get(key)?.grid ?? {}));
 }).listen(3100);

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type UIEvent } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
-import { avatarSource, founderDashboardPath } from '@proovd/shared';
+import { avatarSource, directPostType, founderDashboardPath, postUploadRef } from '@proovd/shared';
 import { motionLive } from '../../components/anim.js';
 import { SurfaceLoading } from '../../features/public/states.js';
 import { invalidateSession } from '../../lib/session.js';
 import { signOut } from '../auth/api.js';
 import { PITCH_DEMO } from '../founder-flow/referenceWalkthrough.js';
-import { fetchBuild, fetchCreatorPosts, fetchFounderDetails, fetchMatches, fetchWorkspace, listCampaigns, postArticlePath, type CreatorPostView, type FounderMatch } from './api.js';
+import { answerCreatorRequest, fetchBuild, fetchCreatorPosts, fetchFounderDetails, fetchMatches, fetchWorkspace, giftMatchBonus, listCampaigns, postArticlePath, type CreatorPostView, type CreatorRequestView, type FounderMatch, type MatchHistoryItem } from './api.js';
 import { anyProductFeedback } from './founder-feedback-data.js';
+import { BACKERS_ASK_AGAIN_MS, realFeedbackKit, useCampaignBackers } from './real-backers.js';
 import { FOUNDER_KIT, HomeGiftsProvider, HomeKitProvider, kitOnDay, useHomeDay, useHomeKit, useOwnCreators, useRealPosts, type HomeKit } from './home-kit.js';
 import { HomeAccountProvider, useFounderAccount, useSampleAccount } from './home-account.js';
 import { HomePageNav } from './FounderHomeNotifications.js';
@@ -58,6 +59,7 @@ import {
   seriesFor,
   SOURCE_COLORS,
   wholePartsFor,
+  leaderboardWith,
   type CreatorPlatform,
   type HomeChannel,
   type HomeListSource,
@@ -81,6 +83,7 @@ import { beginPractice, clearKept, tourNote } from '../tour/tour.js';
 import { FOUNDER_DEMO, founderPracticePath, founderPreview } from '../tour/tours.js';
 import './founder-home.css';
 import { PageRail } from './FounderHomePageRail.js';
+import { initialPicture } from '../../lib/initialPicture.js';
 
 /**
  * `/campaigns/:id/home`. The analytics here are sample data, so a real founder
@@ -90,8 +93,11 @@ import { PageRail } from './FounderHomePageRail.js';
 export function FounderHome() {
   const { campaignId = '' } = useParams();
   const [searchParams] = useSearchParams();
-  if (!PITCH_DEMO || searchParams.has('chapter') || searchParams.has('entry')) return <FounderDashboard />;
-  return <FounderHomeLoader campaignId={campaignId} />;
+  const chapterDashboard = !PITCH_DEMO || searchParams.has('chapter') || searchParams.has('entry');
+  return <>
+    {chapterDashboard ? <FounderDashboard /> : <FounderHomeLoader campaignId={campaignId} />}
+    <LaptopAdvice campaignId={campaignId} about="dashboard" />
+  </>;
 }
 
 /** What each kind of affiliate is doing while there is nothing to count yet, by their channel or type. */
@@ -143,12 +149,15 @@ const acceptedOf = (posts: readonly CreatorPostView[], campaignId: string): Acce
     stillX: post.stillX ?? null,
     // A blog post is opened and read where it is: its words come from the post's own route.
     article: post.article ? { ...post.article, from: postArticlePath(campaignId, post.submissionId) } : null,
+    // What the affiliate wrote about it, for a club's or a community's post (2026-11-30).
+    caption: post.caption ?? null,
+    description: post.description ?? null,
   }));
 /**
  * What an open page compares to tell whether its posts have changed: which they are, which have their still or
  * their writing, and where each still has been slid to. So a picture Proovd moves shows without a reload.
  */
-const postsMark = (posts: readonly AcceptedPost[]): string => posts.map(post => `${post.id}:${post.still ?? ''}:${post.stillX ?? ''}:${post.article?.title ?? ''}`).join();
+const postsMark = (posts: readonly AcceptedPost[]): string => posts.map(post => `${post.id}:${post.still ?? ''}:${post.stillX ?? ''}:${post.article?.title ?? ''}:${post.caption ?? ''}:${post.description ?? ''}`).join();
 
 /** Each affiliate's picture by their match, for the notifications that are about them. */
 const facesOf = (matches: readonly FounderMatch[]): Record<string, string> =>
@@ -179,6 +188,8 @@ function FounderHomeLoader({ campaignId }: { campaignId: string }) {
   const onSignOut = useSignOut();
   const own = useFounderAccount(campaignId, { enabled: !sample, faces, onAvatar: useCallback((source: string | null) => setAvatar(source ?? '/assets/avatar.webp'), []), onSignOut });
   const example = useSampleAccount(campaignId, { enabled: sample, onAvatar: setAvatar, onSignOut });
+  // Their own backers, as the campaign page's checkout took them (2026-11-29): Backers Feedback's, in place of its example.
+  const backers = useCampaignBackers(campaignId, !sample);
 
   useEffect(() => {
     if (sample) return;
@@ -203,7 +214,12 @@ function FounderHomeLoader({ campaignId }: { campaignId: string }) {
       setWaiting(posts?.passed.length === 0 ? groups : null);
       setSimDay(posts?.day ?? null);
       setAccepted(posts?.passed ?? []);
-      setAffiliates(matches.filter(match => match.state !== 'ended').map(match => ({ id: match.associationId, handle: match.handle?.trim() || null, photo: match.photo || null, platform: match.platform, percent: match.percent })));
+      // Not a passed one: nobody the Founder or the affiliate said no to is one of theirs (2026-11-29).
+      const postsOf = (id: string) => (posts?.passed ?? []).filter(post => post.associationId === id).length;
+      setAffiliates(byPerformance(matches.filter(match => match.state !== 'ended' && match.state !== 'passed'), postsOf).map(match => ({
+        id: match.associationId, handle: match.handle?.trim() || null, photo: match.photo || null, platform: match.platform, percent: match.percent,
+        bonus: match.bonus ?? null, requests: match.requests ?? [], history: match.history ?? [],
+      })));
       setFaces(facesOf(matches));
     }).finally(() => { if (!cancelled) setLoaded(true); });
     return () => { cancelled = true; };
@@ -230,18 +246,21 @@ function FounderHomeLoader({ campaignId }: { campaignId: string }) {
   }, [campaignId, sample, loaded]);
 
   const kit = useMemo(() => {
-    const pictured = avatar ? { ...FOUNDER_KIT, avatar, money: { ...FOUNDER_KIT.money, founderFace: avatar } } : FOUNDER_KIT;
+    // No picture chosen: their initial, in the header and beside their share of the money.
+    const face = avatar ?? (sample ? null : initialPicture(firstName ?? company));
+    const pictured = face ? { ...FOUNDER_KIT, avatar: face, money: { ...FOUNDER_KIT.money, founderFace: face } } : FOUNDER_KIT;
     // The Founder's part of the money is said to be theirs, by their own name or their company's: on a real
     // campaign's homepage the sample founder's name is nobody's (their preview says it the same way, `previewKit`).
     const whose = sample ? null : firstName ?? company;
     const theirs = whose ? { ...pictured, money: { ...pictured.money, shares: pictured.money.shares.map(share => (share.id === 'founder' ? { ...share, label: whose } : share)) } } : pictured;
     // Their own creators and accepted posts, and nobody else's. On a day of the sim every figure is that day's
     // (home-kit, founder-home-data); with no sim they are the sample's as drawn.
-    const real = sample ? theirs : realKit(theirs, affiliates, accepted);
+    const real = sample ? theirs : realKit(theirs, affiliates, accepted, campaignId);
     // Live, its page is at the address any backer opens, and the link under the shop's name opens that.
     const addressed = live ? { ...real, publicPage: `/campaign/${encodeURIComponent(campaignId)}` } : real;
-    return simDay === null ? addressed : kitOnDay(addressed, simDay);
-  }, [avatar, firstName, company, simDay, affiliates, accepted, sample, live, campaignId]);
+    const backed = backers ? { ...addressed, feedback: realFeedbackKit(backers, campaignId, company) } : addressed;
+    return simDay === null ? backed : kitOnDay(backed, simDay);
+  }, [avatar, firstName, company, simDay, affiliates, accepted, sample, live, campaignId, backers]);
   if (!loaded) return <SurfaceLoading subject="your homepage" reference="Your campaign" />;
   return <HomeKitProvider value={kit}>
     <HomeAccountProvider value={sample ? example : own}>
@@ -250,8 +269,6 @@ function FounderHomeLoader({ campaignId }: { campaignId: string }) {
     </HomeAccountProvider>
     {/* The demo: offered once; skipped, it stays as a small tab that can be removed; watched, it is gone. */}
     <TourOffer plan={FOUNDER_DEMO} who={campaignId} onStart={() => void navigate(founderPracticePath(campaignId))} />
-    {/* On a phone, said once a visit: the dashboard is drawn for a wide screen (2026-11-20). */}
-    <LaptopAdvice about="dashboard" />
   </HomeKitProvider>;
 }
 
@@ -354,9 +371,37 @@ export function ownCreators(cast: PreviewCast, limit: number = LEADERBOARD.lengt
 }
 
 /** One of a campaign's affiliates still at work, as its own homepage needs them. */
-export interface HomeAffiliate { id: string; handle: string | null; photo: string | null; platform: string | null; percent: number }
+export interface HomeAffiliate {
+  id: string; handle: string | null; photo: string | null; platform: string | null; percent: number; bonus?: number | null;
+  requests?: readonly CreatorRequestView[]; history?: readonly MatchHistoryItem[];
+}
+
+/**
+ * The Founder's affiliates best performing first (2026-11-29, the owner: "arranged by highest performing affiliate
+ * to lowest"): what they have sold through their own link, then how many sales, then clicks. Before anybody has
+ * sold, the ones at work come first (the owner: one who had not even accepted was ranked over one with posts up):
+ * partners before those still to answer, and of those, the most posts Proovd has accepted. A tie keeps the order
+ * Admin set them in. Each takes the place on the homepage their rank gives them.
+ */
+export function byPerformance<T extends Pick<FounderMatch, 'performance'> & Partial<Pick<FounderMatch, 'associationId' | 'state'>>>(
+  matches: readonly T[],
+  postsOf: (associationId: string) => number = () => 0,
+): T[] {
+  const score = (match: T) => match.performance ?? { salesCents: 0, orders: 0, clicks: 0 };
+  const partnered = (match: T) => (match.state === undefined || match.state === 'matched' ? 1 : 0);
+  const posts = (match: T) => (match.associationId ? postsOf(match.associationId) : 0);
+  return matches
+    .map((match, index) => ({ match, index }))
+    .sort((a, b) => score(b.match).salesCents - score(a.match).salesCents
+      || score(b.match).orders - score(a.match).orders
+      || score(b.match).clicks - score(a.match).clicks
+      || partnered(b.match) - partnered(a.match)
+      || posts(b.match) - posts(a.match)
+      || a.index - b.index)
+    .map(entry => entry.match);
+}
 /** One of a campaign's posts that Proovd has accepted. */
-export interface AcceptedPost { id: string; associationId: string; handle: string | null; channel: string | null; url: string; still: string | null; stillX?: number | null; article?: RealArticle | null }
+export interface AcceptedPost { id: string; associationId: string; handle: string | null; channel: string | null; url: string; still: string | null; stillX?: number | null; article?: RealArticle | null; caption?: string | null; description?: string | null }
 
 /**
  * A real campaign's own homepage: only who and what is real (2026-11-20, the owner: "In the actual dashboard sim
@@ -367,7 +412,7 @@ export interface AcceptedPost { id: string; associationId: string; handle: strin
  *
  * A campaign with no affiliate left at work has nobody to show, and keeps the sample as it is.
  */
-export function realKit(kit: HomeKit, creators: readonly HomeAffiliate[], accepted: readonly AcceptedPost[]): HomeKit {
+export function realKit(kit: HomeKit, creators: readonly HomeAffiliate[], accepted: readonly AcceptedPost[], campaignId?: string): HomeKit {
   if (creators.length === 0) return kit;
   const own = ownCreators({ ...NOBODY, creators }, creators.length).map((creator, place) => ({
     ...creator,
@@ -385,26 +430,54 @@ export function realKit(kit: HomeKit, creators: readonly HomeAffiliate[], accept
     const place = creators.findIndex(creator => creator.id === post.associationId);
     const who = own[place];
     // Where the post itself went out, which need not be where its maker mostly posts.
-    const role = roleOf(post.channel ?? creators[place]?.platform);
+    const role = roleOf(post.channel && post.channel !== 'other' ? post.channel : creators[place]?.platform);
+    const type = directPostType(post.url);
+    const image = type?.startsWith('image/') ? (postUploadRef(post.url) ? post.url : '/api/post-preview/image?url=' + encodeURIComponent(post.url)) : null;
     return {
       id: post.id,
       place: place < 0 ? null : place,
       handle: who?.handle ?? post.handle ?? 'A creator',
-      still: post.still,
+      still: post.still ?? image,
       stillX: post.stillX ?? null,
       article: post.article ?? null,
       where: role.where,
       kind: role.post,
-      video: role.video,
+      video: type ? type.startsWith('video/') : role.video,
       mark: role.mark,
       channel: role.group,
       url: post.url,
+      caption: post.caption ?? null,
+      description: post.description ?? null,
     };
   });
   const faces = [...new Set(creators.map(creator => creator.photo).filter((photo): photo is string => !!photo))].slice(0, 3);
+  // A gifted bonus is Proovd's to keep (2026-11-29), so the affiliate's own Money made counts it: each creator on
+  // this homepage is the affiliate in their place, and their leaderboard id is that place's.
+  const placeIds = leaderboardWith(own, undefined, true).map(creator => creator.id);
+  const gifting: HomeKit['gifting'] = campaignId ? {
+    saved: Object.fromEntries(creators.flatMap((creator, place) => (creator.bonus && placeIds[place] ? [[placeIds[place]!, creator.bonus]] : []))),
+    save: async (creatorId, percent) => {
+      const who = creators[placeIds.indexOf(creatorId)];
+      if (!who) throw new Error('No affiliate in that place.');
+      await giftMatchBonus(campaignId, who.id, percent);
+    },
+  } : undefined;
+  // What each affiliate asked and what has happened between them, by their place's id, and the Founder's answer.
+  const at = (place: number) => placeIds[place];
+  const talk: HomeKit['talk'] = campaignId ? {
+    requests: Object.fromEntries(creators.flatMap((creator, place) => (at(place) ? [[at(place)!, creator.requests ?? []]] : []))),
+    history: Object.fromEntries(creators.flatMap((creator, place) => (at(place) ? [[at(place)!, creator.history ?? []]] : []))),
+    answer: async (creatorId, requestId, answer, reply) => {
+      const who = creators[placeIds.indexOf(creatorId)];
+      if (!who) throw new Error('No affiliate in that place.');
+      return (await answerCreatorRequest(campaignId, who.id, requestId, answer, reply)).request;
+    },
+  } : undefined;
   return {
     ...kit,
     own,
+    ...(gifting && { gifting }),
+    ...(talk && { talk }),
     real: { posts },
     reach: { ...kit.reach, creators: listed },
     money: { ...kit.money, creatorFaces: faces.length > 0 ? faces : [NO_PHOTO] },
@@ -429,13 +502,13 @@ export function previewKit(cast: PreviewCast): HomeKit {
   const whose = cast.firstName ?? cast.company;
   return {
     ...FOUNDER_KIT,
-    ...(cast.avatar ? { avatar: cast.avatar } : {}),
+    avatar: cast.avatar ?? initialPicture(whose),
     ...(own.length > 0 ? { own } : {}),
     // It opens on what a Founder asks first: who is selling.
     reach: { view: 'creators', metric: 'sales', ...(listed ? { creators: listed } : {}) },
     money: {
       ...FOUNDER_KIT.money,
-      ...(cast.avatar ? { founderFace: cast.avatar } : {}),
+      founderFace: cast.avatar ?? initialPicture(whose),
       // Their affiliates' faces first, and the sample's after them where they have fewer than the three it shows.
       ...(faces.length > 0 ? { creatorFaces: [...new Set([...faces, ...FOUNDER_KIT.money.creatorFaces])].slice(0, 3) } : {}),
       shares: whose ? FOUNDER_KIT.money.shares.map(share => (share.id === 'founder' ? { ...share, label: whose } : share)) : FOUNDER_KIT.money.shares,
@@ -506,7 +579,7 @@ export function FounderHomePractice() {
   const recap = useMemo(() => recapOf(), []);
   // The designed homepage is the pitch build's; anywhere else the Founder has the working dashboard.
   if (!PITCH_DEMO) return <Navigate to={founderDashboardPath(campaignId)} replace />;
-  if (!advised) return <LaptopAdvice about="demo" onContinue={() => setAdvised(true)} />;
+  if (!advised) return <LaptopAdvice campaignId={campaignId} about="demo" onContinue={() => setAdvised(true)} />;
   if (!cast) return advise ? <div className="fp-under" /> : null;
   if (!opened) {
     return <PreviewMoment
@@ -547,7 +620,7 @@ function PreviewHome({ kit, cast, children }: { kit: HomeKit; cast: PreviewCast;
   const shown = useMemo(() => (picture ? { ...kit, avatar: picture, money: { ...kit.money, founderFace: picture } } : kit), [kit, picture]);
   return <HomeKitProvider value={shown}>
     <HomeAccountProvider value={account}>
-      <FounderHomePages campaignId={PRACTICE_CAMPAIGN} shopName={cast.company ? `${cast.company}’s Shop` : 'Your Shop'} enterAfter={BAR_HEAD_START_S} />
+      <FounderHomePages campaignId={PRACTICE_CAMPAIGN} shopName={cast.company ? `${cast.company}’s Shop` : 'Your Shop'} enterAfter={BAR_HEAD_START_S} holdChart />
     </HomeAccountProvider>
     {children}
   </HomeKitProvider>;
@@ -580,17 +653,26 @@ function rememberPage(campaignId: string, page: HomePage) {
  * opens them (2026-11-19). Manage Shop and Payouts have work to do before any
  * numbers, so they are themselves throughout.
  */
-export function FounderHomePages({ campaignId, shopName, waiting = null, enterAfter = 0 }: {
+export function FounderHomePages({ campaignId, shopName, waiting = null, enterAfter = 0, holdChart = false }: {
   campaignId: string; shopName: string;
   waiting?: readonly WaitingGroup[] | null;
   /** Seconds Reach's first paint waits while something else arrives first; only the first time it opens. */
   enterAfter?: number;
+  /** The demo's first paint: the creators first, the chart only once one is picked (FounderHomeScreen). */
+  holdChart?: boolean;
 }) {
   const [page, setPage] = useState<HomePage>(() => rememberedPage(campaignId));
   const firstEnterAfter = useRef(enterAfter);
-  useEffect(() => { firstEnterAfter.current = 0; }, []);
+  const firstHoldChart = useRef(holdChart);
+  useEffect(() => { firstEnterAfter.current = 0; firstHoldChart.current = false; }, []);
   // Where Payouts' Back returns to: the page before it, or Reach after a reload straight onto it.
   const before = useRef<HomePage>('reach');
+  // Real backers are something to show on Backers Feedback, whether or not a post has been accepted yet (2026-11-29).
+  const real = useHomeKit().feedback?.real;
+  const backed = (real?.rows.length ?? 0) > 0;
+  // Nobody yet on a real campaign (2026-11-29, the owner: "when this is zero I want it to show the graphic of your
+  // backers are x"): the page says so as the others do before there is anything to count, not as an empty table.
+  const noBackers = !!real && real.state !== 'failed' && real.rows.length === 0;
   // A quick link opens Reach at the section it names, which Reach reads as it opens.
   const pick = (next: HomePage, section?: ReachSection) => {
     if (section) rememberSection(campaignId, section);
@@ -609,10 +691,11 @@ export function FounderHomePages({ campaignId, shopName, waiting = null, enterAf
     if (page === 'shop') return <FounderShopScreen campaignId={campaignId} onPage={pick} />;
     if (page === 'payouts') return <FounderPayoutsScreen campaignId={campaignId} shopName={shopName} onPage={pick} onBack={() => pick(before.current === 'payouts' ? 'reach' : before.current)} />;
     // Keyed by page, so each one's sentence arrives afresh.
-    if (waiting) return <FounderWaitingScreen key={page} campaignId={campaignId} shopName={shopName} page={page} groups={waiting} onPage={pick} />;
+    if (page === 'feedback' && noBackers) return <FounderWaitingScreen key={page} campaignId={campaignId} shopName={shopName} page={page} groups={waiting ?? []} onPage={pick} askAgain={real.refresh} />;
+    if (waiting && !(page === 'feedback' && backed)) return <FounderWaitingScreen key={page} campaignId={campaignId} shopName={shopName} page={page} groups={waiting} onPage={pick} />;
     if (page === 'money') return <FounderMoneyScreen campaignId={campaignId} shopName={shopName} onPage={pick} />;
     if (page === 'feedback') return <FounderFeedbackScreen campaignId={campaignId} shopName={shopName} onPage={pick} />;
-    return <FounderHomeScreen campaignId={campaignId} shopName={shopName} onPage={pick} enterAfter={firstEnterAfter.current} />;
+    return <FounderHomeScreen campaignId={campaignId} shopName={shopName} onPage={pick} enterAfter={firstEnterAfter.current} holdChart={firstHoldChart.current} />;
   }
 }
 
@@ -631,23 +714,31 @@ const WAITING_PAGES: Record<'money' | 'feedback', { lead: string; line: string; 
       { word: 'On its way', tone: 'sun', photos: [sticker('cash-hand'), sticker('piggy')] },
     ],
   },
+  // Before anybody has reserved (2026-11-29): what the backers are doing, as Reach says what the creators are.
   feedback: {
-    lead: 'Your feedback is',
-    line: 'once your backers answer your questions, what they say will show here',
+    lead: 'Your backers are',
+    line: 'once someone reserves on your campaign page, they’ll show here with what they told you',
     groups: [
-      { word: 'Brewing', tone: 'lilac', photos: [sticker('sticker-idea'), sticker('sticker-solution')] },
-      { word: 'On its way', tone: 'sky', photos: [sticker('sticker-solution'), sticker('sticker-idea')] },
+      { word: 'On their way', tone: 'sky', photos: [sticker('mail'), sticker('match-cupid')] },
+      { word: 'Finding you', tone: 'mint', photos: [sticker('pie-cursor'), sticker('mail')] },
     ],
   },
 };
 
 /** A page before there is anything to count on it: Reach says who is at work; the others, what opens them. */
-function FounderWaitingScreen({ campaignId, shopName, page, groups, onPage }: {
+function FounderWaitingScreen({ campaignId, shopName, page, groups, onPage, askAgain }: {
   campaignId: string; shopName: string; page: HomePage; groups: readonly WaitingGroup[]; onPage: (page: HomePage) => void;
+  /** Asks again every so often while it is open, so the first backer shows without a reload (Backers Feedback). */
+  askAgain?: () => void;
 }) {
   const own = page === 'money' || page === 'feedback' ? WAITING_PAGES[page] : null;
   const menuButton = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!askAgain) return;
+    const again = window.setInterval(() => { if (document.visibilityState === 'visible') askAgain(); }, BACKERS_ASK_AGAIN_MS);
+    return () => window.clearInterval(again);
+  }, [askAgain]);
   return <div className="home home--waiting">
     <PageRail />
     <div className="home__stage home__stage--waiting">
@@ -669,23 +760,18 @@ const X_LABEL_CENTER = [139, 262, 384.5, 507.5, 634.5, 762, 889];
 const Y_TICK_CENTER = [44, 116.5, 189, 262, 335, 408];
 /** Figma units of bar height for one axis step. */
 const BAR_UNITS_PER_STEP = 175.75;
-const BAR_WIDTH = 90.24;
-const CHART_WIDTH = 940;
-const BASELINE = 468;
-/** Where the tooltip sits against the hovered bar's top-left corner, from the design. */
-const TIP_PAST_BAR_LEFT = 27.6;
-const TIP_PAST_BAR_TOP = 34.3;
-/** Tooltips that would cover the y axis open to the bar's right instead. */
-const AXIS_RIGHT = 84;
 const DIMMED_BAR_OPACITY = 0.35;
 const BAR_GAP_GRACE_MS = 140;
 /** How far from the end of the posts list its bottom fade starts to clear. */
 const LIST_FADE_CLEAR_PX = 48;
 type PostsView = 'posts' | 'creators' | 'channel';
+// Spaced evenly down the menu, the same room above the first as below the last (2026-12-01, the owner: Active posts
+// "isn't centered"; it sat closer to the top than Channel did to the bottom).
 const POSTS_VIEW_ROWS: readonly FilterRow<PostsView>[] = [
-  { value: 'posts', label: 'Active posts', baseline: 106.5 },
-  { value: 'creators', label: 'Creators', baseline: 286.6 },
-  { value: 'channel', label: 'Channel', baseline: 486.4 },
+  // Its words are longer than the other two, so they start further left and stay centred as theirs are (2026-12-01).
+  { value: 'posts', label: 'Active posts', baseline: 118.1, text: 226.5, check: 164.3 },
+  { value: 'creators', label: 'Creators', baseline: 314.3 },
+  { value: 'channel', label: 'Channel', baseline: 512.8 },
 ];
 type DockView = 'views-clicks' | 'quick-facts' | 'live-posts' | 'leaderboard' | 'management';
 const DOCK_ROWS: readonly FilterRow<DockView>[] = [
@@ -864,13 +950,19 @@ function brandOf(shopName: string): string {
   return company === shopName ? 'your campaign' : company.replace(/\s+/g, '').toLowerCase();
 }
 
-export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0 }: {
+export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0, holdChart = false }: {
   campaignId: string;
   shopName: string;
   /** Switches to another of the side menu's pages. */
   onPage?: (page: HomePage) => void;
   /** Seconds the first paint waits, everything still hidden, while something else arrives first (the demo's bar). */
   enterAfter?: number;
+  /**
+   * The demo (2026-12-01, the owner: "show the affiliates tab first only until the user selects the first affiliate
+   * then show the chart"): the first paint brings in the header and the creators, and holds the chart and everything
+   * round it back until a creator is picked (or the list is switched), so the first thing asked is the only thing there.
+   */
+  holdChart?: boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const firstScreen = useRef<HTMLDivElement>(null);
@@ -936,6 +1028,11 @@ export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0
   useEffect(() => tourNote('view', postsView), [postsView]);
   useEffect(() => tourNote('picked', postsView === 'creators' && selected.size > 0), [postsView, selected]);
   useEffect(() => tourNote('creatorsPicked', postsView === 'creators' ? selected.size : 0), [postsView, selected]);
+  useEffect(() => {
+    if (!releaseChart.current || (postsView === 'creators' && selected.size === 0)) return;
+    releaseChart.current();
+    releaseChart.current = null;
+  }, [postsView, selected]);
   // A demo can walk them through every screen before it goes on (surfaces/tour): how many are still to be seen, and
   // which comes next. Seen is having been on it, whether they scrolled there or picked it from the dock.
   const seenViews = useRef(new Set<DockView>());
@@ -961,6 +1058,8 @@ export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0
 
   const drawn = useRef<HomeSeries | null>(null);
   const shownTotal = useRef({ value: 0 });
+  /** The held chart's way in (`holdChart`): once, when the first creator is picked or the list is switched. */
+  const releaseChart = useRef<(() => void) | null>(null);
   const previousTab = useRef({ id: activeTab.id, left: activeTab.left });
   const travel = useRef(0);
 
@@ -969,7 +1068,9 @@ export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0
     drawn.current = series;
     // A row restored with another tab first has the dark tab start under that one.
     placeActiveTab(root.current, activeTab);
-    return enterHome(root.current, series, shownTotal.current, enterAfter);
+    const entrance = buildEntrance(root.current, series, shownTotal.current, false, enterAfter, holdChart);
+    releaseChart.current = entrance.release;
+    return entrance.kill;
     // The entrance plays once; later data goes through the effect below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1041,6 +1142,27 @@ export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0
     if (root.current && section) root.current.scrollTop = section.offsetTop;
     // Only the first paint restores; after that the page follows the founder.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // How many times they have moved down or up the page, in coarse steps (2026-12-01): the demo's scroll tip steps off
+  // the content as soon as they start scrolling, since what they scroll past is the point. A count, not a place, so
+  // scrolling back to where the tip first showed does not bring it back (the owner: "when you scroll and scroll back
+  // it should disappear").
+  useEffect(() => {
+    const scroller = root.current;
+    if (!scroller) return;
+    let last = -1;
+    let moves = 0;
+    const note = () => {
+      const step = Math.floor(scroller.scrollTop / 120);
+      if (step === last) return;
+      if (last !== -1) moves += 1;
+      last = step;
+      tourNote('scrollMoves', moves);
+    };
+    note();
+    scroller.addEventListener('scroll', note, { passive: true });
+    return () => scroller.removeEventListener('scroll', note);
   }, []);
 
   // The section last reported by scrolling, so only a move to another one counts as going through the page.
@@ -1192,7 +1314,7 @@ export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0
   // A handle too long for the label under a tile fades out, as the sample's own long one does.
   const fitted = (handle: string, room: number): React.ReactNode => (handle.length > room ? <span className="home-post__view-fade">{handle.slice(0, room)}</span> : handle);
 
-  return <div className="home" ref={root}>
+  return <div className="home home--reach" ref={root}>
     <PageRail />
     <div className="home__stage" style={{ '--live-rows': liveRowCount } as React.CSSProperties}>
       <div className="home__pins">
@@ -1259,7 +1381,7 @@ export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0
           </button>
           <button className="home-post home-post--full home-post--thread" aria-label={`${postOwner(own, 'thread')?.handle ?? 'Ksenia Moskalenko'}’s thread`} {...postProps('thread')}>
             <span className="home-post__inner"><span className="home-post__fit">
-              <img className="home-post__thread-head" src="/assets/founder-home/post-thread-header.png" alt="" />
+              <img className="home-post__thread-head" src="/assets/founder-home/post-thread-header.webp" alt="" />
               <span className="home-post__thread-tag">Thread</span>
               <span className="home-post__thread-body">One tool helped me stick to my budget this month, so I deleted all other finance apps</span>
             </span></span>
@@ -1327,20 +1449,20 @@ export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0
         </ChartTabMenu>
 
         <div className="home__panel">
-          <div className={`home-chart${split}`} role="img" aria-label={`${activeLabel}: ${formatTotal(series.total)} ${series.word}`} style={{ '--n': parts.length } as React.CSSProperties}>
+          <div className={`home-chart${split}`} role="img" aria-label={`${activeLabel}: ${formatTotal(series.total)} ${series.word}`} style={{ '--n': parts.length, '--units-per-step': BAR_UNITS_PER_STEP } as React.CSSProperties}>
             <div aria-hidden="true">
-              {Y_TICK_CENTER.map(center => <span key={center} className="home-chart__y" data-y style={{ '--y': center } as React.CSSProperties} />)}
+              {Y_TICK_CENTER.map((center, index) => <span key={center} className="home-chart__y" data-y style={{ '--y': center, '--level': Y_TICK_CENTER.length - index } as React.CSSProperties} />)}
               <span className="home-chart__y home-chart__y--zero">0</span>
               <span className="home-chart__axis" />
               <span className="home-chart__base" />
               {BAR_LEFT.map((left, slot) => <span
                 key={left}
                 className="home-bar"
-                style={{ '--x': left } as React.CSSProperties}
+                style={{ '--x': left, '--slot': slot } as React.CSSProperties}
                 onPointerEnter={() => enterBar(slot)}
                 onPointerLeave={leaveBar}
               ><span className="home-bar__fill" /><BarParts slot={slot} series={series} sources={sources[postsView]} parts={parts} onEnterPart={enterPart} onLeavePart={leavePart} /></span>)}
-              {X_LABEL_CENTER.map(center => <span key={center} className="home-chart__x" data-x style={{ '--x': center } as React.CSSProperties} />)}
+              {X_LABEL_CENTER.map((center, slot) => <span key={center} className="home-chart__x" data-x style={{ '--x': center, '--slot': slot } as React.CSSProperties} />)}
               <span className="home-tip">
                 <span className="home-tip__date" />
                 <span className="home-tip__value" />
@@ -1527,12 +1649,9 @@ function writeLabels(targets: ReturnType<typeof chartTargets>, series: HomeSerie
  * The first paint: panel, then axes, then the bars grow out of the baseline as the total counts up.
  * `after` holds it back (in seconds), with everything still hidden, while something else arrives first.
  */
-function enterHome(root: HTMLElement, series: HomeSeries, shown: { value: number }, after = 0): () => void {
-  return buildEntrance(root, series, shown, false, after).kill;
-}
 
 /** The first paint, playing now (or `after` seconds from now) or, paused, when it's played. */
-function buildEntrance(root: HTMLElement, series: HomeSeries, shown: { value: number }, paused: boolean, after = 0): { play: () => void; kill: () => void } {
+function buildEntrance(root: HTMLElement, series: HomeSeries, shown: { value: number }, paused: boolean, after = 0, holdChart = false): { play: () => void; kill: () => void; release: () => void } {
   const targets = chartTargets(root, series);
   writeLabels(targets, series);
   const gsap = liveGsap();
@@ -1542,7 +1661,7 @@ function buildEntrance(root: HTMLElement, series: HomeSeries, shown: { value: nu
     shown.value = series.total;
     // Standing still, it is on screen at once: a demo's first hint can come.
     tourNote('landed', true);
-    return { play: () => undefined, kill: () => undefined };
+    return { play: () => undefined, kill: () => undefined, release: () => undefined };
   }
 
   const count = { value: 0 };
@@ -1552,32 +1671,39 @@ function buildEntrance(root: HTMLElement, series: HomeSeries, shown: { value: nu
   // Whatever the list opens on: posts, or the creators or channels a preview starts with. They come in with the page.
   const posts = within(root, '.home-post, .home-creator, .home-channel');
   const panel = within(root, '.home__panel');
-  const tabs = within(root, '.home-tab, .home__add');
+  const tabs = within(root, '.home-tab');
+  // Add Chart slid up with the tabs but was never hidden, so a sliver of it showed while a demo's bar had the page
+  // to itself (2026-11-30); now it is out of sight until its turn, as everything else is.
+  const addChart = within(root, '.home__add');
   const tabShapes = within(root, '.home-tab__off');
   const tabSlider = within(root, '.home-tab__slider');
   const axis = within(root, '.home-chart__axis');
   const base = within(root, '.home-chart__base');
   const axisLabels = [...targets.yLabels, ...within(root, '.home-chart__y--zero'), ...targets.xLabels];
   const statItems = [targets.word, ...within(root, '.home-pill')];
-  const rail = within(root, '.home__rail');
+  // The page's own scroll rail too: it stood at the edge before anything else had arrived.
+  const rail = within(root, '.home__rail, .home__page-rail');
   const dock = within(root, '.home__dock > *');
 
   const tl = gsap.timeline({ paused, delay: after, defaults: { ease: 'power3.out' } });
+  // The chart and everything round it: on the same timeline, or (the demo, `holdChart`) on its own, held until released.
+  const chart = holdChart ? gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } }) : tl;
   tl.fromTo(headItems, { autoAlpha: 0, y: -14 }, { autoAlpha: 1, y: 0, duration: 0.7, stagger: 0.07 }, 0)
     .fromTo(leftItems, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.6, stagger: 0.07 }, 0.05)
     .fromTo(posts, { autoAlpha: 0, y: 26, scale: 0.94 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.8, stagger: 0.07, ease: 'expo.out' }, 0.14)
-    .fromTo(rail, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5 }, 0.6)
-    .fromTo(panel, { autoAlpha: 0, y: 34 }, { autoAlpha: 1, y: 0, duration: 0.95, ease: 'expo.out' }, 0.12)
+    .fromTo(rail, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5 }, 0.6);
+  chart.fromTo(panel, { autoAlpha: 0, y: 34 }, { autoAlpha: 1, y: 0, duration: 0.95, ease: 'expo.out' }, 0.12)
     .fromTo(tabShapes, { yPercent: 105 }, { yPercent: 0, duration: 0.7, stagger: 0.05, ease: 'expo.out' }, 0.42)
     .fromTo(tabSlider, { yPercent: 105 }, { yPercent: 0, duration: 0.7, ease: 'expo.out' }, 0.42)
     .fromTo(tabs, { yPercent: 105 }, { yPercent: 0, duration: 0.7, stagger: 0.05, ease: 'expo.out' }, 0.42)
+    .fromTo(addChart, { autoAlpha: 0, yPercent: 105 }, { autoAlpha: 1, yPercent: 0, duration: 0.7, ease: 'expo.out' }, 0.5)
     .fromTo(axis, { scaleY: 0, transformOrigin: '50% 100%' }, { scaleY: 1, duration: 0.7, ease: 'power2.inOut' }, 0.5)
     .fromTo(base, { scaleX: 0, transformOrigin: '0% 50%' }, { scaleX: 1, duration: 0.8, ease: 'power2.inOut' }, 0.55)
     .fromTo(axisLabels, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5, stagger: 0.025 }, 0.72);
   targets.bars.forEach((bar, index) => {
-    tl.fromTo(bar, { '--h': 0 }, { '--h': targets.heights[index] ?? 0, duration: 1.15, ease: 'expo.out' }, 0.8 + index * 0.075);
+    chart.fromTo(bar, { '--h': 0 }, { '--h': targets.heights[index] ?? 0, duration: 1.15, ease: 'expo.out' }, 0.8 + index * 0.075);
   });
-  tl.fromTo(targets.number, { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, duration: 0.7 }, 0.82)
+  chart.fromTo(targets.number, { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, duration: 0.7 }, 0.82)
     .to(count, {
       value: series.total,
       duration: 1.5,
@@ -1585,17 +1711,19 @@ function buildEntrance(root: HTMLElement, series: HomeSeries, shown: { value: nu
       onUpdate: () => { targets.number.textContent = formatTotal(count.value); shown.value = count.value; },
     }, 0.82)
     .fromTo(statItems, { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.65, stagger: 0.08 }, 1)
-    .fromTo(dock, { yPercent: 110 }, { yPercent: 0, duration: 0.7, stagger: 0.08, ease: 'expo.out' }, 1.25)
-    // By now the chart's menus have landed and the page reads as arrived: a demo's first hint can come
-    // (the run waits on this, so it never arrives over a page still coming in).
-    .call(() => tourNote('landed', true), [], 1.35);
+    .fromTo(dock, { yPercent: 110 }, { yPercent: 0, duration: 0.7, stagger: 0.08, ease: 'expo.out' }, 1.25);
+  // By now the page reads as arrived: a demo's first hint can come (the run waits on this, so it never arrives over a
+  // page still coming in). With the chart held, that is once the creators have.
+  tl.call(() => tourNote('landed', true), [], holdChart ? 0.95 : 1.35);
 
   return {
     play: () => tl.play(),
     kill: () => {
       tl.kill();
+      if (chart !== tl) chart.kill();
       gsap.killTweensOf([...targets.bars, targets.number, count]);
     },
+    release: () => { if (chart !== tl) chart.play(); },
   };
 }
 
@@ -1692,16 +1820,16 @@ function showBarTip(root: HTMLElement, slot: number, series: HomeSeries, part?: 
   markHotPart(root, slot, hotPart?.id);
   writeTipPart(tip, hotPart, partValue, series.metric);
 
-  const scale = chart.clientWidth / CHART_WIDTH;
-  const barLeft = BAR_LEFT[slot] ?? 0;
-  const barHeight = ((series.values[index] ?? 0) / series.step) * BAR_UNITS_PER_STEP * 0.4;
-  let x = (barLeft + TIP_PAST_BAR_LEFT) * scale - tip.offsetWidth;
-  if (x < AXIS_RIGHT * scale) x = (barLeft + BAR_WIDTH - TIP_PAST_BAR_LEFT) * scale;
-  x = Math.min(x, chart.clientWidth - tip.offsetWidth);
-  const panelTop = 8 - chart.offsetTop; // keeps a tall bar's tooltip inside the panel
-  const y = Math.max(panelTop, (BASELINE - barHeight + TIP_PAST_BAR_TOP) * scale - tip.offsetHeight);
-
   const bars = within(root, '.home-bar');
+  const bar = bars[slot]!;
+  // The phone plot has its own height and axis gutter. Anchor the tip to the rendered bar.
+  const inset = bar.offsetWidth * 0.3;
+  const before = bar.offsetLeft + inset - tip.offsetWidth;
+  const axis = chart.querySelector<HTMLElement>('.home-chart__axis')!;
+  const preferredX = before >= axis.offsetLeft ? before : bar.offsetLeft + bar.offsetWidth - inset;
+  const x = Math.max(0, Math.min(preferredX, chart.clientWidth - tip.offsetWidth));
+  const y = Math.max(8 - chart.offsetTop, bar.offsetTop + inset - tip.offsetHeight);
+
   const gsap = liveGsap();
   if (!gsap) {
     bars.forEach((bar, bareIndex) => { bar.style.opacity = bareIndex === slot ? '1' : String(DIMMED_BAR_OPACITY); });

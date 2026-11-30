@@ -1,0 +1,275 @@
+/* Desktop rewards editor. */
+@media (min-width: 960px) {
+  .plans-phone__column {
+    --field-line: #a4b8ab;
+    --field-focus: #013f17;
+    --plans-mint: #41ed98;
+    --field-pad: clamp(16px, 1.45vw, 24px);
+    --field-radius: 18px;
+  }
+
+  .plans-phone__title-row { padding-bottom: 0; }
+  .ff .plans-phone__title-row h1 {
+    color: #012d10;
+    font-size: clamp(26px, 2vw, 34px);
+    font-weight: 600;
+    line-height: 1.12;
+    letter-spacing: -.03em;
+  }
+  .plans-phone__head { margin-bottom: clamp(16px, 2svh, 24px); }
+  .plans-phone__tabs {
+    margin-top: clamp(14px, 2svh, 24px);
+    gap: 10px;
+    height: auto;
+  }
+  .plans-phone__tablist {
+    gap: 4px;
+    align-items: flex-start;
+    /* Unusually long names can be read in full while leaving room for the form. */
+    max-height: 18svh;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .plans-phone .plans-phone__tab {
+    height: auto;
+    min-height: 43px;
+    min-width: min(5.4em, 31%);
+    max-width: none;
+    padding-block: 8px;
+    padding-inline: clamp(8px, 1.1vw, 19px);
+    border-radius: 0;
+    font-size: clamp(18px, 1.38vw, 23px);
+    font-weight: 400;
+    line-height: 1.35;
+  }
+  .plans-phone__tab > span {
+    min-width: 0;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+  .plans-phone__tab-check { flex: none; }
+  .plans-phone__tab::after { inset: 0; }
+  .plans-phone__tab-indicator { inset: auto 0 0; height: 4px; background: var(--plans-mint); }
+  .plans-phone .plans-phone__actions { gap: 6px; font-size: clamp(16px, 1.16vw, 20px); }
+  .plans-phone__action {
+    display: grid;
+    place-items: center;
+    height: 40px;
+    padding-inline: 10px;
+    text-decoration: none;
+    border-radius: 8px;
+    font-weight: 400;
+  }
+  .plans-phone__action::after { inset: 0; }
+  .plans-phone__action:hover { background: #eaf0eb; }
+  .plans-phone__action--remove { width: 44px; color: #68766e; }
+  .plans-phone__action--remove svg { width: 20px; height: 20px; }
+  .plans-phone__actions > span {
+    border-radius: 99px;
+    padding: 4px 10px;
+    background: #dff7e9;
+    color: #145630;
+    font-weight: 400;
+  }
+
+  .plans-phone__group {
+    display: grid;
+    gap: clamp(16px, 2.2svh, 26px);
+    border: 0;
+  }
+  .plans-phone__group > * + *::before,
+  .plans-phone__price + .plans-phone__price::before { content: none; }
+  .plans-phone__group :is(input, textarea)::placeholder,
+  .plans-phone .plan-features input::placeholder { color: #6c7d71; }
+  .plans-phone .plans-phone__name {
+    height: auto;
+    min-height: clamp(52px, 6.8svh, 72px);
+    field-sizing: content;
+    resize: none;
+    overflow-wrap: anywhere;
+    padding: 5px 0 9px;
+    border-bottom: 1.5px dashed var(--field-line);
+    font-size: clamp(28px, 2.25vw, 40px);
+    font-weight: 400;
+    line-height: 1.35;
+    letter-spacing: -.025em;
+  }
+  .plans-phone .plans-phone__name::placeholder { color: #787e7a; }
+  .plans-phone .plans-phone__name:focus {
+    border-bottom: 2px solid var(--field-focus);
+  }
+  .plans-phone .plans-phone__for {
+    min-height: clamp(56px, 7svh, 74px);
+    padding: 13px var(--field-pad);
+    border: 1px solid var(--field-line);
+    border-radius: var(--field-radius);
+    font-size: clamp(19px, 1.45vw, 25px);
+    line-height: 1.45;
+  }
+  .plans-phone__prices { min-height: 0; align-items: start; gap: clamp(16px, 2vw, 32px); }
+  .plans-phone__price {
+    --currency-width: clamp(18px, 1.45vw, 25px);
+    --currency-gap: clamp(7px, .7vw, 12px);
+    font-size: clamp(28px, 2.2vw, 38px);
+    gap: 5px;
+    padding: 0;
+  }
+  .plans-phone__price .plans-phone__caption {
+    order: 1;
+    margin-inline-start: calc(var(--currency-width) + var(--currency-gap));
+  }
+  .plans-phone .plans-phone__amount {
+    display: grid;
+    grid-template-columns: var(--currency-width) minmax(0, 1fr);
+    gap: var(--currency-gap);
+    height: auto;
+    font-size: inherit;
+  }
+  .plans-phone .plans-phone__price .plans-phone__amount > span {
+    color: #013f17;
+    font-weight: 500;
+    line-height: 1;
+  }
+  .plans-phone .plans-phone__amount input {
+    height: clamp(56px, 7svh, 74px);
+    padding: 0 var(--field-pad);
+    border: 1px solid var(--field-line);
+    border-radius: var(--field-radius);
+    font-size: clamp(26px, 2vw, 36px);
+  }
+  .plans-phone .plans-phone__amount input::placeholder {
+    color: #6c7d71;
+    font-size: clamp(18px, 1.4vw, 24px);
+    font-weight: 400;
+  }
+  .plans-phone .plans-phone__amount--later input:focus::placeholder { color: #6c7d71; }
+  .plans-phone .plans-phone__for:focus,
+  .plans-phone .plans-phone__amount input:focus {
+    border-color: var(--field-focus);
+    box-shadow: 0 0 0 3px rgb(65 237 152 / 35%);
+  }
+  .plans-phone .plans-phone__price[data-low] input { border-color: #b44338; }
+
+  .plan-features { margin-top: clamp(16px, 2svh, 24px); }
+  .plan-features__item {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    column-gap: 11px;
+    row-gap: 0;
+    align-items: start;
+    padding: 2px 0;
+    border: 0;
+  }
+  .plan-features__marker {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    margin: clamp(10px, .85vw, 14px) auto 0;
+    border: 1.5px dashed #85968b;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  .plan-features__item[data-named] .plan-features__marker {
+    background: #d7f6e4;
+    border: 0;
+  }
+  .plan-features__item[data-named] .plan-features__marker::after {
+    content: '';
+    width: 7px;
+    height: 12px;
+    border: solid #176341;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-1px) rotate(43deg);
+  }
+  .plans-phone .plan-features :is(.plan-features__name, .plan-features__description) {
+    width: 100%;
+    margin: 0;
+    border: 0;
+    field-sizing: content;
+    resize: none;
+    overflow-wrap: anywhere;
+  }
+  .plan-features__name-field,
+  .plan-features__description-field { position: relative; min-width: 0; }
+  .plans-phone .plan-features .plan-features__name,
+  .plan-features__name-field > .plan-features__underline {
+    padding: 6px;
+    font: 500 clamp(26px, 2.1vw, 32px)/1.3 'Satoshi', sans-serif;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .plans-phone .plan-features .plan-features__name { min-height: 44px; color: #013f17; }
+  .plan-features__underline {
+    position: absolute;
+    inset: 0;
+    color: transparent;
+    pointer-events: none;
+    user-select: none;
+    --dash: var(--field-line);
+  }
+  .plan-features__underline span {
+    padding-bottom: 3px;
+    background: repeating-linear-gradient(to right, var(--dash) 0 6px, transparent 6px 11px) left bottom / 100% 2px no-repeat;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  textarea:focus + .plan-features__underline { --dash: var(--field-focus); }
+  .plan-features__name:placeholder-shown + .plan-features__underline { font-weight: 400; }
+  .plans-phone .plan-features .plan-features__name::placeholder {
+    color: #596e61;
+    font-weight: 400;
+  }
+  .plan-features__detail {
+    grid-column: 2;
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition: grid-template-rows .16s ease, visibility 0s .16s;
+  }
+  .plan-features__detail > div { min-height: 0; overflow: hidden; }
+  .plan-features__item[data-named]:is(:focus-within, [data-described]) .plan-features__detail {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+  .plan-features__description-field { margin: 10px 0 16px 24px; }
+  .plans-phone .plan-features .plan-features__description,
+  .plan-features__description-field > .plan-features__underline {
+    padding: 3px 6px 7px;
+    font: 400 clamp(16px, 1.15vw, 19px)/1.45 'Satoshi', sans-serif;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .plans-phone .plan-features .plan-features__description {
+    min-height: 32px;
+    color: #415b49;
+  }
+  .plans-phone .plan-features .plan-features__description::placeholder { color: #627569; }
+  .plans-phone .plan-features .plan-features__description:focus-visible {
+    outline: 1px solid #81b396;
+    outline-offset: -1px;
+    border-radius: 6px;
+  }
+}
+@media (min-width: 960px) and (prefers-reduced-motion: no-preference) {
+  .plan-features__item[data-named] .plan-features__marker::after {
+    animation: plans-feature-check .26s cubic-bezier(.2,.8,.2,1) both;
+  }
+  @keyframes plans-feature-check {
+    from { opacity: 0; transform: translateY(-1px) rotate(43deg) scale(.45); }
+    70% { transform: translateY(-1px) rotate(43deg) scale(1.12); }
+  }
+  .plans-phone[data-preview] .plans-preview__card {
+    animation: plans-card-reveal .32s cubic-bezier(.2,.8,.2,1) backwards;
+  }
+  .plans-phone[data-preview] .plans-preview__card:nth-child(2) { animation-delay: 45ms; }
+  .plans-phone[data-preview] .plans-preview__card:nth-child(3) { animation-delay: 90ms; }
+  @keyframes plans-card-reveal {
+    from { opacity: 0; transform: translateY(14px); }
+  }
+}
+@media (min-width: 960px) and (prefers-reduced-motion: reduce) {
+  .plan-features__detail { transition: none; }
+}

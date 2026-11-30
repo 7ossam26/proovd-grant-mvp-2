@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FounderHomeMenu, type HomePage } from './FounderHomeMenu.js';
 import { liveGsap } from './FounderHomeScreens.js';
-import { ShopEditPage, type ShopSection } from './FounderHomeShopEdits.js';
+import { SHOP_SECTIONS, ShopEditPage, type ShopSection } from './FounderHomeShopEdits.js';
 import { useCampaignPageBridge, useFounderPageContent } from '../campaign-page/pageContent.js';
 import { useHomeKit } from './home-kit.js';
 import './founder-shop.css';
@@ -30,6 +30,21 @@ const TOAST_HOLD = 9000;
 export const DEMO_PAGE_SCOPE = 'demo';
 
 const pendingKey = (campaignId: string) => `proovd:founder-home:${campaignId}:shop-pending`;
+const targetKey = (campaignId: string) => `proovd:founder-home:${campaignId}:shop-target`;
+
+/**
+ * Where Manage Shop opens next (2026-11-29, the owner: Money Raised's tasks went to the setup flow): one of its own
+ * screens, or the page in its editor. Said by the task as it opens Manage Shop, and read once as Manage Shop opens.
+ */
+export type ShopTarget = ShopSection | 'edit';
+export function openShopAt(campaignId: string, target: ShopTarget) {
+  write(() => window.sessionStorage, targetKey(campaignId), target);
+}
+function takeShopTarget(campaignId: string): ShopTarget | null {
+  const said = read(() => window.sessionStorage, targetKey(campaignId));
+  try { window.sessionStorage.removeItem(targetKey(campaignId)); } catch { /* nothing kept */ }
+  return said === 'edit' || SHOP_SECTIONS.some(entry => entry.id === said) ? (said as ShopTarget) : null;
+}
 const toastKey = (campaignId: string) => `proovd:founder-home:${campaignId}:approval-toast`;
 const read = (storage: () => Storage, key: string) => { try { return storage().getItem(key); } catch { return null; } };
 const write = (storage: () => Storage, key: string, value: string) => { try { storage().setItem(key, value); } catch { /* this visit only */ } };
@@ -67,8 +82,10 @@ export function FounderShopScreen({ campaignId, onPage }: {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [view, setView] = useState<'campaign' | 'manage'>('campaign');
-  const [section, setSection] = useState<ShopSection>('pricing');
+  // Opened from a task on Money Raised (2026-11-29): at the screen the task is about, once.
+  const [target] = useState(() => takeShopTarget(campaignId));
+  const [view, setView] = useState<'campaign' | 'manage'>(target && target !== 'edit' ? 'manage' : 'campaign');
+  const [section, setSection] = useState<ShopSection>(target && target !== 'edit' ? target : 'pricing');
   // Edits waiting on approval: the editor's own (it reports how many) or this page's.
   const [editorEdits, setEditorEdits] = useState(0);
   const [shopEdited, setShopEdited] = useState(() => read(() => window.sessionStorage, pendingKey(campaignId)) === '1');
@@ -110,6 +127,13 @@ export function FounderShopScreen({ campaignId, onPage }: {
   useEffect(() => {
     if (ready) frame.current?.contentWindow?.postMessage({ type: 'proovd:campaign:approval', pending }, window.location.origin);
   }, [ready, pending, view]);
+  // A task about the page itself (its hero visual, its story) opens it in its editor, as Edit my campaign does.
+  const editOpened = useRef(false);
+  useEffect(() => {
+    if (!ready || target !== 'edit' || editOpened.current) return;
+    editOpened.current = true;
+    frame.current?.contentWindow?.postMessage({ type: 'proovd:campaign:mode', mode: 'edit' }, window.location.origin);
+  }, [ready, target]);
 
   useEffect(() => {
     if (ready || !opened) return;

@@ -167,7 +167,7 @@ describe('Preorder on the Founder’s own page opens the checkout form, as a pre
     expect(screen.queryByRole('dialog')).toBeNull();
 
     says(frame, 'proovd:page:preorder', { planId: TEAM });
-    const preview = await screen.findByRole('dialog', { name: 'Preview: preorder Team plan' });
+    const preview = await screen.findByRole('dialog', { name: 'Preview: pre-order Team plan' });
     expect(preview.style.getPropertyValue('--brand-solid')).toBe('#9147FF');
     expect(within(preview).getByAltText('Lumen logo')).toBeTruthy();
     expect(within(preview).getByRole('button', { name: 'Back to Lumen' })).toBeTruthy();
@@ -231,7 +231,7 @@ describe('Preorder on the Founder’s own page opens the checkout form, as a pre
     const frame = await page();
     says(frame, 'clipzy:edit:pageReady');
     says(frame, 'proovd:page:preorder', { planId: TEAM });
-    const preview = await screen.findByRole('dialog', { name: 'Preview: preorder Team plan' });
+    const preview = await screen.findByRole('dialog', { name: 'Preview: pre-order Team plan' });
     expect(await within(preview).findByRole('alert')).toHaveTextContent('The form couldn’t open.');
     await user.click(within(preview).getByRole('button', { name: 'Try again' }));
     expect(await within(preview).findByText('Preview · Step 1 of 3')).toBeTruthy();
@@ -244,7 +244,7 @@ describe('Preorder on the Founder’s own page opens the checkout form, as a pre
     says(frame, 'clipzy:edit:pageReady');
     // The sample's own plans say which was pressed (`Main.dc.html`, `sampleCreatorPreorder`).
     says(frame, 'proovd:page:preorder', { planId: 'sample-creator' });
-    const preview = await screen.findByRole('dialog', { name: 'Preview: preorder Creator plan' });
+    const preview = await screen.findByRole('dialog', { name: 'Preview: pre-order Creator plan' });
     expect(await within(preview).findByText('Preview · Step 1 of 3')).toBeTruthy();
     // The sample campaign's own names, its text logo as its page sets it, and the template's own colours.
     expect(within(preview).getByText('Help FrOzair out with building Clipzy the way you want it')).toBeTruthy();
@@ -263,7 +263,7 @@ describe('Preorder on the Founder’s own page opens the checkout form, as a pre
     const frame = await page();
     says(frame, 'clipzy:edit:pageReady');
     says(frame, 'proovd:page:preorder', { planId: 'sample-plus' });
-    const preview = await screen.findByRole('dialog', { name: 'Preview: preorder Backer plus' });
+    const preview = await screen.findByRole('dialog', { name: 'Preview: pre-order Backer plus' });
     expect(await within(preview).findByText('Help FrOzair out with building Clipzy the way you want it')).toBeTruthy();
     expect(vi.mocked(fetchFounderCheckoutForm)).not.toHaveBeenCalled();
     expect(sent).not.toHaveBeenCalled();

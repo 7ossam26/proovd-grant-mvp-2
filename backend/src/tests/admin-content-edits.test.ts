@@ -25,7 +25,8 @@ import { startHarness, type Harness } from './app-harness.js';
 import { cookiesOf, createAdmin, type AdminSession } from './admin-session.js';
 import { createAuditWriter } from '../auth/audit.js';
 import { scheduleCampaignLive } from '../creator-payment/readiness.js';
-import { launchCampaign } from '../launch/launch.js';
+import { launchCampaign, sweepScheduledLaunches } from '../launch/launch.js';
+import { AUTO_LAUNCH_AFTER_MS, sweepAutoLaunches } from '../launch/auto-launch.js';
 
 let h: Harness;
 let admin: AdminSession;
@@ -599,6 +600,42 @@ describe('a local launch needs no Creator (2026-11-15), and every campaign runs 
       { campaignId: another, liveAt: new Date(Date.now() - 60_000), actor: 'admin:test' },
     );
     expect(past.ok ? null : past.code).toBe('in_past');
+  });
+
+  // 2026-12-01, the owner: "i want it to launch automatically after two days and I want the button to say launch earlier".
+  it('launches by itself two days after approval, and Launch earlier brings a time still to come forward', async () => {
+    const campaignId = await approvedCampaign();
+    const audit = createAuditWriter(h.db);
+    const local = { audit, mode: 'test' as const, creatorlessLaunch: true };
+
+    // A day in: nothing yet.
+    const dayIn = new Date(Date.now() + 86_400_000);
+    // (Other approved campaigns in this suite's database may be swept too: only this one is looked at.)
+    expect((await sweepAutoLaunches(h.db, local, dayIn)).scheduled).not.toContain(campaignId);
+    expect(await closeOf(campaignId)).toMatchObject({ status: 'approved', liveAt: null });
+
+    // Two days in: a launch time of that moment, and the launch sweep launches it on the same run.
+    const twoDaysIn = new Date(Date.now() + AUTO_LAUNCH_AFTER_MS + 60_000);
+    expect((await sweepAutoLaunches(h.db, local, twoDaysIn)).scheduled).toContain(campaignId);
+    expect((await sweepScheduledLaunches(h.db, { audit }, twoDaysIn)).result.launched).toContain(campaignId);
+    const row = await closeOf(campaignId);
+    expect(row.status).toBe('live');
+    expect(row.liveAt!.getTime()).toBe(twoDaysIn.getTime());
+
+    // Held back by a check (outside local development, a ready Creator): it waits in Ready to launch, saying why.
+    const strict = await approvedCampaign();
+    const held = await sweepAutoLaunches(h.db, { audit, mode: 'test' }, twoDaysIn);
+    expect(held.held.find((item) => item.campaignId === strict)?.reason).toMatch(/launch-required Creator/);
+    expect(await closeOf(strict)).toMatchObject({ status: 'approved', liveAt: null });
+
+    // Launch earlier: a time still to come is brought forward to now, and the campaign launches.
+    const later = await approvedCampaign();
+    expect((await scheduleCampaignLive(h.db, local, { campaignId: later, liveAt: new Date(Date.now() + 86_400_000), actor: 'admin:test' })).ok).toBe(true);
+    const early = await request(h.app).post(`/api/admin/campaigns/${later}/launch`).set('cookie', admin.cookie).send({}).expect(200);
+    expect(early.body.launch.status).toBe('launched');
+    const launchedEarly = await closeOf(later);
+    expect(launchedEarly.status).toBe('live');
+    expect(launchedEarly.liveAt!.getTime()).toBeLessThanOrEqual(Date.now());
   });
 
   it('lets Admin extend a live campaign, only later, with its reason in History', async () => {

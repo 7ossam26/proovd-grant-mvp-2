@@ -778,6 +778,55 @@
       "when": 1794182400031,
       "tag": "0110_background_image_optimization",
       "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1794182400032,
+      "tag": "0111_creator_notification_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1794182400033,
+      "tag": "0112_creator_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1794182400034,
+      "tag": "0113_creator_bonus_raises",
+      "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1794182400035,
+      "tag": "0114_reward_billing_period",
+      "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1794182400036,
+      "tag": "0115_post_caption_and_withdrawal",
+      "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1794182400037,
+      "tag": "0116_integration_secrets",
+      "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1794182400038,
+      "tag": "0117_affiliate_match_order",
+      "breakpoints": true
     }
   ]
 }

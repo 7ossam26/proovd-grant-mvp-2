@@ -181,10 +181,14 @@ async function main() {
   // throws HERE, before the server listens, if the gateway carries an
   // operation whose disposition nobody has decided.
   const { guardLiveMoneyGateway } = await import('./live-mode/guard.js');
-  const stripeGateway = guardLiveMoneyGateway(rawStripeGateway, {
+  const guardedGateway = guardLiveMoneyGateway(rawStripeGateway, {
     db,
     environment: prerequisiteFacts(env),
   });
+  // A local test server can take pre-orders with nothing at Stripe behind them (2026-11-29): env.ts allows it only
+  // in test mode on a loopback app, and the gateway answers only for its own stand-in account.
+  const { withSimulatedPreorders } = await import('./payments/simulated-preorders.js');
+  const stripeGateway = env.SIMULATED_PREORDERS ? withSimulatedPreorders(guardedGateway) : guardedGateway;
 
   // An affiliate's podcast (2026-11-19): with a Spotify developer app's keys,
   // a Spotify show's whole list of episodes is read from Spotify's Web API.
@@ -306,6 +310,9 @@ async function main() {
         supportEmail: 'support@proovd.co',
         fromAddress: env.EMAIL_FROM ?? 'support@proovd.co',
       },
+      // Two days into Ready to launch, a campaign launches by itself (2026-12-01), under the rules Admin's own launch
+      // is held to: locally, without a ready Creator (as the readiness router allows).
+      scheduleRules: { mode: stripeGateway?.mode ?? 'test', creatorlessLaunch: env.NODE_ENV === 'development' },
     },
     // Phase 15b: the §20 pre-charge reminder. Reuses the notifier and the magic
     // link's token service; an unconfigured transport refuses loudly anyway.

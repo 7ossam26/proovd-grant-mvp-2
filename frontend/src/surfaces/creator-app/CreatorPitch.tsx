@@ -30,6 +30,7 @@
  * rendering an empty heading (§33.11.3).
  */
 
+import { PitchKit } from '../creator-invite/PitchKit.js';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router';
 import {
@@ -419,15 +420,16 @@ export function CreatorPitch() {
 
       {/* §14.1: visuals, branding, story, socials, interview. */}
       <Card>
-        <h2>Material</h2>
+        <h2>Your posting kit</h2>
+        <PitchKit pitch={{
+          id: associationId, product: name, founder: c.founder.displayName, tagline: c.brief.productPromise,
+          problem: c.positioning.problem, solution: c.positioning.solution, story: c.materials.story,
+          ...(c.materials.kit && { media: c.materials.kit.media }), interview: null, shots: [],
+          logo: c.materials.kit?.logo ?? null, colors: c.materials.kit?.colors ?? [], tones: [],
+        }} />
         <dl className="kv">
           <Row label="Story">{c.materials.story ?? 'Not written yet.'}</Row>
-          <Row label="Visuals">
-            {c.materials.visuals.available
-              ? `${c.materials.visuals.count} stored, in the Campaign kit.`
-              : c.materials.visuals.unavailableBecause}
-          </Row>
-          <Row label="Founder interview">{c.materials.interview.unavailableBecause}</Row>
+
           <Row label="Socials">
             {c.materials.socials.length === 0
               ? 'None recorded.'

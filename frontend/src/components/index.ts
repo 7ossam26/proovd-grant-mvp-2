@@ -41,6 +41,8 @@ export { Tabs, type TabEntry } from './Tabs.js';
 
 // Structural primitives
 export { StatePanel, NO_ACTION, type StateOwner } from './StatePanel.js';
+// A screen whose own read failed, drawn as the 404 page is (2026-11-30).
+export { LoadFailure } from './LoadFailure.js';
 export { StateScreen } from './StateScreen.js';
 export { ErrorBoundary } from './ErrorBoundary.js';
 export { Flow, type FlowStep } from './Flow.js';

@@ -258,11 +258,16 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
         niche: 'Student finance',
         bio: 'Finance for students, in short videos.',
         percent: 35,
+        bonus: null,
         decision: null,
         affiliateDecision: null,
         state: 'waiting',
         // Nothing to show yet: Admin has set no videos, pictures or numbers for them.
         showcase: { videos: [], posts: [], messages: [], pictures: [], captions: [], stats: [], channels: [] },
+        // Nothing asked, nothing happened, nothing sold yet.
+        requests: [],
+        history: [],
+        performance: { orders: 0, salesCents: 0, clicks: 0 },
       },
     ]);
     const shown = JSON.stringify(theirs.body);
@@ -302,6 +307,47 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
       link: { url: `http://localhost:3000/c/${links[0]!.code}`, active: false },
     });
 
+    // A bonus the Founder gifts from their homepage (2026-11-29): extra percent on this affiliate's own sales,
+    // with nothing to reach first. Both sides see it, beside the percent the affiliate accepted.
+    expect(after.body.pitches[0].bonus).toBeNull();
+    await request(h.app)
+      .post(`/api/founder/campaigns/${campaignId}/matches/${associationId}/bonus`)
+      .set('cookie', founderCookie)
+      .send({ percent: 5 })
+      .expect(200);
+    // Raised, never lowered (2026-11-29, the owner: "when I increase the bonus for an affiliate it doesn't show"),
+    // and only within the slider's range. The same percent again is the same gift.
+    await request(h.app).post(`/api/founder/campaigns/${campaignId}/matches/${associationId}/bonus`).set('cookie', founderCookie).send({ percent: 5 }).expect(200);
+    await request(h.app).post(`/api/founder/campaigns/${campaignId}/matches/${associationId}/bonus`).set('cookie', founderCookie).send({ percent: 8 }).expect(200);
+    expect((await request(h.app).post(`/api/founder/campaigns/${campaignId}/matches/${associationId}/bonus`).set('cookie', founderCookie).send({ percent: 6 }).expect(409)).body.error).toBe('already_decided');
+    expect((await request(h.app).post(`/api/founder/campaigns/${campaignId}/matches/${associationId}/bonus`).set('cookie', founderCookie).send({ percent: 40 }).expect(400)).body.error).toBe('out_of_range');
+    // The affiliate's dashboard has the raise.
+    expect((await request(h.app).get('/api/creator/matches').set('cookie', affiliate.cookie).expect(200)).body.pitches[0]).toMatchObject({ commission: 35, bonus: 8 });
+    expect((await request(h.app).get(`/api/founder/campaigns/${campaignId}/matches`).set('cookie', founderCookie).expect(200)).body.matches[0]).toMatchObject({ percent: 35, bonus: 8 });
+
+    // What the affiliate asks of the Founder (2026-11-29), from the foot of their campaign's page.
+    expect((await request(h.app).post(`/api/creator/matches/${associationId}/requests`).set('cookie', affiliate.cookie).send({ kind: 'tone', message: 'Wit converts.' }).expect(400)).body.error).toBe('invalid_value');
+    const asked = await request(h.app)
+      .post(`/api/creator/matches/${associationId}/requests`)
+      .set('cookie', affiliate.cookie)
+      .send({ kind: 'tone', detail: 'witty', message: 'Every time I sneak in a little wit they convert more.' })
+      .expect(201);
+    expect(asked.body.request).toMatchObject({ kind: 'tone', detail: 'witty', status: 'open', reply: null });
+    // The Founder reads it in Review, and History has what happened: the match, the bonus, the request.
+    const seen = (await request(h.app).get(`/api/founder/campaigns/${campaignId}/matches`).set('cookie', founderCookie).expect(200)).body.matches[0];
+    expect(seen.requests).toEqual([expect.objectContaining({ id: asked.body.request.id, message: 'Every time I sneak in a little wit they convert more.' })]);
+    expect(seen.history.map((item: { type: string; detail: string | null }) => [item.type, item.detail])).toEqual([['match', null], ['bonus', '5'], ['bonus', '8'], ['request', 'tone:witty']]);
+    const answer = (body: object) => request(h.app)
+      .post(`/api/founder/campaigns/${campaignId}/matches/${associationId}/requests/${asked.body.request.id}/answer`)
+      .set('cookie', founderCookie)
+      .send(body);
+    expect((await answer({ answer: 'reply' }).expect(400)).body.error).toBe('invalid_value');
+    expect((await answer({ answer: 'reply', reply: 'Lean into it.' }).expect(200)).body.request).toMatchObject({ status: 'replied', reply: 'Lean into it.' });
+    expect((await answer({ answer: 'accept' }).expect(409)).body.error).toBe('already_decided');
+    // The affiliate sees the answer on their own page.
+    expect((await request(h.app).get('/api/creator/matches').set('cookie', affiliate.cookie).expect(200)).body.pitches[0].requests)
+      .toEqual([expect.objectContaining({ status: 'replied', reply: 'Lean into it.' })]);
+
     const adminView = await request(h.app).get(matchesOf(campaignId)).set('cookie', admin.cookie).expect(200);
     expect(adminView.body.matches[0]).toMatchObject({ state: 'matched', hasAccount: true, founderDecision: 'accept', affiliateDecision: 'accept' });
 
@@ -314,6 +360,26 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
       .from(campaignAffiliateAssociations)
       .where(eq(campaignAffiliateAssociations.id, associationId));
     expect(association?.status).toBe('signed_up_waiting_for_founder');
+  });
+
+  it('gifts a bonus to an affiliate who has not answered yet, and never to one who passed (2026-11-29)', async () => {
+    const { campaignId, founderCookie } = await founderCampaign();
+    const maya = await addAffiliate('maya-gift');
+    const omar = await addAffiliate('omar-gift');
+    const waiting = (await setMatch(campaignId, maya.prospectId, 35).expect(201)).body.matches[0].associationId as string;
+    const list = (await setMatch(campaignId, omar.prospectId, 30).expect(201)).body.matches as Array<{ associationId: string; prospectId: string }>;
+    const passed = list.find((match) => match.prospectId === omar.prospectId)!.associationId;
+    const gift = (associationId: string, percent: number) => request(h.app)
+      .post(`/api/founder/campaigns/${campaignId}/matches/${associationId}/bonus`)
+      .set('cookie', founderCookie)
+      .send({ percent });
+    // Nobody has answered: the bonus is part of what Maya is offered, and the Founder's own list says so.
+    await gift(waiting, 5).expect(200);
+    const mine = (await request(h.app).get(`/api/founder/campaigns/${campaignId}/matches`).set('cookie', founderCookie).expect(200)).body.matches as Array<{ associationId: string; bonus: number | null }>;
+    expect(mine.find((match) => match.associationId === waiting)?.bonus).toBe(5);
+    // Omar is passed on: there is nobody to gift.
+    await request(h.app).post(`/api/founder/campaigns/${campaignId}/matches/${passed}/decision`).set('cookie', founderCookie).send({ decision: 'pass' }).expect(200);
+    expect((await gift(passed, 5).expect(422)).body.error).toBe('not_matched');
   });
 
   it('keeps each side to its own: another Founder, another affiliate, nobody signed out', async () => {
@@ -385,6 +451,34 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
 
     const again = await setMatch(one.campaignId, maya.prospectId, 40).expect(201);
     expect(again.body.matches[0]).toMatchObject({ associationId: first, percent: 40, affiliateDecision: null, state: 'waiting' });
+  });
+
+  // 2026-12-01, the owner: "I want to order them from the admin by which affiliate appears first".
+  it('lets Admin set the order a Founder meets their affiliates in, and refuses an order over a changed list', async () => {
+    const { campaignId, founderCookie } = await founderCampaign();
+    const ids: string[] = [];
+    for (const handle of ['order-ana', 'order-ben', 'order-cy']) {
+      const { prospectId } = await addAffiliate(handle);
+      const set = await setMatch(campaignId, prospectId, 35).expect(201);
+      ids.push((set.body.matches as Array<{ associationId: string; prospectId: string }>).find((row) => row.prospectId === prospectId)!.associationId);
+    }
+    const founderOrder = async () =>
+      ((await request(h.app).get(`/api/founder/campaigns/${campaignId}/matches`).set('cookie', founderCookie).expect(200)).body.matches as Array<{ associationId: string }>).map((row) => row.associationId);
+    expect(await founderOrder()).toEqual(ids);
+
+    const wanted = [ids[2]!, ids[0]!, ids[1]!];
+    const ordered = await request(h.app).put(`${matchesOf(campaignId)}/order`).set('cookie', admin.cookie).send({ order: wanted }).expect(200);
+    expect((ordered.body.matches as Array<{ associationId: string }>).map((row) => row.associationId)).toEqual(wanted);
+    expect(await founderOrder()).toEqual(wanted);
+
+    // One set afterwards joins the end until Admin moves them; an order that leaves them out is refused.
+    const { prospectId: late } = await addAffiliate('order-dee');
+    await setMatch(campaignId, late, 35).expect(201);
+    const after = await founderOrder();
+    expect(after.slice(0, 3)).toEqual(wanted);
+    await request(h.app).put(`${matchesOf(campaignId)}/order`).set('cookie', admin.cookie).send({ order: wanted }).expect(422);
+    await request(h.app).put(`${matchesOf(campaignId)}/order`).set('cookie', admin.cookie).send({ order: [ids[0], ids[0]] }).expect(422);
+    expect(await founderOrder()).toEqual(after);
   });
 
   it('lists everyone for the Affiliates tab, and shows one affiliate across every Founder', async () => {
@@ -850,6 +944,86 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
     expect((await handIn('https://www.tiktok.com/@x/video/9', 'tiktok', stranger.cookie).expect(404)).body.error).toBe('not_found');
     await request(h.app).post(`/api/creator/matches/${associationId}/posts`).send({ url: 'https://www.tiktok.com/@x/video/9' }).expect(401);
     await request(h.app).post(`/api/creator/matches/${associationId}/posts`).set('cookie', founderCookie).send({ url: 'https://www.tiktok.com/@x/video/9' }).expect(403);
+  });
+
+  it('shows an uploaded post to its affiliate and reviewer, then to its founder after approval', async () => {
+    const { campaignId, founderCookie } = await founderCampaign();
+    const creator = await addAffiliate('posted-file');
+    const set = await setMatch(campaignId, creator.prospectId, 35).expect(201);
+    const id = set.body.matches[0].associationId;
+    const affiliate = await onboard(creator.prospectId, creator.email);
+    const path = '/api/creator/matches/' + id;
+    await request(h.app).post(path + '/decision').set('cookie', affiliate.cookie).send({ decision: 'accept' }).expect(200);
+    await request(h.app).post('/api/founder/campaigns/' + campaignId + '/matches/' + id + '/decision').set('cookie', founderCookie).send({ decision: 'accept' }).expect(200);
+    const bytes = png();
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    const grant = await request(h.app).post(path + '/post-upload').set('cookie', affiliate.cookie).send({ hash, size: bytes.length, ext: 'png' }).expect(200);
+    await request(h.app).put(grant.body.url).set(grant.body.requiredHeaders).send(bytes).expect(201);
+    const submitted = await request(h.app).post(path + '/posts').set('cookie', affiliate.cookie).send({ url: grant.body.src, channel: 'community' }).expect(201);
+    for (const cookie of [affiliate.cookie, admin.cookie]) {
+      const seen = await request(h.app).get(grant.body.src).set('cookie', cookie).expect(200);
+      expect(seen.body).toEqual(bytes);
+    }
+    await request(h.app).get(grant.body.src).set('cookie', founderCookie).expect(404);
+    await request(h.app).post('/api/admin/post-submissions/' + submitted.body.post.id + '/decide').set('cookie', admin.cookie).send({ outcome: 'accept' }).expect(200);
+    const range = await request(h.app).get(grant.body.src).set('cookie', founderCookie).set('Range', 'bytes=1-4').expect(206);
+    expect(range.body).toEqual(bytes.subarray(1, 5));
+    const other = await founderCampaign();
+    await request(h.app).get(grant.body.src).set('cookie', other.founderCookie).expect(404);
+  });
+
+  it('lets an affiliate write about a post, change what they wrote and take it back, and shows the Founder the words (2026-11-30)', async () => {
+    const { campaignId, founderCookie } = await founderCampaign();
+    const creator = await addAffiliate('club-poster');
+    const set = await setMatch(campaignId, creator.prospectId, 35).expect(201);
+    const id = set.body.matches[0].associationId as string;
+    const affiliate = await onboard(creator.prospectId, creator.email);
+    const path = '/api/creator/matches/' + id;
+    await request(h.app).post(path + '/decision').set('cookie', affiliate.cookie).send({ decision: 'accept' }).expect(200);
+    await request(h.app).post('/api/founder/campaigns/' + campaignId + '/matches/' + id + '/decision').set('cookie', founderCookie).send({ decision: 'accept' }).expect(200);
+    const bytes = png();
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    const grant = await request(h.app).post(path + '/post-upload').set('cookie', affiliate.cookie).send({ hash, size: bytes.length, ext: 'png' }).expect(200);
+    await request(h.app).put(grant.body.url).set(grant.body.requiredHeaders).send(bytes).expect(201);
+
+    // The post as a file, with a caption and a description: each tidied, each within its limit.
+    expect((await request(h.app).post(path + '/posts').set('cookie', affiliate.cookie).send({ url: grant.body.src, channel: 'student', caption: 'x'.repeat(221) }).expect(400)).body.error).toBe('invalid_value');
+    const submitted = await request(h.app).post(path + '/posts').set('cookie', affiliate.cookie)
+      .send({ url: grant.body.src, channel: 'student', caption: '  Our  club’s flyer ', description: 'Pinned in the CS club chat.\r\n300 members.' })
+      .expect(201);
+    const postId = submitted.body.post.id as string;
+    expect(submitted.body.post).toMatchObject({ caption: 'Our club’s flyer', description: 'Pinned in the CS club chat.\n300 members.', status: 'submitted' });
+
+    // They change what they wrote; the post itself and its check stay as they are.
+    const edited = await request(h.app).patch(`${path}/posts/${postId}`).set('cookie', affiliate.cookie).send({ caption: 'The flyer, week one', description: '', channel: 'community' }).expect(200);
+    expect(edited.body.post).toMatchObject({ id: postId, url: grant.body.src, caption: 'The flyer, week one', description: null, channel: 'community', status: 'submitted' });
+    // Nobody else changes it or takes it back.
+    const other = await addAffiliate('not-club-poster');
+    await setMatch(campaignId, other.prospectId, 20).expect(201);
+    const stranger = await onboard(other.prospectId, other.email);
+    await request(h.app).patch(`${path}/posts/${postId}`).set('cookie', stranger.cookie).send({ caption: 'mine' }).expect(404);
+    await request(h.app).delete(`${path}/posts/${postId}`).set('cookie', stranger.cookie).expect(404);
+
+    // Accepted, the Founder sees it with what the affiliate wrote.
+    await request(h.app).post('/api/admin/post-submissions/' + postId + '/decide').set('cookie', admin.cookie).send({ outcome: 'accept' }).expect(200);
+    const seen = await request(h.app).get(`/api/founder/campaigns/${campaignId}/home/posts`).set('cookie', founderCookie).expect(200);
+    expect(seen.body.posts).toEqual([expect.objectContaining({ submissionId: postId, caption: 'The flyer, week one', description: null, status: 'passed' })]);
+
+    // Taken back: it stops counting, the Founder no longer sees it, and it is off the affiliate's own list.
+    await request(h.app).delete(`${path}/posts/${postId}`).set('cookie', affiliate.cookie).expect(200);
+    const [row] = await h.db.select().from(creatorPostSubmissions).where(eq(creatorPostSubmissions.id, postId));
+    expect(row?.status).toBe('removed');
+    expect(row?.withdrawnAt).toBeInstanceOf(Date);
+    expect((await request(h.app).get(`/api/founder/campaigns/${campaignId}/home/posts`).set('cookie', founderCookie).expect(200)).body.posts).toEqual([]);
+    expect((await request(h.app).get('/api/creator/matches').set('cookie', affiliate.cookie).expect(200)).body.pitches[0].posts).toEqual([]);
+    await request(h.app).patch(`${path}/posts/${postId}`).set('cookie', affiliate.cookie).send({ caption: 'again' }).expect(404);
+
+    // A link taken back can be handed in again: it comes back, to be checked again.
+    const link = await request(h.app).post(path + '/posts').set('cookie', affiliate.cookie).send({ url: 'https://example.com/club/post-1', channel: 'community' }).expect(201);
+    await request(h.app).delete(`${path}/posts/${link.body.post.id}`).set('cookie', affiliate.cookie).expect(200);
+    const back = await request(h.app).post(path + '/posts').set('cookie', affiliate.cookie).send({ url: 'https://example.com/club/post-1', channel: 'community', caption: 'Back again' }).expect(201);
+    expect(back.body.post).toMatchObject({ id: link.body.post.id, status: 'submitted', caption: 'Back again' });
+    expect((await request(h.app).get('/api/creator/matches').set('cookie', affiliate.cookie).expect(200)).body.pitches[0].posts).toHaveLength(1);
   });
 
   it('refuses an affiliate it cannot add, and a link it cannot make', async () => {

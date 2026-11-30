@@ -6,10 +6,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { VoiceAnswerNotes } from './VoiceAnswerNotes.js';
 import { PositioningMicIcon } from './PositioningMicIcon.js';
+import { ScrollMark } from './ScrollMark.js';
 import { useParams, useSearchParams } from 'react-router';
 import { founderAnswerNext, founderAnswerPrevious } from '@proovd/shared';
 import { SurfaceLoading } from '../../features/public/states.js';
-import { StatePanel, NO_ACTION } from '../../components/index.js';
+import { NO_ACTION, LoadFailure } from '../../components/index.js';
 import { recIntro, sayHandoff, stageRelayIn } from '../../components/anim.js';
 import { describeSaveState } from '../../lib/autosave.js';
 import { transcribeStory, type WorkspaceState } from '../founder/api.js';
@@ -37,7 +38,7 @@ export function StoryStep() {
     return (
       <FlowPage pageId="story" param={campaignId}>
         <div className="ff-story__failure">
-          <StatePanel
+          <LoadFailure
             state="We could not open your campaign"
             whatHappened={setup.failure}
             next="Reload the page. Nothing you have saved is affected — this is only about reading it back."
@@ -450,6 +451,7 @@ function StoryScreen({
             onPointerDown={event => { if (phone && !locked && !recording) { event.preventDefault(); openNotes(); } }}
             onFocus={() => { if (phone && !locked && !recording) openNotes(); }}
             onChange={(event) => change(event.target.value)} />
+          <ScrollMark field={field} value={answer} />
           {recording ? <>
             <div className="ff-story-v2__overlay" aria-hidden="true">
               <div className="ff-story-v2__wave">{WAVE.map((index) => <span key={index} className="ff-story-v2__bar" data-voice-wave="1" />)}</div>

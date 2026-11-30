@@ -5,12 +5,11 @@ import { SingleSupportBook } from './SupportBookshelf.js';
 import { CHECKOUT_PHONE, usePhoneLayout } from './usePhoneLayout.js';
 import './plans-guide.css';
 
-const book = { page: 'rewards', file: 'plans', cover: '/assets/plans-guide.png', title: 'Features that sell more', color: '#8915fe' };
+const book = { page: 'rewards', file: 'plans', cover: '/assets/plans-guide.png', title: 'Features that sell more', color: '#8915fe', keepSpread: true };
 
 /** `onSettled`: the page behind can be seen — the guide is closing, or the book read from it has closed. */
 export function PlansGuide({ campaignId, onSettled }: { campaignId: string; onSettled?: () => void }) {
   const [visible, setVisible] = useState(true);
-  const [animateShelf, setAnimateShelf] = useState(true);
   const [closing, setClosing] = useState(false);
   const [origin, setOrigin] = useState<BookOrigin | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
@@ -27,12 +26,14 @@ export function PlansGuide({ campaignId, onSettled }: { campaignId: string; onSe
   */
   const flight = useRef<DOMRect | null>(null);
   const [arriving, setArriving] = useState(false);
+  const [animateShelf, setAnimateShelf] = useState(false);
   const dismiss = useCallback(() => {
     const img = art.current;
-    if (img && !flight.current && window.matchMedia?.(CHECKOUT_PHONE).matches && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (img && !flight.current && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       flight.current = img.getBoundingClientRect();
-      setAnimateShelf(false);
       setArriving(true);
+    } else if (!flight.current && window.matchMedia?.(CHECKOUT_PHONE).matches) {
+      setAnimateShelf(true);
     }
     setClosing(true);
   }, []);
@@ -51,7 +52,9 @@ export function PlansGuide({ campaignId, onSettled }: { campaignId: string; onSe
   useLayoutEffect(() => {
     if (!arriving) return;
     const img = art.current, from = flight.current;
-    const front = document.querySelector<HTMLElement>('.plans-guide-shelf [data-book-front]');
+    const shelf = document.querySelector<HTMLElement>('.plans-guide-shelf .support-shelf');
+    const coverOut = shelf && getComputedStyle(shelf).getPropertyValue('--book-rest').trim() === 'cover';
+    const front = shelf?.querySelector<HTMLElement>(coverOut ? '[data-book-front]' : '[data-spine-hit="0"]');
     if (!img || !from || !front || !img.naturalWidth || !img.animate) { setArriving(false); return; }
     // The picture as drawn: its box letterboxes it (object-fit: contain).
     const ratio = img.naturalWidth / img.naturalHeight;
@@ -90,7 +93,6 @@ export function PlansGuide({ campaignId, onSettled }: { campaignId: string; onSe
             clearTimeout(timer.current);
             const rect = event.currentTarget.querySelector('img')!.getBoundingClientRect();
             setOrigin({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, height: rect.height, spine: false });
-            setAnimateShelf(false);
             setVisible(false);
           }}>
             <span className="plans-guide__copy">

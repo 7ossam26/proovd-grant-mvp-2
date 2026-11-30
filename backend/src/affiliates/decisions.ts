@@ -1302,6 +1302,16 @@ export async function offerCreatorBonus(
       );
     }
 
+    // One §14.3 offer per Creator: since 0113 the table holds a Founder's raises too, so this is said here.
+    const [offered] = await tx
+      .select({ id: creatorBonuses.id })
+      .from(creatorBonuses)
+      .where(eq(creatorBonuses.associationId, input.associationId))
+      .limit(1);
+    if (offered) {
+      return refuse('invalid_terms', 'A bonus is already offered to this Creator.', 'Withdrawal or change of an offered bonus is a terms change and goes through review.');
+    }
+
     try {
       const [bonus] = await tx
         .insert(creatorBonuses)
@@ -1469,6 +1479,13 @@ export interface FormalOpportunity {
  * `reviewing` state — a conditional transition, so a second read changes
  * nothing.
  */
+const FORMAL_PITCH_STATES = new Set(['formal_decision_open', 'reviewing', 'proposal_pending', 'accepted', 'declined', 'expired_no_acceptance']);
+
+export async function formalPitchAssetCampaign(db: Database, associationId: string, userId: string) {
+  const context = await loadForCreator(db, associationId, userId);
+  return context && !context.kitRevokedAt && FORMAL_PITCH_STATES.has(context.associationStatus) ? context.campaignId : null;
+}
+
 export async function readFormalOpportunity(
   db: Database,
   deps: { appBaseUrl: string },
@@ -1477,15 +1494,7 @@ export async function readFormalOpportunity(
   const context = await loadForCreator(db, input.associationId, input.affiliateUserId);
   if (!context) return refuse('not_found', NOT_FOUND_MESSAGE, NOT_FOUND_NEXT);
 
-  const formalStatuses = [
-    'formal_decision_open',
-    'reviewing',
-    'proposal_pending',
-    'accepted',
-    'declined',
-    'expired_no_acceptance',
-  ];
-  if (!formalStatuses.includes(context.associationStatus)) {
+  if (!FORMAL_PITCH_STATES.has(context.associationStatus)) {
     return refuse(
       'not_open',
       'The formal opportunity for this campaign has not opened yet.',

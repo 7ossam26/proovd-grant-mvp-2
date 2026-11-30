@@ -1782,6 +1782,7 @@ const livePageContent: CampaignPageContent = {
       title: QA.rewardTitle,
       priceCents: '12000',
       afterLaunchPriceCents: null,
+      billingPeriod: null,
       features: ['One lamp', 'One clamp base', 'One spare bulb'],
       description: null,
     },

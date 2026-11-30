@@ -3,6 +3,7 @@ import { useParams } from 'react-router';
 import { stageRelayIn } from '../../components/anim.js';
 import { CreatorPhoto, InviteGate, InviteHeader, PlatformIcon, inviteGsap, useLeave } from './InviteChrome.js';
 import { keyboardLift } from '../founder-flow/keyboardLift.js';
+import { PageRail } from '../founder/FounderHomePageRail.js';
 import {
   INVITE_PLATFORMS,
   audienceWord,
@@ -45,6 +46,26 @@ function ProfileScreen({ invite }: { invite: Invite }) {
   useLayoutEffect(() => stageRelayIn(stage.current, 1, ['photo', 'card', 'cta']), []);
   // Phones: the field being typed in stays above the keyboard, as in the founder flow.
   useLayoutEffect(() => keyboardLift(root.current), []);
+  // Fits the window (2026-11-29): a long bio made the page taller than the window and Confirm fell off its foot.
+  // Every size on the stage is in its own width, so its height goes with its width: narrow it until it fits.
+  useLayoutEffect(() => {
+    const page = root.current;
+    const node = stage.current;
+    if (!page || !node) return;
+    const fit = () => {
+      node.style.width = '';
+      if (window.matchMedia?.('(max-width:700px)').matches) return;
+      const style = getComputedStyle(page);
+      const room = page.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      const tall = node.offsetHeight;
+      if (room > 0 && tall > room) node.style.width = `${Math.floor((node.offsetWidth * room) / tall)}px`;
+    };
+    fit();
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+    watch?.observe(page);
+    void document.fonts?.ready.then(fit);
+    return () => watch?.disconnect();
+  }, [editing, profile.bio]);
 
   // Swapping between the card and its fields: the new one's lines settle in, top to bottom.
   useLayoutEffect(() => {
@@ -87,6 +108,7 @@ function ProfileScreen({ invite }: { invite: Invite }) {
   }
 
   return <main className="ci-page ci-profile" ref={root} data-editing={editing || undefined}>
+    <PageRail />
     <InviteHeader />
     <div className="ci-profile__stage" ref={stage} data-page-stage>
       <div className="ci-profile__grid">

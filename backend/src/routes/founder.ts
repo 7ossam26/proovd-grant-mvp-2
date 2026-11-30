@@ -705,7 +705,8 @@ export function createFounderRouter(config: FounderRouterConfig): Router {
     try {
       const object = await readOptimizedAsset(db, storage, asset.id, asset.storageKey);
       res.setHeader('Content-Type', object.contentType);
-      res.setHeader('Cache-Control', 'private, no-store');
+      // An upload never changes under its id, so the Founder's own pictures are held for an hour, not fetched each time (2026-11-29).
+      res.setHeader('Cache-Control', 'private, max-age=3600');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
       res.send(object.body);

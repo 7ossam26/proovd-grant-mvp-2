@@ -46,7 +46,7 @@ export const CREATOR_GUIDES: readonly CreatorGuide[] = [
     id: 'hooks',
     title: 'Hooks that stop the scroll',
     color: '#fc2415',
-    sticker: { src: '/assets/match-cupid.png', left: '30%', bottom: '-13%', width: '76%', turn: '-6deg' },
+    sticker: { src: '/assets/match-cupid.webp', left: '30%', bottom: '-13%', width: '76%', turn: '-6deg' },
     left: [
       text('You get about three seconds before a thumb moves on. Spend them on your viewer: their problem, in their words.'),
       heading('Three rules'),
@@ -160,6 +160,22 @@ export const CREATOR_GUIDES: readonly CreatorGuide[] = [
         'You said when it closes',
         'Your link is in your bio, caption or pinned comment',
         'You said you’re partnered'),
+    ],
+  },
+  {
+    id: 'editing', title: 'Edit your first cut', color: '#de762f',
+    sticker: { src: '/assets/sticker-product.webp', left: '28%', bottom: '-12%', width: '74%', turn: '4deg' },
+    left: [
+      heading('Build the sequence'),
+      list('steps', ['Open on the result', 'Start on the finished clip or the clearest product shot. Say what viewers are looking at.'],
+        ['Show one action', 'Cut to a close-up while you explain the step. Hold it long enough to see what changes.'],
+        ['Use the founder’s words', 'If you have an interview, choose one short answer. Keep the meaning and match the cut to a relevant shot.']),
+    ],
+    right: [
+      heading('Watch it twice'),
+      list('checks', 'Listen with headphones. Lower music until every word is clear and trim long pauses.',
+        'Watch once on mute. Fix caption spelling, use short lines and keep them clear of the platform controls.',
+        'End on the product and tell people where to find your campaign link. Leave the last frame up long enough to read.'),
     ],
   },
 ];

@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode, type RefObject } from 'react';
 import { founderDashboardPath } from '@proovd/shared';
 import { DATA_LINK_FEEDBACK, type FeedbackContent } from './founder-feedback-data.js';
+import type { RealFeedback } from './real-backers.js';
+import type { CreatorRequestView, MatchHistoryItem } from './api.js';
 import {
   CAMPAIGN_DAYS,
   MONEY_MADE,
@@ -28,6 +30,7 @@ import {
   type Range,
   type RealPost,
 } from './founder-home-data.js';
+import { initialPicture } from '../../lib/initialPicture.js';
 import {
   PAYOUT_BALANCE,
   PAYOUT_SETUP_POINTS,
@@ -64,7 +67,7 @@ export interface HomeKit {
    * Its picture opens their settings where the kit draws some (`settings`, 2026-11-20): the picture is then a
    * button, as the Founder's is. The Founder's own settings come from their account (`home-account`), not from here.
    */
-  head: { avatar: string; settings?: (panel: HeadPanel) => ReactNode } | null;
+  head: { avatar: string; settings?: (panel: HeadPanel) => ReactNode; news?: HeadNews } | null;
   /** The Founder's own picture beside their shop's name (2026-11-17); absent on the sample, which keeps its own. */
   avatar?: string;
   /**
@@ -83,6 +86,26 @@ export interface HomeKit {
    * posts ("theirs first, then samples").
    */
   real?: { posts: readonly RealPost[] };
+  /**
+   * Where a real campaign keeps the bonuses its Founder gifts (2026-11-29, the owner: a bonus has to reach the
+   * affiliate's own Money made). `saved` are the ones Proovd holds, by the creator's id on this homepage; `save`
+   * gifts one to the affiliate in that place. Once gifted it stays. Absent on the sample and in a demo, which keep
+   * their gifts for the visit.
+   */
+  gifting?: {
+    saved: Readonly<Record<string, number>>;
+    save: (creatorId: string, percent: number) => Promise<void>;
+  };
+  /**
+   * A real campaign's Review and History in Creator Management (2026-11-29, the owner: "make these actually
+   * work"): what each affiliate asked of the Founder, with the Founder's answer, and what has happened between
+   * them, by the creator's id on this homepage. Absent on the sample and in a demo, which keep the design's.
+   */
+  talk?: {
+    requests: Readonly<Record<string, readonly CreatorRequestView[]>>;
+    history: Readonly<Record<string, readonly MatchHistoryItem[]>>;
+    answer: (creatorId: string, requestId: string, answer: 'accept' | 'decline' | 'reply', reply?: string) => Promise<CreatorRequestView>;
+  };
   /**
    * The day a campaign's sim is on, 1 to 14 (2026-11-19): set by Admin, who moves it by hand, once Proovd has
    * accepted an affiliate's post. Every figure the homepage counts is read for that day (founder-home-data, "The
@@ -187,7 +210,7 @@ export const FOUNDER_KIT: HomeKit = {
     cutLabel: '(Your Cut)',
     withdrawHref: campaignId => founderDashboardPath(campaignId, 'payouts'),
     shares: MONEY_MADE.shares,
-    founderFace: `${ART}/founder-avatar.webp`,
+    founderFace: initialPicture('Mohab'),
     creatorFaces: [`${ART}/creator-portrait.webp`, `${ART}/creator-night.webp`, `${ART}/creator-spikes.webp`],
     progress: MONEY_PROGRESS,
     progressShown: MONEY_PROGRESS_SHOWN,
@@ -258,6 +281,10 @@ export interface HomeGifts {
   gifts: Readonly<Record<string, number>>;
   /** Gifts a creator a bonus, or with null takes it back. */
   gift: (creatorId: string, percent: number | null) => void;
+  /** A real campaign's: gifted is gifted, with no Undo, since the affiliate has been told. */
+  final?: boolean;
+  /** Why a gift did not save, by the creator's id (2026-11-29: it used to fall back without a word). */
+  problems?: Readonly<Record<string, string>>;
 }
 const HomeGiftsContext = createContext<HomeGifts | null>(null);
 /** The gifted bonuses, where the homepage keeps them; null on a screen drawn outside one. */
@@ -277,16 +304,30 @@ function keptGifts(homeId: string): Record<string, number> {
 const tenth = (value: number) => Math.round(value * 10) / 10;
 
 /**
- * How many percent of every sale the gifted bonuses move from the Founder to the creators: each creator's bonus,
- * weighed by their part of the sales, since a bonus is paid only on what that creator sells. To one decimal.
+ * How many percent of all the money raised the gifted bonuses move from the Founder to the creators: each
+ * creator's bonus on their own sales only, so it is weighed by their part of everything raised. To one decimal.
+ *
+ * Fixed 2026-11-29 (the owner: "why is the founder getting less money on everything because he gave one affiliate
+ * an extra"). It used to weigh a bonus by the creator's part of the listed creators' sales, and evenly before
+ * anybody had sold: a campaign with one affiliate then lost the whole bonus off the Founder's part of every sale,
+ * the ones that came in without them too. Now one who sells little moves little, one who sells a lot moves more,
+ * and before they have sold anything a bonus has moved nothing yet.
  */
-export function giftedPoints(gifts: Readonly<Record<string, number>>, creators: readonly LeaderboardCreator[]): number {
-  const sold = creators.reduce((sum, creator) => sum + creator.sold, 0);
-  const gifted = creators.filter(creator => (gifts[creator.id] ?? 0) > 0);
-  if (gifted.length === 0) return 0;
-  // Before anybody has sold anything there are no parts to weigh by: everyone counts the same.
-  const weight = (creator: LeaderboardCreator) => (sold > 0 ? creator.sold / sold : 1 / creators.length);
-  return tenth(gifted.reduce((sum, creator) => sum + gifts[creator.id]! * weight(creator), 0));
+export function giftedPoints(
+  gifts: Readonly<Record<string, number>>,
+  creators: readonly LeaderboardCreator[],
+  details: Readonly<Record<string, CreatorDetail>>,
+  raised: number,
+): number {
+  if (!(raised > 0)) return 0;
+  const salesOf = (creator: LeaderboardCreator) => {
+    const detail = details[creator.id];
+    return detail && detail.cut > 0 ? (detail.earned * 100) / detail.cut : 0;
+  };
+  return tenth(creators.reduce((sum, creator) => {
+    const bonus = gifts[creator.id] ?? 0;
+    return bonus > 0 ? sum + bonus * Math.min(1, salesOf(creator) / raised) : sum;
+  }, 0));
 }
 
 /** A homepage's kit with that many percent of every sale moved from the Founder's part to the creators'. */
@@ -311,16 +352,50 @@ export function kitWithBonus(kit: HomeKit, points: number): HomeKit {
  */
 export function HomeGiftsProvider({ homeId, children }: { homeId: string; children: ReactNode }) {
   const kit = useHomeKit();
-  const { creators } = useLeaderboard();
-  const [gifts, setGifts] = useState<Record<string, number>>(() => keptGifts(homeId));
-  const gift = useCallback((creatorId: string, percent: number | null) => setGifts(current => {
-    const next = { ...current };
-    if (percent === null || percent <= 0) delete next[creatorId]; else next[creatorId] = percent;
-    try { window.sessionStorage.setItem(giftsKey(homeId), JSON.stringify(next)); } catch { /* this visit only */ }
-    return next;
-  }), [homeId]);
-  const held = useMemo(() => ({ gifts, gift }), [gifts, gift]);
-  const counted = useMemo(() => kitWithBonus(kit, giftedPoints(gifts, creators)), [kit, gifts, creators]);
+  const { creators, details } = useLeaderboard();
+  const saving = kit.gifting;
+  const [kept, setKept] = useState<Record<string, number>>(() => (saving ? {} : keptGifts(homeId)));
+  const [problems, setProblems] = useState<Record<string, string>>({});
+  // A real campaign's gifts are the ones Proovd holds, with any just gifted or raised on this page until Proovd says
+  // so too: the higher of the two, since a gift only ever goes up (2026-11-29).
+  const gifts = useMemo(() => {
+    if (!saving) return kept;
+    const merged: Record<string, number> = { ...saving.saved };
+    for (const [id, percent] of Object.entries(kept)) merged[id] = Math.max(merged[id] ?? 0, percent);
+    return merged;
+  }, [kept, saving]);
+  const gift = useCallback((creatorId: string, percent: number | null) => {
+    if (saving) {
+      // Gifted is gifted: the affiliate is told, so there is nothing to take back.
+      if (percent === null || percent <= 0) return;
+      setKept(current => ({ ...current, [creatorId]: percent }));
+      setProblems(current => {
+        const next = { ...current };
+        delete next[creatorId];
+        return next;
+      });
+      saving.save(creatorId, percent).catch((caught: unknown) => {
+        setKept(current => {
+          const next = { ...current };
+          delete next[creatorId];
+          return next;
+        });
+        const said = (caught as { detail?: { whatHappened?: string } } | null)?.detail?.whatHappened;
+        const raise = (saving.saved[creatorId] ?? 0) > 0;
+        const lead = raise ? 'The bonus wasn’t raised.' : 'The bonus wasn’t gifted.';
+        setProblems(current => ({ ...current, [creatorId]: said ? `${lead} ${said}` : `${lead} Try again.` }));
+      });
+      return;
+    }
+    setKept(current => {
+      const next = { ...current };
+      if (percent === null || percent <= 0) delete next[creatorId]; else next[creatorId] = percent;
+      try { window.sessionStorage.setItem(giftsKey(homeId), JSON.stringify(next)); } catch { /* this visit only */ }
+      return next;
+    });
+  }, [homeId, saving]);
+  const held = useMemo(() => ({ gifts, gift, final: !!saving, problems }), [gifts, gift, saving, problems]);
+  const counted = useMemo(() => kitWithBonus(kit, giftedPoints(gifts, creators, details, kit.money.total)), [kit, gifts, creators, details]);
   return <HomeGiftsContext.Provider value={held}>
     <HomeKitProvider value={counted}>{children}</HomeKitProvider>
   </HomeGiftsContext.Provider>;
@@ -346,6 +421,15 @@ export function kitOnDay(kit: HomeKit, day: number): HomeKit {
   };
 }
 
+/**
+ * A bell in the head of a homepage that is somebody's own but no Founder's (the Creator's, 2026-11-29): what is new,
+ * counted on it, and the list it opens, which the kit draws. It sits just before their picture.
+ */
+export interface HeadNews {
+  unread: number;
+  panel: (panel: Omit<HeadPanel, 'picture'>) => ReactNode;
+}
+
 /** What a panel opened from the head's picture is given: whether it is open, the button it opens from, and the picture on it. */
 export interface HeadPanel {
   open: boolean;
@@ -365,6 +449,12 @@ export interface FeedbackKit {
    * and a sentence after them.
    */
   note?: { title: string; line: string };
+  /**
+   * A real campaign's own backers (2026-11-29, `real-backers.ts`): every pre-order its campaign page's checkout
+   * took, and the counts its answers make. `content` is then theirs too. Absent on the sample and in a demo, which
+   * keep the example.
+   */
+  real?: RealFeedback;
 }
 const OWN_FEEDBACK: FeedbackKit = { content: DATA_LINK_FEEDBACK };
 /** What Backers Feedback says: the kit's where it gives one, the page's own example otherwise. */

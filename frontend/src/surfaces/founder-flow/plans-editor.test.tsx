@@ -16,8 +16,9 @@ describe('plans editor',()=>{
  });
  it('edits perks and calls the save continuation for a complete plan',()=>{
   render(<PlansEditor {...base} card={filled}/>);
-  fireEvent.click(screen.getByRole('button',{name:'Remove feature 1'}));
-  expect(base.onPatch).toHaveBeenCalledWith({body:'Updates'});
+  expect(screen.queryByRole('button',{name:'Remove feature 1'})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Remove feature 2'}));
+  expect(base.onPatch).toHaveBeenCalledWith({body:'Access'});
   fireEvent.click(screen.getByRole('button',{name:'Next'}));
   expect(base.onNext).toHaveBeenCalled();
  });

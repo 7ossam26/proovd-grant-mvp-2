@@ -96,6 +96,15 @@ const schema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  /**
+   * Pre-orders on a local test server (2026-11-29, `payments/simulated-preorders.ts`): a Founder with no Stripe
+   * seller account gets a stand-in one, so a backer can pre-order with a test card and nothing reaches Stripe.
+   * Test mode and a loopback app only.
+   */
+  SIMULATED_PREORDERS: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
 
   // ── Auth (§5, §28.1, §28.2) ──────────────────────────────────────────────
   // Signs Better Auth sessions and reset links. Same length floor as
@@ -630,6 +639,10 @@ export function validateEnv(raw: Record<string, string | undefined> = process.en
   if (result.data.LOCAL_EMAIL_TESTING && (result.data.NODE_ENV === 'production' ||
       !['localhost', '127.0.0.1', '[::1]'].includes(new URL(result.data.APP_BASE_URL).hostname))) {
     throw new Error('LOCAL_EMAIL_TESTING requires a non-production loopback app.');
+  }
+  if (result.data.SIMULATED_PREORDERS && (result.data.NODE_ENV === 'production' || result.data.STRIPE_MODE !== 'test' ||
+      !['localhost', '127.0.0.1', '[::1]'].includes(new URL(result.data.APP_BASE_URL).hostname))) {
+    throw new Error('SIMULATED_PREORDERS requires a non-production, test-mode loopback app.');
   }
   return result.data;
 }

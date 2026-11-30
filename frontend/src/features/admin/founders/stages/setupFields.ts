@@ -105,6 +105,11 @@ export interface FounderPanelSupplement extends FounderPanel {
 
   launch?: {
     status?: string | null;
+    /** When the campaign reached Ready to launch, and when it launches by itself: two days on (2026-12-01). */
+    readySince?: string | null;
+    autoLaunchAt?: string | null;
+    /** A launch time already set (by hand, or once the two days were up). */
+    liveAt?: string | null;
     campaignVersion?: number | null;
     /**
      * Every launch-recap value the shared sections do not carry, already

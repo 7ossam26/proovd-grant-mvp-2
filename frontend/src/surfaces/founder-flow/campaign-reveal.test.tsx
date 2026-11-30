@@ -101,7 +101,7 @@ describe('campaign preview handoff', () => {
     expect(screen.queryByText(/While you wait for approval/)).toBeNull();
     const post = vi.spyOn(frame.contentWindow!, 'postMessage');
     const edit = [{ type: 'proovd:campaign:mode', mode: 'edit' }, window.location.origin];
-    fireEvent.click(screen.getByRole('button', { name: 'Edit my campaign' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit here' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(post).not.toHaveBeenCalledWith(...edit);
     message(frame, 'ready', { origin: 'https://untrusted.example' });
@@ -116,7 +116,7 @@ describe('campaign preview handoff', () => {
     const { frame } = renderScreen();
     message(frame, 'ready');
     const post = vi.spyOn(frame.contentWindow!, 'postMessage');
-    fireEvent.click(screen.getByRole('button', { name: 'Edit my campaign' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit here' }));
     expect(post).toHaveBeenCalledWith({ type: 'proovd:campaign:mode', mode: 'edit' }, window.location.origin);
   });
   it('keeps trusted back and continue navigation', () => {

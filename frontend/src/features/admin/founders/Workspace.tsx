@@ -58,6 +58,7 @@ import {
   type FounderWorkspaceDetail,
 } from './api.js';
 import { relativeTime } from './format.js';
+import { PostsWaiting } from './PostsWaiting.js';
 import { StageMenu } from './StageMenu.js';
 import { DecisionDialog } from './dialogs/DecisionDialog.js';
 import { DetailDialog } from './dialogs/DetailDialog.js';
@@ -578,6 +579,14 @@ export function Workspace({ prospectId, onBack }: Props) {
           </strong>
         </div>
       </section>
+
+      {/* Posts an affiliate handed in that wait on Admin (2026-11-29): above every stage, because they arrive at
+          any of them. Nothing is drawn while none wait. */}
+      <PostsWaiting
+        key={campaign?.campaignId ?? 'no-campaign'}
+        campaignId={campaign?.campaignId ?? null}
+        founderName={header.preferredName || header.legalName}
+      />
 
       {Screen ? (
         <Screen

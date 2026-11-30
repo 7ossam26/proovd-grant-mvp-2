@@ -22,7 +22,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { Button, Measure, Section, StatePanel, NO_ACTION } from '../../components/index.js';
+import { Button, Measure, Section, NO_ACTION, LoadFailure } from '../../components/index.js';
 import { PageLoading } from '../../features/public/states.js';
 import { PayoutOnboarding, type PayoutRole, type PayoutState } from './PayoutOnboarding.js';
 import { PayoutRequestError, recordReturn, requestOnboardingLink } from './api.js';
@@ -79,7 +79,7 @@ export function StripeReturn({ event }: StripeReturnProps) {
     return (
       <Section>
         <Measure>
-          <StatePanel
+          <LoadFailure
             state="We could not check your payout setup"
             whatHappened={failure}
             next="Nothing about your account has changed. Reload the page, or contact support if it keeps happening."

@@ -59,6 +59,10 @@
  * carries neither.
  */
 
+import { formalPitchAssetCampaign } from './decisions.js';
+import { pitchMedia } from './pitch-media.js';
+import type { ObjectStorage } from '../storage/object-storage.js';
+import { validPostUpload } from '../live/post-media.js';
 import { randomBytes } from 'node:crypto';
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
@@ -66,7 +70,7 @@ import { campaigns, campaignAffiliateAssociations, reservations } from '../db/sc
 import { affiliateProspects, affiliateShowcases } from '../db/schema/affiliates.js';
 import { affiliateSignupProfiles, currentAffiliateSignup } from '../db/schema/affiliate-signup.js';
 import { affiliateMatchDecisions, associationAdminOffers } from '../db/schema/admin-founder-panel.js';
-import { trackingLinks } from '../db/schema/decisions.js';
+import { creatorBonuses, trackingLinks } from '../db/schema/decisions.js';
 import { trackingLinkClicks } from '../db/schema/attribution.js';
 import { campaignVetting, founderClaimProfiles } from '../db/schema/vetting.js';
 import { campaignBuild } from '../db/schema/build.js';
@@ -75,6 +79,7 @@ import { secureTokens } from '../db/schema/tokens.js';
 import { campaignDrafts, founderProspects } from '../db/schema/invitations.js';
 import { auditEvents } from '../db/schema/integrity.js';
 import { creatorPostSubmissions } from '../db/schema/launch.js';
+import { creatorRequests } from '../db/schema/creator-requests.js';
 import { inspectMedia } from '../storage/media.js';
 import type { TokenService } from '../auth/token-service.js';
 import type { AuditWriter } from '../auth/audit.js';
@@ -89,6 +94,7 @@ import { assignProspectToCampaign } from './workspace/mutations.js';
 import { transitionAssociation } from './recruitment.js';
 import { AFFILIATE_CLAIM_PATH } from './invitation.js';
 import { channelTileOf } from './signup.js';
+import { directoryAudience } from './audience.js';
 import { correctOwnProfileField } from './creator-settings.js';
 import { EMPTY_SHOWCASE, type AffiliateShowcase } from './showcase-shape.js';
 import { readShowcase, readShowcases } from './showcase.js';
@@ -118,6 +124,7 @@ interface MatchRow {
   prospectId: string;
   addedAt: Date;
   offerBasisPoints: number;
+  kitRevokedAt: Date | null;
   founderDecision: MatchDecision | null;
   affiliateDecision: MatchDecision | null;
   endedAt: Date | null;
@@ -132,6 +139,7 @@ async function matchRows(db: Executor, where: SQL): Promise<MatchRow[]> {
       prospectId: campaignAffiliateAssociations.prospectId,
       addedAt: campaignAffiliateAssociations.createdAt,
       offerBasisPoints: associationAdminOffers.offerBasisPoints,
+      kitRevokedAt: campaignAffiliateAssociations.kitAccessRevokedAt,
       founderDecision: affiliateMatchDecisions.founderDecision,
       affiliateDecision: affiliateMatchDecisions.affiliateDecision,
       endedAt: affiliateMatchDecisions.endedAt,
@@ -153,7 +161,12 @@ async function matchRows(db: Executor, where: SQL): Promise<MatchRow[]> {
         sql`${campaignAffiliateAssociations.status}::text <> 'removed'`,
       ),
     )
-    .orderBy(asc(campaignAffiliateAssociations.createdAt), asc(campaignAffiliateAssociations.id));
+    // Admin's order first (2026-12-01); anyone not placed yet after them, oldest first.
+    .orderBy(
+      asc(sql`coalesce(${campaignAffiliateAssociations.displayOrder}, 2147483647)`),
+      asc(campaignAffiliateAssociations.createdAt),
+      asc(campaignAffiliateAssociations.id),
+    );
   return rows.map((row) => ({
     ...row,
     prospectId: row.prospectId!,
@@ -282,7 +295,21 @@ export interface MatchPost {
    * `removed` is an accepted post Admin took off afterwards (2026-11-20).
    */
   status: string;
+  /** The affiliate's own words about it (2026-11-30): a caption, and where and how it went out. Null when not written. */
+  caption: string | null;
+  description: string | null;
 }
+
+/** A submission row as a post. */
+const postOf = (row: typeof creatorPostSubmissions.$inferSelect): MatchPost => ({
+  id: row.id,
+  url: row.postUrl,
+  channel: row.channel,
+  submittedAt: row.submittedAt.toISOString(),
+  status: row.status,
+  caption: row.caption,
+  description: row.description,
+});
 
 /**
  * A post as Admin's own lists carry it (2026-11-20): with the picture a dashboard draws an accepted post by, so
@@ -296,6 +323,8 @@ export interface AdminMatchPost extends MatchPost {
   still: string | null;
   /** How far across the still the dashboard's frame looks: 0 its left edge, 100 its right. Null is the centre. */
   stillX: number | null;
+  /** The affiliate took it back themselves (2026-11-30): it is `removed`, and their own list leaves it off. */
+  withdrawn: boolean;
 }
 
 /** An accepted post Admin took off afterwards: it is listed with that state and counts nowhere. */
@@ -318,6 +347,9 @@ async function postsOf(db: Executor, associationIds: readonly string[]): Promise
       // Where the still is, never the picture itself: a held one can be most of a megabyte.
       still: stillForList,
       stillX: creatorPostSubmissions.stillX,
+      caption: creatorPostSubmissions.caption,
+      description: creatorPostSubmissions.description,
+      withdrawnAt: creatorPostSubmissions.withdrawnAt,
     })
     .from(creatorPostSubmissions)
     .where(inArray(creatorPostSubmissions.associationId, [...new Set(associationIds)]))
@@ -331,8 +363,11 @@ async function postsOf(db: Executor, associationIds: readonly string[]): Promise
       channel: row.channel,
       submittedAt: row.submittedAt.toISOString(),
       status: row.status,
+      caption: row.caption,
+      description: row.description,
       still: accepted ? adminPostStillAddress(row.id, row.still) : null,
       stillX: accepted ? row.stillX : null,
+      withdrawn: row.withdrawnAt !== null,
     });
     out.set(row.associationId, list);
   }
@@ -340,7 +375,9 @@ async function postsOf(db: Executor, associationIds: readonly string[]): Promise
 }
 
 /** A post as the affiliate's own list carries it: what they handed in and where its check stands, and nothing of Admin's. */
-const ownPost = (post: AdminMatchPost): MatchPost => ({ id: post.id, url: post.url, channel: post.channel, submittedAt: post.submittedAt, status: post.status });
+const ownPost = (post: AdminMatchPost): MatchPost => ({
+  id: post.id, url: post.url, channel: post.channel, submittedAt: post.submittedAt, status: post.status, caption: post.caption, description: post.description,
+});
 
 /* ── Admin: the affiliates set for one Founder ────────────────────────────── */
 
@@ -439,6 +476,46 @@ export async function listCampaignMatches(db: Database, campaignId: string): Pro
         };
       }),
   };
+}
+
+/**
+ * How many handed-in posts wait on Admin, campaign by campaign (2026-11-29): posts not checked yet, on the matches
+ * `listCampaignMatches` lists (a live offer, never a removed association), so the number beside a Founder is the
+ * number of posts their page offers to accept or send back. Archived campaigns are left out. One grouped read for
+ * any number of campaigns, or for all of them when none are named. A campaign with none is not in the answer.
+ */
+export async function countPostsAwaitingAdmin(db: Executor, campaignIds?: readonly string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  const ids = campaignIds ? [...new Set(campaignIds)].filter(isId) : null;
+  if (ids && ids.length === 0) return out;
+  const rows = await db
+    .select({
+      campaignId: campaignAffiliateAssociations.campaignId,
+      waiting: sql<number>`count(distinct ${creatorPostSubmissions.id})::int`,
+    })
+    .from(creatorPostSubmissions)
+    .innerJoin(campaignAffiliateAssociations, eq(campaignAffiliateAssociations.id, creatorPostSubmissions.associationId))
+    .innerJoin(
+      associationAdminOffers,
+      and(
+        eq(associationAdminOffers.associationId, campaignAffiliateAssociations.id),
+        isNull(associationAdminOffers.supersededAt),
+        isNull(associationAdminOffers.withdrawnAt),
+      ),
+    )
+    .innerJoin(campaigns, eq(campaigns.id, campaignAffiliateAssociations.campaignId))
+    .where(
+      and(
+        sql`${creatorPostSubmissions.status}::text = 'submitted'`,
+        isNotNull(campaignAffiliateAssociations.prospectId),
+        sql`${campaignAffiliateAssociations.status}::text <> 'removed'`,
+        isNull(campaigns.archivedAt),
+        ids ? inArray(campaignAffiliateAssociations.campaignId, ids) : undefined,
+      ),
+    )
+    .groupBy(campaignAffiliateAssociations.campaignId);
+  for (const row of rows) if (row.waiting > 0) out.set(row.campaignId, Number(row.waiting));
+  return out;
 }
 
 /** A percentage typed by Admin, as the basis points an offer stores. */
@@ -594,6 +671,50 @@ export async function removeCampaignMatch(
 }
 
 /**
+ * Admin's order for a Founder's affiliates (2026-12-01, the owner: "I want to order them from the admin by which
+ * affiliate appears first"). `order` is the affiliates set for this campaign, first to last, by association; each
+ * takes its place in it, in one transaction, with one audit row naming the order before and after. It must name
+ * exactly the affiliates set now, so an order made over a list that has since changed is refused rather than half
+ * applied.
+ */
+export async function orderCampaignMatches(
+  db: Database,
+  who: PanelActor,
+  input: { campaignId: string; order: unknown },
+): Promise<{ ok: true } | MatchRefusal> {
+  if (!isId(input.campaignId)) return refuse('not_found', 'There is no campaign at that address.');
+  const order = Array.isArray(input.order) && input.order.every((id) => typeof id === 'string' && isId(id)) ? (input.order as string[]) : null;
+  if (!order || new Set(order).size !== order.length) {
+    return refuse('invalid', 'The order must list each affiliate set for this Founder once.', 'Reload the list and move them again.');
+  }
+  const current = await matchRows(db, eq(campaignAffiliateAssociations.campaignId, input.campaignId));
+  const before = current.map((row) => row.associationId);
+  if (before.length !== order.length || !order.every((id) => before.includes(id))) {
+    return refuse('stale', 'The affiliates set for this Founder changed while you were ordering them.', 'Reload the list and move them again.');
+  }
+  await db.transaction(async (tx) => {
+    for (const [index, associationId] of order.entries()) {
+      await tx
+        .update(campaignAffiliateAssociations)
+        .set({ displayOrder: index, updatedAt: new Date() })
+        .where(and(eq(campaignAffiliateAssociations.id, associationId), eq(campaignAffiliateAssociations.campaignId, input.campaignId)));
+    }
+    await tx.insert(auditEvents).values({
+      actor: who.actor,
+      mfaContext: who.mfaContext,
+      reauthContext: who.reauthContext,
+      targetType: 'campaign',
+      targetId: input.campaignId,
+      action: 'affiliate.matches_reordered',
+      internalReason: 'Admin set the order the Founder sees their affiliates in.',
+      priorValue: { order: before },
+      newValue: { order },
+    });
+  });
+  return { ok: true };
+}
+
+/**
  * Whether any affiliate is set for this campaign now, not counting a
  * partnership that ended (2026-11-16). A Founder's invitation goes out only once
  * one is: their "It's a match" screen shows who was set, and it has nobody to
@@ -626,32 +747,6 @@ export interface AffiliateListRow {
   photo: string | null;
 }
 
-const directoryAudienceUnits: Record<string, [string, string]> = {
-  podcast: ['listener', 'listeners'], podcast_host: ['listener', 'listeners'],
-  newsletter: ['reader', 'readers'], newsletter_blog_operator: ['reader', 'readers'],
-  community: ['member', 'members'], community_owner: ['member', 'members'],
-  student: ['member', 'members'], student_affiliate: ['member', 'members'],
-  course: ['student', 'students'], course_instructor: ['student', 'students'],
-  niche_marketer: ['person', 'people'],
-};
-
-function directoryAudience(platform: string | null | undefined, stats: unknown, ...audiences: (string | null | undefined)[]): string | null {
-  const unit = directoryAudienceUnits[platform ?? ''];
-  const [singular, plural] = unit ?? ['follower', 'followers'];
-  const labels = new RegExp(unit
-    ? '^(?:(?:total|monthly|weekly|active|club|community|course|newsletter|blog|podcast|spotify|enrolled)\\s+)*(?:' + singular + '|' + plural + ')(?: count| reached)?$'
-    : '^total\\s+followers?(?:\\s+count)?$', 'i');
-  const manual = Array.isArray(stats) && stats.find(stat => typeof stat?.label === 'string' && labels.test(stat.label.trim()) && text(stat.value));
-  const quantity = /^[~≈<>]?[\d,.]+\s*[kmb]?\+?$/i;
-  const namedUnit = new RegExp('\\b(?:' + singular + '|' + plural + ')\\b', 'i');
-  for (const value of [text(manual?.value), ...audiences]) {
-    if (!value) continue;
-    if (namedUnit.test(value)) return value;
-    if (quantity.test(value) && (unit || manual)) return value + ' ' + (Number(value) === 1 ? singular : plural);
-    if (!unit || manual) return value;
-  }
-  return null;
-}
 
 /** Every affiliate on Proovd's list, newest first, with where their matches stand. */
 export async function listAffiliateAudiences(db: Database): Promise<(string | null)[]> {
@@ -1161,6 +1256,8 @@ export interface FounderMatch {
   bio: string | null;
   /** What this affiliate earns on each sale through their link. */
   percent: number;
+  /** The extra percent the Founder gifted them on their own sales (2026-11-29), or null. */
+  bonus: number | null;
   decision: MatchDecision | null;
   /** The affiliate's own answer, once they have given one. */
   affiliateDecision: MatchDecision | null;
@@ -1170,9 +1267,51 @@ export interface FounderMatch {
    * the numbers to weigh them by. As public as their handle.
    */
   showcase: AffiliateShowcase;
+  /** What they have asked of this Founder, newest first (2026-11-29). */
+  requests: RequestView[];
+  /** What has happened between them, oldest first (2026-11-29). */
+  history: HistoryItem[];
+  /** What they have sold and been clicked through their own link: the list is ordered by it (2026-11-29). */
+  performance: MatchPerformance;
 }
 
-function founderMatch(row: MatchRow, who: AffiliateFacts | undefined, showcase: AffiliateShowcase = EMPTY_SHOWCASE): FounderMatch {
+/**
+ * The bonus a Founder gifted each affiliate, by match (2026-11-29). A gift is
+ * §14.3's Creator-specific bonus with nothing to reach first (a threshold of
+ * 0), offered from the Founder's homepage: extra percent on that affiliate's
+ * own sales, from then on. One with a threshold counts once it is earned.
+ */
+export async function giftedBonuses(db: Database, associationIds: readonly string[]): Promise<Map<string, number>> {
+  if (associationIds.length === 0) return new Map();
+  const rows = await db
+    .select({ associationId: creatorBonuses.associationId, percent: creatorBonuses.additionalPercent, threshold: creatorBonuses.threshold, earned: creatorBonuses.earnedPercent })
+    .from(creatorBonuses)
+    .where(inArray(creatorBonuses.associationId, [...associationIds]));
+  const out = new Map<string, number>();
+  for (const row of rows) {
+    const percent = row.earned ?? (row.threshold === 0n ? row.percent : null);
+    // A raise is a new offer beside the first (0113): the highest is the one that counts, as it does at close.
+    if (percent !== null && percent > (out.get(row.associationId) ?? 0)) out.set(row.associationId, percent);
+  }
+  return out;
+}
+
+interface MatchExtras { requests: RequestView[]; history: HistoryItem[]; performance: MatchPerformance }
+const NO_EXTRAS: MatchExtras = { requests: [], history: [], performance: { orders: 0, salesCents: 0, clicks: 0 } };
+
+/** Each match's requests, history and performance, for the Founder's list. */
+async function extrasOf(db: Executor, rows: readonly MatchRow[]): Promise<Map<string, MatchExtras>> {
+  const ids = rows.map((row) => row.associationId);
+  const [requests, performance] = await Promise.all([requestsOf(db, ids), performanceOf(db, ids)]);
+  const history = await historyOf(db, rows, requests);
+  return new Map(ids.map((id) => [id, {
+    requests: requests.get(id) ?? [],
+    history: history.get(id) ?? [],
+    performance: performance.get(id) ?? NO_EXTRAS.performance,
+  }]));
+}
+
+function founderMatch(row: MatchRow, who: AffiliateFacts | undefined, showcase: AffiliateShowcase = EMPTY_SHOWCASE, bonus: number | null = null, extras: MatchExtras = NO_EXTRAS): FounderMatch {
   return {
     associationId: row.associationId,
     handle: who?.handle ?? null,
@@ -1183,10 +1322,12 @@ function founderMatch(row: MatchRow, who: AffiliateFacts | undefined, showcase: 
     niche: who?.niche ?? null,
     bio: who?.bio ?? null,
     percent: percentOf(row.offerBasisPoints),
+    bonus,
     decision: row.founderDecision,
     affiliateDecision: row.affiliateDecision,
     state: stateOf(row),
     showcase,
+    ...extras,
   };
 }
 
@@ -1195,8 +1336,8 @@ export async function listFounderMatches(db: Database, campaignId: string): Prom
   if (!isId(campaignId)) return [];
   const rows = await matchRows(db, eq(campaignAffiliateAssociations.campaignId, campaignId));
   const ids = rows.map((row) => row.prospectId);
-  const [facts, showcases] = await Promise.all([affiliateFacts(db, ids), readShowcases(db, ids)]);
-  return rows.map((row) => founderMatch(row, facts.get(row.prospectId), showcases.get(row.prospectId)));
+  const [facts, showcases, bonuses, extras] = await Promise.all([affiliateFacts(db, ids), readShowcases(db, ids), giftedBonuses(db, rows.map((row) => row.associationId)), extrasOf(db, rows)]);
+  return rows.map((row) => founderMatch(row, facts.get(row.prospectId), showcases.get(row.prospectId), bonuses.get(row.associationId) ?? null, extras.get(row.associationId)));
 }
 
 export async function founderSeesProspect(db: Database, userId: string, prospectId: string): Promise<boolean> {
@@ -1225,8 +1366,261 @@ export async function recordFounderDecision(
   const [after] = await matchRows(db, eq(campaignAffiliateAssociations.id, input.associationId));
   // The answer comes back as the list gives the match, with what they have to show: the screen puts it in the
   // profile's place, and one sent back without it would empty the card and the numbers until a reload.
-  const [facts, showcases] = await Promise.all([affiliateFacts(db, [match.prospectId]), readShowcases(db, [match.prospectId])]);
-  return { ok: true, match: founderMatch(after ?? match, facts.get(match.prospectId), showcases.get(match.prospectId)) };
+  const [facts, showcases, bonuses, extras] = await Promise.all([affiliateFacts(db, [match.prospectId]), readShowcases(db, [match.prospectId]), giftedBonuses(db, [match.associationId]), extrasOf(db, [after ?? match])]);
+  return { ok: true, match: founderMatch(after ?? match, facts.get(match.prospectId), showcases.get(match.prospectId), bonuses.get(match.associationId) ?? null, extras.get(match.associationId)) };
+}
+
+/**
+ * A bonus the Founder gifts one affiliate from their homepage (2026-11-29, the
+ * owner: it has to reach the affiliate's own Money made). Extra percent on that
+ * affiliate's own sales, from now until the campaign ends, and nobody else's:
+ * kept as §14.3's Creator-specific bonus with nothing to reach first (a
+ * threshold of 0), so the close counts it the same way. One per partnership;
+ * once gifted it stays, so an affiliate is never told a percent that is then
+ * taken back.
+ */
+export const GIFT_RANGE = { min: 3, max: 10 } as const;
+
+function isUniqueViolation(error: unknown): boolean {
+  let current: unknown = error;
+  while (current instanceof Error) {
+    if ((current as { code?: string }).code === '23505') return true;
+    current = current.cause;
+  }
+  return false;
+}
+
+export async function giftMatchBonus(
+  db: Database,
+  input: { campaignId: string; associationId: string; percent: unknown; founderUserId: string },
+): Promise<{ ok: true; bonus: number } | MatchRefusal> {
+  if (!isId(input.campaignId) || !isId(input.associationId)) return refuse('not_found', 'That affiliate is not one of your matches.');
+  const percent = input.percent;
+  if (typeof percent !== 'number' || !Number.isInteger(percent) || percent < GIFT_RANGE.min || percent > GIFT_RANGE.max) {
+    return refuse('out_of_range', `A bonus is a whole percent from ${GIFT_RANGE.min}% to ${GIFT_RANGE.max}%.`);
+  }
+  const [match] = await matchRows(
+    db,
+    and(eq(campaignAffiliateAssociations.campaignId, input.campaignId), eq(campaignAffiliateAssociations.id, input.associationId))!,
+  );
+  if (!match) return refuse('not_found', 'That affiliate is not one of your matches.');
+  if (match.endedAt) return refuse('ended', 'This partnership has ended.');
+  // Before they have answered too, it is part of what they are offered (2026-11-29: the owner gifted one who hadn't yet).
+  if (stateOf(match) === 'passed') return refuse('not_matched', 'This affiliate is not working with you, so there is no one to gift a bonus to.');
+  // A gifted bonus can be raised, never lowered (2026-11-29, the owner: "when I increase the bonus for an
+  // affiliate it doesn't show"): the affiliate was told, so a raise is a new, higher offer beside it (0113).
+  const given = await db.select({ percent: creatorBonuses.additionalPercent }).from(creatorBonuses).where(eq(creatorBonuses.associationId, match.associationId));
+  const current = given.reduce((top, row) => Math.max(top, row.percent), 0);
+  if (current === percent) return { ok: true, bonus: current };
+  if (current > percent) return refuse('already_decided', `${current}% is already gifted to this affiliate.`, 'A gifted bonus can be raised, never lowered.');
+  const actor = `founder:${input.founderUserId}`;
+  try {
+    await db.transaction(async (tx) => {
+      await tx.insert(creatorBonuses).values({
+        associationId: match.associationId,
+        campaignId: input.campaignId,
+        triggerUnit: 'attributed_subtotal_cents',
+        threshold: 0n,
+        additionalPercent: percent,
+        maxCombinedPercent: Math.round(percentOf(match.offerBasisPoints) + percent),
+        offeredBy: actor,
+      });
+      await tx.insert(auditEvents).values({
+        actor,
+        targetType: 'campaign_affiliate_association',
+        targetId: match.associationId,
+        action: 'decision.creator_bonus_offered',
+        internalReason: current
+          ? `Bonus raised from the Founder's homepage: from +${current}% to +${percent}% on this affiliate's own sales, from now until the campaign ends.`
+          : `Bonus gifted from the Founder's homepage: +${percent}% on this affiliate's own sales from now until the campaign ends.`,
+        priorValue: current ? { additionalPercent: current } : null,
+        newValue: { additionalPercent: percent, threshold: '0' },
+      });
+    });
+  } catch (error) {
+    // The same percent saved a moment ago (a second press): it is gifted.
+    if (isUniqueViolation(error)) return { ok: true, bonus: percent };
+    throw error;
+  }
+  return { ok: true, bonus: percent };
+}
+
+/* ── What a Creator asks of the Founder, and what has happened between them ── */
+
+/*
+ * 2026-11-29, the owner: the affiliate "can request to send a message to the
+ * founder at the bottom of the manage campaign page", and the Founder's Review
+ * and History tabs in Creator Management "actually work". A request is a change
+ * to the brand tone, a meeting, or a message; the Founder accepts, declines or
+ * replies, once. History is read from the records themselves: the match, the
+ * first post Proovd accepted, the first sale through their link, a bonus, and
+ * each request.
+ */
+
+export const REQUEST_KINDS = ['tone', 'meeting', 'message'] as const;
+export type RequestKind = (typeof REQUEST_KINDS)[number];
+export type RequestStatus = 'open' | 'accepted' | 'declined' | 'replied';
+export interface RequestView {
+  id: string;
+  kind: RequestKind;
+  /** For a tone, the tone asked for. */
+  detail: string | null;
+  message: string;
+  status: RequestStatus;
+  reply: string | null;
+  createdAt: string;
+  answeredAt: string | null;
+}
+export interface HistoryItem {
+  id: string;
+  at: string;
+  type: 'match' | 'post' | 'sale' | 'bonus' | 'request';
+  /** A bonus's percent, a request's kind, or a tone asked for; null otherwise. */
+  detail: string | null;
+}
+/** How they are doing through their own link: what the Founder's list is ordered by. */
+export interface MatchPerformance { orders: number; salesCents: number; clicks: number }
+
+/** At most this many asked and not yet answered, so a Founder is never flooded. */
+const MOST_OPEN_REQUESTS = 5;
+const COUNTED_RESERVATIONS = sql`${reservations.status}::text in ('reserved_active', 'pending_capture', 'captured')`;
+
+function requestView(row: typeof creatorRequests.$inferSelect): RequestView {
+  return {
+    id: row.id,
+    kind: row.kind as RequestKind,
+    detail: row.detail,
+    message: row.message,
+    status: row.status as RequestStatus,
+    reply: row.reply,
+    createdAt: row.createdAt.toISOString(),
+    answeredAt: row.answeredAt?.toISOString() ?? null,
+  };
+}
+
+/** Each match's requests, newest first. */
+async function requestsOf(db: Executor, associationIds: readonly string[]): Promise<Map<string, RequestView[]>> {
+  const out = new Map<string, RequestView[]>();
+  if (associationIds.length === 0) return out;
+  const rows = await db.select().from(creatorRequests)
+    .where(inArray(creatorRequests.associationId, [...associationIds]))
+    .orderBy(desc(creatorRequests.createdAt), desc(creatorRequests.id));
+  for (const row of rows) out.set(row.associationId, [...(out.get(row.associationId) ?? []), requestView(row)]);
+  return out;
+}
+
+/** What each match has sold and been clicked through its own link. */
+async function performanceOf(db: Executor, associationIds: readonly string[]): Promise<Map<string, MatchPerformance>> {
+  const out = new Map<string, MatchPerformance>();
+  if (associationIds.length === 0) return out;
+  const ids = [...associationIds];
+  const [sold, clicked] = await Promise.all([
+    db.select({
+      associationId: reservations.attributionAssociationId,
+      orders: count(),
+      cents: sql<string>`coalesce(sum(${reservations.rewardSubtotalCents}), 0)::text`,
+    }).from(reservations)
+      .where(and(inArray(reservations.attributionAssociationId, ids), COUNTED_RESERVATIONS))
+      .groupBy(reservations.attributionAssociationId),
+    db.select({ associationId: trackingLinkClicks.associationId, clicks: count() }).from(trackingLinkClicks)
+      .where(and(inArray(trackingLinkClicks.associationId, ids), eq(trackingLinkClicks.outcome, 'attributed')))
+      .groupBy(trackingLinkClicks.associationId),
+  ]);
+  for (const id of ids) out.set(id, { orders: 0, salesCents: 0, clicks: 0 });
+  for (const row of sold) if (row.associationId) out.set(row.associationId, { ...out.get(row.associationId)!, orders: Number(row.orders), salesCents: Number(row.cents) });
+  for (const row of clicked) out.set(row.associationId, { ...out.get(row.associationId)!, clicks: Number(row.clicks) });
+  return out;
+}
+
+/** What has happened between the Founder and each match, oldest first. */
+async function historyOf(
+  db: Executor,
+  rows: readonly MatchRow[],
+  requests: Map<string, RequestView[]>,
+): Promise<Map<string, HistoryItem[]>> {
+  const out = new Map<string, HistoryItem[]>();
+  const ids = rows.map((row) => row.associationId);
+  if (ids.length === 0) return out;
+  const [decided, posts, sales, bonuses] = await Promise.all([
+    db.select({ associationId: affiliateMatchDecisions.associationId, founderAt: affiliateMatchDecisions.founderDecidedAt, affiliateAt: affiliateMatchDecisions.affiliateDecidedAt })
+      .from(affiliateMatchDecisions).where(inArray(affiliateMatchDecisions.associationId, ids)),
+    db.select({ associationId: creatorPostSubmissions.associationId, id: creatorPostSubmissions.id, at: sql<Date>`coalesce(${creatorPostSubmissions.verifiedAt}, ${creatorPostSubmissions.submittedAt})` })
+      .from(creatorPostSubmissions)
+      .where(and(inArray(creatorPostSubmissions.associationId, ids), sql`${creatorPostSubmissions.status}::text = 'passed'`))
+      .orderBy(asc(sql`coalesce(${creatorPostSubmissions.verifiedAt}, ${creatorPostSubmissions.submittedAt})`)),
+    db.select({ associationId: reservations.attributionAssociationId, id: reservations.id, at: sql<Date>`coalesce(${reservations.reservedAt}, ${reservations.createdAt})` })
+      .from(reservations)
+      .where(and(inArray(reservations.attributionAssociationId, ids), COUNTED_RESERVATIONS))
+      .orderBy(asc(sql`coalesce(${reservations.reservedAt}, ${reservations.createdAt})`)),
+    db.select({ associationId: creatorBonuses.associationId, id: creatorBonuses.id, at: creatorBonuses.createdAt, percent: creatorBonuses.additionalPercent })
+      .from(creatorBonuses).where(inArray(creatorBonuses.associationId, ids)),
+  ]);
+  const when = (value: Date | string) => new Date(value).toISOString();
+  for (const row of rows) {
+    const id = row.associationId;
+    const items: HistoryItem[] = [];
+    const answers = decided.find((entry) => entry.associationId === id);
+    if (stateOf(row) === 'matched' && answers?.founderAt && answers.affiliateAt) {
+      items.push({ id: `match:${id}`, at: when(answers.founderAt > answers.affiliateAt ? answers.founderAt : answers.affiliateAt), type: 'match', detail: null });
+    }
+    const post = posts.find((entry) => entry.associationId === id);
+    if (post) items.push({ id: `post:${post.id}`, at: when(post.at), type: 'post', detail: null });
+    const sale = sales.find((entry) => entry.associationId === id);
+    if (sale) items.push({ id: `sale:${sale.id}`, at: when(sale.at), type: 'sale', detail: null });
+    // The bonus gifted, and each raise of it (0113), as Proovd recorded them.
+    for (const bonus of bonuses.filter((entry) => entry.associationId === id)) {
+      items.push({ id: `bonus:${bonus.id}`, at: when(bonus.at), type: 'bonus', detail: String(bonus.percent) });
+    }
+    for (const request of requests.get(id) ?? []) items.push({ id: `request:${request.id}`, at: request.createdAt, type: 'request', detail: request.kind === 'tone' ? `tone:${request.detail ?? ''}` : request.kind });
+    out.set(id, items.sort((a, b) => a.at.localeCompare(b.at)));
+  }
+  return out;
+}
+
+export async function sendCreatorRequest(
+  db: Database,
+  input: { userId: string; associationId: string; kind: unknown; detail: unknown; message: unknown },
+): Promise<{ ok: true; request: RequestView } | MatchRefusal> {
+  const match = await ownMatch(db, input.userId, input.associationId);
+  if (!match) return NOT_YOURS();
+  if (stateOf(match) !== 'matched') return refuse('not_matched', 'You can write to the founder once you have both accepted.');
+  const kind = REQUEST_KINDS.find((each) => each === input.kind);
+  if (!kind) return refuse('invalid_value', 'Choose what it is about: the brand tone, a meeting, or a message.');
+  const message = text(input.message);
+  if (!message || message.length > 1000) return refuse('invalid_value', 'Write what you want to say, in up to 1,000 characters.');
+  const detail = kind === 'tone' ? text(input.detail) : null;
+  if (kind === 'tone' && (!detail || detail.length > 40)) return refuse('invalid_value', 'Say the tone you have in mind, in a word or two.');
+  const [open] = await db.select({ count: count() }).from(creatorRequests)
+    .where(and(eq(creatorRequests.associationId, match.associationId), eq(creatorRequests.status, 'open')));
+  if (Number(open?.count ?? 0) >= MOST_OPEN_REQUESTS) {
+    return refuse('too_many', `You have ${MOST_OPEN_REQUESTS} requests waiting on the founder.`, 'Wait for an answer before sending another.');
+  }
+  const [row] = await db.insert(creatorRequests).values({ associationId: match.associationId, campaignId: match.campaignId, kind, detail, message }).returning();
+  return { ok: true, request: requestView(row!) };
+}
+
+export async function answerCreatorRequest(
+  db: Database,
+  input: { campaignId: string; associationId: string; requestId: string; answer: unknown; reply: unknown },
+): Promise<{ ok: true; request: RequestView } | MatchRefusal> {
+  if (!isId(input.campaignId) || !isId(input.associationId) || !isId(input.requestId)) return refuse('not_found', 'That request is not one of yours.');
+  const answer = input.answer === 'accept' ? 'accepted' : input.answer === 'decline' ? 'declined' : input.answer === 'reply' ? 'replied' : null;
+  if (!answer) return refuse('invalid_value', 'The answer is accept, decline or reply.');
+  const reply = answer === 'replied' ? text(input.reply) : null;
+  if (answer === 'replied' && (!reply || reply.length > 1000)) return refuse('invalid_value', 'Write your reply, in up to 1,000 characters.');
+  const [row] = await db.update(creatorRequests)
+    .set({ status: answer, reply, answeredAt: new Date() })
+    .where(and(
+      eq(creatorRequests.id, input.requestId),
+      eq(creatorRequests.associationId, input.associationId),
+      eq(creatorRequests.campaignId, input.campaignId),
+      eq(creatorRequests.status, 'open'),
+    ))
+    .returning();
+  if (row) return { ok: true, request: requestView(row) };
+  const [exists] = await db.select({ id: creatorRequests.id }).from(creatorRequests)
+    .where(and(eq(creatorRequests.id, input.requestId), eq(creatorRequests.associationId, input.associationId), eq(creatorRequests.campaignId, input.campaignId)));
+  return exists ? refuse('already_decided', 'That request has been answered already.') : refuse('not_found', 'That request is not one of yours.');
 }
 
 /* ── The affiliate's side ─────────────────────────────────────────────────── */
@@ -1256,12 +1650,17 @@ export interface AffiliatePitch {
   competition: string | null;
   /** Percent of each sale through the affiliate's link. */
   commission: number;
+  /** The extra percent the Founder gifted them on their own sales (2026-11-29), or null. */
+  bonus: number | null;
+  /** What they have asked the Founder, newest first, with each answer (2026-11-29). */
+  requests: RequestView[];
+  media: ReturnType<typeof pitchMedia>;
   shots: string[];
   logo: string | null;
   colors: string[];
   /** The brand voice words the Founder chose. */
   tones: string[];
-  socials: { instagram?: string; tiktok?: string; discord?: string };
+  socials: { instagram?: string; tiktok?: string; x?: string; youtube?: string; discord?: string; website?: string };
   decision: MatchDecision | null;
   founderDecision: MatchDecision | null;
   state: MatchState;
@@ -1279,6 +1678,11 @@ export interface AffiliatePitch {
   sim: { day: number; days: number; place: number } | null;
   /** The posts they handed in for it, newest first. */
   posts: MatchPost[];
+  /**
+   * The campaign's goal (2026-11-29, the owner: "the affiliate should also know the goal in the pitch"): how many
+   * backers it needs (its order threshold), and in how many days. Null while the Founder has set none.
+   */
+  goal: { backers: number; days: number; creators: number } | null;
 }
 
 /** The §8 prospect a signed-in affiliate is. Null for an account that is not one. */
@@ -1294,25 +1698,49 @@ async function prospectOf(db: Executor, userId: string): Promise<string | null> 
 
 const firstWord = (value: string | null): string | null => value?.trim().split(/\s+/)[0] ?? null;
 
-function socialsOf(urls: readonly string[]): AffiliatePitch['socials'] {
+/**
+ * Where the campaign is found, by kind: every link the Founder gave on the Socials step (Instagram, X, TikTok and
+ * their website, 2026-11-30: X and the website used to be dropped), and their community. A link that is none of
+ * the named places is their website; the community's link is never taken for it.
+ */
+function socialsOf(urls: readonly string[], community: string | null = null): AffiliatePitch['socials'] {
   const out: AffiliatePitch['socials'] = {};
-  for (const url of urls) {
+  for (const url of [...urls, ...(community ? [community] : [])]) {
     let host: string;
     try {
       const parsed = new URL(url);
       if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') continue;
-      host = parsed.hostname.replace(/^www\./, '');
+      host = parsed.hostname.replace(/^(www|m|mobile)\./, '');
     } catch {
       continue;
     }
-    if (!out.instagram && (host === 'instagram.com' || host.endsWith('.instagram.com'))) out.instagram = url;
-    else if (!out.tiktok && (host === 'tiktok.com' || host.endsWith('.tiktok.com'))) out.tiktok = url;
-    else if (!out.discord && (host === 'discord.gg' || host === 'discord.com' || host.endsWith('.discord.com'))) out.discord = url;
+    const on = (...names: string[]) => names.some((name) => host === name || host.endsWith(`.${name}`));
+    if (on('instagram.com')) out.instagram ??= url;
+    else if (on('tiktok.com')) out.tiktok ??= url;
+    else if (on('x.com', 'twitter.com')) out.x ??= url;
+    else if (on('youtube.com', 'youtu.be')) out.youtube ??= url;
+    else if (on('discord.gg', 'discord.com')) out.discord ??= url;
+    else if (url !== community) out.website ??= url;
   }
   return out;
 }
 
 const DAY = 86_400_000;
+
+/**
+ * Who is going for each campaign's goal (2026-11-30, the owner: "the goal across you and n creators"): its
+ * matches that have not ended and that nobody passed on, by campaign.
+ */
+async function goingFor(db: Executor, campaignIds: readonly string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (campaignIds.length === 0) return out;
+  for (const row of await matchRows(db, inArray(campaignAffiliateAssociations.campaignId, [...new Set(campaignIds)]))) {
+    const state = stateOf(row);
+    if (state === 'ended' || state === 'passed') continue;
+    out.set(row.campaignId, [...(out.get(row.campaignId) ?? []), row.associationId]);
+  }
+  return out;
+}
 
 /**
  * Each match's place among its campaign's matches that have not ended, counted
@@ -1505,11 +1933,14 @@ export async function readAffiliateMatches(
   const clicksOf = new Map(clickRows.map((row) => [row.associationId, Number(row.clicks)]));
   const ordersOf = new Map(orderRows.map((row) => [row.associationId, row]));
   const posts = await postsOf(db, associationIds);
+  const bonuses = await giftedBonuses(db, associationIds);
+  const requests = await requestsOf(db, associationIds);
   // Only for a campaign whose sim has started: where each of its matches stands.
   const placeOf = await placesOf(
     db,
     campaignRows.filter((row) => row.simDay !== null).map((row) => row.id),
   );
+  const going = await goingFor(db, campaignIds);
 
   const pitches: AffiliatePitch[] = [];
   for (const row of rows) {
@@ -1537,8 +1968,11 @@ export async function readAffiliateMatches(
       story: text(workspaceOf.get(row.campaignId)?.story) ?? content.story,
       competition: text(vetting?.competition),
       commission: percentOf(row.offerBasisPoints),
-      shots: content.visuals.filter((visual) => visual.kind === 'image').map((visual) => visual.src),
-      logo: content.logo?.src ?? null,
+      bonus: bonuses.get(row.associationId) ?? null,
+      requests: requests.get(row.associationId) ?? [],
+      media: row.kitRevokedAt ? { visuals: [], audio: null, transcript: null } : pitchMedia(content),
+      shots: row.kitRevokedAt ? [] : content.visuals.filter((visual) => visual.kind === 'image').map((visual) => visual.src),
+      logo: row.kitRevokedAt ? null : content.logo?.src ?? null,
       // The pitch's screens take plain colours only, so a gradient in the page's palette gives its first stop here.
       colors: paletteHexes(content.colors.join('\n')),
       // The Voice step stores the chosen words on its first line.
@@ -1548,7 +1982,7 @@ export async function readAffiliateMatches(
         .map((word) => word.trim())
         .filter(Boolean)
         .slice(0, 6),
-      socials: socialsOf([...content.socials.map((social) => social.url), ...(content.communityUrl ? [content.communityUrl] : [])]),
+      socials: socialsOf(content.socials.map((social) => social.url), content.communityUrl ?? null),
       decision: row.affiliateDecision,
       founderDecision: row.founderDecision,
       state,
@@ -1569,7 +2003,15 @@ export async function readAffiliateMatches(
         state === 'matched' && campaign != null && campaign.simDay !== null
           ? { day: campaign.simDay, days: CAMPAIGN_RUN_DAYS, place: placeOf.get(row.associationId) ?? 0 }
           : null,
-      posts: (posts.get(row.associationId) ?? []).map(ownPost),
+      posts: (posts.get(row.associationId) ?? []).filter((post) => !post.withdrawn).map(ownPost),
+      goal: content.orderThreshold
+        ? {
+            backers: content.orderThreshold,
+            days: live ? days : CAMPAIGN_RUN_DAYS,
+            // The other creators going for it with them.
+            creators: (going.get(row.campaignId) ?? []).filter((id) => id !== row.associationId).length,
+          }
+        : null,
     });
   }
   return { profile, pitches };
@@ -1631,7 +2073,12 @@ export async function endAffiliateMatch(
 
 /* ── The affiliate hands in a post ────────────────────────────────────────── */
 
-const POST_CHANNELS = new Set(['tiktok', 'instagram', 'youtube', 'other']);
+export async function canUploadMatchPost(db: Database, userId: string, associationId: string) {
+  const match = await ownMatch(db, userId, associationId);
+  return !!match && stateOf(match) === 'matched';
+}
+
+const POST_CHANNELS = new Set(['tiktok', 'instagram', 'youtube', 'x', 'newsletter', 'community', 'course', 'student', 'niche_marketer', 'podcast', 'other']);
 const isWebAddress = (value: string): boolean => {
   try {
     const url = new URL(value);
@@ -1651,7 +2098,8 @@ const isWebAddress = (value: string): boolean => {
  */
 export async function submitMatchPost(
   db: Database,
-  input: { userId: string; associationId: string; url: unknown; channel: unknown },
+  input: { userId: string; associationId: string; url: unknown; channel: unknown; caption?: unknown; description?: unknown },
+  storage?: ObjectStorage,
 ): Promise<{ ok: true; post: MatchPost; campaignId: string; alreadyHandedIn: boolean } | MatchRefusal> {
   const match = await ownMatch(db, input.userId, input.associationId);
   if (!match) return NOT_YOURS();
@@ -1659,10 +2107,16 @@ export async function submitMatchPost(
     return refuse('not_matched', 'Posts are handed in once you and the founder have both accepted.', 'Nothing was handed in.');
   }
   const url = text(input.url);
-  if (!url || url.length > 2000 || !isWebAddress(url)) {
+  const upload = url?.startsWith('/api/post-media/');
+  if (upload && !await validPostUpload(storage, input.associationId, url)) {
+    return refuse('invalid_value', 'The file could not be verified. Choose the original file and try again.', 'Nothing was handed in.');
+  }
+  if (!url || url.length > 2000 || (!upload && !isWebAddress(url))) {
     return refuse('invalid_value', 'Paste the whole link to your post, starting with https://', 'Nothing was handed in.');
   }
   const channel = typeof input.channel === 'string' && POST_CHANNELS.has(input.channel) ? input.channel : null;
+  const words = postWords(input);
+  if (!words.ok) return refuse('invalid_value', words.message, 'Nothing was handed in.');
   const actor = `user:${input.userId}`;
 
   const [inserted] = await db
@@ -1672,6 +2126,8 @@ export async function submitMatchPost(
       campaignId: match.campaignId,
       postUrl: url,
       channel,
+      caption: words.caption,
+      description: words.description,
       submittedAt: new Date(),
       submittedBy: actor,
     })
@@ -1703,6 +2159,25 @@ export async function submitMatchPost(
         .from(creatorPostSubmissions)
         .where(and(eq(creatorPostSubmissions.associationId, match.associationId), eq(creatorPostSubmissions.postUrl, url)))
         .limit(1);
+  // The same link as a post they took back themselves (2026-11-30): it is theirs again, with what they wrote now,
+  // and Proovd checks it again.
+  if (!inserted && row?.withdrawnAt) {
+    const [back] = await db
+      .update(creatorPostSubmissions)
+      .set({ withdrawnAt: null, status: 'submitted', channel: channel ?? row.channel, caption: words.caption, description: words.description, updatedAt: new Date() })
+      .where(eq(creatorPostSubmissions.id, row.id))
+      .returning();
+    await db.insert(auditEvents).values({
+      actor,
+      targetType: 'campaign_affiliate_association',
+      targetId: match.associationId,
+      action: 'creator_post.handed_in_again',
+      internalReason: 'A post the affiliate had taken back was handed in again, for Proovd to check again (§17).',
+      priorValue: { status: row.status, withdrawnAt: row.withdrawnAt.toISOString() },
+      newValue: { submissionId: row.id, status: 'submitted' },
+    });
+    return { ok: true, campaignId: match.campaignId, alreadyHandedIn: false, post: postOf(back ?? row) };
+  }
   // The same link as a post Admin removed (2026-11-20): answering "handed in" would say it is being checked again,
   // and it is not. Said plainly instead.
   if (!inserted && row?.status === REMOVED) {
@@ -1716,8 +2191,123 @@ export async function submitMatchPost(
     ok: true,
     campaignId: match.campaignId,
     alreadyHandedIn: !inserted,
-    post: { id: row!.id, url: row!.postUrl, channel: row!.channel, submittedAt: row!.submittedAt.toISOString(), status: row!.status },
+    post: postOf(row!),
   };
+}
+
+/* ── The affiliate's own words about a post, and taking it back (2026-11-30) ─ */
+
+/** The longest caption and description an affiliate can write about a post. */
+export const POST_CAPTION_MAX = 220;
+export const POST_DESCRIPTION_MAX = 1500;
+
+/** What they wrote about the post, tidied: each optional, each within its limit. */
+function postWords(input: { caption?: unknown; description?: unknown }):
+  | { ok: true; caption: string | null; description: string | null }
+  | { ok: false; message: string } {
+  const read = (value: unknown) => (typeof value === 'string' ? value.replace(/\r\n?/g, '\n').trim() : '');
+  const caption = read(input.caption).replace(/\s+/g, ' ');
+  const description = read(input.description);
+  if ((input.caption !== undefined && input.caption !== null && typeof input.caption !== 'string')
+    || (input.description !== undefined && input.description !== null && typeof input.description !== 'string')) {
+    return { ok: false, message: 'Write the caption and the description as words.' };
+  }
+  if (caption.length > POST_CAPTION_MAX) return { ok: false, message: `Keep the caption to ${POST_CAPTION_MAX} characters. Yours is ${caption.length}.` };
+  if (description.length > POST_DESCRIPTION_MAX) {
+    return { ok: false, message: `Keep the description to ${POST_DESCRIPTION_MAX} characters. Yours is ${description.length}.` };
+  }
+  return { ok: true, caption: caption || null, description: description || null };
+}
+
+/**
+ * Where a post can still be changed or taken back by its affiliate: waiting for Proovd, accepted, or sent back for
+ * a change. A rejected post is under §17's enforcement review, and one Proovd removed is Proovd's: both stay as
+ * they are.
+ */
+const THEIRS_TO_CHANGE = new Set(['submitted', 'passed', 'correction_needed']);
+
+/** One of the signed-in affiliate's own posts, with the match it is on; a refusal when it isn't theirs to change. */
+async function ownPostRow(db: Database, input: { userId: string; associationId: string; postId: string }) {
+  const NO_POST = refuse('not_found', 'That post is not one of yours.', 'Reload the page to see your posts. Nothing has changed.');
+  if (!isId(input.postId)) return { refusal: NO_POST } as const;
+  const match = await ownMatch(db, input.userId, input.associationId);
+  if (!match) return { refusal: NOT_YOURS() } as const;
+  const [row] = await db
+    .select()
+    .from(creatorPostSubmissions)
+    .where(and(eq(creatorPostSubmissions.id, input.postId), eq(creatorPostSubmissions.associationId, match.associationId)))
+    .limit(1);
+  if (!row || row.withdrawnAt) return { refusal: NO_POST } as const;
+  if (!THEIRS_TO_CHANGE.has(row.status)) {
+    return {
+      refusal: refuse(
+        'not_changeable',
+        row.status === REMOVED ? 'Proovd removed this post, so it can’t be changed.' : 'Proovd is reviewing this post, so it can’t be changed or removed now.',
+        'Nothing has changed. Contact support and a person will help.',
+      ),
+    } as const;
+  }
+  return { match, row } as const;
+}
+
+/**
+ * An affiliate changes what they wrote about one of their posts, and where it went up (2026-11-30, the owner: "I
+ * need to also be able to remove or edit the post"). The post itself, its link or file, is the submission's fact
+ * and never changes (0020): a different one is handed in as a new post. Proovd's check of it stands as it is.
+ */
+export async function editMatchPost(
+  db: Database,
+  input: { userId: string; associationId: string; postId: string; caption?: unknown; description?: unknown; channel?: unknown },
+): Promise<{ ok: true; post: MatchPost } | MatchRefusal> {
+  const found = await ownPostRow(db, input);
+  if ('refusal' in found) return found.refusal!;
+  const words = postWords(input);
+  if (!words.ok) return refuse('invalid_value', words.message);
+  const channel = typeof input.channel === 'string' && POST_CHANNELS.has(input.channel) ? input.channel : found.row.channel;
+  const [row] = await db
+    .update(creatorPostSubmissions)
+    .set({ caption: words.caption, description: words.description, channel, updatedAt: new Date() })
+    .where(eq(creatorPostSubmissions.id, found.row.id))
+    .returning();
+  await db.insert(auditEvents).values({
+    actor: `user:${input.userId}`,
+    targetType: 'campaign_affiliate_association',
+    targetId: found.match.associationId,
+    action: 'creator_post.edited',
+    internalReason: 'The affiliate changed what they wrote about a post they handed in. The post itself and Proovd’s check of it are unchanged.',
+    priorValue: { submissionId: found.row.id, caption: found.row.caption, description: found.row.description, channel: found.row.channel },
+    newValue: { submissionId: found.row.id, caption: words.caption, description: words.description, channel },
+  });
+  return { ok: true, post: postOf(row ?? found.row) };
+}
+
+/**
+ * An affiliate takes one of their posts back (2026-11-30). A submission is never deleted (0020), so it becomes
+ * `removed` (0098), as one Admin removed does, with when they took it back: it stops counting, the Founder no
+ * longer sees it, and it is off their own list. Nothing else changes: a link paused for a change stays paused
+ * until Proovd accepts a post. Handing the same link in again brings it back to be checked again.
+ */
+export async function withdrawMatchPost(
+  db: Database,
+  input: { userId: string; associationId: string; postId: string },
+): Promise<{ ok: true } | MatchRefusal> {
+  const found = await ownPostRow(db, input);
+  if ('refusal' in found) return found.refusal!;
+  const now = new Date();
+  await db
+    .update(creatorPostSubmissions)
+    .set({ status: REMOVED, withdrawnAt: now, updatedAt: now })
+    .where(and(eq(creatorPostSubmissions.id, found.row.id), isNull(creatorPostSubmissions.withdrawnAt)));
+  await db.insert(auditEvents).values({
+    actor: `user:${input.userId}`,
+    targetType: 'campaign_affiliate_association',
+    targetId: found.match.associationId,
+    action: 'creator_post.withdrawn',
+    internalReason: 'The affiliate took back a post they handed in. It no longer counts and is not shown to the Founder; nothing else changes.',
+    priorValue: { submissionId: found.row.id, status: found.row.status },
+    newValue: { submissionId: found.row.id, status: REMOVED, withdrawnAt: now.toISOString() },
+  });
+  return { ok: true };
 }
 
 /* ── Admin decides a post ─────────────────────────────────────────────────── */
@@ -1802,7 +2392,7 @@ export async function decideMatchPost(
     campaignId: row.campaignId,
     associationId: row.associationId,
     simDay: await readSimDay(db, row.campaignId),
-    post: { id: row.id, url: row.postUrl, channel: row.channel, submittedAt: row.submittedAt.toISOString(), status: row.status },
+    post: postOf(row),
   };
 }
 
@@ -1858,7 +2448,7 @@ export async function removeMatchPost(
     campaignId: row.campaignId,
     associationId: row.associationId,
     simDay: await readSimDay(db, row.campaignId),
-    post: { id: row.id, url: row.postUrl, channel: row.channel, submittedAt: row.submittedAt.toISOString(), status: row.status },
+    post: postOf(row),
   };
 }
 
@@ -1907,20 +2497,23 @@ export async function affiliateAsset(
   db: Database,
   input: { userId: string; associationId: string; assetId: string },
 ): Promise<{ storageKey: string; contentType: string } | null> {
-  if (!isId(input.assetId)) return null;
+  if (!isId(input.assetId) || !isId(input.associationId)) return null;
   const match = await ownMatch(db, input.userId, input.associationId);
-  if (!match) return null;
+  if (match?.kitRevokedAt) return null;
+  const campaignId = match?.campaignId ?? await formalPitchAssetCampaign(db, input.associationId, input.userId);
+  if (!campaignId) return null;
   const [asset] = await db
     .select({ storageKey: campaignAssets.storageKey, contentType: campaignAssets.contentType })
     .from(campaignAssets)
     .where(
       and(
         eq(campaignAssets.id, input.assetId),
-        eq(campaignAssets.campaignId, match.campaignId),
+        eq(campaignAssets.campaignId, campaignId),
         eq(campaignAssets.state, 'stored'),
         isNull(campaignAssets.removedAt),
         // The page a matched creator sees plays the interview's recording too (2026-11-16).
-        inArray(campaignAssets.purpose, ['visual', 'logo', 'interview_audio']),
+        isNotNull(campaignAssets.approvedAt),
+        inArray(campaignAssets.purpose, ['visual', 'workflow_shot', 'logo', 'interview_audio']),
       ),
     )
     .limit(1);

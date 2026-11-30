@@ -630,7 +630,10 @@ describe('deviation 2 · the acknowledgement carries no message and cannot be un
       'acknowledgeable',
       'acknowledgedAt',
       'associationId',
+      // What the affiliate wrote about the post for the Founder to read (2026-11-30): their own words, not the record.
+      'caption',
       'channel',
+      'description',
       'postUrl',
       'publicHandle',
       'status',

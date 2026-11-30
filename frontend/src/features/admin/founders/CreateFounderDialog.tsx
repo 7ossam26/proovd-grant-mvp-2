@@ -28,6 +28,7 @@
  */
 
 import { useState, type FormEvent } from 'react';
+import { FounderPhoneInput, PHONE_SHORT, founderPhone } from './FounderPhoneInput.js';
 import { AdminRequestError } from './api.js';
 import { US_LOCATIONS } from './us-locations.js';
 import { Overlay } from './dialogs/Overlay.js';
@@ -59,6 +60,8 @@ interface Props {
 export function CreateFounderDialog({ onSubmit, onClose, onRefuse }: Props) {
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [phoneError, setPhoneError] = useState('');
   const [picture, setPicture] = useState<string | null>(null);
   const [pendingPicture, setPendingPicture] = useState(false);
   const [error, setError] = useState<AdminRequestError | null>(null);
@@ -75,11 +78,16 @@ export function CreateFounderDialog({ onSubmit, onClose, onRefuse }: Props) {
       name: read('name'),
       email: read('email'),
       company: read('company'),
-      phone: read('phone'),
+      phone: founderPhone(phone),
       location: read('location'),
       owner: read('owner'),
     };
 
+    // The box takes nothing a number can't be, so the one way left to be wrong is stopping part way.
+    if (phone && phone.length !== 10) {
+      setPhoneError(PHONE_SHORT);
+      return;
+    }
     if (!values.name || !values.company || !EMAIL.test(values.email)) {
       onRefuse('Name, business and a valid email are required');
       return;
@@ -136,10 +144,12 @@ export function CreateFounderDialog({ onSubmit, onClose, onRefuse }: Props) {
             <span>Business</span>
             <input required placeholder="Maya Labs" name="company" autoComplete="off" />
           </label>
-          <label>
-            <span>Phone</span>
-            <input placeholder="+1 212 555 0148" name="phone" inputMode="tel" autoComplete="off" />
-          </label>
+          <div>
+            <label htmlFor="new-founder-phone">Phone</label>
+            {/* Only a US or Canada number goes in, and it may stay empty (2026-11-30). */}
+            <FounderPhoneInput id="new-founder-phone" hintId="founder-phone-hint" digits={phone} problem={phoneError}
+              onDigits={digits => { setPhone(digits); setPhoneError(''); }} />
+          </div>
           <label>
             <span>Location</span>
             <input

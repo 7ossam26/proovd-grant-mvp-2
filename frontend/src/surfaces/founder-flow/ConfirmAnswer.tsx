@@ -384,6 +384,7 @@ function PaperScreen({
 
           <div className="ff-prob__panel" data-prob-part="panel">
             <div className="ff-prob__sheet" data-more-below={moreBelow || undefined}>
+              {desktopEditing && <div className="ff-prob__text ff-prob__measure" aria-hidden="true">{value}{'\u200b'}</div>}
               <textarea
                 className="ff-prob__text"
                 data-prob-part="field"

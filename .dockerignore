@@ -26,3 +26,4 @@ docs/design-refrence/Proovd-Founder-Flow-v2/assets/*
 *.md
 frontend/dist
 backend/dist
+.development-storage

@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Light only: a browser may not force its dark mode on Proovd (2026-12-01, the owner). -->
+<meta name="color-scheme" content="only light">
+<style>:root { color-scheme: only light; }</style>
 <title>Clipzy campaign page</title>
 <script src="./proovd-scope.js"></script>
 <script src="./founder-content.js?v=20261120-gradient2"></script>
@@ -335,7 +338,7 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 <div id="hero-funding" data-cz="soft" style="--d:640" role="region" aria-label="Campaign funding progress">
 <div class="funding-original" data-bound="true">
 <div class="funding-original-row">
-<sc-if value="{{ fundingSample }}"><span class="funding-original-count"><span class="funding-avatars" aria-hidden="true"><img src="./assets/30b2c5d764be821984e6074eeb1dae03.webp" alt="" width="30" height="30"><img src="./assets/be932026e0821c835fb1acad88992f21.webp" alt="" width="30" height="30"></span><span><strong data-cz-count="760">412</strong> of 500 preordered</span></span>
+<sc-if value="{{ fundingSample }}"><span class="funding-original-count"><span class="funding-avatars" aria-hidden="true"><img src="/assets/founder-home/charles-post-2.webp" alt="" width="30" height="30"><img src="/assets/founder-home/post-consulting-face.webp" alt="" width="30" height="30"></span><span><strong data-cz-count="760">412</strong> of 500 preordered</span></span>
 <span class="funding-original-deadline">8 days left</span></sc-if><sc-if value="{{ fundingFounder }}"><span class="funding-original-count"><span><strong>{{ fundingLead }}</strong>{{ fundingRest }}</span></span>
 <sc-if value="{{ fundingDaysShown }}"><span class="funding-original-deadline">{{ fundingDays }}</span></sc-if></sc-if>
 </div>
@@ -366,20 +369,6 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 <sc-if value="{{ tile.hasText }}"><figcaption><sc-if value="{{ tile.hasTitle }}"><h3 data-field="{{ tile.titleKey }}" data-empty="{{ tile.titleEmpty }}">{{ tile.title }}</h3></sc-if><sc-if value="{{ tile.hasBody }}"><p data-field="{{ tile.bodyKey }}" data-empty="{{ tile.bodyEmpty }}">{{ tile.body }}</p></sc-if></figcaption></sc-if>
 </figure>
 </sc-for>
-<sc-if value="{{ productSample }}">
-<figure class="product-bento-tile product-bento-lead" data-cz-scene data-cz="tile-pop">
-<div class="product-bento-media"><img src="./assets/ff759ca47be1836d60c37eca28861022.webp" alt="Clipzy clip details with download, edit and export, and share actions" width="917" height="2048"></div>
-<figcaption><h3>Pick a clip you like.</h3><p>Find a moment worth sharing.</p></figcaption>
-</figure>
-<figure class="product-bento-tile product-bento-edit" data-cz-scene data-cz="tile-pop">
-<div class="product-bento-media"><img src="./assets/83382832cc373dfab3d5542a8c137aa0.webp" alt="Clipzy vertical editor with a stacked layout, trim timeline, and caption control" width="917" height="2048"></div>
-<figcaption><h3>Get it looking right.</h3><p>Trim it and adjust the framing.</p></figcaption>
-</figure>
-<figure class="product-bento-tile product-bento-captions" data-cz-scene data-cz="tile-pop">
-<div class="product-bento-media"><img src="./assets/d095529c5349efa05213e6bf04913c41.webp" alt="Clipzy caption editor with text, timing, and style controls" width="917" height="2048"></div>
-<figcaption><h3>Add captions. Share it.</h3><p>Edit the words, then save the video to your phone.</p></figcaption>
-</figure>
-</sc-if>
 </div>
 </div>
 </section>
@@ -466,12 +455,13 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 <div class="plans-heading" data-cz-scene>
 <h2 id="plans-heading" data-cz="head">Preorder now. Pay less.</h2>
 <p data-cz="soft" style="--d:140">These prices are just for preorders. They go up after the campaign.</p>
+<sc-if value="{{ plansBoth }}"><div class="plans-yearly" role="group" aria-label="Show prices" data-cz="soft" style="--d:200"><button type="button" aria-pressed="{{ plansMonthlyPressed }}" sc-camel-on-click="{{ showMonthly }}">Monthly</button><button type="button" aria-pressed="{{ plansYearlyPressed }}" sc-camel-on-click="{{ showYearly }}">Yearly</button></div></sc-if>
 </div>
 <div class="plans-grid" data-count="{{ planCount }}">
 <sc-for list="{{ plans }}" as="plan" hint-placeholder-count="0">
 <article class="plan-card" data-cz-scene data-cz="rise" data-cz-order="{{ plan.order }}" aria-labelledby="{{ plan.headingId }}">
 <h3 id="{{ plan.headingId }}" data-field="{{ plan.titleKey }}">{{ plan.title }}</h3>
-<p class="plan-price" data-bound="true"><span class="plan-full-price">{{ plan.price }}</span><span class="plan-price-label">Preorder price</span></p>
+<p class="plan-price" data-bound="true"><span class="plan-full-price">{{ plan.price }}</span><span class="plan-per">{{ plan.per }}</span><span class="plan-price-label">Preorder price</span></p>
 <div class="plan-benefits">
 <ul data-field="{{ plan.featuresKey }}" data-field-list="true">
 <sc-for list="{{ plan.features }}" as="feature" hint-placeholder-count="0"><li><svg class="plan-benefit-check" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 12 5 5L20 6.5"/></svg><span>{{ feature.text }}<sc-if value="{{ feature.hasDetail }}"><small class="plan-benefit-detail"><span class="plan-benefit-sep"> — </span>{{ feature.detail }}</small></sc-if></span></li></sc-for>
@@ -533,7 +523,7 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 </sc-if>
 </div>
 <div class="plans-progress" data-bound="true" data-cz-scene data-cz="soft" role="region" aria-label="Plan reservation progress">
-<p class="plans-progress-line"><sc-if value="{{ fundingSample }}"><span class="funding-avatars" aria-hidden="true"><img src="./assets/30b2c5d764be821984e6074eeb1dae03.webp" alt="" width="30" height="30"><img src="./assets/be932026e0821c835fb1acad88992f21.webp" alt="" width="30" height="30"></span><span><strong data-cz-count="200">412</strong> of 500 reserved</span><span class="plans-progress-days">8 days left</span></sc-if><sc-if value="{{ fundingFounder }}"><span><strong>{{ fundingLead }}</strong>{{ plansRest }}</span><sc-if value="{{ fundingDaysShown }}"><span class="plans-progress-days">{{ fundingDays }}</span></sc-if></sc-if></p>
+<p class="plans-progress-line"><sc-if value="{{ fundingSample }}"><span class="funding-avatars" aria-hidden="true"><img src="/assets/founder-home/charles-post-2.webp" alt="" width="30" height="30"><img src="/assets/founder-home/post-consulting-face.webp" alt="" width="30" height="30"></span><span><strong data-cz-count="200">412</strong> of 500 reserved</span><span class="plans-progress-days">8 days left</span></sc-if><sc-if value="{{ fundingFounder }}"><span><strong>{{ fundingLead }}</strong>{{ plansRest }}</span><sc-if value="{{ fundingDaysShown }}"><span class="plans-progress-days">{{ fundingDays }}</span></sc-if></sc-if></p>
 <div class="plans-progress-track" role="progressbar" aria-label="Plan reservation progress" aria-valuenow="{{ fundingPercent }}" aria-valuemin="0" aria-valuemax="100" aria-valuetext="{{ plansValueText }}"><span data-cz="fill" style="width:{{ fundingPercent }}%; --d:200"></span></div>
 </div>
 </div>
@@ -624,7 +614,7 @@ html[data-brand-theme] #build-together-idea::placeholder{color:var(--brand-on-mu
 <h2 id="workflow-heading">Keep the moment. Lose the busywork.</h2>
 <div class="workflow-grid">
 <figure class="workflow-portrait" data-shot="{{ workflowShotKind }}" data-placeholder="{{ workflowShotPlaceholder }}">
-<div class="workflow-shot" style="--shot-w:{{ workflowShotWidth }}; --shot-h:{{ workflowShotHeight }}"><img src="{{ workflowShot }}" alt="{{ workflowShotAlt }}" width="{{ workflowShotWidth }}" height="{{ workflowShotHeight }}"></div>
+<div class="workflow-shot" style="--shot-w:{{ workflowShotWidth }}; --shot-h:{{ workflowShotHeight }}"><sc-if value="{{ workflowShotShown }}"><img src="{{ workflowShot }}" alt="{{ workflowShotAlt }}" width="{{ workflowShotWidth }}" height="{{ workflowShotHeight }}"></sc-if></div>
 <sc-if value="{{ workflowCaptionShown }}"><figcaption data-bound="true">{{ workflowCaption }}</figcaption></sc-if>
 </figure>
 <div class="workflow-left">

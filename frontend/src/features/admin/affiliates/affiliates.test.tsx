@@ -417,7 +417,7 @@ describe('the affiliates set for a Founder', () => {
     expect(await within(posts).findByText('Accepted')).toBeTruthy();
     expect(writes()).toEqual([['POST', '/api/admin/post-submissions/s-1/decide', { outcome: 'accept' }]]);
     // Decided, there is nothing more to answer: an accepted post can only be removed.
-    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['Remove post']);
+    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['Preview TikTok post', 'Remove post']);
     expect(screen.queryByText('Open a post to check it, then accept it or ask for a change.')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('Maya’s TikTok post is accepted.');
     const sim = screen.getByRole('group', { name: 'Dashboard sim' });
@@ -457,7 +457,7 @@ describe('the affiliates set for a Founder', () => {
     expect(writes()).toEqual([
       ['POST', '/api/admin/post-submissions/s-1/decide', { outcome: 'ask_for_change', detail: 'Say it is a paid partnership in the first line.' }],
     ]);
-    expect(within(posts).queryByRole('button')).toBeNull();
+    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['Preview TikTok post']);
     expect(within(posts).queryByRole('textbox')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('Maya was asked to change their TikTok post.');
     // Nothing was accepted, so no sim starts.
@@ -502,7 +502,7 @@ describe('the affiliates set for a Founder', () => {
     const rows = within(posts).getAllByRole('listitem');
     expect(rows.map(item => item.querySelector('[data-status]')?.textContent)).toEqual(['Accepted', 'Needs a correction', 'Rejected', 'Removed']);
     // The accepted one can be removed; one sent back, rejected or removed already only reads.
-    expect(rows.map(item => within(item).queryAllByRole('button').map(button => button.textContent))).toEqual([['Remove post'], [], [], []]);
+    expect(rows.map(item => within(item).queryAllByRole('button').map(button => button.textContent))).toEqual([['Preview TikTok post', 'Remove post'], ['Preview TikTok post'], ['Preview TikTok post'], ['Preview TikTok post']]);
     expect(screen.queryByText('Open a post to check it, then accept it or ask for a change.')).toBeNull();
     // Each still opens where it went up.
     expect(within(posts).getAllByRole('link', { name: 'TikTok post (opens in a new tab)' })).toHaveLength(4);
@@ -550,7 +550,7 @@ describe('the affiliates set for a Founder', () => {
     expect(await within(posts).findByText('Removed')).toBeTruthy();
     expect(writes()).toEqual([['POST', '/api/admin/post-submissions/s-1/remove', {}]]);
     // Removed, it stays in the list and only reads.
-    expect(within(posts).queryByRole('button')).toBeNull();
+    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['Preview TikTok post']);
     expect(within(posts).queryByRole('group', { name: 'Remove this post?' })).toBeNull();
     expect(within(posts).getByRole('link', { name: 'TikTok post (opens in a new tab)' })).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe('Maya’s TikTok post is removed. It no longer shows on Mohab’s dashboard.');
@@ -580,7 +580,7 @@ describe('the affiliates set for a Founder', () => {
     await user.click(within(posts).getByRole('button', { name: 'Yes, remove this post' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('This post is already removed — This post has already been removed. — Reload the affiliate to see where it stands. Nothing has changed.'));
     expect(await within(posts).findByText('Removed')).toBeTruthy();
-    expect(within(posts).queryByRole('button')).toBeNull();
+    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['Preview TikTok post']);
     expect(writes()).toEqual([
       ['POST', '/api/admin/post-submissions/s-1/remove', {}],
       ['POST', '/api/admin/post-submissions/s-1/remove', {}],
@@ -965,7 +965,8 @@ describe('the Affiliates tab', () => {
     expect(screen.getByText('2 total · 1 set for a Founder')).toBeTruthy();
     // Both sections of the panel are a tab away.
     expect(within(screen.getByRole('navigation', { name: 'Admin sections' })).getAllByRole('link').map(link => [link.textContent, link.getAttribute('href')]))
-      .toEqual([['Founders', '/admin/founders'], ['Affiliates', '/admin/creators']]);
+      // Settings, with the keys for the services Proovd runs on, since 2026-11-30.
+      .toEqual([['Founders', '/admin/founders'], ['Affiliates', '/admin/creators'], ['Settings', '/admin/settings']]);
     const maya = screen.getByRole('button', { name: /Maya Lin/ });
     expect(within(maya).getByText('Set for 1 Founder')).toBeTruthy();
     expect(within(maya).getByText('No account yet')).toBeTruthy();
@@ -1141,8 +1142,8 @@ describe('the Affiliates tab', () => {
     const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
     // The one accepted can only be removed; the one not checked yet carries its two answers.
     expect(within(posts).getAllByRole('listitem').map(item => item.textContent?.replace(/\s+/g, ' ').replace(/Handed in .*? ago|Handed in .*?(?=Accepted|Not checked)/, 'Handed in when'))).toEqual([
-      'Instagram post (opens in a new tab)Handed in whenAcceptedRemove post',
-      'TikTok post (opens in a new tab)Handed in whenNot checked yetAcceptAsk for a change',
+      'Instagram post (opens in a new tab)Preview Instagram postHanded in whenAcceptedRemove post',
+      'TikTok post (opens in a new tab)Preview TikTok postHanded in whenNot checked yetAcceptAsk for a change',
     ]);
     expect(within(posts).getByRole('link', { name: 'TikTok post (opens in a new tab)' }).getAttribute('href')).toBe('https://www.tiktok.com/@mayaspeaks/video/1');
     // Where nobody has accepted both ways yet, it says when posts can come in.
@@ -1234,7 +1235,7 @@ describe('the Affiliates tab', () => {
     expect(writes()).toEqual([
       ['POST', '/api/admin/post-submissions/s-1/decide', { outcome: 'ask_for_change', detail: 'Show the product in the first five seconds.' }],
     ]);
-    expect(within(posts).queryByRole('button')).toBeNull();
+    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['Preview TikTok post']);
     expect((await screen.findByRole('status')).textContent).toBe('Maya was asked to change their TikTok post for Mohab.');
     expect(screen.getByText('The dashboard sim starts at Day 1 when a post is accepted.')).toBeTruthy();
   });
@@ -2665,7 +2666,7 @@ describe('an affiliate’s posts, where nothing can be decided', () => {
     expect(within(posts).getByText('Not checked yet')).toBeTruthy();
     expect(within(posts).getByText('Accepted')).toBeTruthy();
     // Passed no way to decide or to remove, neither is offered: not even on the accepted one.
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(within(posts).getAllByRole('button').map(button => button.getAttribute('aria-label'))).toEqual(['Preview TikTok post', 'Preview TikTok post']);
     expect(screen.queryByText(/dashboard sim/i)).toBeNull();
     expect(screen.queryByText('Open a post to check it, then accept it or ask for a change.')).toBeNull();
   });

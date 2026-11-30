@@ -272,6 +272,52 @@
 @media (min-width: 601px) and (max-width: 900px), (min-width: 601px) and (max-height: 600px) {
   .ff-prob--reference .ff-prob__panel { --review-footer-height: 92px; }
 }
+
+@media (min-width: 601px) {
+  .ff-prob--reference[data-editing='true'] .ff-prob__stage {
+    --edit-gutter: 7.5dvh;
+    padding-block: var(--edit-gutter);
+    box-sizing: border-box;
+    min-height: 100dvh;
+  }
+  .ff-prob--reference[data-editing='true'] .ff-prob__col {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 2 * var(--edit-gutter));
+  }
+  .ff-prob--reference[data-editing='true'] .ff-prob__head {
+    flex: none;
+    min-height: 0;
+    margin-bottom: clamp(16px, 2vh, 28px);
+  }
+  .ff-prob--reference[data-editing='true'] .ff-prob__panel {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+  }
+  .ff-prob--reference[data-editing='true'] .ff-prob__sheet {
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+  /* Match the textarea's wrapping, including its last empty line. */
+  .ff-prob--reference .ff-prob__text.ff-prob__measure {
+    height: auto;
+    min-height: 4lh;
+    padding-bottom: .75lh;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    visibility: hidden;
+  }
+  .ff-prob--reference[data-editing='true'] textarea.ff-prob__text {
+    position: absolute;
+    inset: 0;
+    padding-bottom: .75lh;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+}
 /* Phones only — iOS-native proportions on the same design. Desktop and tablet
    (above 600px) keep the rules above untouched. Instead of one centred block
    pushed down by a desktop-sized top padding, the title (with its sticker at

@@ -1006,7 +1006,6 @@ void main() {
     const [run, setRun] = useState(0);
     const [phrase, setPhrase] = useState(-1);
     const [pace, setPace] = useState(160);
-    const [canReplay, setCanReplay] = useState(false);
     const phaseRef = useRef(phase);
     phaseRef.current = phase;
 
@@ -1054,7 +1053,6 @@ void main() {
           });
           if (!engine) { goStill(); return; }
           engineRef.current = engine;
-          setCanReplay(true);
           if (calm) { goStill(); return; }
           cancelWait = whenVisible(() => {
             requestAnimationFrame(() => {
@@ -1087,29 +1085,8 @@ void main() {
       };
     }, [startScatter]);
 
-    const replay = useCallback(() => {
-      const engine = engineRef.current;
-      if (!engine) return;
-      clearTimeout(timerRef.current);
-      if (scatterRef.current) scatterRef.current.hide();
-      if (canvasRef.current) canvasRef.current.style.visibility = '';
-      setPhrase(-1);
-      setRun((r) => r + 1);
-      setPhase('intro');
-      engine.play();
-    }, []);
-
-    // Once the invite page has settled, a tap or click anywhere on it (except its button and links) plays the intro again.
-    useEffect(() => {
-      if (!canReplay || !(phase === 'invite' || phase === 'still')) return undefined;
-      const onTap = (e) => {
-        if (e.target && e.target.closest && e.target.closest('button, a')) return;
-        replay();
-      };
-      const root = rootRef.current;
-      root?.addEventListener('click', onTap);
-      return () => root?.removeEventListener('click', onTap);
-    }, [canReplay, phase, replay]);
+    // Once the invite page has settled it stays settled: a tap or click on it no longer plays the intro again
+    // (2026-11-30, the owner: "when i click on this page i restarts the animation I don't want it to do that").
 
     const ready = phase !== 'loading';
     const inviteOn = phase === 'scatter' || phase === 'invite' || phase === 'still';

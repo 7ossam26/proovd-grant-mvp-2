@@ -24,7 +24,7 @@
  * on a loop: each piece arrives once and then holds still.
  */
 
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { motionLive } from '../../components/anim.js';
 import {
@@ -83,8 +83,12 @@ const WHISPER_OVER_MS = 600;
 /** How long the finished card holds its full size before moving on can shrink it, and how far the pointer must move. */
 const DONE_HOLD_MS = 1000;
 const MOVED_ON_PX = 60;
-/** How long the demo's bar has to itself before the page comes in behind it (FounderHome's `enterAfter`): until it has landed. */
-export const BAR_HEAD_START_S = 0.8;
+/**
+ * How long the demo's bar has to itself before the page comes in behind it (FounderHome's `enterAfter`): its own
+ * entrance (about 0.7s), then a beat with nothing else on the page, so it is the first thing read (2026-11-30, the
+ * owner: "its the only thing for a beat so the user registers it first then animate in the rest").
+ */
+export const BAR_HEAD_START_S = 1.5;
 /** The first hint, where nothing says the page has landed (a run opened by a card): once the bar is up. */
 const FIRST_HINT_MS = 600;
 /** The first hint, once the page has said it has landed (the plan's `waitFor`): straight after. */
@@ -111,7 +115,7 @@ const GLIDE_S = 0.3;
  * stands in its place.
  */
 type Vars = Record<string, unknown>;
-interface Timeline { fromTo: (target: unknown, from: Vars, to: Vars, at?: number) => Timeline }
+interface Timeline { fromTo: (target: unknown, from: Vars, to: Vars, at?: number) => Timeline; play: () => Timeline }
 interface Gsap {
   to: (target: unknown, vars: Vars) => unknown;
   fromTo: (target: unknown, from: Vars, to: Vars) => unknown;
@@ -159,8 +163,13 @@ function enterBar(node: HTMLElement): void {
   const words = node.querySelectorAll('.tour-bar__words > b, .tour-bar__line');
   const steps = node.querySelectorAll('.tour-bar__steps li');
   const skip = node.querySelectorAll('.tour-bar__skip');
-  g.timeline({ defaults: { ease: 'power3.out' } })
-    .fromTo(node, { xPercent: centred ? -50 : 0, x: 0, yPercent: hung ? -110 : 110 }, { yPercent: 0, duration: 0.6, ease: 'back.out(1.25)', clearProps: 'transform' }, 0)
+  /* Held until the page has painted twice (2026-12-01, the owner: the bar "should move down from above"). It mounts
+     with the whole dashboard, and the frames that mount takes used to eat most of its drop: by the first one drawn it
+     was nearly in place. Now the whole drop is seen, from a little higher. */
+  const tl = g.timeline({ paused: true, defaults: { ease: 'power3.out' } });
+  requestAnimationFrame(() => requestAnimationFrame(() => tl.play()));
+  tl
+    .fromTo(node, { xPercent: centred ? -50 : 0, x: 0, yPercent: hung ? -135 : 110 }, { yPercent: 0, duration: 0.7, ease: 'back.out(1.25)', clearProps: 'transform' }, 0)
     .fromTo(words, { autoAlpha: 0, y: hung ? -10 : 10 }, { autoAlpha: 1, y: 0, duration: 0.4, stagger: 0.06, clearProps: 'transform,opacity,visibility' }, 0.14)
     .fromTo(steps, { scaleX: 0, transformOrigin: '0% 50%' }, { scaleX: 1, duration: 0.35, stagger: 0.045, clearProps: 'transform' }, 0.2)
     .fromTo(skip, { autoAlpha: 0, x: 8 }, { autoAlpha: 1, x: 0, duration: 0.3, clearProps: 'transform,opacity,visibility' }, 0.32);
@@ -460,7 +469,10 @@ function useTarget(selectors: readonly string[], together = 1, bring = true): Fo
         const head = barHead();
         const behindBar = (!!bar && rect.left < bar.right && rect.right > bar.left && rect.top >= bar.top && rect.top < bar.bottom)
           || (!!head && rect.left < head.right && rect.right > head.left && rect.bottom > head.top && rect.bottom <= head.bottom);
-        const onScreen = rect.width > 0 && rect.height > 0 && rect.bottom > 8 && rect.right > 8 && rect.top < window.innerHeight - 8 && rect.left < window.innerWidth - 8 && !behindBar;
+        // A thing thinner than the margin, against the window's edge, is on screen all the same: the page's own scroll
+        // bar is a few pixels wide at the right edge, and its tips point at it (2026-12-01).
+        const edge = Math.min(8, rect.width);
+        const onScreen = rect.width > 0 && rect.height > 0 && rect.bottom > 8 && rect.right > edge && rect.top < window.innerHeight - 8 && rect.left < window.innerWidth - edge && !behindBar;
         if (onScreen) box = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
         // Something pinned that is out of sight for a moment (the dock tab, dropping to change its label) comes back by itself.
         else if (bring && !pinned(element)) {
@@ -789,11 +801,12 @@ function useHandoff(
 
 /* ── The cards that open and close a run ──────────────────────────────────── */
 
-export function Card({ art, kicker, title, body, primary, onPrimary, secondary, onSecondary, night = false }: {
+export function Card({ art, kicker, title, body, primary, onPrimary, secondary, onSecondary, primaryUnavailable = false, night = false }: {
   art: string;
   kicker: string;
   title: string;
-  body: string;
+  body: ReactNode;
+  primaryUnavailable?: boolean;
   primary: string;
   onPrimary: () => void;
   secondary?: string;
@@ -817,7 +830,7 @@ export function Card({ art, kicker, title, body, primary, onPrimary, secondary, 
     if (event.key === 'Escape') { (onSecondary ?? onPrimary)(); return; }
     if (event.key !== 'Tab') return;
     // The page behind is covered, so Tab stays among the card's own buttons.
-    const stops = Array.from(card.current?.querySelectorAll<HTMLElement>('button') ?? []);
+    const stops = Array.from(card.current?.querySelectorAll<HTMLElement>('button, a[href]') ?? []);
     const first = stops[0];
     const last = stops[stops.length - 1];
     if (!first || !last) return;
@@ -835,7 +848,7 @@ export function Card({ art, kicker, title, body, primary, onPrimary, secondary, 
         <h2 id={`${id}-title`}>{title}</h2>
         <p className="tour-card__body" id={`${id}-body`}>{body}</p>
       </div>
-      <button type="button" className="tour-card__go" ref={go} onClick={onPrimary}>{primary}</button>
+      <button type="button" className="tour-card__go" ref={go} aria-disabled={primaryUnavailable || undefined} onClick={primaryUnavailable ? undefined : onPrimary}>{primary}</button>
       {secondary && onSecondary && <button type="button" className="tour-card__skip" onClick={onSecondary}>{secondary}</button>}
     </section>
   </div>;
@@ -883,7 +896,10 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
   const docked = docks && dockedId === whisper?.id;
   // Measured from the start, so the bar's place is known the moment the whisper goes to it.
   const onBar = useBarBox(docks);
-  const box = docked ? onBar : seen.box;
+  // A whisper that stays (`stay`) keeps the place it was first said, whatever its thing does after.
+  const stayed = useRef<{ id: string; box: Box } | null>(null);
+  if (!step && whisper?.stay && seen.box && stayed.current?.id !== whisper.id) stayed.current = { id: whisper.id, box: seen.box };
+  const box = docked ? onBar : !step && whisper?.stay && stayed.current?.id === whisper.id ? stayed.current.box : seen.box;
   const element = docked ? bar.current : seen.element;
   const elements = docked ? (bar.current ? [bar.current] : []) : seen.elements;
   const text = step ? hintFor(step, run.facts) : '';
@@ -1297,15 +1313,22 @@ function DemoOffer({ plan, who, onStart }: { plan: TourPlan; who: string; onStar
 
 function PracticeOffer({ plan, who, onStart }: { plan: TourPlan; who: string; onStart: () => void }) {
   const [offered, setOffered] = useState(() => !practiceSeen(plan.id, who));
+  // Its tab has the cross the Founder's demo tab has (2026-11-29, the owner: "click x on the practice run like the
+  // founder dash"): pressed, the tab is gone for good on this device.
+  const [removed, setRemoved] = useState(() => practiceStatus(plan.id, who) === 'removed');
   // Back on their own dashboard with a run still open (the Back button, an address typed): that run is over.
   useEffect(() => { if (practiceState().plan === plan.id) endPractice(); }, [plan.id]);
   const start = () => {
     markPracticeSeen(plan.id, who);
     onStart();
   };
+  if (removed) return null;
   if (!offered) {
-    return createPortal(<div role="region" aria-label="Practice run">
+    return createPortal(<div className="tour-again-group" role="region" aria-label="Practice run">
       <button type="button" className="tour-again" onClick={start}>Practice run</button>
+      <button type="button" className="tour-again__remove" aria-label="Remove the practice run" onClick={() => { setPracticeStatus(plan.id, who, 'removed'); setRemoved(true); }}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" /></svg>
+      </button>
     </div>, document.body);
   }
   return createPortal(<div className="tour-offer" ref={riseOffer} role="region" aria-label="Practice run">

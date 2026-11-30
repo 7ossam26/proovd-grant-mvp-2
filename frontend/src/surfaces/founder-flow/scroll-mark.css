@@ -1,0 +1,5 @@
+/* The writing boxes' scroll mark, the problem and solution answers' own (.ff-prob__scroll-track): a pale track and a
+   thin dark handle. ScrollMark.tsx places it; the box's own scrollbar is hidden where it is used. */
+.ff-scroll-mark { position:absolute; top:0; right:0; z-index:1; width:6px; height:0; border-radius:99px; background:#eef2f0; pointer-events:none; }
+.ff-scroll-mark[hidden] { display:none; }
+.ff-scroll-mark__handle { position:absolute; top:2px; left:1.5px; width:3px; height:min(60px, 24%); border-radius:99px; background:#012d10; }

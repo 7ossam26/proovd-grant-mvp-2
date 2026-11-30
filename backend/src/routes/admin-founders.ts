@@ -119,7 +119,7 @@ import {
 } from '../founders/mutations.js';
 import type { OnboardingContext } from '../payments/onboarding.js';
 import { hardDeleteFounder, postgresErrorCode, postgresErrorMessage } from '../founders/hard-delete.js';
-import { hasAssignedAffiliate } from '../affiliates/matches.js';
+import { countPostsAwaitingAdmin, hasAssignedAffiliate } from '../affiliates/matches.js';
 
 export const ADMIN_FOUNDERS_PATH = '/api/admin/founders';
 export const ADMIN_CAMPAIGNS_PATH = '/api/admin/campaigns';
@@ -206,6 +206,13 @@ function refused(res: Response, title: string, message: string): void {
     whatHappened: message,
     next: 'Nothing has changed.',
   });
+}
+
+function validFounderPhone(value: unknown, res: Response): boolean {
+  if (value == null || value === '') return true;
+  if (typeof value === 'string' && /^(?:\+?1)?\d{10}$/.test(value.trim().replace(/[ ().-]/g, ''))) return true;
+  badRequest(res, 'The phone number must have 10 digits after +1.', 'Check the area code and number, or leave the phone field empty.');
+  return false;
 }
 
 function str(body: Record<string, unknown>, key: string): string | null {
@@ -387,6 +394,12 @@ export function createAdminFoundersRouter({
   router.get(ADMIN_FOUNDERS_PATH, admin, async (_req, res) => {
     const rows = await listFounders({ db });
     const drafts = await listInvitationDrafts(db);
+    // Posts an affiliate handed in that wait on Admin, for each Founder's current campaign (2026-11-29): the number
+    // their row carries, and the posts their page lists to accept or send back.
+    const awaiting = await countPostsAwaitingAdmin(
+      db,
+      rows.flatMap((row) => (row.currentCampaign ? [row.currentCampaign.campaignId] : [])),
+    );
 
     // The newest draft is the live invitation: a restart creates a new draft
     // for the same person and leaves the old campaign archived.
@@ -412,6 +425,7 @@ export function createAdminFoundersRouter({
           retentionDueAt:
             retentionDueAt(draft?.lastSentAt ? new Date(draft.lastSentAt) : null)?.toISOString() ??
             null,
+          postsAwaitingReview: row.currentCampaign ? (awaiting.get(row.currentCampaign.campaignId) ?? 0) : 0,
         };
       }),
     });
@@ -479,6 +493,7 @@ export function createAdminFoundersRouter({
 
   router.post(ADMIN_FOUNDERS_PATH, admin, json, async (req, res) => {
     const body = req.body as Record<string, unknown>;
+    if (!validFounderPhone(body?.phone, res)) return;
 
     // §7 splits into two acts and this route is the first: writing down a
     // person somebody met off-platform. Only the two facts that identify them
@@ -546,6 +561,7 @@ export function createAdminFoundersRouter({
     json,
     async (req, res) => {
       const body = req.body as Record<string, unknown>;
+      if (!validFounderPhone(body?.phone, res)) return;
       const required = [
         ['requestKey', 'Request key'],
         ['legalName', 'Founder name'],
@@ -867,6 +883,9 @@ export function createAdminFoundersRouter({
     json,
     async (req, res) => {
       const body = req.body as Record<string, unknown>;
+      // The same number check the create route makes: an Admin's edit can't save a phone with extra digits
+      // either (2026-11-30, the owner). Empty still clears it.
+      if (req.params['key'] === 'phone' && !validFounderPhone(body?.['value'], res)) return;
       const result = await updateFounderField(
         mutations,
         {

@@ -59,6 +59,10 @@ export function FeeSummary({ fee, busy, onCheckout, notice = null }: { fee: FeeS
     : saved ? `You’ve saved ${money(fee.discountCents)}` : 'Your listing fee';
   // The page's entrance, once per arrival.
   useLayoutEffect(() => feeSummaryIn(root.current), []);
+  /* Done bonuses up top, the ones still to do under them, each group in its usual order (2026-12-01, the owner:
+     "group the done ones up and the not done ones down"). */
+  const isDone = (key: string) => fee.discountLines.some(line => line.item === key);
+  const ordered = [...rows].sort((a, b) => Number(isDone(b[0])) - Number(isDone(a[0])));
   // Phones: the bonus just finished draws its check as the page arrives.
   useLayoutEffect(() => (narrow && receipt ? feeBonusTick(root.current) : undefined), [narrow, receipt]);
   return (
@@ -92,8 +96,8 @@ export function FeeSummary({ fee, busy, onCheckout, notice = null }: { fee: FeeS
             : !allDone && <p className="ff-fee-summary__intro">Help your affiliates and your wallet:</p>}
           {/* Phones keep the five bonuses once all are done: the checks are the reward. */}
           {(narrow || !allDone) && <div className="ff-fee-summary__rows" role="group" aria-label="Optional bonuses">
-            {rows.map(([key, title, description]) => {
-              const complete = fee.discountLines.some(line => line.item === key);
+            {ordered.map(([key, title, description]) => {
+              const complete = isDone(key);
               return <button key={key} className="ff-fee-summary__row" data-complete={complete || undefined} data-just-done={(narrow && receipt?.key === key) || undefined} onClick={() => {
                 if (phone && !complete) sessionStorage.setItem(pendingKey, key);
                 leave(`${founderFlowPath(key, param)}?from=fee`, -1);
@@ -101,7 +105,8 @@ export function FeeSummary({ fee, busy, onCheckout, notice = null }: { fee: FeeS
                 <span className="ff-fee-summary__plus" role={narrow ? 'img' : undefined} aria-label={complete ? 'Completed' : 'Add'}>{narrow ? (complete ? <DoneMark /> : <AddMark />) : complete ? '✓' : '+'}</span>
                 <span><strong>{title}</strong><small>{description}</small></span>
                 {/* Phones: grey while it is there to take, "Saved" once taken, nothing once no more can come off. */}
-                <b>{narrow ? (complete ? `Saved ${money(fee.itemDiscountCents)}` : canStillSave ? `−${money(fee.itemDiscountCents)}` : '') : `- ${money(fee.itemDiscountCents)}`}</b>
+                {/* Desktop (2026-12-01): a done one's "- $2" in Proovd green; one still to do says what doing it is worth, short ("Save $2"). */}
+                <b data-offer={(!narrow && !complete) || undefined}>{narrow ? (complete ? `Saved ${money(fee.itemDiscountCents)}` : canStillSave ? `−${money(fee.itemDiscountCents)}` : '') : complete ? `- ${money(fee.itemDiscountCents)}` : canStillSave ? `Save ${money(fee.itemDiscountCents)}` : ''}</b>
                 {narrow && <span className="ff-fee-summary__go" aria-hidden="true"><Chevron /></span>}
               </button>;
             })}

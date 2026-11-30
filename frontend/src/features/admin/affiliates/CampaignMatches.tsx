@@ -34,6 +34,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { AdminRequestError } from '../api.js';
+import { onPostsChanged } from '../postsAwaiting.js';
 import { AddAffiliateDialog } from './AddAffiliateDialog.js';
 import { AffiliateFace, MatchPosts, SimDay, postName, type MovePostStill } from './AffiliateParts.js';
 import {
@@ -47,6 +48,7 @@ import {
   percentLabel,
   movePostStill,
   removeCampaignMatch,
+  orderCampaignMatches,
   removePost,
   setCampaignMatch,
   setSimDay,
@@ -150,6 +152,12 @@ function joinNames(names: string[]): string {
 
 /* ── The block ────────────────────────────────────────────────────────────── */
 
+/** 1 → "1st", 2 → "2nd", 11 → "11th": where an affiliate stands in the Founder's list. */
+const ordinal = (n: number) => {
+  const tens = n % 100, ones = n % 10;
+  return `${n}${tens >= 11 && tens <= 13 ? 'th' : ones === 1 ? 'st' : ones === 2 ? 'nd' : ones === 3 ? 'rd' : 'th'}`;
+};
+
 export function CampaignMatchesSection({ campaignId, founderName: givenName, onChanged, onLoaded }: Props) {
   const founderName = givenName.trim() || 'this Founder';
   const [view, setViewState] = useState<CampaignMatches | null>(null);
@@ -187,6 +195,8 @@ export function CampaignMatchesSection({ campaignId, founderName: givenName, onC
   }, [campaignId, setView]);
 
   useEffect(load, [load]);
+  // A post decided elsewhere on the screen (the Founder page's posts to check, 2026-11-29) is read again here.
+  useEffect(() => onPostsChanged(load), [load]);
 
   async function write(work: () => Promise<CampaignMatches>, done: string): Promise<string | null> {
     setBusy(true);
@@ -400,8 +410,22 @@ export function CampaignMatchesSection({ campaignId, founderName: givenName, onC
           />
         ) : null}
 
-        {matches.map((match) => {
+        {matches.map((match, place) => {
           const name = match.name ?? match.handle ?? 'Unnamed affiliate';
+          /* The Founder meets them in this order (2026-12-01, the owner: "I want to order them from the admin by which
+             affiliate appears first"): a row moves one place up or down, and the whole order is saved. */
+          const move = (by: -1 | 1) => {
+            const order = matches.map((row) => row.associationId);
+            const [moved] = order.splice(place, 1);
+            order.splice(place + by, 0, moved!);
+            void (async () => {
+              const failed = await write(
+                () => orderCampaignMatches(campaignId as string, order),
+                `${name} is now ${ordinal(place + by + 1)} in ${founderName}’s list.`,
+              );
+              if (failed) setProblem(failed);
+            })();
+          };
           const who = name.split(/\s+/)[0] ?? name;
           const link = links[match.prospectId];
           const context = [channelLabel(match.platform), match.niche].filter(Boolean).join(' · ');
@@ -463,6 +487,13 @@ export function CampaignMatchesSection({ campaignId, founderName: givenName, onC
                 onMoveStill={keepPostStill}
               />
               <div className="inline-actions">
+                <span className="match-place" aria-hidden="true">{ordinal(place + 1)}</span>
+                <button type="button" disabled={busy || place === 0} aria-label={`Move ${name} up, to ${ordinal(place)}`} onClick={() => move(-1)}>
+                  Move up
+                </button>
+                <button type="button" disabled={busy || place === matches.length - 1} aria-label={`Move ${name} down, to ${ordinal(place + 2)}`} onClick={() => move(1)}>
+                  Move down
+                </button>
                 {match.percent === AFFILIATE_SHARE_PERCENT ? null : (
                   <button
                     type="button"

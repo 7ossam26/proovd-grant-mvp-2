@@ -802,8 +802,8 @@ describe('reading one video from its address', () => {
     // A still said to be somewhere else is never fetched.
     const elsewhere = platforms({ [oembed]: JSON.stringify({ title: 'A dance', thumbnail_url: 'https://internal.example/still.jpeg' }), 'https://internal.example/still.jpeg': still });
     expect(await resolveVideo(address, elsewhere.fetch)).toMatchObject({ ok: true, video: { title: 'A dance', thumbnail: null } });
-    // With no still from that answer, the creator's embedded profile is asked (below); the picture elsewhere never is.
-    expect(elsewhere.asked).toEqual([oembed, 'https://www.tiktok.com/embed/@maya']);
+    // With no still from that answer, the creator's embedded profile is asked (below), then tikwm; the picture elsewhere never is.
+    expect(elsewhere.asked).toEqual([oembed, 'https://www.tiktok.com/embed/@maya', `https://www.tikwm.com/api/?url=${encodeURIComponent(address)}`]);
   });
 
   it('takes a TikTok still from the creator’s embedded profile when the video’s own answer names none', async () => {
@@ -825,10 +825,19 @@ describe('reading one video from its address', () => {
     // Its own cover, and nobody else's.
     expect(listed.asked).toEqual([oembed, profile, cover]);
 
-    // Not among their latest videos, or a profile that does not answer: no still, and nothing made up.
+    // Not among their latest videos, or a profile that does not answer, and tikwm doesn't either: no still, and nothing made up.
+    const tikwm = `https://www.tikwm.com/api/?url=${encodeURIComponent(address)}`;
     const older = platforms({ [oembed]: bare, [profile]: page([{ id: '7000000000000000001', desc: 'Another', originCoverUrl: cover }]), [cover]: still });
     expect(await resolveVideo(address, older.fetch)).toMatchObject({ ok: true, video: { title: null, thumbnail: null } });
-    expect(older.asked).toEqual([oembed, profile]);
+    expect(older.asked).toEqual([oembed, profile, tikwm]);
+
+    // Seen 2026-11-29: a Creator's handed-in post further back than that list. tikwm names its cover, kept only from TikTok's own hosts.
+    const further = platforms({ [oembed]: bare, [profile]: page([]), [tikwm]: JSON.stringify({ code: 0, data: { title: 'A dance', cover, origin_cover: 'https://internal.example/big.jpeg' } }), [cover]: still });
+    expect(await resolveVideo(address, further.fetch)).toEqual({ ok: true, playable: true, video: { url: address, platform: 'tiktok', title: 'A dance', thumbnail: kept } });
+    expect(further.asked).toEqual([oembed, profile, tikwm, cover]);
+    const offHost = platforms({ [oembed]: bare, [tikwm]: JSON.stringify({ code: 0, data: { cover: 'https://internal.example/c.jpeg', origin_cover: 'https://internal.example/o.jpeg' } }) });
+    expect(await resolveVideo(address, offHost.fetch)).toMatchObject({ ok: true, video: { thumbnail: null } });
+    expect(offHost.asked).not.toContain('https://internal.example/c.jpeg');
     expect(await resolveVideo(address, platforms({ [oembed]: bare }).fetch)).toMatchObject({ ok: true, video: { thumbnail: null } });
 
     // A still held somewhere roomier may be larger than a showcase's own (an accepted post's, `live/post-stills.ts`).

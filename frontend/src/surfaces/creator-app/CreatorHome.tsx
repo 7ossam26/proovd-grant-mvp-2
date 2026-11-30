@@ -66,7 +66,7 @@ import {
 import { Accordion } from '../../components/Accordion.js';
 import { Button } from '../../components/Button.js';
 import { Field } from '../../components/Input.js';
-import { StatePanel } from '../../components/StatePanel.js';
+import { LoadFailure } from '../../components/LoadFailure.js';
 import { SurfaceLoading } from '../../features/public/states.js';
 import {
   CreatorRequestError,
@@ -110,7 +110,7 @@ export function CreatorHome() {
         <div className="cra-page">
           {/* §27.1's six questions, on a failure. Nothing was lost, because
               nothing on this page is a draft — it is all a read. */}
-          <StatePanel
+          <LoadFailure
             state="We could not load your home"
             whatHappened={failed}
             next="Reload the page. Nothing here is a draft, so nothing is lost."

@@ -38,9 +38,11 @@ it('returns the header to the page when Back is unavailable, without leaving a s
   expect(screen.queryByRole('button', { name: /Back/ })).toBeNull();
   expect(screen.getByRole('button', { name: 'Help' }).closest('header')).not.toBeNull();
 });
-it('leaves the desktop controls in their original layout', () => {
+it('keeps the setup header shared on desktop and Back in the page', () => {
   phone(false); render(<Example onBack={vi.fn()} />);
-  expect(screen.queryByRole('navigation')).toBeNull();
+  const nav = screen.getByRole('navigation', { name: 'Page navigation' });
+  expect(within(nav).getByRole('img', { name: 'Proovd' })).toBeVisible();
+  expect(within(nav).getByRole('button', { name: 'Help' })).toBeVisible();
+  expect(within(nav).queryByRole('button', { name: /Back/ })).toBeNull();
   expect(screen.getByRole('button', { name: /Back/ })).toHaveClass('original__back');
-  expect(screen.getByRole('img', { name: 'Proovd' }).closest('header')).toHaveClass('original-header');
 });

@@ -39,3 +39,4 @@ export * from './founder-dashboard/paid.js';
 export * from './founder-dashboard/wrap.js';
 export * from './founder-dashboard/settings.js';
 export * from './founder-dashboard/notifications.js';
+export * from './affiliates/post-media.js';

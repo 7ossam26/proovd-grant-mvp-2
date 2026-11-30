@@ -70,6 +70,7 @@
  * - `.attention-line`'s trailing arrow is a `::after` mark, not copy.
  */
 
+import { PostContent } from '../../../../components/PostContent.js';
 import { useEffect, useRef, useState } from 'react';
 import { call } from '../../api.js';
 import {
@@ -652,7 +653,7 @@ export function LiveStage({ detail, panel, onSaved }: StageProps) {
                       </div>
                       {/* The two rectangles are ::before / ::after; the class is
                           what picks 4:5 against 9:16. */}
-                      <div className={`post-preview-media ${post.media ?? 'image'}`}>
+                      {post.url ? <PostContent url={post.url} /> : <div className={`post-preview-media ${post.media ?? 'image'}`}>
                         <small>{post.format ?? 'Format not captured'}</small>
                         <strong>{post.previewLabel ?? 'No capture'}</strong>
                         <p>
@@ -660,7 +661,7 @@ export function LiveStage({ detail, panel, onSaved }: StageProps) {
                             'Nothing captures the post itself — the submission stores its URL, channel, checklist and evidence, and no bucket is configured to hold a copy.'}
                         </p>
                         {post.media === 'video' ? <span aria-hidden="true">▶</span> : null}
-                      </div>
+                      </div>}
                       <div className="post-preview-copy">
                         <strong>{handle}</strong>
                         <p>{post.caption ?? 'The caption is not stored on the submission.'}</p>

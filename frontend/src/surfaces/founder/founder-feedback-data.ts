@@ -11,7 +11,8 @@ export interface BackerNote {
   quote: string;
   name: string;
   role: string;
-  age: number;
+  /** Absent for a real backer: the checkout asks nobody their age. */
+  age?: number;
 }
 
 /** The first four are the design's; the rest are written in the same voice. */
@@ -79,6 +80,8 @@ export interface BackerQuestion {
   question: string;
   /** Already answered, in the Founder's own FAQ: the card opens on it. */
   answer?: string;
+  /** A real backer's own words, without the card's quote marks: what goes into the FAQ (2026-11-29). */
+  text?: string;
 }
 export const BACKER_QUESTIONS: readonly BackerQuestion[] = [
   { id: 'credit-unions', question: '“Will this include bank sync for credit unions, not just banks?”' },

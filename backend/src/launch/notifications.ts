@@ -13,12 +13,13 @@
  * message, one key — so nothing here re-invents it.
  */
 
-import { eq, inArray } from 'drizzle-orm';
+import { desc, eq, inArray } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
 import { campaigns, campaignAffiliateAssociations } from '../db/schema/domain.js';
 import { campaignDrafts, founderProspects } from '../db/schema/invitations.js';
 import { founderClaimProfiles } from '../db/schema/vetting.js';
-import { affiliateSignupProfiles } from '../db/schema/affiliate-signup.js';
+import { affiliateSignupProfiles, currentAffiliateSignup } from '../db/schema/affiliate-signup.js';
+import { affiliateProspects } from '../db/schema/affiliates.js';
 import { creatorPostSubmissions } from '../db/schema/launch.js';
 import type { Notifier } from '../notifications/send.js';
 import {
@@ -155,6 +156,29 @@ export async function notifyCampaignLive(
 
 /* ── First-post verification outcome (§17, §27.4) ──────────────────────────── */
 
+/** Where to write to an affiliate as a person: their current signup's address, else the one on Proovd's record. */
+async function affiliateOnFile(
+  db: Database,
+  prospectId: string | null,
+): Promise<{ email: string | null; handle: string | null }> {
+  if (!prospectId) return { email: null, handle: null };
+  const [signup] = await db
+    .select({ email: affiliateSignupProfiles.email, handle: affiliateSignupProfiles.publicHandle })
+    .from(affiliateSignupProfiles)
+    .where(currentAffiliateSignup(eq(affiliateSignupProfiles.prospectId, prospectId)))
+    .orderBy(desc(affiliateSignupProfiles.createdAt))
+    .limit(1);
+  const [prospect] = await db
+    .select({ email: affiliateProspects.email, handle: affiliateProspects.publicHandle })
+    .from(affiliateProspects)
+    .where(eq(affiliateProspects.id, prospectId))
+    .limit(1);
+  return {
+    email: signup?.email?.trim() || prospect?.email?.trim() || null,
+    handle: signup?.handle?.trim() || prospect?.handle?.trim() || null,
+  };
+}
+
 export async function notifyPostVerification(
   db: Database,
   notifier: Notifier,
@@ -172,16 +196,27 @@ export async function notifyPostVerification(
       enforcementReason: creatorPostSubmissions.enforcementReason,
       email: affiliateSignupProfiles.email,
       handle: affiliateSignupProfiles.publicHandle,
+      prospectId: campaignAffiliateAssociations.prospectId,
     })
     .from(creatorPostSubmissions)
     .leftJoin(
       affiliateSignupProfiles,
       eq(affiliateSignupProfiles.associationId, creatorPostSubmissions.associationId),
     )
+    .leftJoin(
+      campaignAffiliateAssociations,
+      eq(campaignAffiliateAssociations.id, creatorPostSubmissions.associationId),
+    )
     .where(eq(creatorPostSubmissions.id, input.submissionId))
     .limit(1);
   if (!submission) return 'skipped: not found';
-  const to = submission.email?.trim();
+  // An affiliate's signup belongs to the campaign that first invited them. A post for another Founder they were set
+  // for later (2026-11-16's matches) has no signup of its own, so they are found as the person instead: their
+  // current signup, else what Proovd has on file for them (2026-11-29).
+  const affiliate = submission.email?.trim()
+    ? { email: submission.email, handle: submission.handle }
+    : await affiliateOnFile(db, submission.prospectId);
+  const to = affiliate.email?.trim();
   if (!to) return 'skipped: no address';
 
   const founder = await loadFounder(db, submission.campaignId);
@@ -193,7 +228,7 @@ export async function notifyPostVerification(
   if (submission.status === 'passed') {
     eventKey = AFFILIATE_FIRST_POST_PASS;
     rendered = await renderFirstPostPass({
-      creatorName: submission.handle,
+      creatorName: affiliate.handle,
       productName: founder.productName,
       campaignUrl: kitUrl,
       reference: submission.id,
@@ -202,7 +237,7 @@ export async function notifyPostVerification(
   } else if (submission.status === 'correction_needed') {
     eventKey = AFFILIATE_FIRST_POST_CORRECTION;
     rendered = await renderFirstPostCorrection({
-      creatorName: submission.handle,
+      creatorName: affiliate.handle,
       productName: founder.productName,
       correctionDetail:
         submission.correctionDetail?.trim() || 'Please review the campaign requirements and update your post.',
@@ -214,7 +249,7 @@ export async function notifyPostVerification(
   } else if (submission.status === 'rejected') {
     eventKey = AFFILIATE_FIRST_POST_REJECT;
     rendered = await renderFirstPostReject({
-      creatorName: submission.handle,
+      creatorName: affiliate.handle,
       productName: founder.productName,
       reason: submission.enforcementReason?.trim() || 'Your post did not meet the campaign requirements.',
       campaignUrl: kitUrl,

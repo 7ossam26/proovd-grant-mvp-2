@@ -124,13 +124,14 @@ describe('The picture in “Keep the moment” (2026-11-20)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Your picture is off the page. It shows the Founder’s first product shot again.');
   });
 
-  it('refuses a file that is not a picture, says when an upload fails, and shows the page’s sample when there is nothing else', async () => {
+  it('refuses a file that is not a picture, says when an upload fails, and says there is no product shot when there is nothing else', async () => {
     const user = userEvent.setup({ applyAccept: false });
     const upload = vi.spyOn(edits, 'uploadFile').mockRejectedValue(new Error('refused'));
     const onSaved = vi.fn();
     render(<WorkflowShotEditor campaignId="c1" content={page()} live={false} onSaved={onSaved} />);
-    expect(screen.getByText('The page’s sample')).toBeInTheDocument();
-    expect(now()).toHaveAttribute('src', '/campaign-reference/assets/83382832cc373dfab3d5542a8c137aa0.webp');
+    expect(screen.getByText('No product shot yet')).toBeInTheDocument();
+    expect(screen.queryByAltText('The picture in “Keep the moment” now')).toBeNull();
+    expect(screen.getByText('The page shows a placeholder until the Founder adds a product shot.')).toBeInTheDocument();
 
     const picker = screen.getByLabelText('How it works picture file');
     await user.upload(picker, new File(['x'], 'demo.mp4', { type: 'video/mp4' }));

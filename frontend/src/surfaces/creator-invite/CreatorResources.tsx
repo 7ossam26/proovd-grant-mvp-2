@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { SupportBookReader, type BookOrigin, type SupportBook } from '../founder-flow/SupportBookReader.js';
 import '../founder-flow/support-bookshelf.css';
 import { CreatorPhoto, inviteGsap } from './InviteChrome.js';
@@ -7,11 +8,12 @@ import { Blank, CREATOR_GUIDES, GuideWords, guidesCsv, type CreatorGuide } from 
 import { slugOf } from './campaign-manage-data.js';
 import { saveFile } from './zip.js';
 import type { Invite } from './invite.js';
+import { useScrollToHash } from './scroll-to-hash.js';
 import './creator-resources.css';
 
 /**
  * Resources: Proovd's own help for selling, the same for every campaign.
- * First, how to sell Proovd to viewers who've never heard of it: four beats,
+ * First, how to sell a pre-order to viewers, founder first: four beats,
  * then the questions they'll ask. Then the creator library, books like the
  * founder flow's that open in its reader. A campaign's own scripts, hooks,
  * assets and content calendar are on that campaign's page.
@@ -19,55 +21,65 @@ import './creator-resources.css';
 export function CreatorResources({ invite }: { invite: Invite }) {
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => (root.current ? arrive(root.current) : undefined), []);
+  // A task on Money made opens the answers for the comments (`#asks`).
+  useScrollToHash();
   return <div className="ci-resources" ref={root}>
     <h1 className="sr-only">Resources</h1>
     <Sell />
     <Asks invite={invite} />
     <Library />
-    <Tones />
   </div>;
 }
 
 /* ── How to sell Proovd ─────────────────────────────────────────────────── */
 
 /*
- * What the four beats say about paying keeps to how payments work: a
- * pre-order, the card saved and not charged today, charged under the one rule
- * the campaign shows first. The link is how the Creator's sales count.
+ * The four beats, as the owner approved them (2026-11-29). They go in the
+ * order that earns trust, not by the second: the founder the Creator chose to
+ * partner with, what they're building, a plain pre-order with the risk taken
+ * away, then the link. Nothing the Creator says names Proovd, and nothing
+ * claims more than is true for every Creator (a partnership they chose, not a
+ * friendship). What they say about paying keeps to the reservation model: the
+ * card saved and nothing charged today, a $3 reservation fee only if enough
+ * people reserve, and the app's price only once it's built, with a chance to
+ * cancel first.
  */
-const BEATS: readonly { time: string; title: string; line: string; say: ReactNode; sticker: string; tall: number; tilt: string }[] = [
+const BEATS: readonly { title: string; line: string; say: ReactNode; sticker: string; tall: number; tilt: string }[] = [
   {
-    time: '0–3 sec',
-    title: 'Open on the problem',
-    line: 'Start with what bugs your viewers, in their words. Proovd can wait.',
-    say: <>If you’ve ever <Blank>lost a night to editing</Blank>, watch this.</>,
+    title: 'Introduce your partner',
+    line: 'Start with the founder, not the app. Say who they are, why you said yes to working with them, and how you’re working together. Only say what’s true: if you’ve talked with them, say so; if what won you over was their pitch, say what in it did.',
+    say: <>I’m partnering with <Blank>the founder</Blank> on <Blank>the app</Blank>. I said yes because <Blank>what won you over</Blank>.</>,
     sticker: '/assets/sticker-problem.webp',
     tall: 236,
     tilt: '-7deg',
   },
   {
-    time: '3–10 sec',
-    title: 'Show it working',
-    line: 'Put the product on screen. If it’s still being built, show the founder’s demo and say who’s making it.',
-    say: <>This is <Blank>the product</Blank>. <Blank>The founder</Blank> made it because <Blank>the reason</Blank>.</>,
+    title: 'Show what they’re building',
+    line: 'Show their demo or mockups, and say what problem it fixes, in your viewers’ words.',
+    say: <>If you’ve ever <Blank>lost a night to editing</Blank>, this is for you. Here’s what it’ll do.</>,
     sticker: '/assets/founder-home/post-course-sticker.webp',
     tall: 220,
     tilt: '5deg',
   },
   {
-    time: '10–20 sec',
-    title: 'Explain Proovd in one breath',
-    line: 'It’s a pre-order. Their card is saved today, and only charged under the one rule the campaign shows before they back it.',
-    say: <>It’s a pre-order on Proovd. Your card’s saved, not charged today.</>,
+    /*
+     * What it costs, as simply as a mom would follow it (2026-11-29, the owner: "so simple a mom can understand
+     * it"). Chosen by a panel of copywriters and judges, then read by non-expert readers who all got every money
+     * question right on one read: nothing today, nothing at all unless the goal is reached, $3 then, and the app's
+     * price once it's out unless they cancel. The number is the campaign's own goal.
+     */
+    title: 'Say what it costs',
+    line: 'It’s the first thing viewers wonder, so tell them before they ask. Use your campaign’s goal for the number.',
+    // The $3 holds their spot until the app is out, and the rest is paid once it works (2026-11-29, the owner's words).
+    say: <>You pay nothing today, and nothing at all unless <Blank>300</Blank> people pre-order. Then it’s $3 to hold your spot until the app is out. Once it’s out and fully working, you pay the rest, unless you cancel.</>,
     sticker: '/assets/piggy.webp',
     tall: 168,
     tilt: '-5deg',
   },
   {
-    time: '20–30 sec',
-    title: 'Point at your link',
-    line: 'Say where your link is and when the campaign closes. Your link is how they get in, and how your sales count.',
-    say: <>Link’s in my bio. Get in before <Blank>the close date</Blank>.</>,
+    title: 'Make it easy',
+    line: 'Say where your link is and when pre-orders close. Your link is how they reserve, and how your reservations count.',
+    say: <>Link’s in my bio. Pre-orders close <Blank>the close date</Blank>.</>,
     sticker: '/assets/pie-cursor.webp',
     tall: 200,
     tilt: '7deg',
@@ -77,13 +89,14 @@ const BEATS: readonly { time: string; title: string; line: string; say: ReactNod
 function Sell() {
   return <section className="ci-sell" aria-labelledby="ci-sell-title">
     <h2 className="ci-sell__title" id="ci-sell-title">
-      <Words text="How to sell" /> <Lettered>Proovd</Lettered> <Words text="campaigns to your viewers" />
+      {/* The guide is the affiliate's, so it names what they are selling (2026-11-29, the owner); what they say to viewers still doesn't. */}
+      <Words text="How to sell a" /> <Lettered>Proovd campaign</Lettered> <Words text="to your viewers" />
     </h2>
-    <p className="ci-sell__lead">Most of your viewers have never heard of Proovd. Here’s how to explain it in thirty seconds, and what to say when they ask.</p>
+    <p className="ci-sell__lead">Your viewers trust you. Open with the founder you chose to partner with, then show them the pre-order is as safe as it is.</p>
     <ol className="ci-beats" aria-label="Four beats, about thirty seconds">
       {BEATS.map((beat, index) => <li key={beat.title} className="ci-beat" style={{ '--tall': beat.tall, '--tilt': beat.tilt } as CSSProperties}>
         <span className="ci-beat__sticker" aria-hidden="true"><img src={beat.sticker} alt="" /></span>
-        <span className="ci-beat__time"><span className="sr-only">Beat {index + 1}, </span>{beat.time}</span>
+        <span className="ci-beat__time">Step {index + 1}</span>
         <h3>{beat.title}</h3>
         <p>{beat.line}</p>
         <figure className="ci-say">
@@ -114,23 +127,27 @@ function Lettered({ children }: { children: string }) {
 
 /* ── What they'll ask ───────────────────────────────────────────────────── */
 
-/* Each answer keeps to how payments work, and sends anything else to the campaign's own page. */
-const ASKS: readonly { face: string; who: string; when: string; likes: number; ask: string; answer: string }[] = [
+/*
+ * The answers, as the owner approved them (2026-11-29): the reservation model
+ * in the Creator's own words, never naming Proovd, and the founder as the
+ * partner the Creator chose. A blank is for the founder's name.
+ */
+const ASKS: readonly { face: string; who: string; when: string; likes: number; ask: string; answer: ReactNode }[] = [
   {
     face: '/assets/creator-matches/avatar-1.png',
     who: '@jules.makes',
     when: '2h',
     likes: 214,
     ask: 'wait do i pay now??',
-    answer: 'Nope. Your card’s saved today, and only charged under the one rule the campaign shows you before you back it.',
+    answer: 'Nope, your card’s just saved. If it hits its goal it’s a $3 reservation fee, and the rest only once the app is built. If it doesn’t hit its goal, you pay nothing.',
   },
   {
     face: '/assets/creator-matches/avatar-2.png',
     who: '@samir.plays',
     when: '1h',
     likes: 96,
-    ask: 'what if not enough people back it',
-    answer: 'If it’s an idea campaign and it misses its goal by the close date, nobody is charged. Not a cent.',
+    ask: 'is this legit?',
+    answer: <>Yep. I chose to partner with <Blank>the founder</Blank> on this. It’s a pre-order: you get updates while it’s built, and the full price is only charged once it does what was promised.</>,
   },
   {
     face: '/assets/founder-home/creator-hoops.webp',
@@ -138,21 +155,33 @@ const ASKS: readonly { face: string; who: string; when: string; likes: number; a
     when: '48m',
     likes: 61,
     ask: 'can i change my mind later?',
-    answer: 'Yes. You can cancel free any time before the campaign closes.',
+    answer: 'Yes. Cancel before pre-orders close and you pay nothing. After that you can still cancel any time before the full charge, and you’ll get a heads-up first. The $3 fee just isn’t refunded.',
   },
   {
     face: '/assets/creator-matches/avatar-6.png',
     who: '@okaykai',
     when: '12m',
     likes: 38,
-    ask: 'who actually sends it to me',
-    answer: 'The founder. They make it, ship it and look after you. Proovd is where the campaign runs.',
+    ask: 'what if they never build it',
+    answer: <>Then you’re never charged for it. <Blank>The founder</Blank> has 90 days, and it’s checked against what they promised before anyone pays the rest.</>,
   },
 ];
 
+/** The same worked examples and answers in the compact pitch reader. */
+export function SellingGuide() {
+  return <>
+    <details><summary>How to introduce a Proovd campaign</summary>
+      {BEATS.map(beat => <section key={beat.title}><h3>{beat.title}</h3><p>{beat.line}</p><blockquote>{beat.say}</blockquote></section>)}
+    </details>
+    <details><summary>Answers for your comments</summary>
+      <dl>{ASKS.map(item => <div key={item.ask}><dt>{item.ask}</dt><dd>{item.answer}</dd></div>)}</dl>
+    </details>
+  </>;
+}
+
 function Asks({ invite }: { invite: Invite }) {
   const handle = invite.profile.handle || invite.profile.firstName || 'You';
-  return <section className="ci-asks" aria-labelledby="ci-asks-title">
+  return <section className="ci-asks" aria-labelledby="ci-asks-title" id="asks">
     <div className="ci-resources__head">
       <h2 className="ci-resources__title" id="ci-asks-title">What they’ll ask in the comments</h2>
       <p className="ci-resources__lead">Have the answers ready. Pin the one you get most.</p>
@@ -176,7 +205,7 @@ function Asks({ invite }: { invite: Invite }) {
         </div>
       </li>)}
     </ul>
-    <p className="ci-asks__note">Not sure? Send them to the campaign page. The amount, the rule and the close date are all there before anyone agrees.</p>
+    <p className="ci-asks__note">Not sure? Send them to the pre-order page. The $3 fee, when the rest is charged, and the close date are all there before anyone reserves.</p>
   </section>;
 }
 
@@ -186,19 +215,8 @@ function HeartIcon() {
 
 /* ── The creator library ────────────────────────────────────────────────── */
 
-/**
- * The guides on a shelf, covers out. One lifts as it's pointed at; pressed,
- * it flies off the shelf into the founder flow's reader and opens, and flies
- * back when it's closed. On a phone it opens as one page. Each downloads as a
- * CSV from under it, and all of them as one from beside the title.
- */
-function Library() {
-  const shelf = useRef<HTMLUListElement>(null);
-  const [reading, setReading] = useState<{ guide: CreatorGuide; book: SupportBook; origin: BookOrigin; single: boolean } | null>(null);
-  const close = useCallback(() => setReading(null), []);
-  const readingId = reading?.guide.id;
-  const returnTarget = useCallback(() => shelf.current?.querySelector<HTMLElement>(`[data-guide="${readingId}"]`) ?? null, [readingId]);
-  // A download says so for a moment.
+/** Says "Downloaded" for a moment after a download, by which one it was. */
+function useSaved() {
   const [saved, setSaved] = useState<string | null>(null);
   useEffect(() => {
     if (!saved) return undefined;
@@ -207,18 +225,14 @@ function Library() {
   }, [saved]);
   const download = (key: string, guides: readonly CreatorGuide[], name: string) => {
     // With a byte order mark, so a spreadsheet opens the curly quotes and arrows as written.
-    saveFile(name, new Blob(['\uFEFF', guidesCsv(guides)], { type: 'text/csv;charset=utf-8' }));
+    saveFile(name, new Blob(['﻿', guidesCsv(guides)], { type: 'text/csv;charset=utf-8' }));
     setSaved(key);
   };
-  const open = (guide: CreatorGuide, trigger: HTMLElement) => {
-    const box = trigger.getBoundingClientRect();
-    setReading({
-      guide,
-      book: { page: guide.id, file: guide.id, title: guide.title, color: guide.color },
-      origin: { x: box.x + box.width / 2, y: box.y + box.height / 2, height: box.height, spine: false },
-      single: window.matchMedia?.('(max-width: 900px)').matches === true,
-    });
-  };
+  return { saved, download };
+}
+
+function Library() {
+  const { saved, download } = useSaved();
   return <section className="ci-library" aria-labelledby="ci-library-title">
     <div className="ci-resources__head">
       <h2 className="ci-resources__title" id="ci-library-title">The creator library</h2>
@@ -227,6 +241,34 @@ function Library() {
         {saved === 'all' ? <CheckIcon /> : <DownloadIcon />}{saved === 'all' ? 'Downloaded' : 'Download all as CSV'}
       </button>
     </div>
+    <GuideShelf />
+  </section>;
+}
+
+/**
+ * The guides on a shelf, covers out. One lifts as it's pointed at; pressed,
+ * it flies off the shelf into the founder flow's reader and opens, and flies
+ * back when it's closed. On a phone it opens as one page. Each downloads as a
+ * CSV from under it. Resources has it under the library's title; a founder's
+ * pitch and application have it in what Proovd made ready (2026-11-30). The
+ * reader is drawn on the page itself, so a frame it sits in can't hold it.
+ */
+export function GuideShelf() {
+  const shelf = useRef<HTMLUListElement>(null);
+  const [reading, setReading] = useState<{ guide: CreatorGuide; book: SupportBook; origin: BookOrigin } | null>(null);
+  const close = useCallback(() => setReading(null), []);
+  const readingId = reading?.guide.id;
+  const returnTarget = useCallback(() => shelf.current?.querySelector<HTMLElement>(`[data-guide="${readingId}"]`) ?? null, [readingId]);
+  const { saved, download } = useSaved();
+  const open = (guide: CreatorGuide, trigger: HTMLElement) => {
+    const box = trigger.getBoundingClientRect();
+    setReading({
+      guide,
+      book: { page: guide.id, file: guide.id, title: guide.title, color: guide.color },
+      origin: { x: box.x + box.width / 2, y: box.y + box.height / 2, height: box.height, spine: false },
+    });
+  };
+  return <>
     <ul className="ci-shelf" ref={shelf}>
       {CREATOR_GUIDES.map(guide => <li key={guide.id} className="ci-book" data-reading={readingId === guide.id || undefined}>
         <div className="ci-book__face">
@@ -243,7 +285,8 @@ function Library() {
         </button>
       </li>)}
     </ul>
-    {reading && <SupportBookReader
+    <Tones />
+    {reading && createPortal(<SupportBookReader
       className="ci-guide-reader"
       book={reading.book}
       origin={reading.origin}
@@ -253,9 +296,9 @@ function Library() {
       returnSpine={false}
       face={<GuideCover guide={reading.guide} />}
       pages={{ left: <GuideWords blocks={reading.guide.left} />, right: <GuideWords blocks={reading.guide.right} /> }}
-      single={reading.single}
-    />}
-  </section>;
+      singlePageMedia="(max-width: 900px), (pointer:coarse) and (max-height:500px) and (max-width:960px)"
+    />, document.body)}
+  </>;
 }
 
 function DownloadIcon() {

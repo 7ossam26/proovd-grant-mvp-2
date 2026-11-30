@@ -10,6 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import * as shared from '@proovd/shared';
 import * as backend from '../campaign/page-content.js';
+import { pitchAssetUrl, pitchMedia } from '../affiliates/pitch-media.js';
 import { CAMPAIGN_RUN_DAYS } from '../campaign/logic.js';
 
 const url = (id: string) => `/files/${id}`;
@@ -64,10 +65,11 @@ const fixtures: backend.CampaignPageSources[] = [
         title: ' Early bird ',
         priceCents: '4900',
         afterLaunchPriceCents: '6900',
+        billingPeriod: 'month',
         contents: '- Lifetime access\n* Priority support',
         fulfillmentCommitment: 'For the first hundred backers.',
       },
-      { id: 'r2', title: '', priceCents: '1900', afterLaunchPriceCents: null, contents: 'Access', fulfillmentCommitment: 'Access' },
+      { id: 'r2', title: '', priceCents: '1900', afterLaunchPriceCents: null, billingPeriod: null, contents: 'Access', fulfillmentCommitment: 'Access' },
     ],
     faqs: [
       { id: 'f1', question: 'When?', answer: 'Soon.' },
@@ -87,6 +89,22 @@ const fixtures: backend.CampaignPageSources[] = [
     },
   },
 ];
+
+it('previews only available founder media through the affiliate’s own pitch', () => {
+  const asset = (id: string) => pitchAssetUrl('association', id);
+  const full = fixtures[1]!;
+  const page = backend.buildCampaignPageContent({
+    ...full,
+    assets: [...full.assets, { id: 'audio', purpose: 'interview_audio', contentType: 'audio/mpeg', approved: true, width: null, height: null, cardTitle: null, cardBody: null }],
+    design: { ...full.design!, interview: { transcript: 'A moment from the interview.' } },
+  }, asset);
+  const kit = pitchMedia(page);
+  expect(kit.visuals.map(item => [item.src, item.kind])).toEqual([[asset('v1'), 'image'], [asset('v2'), 'video'], [asset('shot-new'), 'image']]);
+  expect(kit.visuals[0]).toMatchObject({ label: 'Pick a clip.', caption: 'Find a moment.' });
+  expect(kit.audio?.src).toBe('/api/creator/matches/association/assets/audio');
+  expect(kit.transcript).toBe('A moment from the interview.');
+  expect(pitchMedia(backend.buildCampaignPageContent(fixtures[0]!, asset))).toEqual({ visuals: [], audio: null, transcript: null });
+});
 
 describe('the campaign page mapping matches @proovd/shared', () => {
   it.each(fixtures.map((f) => [f.campaignId, f] as const))('%s', (_id, sources) => {

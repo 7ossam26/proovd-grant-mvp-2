@@ -83,6 +83,8 @@
 @media(max-width:600px) {
  .ff-interview__settings { align-items:center; }
  .ff-interview__picker { position:relative; display:inline-flex; align-items:center; gap:6px; min-height:44px; color:#102719; font-size:16px; font-weight:700; white-space:nowrap; }
+ .ff-interview__picker { min-width:0; }
+ .ff-interview__picker span { overflow:hidden; text-overflow:ellipsis; }
  .ff-interview__picker svg { flex:none; width:16px; height:16px; color:#838e87; }
  .ff-interview .ff-interview__settings .ff-interview__picker select { position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; padding:0; border:0; background:none; opacity:0; font-size:16px; cursor:pointer; }
 }
@@ -121,13 +123,42 @@
  .ff-interview__help { padding-inline:8px; margin-inline:-8px; }
  .ff-interview__pill { margin-bottom:clamp(12px,calc(9.04svh - 45.4px),28px); }
  .ff-interview h1 { font-size:clamp(27px,calc(2.825svh + 9.06px),32px); margin-bottom:clamp(16px,calc(7.91svh - 34.2px),30px); }
- .ff-interview__scheduler { gap:clamp(14px,calc(5.65svh - 21.9px),24px); }
+ .ff-interview__scheduler { padding-top:clamp(12px,2svh,20px); gap:clamp(22px,4svh,34px); }
  /* Meeting buttons enlarged on request (2026-11-26): 80px on a 625px-tall
     browser view, 84px at 812px. */
  .ff-interview__platforms button { width:clamp(80px,calc(2.26svh + 66px),88px); height:clamp(80px,calc(2.26svh + 66px),88px); border-radius:18px; }
- .ff-interview__settings { height:clamp(44px,calc(6.78svh + 1px),56px); }
+ .ff-interview__settings { height:auto; margin-bottom:clamp(14px,2.5svh,22px); }
  .ff-interview__selection,.ff-interview__wheel-row { height:var(--wheel-row); }
  .ff-interview__options { height:calc(var(--wheel-row) * 3.1); padding-bottom:calc(var(--wheel-row) * 2.1); }
  .ff-interview__status { min-height:clamp(36px,calc(7.91svh - 14.2px),50px); padding:clamp(6px,calc(3.39svh - 15.5px),12px) 0; }
  .ff-interview__next { height:clamp(52px,calc(2.26svh + 37.65px),56px); font-size:clamp(24px,calc(2.26svh + 9.65px),28px); }
+}
+
+.ff-interview__settings > select,
+.ff-interview__settings > .ff-interview__picker {
+  padding: 5px 12px;
+  border: 1px solid #c7d6cc;
+  border-radius: 12px;
+  background-color: #fff;
+}
+.ff-interview__settings > select { padding-right: 34px; background-position: right 10px center; }
+.ff-interview__settings > select:last-child { width: min(32ch, 70%); }
+.ff-interview__settings > select:focus-visible,
+.ff-interview__picker:focus-within { outline: 2px solid #16814b; outline-offset: 2px; }
+.ff-interview__picker:first-child { flex-shrink: 0; }
+@media (min-width: 601px) {
+  @supports (appearance: base-select) {
+    .ff-interview__settings > select,
+    .ff-interview__settings > select::picker(select) { appearance: base-select; }
+    .ff-interview__settings > select { background-image: none; padding-right: 12px; }
+    .ff-interview__settings > select::picker(select) {
+      margin-top: 5px; padding: 6px; max-height: 45dvh; overflow-y: auto;
+      border: 1px solid #c7d6cc; border-radius: 12px; background: white; color: #102719;
+      font-family: 'Satoshi', sans-serif;
+    }
+    .ff-interview__settings option { padding: 7px 10px; border-radius: 7px; }
+    .ff-interview__settings option:checked { background-color: transparent; }
+    .ff-interview__settings option::checkmark { color: #41ed98; }
+    .ff-interview__settings option:focus-visible { outline: 2px solid #16814b; outline-offset: -2px; }
+  }
 }

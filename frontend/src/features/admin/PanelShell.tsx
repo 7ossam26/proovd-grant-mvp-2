@@ -15,7 +15,9 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router';
 import { invalidateSession } from '../../lib/session.js';
 import { signOut } from './api.js';
+import { CountDot } from './CountDot.js';
 import { PasteNote, usePastedPictures } from './pastedPictures.js';
+import { postsWaitingLabel, usePostsAwaitingTotal } from './postsAwaiting.js';
 
 /**
  * The panel's isolated reference stylesheet.
@@ -74,6 +76,8 @@ function useReferenceStylesheet(): boolean {
 const SECTIONS = [
   { to: '/admin/founders', label: 'Founders' },
   { to: '/admin/creators', label: 'Affiliates' },
+  // The keys for the services Proovd runs on (2026-11-30): today the Apify token.
+  { to: '/admin/settings', label: 'Settings' },
 ] as const;
 
 interface Props {
@@ -93,6 +97,8 @@ export function PanelShell({ search = false, children }: Props) {
   // A picture on the clipboard goes into the picture field being pointed at, anywhere in the panel
   // (pastedPictures): both sections and every dialog they open are inside this frame.
   const pasteNote = usePastedPictures();
+  // Posts affiliates handed in that wait on Admin, on the Founders tab: each one is on its Founder's page (2026-11-29).
+  const postsWaiting = usePostsAwaitingTotal();
 
   const onSignOut = useCallback(async () => {
     if (signingOut) return;
@@ -130,6 +136,9 @@ export function PanelShell({ search = false, children }: Props) {
               className={({ isActive }) => (isActive ? 'is-active' : undefined)}
             >
               {section.label}
+              {section.to === '/admin/founders' ? (
+                <CountDot count={postsWaiting} label={postsWaitingLabel(postsWaiting ?? 0)} />
+              ) : null}
             </NavLink>
           ))}
         </nav>

@@ -4,6 +4,8 @@ import { Link } from 'react-router';
 interface StateScreenAction {
   href: string;
   label: string;
+  /** An address outside the app (a `mailto:` link): a plain link rather than the router's. */
+  external?: boolean;
 }
 
 interface StateScreenProps {
@@ -15,6 +17,8 @@ interface StateScreenProps {
     alt: string;
   };
   helpHref?: string;
+  /** False on the help page itself (2026-11-30), where a Help link would lead back to the same page. */
+  help?: boolean;
   children?: ReactNode;
 }
 
@@ -31,6 +35,7 @@ export function StateScreen({
   action,
   artwork,
   helpHref = '/support',
+  help = true,
   children,
 }: StateScreenProps) {
   return (
@@ -39,9 +44,11 @@ export function StateScreen({
         <Link className="state-screen__brand" to="/" aria-label="Go to the Proovd homepage">
           <img src="/assets/proovd-logo.svg" alt="" />
         </Link>
-        <Link className="state-screen__help" to={helpHref}>
-          Help
-        </Link>
+        {help ? (
+          <Link className="state-screen__help" to={helpHref}>
+            Help
+          </Link>
+        ) : null}
       </header>
 
       <main className="state-screen__main">
@@ -51,7 +58,11 @@ export function StateScreen({
         <div className="state-screen__copy">
           <h1 className="state-screen__title">{title}</h1>
           <p className="state-screen__description">{description}</p>
-          {action ? (
+          {action?.external ? (
+            <a className="state-screen__action" href={action.href}>
+              {action.label}
+            </a>
+          ) : action ? (
             <Link className="state-screen__action" to={action.href}>
               {action.label}
             </Link>

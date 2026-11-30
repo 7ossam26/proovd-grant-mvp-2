@@ -43,7 +43,7 @@ import {
   founderFlowPath,
   type OptionalItemKey,
 } from '@proovd/shared';
-import { Button, StatePanel, Tag, NO_ACTION } from '../../components/index.js';
+import { Button, Tag, NO_ACTION, LoadFailure } from '../../components/index.js';
 import { SurfaceLoading } from '../../features/public/states.js';
 import { describeSaveState } from '../../lib/autosave.js';
 import { HelperResources } from '../founder/HelperResources.js';
@@ -155,7 +155,7 @@ export function AnswerPage({ pageId, itemKey, nextPageId, backPageId, children }
     return (
       <FlowPage pageId={pageId} param={campaignId}>
         <div className="ff-answer">
-          <StatePanel
+          <LoadFailure
             state="We could not open your campaign"
             whatHappened={setup.failure}
             next="Reload the page. Nothing you have saved is affected — this is only about reading it back."

@@ -10,6 +10,7 @@
  * (§33.4.6).
  */
 
+import { bringLaunchForward } from '../launch/auto-launch.js';
 import { Router, type RequestHandler } from 'express';
 import express from 'express';
 import { eq } from 'drizzle-orm';
@@ -143,6 +144,10 @@ export function createAdminLaunchRouter(deps: AdminLaunchDeps): Router {
         }
       }
     }
+
+    // "Launch earlier" (2026-12-01): a launch time still to come, set by hand or two days after approval, is brought
+    // forward to now so the launch below can go.
+    await bringLaunchForward(db, { campaignId, actor: actor(req) });
 
     const result = await launchCampaign(db, { audit }, { campaignId, actor: actor(req) });
 

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject, type SVGProps } from 'react';
-import { readVideoAddress } from '@proovd/shared';
+import { PostPreviewButton, type PostAbout } from '../../components/PostContent.js';
+import { directPostType, readVideoAddress } from '@proovd/shared';
 import { FounderHomeFilter, type FilterRow } from './FounderHomeFilter.js';
 import { Copy, liveGsap, type Timeline } from './FounderHomeScreens.js';
 import { PostReader, postDate } from '../../components/PostReader.js';
@@ -107,18 +108,22 @@ export function playerAddress(embed: string, platform: string): string {
   return embed;
 }
 
-/** What it takes to play a post in place: its platform's player where it has one, and always its own address. */
-export interface PostPlay { url: string; embed: string | null; platform: string }
-export function postPlay(url: string): PostPlay {
+/**
+ * What it takes to play a post in place: its platform's player where it has one, and always its own address. With
+ * `about`, what its affiliate wrote about it (2026-11-30), shown above the post in its sheet.
+ */
+export interface PostPlay { url: string; embed: string | null; platform: string; about?: PostAbout }
+export function postPlay(url: string, about?: PostAbout): PostPlay {
   const address = readVideoAddress(url);
-  return { url, embed: address?.embed ?? null, platform: address?.platform ?? 'other' };
+  return { url, embed: address?.embed ?? null, platform: address?.platform ?? 'other', ...(about?.caption || about?.description ? { about } : {}) };
 }
 
 /**
  * A real post, played where it is drawn (2026-11-20, the owner: "posts should be playable here as well", as an
  * affiliate's videos are on the Founder's matches page). Pressed, its platform's own player fills the frame and
- * starts; a post whose platform gives no player to put in a page opens where it was posted, in a tab of its own.
- * `children` is how the post is drawn until then: its still, and the play mark.
+ * starts; a post whose platform gives no player to put in a page opens in the post sheet. `children` is how the
+ * post is drawn until then: its still, and the play mark. Where it was posted is the link under the card
+ * (`PostLink`), not an arrow in its corner (2026-11-29, the owner: "there is already a link button at the bottom").
  */
 export function PostPlayer({ play, label, className, children }: { play: PostPlay; label: string; className: string; children: ReactNode }) {
   const [playing, setPlaying] = useState(false);
@@ -132,9 +137,26 @@ export function PostPlayer({ play, label, className, children }: { play: PostPla
       referrerPolicy="strict-origin-when-cross-origin"
     />;
   }
-  return play.embed
-    ? <button type="button" className={className} aria-label={`Play ${label}`} onClick={() => setPlaying(true)}>{children}</button>
-    : <a className={className} href={play.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${label}, in a new tab`}>{children}</a>;
+  if (!play.embed) {
+    const type = directPostType(play.url);
+    const video = type?.startsWith('video/') || readVideoAddress(play.url)?.native;
+    return <PostPreviewButton className={className} url={play.url} label={`View ${label}`} about={play.about}>
+      {video ? <video muted playsInline preload="metadata" className="submitted-post-cover" src={play.url} /> : children}
+      <span className="submitted-post-action">{video || type?.startsWith('audio/') ? 'Play post' : 'View post'}</span>
+    </PostPreviewButton>;
+  }
+  return <button type="button" className={className} aria-label={`Play ${label}`} onClick={() => setPlaying(true)}>{children}</button>;
+}
+
+/**
+ * The link under a post's card: a real post opens where it was posted, in a tab of its own; the sample's has nowhere
+ * to go. Live Posts and a creator's Posts tab draw it with their own class.
+ */
+export function PostLink({ url, label, className, style }: { url?: string | null | undefined; label: string; className: string; style?: CSSProperties }) {
+  const icon = <svg viewBox="1.4 1.4 21.2 21.2" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>;
+  return url
+    ? <a className={className} style={style} href={url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${label} where it was posted, in a new tab`}>{icon}</a>
+    : <button type="button" className={className} style={style} aria-disabled="true" aria-label={`Copy link to ${label}`}>{icon}</button>;
 }
 
 /**
@@ -223,8 +245,16 @@ function realLivePost(post: RealPost, place: number): LivePost {
     ...(post.article
       ? { outlined: true, media: articleFace(post.article), read: { article: post.article, url: post.url, by: post.handle, cover: post.still } }
       : {
-          media: <>{post.still ? <Cover src={post.still} x={post.stillX} /> : <span className="home-live__blank">{siteOf(post.url)}</span>}{post.video && <PlayTriangle />}</>,
-          play: postPlay(post.url),
+          // Its caption across its top, as the club card's words are (2026-11-30): white on a shade over its picture,
+          // and in the frame's own ink where it has none.
+          media: <>
+            {post.still ? <Cover src={post.still} x={post.stillX} /> : <span className="home-live__blank">{post.caption ? '' : siteOf(post.url) || post.where}</span>}
+            {post.caption && (post.still
+              ? <><span className="home-live__shade" /><span className="home-live__caption home-live__on-photo">{post.caption}</span></>
+              : <span className="home-live__caption">{post.caption}</span>)}
+            {post.url && post.video && <PlayTriangle />}
+          </>,
+          ...(post.url ? { play: postPlay(post.url, { caption: post.caption ?? null, description: post.description ?? null }) } : {}),
         }),
     figures: livePostAt(place),
   };
@@ -375,9 +405,7 @@ function LiveCard({ post, range, slot, hasMoreRows }: { post: LivePost; range: R
     <div className="home-live__foot">
       {post.mark}
       <Copy x={post.platformX} base={708.5} size={22.1}>{post.platform}</Copy>
-      <button type="button" className="home-live__icon" style={iconBox(298, 684.2, 30.5, 30.5)} aria-disabled="true" aria-label={`Copy link to ${post.label}`}>
-        <svg viewBox="1.4 1.4 21.2 21.2" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>
-      </button>
+      <PostLink url={post.play?.url ?? post.read?.url} label={post.label} className="home-live__icon" style={iconBox(298, 684.2, 30.5, 30.5)} />
       <button type="button" className="home-live__icon home-live__icon--star" style={iconBox(349, 685.2, 27.5, 26.5)} aria-disabled="true" aria-label={`Star ${post.label}`}>
         <svg viewBox="1.6 1.6 20.8 20" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.58 1.1 6.47L12 17.45 6.2 20.5l1.1-6.47L2.6 9.45l6.5-.95z" /></svg>
       </button>

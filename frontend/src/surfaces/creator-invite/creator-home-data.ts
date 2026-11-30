@@ -13,7 +13,8 @@ import { FOUNDER_KIT, type HomeKit, type MenuPage } from '../founder/home-kit.js
 import { axisStep, seriesFor, type HomeSeries, type Metric, type MoneyProgress, type MoneyTask, type ProgressState, type Range } from '../founder/founder-home-data.js';
 import { payoutBalance, type Withdrawal } from '../founder/founder-payouts-data.js';
 import type { Invite } from './invite.js';
-import { earnedFrom, matchOf, type Pitch } from './pitches.js';
+import { cutOf, earnedFrom, matchOf, type Pitch } from './pitches.js';
+import { initialPicture } from '../../lib/initialPicture.js';
 
 export type CreatorPage = 'pitches' | 'management' | 'money' | 'resources' | 'payouts';
 export const CREATOR_PAGES: readonly CreatorPage[] = ['pitches', 'management', 'money', 'resources', 'payouts'];
@@ -86,20 +87,31 @@ function standingOf(picked: readonly Pitch[]): { state: ProgressState; progress:
 }
 
 /** What lifts sales, for one campaign or for all of them; each campaign ticks its own off. */
-function tasksFor(scope: string, picked: readonly Pitch[], resources: string): { tasks: MoneyTask[]; moreTasks: MoneyTask[] } {
+/**
+ * What lifts their sales, each going where it is done (2026-11-29, the owner: they all went to Resources, even
+ * "Put your link in your bio"). For one campaign: the part of its own page the task is about (its assets and
+ * scripts to make the video, the link to copy, the hooks); for all of them, Management, where each campaign's card
+ * has its link and its page. Answering comments is Resources' "What they'll ask"; a product's community is the
+ * founder's own, opened where it is, or else the campaign's page.
+ */
+function tasksFor(scope: string, picked: readonly Pitch[], token: string): { tasks: MoneyTask[]; moreTasks: MoneyTask[] } {
   const one = picked.length === 1 ? picked[0]! : null;
   const founder = one?.founder ?? 'the founder';
-  const task = (id: string, label: string): MoneyTask => ({ id: `${scope}:${id}`, label, path: () => resources });
+  const page = (part: string) => () => (one ? `${homePath(token, 'management', one.id)}#${part}` : homePath(token, 'management'));
+  const task = (id: string, label: string, path: () => string, external = false): MoneyTask => ({ id: `${scope}:${id}`, label, path, ...(external && { external }) });
+  const community = one?.socials.discord;
   return {
     tasks: [
-      task('first-post', one ? `Post your first ${one.product} video` : 'Post a video for each campaign'),
-      task('bio', one ? 'Put your link in your bio' : 'Put your links in your bio'),
-      task('hook', one ? `Open with one of ${founder}’s hooks` : 'Open with one of the founders’ hooks'),
+      task('first-post', one ? `Post your first ${one.product} video` : 'Post a video for each campaign', page('assets')),
+      task('bio', one ? 'Put your link in your bio' : 'Put your links in your bio', page('link')),
+      task('hook', one ? `Open with one of ${founder}’s hooks` : 'Open with one of the founders’ hooks', page('hooks')),
     ],
     moreTasks: [
-      task('story', one ? `Tell ${founder}’s story in a post` : 'Tell a founder’s story in a post'),
-      task('comments', 'Answer the questions under your posts'),
-      task('community', one ? `Join ${one.product}’s community` : 'Join each product’s community'),
+      task('story', one ? `Tell ${founder}’s story in a post` : 'Tell a founder’s story in a post', page('assets')),
+      task('comments', 'Answer the questions under your posts', () => `${homePath(token, 'resources')}#asks`),
+      community
+        ? task('community', `Join ${one!.product}’s community`, () => community, true)
+        : task('community', one ? `Join ${one.product}’s community` : 'Join each product’s community', page('link')),
     ],
   };
 }
@@ -145,7 +157,9 @@ export function creatorKit(invite: Invite, active: readonly Pitch[], campaign: s
   const picked = pickedCampaigns(running, campaign);
   const one = picked.length === 1 ? picked[0]! : null;
   const lead = running[0] ?? active[0] ?? null;
-  const commission = (one ?? lead)?.commission ?? 0;
+  // Their percent on each sale through their link, with any bonus the Founder gifted them counted in (2026-11-29).
+  const shown = one ?? lead;
+  const commission = shown ? cutOf(shown) : 0;
   const founderShare = Math.max(0, 100 - commission - PROOVD_SHARE);
   const earning = running.length > 0;
   const sales = roundCents(picked.reduce((sum, pitch) => sum + (pitch.running?.sales ?? 0), 0));
@@ -154,9 +168,8 @@ export function creatorKit(invite: Invite, active: readonly Pitch[], campaign: s
   // Only the sample has a balance and past payouts to show; a real account's come from Stripe, not from here.
   const withdrawals = earning && invite.sample ? SAMPLE_WITHDRAWALS : [];
   const founder = lead?.founder ?? 'Founder';
-  const resources = homePath(invite.token, 'resources');
   const standing = standingOf(picked);
-  const faces = [...new Set(picked.map(pitch => pitch.founderPhoto ?? '/assets/founder-home/founder-avatar.webp'))];
+  const faces = [...new Set(picked.map(pitch => pitch.founderPhoto ?? initialPicture(pitch.founder ?? pitch.product)))];
   return {
     menu: CREATOR_MENU,
     // Their picture alone at the top: no name and no link beside it (2026-11-20).
@@ -176,14 +189,14 @@ export function creatorKit(invite: Invite, active: readonly Pitch[], campaign: s
         { id: 'proovd', label: 'Proovd', share: PROOVD_SHARE },
       ],
       founderFace: invite.profile.photo ?? '/assets/avatar.webp',
-      creatorFaces: faces.length ? faces : ['/assets/founder-home/founder-avatar.webp'],
+      creatorFaces: faces.length ? faces : [initialPicture(founder)],
       progress: standing.progress,
       progressShown: standing.state,
       progressLabel: 'Raised',
       dailyLabel: 'Your Avg. Daily Earnings',
       tasksHeading: 'A few things that lift your sales...',
       tasksSub: 'Each campaign’s page has its scripts and hooks, and Resources has the guides',
-      ...tasksFor(one?.id ?? ALL_CAMPAIGNS, picked, resources),
+      ...tasksFor(one?.id ?? ALL_CAMPAIGNS, picked, invite.token),
       // The page ends with the tasks; the performance chart under the card shows how it's going.
       raisedChart: false,
     },
@@ -305,4 +318,4 @@ export const SAMPLE_RESOURCES: Record<string, PitchResources> = {
 };
 
 /** The resources for a pitch: the sample's, or the founder's assets alone for a real one. */
-export const resourcesFor = (pitch: Pitch): PitchResources | null => SAMPLE_RESOURCES[pitch.id] ?? null;
+export const resourcesFor = (pitch: Pick<Pitch, 'id'>): PitchResources | null => SAMPLE_RESOURCES[pitch.id] ?? null;

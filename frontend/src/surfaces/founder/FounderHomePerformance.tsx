@@ -54,18 +54,18 @@ export function CreatorPerformance({ creator }: { creator: LeaderboardCreator })
   const total = formatTotal(series.total);
 
   return <section className="home-perf home-manage__swap" aria-label="Creator performance">
-    <div className="home-perf__chart" role="img" aria-label={`${METRIC_LABEL[metric]}, ${RANGE_LABEL[range].toLowerCase()}: ${total} ${series.word}`}>
+    <div className="home-perf__chart" style={{ '--units-per-step': STEP_HEIGHT } as CSSProperties} role="img" aria-label={`${METRIC_LABEL[metric]}, ${RANGE_LABEL[range].toLowerCase()}: ${total} ${series.word}`}>
       <div aria-hidden="true">
-        {TICKS.map(tick => <span key={tick} className="home-perf__y" style={{ '--y': tick * STEP_HEIGHT } as CSSProperties}>{formatTick(tick * series.step)}</span>)}
+        {TICKS.map(tick => <span key={tick} className="home-perf__y" style={{ '--y': tick * STEP_HEIGHT, '--level': tick } as CSSProperties}>{formatTick(tick * series.step)}</span>)}
         <span className="home-perf__y home-perf__y--zero">0</span>
         <span className="home-perf__axis" />
         <span className="home-perf__base" />
         {series.slots.map((slot, index) => <span
           key={slot}
           className="home-perf__bar"
-          style={{ '--x': BAR_LEFT[slot], '--h': ((series.values[index] ?? 0) / series.step) * STEP_HEIGHT, '--i': index } as CSSProperties}
+          style={{ '--slot': slot, '--x': BAR_LEFT[slot], '--h': ((series.values[index] ?? 0) / series.step) * STEP_HEIGHT, '--i': index } as CSSProperties}
         ><span className="home-perf__fill" /></span>)}
-        {series.slots.map((slot, index) => <span key={slot} className="home-perf__x" style={{ '--x': (BAR_LEFT[slot] ?? 0) + BAR_WIDTH / 2 } as CSSProperties}>{series.labels[index]}</span>)}
+        {series.slots.map((slot, index) => <span key={slot} className="home-perf__x" style={{ '--slot': slot, '--x': (BAR_LEFT[slot] ?? 0) + BAR_WIDTH / 2 } as CSSProperties}>{series.labels[index]}</span>)}
       </div>
     </div>
     <div className="home-perf__filters">

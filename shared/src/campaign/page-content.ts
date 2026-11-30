@@ -50,6 +50,8 @@ export interface CampaignPagePlan {
   /** Whole cents, as a decimal string (the column is a bigint). */
   priceCents: string;
   afterLaunchPriceCents: string | null;
+  /** How often it is charged: `month`, `year`, the Founder's own words, or null (no period said). */
+  billingPeriod: string | null;
   /** One line per "What's included" perk. */
   features: string[];
   /** Who the plan is for, when the Founder wrote it. */
@@ -204,6 +206,7 @@ export interface CampaignPageSources {
     title: string;
     priceCents: string;
     afterLaunchPriceCents: string | null;
+    billingPeriod: string | null;
     contents: string;
     fulfillmentCommitment: string;
   }>;
@@ -423,6 +426,7 @@ export function buildCampaignPageContent(
       title: reward.title.trim() || 'Plan',
       priceCents: reward.priceCents,
       afterLaunchPriceCents: reward.afterLaunchPriceCents,
+      billingPeriod: reward.billingPeriod,
       features,
       // The rewards step falls back to the perks when no summary is written, so
       // a description equal to the perks is not a description.

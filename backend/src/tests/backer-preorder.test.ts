@@ -272,7 +272,8 @@ describe('§33.5.2 — the quote shows subtotal+tax=total, $0 today, and the res
     // concatenation shape — prefix, `* `, suffix (§33.9.13).
     expect(q.statementDescriptor).toMatch(/^PROOVD\* /);
     expect(q.cancellationPath).toMatch(/cancel/i);
-    expect(q.sharingDisclosure).toMatch(/shared with the Founder/i);
+    // An Idea checkout says the sharing in plain words, with the seller's name (checkout v2, 2026-11-29).
+    expect(q.sharingDisclosure).toBe(`${c.founderLegalName} gets your email and pre-order details right away, to give you access and help you. It’s not for marketing.`);
     // The consent is A.3 (Idea) and says the card is not charged today.
     expect(q.consentAppendix).toBe('A.3');
     expect(q.consentText).toContain('Your card will NOT be charged today.');
@@ -659,5 +660,179 @@ describe('the restated backend logic matches @proovd/shared exactly', () => {
     expect(restatedSurvey({ why: 'ok', recommend: 3 })).toEqual(
       sharedSurvey({ why: 'ok', recommend: 3 }),
     );
+  });
+});
+
+/* ── Checkout v2 (2026-11-29): the two later charges, one tick, the terms' hash, the optional asks after ── */
+
+describe('checkout v2: the quote words the two later charges and the terms in the viewer’s zone', () => {
+  const quote = (campaignId: string, timeZone?: string) =>
+    request(h.app)
+      .post(`/api/campaign/${campaignId}/checkout/quote`)
+      .send({ rewardSku: 'TIER-1', billing: { country: 'US', postalCode: '10001', state: 'NY' }, ...(timeZone ? { timeZone } : {}) });
+
+  it('returns the $3 hold, the rest, the close in the viewer’s zone and in UTC, the charge rows and the hashed terms', async () => {
+    const c = await seedLiveCampaign('v2quote', { type: 'pre_build', orderThreshold: 300, rewards: [{ sku: 'TIER-1', priceCents: 2_500n }] });
+    const res = await quote(c.campaignId, 'America/New_York').expect(200);
+    const q = res.body;
+    // 25.00 + 2.00 tax = 27.00: $3 to hold the spot, and the rest.
+    expect(q.holdAmount).toBe('3.00');
+    expect(q.restAmount).toBe('24.00');
+    expect(Number.isNaN(Date.parse(q.closeAt))).toBe(false);
+    expect(q.closeAt).toMatch(/Z$/);
+    expect(q.closeLocal).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} (AM|PM) E[SD]T$/);
+    expect(q.closeLocalLong).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} (AM|PM) E[SD]T$/);
+    expect(q.closeUtc).toMatch(/^[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} (AM|PM) UTC$/);
+    expect(q.releaseMonth).toBeNull();
+    expect(q.orderThreshold).toBe(300);
+    expect(q.chargeLater.version).toBe('2.0');
+    expect(q.chargeLater.label).toBe('I understand these two charges.');
+    expect(q.chargeLater.rows).toEqual([
+      {
+        key: 'hold',
+        amount: '$3',
+        condition: `only if 300 people pre-order by ${q.closeLocal}.`,
+        detail: ['Charged when pre-orders close.', 'It holds your spot and isn’t refundable.', 'Fewer than 300, or you cancel before then?', 'You pay nothing.'],
+      },
+      {
+        key: 'rest',
+        amount: '$24',
+        condition: `only when Campaign v2quote is out and working, unless you cancel.`,
+        detail: ['The rest of the $27.', 'We’ll email you first.', 'No release date yet.'],
+      },
+    ]);
+    expect(q.chargeLater.text.split('\n')[0]).toBe('I understand these two charges.');
+    expect(q.terms).toMatchObject({ version: '2.0', title: 'Pre-order terms', actionLabel: 'Pre-order — $0 today' });
+    expect(q.terms.hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(q.terms.paragraphs).toHaveLength(9);
+    expect(q.terms.paragraphs[0]).toEqual({ heading: null, text: `You’re pre-ordering Campaign v2quote’s Reward TIER-1 plan from ${c.founderLegalName} for $27.00 (plan $25.00 + sales tax $2.00).` });
+    expect(q.terms.paragraphs[2].text).toContain(`(${q.closeLocalLong} · `);
+    expect(q.terms.paragraphs[3].text).toContain('Then we charge the rest, $24.00, unless you cancel first.');
+    // The earlier flow's fields are all still there.
+    expect(q.consentAppendix).toBe('A.3');
+    expect(q).not.toHaveProperty('feeTermsText');
+  });
+
+  it('falls back to UTC for a zone that is not one, and leaves a Product campaign’s new fields empty', async () => {
+    const idea = await seedLiveCampaign('v2zone', { type: 'pre_build', orderThreshold: 300, rewards: [{ sku: 'TIER-1', priceCents: 2_500n }] });
+    expect((await quote(idea.campaignId, 'Not/AZone').expect(200)).body.closeLocal).toMatch(/ UTC$/);
+    expect((await quote(idea.campaignId).expect(200)).body.closeLocal).toMatch(/ UTC$/);
+    const product = await seedLiveCampaign('v2product', { type: 'pre_launch', rewards: [{ sku: 'TIER-1', priceCents: 2_500n }] });
+    const p = (await quote(product.campaignId, 'America/New_York').expect(200)).body;
+    expect(p).toMatchObject({ holdAmount: null, restAmount: null, chargeLater: null, terms: null });
+    expect(p.closeLocal).toMatch(/E[SD]T$/);
+    expect(p.sharingDisclosure).toMatch(/shared with the Founder/i);
+  });
+});
+
+describe('checkout v2: the pre-order checks the tick and the terms, and keeps what was shown', () => {
+  const ZONE = 'America/New_York';
+  const quoteOf = async (campaignId: string) =>
+    (await request(h.app)
+      .post(`/api/campaign/${campaignId}/checkout/quote`)
+      .send({ rewardSku: 'TIER-1', billing: { country: 'US', postalCode: '10001', state: 'NY' }, timeZone: ZONE })
+      .expect(200)).body;
+  /** The new page's body: no optional consents (they move to the saved page), and the v2 fields. */
+  const v2Body = (q: { terms: { hash: string } }, overrides: Record<string, unknown> = {}) => {
+    const { founderMarketingConsent: _m, newsletterConsent: _n, ...rest } = validBody({ survey: undefined });
+    return { ...rest, chargeLaterAck: true, termsVersion: '2.0', termsHash: q.terms.hash, timeZone: ZONE, ...overrides };
+  };
+
+  it('refuses without the tick, before any SetupIntent', async () => {
+    const c = await seedLiveCampaign('v2ack', { type: 'pre_build', orderThreshold: 300, rewards: [{ sku: 'TIER-1', priceCents: 2_500n }] });
+    const q = await quoteOf(c.campaignId);
+    const before = gateway.setupIntents.length;
+    const res = await post(c.campaignId, v2Body(q, { chargeLaterAck: false }));
+    expect(res.status).toBe(422);
+    expect(res.body.error).toMatchObject({ code: 'charge_later_required', field: 'chargeLaterAck', message: 'Tick the box to pre-order.' });
+    expect(gateway.setupIntents.length).toBe(before);
+    expect(await h.db.select().from(reservations).where(eq(reservations.campaignId, c.campaignId))).toHaveLength(0);
+  });
+
+  it('refuses terms that changed while the page was open', async () => {
+    const c = await seedLiveCampaign('v2hash', { type: 'pre_build', orderThreshold: 300, rewards: [{ sku: 'TIER-1', priceCents: 2_500n }] });
+    const q = await quoteOf(c.campaignId);
+    const before = gateway.setupIntents.length;
+    const res = await post(c.campaignId, v2Body(q, { termsHash: '0'.repeat(64) }));
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('terms_changed');
+    expect(res.body.error.message).toContain('You were not charged.');
+    expect(gateway.setupIntents.length).toBe(before);
+  });
+
+  it('saves the pre-order with the shown charges and terms, and answers with them', async () => {
+    const c = await seedLiveCampaign('v2save', { type: 'pre_build', orderThreshold: 300, rewards: [{ sku: 'TIER-1', priceCents: 2_500n }] });
+    const q = await quoteOf(c.campaignId);
+    const res = await post(c.campaignId, v2Body(q));
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      holdAmount: '3.00',
+      restAmount: '24.00',
+      closeAt: q.closeAt,
+      closeLocal: q.closeLocal,
+      closeLocalLong: q.closeLocalLong,
+      closeUtc: q.closeUtc,
+      releaseMonth: null,
+      orderThreshold: 300,
+      chargeLater: q.chargeLater,
+    });
+    const [row] = await h.db.select().from(reservations).where(eq(reservations.id, res.body.reservationId));
+    const kept = (row!.policyVersions as { chargeLater?: Record<string, unknown>; feeTerms?: unknown }).chargeLater!;
+    expect(kept).toMatchObject({ version: '2.0', text: q.chargeLater.text, termsHash: q.terms.hash, terms: q.terms.paragraphs, timeZone: ZONE });
+    expect(Number.isNaN(Date.parse(String(kept['acceptedAt'])))).toBe(false);
+    expect((row!.policyVersions as { feeTerms?: unknown }).feeTerms).toBeUndefined();
+    // The optional consents were not asked: both stay off.
+    expect(row!.founderMarketingConsent).toBe(false);
+    expect(row!.newsletterConsent).toBe(false);
+  });
+
+  it('keeps the earlier flow for a caller that sends no terms version', async () => {
+    const c = await seedLiveCampaign('v2old', { type: 'pre_build', orderThreshold: 300, rewards: [{ sku: 'TIER-1', priceCents: 2_500n }] });
+    const res = await post(c.campaignId, validBody());
+    expect(res.status).toBe(201);
+    const [row] = await h.db.select().from(reservations).where(eq(reservations.id, res.body.reservationId));
+    expect((row!.policyVersions as { chargeLater?: unknown }).chargeLater).toBeUndefined();
+  });
+});
+
+describe('checkout v2: the saved page’s optional asks', () => {
+  it('sets and unsets each consent on its own, for the backer’s own pre-order only', async () => {
+    const c = await seedLiveCampaign('v2asks', { type: 'pre_build', orderThreshold: 300, rewards: [{ sku: 'TIER-1', priceCents: 2_500n }] });
+    const mine = await post(c.campaignId, validBody({ founderMarketingConsent: false, newsletterConsent: false })).expect(201);
+    const theirs = await post(c.campaignId, validBody()).expect(201);
+    const token = String(mine.body.magicLinkUrl).split('/backer/')[1];
+    const put = (reservationId: string, body: Record<string, unknown>) =>
+      request(h.app).put(`/api/link/${token}/reservations/${reservationId}/optional-consents`).send(body);
+    const rowOf = async (id: string) => (await h.db.select().from(reservations).where(eq(reservations.id, id)))[0]!;
+
+    // Yes to the founder's updates: only that one changes.
+    expect((await put(mine.body.reservationId, { consent: 'founder_marketing', value: true, shownText: 'Hear from them?' }).expect(200)).body)
+      .toEqual({ consent: 'founder_marketing', value: true });
+    let row = await rowOf(mine.body.reservationId);
+    expect(row.founderMarketingConsent).toBe(true);
+    expect(row.founderMarketingConsentAt).not.toBeNull();
+    expect(row.newsletterConsent).toBe(false);
+    const firstYes = row.founderMarketingConsentAt;
+
+    // The same yes again changes nothing, and keeps when it was first given.
+    await put(mine.body.reservationId, { consent: 'founder_marketing', value: true, shownText: 'Hear from them?' }).expect(200);
+    expect((await rowOf(mine.body.reservationId)).founderMarketingConsentAt).toEqual(firstYes);
+
+    // Yes to the newsletter, then Undo on the founder's: each on its own.
+    await put(mine.body.reservationId, { consent: 'newsletter', value: true, shownText: 'A monthly email?' }).expect(200);
+    await put(mine.body.reservationId, { consent: 'founder_marketing', value: false, shownText: 'Hear from them?' }).expect(200);
+    row = await rowOf(mine.body.reservationId);
+    expect(row.founderMarketingConsent).toBe(false);
+    expect(row.founderMarketingConsentAt).toBeNull();
+    expect(row.newsletterConsent).toBe(true);
+    expect(row.newsletterConsentAt).not.toBeNull();
+
+    // A body that is not one of the asks.
+    await put(mine.body.reservationId, { consent: 'everything', value: true }).expect(422);
+    await put(mine.body.reservationId, { consent: 'newsletter', value: 'yes' }).expect(422);
+    // Another backer's pre-order is one this link cannot see, and one that does not exist the same.
+    await put(theirs.body.reservationId, { consent: 'newsletter', value: true }).expect(404);
+    expect((await rowOf(theirs.body.reservationId)).newsletterConsent).toBe(false);
+    await put('not-a-reservation', { consent: 'newsletter', value: true }).expect(404);
   });
 });

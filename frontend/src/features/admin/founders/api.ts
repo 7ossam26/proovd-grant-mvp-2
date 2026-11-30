@@ -72,6 +72,11 @@ export interface FounderListRow {
   workflowStatus?: string | null;
   /** Written by `founderStandingGate` on every Founder request. */
   lastActiveAt?: string | null;
+  /**
+   * Posts an affiliate handed in for their current campaign that wait on Admin to accept or send back
+   * (2026-11-29). Absent from an older server, which the row reads as none.
+   */
+  postsAwaitingReview?: number;
 }
 
 export const listFounders = (): Promise<{ founders: FounderListRow[] }> =>

@@ -774,6 +774,14 @@ export interface FounderMatch {
   bio: string | null;
   /** What they earn on each sale through their link: `35`, `12.5`. */
   percent: number;
+  /** The extra percent this Founder gifted them on their own sales (2026-11-29), or null; optional for older replies. */
+  bonus?: number | null;
+  /** What they have asked of this Founder, newest first (2026-11-29); optional for older replies. */
+  requests?: CreatorRequestView[];
+  /** What has happened between them, oldest first (2026-11-29); optional for older replies. */
+  history?: MatchHistoryItem[];
+  /** What they have sold and been clicked through their own link (2026-11-29); optional for older replies. */
+  performance?: { orders: number; salesCents: number; clicks: number };
   /** This Founder's own answer, once given. It can be changed. */
   decision: MatchAnswer | null;
   affiliateDecision: MatchAnswer | null;
@@ -787,6 +795,45 @@ export interface FounderMatch {
 
 export const fetchMatches = (campaignId: string): Promise<{ matches: FounderMatch[] }> =>
   call(`${base(campaignId)}/matches`);
+
+/** What an affiliate asked of their Founder (2026-11-29): a tone, a meeting, or a message, and its answer. */
+export interface CreatorRequestView {
+  id: string;
+  kind: 'tone' | 'meeting' | 'message';
+  /** For a tone, the tone asked for. */
+  detail: string | null;
+  message: string;
+  status: 'open' | 'accepted' | 'declined' | 'replied';
+  reply: string | null;
+  createdAt: string;
+  answeredAt: string | null;
+}
+/** Something that happened between a Founder and an affiliate (2026-11-29). */
+export interface MatchHistoryItem {
+  id: string;
+  at: string;
+  type: 'match' | 'post' | 'sale' | 'bonus' | 'request';
+  /** A bonus's percent, a request's kind ("meeting", or "tone:witty"); null otherwise. */
+  detail: string | null;
+}
+export const answerCreatorRequest = (
+  campaignId: string,
+  associationId: string,
+  requestId: string,
+  answer: 'accept' | 'decline' | 'reply',
+  reply?: string,
+): Promise<{ request: CreatorRequestView }> =>
+  call(`${base(campaignId)}/matches/${encodeURIComponent(associationId)}/requests/${encodeURIComponent(requestId)}/answer`, {
+    method: 'POST',
+    body: JSON.stringify(reply === undefined ? { answer } : { answer, reply }),
+  });
+
+/** A bonus gifted from the homepage (2026-11-29): extra percent on this affiliate's own sales, from now on. */
+export const giftMatchBonus = (campaignId: string, associationId: string, percent: number): Promise<{ bonus: number }> =>
+  call(`${base(campaignId)}/matches/${encodeURIComponent(associationId)}/bonus`, {
+    method: 'POST',
+    body: JSON.stringify({ percent }),
+  });
 
 export const decideMatch = (
   campaignId: string,
@@ -845,6 +892,8 @@ export interface RewardPackageView {
   title: string;
   priceCents: string;
   afterLaunchPriceCents?: string | null;
+  /** How often it is charged: `month`, `year`, the Founder's own words, or null (billing.ts). */
+  billingPeriod?: string | null;
   contents: string;
   fulfillmentCommitment: string;
   delivery: string;
@@ -975,6 +1024,7 @@ export const saveRewardPackage = (
     title: string;
     priceCents: string;
     afterLaunchPriceCents?: string | null;
+    billingPeriod?: string | null;
     contents: string;
     fulfillmentCommitment: string;
     delivery: string;
@@ -1068,6 +1118,7 @@ export interface CampaignPreview {
     title: string;
     priceCents: string;
     afterLaunchPriceCents?: string | null;
+    billingPeriod?: string | null;
     contents: string[];
     delivery: string;
     fulfillment: string;
@@ -1384,6 +1435,9 @@ export interface CreatorPostView {
   publicHandle: string | null;
   postUrl: string;
   channel: string | null;
+  /** What the affiliate wrote about it (2026-11-30): a caption, and where and how it went out. Absent on an older reply. */
+  caption?: string | null;
+  description?: string | null;
   submittedAt: string;
   status: string;
   acknowledgedAt: string | null;

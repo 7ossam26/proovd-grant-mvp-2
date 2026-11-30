@@ -1,4 +1,4 @@
-.ff-payment-welcome { position:fixed; inset:0; z-index:50; overflow:hidden; background:#5aaff9 url('/assets/payment-sky.png') center/100% 100% no-repeat; font-family:'Satoshi',sans-serif; color:#001708; }
+.ff-payment-welcome { position:fixed; inset:0; z-index:50; overflow:hidden; background:#5aaff9 url('/assets/creator-invite/sky.webp') center/100% 100% no-repeat; font-family:'Satoshi',sans-serif; color:#001708; }
 .ff-payment-welcome__stage { position:absolute; left:50%; top:50%; width:2048px; height:1268px; transform:translate(-50%,-50%) scale(var(--welcome-scale,1)); }
 .ff-payment-welcome__receipt { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; gap:.28em; color:#fafafa; font-size:128px; font-weight:700; white-space:nowrap; letter-spacing:0; animation:payment-receipt-leave .5s 1.6s cubic-bezier(.55,0,.8,.2) forwards; }
 .ff-payment-welcome__word { display:inline-block; transform-origin:50% 100%; animation:payment-word .52s calc(.08s + var(--i) * .075s) cubic-bezier(.34,1.56,.64,1) backwards; }
@@ -45,6 +45,10 @@
 @media(hover:hover) and (pointer:fine) {
  .ff-payment-welcome[data-ready='true'], .ff-payment-welcome[data-ready='true'] .ff-payment-welcome__card { cursor:none; }
  .ff-payment-welcome[data-ready='true'] .ff-payment-welcome__cursor[data-visible='true'] { display:grid; }
+ /* Before the mouse has moved it rests on the card, pressed on like the phone's sticker; at the first move it glides
+    to the pointer (PaymentWelcome, 2026-12-01). `scale`, not transform: the transform holds its centring and tilt. */
+ .ff-payment-welcome[data-ready='true'] .ff-payment-welcome__cursor[data-resting='true'] { animation:payment-cursor-rest .8s cubic-bezier(.2,.8,.4,1) both; }
+ .ff-payment-welcome__cursor[data-glide='true'] { transition:left .3s cubic-bezier(.2,.8,.3,1), top .3s cubic-bezier(.2,.8,.3,1); }
 }
 .ff-payment-welcome__sticker { display:none; }
 @media(hover:none), (pointer:coarse) {
@@ -65,7 +69,7 @@
  .ff-payment-welcome__card p { font-size:18px; line-height:1.5; }
  .ff-payment-welcome__card .ff-payment-welcome__contact { margin-top:0; }
 }
-@media(prefers-reduced-motion:reduce) { .ff-payment-welcome__cursor-shine { animation:none; } }
+@media(prefers-reduced-motion:reduce) { .ff-payment-welcome__cursor-shine { animation:none; } .ff-payment-welcome[data-ready='true'] .ff-payment-welcome__cursor[data-resting='true'] { animation:none; } .ff-payment-welcome__cursor[data-glide='true'] { transition:none; } }
 
 /* Phones (2026-11-26), the owner, over seven rounds: the card tall (the
    screen's height less 32px of sky above and below, at most 680px, with 10px
@@ -123,4 +127,5 @@
  82% { transform:scale(.99) rotate(.3deg); animation-timing-function:ease-out; }
  100% { opacity:1; transform:none; }
 }
+@keyframes payment-cursor-rest { 0% { opacity:0; scale:1.5; } 40% { opacity:1; scale:.93; } 70% { scale:1.03; } 100% { opacity:1; scale:1; } }
 @keyframes payment-sticker-nudge { 0%,22%,100% { transform:none; } 6% { transform:scale(1.06) rotate(-3deg); } 12% { transform:scale(.98) rotate(1.5deg); } 17% { transform:scale(1.01) rotate(-.4deg); } }

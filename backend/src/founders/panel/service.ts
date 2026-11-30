@@ -61,6 +61,7 @@ import {
 import { recomputeBuildStatus } from '../../campaign/service.js';
 import { readCampaignPageContent } from '../../campaign/page-content.js';
 import { loadFounderContext } from '../workspace.js';
+import { autoLaunchAt, readyToLaunchSince } from '../../launch/auto-launch.js';
 import { readAdminWorkspace } from '../../workspace/projection.js';
 import { ensureWorkspace } from '../../workspace/service.js';
 import { campaignAssets, campaignVisualCards, campaignWorkspace } from '../../db/schema/workspace.js';
@@ -168,6 +169,11 @@ export interface WorkflowStageView {
 export interface FounderPanelView {
   prospectId: string;
   campaignId: string | null;
+  /**
+   * Ready to launch only (2026-12-01): when the campaign reached it, when it launches by itself (two days on), and a
+   * launch time already set. Null at every other stage.
+   */
+  launch: { status: string; readySince: string | null; autoLaunchAt: string | null; liveAt: string | null } | null;
   workflow: {
     /** Where the record IS. Null for the four statuses that exit the workflow. */
     stage: FounderWorkflowStageId | null;
@@ -841,9 +847,22 @@ export async function readFounderPanel(
       }
     : null;
 
+  // Ready to launch (2026-12-01): when the campaign reached it, and when it launches by itself (two days on), unless a
+  // launch time was set by hand.
+  const readySince = campaignId && stage === 'launch' ? await readyToLaunchSince(db, campaignId) : null;
+  const launch = stage === 'launch' && campaign
+    ? {
+        status: campaign.campaignLiveAt ? 'Launch time set' : 'Launches automatically',
+        readySince: iso(readySince),
+        autoLaunchAt: iso(autoLaunchAt(readySince)),
+        liveAt: iso(campaign.campaignLiveAt),
+      }
+    : null;
+
   return {
     prospectId,
     campaignId,
+    launch,
     workflow: {
       stage,
       stageLabel: stage ? FOUNDER_WORKFLOW_LABELS[stage] : null,

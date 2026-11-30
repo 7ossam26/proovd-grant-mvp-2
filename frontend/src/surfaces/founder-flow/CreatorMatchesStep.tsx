@@ -403,10 +403,25 @@ function PostReader({ creator, reading, onClose }: { creator: CreatorMatch; read
  * Their profile picture is not one of the pieces (owner, 2026-11-19). It
  * stands in the card only for an affiliate with nothing to show yet.
  */
+/*
+  Accept or Pass stops whatever is playing (2026-12-01, the owner: a YouTube or TikTok video went on playing, sound and
+  all, after the last answer moved the page on; "make sure all the accept or pass cuts out the audio"). The answer
+  says so to every player on the page, and each takes its video down: a platform's player only stops by leaving.
+*/
+const HUSH = 'proovd:creator-media-hush';
+const hushMedia = () => window.dispatchEvent(new Event(HUSH));
+function useHush(stop: () => void) {
+  useEffect(() => {
+    window.addEventListener(HUSH, stop);
+    return () => window.removeEventListener(HUSH, stop);
+  }, [stop]);
+}
+
 function ProfileMedia({ creator, startPaused }: { creator: CreatorMatch; startPaused: boolean }) {
   const slides = useMemo(() => showcaseSlides(creator.showcase), [creator.showcase]);
   const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(false);
+  useHush(useCallback(() => setPlaying(false), []));
   // A post being read, whole, over the page.
   const [reading, setReading] = useState<ShowcasePost | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -604,6 +619,7 @@ export function MatchProfile({ creator, nameAs: Name = 'h1', startPaused = false
       {/* A sample profile keeps its handle under its name; a real one's name is its handle already. */}
       {creator.profile ? null : <p className="creator-matches__handle">{creator.handle}</p>}
       <div className="creator-matches__links">
+        {(creator.socials.length > 0 || creator.profile || call) && <span className="creator-matches__links-label">Creator links:</span>}
         <ChannelMarks creator={creator} />
         {call}
       </div>
@@ -637,6 +653,7 @@ export function MatchDecisionButtons({ decision, disabled = false, onDecide, pre
 function PhoneShelf({ creator }: { creator: CreatorMatch }) {
   const slides = useMemo(() => showcaseSlides(creator.showcase), [creator.showcase]);
   const [playing, setPlaying] = useState<number | null>(null);
+  useHush(useCallback(() => setPlaying(null), []));
   const [reading, setReading] = useState<ShowcasePost | null>(null);
   const [expanded, setExpanded] = useState<number | null>(null);
   const expandButton = useRef<HTMLButtonElement | null>(null);
@@ -998,6 +1015,7 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onDecide, onF
   }
   /** Who you accepted and who you passed on, with Finalize, once none of them is waiting (owner, 2026-11-27). */
   function openSummary() {
+    hushMedia();
     moving.current = false;
     clearTimeout(noteSoon.current);
     setDialog(null); setError(''); setNotice(''); setBackNote(false);
@@ -1028,6 +1046,7 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onDecide, onF
   }
   async function decide(next: CreatorDecision) {
     if (!canDecide || saving.current || moving.current || summary) return;
+    hushMedia();
     // The answer already given, tapped again, keeps it: with every one answered that brings the summary up (the way on
     // for a Founder who comes back to this page with all of them answered, or after Change something); otherwise on a
     // phone it goes on.

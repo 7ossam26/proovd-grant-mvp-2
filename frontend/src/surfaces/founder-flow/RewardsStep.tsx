@@ -27,6 +27,8 @@ import {
 import { useParams } from 'react-router';
 import { PlansEditor, PlansEntranceHeld, highlightPlan } from './PlansEditor.js';
 import { PlansGuide } from './PlansGuide.js';
+import { MIN_PLAN_CENTS, MIN_PLAN_PRICE } from './PlansPhone.js';
+import { DEFAULT_BILLING, billingFromSaved, billingToSave } from './billing.js';
 import { BuildStepPage } from './BuildStepPage.js';
 import { useBuildFlow } from './useBuild.js';
 import {
@@ -41,6 +43,15 @@ import {
   writeReferenceDraft,
 } from './referenceWalkthrough.js';
 
+/** The statuses whose plans can still be saved (the server's BUILD_EDITABLE_STATUSES; FAQs and Community use the same). */
+const EDITABLE_STATUSES = ['affiliate_response_and_build', 'changes_required'];
+/** Why the plans can't be changed, in the Founder's terms (2026-11-30: the page used to let you edit, then fail to save). */
+function lockedNote(status: string): string {
+  if (/review/.test(status)) return 'Your campaign is in review, so its plans can’t be changed here.';
+  if (/live|launch|approved|funded|closed/.test(status)) return 'Your campaign is live, so its plans can’t be changed here.';
+  return 'Your plans can’t be changed at this stage.';
+}
+
 /** Dollars as typed → integer cents, once. `12.5` and `12.50` are the same. */
 function toCents(typed: string): string | null {
   const match = /^\s*\$?\s*(\d+)(?:\.(\d{1,2}))?\s*$/.exec(typed);
@@ -53,7 +64,7 @@ export function RewardsStep() {
   const { campaignId = '' } = useParams();
   const build = useBuildFlow(campaignId);
   const seeded = useRef(false);
-  const [cards, setCards] = useState<RewardDraft[]>([blankReward()]);
+  const [cards, setCards] = useState<RewardDraft[]>(initialPlans);
   const [index, setIndex] = useState(0);
   const [focus, setFocus] = useState<RewardField | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -64,14 +75,18 @@ export function RewardsStep() {
   useEffect(() => {
     if (!build.state || seeded.current) return;
     seeded.current = true;
-    const walkthroughCards = isReferenceWalkthrough(campaignId)
+    // A draft this tab remembers from before keeps only the plans that have
+    // something in them, so a fresh page opens on one plan, not three blanks
+    // (owner, 2026-11-29).
+    const remembered = isReferenceWalkthrough(campaignId)
       ? readWalkthroughRewards(campaignId)
       : null;
+    const walkthroughCards = remembered ? withoutBlankPlans(remembered) : null;
     setCards(
       walkthroughCards ??
         (build.state.rewardPackages.length
           ? build.state.rewardPackages.map(fromPackage)
-          : [blankReward()]),
+          : initialPlans()),
     );
   }, [build.state, campaignId]);
 
@@ -96,6 +111,8 @@ export function RewardsStep() {
         <RewardsBody
           campaignId={campaignId}
           model={build.state.model}
+          locked={!isReferenceWalkthrough(campaignId) && !EDITABLE_STATUSES.includes(build.state.campaignStatus)}
+          lockedNote={lockedNote(build.state.campaignStatus)}
           cards={cards}
           setCards={setCards}
           index={index}
@@ -120,11 +137,24 @@ interface RewardDraft {
   body: string;
   price: string;
   afterLaunchPrice?: string;
+  /** How often it is charged, as billing.ts keeps it while editing. */
+  billing?: string;
   commitment: string;
 }
 
+/** A new draft starts with one plan; "Add plan" makes up to three (owner, 2026-11-29). */
+function initialPlans(): RewardDraft[] {
+  return [blankReward()];
+}
+
+/** Plans with nothing typed in them are dropped; one blank plan stays when that leaves none. */
+function withoutBlankPlans(plans: RewardDraft[]): RewardDraft[] {
+  const filled = plans.filter((plan) => Boolean(plan.id || plan.title.trim() || plan.price.trim() || plan.afterLaunchPrice?.trim() || plan.body.trim() || plan.commitment.trim()));
+  return filled.length ? filled : [blankReward()];
+}
+
 function blankReward(): RewardDraft {
-  return { title: '', date: '', body: '', price: '', afterLaunchPrice: '', commitment: '' };
+  return { title: '', date: '', body: '', price: '', afterLaunchPrice: '', billing: DEFAULT_BILLING, commitment: '' };
 }
 
 function readWalkthroughRewards(campaignId: string): RewardDraft[] | null {
@@ -139,6 +169,7 @@ function readWalkthroughRewards(campaignId: string): RewardDraft[] | null {
       typeof (entry as Partial<RewardDraft>).body === 'string' &&
       typeof (entry as Partial<RewardDraft>).price === 'string' &&
       (typeof (entry as Partial<RewardDraft>).afterLaunchPrice === 'undefined' || typeof (entry as Partial<RewardDraft>).afterLaunchPrice === 'string') &&
+      (typeof (entry as Partial<RewardDraft>).billing === 'undefined' || typeof (entry as Partial<RewardDraft>).billing === 'string') &&
       typeof (entry as Partial<RewardDraft>).commitment === 'string' &&
       (typeof (entry as Partial<RewardDraft>).id === 'string' ||
         typeof (entry as Partial<RewardDraft>).id === 'undefined'),
@@ -163,6 +194,7 @@ function fromPackage(reward: RewardPackageView): RewardDraft {
     body: reward.contents,
     price: remainder === 0n ? `$${dollars}` : `$${dollars}.${remainder.toString().padStart(2, '0')}`,
     afterLaunchPrice: reward.afterLaunchPriceCents ? centsToDollars(reward.afterLaunchPriceCents) : '',
+    billing: billingFromSaved(reward.billingPeriod),
     commitment: reward.fulfillmentCommitment,
   };
 }
@@ -170,6 +202,8 @@ function fromPackage(reward: RewardPackageView): RewardDraft {
 function RewardsBody({
   campaignId,
   model,
+  locked,
+  lockedNote: note,
   cards,
   setCards,
   index,
@@ -182,6 +216,8 @@ function RewardsBody({
 }: {
   campaignId: string;
   model: 'idea' | 'product';
+  locked: boolean;
+  lockedNote: string;
   cards: RewardDraft[];
   setCards: Dispatch<SetStateAction<RewardDraft[]>>;
   index: number;
@@ -221,8 +257,17 @@ function RewardsBody({
         setError('Add a title, description, and valid preorder price before continuing.');
         return false;
       }
-      if (reward.afterLaunchPrice?.trim() && (afterLaunch === null || BigInt(afterLaunch) < BigInt(cents))) {
+      if (BigInt(cents) < BigInt(MIN_PLAN_CENTS)) {
+        setError(`Each plan’s preorder price needs to be at least ${MIN_PLAN_PRICE}.`);
+        return false;
+      }
+      if (afterLaunch === null || BigInt(afterLaunch) < BigInt(cents)) {
         setError('The after-launch price must be at least the preorder price.');
+        return false;
+      }
+      const billing = billingToSave(reward.billing);
+      if (billing === null) {
+        setError('Say how often each plan is billed.');
         return false;
       }
       setError(null);
@@ -241,6 +286,7 @@ function RewardsBody({
           title: reward.title.trim(),
           priceCents: cents,
           afterLaunchPriceCents: afterLaunch,
+          billingPeriod: billing,
           contents: reward.body.trim(),
           fulfillmentCommitment: reward.commitment.trim() || reward.body.trim(),
           delivery: reward.date.trim(),
@@ -312,7 +358,7 @@ function RewardsBody({
     return next;
   });
 
-  return <PlansEditor flow campaignId={campaignId} card={card} plans={cards} index={index} count={cards.length} busy={saving} error={error}
+  return <PlansEditor flow campaignId={campaignId} locked={locked} lockedNote={note} card={card} plans={cards} index={index} count={cards.length} busy={saving} error={error}
     onPatch={patchCard} onPatchAt={(i,patch)=>patchCard(patch,i)} onRemoveAt={i=>void removeCurrent(i)} onHighlight={highlight} onBack={()=>void goBack()} onAdd={()=>void addOrContinue()} onMove={i=>void moveTo(i)} onRemove={()=>void removeCurrent()}
-    onNext={()=>{void (async()=>{for(let i=0;i<cards.length;i++){if(!(await persist(cards[i]!,i)))return;}leaveToPage('faqs');})();}} />;
+    onNext={()=>{ if (locked) { leaveToPage('faqs'); return; } void (async()=>{for(let i=0;i<cards.length;i++){if(!(await persist(cards[i]!,i)))return;}leaveToPage('faqs');})();}} />;
 }

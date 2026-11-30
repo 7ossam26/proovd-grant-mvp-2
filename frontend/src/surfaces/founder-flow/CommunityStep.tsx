@@ -2,7 +2,7 @@ import { FlowPageHeader, FlowBackButton } from './FlowMobileChrome.js';
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { useParams } from 'react-router';
 import { SurfaceLoading } from '../../features/public/states.js';
-import { StatePanel, NO_ACTION } from '../../components/index.js';
+import { NO_ACTION, LoadFailure } from '../../components/index.js';
 import { saveBuild } from '../founder/api.js';
 import { FlowPage, HelpDrawer, useFlowNav } from './FlowPage.js';
 import { useBuildFlow, type BuildFlowState } from './useBuild.js';
@@ -47,7 +47,7 @@ function Check({ className }: { className: string }) {
 export function CommunityStep() {
   const { campaignId = '' } = useParams();
   const build = useBuildFlow(campaignId);
-  if (build.failure) return <FlowPage pageId="community" param={campaignId}><StatePanel state="We could not open your community" whatHappened={build.failure} next="Reload the page. Your saved community link is unchanged." owner="Proovd" nextUpdate="As soon as you reload" action={NO_ACTION} reference={campaignId} getHelp={{ href: '/support' }} ring /></FlowPage>;
+  if (build.failure) return <FlowPage pageId="community" param={campaignId}><LoadFailure state="We could not open your community" whatHappened={build.failure} next="Reload the page. Your saved community link is unchanged." owner="Proovd" nextUpdate="As soon as you reload" action={NO_ACTION} reference={campaignId} getHelp={{ href: '/support' }} ring /></FlowPage>;
   if (!build.state) return <SurfaceLoading subject="your community" reference="Your campaign" />;
   return <FlowPage pageId="community" param={campaignId}><CommunityStepScreen campaignId={campaignId} build={build} /></FlowPage>;
 }

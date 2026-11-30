@@ -1,0 +1,13 @@
+{
+  "name": "proovd-asset-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local tool: see every hardcoded asset, where the app shows it, and replace it.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.57.0"
+  }
+}

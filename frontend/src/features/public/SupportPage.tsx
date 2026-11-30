@@ -25,97 +25,114 @@
  * exist would be the §1.4 failure this page was written to fix, one layer down;
  * building the endpoint is §26.7's work and not a chrome session's.
  *
- * What ships is the commitment that IS published: §27.8's exact contact block,
- * already rendered verbatim in the site footer and compared against the
- * constant by `public-site.test.tsx`. The promise a person reads here is the
- * same promise the case machinery is measured against.
+ * What ships is the commitment that IS published: §27.8's response promise,
+ * word for word from the constant the site footer renders, so the promise a
+ * person reads here is the same promise the case machinery is measured against.
+ *
+ * ── Drawn as the 404 page is (2026-11-30) ───────────────────────────────────
+ * The owner: "I want the help page to look like the 404 page". It is the
+ * exception screens' own shell (`StateScreen`): the logo to go home, one
+ * flocked sticker (the open envelope, from the same set as the 404's
+ * television), one line, and one green button, which opens an email to
+ * support. A reference a page sent along (`/support?reference=…`) goes into
+ * that email's subject, so nobody has to copy it. Like the 404 page it sits
+ * outside the site's header and footer, and it has no Help link of its own.
+ *
+ * ── Where they write it (2026-11-30) ────────────────────────────────────────
+ * The owner: "add a text box for the help one make it behave like founder
+ * invite inputs at the beginning just no mic". The box is the founder flow's
+ * first answer box (`positioning.css`): grey edge, dark green while typing,
+ * and the button grey until something is written. On a phone, tapping it opens
+ * the flow's own full-screen notes sheet (`MobileAnswerEditor`), with no
+ * microphone. The button opens their email app with what they wrote as the
+ * message, so it reaches a person from their own address.
  */
 
-import { Link as RouterLink } from 'react-router';
-import { Measure, Mode, Section } from '../../components/index.js';
+import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useSearchParams } from 'react-router';
+import { StateScreen } from '../../components/StateScreen.js';
+import { MobileAnswerEditor } from '../../surfaces/founder-flow/MobileAnswerEditor.js';
+import { usePhoneLayout } from '../../surfaces/founder-flow/usePhoneLayout.js';
+import '../../surfaces/founder-flow/problem-review.css';
 import { SERVICE_SLA_BLOCK, SUPPORT_EMAIL } from './site.js';
 
-/**
- * §27.8's published response promise, as one sentence for prose. The footer
- * renders `SERVICE_SLA_BLOCK` line for line; this page renders the block too,
- * so the two cannot drift.
- */
+/** §27.8's published response promise, word for word: the footer renders the same constant. */
 const RESPONSE_LINE = SERVICE_SLA_BLOCK[2];
+/** Long enough for what happened, short enough for every mail app's address bar. */
+const MESSAGE_MAX = 1500;
+
+/** A reference the page that sent them here passed along, as written, when it looks like one. */
+const referenceOf = (raw: string | null): string | null => {
+  const written = raw?.trim() ?? '';
+  return /^[\w.:#/-]{1,80}$/.test(written) ? written : null;
+};
 
 export function SupportPage() {
+  const [params] = useSearchParams();
+  const reference = referenceOf(params.get('reference'));
+  const subject = reference ? `Help with ${reference}` : 'Help with Proovd';
+  const [message, setMessage] = useState('');
+  const phone = usePhoneLayout();
+  const panel = useRef<HTMLDivElement>(null);
+  const [notes, setNotes] = useState<{ origin: DOMRect; page: HTMLElement } | null>(null);
+  const openNotes = () => {
+    const page = panel.current?.closest<HTMLElement>('.state-screen');
+    if (panel.current && page) setNotes({ origin: panel.current.getBoundingClientRect(), page });
+  };
+  const written = message.trim();
+  const body = written + (reference ? `\n\nReference: ${reference}` : '');
+  const mailto = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
   return (
-    <>
-      <Section breathe>
-        <Measure>
-          <p className="kicker">Support</p>
-          <h1>Tell us what happened and a person will read it.</h1>
-          <p className="lede">
-            Proovd is small and deliberately manual. There is no bot on this
-            page and no ticket number to guess — you email a person, and a
-            person answers.
-          </p>
-        </Measure>
-      </Section>
-
-      <Section>
-        <Measure>
-          <h2>How to reach us</h2>
-          <p>
-            Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. {RESPONSE_LINE}
-          </p>
-          <p>
-            {/*
-              §27.1's sixth question is about not losing context. We cannot
-              prefill what a person was doing from a static page, so we ask for
-              the two things that let support find the record without making
-              somebody describe it: the address and the reference.
-            */}
-            It helps to include the web address you were on and any reference
-            shown on the screen — a campaign, a pre-order, or a case reference
-            beginning <code>PVD-</code>. That is what lets us open your record
-            instead of asking you to describe it.
-          </p>
-        </Measure>
-      </Section>
-
-      <Mode kind="light">
-        <Section>
-          <Measure>
-            <h2>What we can help with</h2>
-            <p>
-              Anything on Proovd: your campaign, a payment, a pre-order, a
-              Creator partnership, your account, or a page that will not load.
-              If a charge is involved, say so first — money questions are
-              handled by Proovd rather than routed to anybody else.
-            </p>
-            <h2>If you are a Backer</h2>
-            <p>
-              Use the link in your pre-order email. It opens your own pre-order
-              page, which has a support form that arrives with your order
-              already attached — you will not have to explain which one it is.
-            </p>
-          </Measure>
-        </Section>
-      </Mode>
-
-      <Section>
-        <Measure>
-          <h2>Our contact details</h2>
-          {/*
-            §27.8, exact text. The same constant the footer renders, so the
-            promise on this page and the promise in the footer are literally the
-            same string.
-          */}
-          <ul className="doc-list">
-            {SERVICE_SLA_BLOCK.slice(1).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-          <p>
-            <RouterLink to="/">Go to the Proovd homepage</RouterLink>
-          </p>
-        </Measure>
-      </Section>
-    </>
+    <StateScreen
+      help={false}
+      artwork={{ src: '/assets/mail.webp', alt: 'A hand-drawn envelope with a letter in it' }}
+      title={<>Need a hand&hellip;</>}
+      description={<>Tell us what happened and a person will write back</>}
+    >
+      <div className="help-ask">
+        <div className="help-ask__panel" ref={panel} data-prob-part="panel">
+          <textarea
+            className="help-ask__field"
+            aria-label="What happened"
+            placeholder={'What happened, and what were you trying to do?'}
+            maxLength={MESSAGE_MAX}
+            readOnly={phone}
+            value={message}
+            onPointerDown={(event) => { if (phone) { event.preventDefault(); openNotes(); } }}
+            onFocus={() => { if (phone) openNotes(); }}
+            onChange={(event) => setMessage(event.target.value)}
+          />
+        </div>
+        {/* Grey until something is written, as the flow's Next is; then it opens their email with it. */}
+        {written ? (
+          <a className="state-screen__action help-ask__send" href={mailto}>
+            Send to support
+          </a>
+        ) : (
+          <button type="button" className="state-screen__action help-ask__send" disabled>
+            Send to support
+          </button>
+        )}
+      </div>
+      <div className="state-screen__note">
+        <p>{RESPONSE_LINE}</p>
+      </div>
+      {/* Drawn on the page itself: the sheet makes the screen under it inert while it is open. */}
+      {notes && createPortal(
+        <MobileAnswerEditor
+          value={message}
+          label="What happened"
+          placeholder="What happened, and what were you trying to do?"
+          review={notes.page}
+          origin={notes.origin}
+          message={null}
+          onChange={(value) => setMessage(value.slice(0, MESSAGE_MAX))}
+          onDone={() => setNotes(null)}
+        />,
+        document.body,
+      )}
+    </StateScreen>
   );
 }

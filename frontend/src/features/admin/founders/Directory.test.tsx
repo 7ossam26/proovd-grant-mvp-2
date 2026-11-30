@@ -71,6 +71,10 @@ describe('Admin Founder creation', () => {
     await user.type(within(dialog).getByLabelText('Email'), 'maya@example.com');
     await user.type(within(dialog).getByLabelText('Business'), 'Maya Labs');
     const owner = within(dialog).getByLabelText('Owner');
+    const phone = within(dialog).getByLabelText('Phone');
+    fireEvent.change(phone, { target: { value: '+1 (325) 460-415222' } });
+    expect(phone).toHaveValue('');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('10 digits');
     expect(
       within(owner).getAllByRole('option').map((option) => option.textContent),
     ).toEqual(['Seif', 'Ziad', 'Hoss', 'Me5a']);

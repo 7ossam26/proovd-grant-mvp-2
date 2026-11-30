@@ -1,7 +1,7 @@
 import { FlowBackButton, FlowPageHeader } from './FlowMobileChrome.js';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
-import { StatePanel, NO_ACTION } from '../../components/index.js';
+import { NO_ACTION, LoadFailure } from '../../components/index.js';
 import { SurfaceLoading } from '../../features/public/states.js';
 import {
   dobCellPop,
@@ -15,7 +15,7 @@ import {
 import { FlowPage, HelpDrawer, flowDirection, useFlowNav } from './FlowPage.js';
 import './details.css';
 import { DetailsBirthday } from './DetailsBirthday.js';
-import { DetailsPhone } from './DetailsPhone.js';
+import { DetailsPhone, phoneParts } from './DetailsPhone.js';
 import { DetailsPhoneUs } from './DetailsPhoneUs.js';
 import { usePhoneLayout } from './usePhoneLayout.js';
 import { prefetchMatchChannels, preloadMatchArtwork } from './MatchStep.js';
@@ -37,6 +37,16 @@ const RELAY = ['art', 'panel', 'cta'] as const;
 const GREETING = 'Good to have you!';
 const NAME_LABEL = 'Username:';
 const PHONE_LABEL = 'Phone Number:';
+
+/**
+ * A saved number with more digits than a number has opens as empty boxes, to be typed again (2026-11-30). The
+ * owner did not want the page to say "Your saved phone number has extra digits": the Admin's box no longer lets one
+ * in (`FounderPhoneInput`), and the phone may be left empty, so an old one is quietly dropped rather than explained.
+ */
+function usableSavedPhone(saved: string | null | undefined): string {
+  const { national, international } = phoneParts(saved ?? '');
+  return national.length > (international ? 15 : 10) ? '' : saved ?? '';
+}
 const DOB_LABEL = 'Birthdate:';
 const DOB_EMPTY = 'Pick your date of birth';
 const CLEAR = 'Clear';
@@ -143,11 +153,17 @@ function ageFrom(iso: string | null): number | null {
 }
 
 /** What the page's picture shows for the profile picture on the account. */
-function profileArt(avatar: string | null | undefined): { src: string; kind?: 'avatar' | 'photo' } {
+function profileArt(avatar: string | null | undefined): { src: string; kind: 'avatar' | 'photo' | 'initial' } {
   const preset = avatar ? /^preset:(\d{2})$/.exec(avatar)?.[1] : undefined;
   if (preset) return { src: `/assets/avatars/cutout-${preset}.webp`, kind: 'avatar' };
   if (avatar?.startsWith('data:image/')) return { src: avatar, kind: 'photo' };
-  return { src: '/assets/founder-diving.png' };
+  return { src: '', kind: 'initial' };
+}
+
+/** No picture chosen yet: the first letter of their name, else of their username. */
+function initialOf(details: FounderDetails): string {
+  const from = (details.name ?? '').trim() || (details.username ?? '').replace(/^@/, '').trim();
+  return (Array.from(from)[0] ?? '').toUpperCase();
 }
 
 export function DetailsStep() {
@@ -218,16 +234,26 @@ function Screen({
      reinstate a digit somebody had just deleted. */
   const [username, setUsername] = useState<string | null>(null);
   const [phone, setPhone] = useState<string | null>(null);
+  const visiblePhone = phone ?? '';
   const phoneLayout = usePhoneLayout();
   const [dob, setDob] = useState<string | null>(null);
+  const birthdaySave = useRef<Promise<boolean> | null>(null);
+  const advancing = useRef(false);
+  const eligibleBirthday = (ageFrom(dob) ?? -1) >= 18;
   const [saveError, setSaveError] = useState<string | null>(null);
-  const seeded = useRef(false);
+  /*
+    The boxes are filled once, from the first record read. The guard is state, not a ref (2026-11-30): a ref set
+    during a render React then throws away (StrictMode renders twice) stayed set while the filling was lost, so the
+    boxes opened empty over a username Admin had saved, and leaving the username box saved it as empty, wiping it.
+    The owner, of Braden's: "the username is on file tho".
+  */
+  const [seeded, setSeeded] = useState(false);
   const relayed = useRef(false);
 
-  if (details && !seeded.current) {
-    seeded.current = true;
+  if (details && !seeded) {
+    setSeeded(true);
     setUsername(details.username ?? '');
-    setPhone(details.phone ?? '');
+    setPhone(usableSavedPhone(details.phone));
     setDob(details.dateOfBirth);
   }
 
@@ -245,25 +271,34 @@ function Screen({
         const { details: next } = await saveFounderDetails(campaignId, patch);
         onDetails(next);
         setSaveError(null);
+        return true;
       } catch (error) {
         setSaveError(
           error instanceof FounderRequestError
             ? (error.detail.whatHappened ?? error.detail.title)
             : 'We could not save that just now. It is still in the box — try again.',
         );
+        return false;
       }
     },
     [campaignId, onDetails],
   );
 
   /** `helloNext`, plus the one flush the reference has no server to need. */
-  const advance = useCallback(() => {
-    if ((username ?? '') !== (details?.username ?? '')) void save({ username });
-    if ((phone ?? '') !== (details?.phone ?? '')) void save({ phone });
-    // The reference swaps `intake` to `match` immediately. The arriving Match
-    // screen owns the full transition, so there is no outgoing page fade here.
-    swapToPage('match');
-  }, [username, phone, details, save, swapToPage]);
+  const advance = useCallback(async () => {
+    if (!eligibleBirthday || advancing.current) return;
+    advancing.current = true;
+    try {
+      const saved = await birthdaySave.current;
+      const patch = {
+        ...((username ?? '') !== (details?.username ?? '') && { username }),
+        ...((phone ?? '') !== (details?.phone ?? '') && { phone }),
+        ...((saved === false || (!saved && dob !== details?.dateOfBirth)) && { dateOfBirth: dob }),
+      };
+      if (Object.keys(patch).length && !await save(patch)) return;
+      swapToPage('match');
+    } finally { advancing.current = false; }
+  }, [eligibleBirthday, dob, username, phone, details, save, swapToPage]);
 
   /*
     `enterAdvance`, with its three exemptions and its `ctaState()` gate.
@@ -337,7 +372,7 @@ function Screen({
 
       {failure ? (
         <div className="ff-hl__state">
-          <StatePanel
+          <LoadFailure
             state="We could not open your details"
             whatHappened={failure}
             next="Reload the page. Nothing you have saved is affected — this is only about reading it back."
@@ -362,8 +397,12 @@ function Screen({
           <div className="ff-hl__grid">
             {/* The profile picture from the step before: their own photo, or
                 the avatar they chose standing on its cyan. Nothing chosen yet
-                keeps the reference's photograph. */}
-            {profileArt(details.avatar).kind === 'avatar'
+                shows their initial. */}
+            {profileArt(details.avatar).kind === 'initial'
+              ? <div className="ff-hl__art ff-hl__art--initial" data-stage-anim="art" data-art="initial" aria-hidden="true">
+                  <span>{initialOf(details)}</span>
+                </div>
+              : profileArt(details.avatar).kind === 'avatar'
               ? <div className="ff-hl__art" data-stage-anim="art" data-art="avatar">
                   <img className="ff-hl__art-figure" src={profileArt(details.avatar).src} alt="" />
                 </div>
@@ -441,11 +480,11 @@ function Screen({
                 </label>
                 {/* Phones: always +1 (US or Canada), in three boxes like the email code's. */}
                 {phoneLayout ? (
-                  <DetailsPhoneUs value={phone ?? ''} onChange={setPhone} onBlur={() => {
+                  <DetailsPhoneUs value={visiblePhone} onChange={setPhone} onBlur={() => {
                     if ((phone ?? '') !== (details.phone ?? '')) void save({ phone });
                   }} />
                 ) : (
-                  <DetailsPhone value={phone ?? ''} onChange={setPhone} onBlur={() => {
+                  <DetailsPhone value={visiblePhone} onChange={setPhone} onBlur={() => {
                     if ((phone ?? '') !== (details.phone ?? '')) void save({ phone });
                   }} />
                 )}
@@ -455,7 +494,7 @@ function Screen({
                 value={dob}
                 onPick={(iso) => {
                   setDob(iso);
-                  void save({ dateOfBirth: iso });
+                  birthdaySave.current = Promise.resolve(birthdaySave.current).then(() => save({ dateOfBirth: iso }));
                 }}
               />
 
@@ -464,6 +503,7 @@ function Screen({
                 className="ff-hl__cta"
                 data-stage-anim="cta"
                 aria-label="Match me with creators"
+                disabled={!eligibleBirthday}
                 onClick={advance}
               >
                 {CTA_LABEL}

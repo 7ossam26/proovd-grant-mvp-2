@@ -8,6 +8,7 @@ import { barWidths } from './FounderHomePayoutsBalance.js';
 import { PAYOUT_BALANCE, dollars, payoutBalance, withdrawalDay } from './founder-payouts-data.js';
 import { BACKERS_TOTAL, backersCsv, buildBackers, filterBackers } from './founder-feedback-data.js';
 import { FounderMoneyScreen } from './FounderHomeMoney.js';
+import { HomePageNav } from './FounderHomeNotifications.js';
 import { raisedArea } from './FounderHomeRaised.js';
 import { GLINT_SPEED, PILL_GLINT_EVERY, PILL_GLINT_SWEEP, glintLoop } from './FounderHomeLeaderboard.js';
 import { historyDay } from './FounderHomeHistory.js';
@@ -573,17 +574,22 @@ describe('money raised', () => {
     }
   });
 
-  it('lists the tasks under Progress, each leading to the page of the campaign it’s about', () => {
-    render(<FounderMoneyScreen campaignId="reference" shopName="Data link’s Shop" onPage={() => undefined} />);
+  it('lists the tasks under Progress, each opening the screen of Manage Shop it’s about', () => {
+    // 2026-11-29, the owner: they went to the setup flow's pages ("it goes to the invite which is insane").
+    const opened: string[] = [];
+    render(<HomePageNav.Provider value={page => { opened.push(page); }}><FounderMoneyScreen campaignId="reference" shopName="Data link’s Shop" onPage={() => undefined} /></HomePageNav.Provider>);
     const tasks = within(screen.getByRole('region', { name: 'Tasks' }));
     expect(tasks.getByRole('heading', { name: 'We recommend doing some of these to boost your numbers...' })).toBeTruthy();
     expect(tasks.getByText('We provide you with learning material for each one for the smoothest possible experience')).toBeTruthy();
-    const links = tasks.getAllByRole('link').map(link => [link.getAttribute('aria-label'), link.getAttribute('href')]);
-    expect(links).toEqual([
-      ['Go to task: Strengthen your main reward', '/campaigns/reference/setup/rewards'],
-      ['Go to task: Improve your Hero Visual', '/campaigns/reference/setup/visuals'],
-      ['Go to task: Share an update with your current backers', '/campaigns/reference/updates'],
+    expect(tasks.getAllByRole('button', { name: /^Go to task: / }).map(go => go.getAttribute('aria-label'))).toEqual([
+      'Go to task: Strengthen your main reward',
+      'Go to task: Improve your Hero Visual',
+      'Go to task: Share an update with your current backers',
     ]);
+    expect(tasks.queryAllByRole('link')).toHaveLength(0);
+    fireEvent.click(tasks.getByRole('button', { name: 'Go to task: Strengthen your main reward' }));
+    expect(opened).toEqual(['shop']);
+    expect(window.sessionStorage.getItem('proovd:founder-home:reference:shop-target')).toBe('pricing');
   });
 
   it('ticks a task off and keeps it ticked through a reload', () => {
@@ -606,7 +612,7 @@ describe('money raised', () => {
     expect(tasks.getAllByRole('checkbox')).toHaveLength(3);
     fireEvent.click(tasks.getByRole('button', { name: 'More Tasks' }));
     expect(tasks.getAllByRole('checkbox')).toHaveLength(6);
-    expect(tasks.getByRole('link', { name: 'Go to task: Answer your backers’ top questions in your FAQs' }).getAttribute('href')).toBe('/campaigns/reference/setup/faqs');
+    expect(tasks.getByRole('button', { name: 'Go to task: Answer your backers’ top questions in your FAQs' })).toBeTruthy();
     expect(tasks.getByRole('button', { name: 'Fewer Tasks' }).getAttribute('aria-expanded')).toBe('true');
     fireEvent.click(tasks.getByRole('button', { name: 'Fewer Tasks' }));
     expect(tasks.getAllByRole('checkbox')).toHaveLength(3);
@@ -834,6 +840,25 @@ describe('founder home screen', () => {
     expect(chart().getAttribute('aria-label')).toBe('3 Day Clicks: 70.8K total clicks');
     expect(screen.getByRole('button', { name: 'Clicks' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Past 3 Days' })).toBeTruthy();
+  });
+
+  it('preserves the native touch click and opens the sections menu only on that click', () => {
+    const { container } = renderHome();
+    const pill = container.querySelector<HTMLButtonElement>('[data-filter="dock"]')!;
+    const touch = (type: string) => fireEvent(pill, Object.assign(
+      new MouseEvent(type, { bubbles: true, cancelable: true }), { pointerType: 'touch' },
+    ));
+
+    touch('pointerdown');
+    touch('pointercancel');
+    touch('pointerup');
+    expect(pill).toHaveAttribute('aria-expanded', 'false');
+
+    expect(touch('pointerdown')).toBe(true); // WebKit needs an uncancelled press to generate click.
+    touch('pointerup');
+    expect(pill).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(pill, { detail: 1 });
+    expect(screen.getByRole('menuitemradio', { name: 'Quick Facts' })).toBeVisible();
   });
 
   it('stays open when the press that opened a filter menu is released over a row', async () => {

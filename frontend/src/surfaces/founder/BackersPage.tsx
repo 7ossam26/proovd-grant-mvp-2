@@ -45,18 +45,7 @@ import {
   founderDashboardPath,
   wrapAbsence,
 } from '@proovd/shared';
-import {
-  Button,
-  Choice,
-  Field,
-  Measure,
-  NO_ACTION,
-  Section,
-  StatePanel,
-  Stat,
-  Tag,
-  Textarea,
-} from '../../components/index.js';
+import { Button, Choice, Field, Measure, NO_ACTION, Section, StatePanel, Stat, Tag, Textarea, LoadFailure } from '../../components/index.js';
 import { SurfaceLoading, supportMailto } from '../../features/public/states.js';
 import {
   fetchFounderBackers,
@@ -213,7 +202,7 @@ export function BackersPage() {
           <h1 className="h2" id="backers-error">
             We could not load your backers
           </h1>
-          <StatePanel
+          <LoadFailure
             state="This page did not load"
             whatHappened={failure}
             next="Reload the page. Nothing about your campaign changed."

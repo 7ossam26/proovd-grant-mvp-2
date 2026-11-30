@@ -60,20 +60,7 @@ import {
   formatUsd,
   paidAbsence,
 } from '@proovd/shared';
-import {
-  Accordion,
-  Button,
-  Card,
-  Field,
-  Input,
-  Measure,
-  NO_ACTION,
-  Section,
-  StatePanel,
-  Stat,
-  Tag,
-  Textarea,
-} from '../../../components/index.js';
+import { Accordion, Button, Card, Field, Input, Measure, NO_ACTION, Section, StatePanel, Stat, Tag, Textarea, LoadFailure } from '../../../components/index.js';
 import { SurfaceLoading, supportMailto } from '../../../features/public/states.js';
 import {
   applyDeliveryRevision,
@@ -174,7 +161,7 @@ export function PaidChapter({ campaignId }: { campaignId: string }) {
           <h1 className="h2" id="fd-paid-error">
             We could not load your money
           </h1>
-          <StatePanel
+          <LoadFailure
             state="We could not load your money"
             whatHappened={failure}
             next="Reload the page. Every figure here is worked out from your record when you open it, so nothing was lost and nothing has changed."

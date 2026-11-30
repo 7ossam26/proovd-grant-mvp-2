@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom';
 import { PositioningNotes } from './PositioningNotes.js';
 import { PositioningMicIcon } from './PositioningMicIcon.js';
 import { PositioningRecordingControls } from './PositioningRecordingControls.js';
+import { ScrollMark } from './ScrollMark.js';
 import { usePhoneLayout } from './usePhoneLayout.js';
 import './problem-review.css';
 import { Link, useParams } from 'react-router';
@@ -919,6 +920,7 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
               value={answer}
               onChange={(event) => change(event.target.value)}
             />
+            <ScrollMark field={field} value={answer} hidden={recording} />
             {recording && <div className="ff-position__transcript" ref={transcript} aria-hidden="true">
               {interim && answer.endsWith(interim) ? <>{answer.slice(0, -interim.length)}<span>{interim}</span></> : answer}
             </div>}

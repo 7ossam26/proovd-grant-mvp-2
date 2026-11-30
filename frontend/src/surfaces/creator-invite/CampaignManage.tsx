@@ -1,4 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { PostFace, PostPreviewButton } from '../../components/PostContent.js';
+import { PostFilePicker, postFileProblem } from '../../components/PostFilePicker.js';
+import { AdminRequestError } from '../../features/admin/api.js';
+import { uploadAffiliatePost } from '../creator/api.js';
 import { supportMailto } from '../../features/public/states.js';
 import { PerformanceChart } from '../founder/FounderHome.js';
 import { Podium, buildLeaderboardReveal } from '../founder/FounderHomeLeaderboard.js';
@@ -7,7 +11,10 @@ import { PlayMark } from '../founder/FounderHomePosts.js';
 import { MEET_APPS, TIMES } from '../founder/FounderHomeRelationship.js';
 import { formatTick, type ArtCrop, type LeaderboardCreator } from '../founder/founder-home-data.js';
 import { HomeKitProvider, useHomeKit } from '../founder/home-kit.js';
-import { CheckIcon, CopyIcon, LinkIcon, PostForm, startingPlatform } from './CampaignCard.js';
+import { CheckIcon, CopyIcon, LinkIcon, PostForm, PostWords } from './CampaignCard.js';
+import { useScrollToHash } from './scroll-to-hash.js';
+import { AskFounder } from './AskFounder.js';
+import { Kits, ScriptCards, useZipDownload } from './ProovdReady.js';
 import {
   PLATFORM_NAME,
   YOU,
@@ -16,26 +23,21 @@ import {
   campaignBoard,
   campaignPosts,
   campaignRaised,
-  scriptText,
-  scriptsFor,
   shortDate,
   sizeLabel,
   slugOf,
-  hooksText,
-  socialKitFiles,
   standingLine,
   type CampaignPost,
-  type KitFile,
 } from './campaign-manage-data.js';
 import { onScreen } from './card-reveal.js';
 import { CampaignCalendar } from './ContentCalendar.js';
-import { affiliateLink, creatorSeriesFor, linkCounting, linkText } from './creator-home-data.js';
+import { affiliateLink, creatorSeriesFor, linkCounting } from './creator-home-data.js';
 import { CalendarMark, PlatformIcon, inviteGsap } from './InviteChrome.js';
 import type { Invite } from './invite.js';
 import { FounderFace } from './PitchStep.js';
-import { canHandInPosts, handInPost, statusWord, type Pitch, type PostPlatform } from './pitches.js';
+import { startingPlatform, canChangePost, canHandInPosts, cutOf, editPost, handInPost, platformOfLink, postKey, removePost, statusWord, type Pitch, type PostPlatform } from './pitches.js';
 import { tourNote } from '../tour/tour.js';
-import { kitBytes, kitSize, saveFile, zipBlob } from './zip.js';
+import { kitSize } from './zip.js';
 import './campaign-card.css';
 import './campaign-manage.css';
 
@@ -77,6 +79,8 @@ export function CampaignManage({ invite, pitch, running, onBack, onResources, on
   const seriesOf = useMemo(() => creatorSeriesFor(run ? running : [pitch], pitch.id), [run, running, pitch]);
 
   useLayoutEffect(() => (root.current ? arrive(root.current) : undefined), [pitch.id]);
+  // A task on Money made opens the part of this page it is about (2026-11-29): its assets, its link, its hooks.
+  useScrollToHash();
 
   return <div className="ci-manage" ref={root}>
     <header className="ci-manage__head">
@@ -97,6 +101,7 @@ export function CampaignManage({ invite, pitch, running, onBack, onResources, on
     </header>
 
     <aside className="ci-manage__rail" aria-label="Your link and partnership">
+      <Share pitch={pitch} />
       <LinkField invite={invite} pitch={pitch} />
       {real ? <AskForCall pitch={pitch} /> : <Meeting pitch={pitch} />}
       <Terminate pitch={pitch} onEnd={onEnd} />
@@ -112,7 +117,9 @@ export function CampaignManage({ invite, pitch, running, onBack, onResources, on
         </div>
       </Section>}
 
-      {!real && <Section title="Your performance" line={`What your posts for ${pitch.product} have done, through your link.`}>
+      {/* The founder dash's performance chart, for this one campaign and this creator alone; a real account's once
+          the campaign is running (2026-11-29), its days the campaign's own, as their Money made counts them. */}
+      {(!real || pitch.running) && <Section title="Your performance" line={`What your posts for ${pitch.product} have done, through your link.`}>
         <div className="ci-manage__perf"><PerformanceChart title={`Your performance on ${pitch.product}`} seriesOf={seriesOf} /></div>
       </Section>}
 
@@ -136,7 +143,7 @@ export function CampaignManage({ invite, pitch, running, onBack, onResources, on
         {!real && <div className="ci-manage__raised"><HomeKitProvider value={raisedKit}><RaisedChart /></HomeKitProvider></div>}
       </Section>
 
-      <Section title="Campaign assets" line="Everything to post with, in one zip, and a script for every length of video.">
+      <Section id="assets" title="Campaign assets" line="Everything to post with, in one zip, and a script for every length of video.">
         <Downloads invite={invite} pitch={pitch} />
       </Section>
 
@@ -146,13 +153,16 @@ export function CampaignManage({ invite, pitch, running, onBack, onResources, on
         <span className="ci-manage__more-words"><span>Need more?</span>{' '}<span>Scripts, hooks, email templates, copy and conversion guides</span></span>
         <span className="ci-manage__more-go" aria-hidden="true"><ArrowIcon /></span>
       </button>
+
+      {/* At the foot of the page: write to the founder (2026-11-29). */}
+      <AskFounder invite={invite} pitch={pitch} />
     </div>
   </div>;
 }
 
-function Section({ title, line, className, children }: { title: string; line: string; className?: string; children: ReactNode }) {
+function Section({ id: anchor, title, line, className, children }: { id?: string; title: string; line: string; className?: string; children: ReactNode }) {
   const id = useId();
-  return <section className={`ci-manage__section${className ? ` ${className}` : ''}`} aria-labelledby={id}>
+  return <section className={`ci-manage__section${className ? ` ${className}` : ''}`} aria-labelledby={id} id={anchor}>
     <h2 className="ci-manage__title" id={id}>{title}</h2>
     <p className="ci-manage__line">{line}</p>
     {children}
@@ -255,6 +265,7 @@ function Posts({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
     <PostForm
       key={round}
       pitch={pitch}
+      allowUpload={Boolean(invite.account)}
       initial={startingPlatform(invite.profile.platform)}
       onHandIn={async post => {
         await handInPost(invite, pitch, post);
@@ -268,9 +279,9 @@ function Posts({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
     </p>
     {posts.length > 0
       ? <ol className="ci-manage__post-list" ref={list} aria-label="Posts you’ve handed in">
-          {posts.map(post => <Post key={`${post.at}-${post.url}`} post={post} pitch={pitch} />)}
+          {posts.map(post => <Post key={`${post.at}-${post.url}`} invite={invite} post={post} pitch={pitch} onChanged={() => setPosts(campaignPosts(invite, pitch))} />)}
         </ol>
-      : <p className="ci-manage__none">Nothing handed in yet. Paste the link to your first post above once it’s up.</p>}
+      : <p className="ci-manage__none">Nothing handed in yet. Submit your first post above.</p>}
   </div>;
 }
 
@@ -289,25 +300,69 @@ const POST_CHECK: Record<string, string> = {
   removed: 'Removed by Proovd',
 };
 
-function Post({ post, pitch }: { post: CampaignPost; pitch: Pitch }) {
+function Post({ invite, post, pitch, onChanged }: { invite: Invite; post: CampaignPost; pitch: Pitch; onChanged: () => void }) {
   const founder = pitch.founder ?? 'The founder';
   const name = post.platform === 'other' ? 'Your post' : `${PLATFORM_NAME[post.platform]} post`;
   const mark = post.platform === 'other' ? <LinkIcon /> : <PlatformIcon platform={post.platform} />;
-  return <li className="ci-manage__post">
-    <div className={`ci-manage__post-thumb${post.thumb ? '' : ' is-waiting'}`}>
+  const [mode, setMode] = useState<'view' | 'edit' | 'remove'>('view');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const changeable = Boolean(post.own) && canChangePost(post);
+  const check = post.status ? POST_CHECK[post.status] ?? 'Handed in' : null;
+  const failed = (caught: unknown, fallback: string) => {
+    const detail = caught instanceof AdminRequestError ? caught.detail : null;
+    setProblem([detail?.whatHappened, detail?.next].filter(Boolean).join(' ') || fallback);
+  };
+  const remove = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await removePost(invite, pitch, postKey(post));
+      onChanged();
+    } catch (caught: unknown) {
+      failed(caught, 'Your post was not removed. Try again.');
+      setBusy(false);
+    }
+  };
+  return <li className="ci-manage__post" data-mode={mode === 'view' ? undefined : mode}>
+    <div className={`ci-manage__post-thumb${post.thumb ? '' : ' is-own'}`}>
       {post.thumb
         ? <a href={post.url} target="_blank" rel="noreferrer" tabIndex={-1} aria-hidden="true"><img src={post.thumb} alt="" loading="lazy" /><PlayMark /></a>
-        : <span className="ci-manage__post-wait">{mark}<span>{post.status ? POST_CHECK[post.status] ?? 'Handed in' : 'Its views and clicks show here soon'}</span></span>}
+        // The post itself, while it waits for its still and figures (2026-11-30, the owner: "I also need to be able to
+        // see it even if proovd will check it"). Where Proovd's check stands is a small label on it.
+        : <PostFace url={post.url} label={name} />}
       {post.thumb && <span className="ci-manage__post-badge" aria-hidden="true">{mark}</span>}
+      {!post.thumb && <span className="ci-manage__post-check">{check ?? 'Its views and clicks show here soon'}</span>}
       {post.views !== null && post.clicks !== null && <dl className="ci-manage__post-figures">
         <div><dt>Views</dt><dd>{formatTick(post.views)}</dd></div>
         <div><dt>Link clicks</dt><dd>{post.clicks.toLocaleString('en-US')}</dd></div>
       </dl>}
     </div>
-    <div className="ci-manage__post-info">
-      <a className="ci-manage__post-link" href={post.url} target="_blank" rel="noreferrer">{name}<OutIcon /><span className="sr-only"> (opens in a new tab)</span></a>
-      <span className="ci-manage__post-date">Handed in {shortDate(post.at)}</span>
-    </div>
+    {mode === 'edit'
+      ? <PostEdit invite={invite} pitch={pitch} post={post} onCancel={() => setMode('view')} onSaved={() => { setMode('view'); onChanged(); }} />
+      : <>
+          <div className="ci-manage__post-info">
+            {!post.thumb && <PostPreviewButton url={post.url} about={post} className="ci-manage__post-act ci-manage__post-view" />}
+            <a className="ci-manage__post-link" href={post.url} target="_blank" rel="noreferrer">{name}<OutIcon /><span className="sr-only"> (opens in a new tab)</span></a>
+            <span className="ci-manage__post-date">Handed in {shortDate(post.at)}</span>
+            {/* What they wrote about it, as the Founder reads it (2026-11-30). */}
+            {post.caption && <p className="ci-manage__post-caption">{post.caption}</p>}
+            {post.description && <p className="ci-manage__post-description">{post.description}</p>}
+          </div>
+          {changeable && (mode === 'remove'
+            ? <div className="ci-manage__post-ask" role="group" aria-label="Remove this post?">
+                <p>Remove this post? It stops counting, and {founder} won’t see it.</p>
+                <div className="ci-manage__post-actions">
+                  <button type="button" className="ci-manage__post-act is-danger" disabled={busy} onClick={() => void remove()}>{busy ? 'Removing…' : 'Remove post'}</button>
+                  <button type="button" className="ci-manage__post-act" disabled={busy} onClick={() => { setMode('view'); setProblem(null); }}>Keep it</button>
+                </div>
+              </div>
+            : <div className="ci-manage__post-actions">
+                <button type="button" className="ci-manage__post-act" onClick={() => { setMode('edit'); setProblem(null); }}>Edit<span className="sr-only"> {name}</span></button>
+                <button type="button" className="ci-manage__post-act" onClick={() => { setMode('remove'); setProblem(null); }}>Remove<span className="sr-only"> {name}</span></button>
+              </div>)}
+          {problem && <p className="ci-manage__post-problem" role="alert">{problem}</p>}
+        </>}
     {post.notes.length > 0
       ? <ul className="ci-manage__notes" aria-label={`${founder}’s comments`}>
           {post.notes.map(note => <li key={note.at} className="ci-manage__note">
@@ -322,50 +377,73 @@ function Post({ post, pitch }: { post: CampaignPost; pitch: Pitch }) {
   </li>;
 }
 
-/* ── What to post with ───────────────────────────────────────────────────── */
-
-/** Builds a zip of the files and hands it over. Says it's busy while the files come down. */
-function useZipDownload(files: readonly KitFile[], name: string) {
+/**
+ * Changing a post they handed in (2026-11-30, the owner: "I need to also be able to remove or edit the post"): what
+ * they wrote about it, and, if they like, a different link or file in its place. The post itself is what was handed
+ * in and never changes, so a new link or file is handed in as a new post, and this one is taken back once it is in.
+ */
+function PostEdit({ invite, pitch, post, onCancel, onSaved }: { invite: Invite; pitch: Pitch; post: CampaignPost; onCancel: () => void; onSaved: () => void }) {
+  const [caption, setCaption] = useState(post.caption ?? '');
+  const [description, setDescription] = useState(post.description ?? '');
+  const [link, setLink] = useState('');
+  const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const start = async () => {
+  const [problem, setProblem] = useState<string | null>(null);
+  const id = useId();
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
     if (busy) return;
+    const address = link.trim();
+    if (file && postFileProblem(file)) { setProblem(postFileProblem(file)); return; }
+    if (address && !platformOfLink(address)) { setProblem('Paste the whole link to your post, starting with https://'); return; }
     setBusy(true);
+    setProblem(null);
     try {
-      saveFile(name, zipBlob(await kitBytes(files)));
-    } finally {
+      if (file || address) {
+        const url = file ? await uploadAffiliatePost(pitch.id, file, 'matches') : address;
+        const found = address ? platformOfLink(address) : null;
+        const platform = found && found !== 'other' ? found : post.platform;
+        await handInPost(invite, pitch, { url, platform, at: new Date().toISOString(), ...(caption.trim() ? { caption: caption.trim() } : {}), ...(description.trim() ? { description: description.trim() } : {}) });
+        if (url !== post.url) await removePost(invite, pitch, postKey(post));
+      } else {
+        await editPost(invite, pitch, postKey(post), { caption: caption.trim(), description: description.trim(), platform: post.platform });
+      }
+      onSaved();
+    } catch (caught: unknown) {
+      const detail = caught instanceof AdminRequestError ? caught.detail : null;
+      setProblem([detail?.whatHappened, detail?.next].filter(Boolean).join(' ') || 'Your post was not changed. Try again.');
       setBusy(false);
     }
   };
-  return { busy, start: () => void start() };
+  return <form className="ci-manage__post-edit ci-ccard__compose" onSubmit={event => void save(event)} noValidate aria-label="Edit your post" aria-busy={busy || undefined}>
+    <PostWords caption={caption} description={description} founder={pitch.founder} disabled={busy} onCaption={setCaption} onDescription={setDescription} />
+    <label className="ci-post-words__field">
+      <span>Swap in a different post</span>
+      <input type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} value={link} disabled={busy || !!file}
+        placeholder={file ? 'Your file goes in instead of a link' : 'Paste a new link, or leave it as it is'}
+        onChange={event => { setLink(event.target.value); setProblem(null); }} aria-describedby={problem ? `${id}-problem` : undefined} />
+    </label>
+    {invite.account && <PostFilePicker file={file} disabled={busy} label="Or swap in a file" onChange={next => { setFile(next); setProblem(next && postFileProblem(next)); }} />}
+    {problem && <p className="ci-manage__post-problem" id={`${id}-problem`} role="alert">{problem}</p>}
+    <div className="ci-manage__post-actions">
+      <button type="submit" className="ci-manage__post-act is-go" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+      <button type="button" className="ci-manage__post-act" disabled={busy} onClick={onCancel}>Cancel</button>
+    </div>
+  </form>;
 }
+
+/* ── What to post with ───────────────────────────────────────────────────── */
 
 function Downloads({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
   const files = useMemo(() => assetFiles(invite, pitch), [invite, pitch]);
-  const scripts = useMemo(() => scriptsFor(pitch), [pitch]);
-  const link = linkText(invite, pitch);
   const [size, setSize] = useState<number | null>(null);
-  const [copied, setCopied] = useState<number | null>(null);
   const zip = useZipDownload(files, `${slugOf(pitch.product)}-campaign-assets.zip`);
-  const scriptsTitle = useId();
 
   useEffect(() => {
     let live = true;
     void kitSize(files).then(bytes => { if (live) setSize(bytes); });
     return () => { live = false; };
   }, [files]);
-  useEffect(() => {
-    if (copied === null) return;
-    const timer = window.setTimeout(() => setCopied(null), 1800);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
-
-  const copyScript = async (seconds: number, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(seconds);
-    } catch { /* Download script has the same text */ }
-  };
-
   return <>
     <div className="ci-manage__zip">
       <div className="ci-manage__zip-art" aria-hidden="true">
@@ -381,74 +459,33 @@ function Downloads({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
       </div>
     </div>
 
-    <h3 className="ci-manage__subtitle" id={scriptsTitle}>Download scripts</h3>
-    <ul className="ci-manage__scripts" aria-labelledby={scriptsTitle}>
-      {scripts.map(script => {
-        const text = scriptText(pitch, script, link);
-        const length = `${script.seconds} second script`;
-        return <li key={script.seconds}>
-          <article className="ci-manage__script">
-            <p className="ci-manage__secs">{script.seconds}s</p>
-            <h4 className="ci-manage__script-name">{script.name}</h4>
-            <p className="ci-manage__script-blurb">{script.blurb}</p>
-            <div className="ci-manage__script-actions">
-              <button type="button" className={`ci-manage__script-copy${copied === script.seconds ? ' is-copied' : ''}`} onClick={() => void copyScript(script.seconds, text)}>
-                {copied === script.seconds ? <CheckIcon /> : <CopyIcon />}
-                <span>{copied === script.seconds ? 'Copied' : 'Copy script'}</span><span className="sr-only">, the {length}</span>
-              </button>
-              <button type="button" className="ci-manage__script-get" onClick={() => saveFile(`${slugOf(pitch.product)}-${script.seconds}s-script.txt`, new Blob([`${text}\n`], { type: 'text/plain;charset=utf-8' }))}>
-                <DownloadIcon /><span>Download script</span><span className="sr-only">, the {length}</span>
-              </button>
-            </div>
-          </article>
-        </li>;
-      })}
-    </ul>
+    <ScriptCards invite={invite} pitch={pitch} />
   </>;
-}
-
-/** One of the downloads under the scripts: its picture, what it is, and the round button; the whole card presses it. */
-function KitCard({ tone, icon, title, line, label, busy = false, onGet }: {
-  tone: 'hooks' | 'social';
-  icon: ReactNode;
-  title: string;
-  line: string;
-  label: string;
-  busy?: boolean;
-  onGet: () => void;
-}) {
-  return <div className={`ci-manage__kit ci-manage__kit--${tone}`}>
-    <span className="ci-manage__kit-icon" aria-hidden="true">{icon}</span>
-    <div className="ci-manage__kit-words">
-      <h3>{title}</h3>
-      <p>{line}</p>
-    </div>
-    <button type="button" className="ci-manage__kit-get" onClick={onGet} aria-busy={busy || undefined} aria-label={label}><DownloadIcon /></button>
-  </div>;
-}
-
-/** The hooks, as a page of text, beside the social media kit, zipped. */
-function Kits({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
-  const files = useMemo(() => socialKitFiles(invite, pitch), [invite, pitch]);
-  const kit = useZipDownload(files, `${slugOf(pitch.product)}-social-media-kit.zip`);
-  const saveHooks = () => saveFile(`${slugOf(pitch.product)}-hooks.txt`, new Blob([hooksText(pitch, linkText(invite, pitch))], { type: 'text/plain;charset=utf-8' }));
-  return <div className="ci-manage__kits">
-    <KitCard tone="hooks" icon={<HookIcon />} title="Hooks" line="Openers that grab them in the first three seconds." label="Download the hooks" onGet={saveHooks} />
-    <KitCard
-      tone="social"
-      icon={<InstagramIcon />}
-      title="Social media kit"
-      line="Scroll-stopping posts & stories, no design degree needed."
-      label={kit.busy ? 'Packing the social media kit' : 'Download the social media kit'}
-      busy={kit.busy}
-      onGet={kit.start}
-    />
-  </div>;
 }
 
 /* ── Pinned on the right ─────────────────────────────────────────────────── */
 
 /** The link in an outlined field; the field is the copy button, and says when it's copied. */
+/**
+ * The Creator's percentage, above their link (2026-11-29): the pitch's piece
+ * of the cake, small, so what each sale through the link earns them is in
+ * view beside it.
+ */
+function Share({ pitch }: { pitch: Pitch }) {
+  if (pitch.commission == null) return null;
+  // A bonus the Founder gifted is counted in, and said under it (2026-11-29).
+  return <div className="ci-manage__share">
+    <p className="ci-manage__link-label">Your share</p>
+    <div className="ci-manage__share-row">
+      <img src="/assets/founder-home/payout-cake-founder.webp" alt="" />
+      <strong>{cutOf(pitch)}%</strong>
+      <span>of each sale through your link</span>
+    </div>
+    {pitch.bonus ? <p className="ci-manage__link-note ci-manage__share-bonus">{pitch.commission}% + a {pitch.bonus}% bonus from {pitch.founder ?? 'the founder'}, until the campaign ends</p> : null}
+    {pitch.reservationBonus != null && <p className="ci-manage__link-note">+ ${pitch.reservationBonus} on every reservation</p>}
+  </div>;
+}
+
 function LinkField({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
   const link = affiliateLink(invite, pitch);
   const counting = linkCounting(invite, pitch);
@@ -461,7 +498,7 @@ function LinkField({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
   }, [copied]);
   // An account's link is made once both sides accepted.
   if (!link) {
-    return <div className="ci-manage__link">
+    return <div className="ci-manage__link" id="link">
       <p className="ci-manage__link-label">Your link</p>
       <p className="ci-manage__link-note">It arrives once {pitch.founder ?? 'the founder'} accepts too.</p>
     </div>;
@@ -480,7 +517,7 @@ function LinkField({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
       window.getSelection()?.addRange(range);
     }
   };
-  return <div className="ci-manage__link">
+  return <div className="ci-manage__link" id="link">
     <p className="ci-manage__link-label">Your link</p>
     <button type="button" className={`ci-manage__field${copied ? ' is-copied' : ''}`} onClick={() => void copy()} aria-label={`Copy your link, ${link}`}>
       {/* Without its https://, so all of it fits; the copy is the whole link. */}
@@ -488,7 +525,6 @@ function LinkField({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
       {copied ? <CheckIcon /> : <CopyIcon />}
     </button>
     <span className="sr-only" role="status">{copied ? `Your ${pitch.product} link is copied` : ''}</span>
-    {!counting && <p className="ci-manage__link-note">Not counting clicks yet: Proovd switches it on when {pitch.product} goes live.</p>}
   </div>;
 }
 
@@ -608,10 +644,4 @@ function OutIcon() {
 }
 function DownloadIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg>;
-}
-function HookIcon() {
-  return <svg className="ci-manage__hook" viewBox="3.5 1 16 21.5" aria-hidden="true"><path d="M16 2.2v2.6" /><circle cx="16" cy="7" r="2.2" /><path d="M16 9.2v6.3a5 5 0 0 1-10 0v-4.2l3.2 3.1" /></svg>;
-}
-function InstagramIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17" cy="7" r=".6" /></svg>;
 }

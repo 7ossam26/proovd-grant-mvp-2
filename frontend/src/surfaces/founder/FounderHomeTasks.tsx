@@ -1,6 +1,9 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useContext, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { Link } from 'react-router';
 import { Copy, liveGsap, type Timeline } from './FounderHomeScreens.js';
 import type { MoneyTask } from './founder-home-data.js';
+import { HomePageNav } from './FounderHomeNotifications.js';
+import { openShopAt } from './FounderHomeShop.js';
 import { useHomeKit } from './home-kit.js';
 
 /*
@@ -53,14 +56,24 @@ function TaskRow({ task, index, campaignId, done, onToggle }: {
   done: boolean;
   onToggle: () => void;
 }) {
+  const openPage = useContext(HomePageNav);
+  const words = <>Go to task<span className="home-tasks__dots" aria-hidden="true" /></>;
+  const label = `Go to task: ${task.label}`;
+  // Where the task is done (2026-11-29): a Founder's at the screen of Manage Shop it is about, on this homepage; a
+  // Creator's on their campaign's own page or Resources, in the app; a founder's own site in a tab of its own.
+  const go = task.shop
+    ? <button type="button" className="home-tasks__go" aria-label={label} onClick={() => { openShopAt(campaignId, task.shop!); openPage?.('shop'); }}>{words}</button>
+    : task.path && task.external
+      ? <a className="home-tasks__go" href={task.path(campaignId)} target="_blank" rel="noreferrer" aria-label={`${label}, in a new tab`}>{words}</a>
+      : task.path
+        ? <Link className="home-tasks__go" to={task.path(campaignId)} aria-label={label}>{words}</Link>
+        : null;
   return <li className={`home-tasks__row${done ? ' is-done' : ''}`} style={{ '--row': index } as CSSProperties}>
     <button type="button" role="checkbox" aria-checked={done} className="home-tasks__check" aria-label={`Done: ${task.label}`} onClick={onToggle}>
       <TaskCheck />
     </button>
     <span className="home-tasks__label">{task.label}</span>
-    <a className="home-tasks__go" href={task.path(campaignId)} aria-label={`Go to task: ${task.label}`}>
-      Go to task<span className="home-tasks__dots" aria-hidden="true" />
-    </a>
+    {go}
   </li>;
 }
 

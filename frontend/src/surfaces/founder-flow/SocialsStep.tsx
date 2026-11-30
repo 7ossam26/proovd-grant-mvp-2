@@ -5,7 +5,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { founderFlowPath } from '@proovd/shared';
 import { SurfaceLoading } from '../../features/public/states.js';
-import { StatePanel, NO_ACTION } from '../../components/index.js';
+import { NO_ACTION, LoadFailure } from '../../components/index.js';
 import { socialCardsResize, stageRelayIn } from '../../components/anim.js';
 import {
   addSocial,
@@ -29,15 +29,22 @@ const ROWS = [
     label: 'Instagram',
     hosts: ['instagram.com'],
   },
-  { id: 'x', icon: '/assets/social-x.svg', label: 'X', hosts: ['x.com', 'twitter.com'] },
-  {
-    id: 'discord',
-    icon: '/assets/social-discord.svg',
-    label: 'Discord',
-    hosts: ['discord.gg', 'discord.com'],
-  },
+  { id: 'x', icon: '/assets/community/x.svg', label: 'X', hosts: ['x.com', 'twitter.com'] },
+  // TikTok where Discord was (2026-11-30, the owner).
+  { id: 'tiktok', icon: '/assets/community/tiktok.svg', label: 'TikTok', hosts: ['tiktok.com'] },
   { id: 'website', icon: '/assets/social-website.svg', label: 'Website', hosts: [] },
 ] as const;
+
+/** A brand's one SVG, as it is. */
+function socialIcon(row: (typeof ROWS)[number]) {
+  return <img src={row.icon} alt="" />;
+}
+
+/** What a card is called: the website one is the company's, "Vxbe’s website", as the logo step says "Vxbe’s logo". */
+function rowLabel(index: number, businessName?: string | null) {
+  const name = businessName?.trim();
+  return index === 3 && name ? `${name}’s website` : ROWS[index]!.label;
+}
 
 function bindProfiles(
   profiles: readonly SocialState[],
@@ -84,7 +91,7 @@ export function SocialsStep() {
     return (
       <FlowPage pageId="socials" param={campaignId}>
         <div className="ff-soc__failure">
-          <StatePanel
+          <LoadFailure
             state="We could not open your campaign"
             whatHappened={setup.failure}
             next="Reload the page. Nothing you have saved is affected — this is only about reading it back."
@@ -111,16 +118,16 @@ export function SocialsStep() {
   );
 }
 
-const PREFIXES = ['instagram.com/', 'x.com/', 'discord.gg/', 'https://'];
-const PLACEHOLDERS = ['yourname', 'yourname', 'invite', 'yoursite.com'];
+const PREFIXES = ['instagram.com/', 'x.com/', 'tiktok.com/@', 'https://'];
+const PLACEHOLDERS = ['yourname', 'yourname', 'yourname', 'yoursite.com'];
 function shortValue(url: string, index: number) {
   const plain = url.replace(/^https?:\/\/(www\.)?/i, '');
   if (index === 3) return plain;
-  return plain.replace(index === 0 ? /^instagram\.com\//i : index === 1 ? /^(x|twitter)\.com\//i : /^(discord\.gg\/|discord\.com\/invite\/)/i, '').replace(/^@/, '');
+  return plain.replace(index === 0 ? /^instagram\.com\//i : index === 1 ? /^(x|twitter)\.com\//i : /^tiktok\.com\//i, '').replace(/^@/, '');
 }
 function profileLabel(profile: SocialState, index: number) {
   const value = profile.handle || shortValue(profile.url, index).replace(/\/$/, '');
-  return index < 2 ? `@${value.replace(/^@/, '')}` : value;
+  return index < 3 ? `@${value.replace(/^@/, '')}` : value;
 }
 function SocialsScreen({ campaignId, state, refresh }: {
   campaignId: string; state: WorkspaceState;
@@ -178,7 +185,7 @@ function SocialsScreen({ campaignId, state, refresh }: {
         if (existing) await refresh(removeSocial(campaignId, existing.id));
       }
       setActive(null); setCelebration(value => value + 1);
-      setSaid(`${ROWS[index]!.label} link saved.`);
+      setSaid(`${rowLabel(index, state.businessName)} link saved.`);
     } catch { setFailure('We could not save that link. Try again.'); }
     finally { setBusy(false); }
   }
@@ -194,14 +201,15 @@ function SocialsScreen({ campaignId, state, refresh }: {
             const profile = bound[index];
             const editing = active === index;
             const displaced = active !== null && Math.floor(active / 2) === pair && !editing;
+            const label = rowLabel(index, state.businessName);
             return <div key={row.id} className="ff-socials__card" data-active={editing || undefined} data-displaced={displaced || undefined} data-saved={!!profile || undefined} aria-hidden={displaced || undefined}>
               {editing ? <form className="ff-socials__editor" data-social-editor="1" data-kb-anchor onSubmit={event => { event.preventDefault(); void submit(index); }}>
-                <img src={row.icon} alt="" />
-                <label className="ff-socials__entry"><span>{PREFIXES[index]}</span><input ref={input} aria-label={`${row.label} link`} type="text" inputMode="url" autoComplete="off" autoCapitalize="none" autoCorrect="off" enterKeyHint="done" spellCheck={false} value={draft} placeholder={PLACEHOLDERS[index]} disabled={busy} onChange={event => { setDraft(shortValue(event.target.value, index)); setFailure(''); }} /></label>
-                <button type="button" className="ff-socials__cancel" aria-label={`Cancel ${row.label} edit`} disabled={busy} onClick={() => { setActive(null); setFailure(''); }}>×</button>
+                {socialIcon(row)}
+                <label className="ff-socials__entry"><span>{PREFIXES[index]}</span><input ref={input} aria-label={`${label} link`} type="text" inputMode="url" autoComplete="off" autoCapitalize="none" autoCorrect="off" enterKeyHint="done" spellCheck={false} value={draft} placeholder={PLACEHOLDERS[index]} disabled={busy} onChange={event => { setDraft(shortValue(event.target.value, index)); setFailure(''); }} /></label>
+                <button type="button" className="ff-socials__cancel" aria-label={`Cancel ${label} edit`} disabled={busy} onClick={() => { setActive(null); setFailure(''); }}>×</button>
                 <button type="submit" className="ff-socials__add" disabled={busy}>{busy ? 'Saving…' : 'Add'}</button>
-              </form> : <button type="button" className="ff-socials__summary" aria-label={`${profile ? 'Edit' : 'Add'} ${row.label} link`} aria-expanded={false} disabled={locked || busy || displaced} tabIndex={displaced ? -1 : 0} onClick={() => open(index)}>
-                <img src={row.icon} alt="" /><span className="ff-socials__text"><strong>{row.label}</strong><span>{profile ? profileLabel(profile,index) : 'Add link'}</span></span>
+              </form> : <button type="button" className="ff-socials__summary" aria-label={`${profile ? 'Edit' : 'Add'} ${label} link`} aria-expanded={false} disabled={locked || busy || displaced} tabIndex={displaced ? -1 : 0} onClick={() => open(index)}>
+                {socialIcon(row)}<span className="ff-socials__text"><strong>{label}</strong><span>{profile ? profileLabel(profile,index) : 'Add link'}</span></span>
                 <span className="ff-socials__symbol" aria-hidden="true">{profile ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4 4 10-10" /></svg> : '+'}</span>
               </button>}
             </div>;

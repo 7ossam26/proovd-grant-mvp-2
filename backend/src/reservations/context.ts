@@ -18,6 +18,8 @@ import { campaignBuild, campaignRewardPackages, type CampaignRewardPackage } fro
 import { founderClaimProfiles } from '../db/schema/vetting.js';
 import { founderProspects } from '../db/schema/invitations.js';
 import { findAccountForOwner } from '../payments/connected-accounts.js';
+import { simulatedSellerOf } from '../payments/simulated-preorders.js';
+import { readCampaignPageSources } from '../campaign/page-content.js';
 import type { StripeGateway } from '../payments/stripe-client.js';
 
 type Executor = Pick<Database, 'select'>;
@@ -116,7 +118,16 @@ export async function loadPreorderContext(
     .from(campaignBuild)
     .where(eq(campaignBuild.campaignId, campaignId))
     .limit(1);
-  if (!build || !build.title) return { ok: false, code: 'no_build' };
+  if (!build) return { ok: false, code: 'no_build' };
+  // While pre-orders are simulated (a local test server, 2026-11-29), a campaign with no title of its own is called
+  // what its page calls it, as the page names it: the product, else the business.
+  const simulatedSeller = simulatedSellerOf(gateway);
+  let title = build.title;
+  if (!title && simulatedSeller) {
+    const sources = await readCampaignPageSources(db, campaignId);
+    title = sources?.productName?.trim() || sources?.businessName?.trim() || null;
+  }
+  if (!title) return { ok: false, code: 'no_build' };
 
   const [claim] = await db
     .select({
@@ -139,7 +150,9 @@ export async function loadPreorderContext(
     role: 'founder_seller',
     mode: gateway.mode,
   });
-  if (!account) return { ok: false, code: 'seller_unavailable' };
+  // A local Founder who never set up Stripe has the stand-in account, while pre-orders are simulated.
+  const connectedAccountId = account?.stripeAccountId ?? simulatedSeller;
+  if (!connectedAccountId) return { ok: false, code: 'seller_unavailable' };
 
   const legalName = build.founderDisplayName ?? claim?.legalName ?? 'The Founder';
   const entity =
@@ -152,14 +165,14 @@ export async function loadPreorderContext(
     context: {
       campaignId,
       model: campaign.type === 'pre_build' ? 'idea' : 'product',
-      title: build.title,
+      title,
       closeAt: campaign.closeAt,
       orderThreshold: build.orderThreshold ?? null,
       founder: {
         userId: founderUserId,
         legalName,
         entity,
-        connectedAccountId: account.stripeAccountId,
+        connectedAccountId,
       },
       statementDescriptor: computeStatementDescriptor({ legalName, entity }),
       refundPolicy:

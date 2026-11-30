@@ -362,6 +362,8 @@ export interface RewardPackageInput {
   title: string;
   priceCents: string;
   afterLaunchPriceCents?: string | null;
+  /** `month`, `year`, or the Founder's own words, at most 40 characters. */
+  billingPeriod?: string | null;
   contents: string;
   fulfillmentCommitment: string;
   delivery: string;
@@ -409,8 +411,19 @@ export async function upsertRewardPackage(
     };
   }
 
+  const billing = input.reward.billingPeriod;
+  if (billing != null && (!billing.trim() || billing.trim().length > 40)) {
+    return {
+      ok: false,
+      code: 'invalid_value',
+      message: 'Say how often the plan is billed, in 40 characters or fewer.',
+      next: 'Pick every month or every year, or write your own.',
+    };
+  }
+
   const values = {
     ...(afterLaunch !== undefined ? { afterLaunchPriceCents: afterLaunch === null ? null : BigInt(afterLaunch) } : {}),
+    ...(billing !== undefined ? { billingPeriod: billing === null ? null : billing.trim() } : {}),
     campaignId: input.campaignId,
     sku: input.reward.sku.slice(0, 200),
     title: input.reward.title.slice(0, 500),

@@ -20,11 +20,38 @@ export function PaymentWelcome({ businessName, onContinue }: { businessName?: st
     const timer = window.setTimeout(() => setReady(true), phone ? (reduced ? 0 : 1000) : reduced ? 700 : 2200);
     return () => window.clearTimeout(timer);
   }, []);
+  /*
+    Desktop's SETUP is the pointer itself, and a browser says where the pointer is only once it moves: with the mouse
+    left still, nothing showed (2026-12-01, the owner: "make sure its visible on load even if the user doesn't move
+    the mouse"). So once the card is up it is pressed onto the card, beside the paragraph, and at the first move it
+    glides to the pointer and follows it from there.
+  */
+  const moved = useRef(false);
+  const glide = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const el = cursor.current;
+    const card = stage.current?.querySelector('.ff-payment-welcome__card');
+    if (!ready || moved.current || !el || !card || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    const box = card.getBoundingClientRect();
+    el.style.left = `${box.left + box.width * 0.64}px`;
+    el.style.top = `${box.top + box.height * 0.64}px`;
+    el.dataset.resting = 'true';
+    el.dataset.visible = 'true';
+  }, [ready]);
+  useEffect(() => () => window.clearTimeout(glide.current), []);
   return (
     <section className="ff-payment-welcome" aria-label="Payment received" data-ready={ready}
       onPointerMove={(event) => {
         const el = cursor.current;
         if (!el) return;
+        if (event.pointerType === 'mouse' && !moved.current) {
+          moved.current = true;
+          if (el.dataset.resting === 'true') {
+            delete el.dataset.resting;
+            el.dataset.glide = 'true';
+            glide.current = window.setTimeout(() => { delete el.dataset.glide; }, 320);
+          }
+        }
         el.style.left = `${event.clientX}px`;
         el.style.top = `${event.clientY}px`;
         el.dataset.visible = String(event.pointerType === 'mouse' && !(event.target as HTMLElement).closest('a,button'));

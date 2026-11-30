@@ -24,6 +24,7 @@
  * (`PostPicture`). It is kept each time the slider is let go.
  */
 
+import { PostPreviewButton } from '../../../components/PostContent.js';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { stillLook } from '../../../lib/postStill.js';
 import { relativeTime } from '../founders/format.js';
@@ -58,7 +59,10 @@ const POST_STATUS: Record<string, string> = {
   removed: 'Removed',
 };
 
-const CHANNEL: Record<string, string> = { tiktok: 'TikTok', instagram: 'Instagram', youtube: 'YouTube' };
+const CHANNEL: Record<string, string> = {
+  tiktok: 'TikTok', instagram: 'Instagram', youtube: 'YouTube', x: 'X', podcast: 'Podcast',
+  newsletter: 'Newsletter', course: 'Course', community: 'Community', student: 'Student group', niche_marketer: 'Niche marketing',
+};
 
 /** `TikTok post`, or the site it is on when the affiliate did not say. */
 export function postName(post: Pick<MatchPost, 'url' | 'channel'>): string {
@@ -300,6 +304,7 @@ function PostRow({ post, who, busy, onDecide, onRemove, onMoveStill }: {
         {postName(post)}
         <span className="sr-only"> (opens in a new tab)</span>
       </a>
+      <PostPreviewButton url={post.url} label={`Preview ${postName(post)}`} />
       <small>Handed in {relativeTime(post.submittedAt)}</small>
       <small data-status={post.status}>{POST_STATUS[post.status] ?? post.status}</small>
       {waiting && !asking ? (

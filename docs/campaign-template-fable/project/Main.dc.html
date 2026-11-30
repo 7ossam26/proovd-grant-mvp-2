@@ -1,0 +1,734 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tidewater</title>
+<script src="./support.js"></script>
+<script src="./data.js"></script>
+<link rel="stylesheet" href="./campaign.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,100..900&amp;display=swap">
+<style>
+body { margin: 0; background: #fff; }
+</style>
+</helmet>
+<div class="cp {{ swapClass }}" style="--accent: {{ accent }}; --accent-text: {{ accentText }}; --accent-hover: {{ accentHover }}; min-height: 100vh">
+
+<sc-if value="{{ isLoading }}" hint-placeholder-val="{{ false }}">
+<div class="cp-state"><p class="t-h1">{{ productName }}</p><p class="t-lead">Opening this page. Nothing is being charged.</p></div>
+</sc-if>
+<sc-if value="{{ isRetry }}" hint-placeholder-val="{{ false }}">
+<div class="cp-state"><p class="t-h1">{{ productName }}</p><p class="t-lead">This page could not open. Nothing was charged.</p><p class="t-body ink2">Try again, or come back in a minute. If you already reserved, the link in your email still works.</p><div><button type="button" class="btn" style="width: auto; padding: 0 24px" onClick="{{ noop }}">Try again</button></div></div>
+</sc-if>
+<sc-if value="{{ isUnavailable }}" hint-placeholder-val="{{ false }}">
+<div class="cp-state"><p class="t-h1">{{ productName }}</p><p class="t-lead">Reservations are not open.</p><p class="t-body ink2">The campaign has not launched, or its plan and dates are not set. There is nothing to reserve here yet.</p><p class="t-ui"><a href="#recover">Already reserved? Open your reservation.</a></p></div>
+</sc-if>
+
+<sc-if value="{{ showPage }}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{ isPreview }}" hint-placeholder-val="{{ false }}"><div class="cp-banner t-ui"><b>Private preview.</b> This is not a live page. Nothing can be reserved or charged here.</div></sc-if>
+
+<div class="wrap">
+
+<div class="ref t-ui {{ refClass }}">
+<sc-if value="{{ hasReferral }}" hint-placeholder-val="{{ true }}"><span>Shared by <b>{{ referralName }}</b>, {{ referralSource }}. {{ referralNote }}</span></sc-if>
+<sc-if value="{{ noReferral }}" hint-placeholder-val="{{ false }}"><span></span></sc-if>
+<a class="ref-link" href="#recover">Already reserved? Open your reservation.</a>
+</div>
+
+<div class="page">
+
+<div class="top">
+<h1 class="t-h1" style="display: flex; align-items: center; gap: 12px"><sc-if value="{{ hasLogo }}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 40 40" aria-hidden="true" style="width: 40px; height: 40px; flex: none"><rect x="2" y="2" width="36" height="36" rx="8" fill="{{ accent }}"></rect><path d="M9 24c4-6 7-6 11 0s7 6 11 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"></path></svg></sc-if><span>{{ productName }}</span></h1>
+<p class="promise t-promise">{{ promise }}</p>
+<p class="status t-ui">{{ statusLine }}</p>
+</div>
+
+<div class="rail"><div class="rail-in">
+
+<sc-if value="{{ isOpen }}" hint-placeholder-val="{{ true }}">
+<div class="slip {{ slipClass }}" id="slip">
+
+<div class="slip-offer">
+<sc-if value="{{ oneOffer }}" hint-placeholder-val="{{ true }}"><div class="slip-plan t-ui"><span>{{ offerTitle }}</span><sc-if value="{{ offerHasStock }}" hint-placeholder-val="{{ false }}"><span class="stock num">{{ offerStock }}</span></sc-if></div></sc-if>
+<sc-if value="{{ manyOffers }}" hint-placeholder-val="{{ false }}"><div class="seg t-ui" role="radiogroup" aria-label="Plans"><sc-for list="{{ offerTabs }}" as="t" hint-placeholder-count="3"><button type="button" class="{{ t.cls }}" role="radio" aria-checked="{{ t.isSelected }}" disabled="{{ t.soldOut }}" onClick="{{ t.pick }}">{{ t.short }}</button></sc-for></div></sc-if>
+<div class="price-row"><span class="price t-price num {{ priceSwap }}">{{ offerPrice }}</span><sc-if value="{{ hasLater }}" hint-placeholder-val="{{ false }}"><span class="later t-ui num">{{ laterPrice }} after launch</span></sc-if></div>
+<div class="ledger t-ui">
+<div class="lrow"><span>Today</span><span class="lv num">$0</span></div>
+<div class="lrow"><span>On {{ closesDay }}, if {{ goal }} have reserved</span><span class="lv num">{{ offerFee }}</span></div>
+<div class="lrow"><span>When it ships, expected {{ expected }}</span><span class="lv num">{{ offerBalance }}</span></div>
+</div>
+<div class="slip-cta">
+<sc-if value="{{ canReserve }}" hint-placeholder-val="{{ true }}"><button type="button" class="btn" id="slip-btn" onClick="{{ startReserve }}">{{ reserveLabel }}</button></sc-if>
+<sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}"><button type="button" class="btn btn-inert" disabled="{{ isDone }}">Reserved. Nothing charged today.</button><p class="manage t-ui"><a href="#recover">Manage your reservation</a></p></sc-if>
+<sc-if value="{{ allSoldOut }}" hint-placeholder-val="{{ false }}"><p class="t-body w500 ink2" style="min-height: 52px; display: flex; align-items: center">Sold out</p></sc-if>
+</div>
+<sc-if value="{{ notSoldOut }}" hint-placeholder-val="{{ true }}"><p class="terms t-ui">Nothing is charged today. Cancel free until {{ closesDay }}. Once charged, the {{ offerFee }} is not refunded.</p></sc-if>
+<sc-if value="{{ allSoldOut }}" hint-placeholder-val="{{ false }}"><p class="terms t-ui">Reservations are closed for every plan.</p></sc-if>
+</div>
+
+<div class="slip-form">
+<button type="button" class="back t-ui" onClick="{{ backToOffer }}">Back</button>
+<sc-if value="{{ manyOffers }}" hint-placeholder-val="{{ false }}"><div class="seg t-ui" role="radiogroup" aria-label="Plans" style="margin-top: 12px"><sc-for list="{{ offerTabs }}" as="t" hint-placeholder-count="3"><button type="button" class="{{ t.cls }}" role="radio" aria-checked="{{ t.isSelected }}" disabled="{{ t.soldOut }}" onClick="{{ t.pick }}">{{ t.short }}</button></sc-for></div></sc-if>
+<div class="price-row" style="margin-top: 12px"><span class="t-price num">{{ offerPrice }}</span><sc-if value="{{ hasLater }}" hint-placeholder-val="{{ false }}"><span class="later t-ui num">{{ laterPrice }} after launch</span></sc-if></div>
+<div class="ledger t-ui">
+<div class="lrow"><span>Today</span><span class="lv num">$0</span></div>
+<div class="lrow"><span>On {{ closesDay }}, if {{ goal }} have reserved</span><span class="lv num">{{ offerFee }}</span></div>
+<div class="lrow"><span>When it ships, expected {{ expected }}</span><span class="lv num">{{ offerBalance }}</span></div>
+</div>
+<div class="field t-ui"><label for="res-email">Email</label><input id="res-email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" value="{{ email }}" onChange="{{ setEmail }}"></div>
+<div class="cardbox t-ui">
+<div class="cb-top"><span>Card</span><span class="cb-brands t-fine"><span>Visa</span><span>Mastercard</span><span>Amex</span></span></div>
+<input id="res-card" type="text" inputmode="numeric" autocomplete="cc-number" placeholder="Card number" onChange="{{ noop }}">
+<div class="cb-row"><input type="text" inputmode="numeric" autocomplete="cc-exp" placeholder="MM / YY" onChange="{{ noop }}"><input type="text" inputmode="numeric" autocomplete="cc-csc" placeholder="CVC" onChange="{{ noop }}"></div>
+<p class="cb-note">Not charged today. Charged {{ closesDay }} only if {{ goal }} have reserved.</p>
+</div>
+<div class="consent t-fine"><label><input type="checkbox" checked="{{ consent }}" onChange="{{ toggleConsent }}"><span>I am 18 or older and paying from the United States.</span></label></div>
+<div class="slip-cta"><button type="button" class="btn {{ busyClass }}" onClick="{{ submitReserve }}">{{ submitLabel }}</button></div>
+<p class="terms t-ui">Cancel free until {{ closesDay }}. Once charged, the {{ offerFee }} is not refunded.</p>
+</div>
+
+<div class="slip-receipt">
+<p class="rnum t-price num" id="res-num" tabindex="-1">{{ receiptLine }}</p>
+<p class="t-body" style="margin-top: 8px">Nothing has been charged.</p>
+<p class="t-body" style="margin-top: 8px">{{ founderThanks }}</p>
+<div class="rfacts t-ui"><p>Charged {{ closesDay }} only if {{ goal }} reserve.</p><p>Before release, {{ founderFirst }} emails a reminder and you confirm the {{ offerBalance }}.</p><p>Cancel free until {{ closesDay }} from your private link, emailed to you now.</p></div>
+<div class="rcard"><div><p class="t-fine ink2">Reservation</p><p class="rc-num num">{{ receiptNum }}</p><div class="rc-rule"></div></div><div><p class="rc-name">{{ productName }}</p><p class="t-ui num">{{ offerTitle }}, {{ offerPrice }}</p><p class="t-fine rc-fine num">Reserved {{ todayFull }}</p><p class="t-fine rc-fine num">{{ offerFee }} charged only if {{ goal }} reserve by {{ closesDay }}.</p></div></div>
+<button type="button" class="btn btn-outline" onClick="{{ share }}">{{ shareLabel }}</button>
+<sc-if value="{{ hasReferral }}" hint-placeholder-val="{{ true }}"><p class="credit-share t-fine">Your link keeps {{ referralName }}’s credit.</p></sc-if>
+<div class="rlinks t-ui"><a href="#recover">Open your reservation</a><sc-if value="{{ hasCommunity }}" hint-placeholder-val="{{ false }}"><a href="{{ communityUrl }}" target="_blank" rel="noopener noreferrer">{{ communityLabel }}</a></sc-if></div>
+<div class="slip-cta"><button type="button" class="btn btn-outline" onClick="{{ finishReserve }}">Done</button></div>
+</div>
+
+</div>
+
+<div class="progress">
+<sc-if value="{{ showBar }}" hint-placeholder-val="{{ true }}"><div class="pbar" aria-hidden="true"><i style="width: {{ barPct }}"></i></div></sc-if>
+<p class="psent t-ui num">{{ progressSentence }}</p>
+</div>
+</sc-if>
+
+<sc-if value="{{ isClosed }}" hint-placeholder-val="{{ false }}">
+<div class="outcome" role="region" aria-label="Outcome">
+<p class="t-sub">{{ outcomeTitle }}</p>
+<p class="t-body">{{ outcomeBody }}</p>
+<p class="t-ui"><a href="#recover">Already reserved? Open your reservation.</a></p>
+</div>
+</sc-if>
+
+</div></div>
+
+<div class="rest">
+
+<sc-if value="{{ hasPosts }}" hint-placeholder-val="{{ true }}">
+<div class="postblock">
+<div class="post-h" style="{{ postHeadStyle }}"><h2 class="t-title">{{ postHeading }}</h2><sc-if value="{{ manyPosts }}" hint-placeholder-val="{{ false }}"><span class="post-n t-ui num">{{ postCountLabel }}</span></sc-if></div>
+<div class="postgrid">
+<div class="frame-wrap" style="--dir: {{ dir }}" id="hero-frame" tabindex="0" role="group" aria-label="{{ frameLabel }}" onKeyDown="{{ frameKeys }}">
+<dc-import name="PostCard" post="{{ leadPost }}" att-index="{{ leadAtt }}" on-att="{{ onAtt }}" on-open="{{ onOpen }}" hint-size="100%,556px"></dc-import>
+</div>
+<div class="credit">
+<p class="c-name t-body">{{ leadName }}</p>
+<p class="c-meta t-ui num">{{ leadMeta }}</p>
+<sc-if value="{{ leadHasQuote }}" hint-placeholder-val="{{ true }}"><p class="c-quote t-body">“{{ leadQuote }}”</p></sc-if>
+<sc-if value="{{ leadNoQuote }}" hint-placeholder-val="{{ false }}"><p class="c-quote t-body">{{ leadTitle }}</p></sc-if>
+<sc-if value="{{ leadHasUrl }}" hint-placeholder-val="{{ true }}"><p class="c-link t-ui"><a href="{{ leadUrl }}" target="_blank" rel="noopener noreferrer">{{ leadSourceAction }}</a></p></sc-if>
+<sc-if value="{{ leadHasAction }}" hint-placeholder-val="{{ false }}"><p class="c-link t-ui"><button type="button" class="more" onClick="{{ leadOpen }}">{{ leadActionLabel }}</button></p></sc-if>
+<sc-if value="{{ manyPosts }}" hint-placeholder-val="{{ false }}">
+<div class="pager"><button type="button" aria-label="Previous post" onClick="{{ prevPost }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><button type="button" aria-label="Next post" onClick="{{ nextPost }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button><span class="t-ui num" aria-live="polite">Post {{ postPosition }}</span></div>
+<sc-if value="{{ hasReferral }}" hint-placeholder-val="{{ true }}"><p class="pager-note t-fine">{{ referralFirst }} stays credited whichever post you read.</p></sc-if>
+<div class="pindex"><sc-for list="{{ indexRows }}" as="r" hint-placeholder-count="3"><button type="button" class="{{ r.cls }}" onClick="{{ r.show }}"><b class="t-body">{{ r.name }}</b><span class="t-ui num">{{ r.meta }}</span></button></sc-for></div>
+<sc-if value="{{ moreIndex }}" hint-placeholder-val="{{ false }}"><p class="t-ui" style="margin-top: 12px"><button type="button" class="more" onClick="{{ toggleAllPosts }}">{{ allPostsLabel }}</button></p></sc-if>
+</sc-if>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ leadDesignOnly }}" hint-placeholder-val="{{ false }}">
+<div class="postblock">
+<div class="design-frame {{ shownClass }}"><div class="art {{ firstShotRatio }}" data-tone="{{ firstShotTone }}" role="img" aria-label="{{ firstShotAlt }}"><svg viewBox="0 0 160 100" aria-hidden="true"><rect x="0" y="0" width="160" height="12" fill="rgba(255,255,255,.35)"></rect><rect x="0" y="12" width="38" height="88" fill="rgba(255,255,255,.18)"></rect><rect x="6" y="22" width="26" height="3" rx="1.5" fill="rgba(255,255,255,.7)"></rect><rect x="6" y="31" width="20" height="3" rx="1.5" fill="rgba(255,255,255,.5)"></rect><rect x="6" y="40" width="23" height="3" rx="1.5" fill="rgba(255,255,255,.5)"></rect><polyline points="48,78 62,70 76,74 90,56 104,60 118,44 132,50 150,30" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></polyline><rect x="48" y="84" width="102" height="2" fill="rgba(255,255,255,.5)"></rect><rect x="48" y="24" width="40" height="4" rx="2" fill="rgba(255,255,255,.75)"></rect></svg></div></div>
+<p class="design-cap t-ui">{{ firstShotCaption }}</p>
+</div>
+</sc-if>
+
+<section class="sec" id="product" aria-labelledby="product-h">
+<h2 class="t-title sec-h measure" id="product-h">{{ headline }}</h2>
+<div class="measure"><p class="t-lead {{ descClamp }}">{{ description }}</p><sc-if value="{{ descLong }}" hint-placeholder-val="{{ false }}"><p class="t-ui" style="margin-top: 6px"><button type="button" class="more" onClick="{{ toggleDesc }}">{{ descMoreLabel }}</button></p></sc-if></div>
+<sc-if value="{{ hasDesigns }}" hint-placeholder-val="{{ false }}">
+<div class="design">
+<div class="design-frame {{ shownClass }}"><div class="art {{ designRatio }}" data-tone="{{ designTone }}" role="img" aria-label="{{ designAlt }}"><svg viewBox="0 0 160 100" aria-hidden="true"><rect x="0" y="0" width="160" height="12" fill="rgba(255,255,255,.35)"></rect><rect x="0" y="12" width="38" height="88" fill="rgba(255,255,255,.18)"></rect><rect x="6" y="22" width="26" height="3" rx="1.5" fill="rgba(255,255,255,.7)"></rect><rect x="6" y="31" width="20" height="3" rx="1.5" fill="rgba(255,255,255,.5)"></rect><rect x="6" y="40" width="23" height="3" rx="1.5" fill="rgba(255,255,255,.5)"></rect><polyline points="48,78 62,70 76,74 90,56 104,60 118,44 132,50 150,30" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></polyline><rect x="48" y="84" width="102" height="2" fill="rgba(255,255,255,.5)"></rect><rect x="48" y="24" width="40" height="4" rx="2" fill="rgba(255,255,255,.75)"></rect></svg></div><sc-if value="{{ designIsVideo }}" hint-placeholder-val="{{ false }}"><button type="button" class="playglyph" aria-label="Play the prototype walkthrough" onClick="{{ playDesign }}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4.5v15l13-7.5z"></path></svg></button></sc-if></div>
+<p class="design-cap t-ui">{{ designCaption }}</p>
+<sc-if value="{{ manyDesigns }}" hint-placeholder-val="{{ false }}"><div class="thumbs"><sc-for list="{{ thumbs }}" as="th" hint-placeholder-count="3"><button type="button" class="thumb {{ th.cls }}" aria-label="{{ th.alt }}" aria-pressed="{{ th.isOn }}" onClick="{{ th.pick }}"><div class="art {{ th.ratioClass }}" data-tone="{{ th.tone }}"></div></button></sc-for></div></sc-if>
+</div>
+</sc-if>
+<p class="t-lead measure" style="margin-top: 24px">{{ how }}</p>
+<div class="measure" style="margin-top: 32px">
+<p class="t-sub">Where this is, as of {{ statusDate }}</p>
+<div class="where t-body">
+<div class="wrow"><span class="wl t-ui">Built today</span><span>{{ builtToday }}</span></div>
+<div class="wrow"><span class="wl t-ui">Being built</span><span>{{ beingBuilt }}</span></div>
+<div class="wrow"><span class="wl t-ui">Ships</span><span>{{ ships }}</span></div>
+</div>
+</div>
+<sc-if value="{{ oneOffer }}" hint-placeholder-val="{{ true }}">
+<div class="incl measure">
+<p class="t-sub">What the {{ offerTitle }} includes</p>
+<ul class="t-body"><sc-for list="{{ singleFeatures }}" as="f" hint-placeholder-count="4"><li>{{ f.text }}</li></sc-for></ul>
+<p class="deliv t-ui">{{ delivery }}</p>
+</div>
+</sc-if>
+</section>
+
+<section class="sec" id="founder" aria-labelledby="founder-h">
+<h2 class="t-title sec-h" id="founder-h">From {{ founderName }}</h2>
+<p class="role t-ui">{{ founderRole }}</p>
+<div class="measure"><p class="note t-lead {{ noteClamp }}">{{ founderNote }}</p><sc-if value="{{ noteLong }}" hint-placeholder-val="{{ false }}"><p class="t-ui" style="margin-top: 6px"><button type="button" class="more" onClick="{{ toggleNote }}">{{ noteMoreLabel }}</button></p></sc-if></div>
+<sc-if value="{{ hasInterview }}" hint-placeholder-val="{{ true }}">
+<div class="iv measure">
+<button type="button" class="iv-play {{ playingClass }}" aria-pressed="{{ playing }}" aria-label="{{ playLabel }}" onClick="{{ togglePlay }}"><sc-if value="{{ notPlaying }}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4.5v15l13-7.5z"></path></svg></sc-if><sc-if value="{{ playing }}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4.5v14H6zM13.5 5H18v14h-4.5z"></path></svg></sc-if></button>
+<p class="t-sub">{{ interviewTitle }}</p>
+<div class="wave" aria-hidden="true"><sc-for list="{{ bars }}" as="wb" hint-placeholder-count="40"><i class="{{ wb.cls }}"></i></sc-for><sc-if value="{{ playingOrPaused }}" hint-placeholder-val="{{ false }}"><span class="pos" style="left: {{ posPct }}"></span></sc-if></div>
+</div>
+<div class="pairs measure">
+<sc-for list="{{ pairsShown }}" as="pr" hint-placeholder-count="2"><div class="pair"><p class="pq t-body">{{ pr.q }}</p><p class="pa t-body"><b>{{ founderFirst }}</b> {{ pr.a }}</p></div></sc-for>
+</div>
+<sc-if value="{{ morePairs }}" hint-placeholder-val="{{ true }}"><p class="t-ui" style="margin-top: 16px"><button type="button" class="more" onClick="{{ toggleTranscript }}">{{ transcriptLabel }}</button></p></sc-if>
+</sc-if>
+<sc-if value="{{ hasCommunity }}" hint-placeholder-val="{{ false }}"><p class="comm t-body"><a href="{{ communityUrl }}" target="_blank" rel="noopener noreferrer">{{ communityLabel }}</a></p></sc-if>
+</section>
+
+<sc-if value="{{ manyOffers }}" hint-placeholder-val="{{ false }}">
+<section class="sec" id="plans" aria-labelledby="plans-h">
+<h2 class="t-title sec-h" id="plans-h">Plans</h2>
+<div class="plans measure">
+<sc-for list="{{ offerCards }}" as="o" hint-placeholder-count="3">
+<label class="plan {{ o.cls }}"><input type="radio" name="plan" value="{{ o.id }}" checked="{{ o.isSelected }}" disabled="{{ o.soldOut }}" onChange="{{ o.pick }}"><span class="radio" aria-hidden="true"></span>
+<div class="plan-main">
+<div class="plan-line"><span class="t-sub">{{ o.title }}</span><span class="plan-price num">{{ o.priceLabel }}</span></div>
+<sc-if value="{{ o.hasLater }}" hint-placeholder-val="{{ false }}"><p class="plan-later t-ui num">{{ o.later }} after launch</p></sc-if>
+<p class="plan-who t-ui">{{ o.who }}</p>
+<ul class="t-body"><sc-for list="{{ o.features }}" as="f" hint-placeholder-count="3"><li>{{ f.text }}</li></sc-for></ul>
+<sc-if value="{{ o.hasStock }}" hint-placeholder-val="{{ false }}"><p class="plan-stock t-ui num">{{ o.stock }}</p></sc-if>
+<p class="plan-foot t-fine">{{ offerFee }} reserves it. Nothing charged today.</p>
+</div>
+</label>
+</sc-for>
+</div>
+</section>
+</sc-if>
+
+<section class="sec" id="paying" aria-labelledby="paying-h">
+<h2 class="t-title sec-h" id="paying-h">How paying works</h2>
+<div class="pay measure">
+<div class="prow"><p class="pl t-ui">Today</p><p class="t-body">You reserve for {{ offerFee }}. Nothing is charged. Stripe keeps your card on file.</p></div>
+<div class="prow"><p class="pl t-ui num">{{ closesDay }}, {{ closesTime }}<small>{{ closesLocal }}</small></p><p class="t-body">If {{ goal }} people have reserved, the {{ offerFee }} is charged. It is then not refunded and counts toward the {{ offerPrice }}. If fewer have, nothing is charged and the reservation ends.</p></div>
+<div class="prow"><p class="pl t-ui">Until release</p><p class="t-body">{{ founderFirst }} writes an update at least every 30 days. If the estimate moves, you hear why. Before release she emails a reminder and you confirm the remaining {{ offerBalance }}, or you do not.</p></div>
+<div class="prow"><p class="pl t-ui">{{ expected }}, expected</p><p class="t-body">{{ access }}</p></div>
+</div>
+<div class="pay-foot measure t-body"><p>Cancel free any time before {{ closesDay }} from your private link.</p><p>Sold by {{ founderEntity }}, {{ founderPlace }}. Your statement will show {{ descriptor }}.</p></div>
+</section>
+
+<sc-if value="{{ hasFaqs }}" hint-placeholder-val="{{ true }}">
+<section class="sec" id="questions" aria-labelledby="questions-h">
+<h2 class="t-title sec-h" id="questions-h">Questions</h2>
+<div class="qa measure"><sc-for list="{{ faqsShown }}" as="q" hint-placeholder-count="3"><div><p class="q t-body">{{ q.q }}</p><p class="t-body">{{ q.a }}</p></div></sc-for></div>
+<sc-if value="{{ moreFaqs }}" hint-placeholder-val="{{ false }}"><p class="t-ui expand-link"><button type="button" class="more" onClick="{{ toggleFaqs }}">{{ faqsLabel }}</button></p></sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{ hasUpdates }}" hint-placeholder-val="{{ true }}">
+<section class="sec" id="updates" aria-labelledby="updates-h">
+<h2 class="t-title sec-h num" id="updates-h">{{ updatesHeading }}</h2>
+<div class="ups measure"><sc-for list="{{ updates }}" as="u" hint-placeholder-count="1"><article class="up"><p class="ud t-ui num">{{ u.date }}</p><p class="ut t-body">{{ u.title }}</p><p class="t-body">{{ u.body }}</p></article></sc-for></div>
+</section>
+</sc-if>
+
+</div>
+</div>
+
+<p class="closing t-title">{{ closingSentence }}</p>
+
+<footer class="foot t-fine" id="recover">
+<p>Sold by {{ founderEntity }}, {{ founderPlace }}. Support: {{ supportEmail }}.</p>
+<p>Payments by Stripe. Your statement will show {{ descriptor }}.</p>
+<div class="foot-links"><a href="#recover">Already reserved? Open your reservation.</a><a href="#recover">Terms</a><a href="#recover">Privacy</a><a href="#recover">Report this page</a><a href="#recover">Proovd</a></div>
+</footer>
+
+</div>
+
+<div class="bar {{ barClass }}" aria-hidden="{{ barHidden }}">
+<div><p class="bar-plan">{{ offerTitle }}</p><p class="bar-price num">{{ offerPrice }}, {{ offerFee }} to reserve</p></div>
+<button type="button" class="btn" tabindex="{{ barTab }}" onClick="{{ startReserve }}">{{ reserveLabel }}</button>
+</div>
+
+<div class="scrim {{ scrimClass }}" onClick="{{ closeSheet }}"></div>
+<div class="rsheet {{ sheetClass }}" role="dialog" aria-modal="true" aria-label="Reserve" aria-hidden="{{ sheetHidden }}" onKeyDown="{{ sheetKeys }}">
+<sc-if value="{{ sheetIsForm }}" hint-placeholder-val="{{ false }}">
+<button type="button" class="back t-ui" onClick="{{ closeSheet }}">Back</button>
+<sc-if value="{{ manyOffers }}" hint-placeholder-val="{{ false }}"><div class="seg t-ui" role="radiogroup" aria-label="Plans" style="margin-top: 12px"><sc-for list="{{ offerTabs }}" as="t" hint-placeholder-count="3"><button type="button" class="{{ t.cls }}" role="radio" aria-checked="{{ t.isSelected }}" disabled="{{ t.soldOut }}" onClick="{{ t.pick }}">{{ t.short }}</button></sc-for></div></sc-if>
+<div class="price-row" style="margin-top: 12px"><span class="t-price num">{{ offerPrice }}</span><sc-if value="{{ hasLater }}" hint-placeholder-val="{{ false }}"><span class="later t-ui num">{{ laterPrice }} after launch</span></sc-if></div>
+<div class="ledger t-ui">
+<div class="lrow"><span>Today</span><span class="lv num">$0</span></div>
+<div class="lrow"><span>On {{ closesDay }}, if {{ goal }} have reserved</span><span class="lv num">{{ offerFee }}</span></div>
+<div class="lrow"><span>When it ships, expected {{ expected }}</span><span class="lv num">{{ offerBalance }}</span></div>
+</div>
+<div class="field t-ui"><label for="res-email-m">Email</label><input id="res-email-m" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" value="{{ email }}" onChange="{{ setEmail }}"></div>
+<div class="cardbox t-ui">
+<div class="cb-top"><span>Card</span><span class="cb-brands t-fine"><span>Visa</span><span>Mastercard</span><span>Amex</span></span></div>
+<input type="text" inputmode="numeric" autocomplete="cc-number" placeholder="Card number" onChange="{{ noop }}">
+<div class="cb-row"><input type="text" inputmode="numeric" autocomplete="cc-exp" placeholder="MM / YY" onChange="{{ noop }}"><input type="text" inputmode="numeric" autocomplete="cc-csc" placeholder="CVC" onChange="{{ noop }}"></div>
+<p class="cb-note">Not charged today. Charged {{ closesDay }} only if {{ goal }} have reserved.</p>
+</div>
+<div class="consent t-fine"><label><input type="checkbox" checked="{{ consent }}" onChange="{{ toggleConsent }}"><span>I am 18 or older and paying from the United States.</span></label></div>
+<div class="slip-cta"><button type="button" class="btn {{ busyClass }}" onClick="{{ submitReserve }}">{{ submitLabel }}</button></div>
+<p class="terms t-ui">Cancel free until {{ closesDay }}. Once charged, the {{ offerFee }} is not refunded.</p>
+</sc-if>
+<sc-if value="{{ sheetIsReceipt }}" hint-placeholder-val="{{ false }}">
+<p class="rnum t-price num" style="margin-top: 12px">{{ receiptLine }}</p>
+<p class="t-body" style="margin-top: 8px">Nothing has been charged.</p>
+<p class="t-body" style="margin-top: 8px">{{ founderThanks }}</p>
+<div class="rfacts t-ui"><p>Charged {{ closesDay }} only if {{ goal }} reserve.</p><p>Before release, {{ founderFirst }} emails a reminder and you confirm the {{ offerBalance }}.</p><p>Cancel free until {{ closesDay }} from your private link, emailed to you now.</p></div>
+<div class="rcard"><div><p class="t-fine ink2">Reservation</p><p class="rc-num num">{{ receiptNum }}</p><div class="rc-rule"></div></div><div><p class="rc-name">{{ productName }}</p><p class="t-ui num">{{ offerTitle }}, {{ offerPrice }}</p><p class="t-fine rc-fine num">Reserved {{ todayFull }}</p><p class="t-fine rc-fine num">{{ offerFee }} charged only if {{ goal }} reserve by {{ closesDay }}.</p></div></div>
+<button type="button" class="btn btn-outline" onClick="{{ share }}">{{ shareLabel }}</button>
+<sc-if value="{{ hasReferral }}" hint-placeholder-val="{{ true }}"><p class="credit-share t-fine">Your link keeps {{ referralName }}’s credit.</p></sc-if>
+<div class="rlinks t-ui"><a href="#recover">Open your reservation</a><sc-if value="{{ hasCommunity }}" hint-placeholder-val="{{ false }}"><a href="{{ communityUrl }}" target="_blank" rel="noopener noreferrer">{{ communityLabel }}</a></sc-if></div>
+<div class="slip-cta"><button type="button" class="btn btn-outline" onClick="{{ finishReserve }}">Done</button></div>
+</sc-if>
+</div>
+
+</sc-if>
+
+<sc-if value="{{ sheetOpen }}" hint-placeholder-val="{{ false }}">
+<div class="sheet" role="dialog" aria-modal="true" aria-label="{{ sheetLabel }}" onClick="{{ closeIfBackdrop }}" onKeyDown="{{ postSheetKeys }}">
+<div class="sheet-panel {{ sheetPanelClass }}">
+<div class="sheet-top t-ui"><span>{{ sheetMeta }}</span><button type="button" class="sheet-close" onClick="{{ closePostSheet }}">Close</button></div>
+<sc-if value="{{ sheetIsReader }}" hint-placeholder-val="{{ false }}">
+<h2 class="t-title">{{ sheetTitle }}</h2>
+<p class="t-ui ink2">By {{ sheetBy }}</p>
+<div class="sheet-body t-lead"><sc-for list="{{ sheetParas }}" as="sp" hint-placeholder-count="2"><p>{{ sp.text }}</p></sc-for></div>
+<sc-if value="{{ sheetHasUrl }}" hint-placeholder-val="{{ true }}"><p class="t-body"><a href="{{ sheetUrl }}" target="_blank" rel="noopener noreferrer">{{ sheetMoreLabel }}</a></p></sc-if>
+<sc-if value="{{ sheetNoUrl }}" hint-placeholder-val="{{ false }}"><p class="t-ui ink2">{{ sheetNoUrlNote }}</p></sc-if>
+</sc-if>
+<sc-if value="{{ sheetIsPlayer }}" hint-placeholder-val="{{ false }}">
+<div class="sheet-stage" style="aspect-ratio: {{ sheetRatio }}"><div class="art {{ sheetRatioClass }} {{ sheetArtWide }}" data-tone="{{ sheetTone }}" role="img" aria-label="Video"></div><button type="button" class="pf-play" style="--p: 1px" aria-label="Play" onClick="{{ noop }}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4.5v15l13-7.5z"></path></svg></button></div>
+<div class="sheet-controls t-ui"><span class="t num">0:00</span><div class="line" aria-hidden="true"><b style="width: 0%"></b><sc-if value="{{ sheetHasMention }}" hint-placeholder-val="{{ false }}"><i style="left: {{ sheetMentionPct }}"></i></sc-if></div><span class="t num">{{ sheetDuration }}</span><sc-if value="{{ sheetHasMention }}" hint-placeholder-val="{{ false }}"><button type="button" class="sheet-close" onClick="{{ noop }}">Skip to the mention, {{ sheetMention }}</button></sc-if><sc-if value="{{ sheetHasUrl }}" hint-placeholder-val="{{ true }}"><a href="{{ sheetUrl }}" target="_blank" rel="noopener noreferrer">{{ sheetMoreLabel }}</a></sc-if></div>
+<p class="t-sub">{{ sheetTitle }}</p>
+<p class="t-ui" style="opacity: .75">{{ sheetBy }}</p>
+</sc-if>
+<sc-if value="{{ sheetIsListen }}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 18px; align-items: center"><div class="art r11 is-rounded" data-tone="{{ sheetTone }}" style="width: 120px; --p: 1px" role="img" aria-label="Episode artwork"></div><div><p class="t-ui" style="opacity: .75">{{ sheetMeta2 }}</p><p class="t-title" style="margin-top: 4px">{{ sheetTitle }}</p><p class="t-ui" style="margin-top: 4px; opacity: .75">{{ sheetBy }}</p></div></div>
+<div class="sheet-controls t-ui"><button type="button" class="pf-play is-sp" style="position: static; transform: none; --p: 1px; width: 52px; height: 52px" aria-label="Play" onClick="{{ noop }}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4.5v15l13-7.5z"></path></svg></button><div class="line" aria-hidden="true"><b style="width: 0%"></b><sc-if value="{{ sheetHasMention }}" hint-placeholder-val="{{ false }}"><i style="left: {{ sheetMentionPct }}"></i></sc-if></div><span class="t num">{{ sheetDuration }}</span><sc-if value="{{ sheetHasMention }}" hint-placeholder-val="{{ false }}"><button type="button" class="sheet-close" onClick="{{ noop }}">Jump to {{ sheetMention }}</button></sc-if><sc-if value="{{ sheetHasUrl }}" hint-placeholder-val="{{ true }}"><a href="{{ sheetUrl }}" target="_blank" rel="noopener noreferrer">{{ sheetMoreLabel }}</a></sc-if></div>
+</sc-if>
+<sc-if value="{{ sheetIsPhotos }}" hint-placeholder-val="{{ false }}">
+<div class="sheet-stage" style="aspect-ratio: {{ sheetRatio }}; background: #111"><div class="art {{ sheetRatioClass }} {{ sheetArtWide }}" data-tone="{{ sheetTone }}" role="img" aria-label="{{ sheetPhotoAlt }}"></div></div>
+<div class="sheet-photo-nav t-ui"><button type="button" aria-label="Previous photo" disabled="{{ sheetAtStart }}" onClick="{{ sheetPrev }}">Previous</button><span class="num" aria-live="polite">{{ sheetCounter }}</span><button type="button" aria-label="Next photo" disabled="{{ sheetAtEnd }}" onClick="{{ sheetNext }}">Next</button></div>
+<p class="t-ui" style="opacity: .8">{{ sheetTitle }}</p>
+<p class="t-ui" style="opacity: .75">{{ sheetBy }}</p>
+<sc-if value="{{ sheetHasUrl }}" hint-placeholder-val="{{ false }}"><p class="t-body"><a href="{{ sheetUrl }}" target="_blank" rel="noopener noreferrer">{{ sheetMoreLabel }}</a></p></sc-if>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","default":"base","options":["base","direct","threePlans","withShots","full","brandedLight","c00","c01","c0n","c10","c11","c1n","cn0","cn1","cnn","soldOut","closedMet","closedMissed","canceled","suspended","loading","retry","unavailable","preview"],"section":"Campaign"},"$preview":{"width":1280,"height":4107}}'>
+class Component extends DCLogic {
+  st() { return this.state || {}; }
+  wide() { var el = document.querySelector('.cp'); return !!el && el.offsetWidth >= 900; }
+  getSnapshotBeforeUpdate(prevProps, prevState) {
+    var el = document.getElementById('slip');
+    if (el && prevState && prevState.slip !== this.st().slip && this.wide()) return el.offsetHeight;
+    return null;
+  }
+  componentDidUpdate(prevProps, prevState, snap) {
+    var s = this.st(), prev = prevState || {};
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    /* The slip changes height between its states; the panel animates between the measured heights. */
+    if (snap != null) {
+      var el = document.getElementById('slip');
+      if (el && !reduce) {
+        el.style.transition = 'none'; el.style.height = 'auto';
+        var to = el.offsetHeight;
+        el.style.height = snap + 'px';
+        void el.offsetHeight;
+        el.style.transition = 'height 240ms cubic-bezier(.23,1,.32,1)';
+        el.style.height = to + 'px';
+        clearTimeout(this.hTimer);
+        this.hTimer = setTimeout(function () { el.style.transition = ''; el.style.height = ''; }, 260);
+      }
+    }
+    if (prev.slip !== s.slip) {
+      var focusId = s.slip === 'form' ? (this.wide() ? 'res-email' : 'res-email-m') : s.slip === 'reserved' ? 'res-num' : null;
+      if (focusId) { var f = document.getElementById(focusId); if (f) setTimeout(function () { f.focus(); }, 60); }
+      else if (s.slip === 'offer' && prev.slip === 'form') { var b = document.getElementById('slip-btn'); if (b) b.focus(); }
+      var phoneSheetOpen = !this.wide() && (s.slip === 'form' || s.slip === 'reserved');
+      document.body.style.overflow = phoneSheetOpen ? 'hidden' : '';
+    }
+  }
+  componentDidMount() {
+    var self = this;
+    if (typeof IntersectionObserver !== 'function') return;
+    /* The phone bar shows only while the slip's button is off screen and the post frame is not filling the viewport. */
+    this.io = new IntersectionObserver(function (entries) {
+      var patch = {};
+      entries.forEach(function (e) {
+        if (e.target.id === 'slip-btn') patch.btnSeen = e.isIntersecting;
+        if (e.target.id === 'hero-frame') patch.frameRatio = e.intersectionRatio;
+      });
+      self.setState(patch);
+    }, { threshold: [0, .2, .4, .6, .8, 1] });
+    var watch = function () {
+      var b = document.getElementById('slip-btn'); if (b) self.io.observe(b);
+      var f = document.getElementById('hero-frame'); if (f) self.io.observe(f);
+    };
+    setTimeout(watch, 50);
+    /* Design frames: pin the shown state so scrolling back never replays the entrance. */
+    this.io2 = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('is-shown'); self.io2.unobserve(e.target); } });
+    }, { threshold: .4 });
+    setTimeout(function () { document.querySelectorAll('.design-frame').forEach(function (el) { self.io2.observe(el); }); }, 50);
+  }
+  componentWillUnmount() {
+    if (this.io) this.io.disconnect();
+    if (this.io2) this.io2.disconnect();
+    if (this.playTimer) clearInterval(this.playTimer);
+    if (this.busyTimer) clearTimeout(this.busyTimer);
+    if (this.copyTimer) clearTimeout(this.copyTimer);
+    if (this.hTimer) clearTimeout(this.hTimer);
+    document.body.style.overflow = '';
+  }
+  renderVals() {
+    var D = window.PROOVD_CAMPAIGN;
+    var self = this;
+    var s = this.st();
+    var vName = this.props.variant || 'base';
+    var V = (D && D.variants[vName]) || D.variants.base;
+    var fmt = function (n) { return '$' + Number(n).toLocaleString('en-US'); };
+    var cam = D.campaign, prod = D.product, F = D.founder;
+    var state = V.state || 'open';
+    var isLoading = state === 'loading', isRetry = state === 'retry', isUnavailable = state === 'unavailable';
+    var showPage = !(isLoading || isRetry || isUnavailable);
+    var isPreview = state === 'preview';
+    var closedKinds = { 'closed-met': 1, 'closed-missed': 1, 'canceled': 1, 'suspended-after-charge': 1 };
+    var isClosed = !!closedKinds[state];
+    var isOpen = showPage && !isClosed;
+    var baseCount = V.count != null ? V.count : cam.count;
+    var count = s.count != null ? s.count : baseCount;
+    var goal = cam.goal;
+    var set = function (patch) { return function () { self.setState(patch); }; };
+
+    /* Plans. The $3 never varies; the balance is price minus 3, recomputed per plan. */
+    var avail = V.availability || {};
+    var offers = (V.offers || []).map(function (id) {
+      var o = Object.assign({}, D.offerById(id));
+      if (avail[id] != null) o.remaining = avail[id];
+      o.soldOut = o.remaining === 0;
+      o.balance = o.price - o.fee;
+      return o;
+    });
+    var live = offers.filter(function (o) { return !o.soldOut; });
+    var selected = offers.filter(function (o) { return o.id === s.plan && !o.soldOut; })[0] || live[0] || offers[0] || null;
+    var allSoldOut = offers.length > 0 && live.length === 0;
+    var many = offers.length > 1;
+    var pick = function (id) { return function () { if (id !== self.st().plan) self.setState({ plan: id, pswap: self.st().pswap === 'a' ? 'b' : 'a' }); }; };
+    var stockText = function (o) { if (o.soldOut) return 'Sold out'; if (o.limit == null) return ''; return o.remaining <= 20 ? o.remaining + ' of ' + o.limit + ' left' : 'Limited'; };
+
+    /* The slip's states. */
+    var slip = s.slip || 'offer';
+    var startReserve = function () { if (!selected || allSoldOut) return; self.setState({ slip: 'form', busy: false }); };
+    var backToOffer = function () { self.setState({ slip: 'offer' }); };
+    var submitReserve = function () {
+      if (self.st().busy) return;
+      self.setState({ busy: true });
+      self.busyTimer = setTimeout(function () {
+        var c = (self.st().count != null ? self.st().count : baseCount) + 1;
+        self.setState({ busy: false, slip: 'reserved', count: c });
+      }, 900);
+    };
+    var finishReserve = function () { self.setState({ slip: 'done' }); };
+    var closeSheet = function () { self.setState({ slip: self.st().slip === 'reserved' ? 'done' : 'offer' }); };
+    var share = function () {
+      var text = 'I reserved ' + prod.name + ' for ' + fmt(selected ? selected.fee : 3) + '. It only gets built if ' + goal + ' of us do by ' + cam.closesDay + '.';
+      var url = (typeof location !== 'undefined' && location.href) ? location.href.split('#')[0] : '';
+      var done = function () { self.setState({ copied: true }); clearTimeout(self.copyTimer); self.copyTimer = setTimeout(function () { self.setState({ copied: false }); }, 1200); };
+      if (navigator.share) { navigator.share({ title: prod.name, text: text, url: url }).catch(function () {}); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text + ' ' + url).then(done, done); else done();
+    };
+
+    /* Posts: the referrer's first eligible post leads. */
+    var posts = (V.posts || []).map(function (id) { return D.postById(id); }).filter(Boolean);
+    var peopleIds = [];
+    posts.forEach(function (p) { if (peopleIds.indexOf(p.by) < 0) peopleIds.push(p.by); });
+    var referral = V.referral ? D.people[V.referral] : null;
+    var defaultIndex = 0;
+    if (referral) { for (var i = 0; i < posts.length; i++) { if (posts[i].by === referral.id) { defaultIndex = i; break; } } }
+    var postIndex = (s.post != null && s.post < posts.length) ? s.post : defaultIndex;
+    var lead = posts[postIndex] || null;
+    var leadPerson = lead ? D.people[lead.by] : null;
+    var att = s.att || {};
+    var attOf = function (p) { return p ? (att[p.id] || 0) : 0; };
+    var photosOf = function (p) { return p ? (p.photos || []) : []; };
+    var onAtt = function (delta, p) {
+      if (!p) return;
+      var n = photosOf(p).length;
+      var next = Math.max(0, Math.min(n - 1, attOf(p) + delta));
+      var copy = Object.assign({}, att); copy[p.id] = next;
+      self.setState({ att: copy });
+    };
+    var onOpen = function (kind, item, e) {
+      self.pendingTrigger = (e && e.currentTarget) || document.activeElement;
+      self.setState({ open: { kind: kind, id: item ? item.id : null } });
+    };
+    var closePostSheet = function () {
+      var t = self.pendingTrigger; self.pendingTrigger = null;
+      self.setState({ open: null });
+      setTimeout(function () { if (t && t.isConnected && t.focus) t.focus(); else { var f = document.getElementById('hero-frame'); if (f) f.focus(); } }, 30);
+    };
+    var movePost = function (delta) { return function () { if (!posts.length) return; self.setState({ post: (postIndex + delta + posts.length) % posts.length, dir: delta, swap: self.st().swap === 'a' ? 'b' : 'a' }); }; };
+    var showPostAt = function (i) { return function () {
+      if (i === postIndex) return;
+      self.setState({ post: i, dir: i > postIndex ? 1 : -1, swap: self.st().swap === 'a' ? 'b' : 'a' });
+      var el = document.getElementById('hero-frame');
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }; };
+    var frameKeys = function (e) {
+      if (!e) return;
+      if (e.key === 'ArrowRight' && posts.length > 1) { e.preventDefault(); movePost(1)(); }
+      else if (e.key === 'ArrowLeft' && posts.length > 1) { e.preventDefault(); movePost(-1)(); }
+    };
+    var postSheetKeys = function (e) { if (e && e.key === 'Escape') { e.preventDefault(); closePostSheet(); } };
+    var sheetKeys = function (e) { if (e && e.key === 'Escape') { e.preventDefault(); closeSheet(); } };
+    var closeIfBackdrop = function (e) { if (e && e.target === e.currentTarget) closePostSheet(); };
+    var actionLabel = function (p) { return p ? ({ read: 'Read the full post here', watch: 'Watch here', listen: 'Listen here', photos: 'View the photos' }[p.action] || '') : ''; };
+    var actionKind = function (p) { return { read: 'reader', watch: 'player', listen: 'listen', photos: 'photos' }[p.action] || 'reader'; };
+    var platformNames = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', x: 'X', spotify: 'Spotify', apple: 'Apple Podcasts', loom: 'Loom', discord: 'Discord', reddit: 'Reddit', club: 'In person', web: 'Web', newsletter: 'Newsletter', blog: 'Blog', course: 'Course' };
+    var sourceOf = function (p) { return p.site || p.show || p.community || p.course || p.event || platformNames[p.platform] || p.platformLabel || ''; };
+    var shortDate = function (d) { return (d || '').replace(/ 20\d\d$/, ''); };
+    var ratioClass = function (r) { return ({ '16/9': 'r169', '9/16': 'r916', '4/5': 'r45', '1/1': 'r11', '3/2': 'r32', '16/10': 'r1610', '2/1': 'r21', '9/19.5': 'r9195' })[r] || 'r169'; };
+
+    /* Designs. */
+    var shots = D.shots.slice(0, V.shots || 0);
+    var leadDesignOnly = posts.length === 0 && shots.length > 0;
+    var designs = leadDesignOnly ? shots.slice(1) : shots;
+    var dIndex = Math.min(s.design || 0, Math.max(0, designs.length - 1));
+    var design = designs[dIndex] || null;
+
+    /* Brand: one solid colour. Under 3:1 against paper the page stays in ink. */
+    var brand = V.brand ? D.brands[V.brand] : null;
+    var lum = function (hex) { var c = hex.replace('#', ''); var r = parseInt(c.substr(0, 2), 16) / 255, g = parseInt(c.substr(2, 2), 16) / 255, b = parseInt(c.substr(4, 2), 16) / 255; var f = function (v) { return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+    var accent = '#000000', accentText = '#ffffff', accentHover = '#1a1a1a';
+    if (brand && brand.accent) {
+      var L = lum(brand.accent); var contrast = 1.05 / (L + .05);
+      if (contrast >= 3) { accent = brand.accent; accentText = contrast >= 4.5 ? '#ffffff' : '#000000'; accentHover = 'color-mix(in srgb, ' + brand.accent + ' 88%, black)'; }
+    }
+
+    /* Status and progress. */
+    var updates = V.rich ? D.updates : D.updates.slice(0, 1);
+    var statusDate = updates.length ? updates[0].short : cam.opened;
+    var statusLine = 'Status ' + statusDate + '. Not built yet. Expected ' + prod.expected + '.';
+    var ratio = goal ? count / goal : 0;
+    var showBar = isOpen && count >= 15 && ratio >= .4;
+    var progressSentence;
+    if (count < 15) progressSentence = 'Reservations opened ' + cam.opened + '. Closes ' + cam.closesDay + '.';
+    else if (ratio < .8) progressSentence = count + ' of ' + goal + ' reserved. Closes ' + cam.closesDay + '.';
+    else if (ratio < 1) progressSentence = (goal - count) + ' more and ' + F.first + ' builds it. ' + count + ' of ' + goal + ' reserved. Closes ' + cam.closesDay + '.';
+    else progressSentence = 'Goal reached. ' + count + ' reserved. The ' + fmt(selected ? selected.fee : 3) + ' is charged after ' + cam.closesDay + ', not today.';
+    var goalReached = count >= goal;
+
+    /* Interview. */
+    var playing = !!s.playing;
+    var playSec = s.playSec || 0;
+    var togglePlay = function () {
+      if (self.st().playing) { clearInterval(self.playTimer); self.playTimer = null; self.setState({ playing: false }); return; }
+      self.setState({ playing: true });
+      self.playTimer = setInterval(function () {
+        var next = (self.st().playSec || 0) + 1;
+        if (next >= D.interview.seconds) { clearInterval(self.playTimer); self.playTimer = null; self.setState({ playing: false, playSec: 0 }); return; }
+        self.setState({ playSec: next });
+      }, 1000);
+    };
+    var barCount = 120;
+    var played = Math.floor(barCount * playSec / D.interview.seconds);
+    var bars = [];
+    for (var b = 0; b < barCount; b++) {
+      var w = 0.5 + 0.5 * Math.sin(b * 0.9) * Math.cos(b * 0.37);
+      bars.push({ cls: 'h' + (1 + Math.round(7 * w)) + (b < played ? ' on' : '') });
+    }
+
+    /* Post sheet (reader, player, listen, photos). */
+    var open = s.open || null;
+    var openItem = open ? (D.postById(open.id) || D.shots.filter(function (x) { return x.id === open.id; })[0] || null) : null;
+    var openIsPost = !!(openItem && openItem.format);
+    var openPerson = openIsPost ? D.people[openItem.by] : null;
+    var sheet = { label: '', meta: '', meta2: '', title: '', by: '', paras: [], url: null, more: '', cls: '', ratio: '16 / 9', ratioClass: 'r169', tone: 'teal', wide: '', duration: '', mention: '', pct: '0%', counter: '', atStart: true, atEnd: true, photoAlt: '', noUrlNote: '' };
+    var kind = open ? open.kind : null;
+    if (openItem) {
+      var toSec = function (t) { if (!t) return 0; var p = String(t).split(':').map(Number); return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1]; };
+      if (openIsPost) {
+        sheet.title = openItem.title || openItem.event || openItem.lesson || '';
+        sheet.by = openPerson ? openPerson.name + ', ' + (openItem.platformLabel || '') : '';
+        sheet.url = openItem.url || null;
+        sheet.more = openItem.sourceAction || 'Open the original';
+        sheet.meta = [sourceOf(openItem), openItem.date].filter(Boolean).join(', ');
+        sheet.tone = openItem.tone || 'teal';
+        sheet.duration = openItem.duration || '';
+        sheet.mention = openItem.mention || '';
+        if (openItem.mention && openItem.duration) sheet.pct = Math.round(100 * toSec(openItem.mention) / toSec(openItem.duration)) + '%';
+        if (kind === 'reader') {
+          var paras = openItem.excerpt || (openItem.text ? openItem.text.split('\n\n') : []);
+          sheet.paras = paras.map(function (t) { return { text: t }; });
+          sheet.more = openItem.cut ? 'Read the rest on their site' : (openItem.sourceAction || 'Open the original');
+          sheet.noUrlNote = openItem.restricted ? 'This excerpt was approved for public display by its author. The original is in a private community.' : 'The original has no public address.';
+          sheet.label = 'Reading ' + sheet.title;
+        } else if (kind === 'player') {
+          var r = openItem.ratio || '16/9';
+          sheet.ratio = r.replace('/', ' / '); sheet.ratioClass = ratioClass(r); sheet.wide = (r === '16/9' || r === '2/1') ? 'is-wide' : '';
+          sheet.cls = 'is-dark'; sheet.meta = (openItem.platformLabel || 'Video') + (openItem.channel ? ', ' + openItem.channel : ''); sheet.label = 'Playing ' + sheet.title;
+          if (openItem.media && openItem.media.length) { sheet.tone = openItem.media[0].tone; sheet.ratio = '16 / 9'; sheet.ratioClass = 'r169'; sheet.wide = 'is-wide'; }
+        } else if (kind === 'listen') {
+          sheet.cls = 'is-dark'; sheet.meta = openItem.show || 'Podcast'; sheet.meta2 = [openItem.show, openItem.episode].filter(Boolean).join(', '); sheet.by = openItem.hosts || ''; sheet.label = 'Listening to ' + sheet.title;
+        } else if (kind === 'photos') {
+          var ph = openItem.format === 'x' ? (openItem.media || []) : photosOf(openItem);
+          var idx = Math.max(0, Math.min(attOf(openItem), ph.length - 1));
+          var cur = ph[idx] || {};
+          sheet.cls = 'is-dark'; sheet.tone = cur.tone || 'teal'; sheet.photoAlt = cur.label || 'Photo';
+          var pr = openItem.format === 'x' ? '16/9' : (openItem.ratio || '4/5'); if (openItem.format === 'event') pr = '3/2';
+          sheet.ratio = pr.replace('/', ' / '); sheet.ratioClass = ratioClass(pr); sheet.wide = (pr === '16/9' || pr === '3/2') ? 'is-wide' : '';
+          sheet.counter = ph.length ? 'Photo ' + (idx + 1) + ' of ' + ph.length + (cur.label ? ', ' + cur.label : '') : '';
+          sheet.atStart = idx === 0; sheet.atEnd = idx >= ph.length - 1;
+          sheet.title = openItem.title || openItem.recap || ''; sheet.label = 'Photos from ' + (openPerson ? openPerson.name : 'this post');
+        }
+      } else {
+        sheet.title = openItem.caption || ''; sheet.by = 'From the founder, ' + F.name; sheet.meta = 'Prototype walkthrough, ' + (openItem.duration || ''); sheet.cls = 'is-dark';
+        sheet.ratio = String(openItem.art.ratio).replace('/', ' / '); sheet.ratioClass = ratioClass(openItem.art.ratio); sheet.wide = 'is-wide'; sheet.tone = openItem.art.tone; sheet.duration = openItem.duration || ''; sheet.label = 'Playing the prototype walkthrough';
+      }
+    }
+
+    /* Closed outcomes. */
+    var outcome = { title: '', body: '' };
+    if (state === 'closed-met') { outcome.title = prod.name + ' is being built.'; outcome.body = count + ' people reserved; the ' + fmt(3) + ' was charged on ' + cam.closesDay + ' and counts toward each plan.'; }
+    else if (state === 'closed-missed') { outcome.title = 'The goal was not reached.'; outcome.body = count + ' of ' + goal + ' reserved by ' + cam.closesDay + '. Nothing was charged.'; }
+    else if (state === 'canceled') { outcome.title = F.first + ' stopped this campaign on 4 Dec.'; outcome.body = 'Nothing was charged.'; }
+    else if (state === 'suspended-after-charge') { outcome.title = prod.name + ' is paused.'; outcome.body = 'Reservations made before ' + cam.closesDay + ' stand; your private link has the details.'; }
+
+    /* Text pieces. */
+    var leadMeta = lead ? sourceOf(lead) + ', ' + lead.date : '';
+    var onePerson = peopleIds.length === 1;
+    var postHeading = posts.length ? (onePerson ? 'From ' + (D.people[peopleIds[0]] || {}).name : 'From ' + peopleIds.length + ' people') : '';
+    var indexLimit = s.allPosts ? posts.length : 7;
+    var indexRows = posts.slice(0, indexLimit).map(function (p, i) {
+      var person = D.people[p.by];
+      return { name: person.name, meta: (platformNames[p.platform] || p.platformLabel) + ', ' + shortDate(p.date), cls: i === postIndex ? 'is-current' : '', show: showPostAt(i) };
+    });
+    var closesLocal = '';
+    try { closesLocal = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(cam.closesIso)).toLowerCase() + ' your time'; } catch (e) { closesLocal = ''; }
+    var btnSeen = s.btnSeen !== false;
+    var frameRatio = s.frameRatio || 0;
+    var barOn = isOpen && !allSoldOut && slip === 'offer' && !btnSeen && frameRatio < .6;
+    var sheetState = (slip === 'form') ? 'form' : (slip === 'reserved') ? 'receipt' : null;
+    var receiptNum = goalReached ? String(count) : count + ' of ' + goal;
+    var receiptLine = goalReached ? 'You are reservation ' + count + '.' : 'You are reservation ' + count + ' of ' + goal + '.';
+    var descLong = prod.description.length > 150;
+    var noteLong = F.note.length > 150;
+    var pairs = D.interview.pairs;
+
+    return {
+      accent: accent, accentText: accentText, accentHover: accentHover,
+      hasLogo: !!(brand && brand.logo),
+      swapClass: 'swap-' + (s.swap || 'a'),
+      isLoading: isLoading, isRetry: isRetry, isUnavailable: isUnavailable, showPage: showPage, isPreview: isPreview,
+      isOpen: isOpen, isClosed: isClosed,
+      productName: prod.name, promise: prod.promise, statusLine: statusLine, statusDate: statusDate,
+      hasReferral: !!referral && showPage, noReferral: !referral, refClass: referral ? '' : 'is-empty',
+      referralName: referral ? referral.name : '', referralFirst: referral ? referral.first : '',
+      referralSource: referral ? referral.handle : '',
+      referralNote: referral ? (referral.first + ' may earn a share if you reserve. Same price either way.') : '',
+      /* Slip. */
+      slipClass: slip === 'form' ? 'is-form' : slip === 'reserved' ? 'is-receipt' : '',
+      oneOffer: !many, manyOffers: many,
+      offerTitle: selected ? (many ? selected.short : selected.title) : '', offerPrice: selected ? fmt(selected.price) : '', offerFee: selected ? fmt(selected.fee) : '$3', offerBalance: selected ? fmt(selected.balance) : '',
+      offerHasStock: !!(selected && selected.limit != null), offerStock: selected ? stockText(selected) : '',
+      hasLater: !!(selected && selected.later), laterPrice: selected && selected.later ? fmt(selected.later) : '',
+      priceSwap: s.pswap ? 'swap-' + s.pswap : '',
+      offerTabs: offers.map(function (o) { var on = selected && o.id === selected.id; return { short: o.short, isSelected: !!on, soldOut: o.soldOut, cls: on ? 'is-on' : '', pick: pick(o.id) }; }),
+      canReserve: isOpen && !!selected && !allSoldOut && slip !== 'done', isDone: slip === 'done', allSoldOut: allSoldOut, notSoldOut: !allSoldOut,
+      startReserve: startReserve, backToOffer: backToOffer, submitReserve: submitReserve, finishReserve: finishReserve, closeSheet: closeSheet, sheetKeys: sheetKeys,
+      email: s.email || '', setEmail: function (e) { self.setState({ email: e && e.target ? e.target.value : '' }); },
+      consent: s.consent !== false, toggleConsent: function () { self.setState({ consent: self.st().consent === false }); },
+      reserveLabel: 'Reserve for ' + (selected ? fmt(selected.fee) : '$3'),
+      busyClass: s.busy ? 'is-busy' : '', submitLabel: s.busy ? 'Reserving' : ('Reserve for ' + (selected ? fmt(selected.fee) : '$3')),
+      receiptLine: receiptLine, receiptNum: receiptNum, founderThanks: F.thanks, todayFull: cam.todayFull,
+      share: share, shareLabel: s.copied ? 'Copied' : 'Share',
+      goal: goal, closesDay: cam.closesDay, closesTime: cam.closesTime, closesLocal: closesLocal, expected: prod.expected,
+      showBar: showBar, barPct: Math.min(100, Math.round(100 * ratio)) + '%', progressSentence: progressSentence,
+      outcomeTitle: outcome.title, outcomeBody: outcome.body,
+      /* Posts. */
+      hasPosts: posts.length > 0, manyPosts: posts.length > 1, postHeading: postHeading,
+      postCountLabel: posts.length + ' posts', postHeadStyle: posts.length ? '' : 'display: none',
+      leadPost: lead, leadAtt: attOf(lead), onAtt: onAtt, onOpen: onOpen, dir: s.dir || 1,
+      frameLabel: lead ? 'Post by ' + (leadPerson ? leadPerson.name : '') + (posts.length > 1 ? '. Use the arrow keys to move between posts.' : '') : '',
+      frameKeys: frameKeys,
+      leadName: leadPerson ? leadPerson.name : '', leadMeta: leadMeta,
+      leadHasQuote: !!(lead && lead.quote), leadNoQuote: !!(lead && !lead.quote), leadQuote: lead ? (lead.quote || '') : '', leadTitle: lead ? (lead.title || lead.event || lead.lesson || '') : '',
+      leadHasUrl: !!(lead && lead.url), leadUrl: lead ? lead.url : '#', leadSourceAction: lead ? lead.sourceAction : '',
+      leadHasAction: !!(lead && lead.action && !lead.url), leadActionLabel: actionLabel(lead), leadOpen: function (e) { if (lead) onOpen(actionKind(lead), lead, e); },
+      prevPost: movePost(-1), nextPost: movePost(1), postPosition: (postIndex + 1) + ' of ' + posts.length,
+      indexRows: indexRows, moreIndex: posts.length > 7, allPostsLabel: s.allPosts ? 'Fewer posts' : 'All ' + posts.length + ' posts', toggleAllPosts: function () { self.setState({ allPosts: !self.st().allPosts }); },
+      /* Designs. */
+      leadDesignOnly: leadDesignOnly,
+      firstShotRatio: shots[0] ? ratioClass(shots[0].art.ratio) : 'r169', firstShotTone: shots[0] ? shots[0].art.tone : 'teal', firstShotAlt: shots[0] ? shots[0].art.label : '', firstShotCaption: shots[0] ? shots[0].caption : '',
+      hasDesigns: designs.length > 0, manyDesigns: designs.length > 1,
+      designRatio: design ? ratioClass(design.art.ratio) : 'r169', designTone: design ? design.art.tone : 'teal', designAlt: design ? design.art.label : '', designCaption: design ? design.caption : '',
+      designIsVideo: !!(design && design.kind === 'video'), playDesign: function (e) { if (design) onOpen('player', design, e); },
+      thumbs: designs.map(function (d, i) { return { ratioClass: ratioClass(d.art.ratio), tone: d.art.tone, alt: d.art.label, isOn: i === dIndex, cls: i === dIndex ? 'is-on' : '', pick: set({ design: i }) }; }),
+      shownClass: '',
+      /* Product. */
+      headline: prod.headline, description: prod.description, descClamp: (descLong && !s.moreDesc) ? 'clamp3' : '', descLong: descLong, descMoreLabel: s.moreDesc ? 'Less' : 'More', toggleDesc: function () { self.setState({ moreDesc: !self.st().moreDesc }); },
+      how: prod.how,
+      builtToday: shots.length ? prod.builtWithDesigns : prod.builtPlain, beingBuilt: prod.beingBuilt, ships: prod.ships,
+      singleFeatures: selected ? selected.features.map(function (t) { return { text: t }; }) : [], delivery: prod.delivery, access: prod.access,
+      /* Founder. */
+      founderName: F.name, founderFirst: F.first, founderRole: F.roleLine, founderNote: F.note, founderEntity: F.entity, founderPlace: F.place, descriptor: F.descriptor, supportEmail: F.supportEmail,
+      noteClamp: (noteLong && !s.moreNote) ? 'clamp3' : '', noteLong: noteLong, noteMoreLabel: s.moreNote ? 'Less' : 'More', toggleNote: function () { self.setState({ moreNote: !self.st().moreNote }); },
+      hasInterview: true, interviewTitle: D.interview.title,
+      playing: playing, notPlaying: !playing, playingClass: playing ? 'is-playing' : '', playLabel: playing ? 'Pause the interview' : 'Play the interview', togglePlay: togglePlay, bars: bars,
+      playingOrPaused: playSec > 0 || playing, posPct: Math.round(1000 * playSec / D.interview.seconds) / 10 + '%',
+      pairsShown: s.allT ? pairs : pairs.slice(0, 2), morePairs: pairs.length > 2, transcriptLabel: s.allT ? 'Fewer' : 'Full transcript', toggleTranscript: function () { self.setState({ allT: !self.st().allT }); },
+      hasCommunity: !!V.rich, communityLabel: D.community.label, communityUrl: D.community.url,
+      /* Plans. */
+      offerCards: offers.map(function (o) {
+        var on = selected && o.id === selected.id;
+        return { id: o.id, title: o.short, priceLabel: o.soldOut ? 'Sold out' : fmt(o.price), hasLater: !!o.later && !o.soldOut, later: o.later ? fmt(o.later) : '', who: o.who,
+          features: o.features.map(function (t) { return { text: t }; }), hasStock: o.limit != null && !o.soldOut, stock: stockText(o),
+          isSelected: !!on, soldOut: o.soldOut, cls: (on ? 'is-on' : '') + (o.soldOut ? ' is-out' : ''), pick: pick(o.id) };
+      }),
+      /* Questions, updates, closing. */
+      hasFaqs: D.faqs.length > 0, faqsShown: s.allQ ? D.faqs : D.faqs.slice(0, 5), moreFaqs: D.faqs.length > 5, faqsLabel: s.allQ ? 'Fewer questions' : 'All ' + D.faqs.length + ' questions', toggleFaqs: function () { self.setState({ allQ: !self.st().allQ }); },
+      hasUpdates: updates.length > 0, updatesHeading: updates.length === 1 ? '1 update' : updates.length + ' updates', updates: updates,
+      closingSentence: 'If fewer than ' + goal + ' people reserve by ' + cam.closesDay + ', nothing is charged and ' + prod.name + ' is not built.',
+      /* Bar and reserve sheet. */
+      barClass: barOn ? 'is-on' : '', barHidden: !barOn, barTab: barOn ? 0 : -1,
+      scrimClass: sheetState ? 'is-on' : '', sheetClass: sheetState ? 'is-open' : '', sheetHidden: !sheetState,
+      sheetIsForm: sheetState === 'form', sheetIsReceipt: sheetState === 'receipt',
+      /* Post sheet. */
+      sheetOpen: !!open && !!openItem, sheetLabel: sheet.label, sheetMeta: sheet.meta, sheetMeta2: sheet.meta2, sheetTitle: sheet.title, sheetBy: sheet.by, sheetParas: sheet.paras,
+      sheetHasUrl: !!sheet.url, sheetNoUrl: !sheet.url, sheetUrl: sheet.url || '#', sheetMoreLabel: sheet.more, sheetNoUrlNote: sheet.noUrlNote, sheetPanelClass: sheet.cls,
+      sheetIsReader: kind === 'reader', sheetIsPlayer: kind === 'player', sheetIsListen: kind === 'listen', sheetIsPhotos: kind === 'photos',
+      sheetRatio: sheet.ratio, sheetRatioClass: sheet.ratioClass, sheetArtWide: sheet.wide, sheetTone: sheet.tone, sheetDuration: sheet.duration,
+      sheetHasMention: !!sheet.mention, sheetMention: sheet.mention, sheetMentionPct: sheet.pct,
+      sheetCounter: sheet.counter, sheetAtStart: sheet.atStart, sheetAtEnd: sheet.atEnd, sheetPhotoAlt: sheet.photoAlt,
+      sheetPrev: function () { if (openItem) onAtt(-1, openItem.format === 'x' ? Object.assign({}, openItem, { photos: openItem.media }) : openItem); },
+      sheetNext: function () { if (openItem) onAtt(1, openItem.format === 'x' ? Object.assign({}, openItem, { photos: openItem.media }) : openItem); },
+      closePostSheet: closePostSheet, closeIfBackdrop: closeIfBackdrop, postSheetKeys: postSheetKeys,
+      noop: function (e) { if (e && e.preventDefault) e.preventDefault(); }
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -33,6 +33,8 @@ import type { Database } from '../db/client.js';
 import type { Auth } from '../auth/auth.js';
 import { requireRole } from '../auth/guards.js';
 import type { AuditWriter } from '../auth/audit.js';
+import { FOUNDER_DESKTOP_LINK } from '../notifications/events.js';
+import { renderFounderDesktopLink } from '../notifications/templates/launch.js';
 import type { Notifier } from '../notifications/send.js';
 import type { LaunchNotificationContext } from '../launch/notifications.js';
 import { findFounderCampaign } from '../workspace/service.js';
@@ -77,6 +79,7 @@ export interface FounderHomeRouterDeps {
   audit: AuditWriter;
   /** Phase 19b: the early-release request acknowledgement (§22.3). */
   notifier?: Notifier | undefined;
+  localEmailTesting?: boolean | undefined;
   notificationContext?: LaunchNotificationContext | undefined;
   /**
    * How an accepted post's still is read from its platform (2026-11-20,
@@ -120,6 +123,35 @@ export function createFounderHomeRouter(deps: FounderHomeRouterDeps): Router {
     }
     return campaign.campaignId;
   }
+
+  router.post(`${FOUNDER_HOME_PATH}/campaigns/:campaignId/desktop-link`, founder, json, async (req, res) => {
+    const destination: unknown = req.body?.destination;
+    if (destination !== 'demo' && destination !== 'dashboard') { res.sendStatus(400); return; }
+    const id = String(req.params['campaignId']);
+    if (id !== 'reference') {
+      if (!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)) { notFound(res); return; }
+      if (!await resolve(req, res)) return;
+    }
+    const { notifier, notificationContext: context } = deps;
+    if (!notifier || !context) { res.sendStatus(503); return; }
+    const email = req.authUser!.email;
+    const path = '/campaigns/' + encodeURIComponent(id) + '/home' + (destination === 'demo' ? '/practice' : '');
+    const url = new URL(path, context.appBaseUrl).href;
+    // A double tap or a repeated request in this minute needs just one email.
+    const entityType = 'founder_desktop_link';
+    const entityId = [id, destination, Math.floor(Date.now() / 60000)].join('/');
+    const message = await renderFounderDesktopLink(destination, url, id, context.supportEmail);
+    const outcome = await notifier.send({
+      ...message, to: email, from: context.fromAddress, replyTo: context.supportEmail,
+      eventKey: FOUNDER_DESKTOP_LINK, entityType, entityId,
+    });
+    if (outcome.status === 'failed' || (outcome.status === 'duplicate' &&
+        !(await notifier.findDelivery(FOUNDER_DESKTOP_LINK, email, entityType, entityId))?.deliveredAt)) {
+      res.set('Retry-After', '60').sendStatus(503);
+      return;
+    }
+    res.set('Cache-Control', 'no-store').json({ status: deps.localEmailTesting ? 'simulated' : 'sent', email, path });
+  });
 
   /* ── The dashboard shell's rail (Founder Dashboard Session B) ───────────── */
 

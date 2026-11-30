@@ -16,6 +16,7 @@
 import type { Database } from '../db/client.js';
 import { recordProviderObject } from '../payments/provider-objects.js';
 import type { StripeGateway, TaxAddress, TaxCalculationResult } from '../payments/stripe-client.js';
+import { isSimulatedId } from '../payments/simulated-preorders.js';
 
 export type ReservationTaxRefusal = 'tax_unavailable' | 'provider_error';
 
@@ -40,7 +41,8 @@ export async function calculateReservationTax(
     reference: string;
   },
 ): Promise<ReservationTaxResult> {
-  if (!gateway.taxEnabled) {
+  // A simulated pre-order (a local test server) has no tax to calculate, so it does not wait on Stripe Tax.
+  if (!gateway.taxEnabled && !isSimulatedId(input.connectedAccountId)) {
     return {
       ok: false,
       code: 'tax_unavailable',

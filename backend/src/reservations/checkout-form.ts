@@ -34,7 +34,11 @@ export type CheckoutModel = 'idea' | 'product';
 /* ── What Admin sets ───────────────────────────────────────────────────────── */
 
 export interface CheckoutFormSettings {
-  /** The job, as it ends question 1: "What do you mostly use today to [job]?". Null until Admin writes it. */
+  /**
+   * Question 1 as Admin wrote it, whole (2026-11-30, the owner: "I want the admin to write the full question").
+   * One saved before then is only the job the old wording ended with ("stay on one task"), and is still asked
+   * that way (`checkoutUsesQuestion`). Null until Admin writes it.
+   */
   job: string | null;
   /** The alternatives the Founder named: none yet, or two to four. */
   alternatives: string[];
@@ -60,15 +64,10 @@ export const CHECKOUT_NOTE_MAX = 1000;
 
 const tidy = (value: string): string => value.replace(/\s+/g, ' ').trim();
 
-/**
- * The job as question 1 takes it. The question already says "to" and ends with
- * its own question mark, so a "to" typed in front or a mark typed after would
- * be said twice.
- */
+/** Question 1 as Admin wrote it, tidied: one space between words, and one question mark at its end. */
 export function checkoutJob(raw: string): string {
-  return tidy(raw)
-    .replace(/^to\s+/i, '')
-    .replace(/[\s?.!]+$/, '');
+  const question = tidy(raw).replace(/[\s?.!]+$/, '');
+  return question ? `${question}?` : '';
 }
 
 function names(raw: unknown, most: number): string[] | 'invalid' {
@@ -143,9 +142,9 @@ export function founderFeelingLabel(id: CheckoutFeeling): string {
 export const checkoutIntro = (founder: string, company: string): string =>
   `Help ${founder} out with building ${company} the way you want it`;
 
-/** Question 1. With no job written yet it asks about "this", and names none. */
+/** Question 1: Admin's own words; with none written yet it asks about "this", and names nothing. */
 export const checkoutUsesQuestion = (job: string | null): string =>
-  job ? `What do you mostly use today to ${job}?` : 'What do you mostly use today for this?';
+  !job ? 'What do you mostly use today for this?' : job.endsWith('?') ? job : `What do you mostly use today to ${job}?`;
 
 /** Question 2: an Idea campaign's product may never be built; a Product campaign's already is. */
 export const checkoutFeelingQuestion = (model: CheckoutModel, product: string): string =>

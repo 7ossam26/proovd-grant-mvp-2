@@ -11,7 +11,9 @@
  *
  * It is laid inside the page it belongs to (a `.home`, which is the scroller)
  * and finds it from there, so a page gets one by holding one: the Founder's
- * pages and the Creator's, the demo's and their own.
+ * pages and the Creator's, the demo's and their own. The affiliate invitation's
+ * pages that scroll (a `.ci-page`) hold one too (2026-11-29, the owner:
+ * "disable the default browser scroll bars make them custom proovd ones").
  */
 
 import { useLayoutEffect, useRef } from 'react';
@@ -26,7 +28,7 @@ export function PageRail() {
   useLayoutEffect(() => {
     const bar = rail.current;
     const handle = thumb.current;
-    const page = bar?.closest<HTMLElement>('.home');
+    const page = bar?.closest<HTMLElement>('.home, .ci-page');
     if (!bar || !handle || !page) return;
 
     // How far the page can scroll, how long the thumb is for that, and how far the thumb can travel.

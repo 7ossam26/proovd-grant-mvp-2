@@ -26,10 +26,31 @@
 
 /* The problem, and what the product does: the founder flow's dark-green frame */
 .ci-pitch__answer h1, .ci-pitch__cake h1 { position:absolute; left:0; right:0; top:15cqw; font-size:3.1cqw; font-weight:500; line-height:1.2; letter-spacing:-.01em; text-align:center; }
-.ci-pitch__card { position:absolute; left:26.85cqw; top:22.2cqw; width:46.35cqw; height:22.6cqw; isolation:isolate; border-radius:1.25cqw; background:#013f17; box-shadow:inset .19cqw 0 .85cqw rgb(255 255 255 / 64%), inset -.19cqw 0 .85cqw rgb(255 255 255 / 19%); }
+/*
+ * A long answer (2026-11-29), as the founder flow's answer card does it: the
+ * frame is its old size at least and grows with the words up to a little
+ * taller (29cqw), then they scroll inside it. Its bottom is kept for the
+ * sticker (which stands 7.25cqw tall from the frame's edge), so the words end
+ * above it instead of running underneath. The words scroll right up to the
+ * white sheet's edge, a fade shows there is more below, and the founder
+ * card's thin handle stands in for the scrollbar.
+ */
+.ci-pitch__card { position:absolute; left:26.85cqw; top:22.2cqw; width:46.35cqw; min-height:22.6cqw; max-height:29cqw; box-sizing:border-box; display:flex; flex-direction:column; padding:.9cqw .9cqw 7.6cqw; isolation:isolate; border-radius:1.25cqw; background:#013f17; box-shadow:inset .19cqw 0 .85cqw rgb(255 255 255 / 64%), inset -.19cqw 0 .85cqw rgb(255 255 255 / 19%); }
 .ci-pitch__card::before { content:''; position:absolute; z-index:-1; inset:.9cqw; border-radius:.6cqw; background:#fff; }
-.ci-pitch__card p { padding:3.05cqw 2.6cqw 0 2.3cqw; font-size:1.7cqw; font-weight:400; line-height:1.36; letter-spacing:-.01em; }
+.ci-pitch__words { flex:0 1 auto; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; padding:2.15cqw 1.7cqw .6cqw 1.4cqw; text-align:left; }
+.ci-pitch__words::-webkit-scrollbar { display:none; width:0; height:0; }
+.ci-pitch__card[data-more-below] .ci-pitch__words { -webkit-mask-image:linear-gradient(to bottom, #000 calc(100% - 2.6cqw), transparent); mask-image:linear-gradient(to bottom, #000 calc(100% - 2.6cqw), transparent); }
+.ci-pitch__card p { font-size:1.7cqw; font-weight:400; line-height:1.36; letter-spacing:-.01em; overflow-wrap:anywhere; }
+.ci-pitch__rail { position:absolute; top:2.4cqw; bottom:8.2cqw; right:1.35cqw; width:6px; border-radius:99px; background:#eef2f0; pointer-events:none; }
+.ci-pitch__rail[hidden] { display:none; }
+.ci-pitch__rail > span { position:absolute; top:2px; left:1.5px; width:3px; height:min(60px, 24%); border-radius:99px; background:#012d10; }
 .ci-pitch__sticker { position:absolute; right:1.8cqw; bottom:2.2cqw; width:4cqw; height:auto; }
+/* While the frame grows, the heading and it rise by half of that and the hint drops by the other half. */
+@media (min-width:901px) {
+  .ci-pitch__answer { translate:0 calc(var(--card-grow, 0px) / -2); }
+  .ci-pitch[data-stage='problem'] .ci-pitch__hint,
+  .ci-pitch[data-stage='solution'] .ci-pitch__hint { top:calc(48.4cqw + var(--card-grow, 0px) / 2); }
+}
 
 /* The Creator's piece of the cake */
 .ci-pitch__share { position:absolute; left:23.5cqw; top:28.4cqw; display:flex; align-items:center; }
@@ -38,6 +59,12 @@
 .ci-pitch__terms { margin:1.6cqw 0 0 1.75cqw; }
 .ci-pitch__terms p { max-width:31.5cqw; font-size:2.3cqw; font-weight:400; line-height:1.41; }
 .ci-pitch__terms .ci-pitch__bonus { margin-top:1.4cqw; font-size:1.7cqw; }
+/* The goal (2026-11-29): a mint chip under the share, its number counting up. */
+.ci-pitch__stage .ci-pitch__goal { position:absolute; left:50%; top:42.6cqw; translate:-50% 0; display:inline-flex; align-items:center; gap:.9cqw; padding:.85cqw 1.9cqw .85cqw 1.3cqw; border-radius:999px; background:#e3fbe9; color:#013f17; font-size:1.75cqw; font-weight:400; line-height:1.2; white-space:nowrap; }
+.ci-pitch__goal b { font-weight:600; font-variant-numeric:tabular-nums; }
+.ci-pitch__goal-mark { flex:none; width:1.9cqw; height:1.9cqw; fill:none; stroke:#41ed98; stroke-width:2.2; }
+.ci-pitch__goal-mark circle:last-child { fill:#41ed98; stroke:none; }
+@media (min-width:901px) { .ci-pitch[data-stage='cake'] .ci-pitch__hint { top:50.6cqw; } }
 
 /* The head start */
 .ci-pitch__headstart h1 { position:absolute; left:0; right:0; top:12.2cqw; font-size:3.3cqw; font-weight:500; line-height:1.2; letter-spacing:-.01em; text-align:center; }
@@ -48,10 +75,35 @@
 .ci-pitch__assets { position:absolute; left:0; right:0; top:31.65cqw; display:flex; justify-content:center; gap:4.25cqw; }
 .ci-pitch__assets figure { margin:0; width:22.5cqw; }
 .ci-pitch__asset { display:grid; place-items:center; height:14.25cqw; border:max(1px, .075cqw) solid #7ff0b6; border-radius:1.8cqw; overflow:hidden; }
-.ci-pitch__interview { width:17.15cqw; height:11.6cqw; object-fit:cover; border-radius:.9cqw; }
-.ci-pitch__asset--shots { display:flex; align-items:center; justify-content:center; gap:.85cqw; }
-.ci-pitch__asset--shots img { height:7.5cqw; width:auto; }
 .ci-pitch__assets figcaption { margin-top:2cqw; color:#013f17; font-size:1.5cqw; font-weight:500; line-height:1.2; text-align:center; }
+/*
+ * What the tiles hold since 2026-11-29: the founder's own material, working
+ * where it sits instead of opening over the page. The interview's picture
+ * fills its tile with the player joined underneath; pictures and videos stand
+ * whole side by side, a video playing in place; the brand kit carries its
+ * tone words.
+ */
+.ci-kit__interview { display:flex; flex-direction:column; place-items:stretch; }
+.ci-kit__face { flex:1 1 auto; min-height:0; display:grid; place-items:center; }
+.ci-kit__face > img { display:block; width:100%; height:100%; object-fit:cover; }
+.ci-pitch__stage .ci-kit__quote { padding:0 2cqw; color:#013f17; font-size:1.45cqw; font-weight:500; line-height:1.35; text-align:center; }
+.ci-kit__player { position:relative; flex:none; display:flex; align-items:center; gap:1cqw; height:4.4cqw; padding:0 1.4cqw 0 .9cqw; border-top:max(1px, .075cqw) solid #7ff0b6; background:#fafafa; }
+.ci-kit__play { position:relative; flex:none; display:grid; place-items:center; width:max(32px, 2.9cqw); height:max(32px, 2.9cqw); padding:0; border:0; border-radius:50%; background:#013f17; color:#fafafa; cursor:pointer; transition:background-color .2s ease, opacity .2s ease; }
+.ci-kit__play:hover { background:#0b5a26; }
+.ci-kit__play:focus-visible { outline:2px solid #41ed98; outline-offset:3px; }
+.ci-kit__play svg { width:48%; height:48%; fill:currentColor; }
+.ci-kit__track { position:relative; flex:1 1 auto; height:max(6px, .5cqw); border-radius:999px; background:#e3f7ec; overflow:hidden; }
+.ci-kit__track > span { position:absolute; inset:0; border-radius:inherit; background:#41ed98; transform:scaleX(0); transform-origin:left center; }
+.ci-kit__time { flex:none; min-width:2.6em; color:#4b5a51; font-size:max(12px, 1.15cqw); font-weight:500; line-height:1; font-variant-numeric:tabular-nums; text-align:right; }
+.ci-kit__said { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.ci-pitch__asset--shots { display:flex; align-items:stretch; justify-content:center; gap:.85cqw; padding:0 1.2cqw; }
+.ci-kit__shot { position:relative; flex:1 1 0; min-width:0; display:grid; place-items:center; }
+.ci-kit__shot > :is(img, video) { display:block; width:auto; height:auto; max-width:100%; max-height:10cqw; border-radius:.5cqw; }
+.ci-kit__play--over { position:absolute; left:50%; top:50%; translate:-50% -50%; background:rgb(1 63 23 / 85%); }
+.ci-kit__play--over[data-playing] { opacity:0; }
+.ci-kit__shot:hover .ci-kit__play--over, .ci-kit__play--over:focus-visible { opacity:1; }
+.ci-kit__brand { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1.2cqw; }
+.ci-pitch__stage .ci-kit__tones { color:#4b5a51; font-size:max(12px, 1.2cqw); font-weight:500; line-height:1.2; text-align:center; }
 .ci-brand { display:flex; align-items:center; gap:.95cqw; }
 .ci-brand__logo { display:grid; place-items:center; width:8.1cqw; height:7.6cqw; border-radius:.9cqw; background:#1c1b22; }
 .ci-brand__logo img { width:52%; height:auto; }
@@ -60,7 +112,7 @@
 
 /* The heads-up */
 .ci-pitch__headsup h1 { position:absolute; left:0; right:0; top:24.4cqw; color:#0a84ff; font-size:1.9cqw; font-weight:500; line-height:1.2; text-align:center; }
-.ci-pitch__headsup p { position:absolute; left:23.5cqw; right:23.5cqw; top:28.9cqw; font-size:2cqw; font-weight:500; line-height:1.33; text-align:center; }
+.ci-pitch__headsup p { position:absolute; left:23.5cqw; right:23.5cqw; top:28.9cqw; font-size:2cqw; font-weight:500; line-height:1.33; text-align:center; text-wrap:balance; }
 
 /* The effort bar, here and on the application */
 .ci-effort { position:relative; display:inline-block; flex:none; border-radius:999px; background:#e3f7ec; overflow:hidden; }
@@ -68,25 +120,31 @@
 .ci-effort__fill > span { display:block; width:100%; height:100%; border-radius:999px; background:#41ed98; transform-origin:left center; }
 
 /* ── The application: the story scrolls, the decision stays put ── */
-.ci-app { padding:0 3.8vw 12svh 4.4vw; color:#013f17; }
-.ci-app :is(h1, h2, p) { max-width:none; margin:0; color:inherit; }
+.ci-app { padding:0 3.8vw 12svh 4.4vw; color:#013f17; overflow-x:hidden; }
+/* A long word (a link, a run of letters) breaks onto the next line instead of running off the side (2026-11-29). */
+.ci-app :is(h1, h2, p) { max-width:none; margin:0; color:inherit; overflow-wrap:anywhere; }
 .ci-app__top { position:absolute; top:2.65vw; left:3.9vw; right:3.8vw; display:flex; align-items:center; justify-content:space-between; }
 .ci-app__back { display:grid; place-items:center; width:max(44px, 3.2vw); height:max(44px, 3.2vw); padding:0; border:1.5px solid #0f1d14; border-radius:50%; background:transparent; color:#0f1d14; cursor:pointer; transition:background-color .2s ease; }
 .ci-app__back:hover { background:rgb(1 63 23 / 6%); }
 .ci-app__back svg { width:45%; height:45%; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 .ci-app__back:focus-visible, .ci-app :is(a, button):focus-visible { outline:2px solid #013f17; outline-offset:4px; }
-.ci-app__grid { display:grid; grid-template-columns:minmax(0, 45.5vw) minmax(0, 1fr) minmax(0, 31.5vw); padding-top:12vw; }
+/*
+ * Sized by the window's height as well as its width (2026-11-29, the owner: "make sure the solution text is visible
+ * without scrolling"): on a wide, short window the founder, the problem and how the product solves it are all on the
+ * first screen, where the gaps sized by width alone pushed the solution below it.
+ */
+.ci-app__grid { display:grid; grid-template-columns:minmax(0, 45.5vw) minmax(0, 1fr) minmax(0, 31.5vw); padding-top:max(92px, min(12vw, 13svh)); }
 .ci-app__story { grid-column:1; min-width:0; }
 .ci-app__story h1 { font-size:max(22px, 2.2vw); font-weight:500; line-height:1.2; letter-spacing:-.01em; }
-.ci-app__founder { display:flex; align-items:center; gap:2.65vw; margin-top:3vw; }
-.ci-app__avatar { display:block; flex:none; width:max(84px, 9vw); height:max(84px, 9vw); border-radius:50%; overflow:hidden; background:#e7efe9; }
+.ci-app__founder { display:flex; align-items:center; gap:2.65vw; margin-top:min(3vw, 3svh); }
+.ci-app__avatar { display:block; flex:none; width:max(64px, min(9vw, 11svh)); height:max(64px, min(9vw, 11svh)); border-radius:50%; overflow:hidden; background:#e7efe9; }
 .ci-app__avatar img { display:block; width:100%; height:100%; object-fit:cover; }
 .ci-app__avatar .ci-pitch__initial { font-size:max(36px, 3.6vw); }
 .ci-app__name { font-size:max(20px, 1.9vw); font-weight:500; line-height:1.2; }
-.ci-app__product { margin-top:max(10px, 1.5vw) !important; color:#0f1d14 !important; font-size:max(17px, 1.6vw); line-height:1.2; }
-.ci-app__section { margin-top:5.4vw; }
+.ci-app__product { margin-top:max(8px, min(1.5vw, 1.4svh)) !important; color:#0f1d14 !important; font-size:max(17px, 1.6vw); line-height:1.2; }
+.ci-app__section { margin-top:max(28px, min(5.4vw, 5.5svh)); }
 .ci-app__section h2 { font-size:max(20px, 1.9vw); font-weight:500; line-height:1.25; letter-spacing:-.005em; }
-.ci-app__section p { margin-top:max(10px, 1.3vw); color:#0f1d14; font-size:max(16px, 1.4vw); font-weight:400; line-height:1.93; }
+.ci-app__section p { margin-top:max(8px, min(1.3vw, 1.4svh)); color:#0f1d14; font-size:max(16px, 1.4vw); font-weight:400; line-height:1.7; }
 .ci-app__shots { display:flex; align-items:flex-end; gap:2.45vw; margin-top:2.8vw; }
 .ci-app__shots img { display:block; height:19.75vw; width:auto; min-width:0; }
 .ci-app__brand { display:flex; align-items:center; gap:1.6vw; margin-top:2.2vw; }
@@ -105,22 +163,25 @@
 .ci-app__discord svg { width:max(18px, 1.7vw) !important; height:auto !important; }
 .ci-app__panel { grid-column:3; align-self:start; position:sticky; top:max(32px, 7svh); }
 .ci-app__earn { font-size:max(24px, 2.6vw); font-weight:500; line-height:1.2; letter-spacing:-.01em; }
-.ci-app__effort { margin-top:2.6vw; }
+/* The campaign's goal, under what they earn: the pitch's mint chip (2026-11-29). */
+.ci-app .ci-app__goal { display:inline-flex; align-items:baseline; gap:.7vw; margin-top:max(12px, 1.3vw); padding:max(7px, .6vw) max(14px, 1.3vw); border-radius:999px; background:#e3fbe9; color:#013f17; font-size:max(15px, 1.3vw); font-weight:500; line-height:1.25; }
+.ci-app__goal span { color:#2e7a4c; font-weight:400; }
+.ci-app__effort { margin-top:min(2.6vw, 3.4svh); }
 .ci-app__effort p, .ci-app__talk > p, .ci-app__ask { font-size:max(15px, 1.4vw); font-weight:400; line-height:1.3; }
 .ci-app__effort p { font-size:max(14px, 1.3vw); }
 .ci-app__effort div { display:flex; align-items:center; gap:1.75vw; margin-top:.8vw; }
 .ci-app__effort b { font-size:max(20px, 2vw); font-weight:500; line-height:1.2; }
 .ci-app__effort .ci-effort { width:21.6vw; height:max(10px, 1.1vw); }
-.ci-app__talk { margin-top:5.6vw; }
-.ci-app__meeting { display:flex; align-items:center; gap:1.5vw; margin-top:2vw; }
+.ci-app__talk { margin-top:min(5.6vw, 5svh); }
+.ci-app__meeting { display:flex; align-items:center; gap:1.5vw; margin-top:min(2vw, 2.4svh); }
 .ci-app__calendar { flex:none; display:block; width:4.75vw; height:auto; }
 .ci-app__schedule { display:grid; place-items:center; flex:1; height:max(48px, 4.3vw); border:0; border-radius:.7vw; background:#0a84ff; color:#fafafa; font:500 max(16px, 1.5vw)/1 'Satoshi',sans-serif; text-decoration:none; cursor:pointer; transition:background-color .2s ease; }
 .ci-app__schedule:hover { background:#0071e3; }
 .ci-app__aside { margin-top:1vw !important; color:#4b5a51 !important; font-size:max(13px, 1vw); line-height:1.4; }
-.ci-app__ask { margin-top:4.6vw !important; }
-.ci-app__accept { display:grid; place-items:center; width:100%; height:max(52px, 4.85vw); margin-top:2.2vw; border:.17vw solid #7ff3b9; border-radius:.9vw; background:#41ed98; color:#fafafa; font:700 max(18px, 1.8vw)/1 'Satoshi',sans-serif; cursor:pointer; transition:background-color .2s ease; }
+.ci-app__ask { margin-top:min(4.6vw, 4.6svh) !important; }
+.ci-app__accept { display:grid; place-items:center; width:100%; height:max(52px, 4.85vw); margin-top:min(2.2vw, 2.4svh); border:.17vw solid #7ff3b9; border-radius:.9vw; background:#41ed98; color:#fafafa; font:700 max(18px, 1.8vw)/1 'Satoshi',sans-serif; cursor:pointer; transition:background-color .2s ease; }
 .ci-app__accept:hover { background:#2fdc87; }
-.ci-app__pass { display:grid; place-items:center; width:100%; height:max(48px, 4.5vw); margin-top:1.7vw; border:1.5px solid #ec4a64; border-radius:.8vw; background:transparent; color:#e5294f; font:500 max(16px, 1.6vw)/1 'Satoshi',sans-serif; cursor:pointer; transition:background-color .2s ease; }
+.ci-app__pass { display:grid; place-items:center; width:100%; height:max(48px, 4.5vw); margin-top:min(1.7vw, 2svh); border:1.5px solid #ec4a64; border-radius:.8vw; background:transparent; color:#e5294f; font:500 max(16px, 1.6vw)/1 'Satoshi',sans-serif; cursor:pointer; transition:background-color .2s ease; }
 .ci-app__pass:hover { background:rgb(236 74 100 / 6%); }
 .ci-app__decided { margin-top:2.2vw; padding:1.4vw 1.6vw; border-radius:.9vw; background:#e3fbe9; }
 .ci-app__decided.is-pass { background:#fdeef1; }
@@ -146,9 +207,13 @@
   .ci-pitch__dots { height:4px; background-size:9px 4px; background-image:radial-gradient(circle, #013f17 1.6px, transparent 1.9px); }
   .ci-pitch__tagline, .ci-pitch__lead { font-size:17px; }
   .ci-pitch__answer h1, .ci-pitch__cake h1, .ci-pitch__headstart h1 { font-size:30px; }
-  .ci-pitch__card { width:100%; height:auto; min-height:260px; border-radius:20px; }
+  /* The same on a phone: from 260px up to what the screen has room for (at most 420px), the bottom 104px kept for the 58px sticker. */
+  .ci-pitch__card { width:100%; min-height:260px; max-height:min(420px, calc(100svh - 250px)); padding:12px 12px 104px; border-radius:20px; }
   .ci-pitch__card::before { inset:12px; border-radius:10px; }
-  .ci-pitch__card p { padding:34px 30px 90px; font-size:18px; text-align:left; }
+  .ci-pitch__words { padding:22px 18px 8px; }
+  .ci-pitch__card[data-more-below] .ci-pitch__words { -webkit-mask-image:linear-gradient(to bottom, #000 calc(100% - 28px), transparent); mask-image:linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
+  .ci-pitch__card p { font-size:18px; }
+  .ci-pitch__rail { top:26px; bottom:110px; right:16px; }
   .ci-pitch__sticker { width:58px; right:26px; bottom:24px; }
   .ci-pitch__share { flex-wrap:wrap; justify-content:center; gap:12px; }
   .ci-pitch__share img { width:110px; }
@@ -161,8 +226,6 @@
   .ci-pitch__assets { flex-direction:column; gap:14px; width:100%; }
   .ci-pitch__assets figure { width:100%; }
   .ci-pitch__asset { height:120px; border-radius:18px; }
-  .ci-pitch__interview { width:150px; height:96px; border-radius:10px; }
-  .ci-pitch__asset--shots img { height:90px; }
   .ci-pitch__assets figcaption { margin-top:6px; font-size:15px; }
   .ci-brand__logo { width:70px; height:66px; border-radius:10px; }
   .ci-brand__swatches { grid-template-columns:repeat(2, 32px); gap:4px 8px; }
@@ -216,10 +279,25 @@
   .ci-pitch__assets figure { width:auto; min-width:0; }
   .ci-pitch__assets figure:last-child:nth-child(odd) { grid-column:1 / -1; }
   .ci-pitch__asset { height:96px; border-radius:16px; }
-  .ci-pitch__interview { width:auto; max-width:calc(100% - 20px); height:72px; aspect-ratio:1715 / 1160; }
-  .ci-pitch__asset--shots { gap:5px; }
-  .ci-pitch__asset--shots img { height:68px; min-width:0; }
   .ci-pitch__assets figcaption { font-size:14px; }
+  /* A playable interview takes the whole row on top, its player a thumb's height; the other two share the row under it. */
+  .ci-pitch__assets figure:has(.has-audio) { grid-column:1 / -1; }
+  .ci-pitch__assets:has(.has-audio) figure:last-child:nth-child(odd) { grid-column:auto; }
+  .ci-pitch__assets:has(.has-audio) figure:nth-child(2):last-child { grid-column:1 / -1; }
+  .ci-kit__interview.has-audio { height:auto; }
+  .ci-kit__interview.has-audio .ci-kit__face { flex:none; height:104px; }
+  .ci-kit__face .ci-pitch__avatar { width:64px; height:64px; }
+  .ci-pitch__stage .ci-kit__quote { padding:0 14px; font-size:14px; }
+  .ci-kit__player { height:52px; gap:12px; padding:0 16px 0 6px; }
+  .ci-kit__play { width:40px; height:40px; }
+  .ci-kit__play::before { content:''; position:absolute; inset:-4px; }
+  .ci-kit__time { font-size:13px; }
+  /* The two side by side stand the same height, room for the brand kit's tone words. */
+  .ci-pitch__asset { height:112px; }
+  .ci-pitch__asset--shots { gap:5px; padding:0 8px; }
+  .ci-kit__shot > :is(img, video) { max-height:84px; border-radius:6px; }
+  .ci-kit__brand { padding:0 8px; gap:8px; }
+  .ci-pitch__stage .ci-kit__tones { font-size:13px; }
 
   /* The application. Its sizes in vw came out a few pixels on a phone: the Discord button's padding and corners, the gaps between the links. */
   .ci-app { padding-bottom:calc(60px + env(safe-area-inset-bottom, 0px)); }
@@ -233,4 +311,161 @@
   .ci-app__socials > a:not(.ci-app__discord) { width:44px; height:44px; }
   .ci-app__discord { gap:8px; margin-left:2px; padding:0 16px; border-radius:12px; }
   .ci-app__decided button { min-height:44px; margin-top:2px; padding:0; }
+}
+
+/*
+ * Everything the founder gave, two beats of it (2026-11-29, the owner: each element on its own, grouped so it
+ * isn't a click a piece, in the look that's already here). The head start: the logo, the colours and the brand
+ * voice in the pitch's mint-ringed tiles, then every product shot and video whole on one strip. The story: the
+ * founder's story in the problem's dark-green frame, beside the interview tile and what they said. A picture
+ * opens full screen in the founder side's viewer and downloads from the round buttons on it.
+ */
+.ci-kit-page { position:absolute; inset:0; }
+.ci-kit-page figure { margin:0; }
+.ci-kit-page figcaption { margin-top:1.2cqw; color:#013f17; font-size:1.4cqw; font-weight:500; line-height:1.2; text-align:center; }
+.ci-pitch__stage .ci-kit-page__lead { position:absolute; left:0; right:0; top:17.6cqw; color:#013f17; font-size:1.6cqw; font-weight:400; line-height:1.3; text-align:center; }
+.ci-kit-page__lead b { font-weight:600; }
+.ci-kit-page__brand { position:absolute; left:4cqw; right:4cqw; top:21.4cqw; display:flex; align-items:flex-end; justify-content:center; gap:6.5cqw; }
+.ci-kit-page__brand figure { display:flex; flex-direction:column; align-items:center; }
+.ci-kit-page__brand figcaption { margin-top:1.5cqw; }
+/* The logo on the page's own white: a black logo shows as well as a white one did on the old dark tile. */
+.ci-kit__logo { position:relative; display:grid; place-items:end center; height:11.4cqw; }
+.ci-kit__logo .ci-kit__piece { position:relative; display:grid; place-items:center; }
+.ci-kit__logo .ci-kit__open { display:grid; place-items:center; }
+.ci-kit__logo .ci-kit__open img { display:block; max-width:20cqw; max-height:11cqw; width:auto; height:auto; object-fit:contain; border-radius:1cqw; }
+/* The founder flow's saved colours (founder-flow/colors.css, .ff-colors__saved), larger: the colour, its code in a white strip across its foot. */
+.ci-kit__colours { display:flex; align-items:flex-end; justify-content:center; gap:1.5cqw; }
+.ci-kit__colour { position:relative; display:block; width:8.6cqw; aspect-ratio:207 / 198; border-radius:1.5cqw; overflow:hidden; transition:scale .25s cubic-bezier(.34,1.56,.64,1); }
+.ci-kit__colour > span { position:absolute; inset:0; }
+/* Its edge, over the colour and the strip, so a white one still shows on the white page. */
+.ci-kit__colour::after { content:''; position:absolute; inset:0; border-radius:inherit; box-shadow:inset 0 0 0 max(1px, .08cqw) rgb(1 63 23 / 16%); pointer-events:none; }
+.ci-kit__colour small { position:absolute; left:0; right:0; bottom:0; padding:.45cqw .2cqw; border-top:max(1px, .08cqw) solid rgb(1 63 23 / 10%); background:#fff; color:#013f17; font-size:.95cqw; font-weight:500; letter-spacing:.02em; line-height:1.2; text-align:center; font-variant-numeric:tabular-nums; }
+.ci-kit__colours:has(.ci-kit__colour:nth-child(4)) .ci-kit__colour { width:6.8cqw; }
+.ci-kit__colours:has(.ci-kit__colour:nth-child(5)) .ci-kit__colour { width:5.6cqw; }
+.ci-kit__colours:has(.ci-kit__colour:nth-child(5)) small { font-size:.8cqw; }
+.ci-kit__colour:hover { scale:1.07; }
+/* The voice words in the pale chips they wear on the application, large. */
+.ci-kit__voice { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:.8cqw; min-height:11.4cqw; }
+.ci-kit__voice:has(p:nth-child(3)) { flex-flow:row wrap; align-content:flex-end; max-width:24cqw; }
+.ci-pitch__stage .ci-kit__voice p { padding:.75cqw 1.9cqw; border-radius:999px; color:#013f17; font-size:2.1cqw; font-weight:500; line-height:1.2; text-align:center; white-space:nowrap; transition:scale .25s cubic-bezier(.34,1.56,.64,1); }
+.ci-pitch__stage .ci-kit__voice:has(p:nth-child(4)) p { padding:.6cqw 1.4cqw; font-size:1.6cqw; }
+.ci-pitch__stage .ci-kit__voice p:hover { scale:1.06; }
+.ci-kit-page__shots { position:absolute; left:8cqw; right:8cqw; top:36.8cqw; }
+.ci-kit-page__shots figcaption { margin-top:.6cqw; }
+/* Room above and below for the pieces to float in. */
+.ci-kit__strip { width:fit-content; max-width:100%; margin:0 auto; box-sizing:border-box; display:flex; align-items:center; justify-content:safe center; gap:1.8cqw; height:14.4cqw; padding:1.2cqw 1.4cqw; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:thin; scrollbar-color:#7ff0b6 transparent; }
+.ci-kit__strip .ci-kit__piece { position:relative; flex:none; height:100%; }
+.ci-kit__strip .ci-kit__open img, .ci-kit__strip video { display:block; width:auto; height:100%; max-width:none; border-radius:.7cqw; object-fit:contain; }
+/* The picture itself opens it; the round buttons on it say so, and download it. */
+.ci-kit__open { display:block; height:100%; padding:0; border:0; background:none; cursor:zoom-in; }
+.ci-kit__open img { cursor:zoom-in; }
+.ci-kit__open:focus-visible img { outline:2px solid #41ed98; outline-offset:2px; }
+.ci-kit__piece .ci-kit__tools { position:absolute; right:.5cqw; bottom:.5cqw; z-index:2; display:flex; gap:.45cqw; opacity:0; transition:opacity .2s ease; }
+.ci-kit__piece:hover .ci-kit__tools, .ci-kit__piece:focus-within .ci-kit__tools { opacity:1; }
+@media (hover:none) { .ci-kit__piece .ci-kit__tools { opacity:1; } }
+.ci-kit__tool { display:grid; place-items:center; width:max(32px, 2.4cqw); height:max(32px, 2.4cqw); padding:0; border:1px solid rgb(255 255 255 / 38%); border-radius:50%; background:rgb(0 0 0 / 56%); color:#fff; cursor:pointer; backdrop-filter:blur(8px); }
+.ci-kit__tool:hover { background:rgb(0 0 0 / 74%); }
+.ci-kit__tool:focus-visible { outline:3px solid #38e995; outline-offset:2px; }
+.ci-kit__tool svg { width:46%; height:46%; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.ci-kit__strip .ci-kit__piece .ci-kit__play--over { z-index:1; }
+
+/* The story beat. */
+.ci-pitch[data-stage='story'] .ci-pitch__hint { top:55.6cqw; font-size:1.5cqw; }
+.ci-kit-page__story { position:absolute; left:10cqw; right:10cqw; top:18.6cqw; display:flex; align-items:flex-start; justify-content:center; gap:3cqw; }
+.ci-kit-page__said { flex:0 1 40cqw; min-width:0; }
+.ci-kit-page__said .ci-pitch__card { position:relative; left:auto; top:auto; width:100%; min-height:20cqw; max-height:33cqw; padding-bottom:.9cqw; }
+.ci-kit-page__interview { flex:0 0 22.5cqw; min-width:0; }
+.ci-kit-page .ci-kit-page__tile { position:static; display:block; }
+.ci-kit-page .ci-kit-page__tile figure { width:100%; }
+.ci-kit__transcript { margin-top:1.6cqw; max-height:10cqw; overflow-y:auto; padding:1.1cqw 1.3cqw; border:max(1px, .075cqw) solid #7ff0b6; border-radius:1.2cqw; scrollbar-width:thin; scrollbar-color:#7ff0b6 transparent; }
+.ci-pitch__stage .ci-kit__transcript p { color:#013f17; font-size:1.2cqw; font-weight:400; line-height:1.5; text-align:left; white-space:pre-line; overflow-wrap:anywhere; }
+.ci-pitch__stage .ci-kit__transcript .ci-kit__transcript-title { margin-bottom:.5cqw; font-size:1.15cqw; font-weight:600; }
+
+@media (max-width:900px) {
+  .ci-kit-page { position:static; inset:auto; }
+  .ci-kit-page figcaption { margin-top:6px; font-size:14px; }
+  .ci-pitch__stage .ci-kit-page__lead { font-size:15px; }
+  .ci-kit-page__brand { flex-wrap:wrap; align-items:flex-end; gap:22px 28px; width:100%; }
+  .ci-kit-page__brand figcaption { margin-top:8px; }
+  .ci-kit__logo { height:auto; }
+  .ci-kit__logo .ci-kit__open img { max-width:150px; max-height:84px; border-radius:10px; }
+  .ci-kit__colours { gap:10px; }
+  .ci-kit__colour, .ci-kit__colours:has(.ci-kit__colour:nth-child(4)) .ci-kit__colour { width:64px; border-radius:12px; }
+  .ci-kit__colours:has(.ci-kit__colour:nth-child(5)) .ci-kit__colour { width:48px; border-radius:10px; }
+  .ci-kit__colour small, .ci-kit__colours:has(.ci-kit__colour:nth-child(5)) small { padding:3px 1px; font-size:9px; }
+  .ci-kit__voice { min-height:0; gap:8px; }
+  .ci-kit__voice:has(p:nth-child(3)) { max-width:100%; justify-content:center; }
+  .ci-pitch__stage .ci-kit__voice p, .ci-pitch__stage .ci-kit__voice:has(p:nth-child(4)) p { padding:7px 16px; font-size:16px; }
+  .ci-kit-page__shots { position:static; width:100%; }
+  .ci-kit__strip { justify-content:flex-start; gap:12px; height:148px; padding:10px 8px; }
+  .ci-pitch__stage .ci-pitch__goal { position:static; translate:none; gap:8px; padding:9px 18px 9px 12px; font-size:16px; white-space:normal; }
+  .ci-pitch__goal-mark { width:18px; height:18px; }
+  .ci-kit__strip .ci-kit__open img, .ci-kit__strip video { border-radius:8px; }
+  .ci-kit__piece .ci-kit__tools { right:6px; bottom:6px; gap:6px; }
+  .ci-kit-page__story { flex-direction:column; align-items:stretch; gap:16px; width:100%; }
+  .ci-kit-page__said, .ci-kit-page__interview { flex:none; width:100%; }
+  .ci-pitch__stage .ci-kit-page__said .ci-pitch__card { min-height:180px; max-height:min(380px, calc(100svh - 300px)); padding-bottom:12px; }
+  .ci-kit__transcript { margin-top:10px; max-height:160px; padding:12px 14px; border-radius:14px; }
+  .ci-pitch__stage .ci-kit__transcript p { font-size:14px; }
+  .ci-pitch__stage .ci-kit__transcript .ci-kit__transcript-title { margin-bottom:4px; font-size:13px; }
+}
+
+/* ── What Proovd made ready, a beat of its own (2026-11-30) ── */
+/* Longer than a screen: the frame lets go of its 2000 × 1239 box, the page scrolls, and Continue moves on. */
+.ci-pitch[data-stage='ready'] { cursor:auto; }
+.ci-pitch[data-stage='ready'] .ci-pitch__frame { position:relative; left:auto; top:auto; width:100%; height:auto; aspect-ratio:auto; transform:none; }
+.ci-pitch[data-stage='ready'] .ci-pitch__stage { position:relative; inset:auto; display:block; overflow:visible; padding:max(110px, 9.6cqw) max(24px, calc((100% - 1040px) / 2)) max(120px, 8cqw); }
+.ci-pitch[data-stage='ready'] .ci-pitch__next { opacity:1; pointer-events:auto; bottom:calc(clamp(8px, .85vw, 17px) + 24px); padding:14px 26px; border-radius:999px; font-size:16px; }
+.ci-pitch__stage > .ci-pitch__ready { display:block; text-align:left; }
+.ci-pitch__stage .ci-pitch__ready h1 { font-size:max(30px, 3.3cqw); font-weight:500; line-height:1.2; letter-spacing:-.01em; text-align:center; }
+.ci-pitch__stage .ci-pitch__ready-lead { max-width:42em; margin:max(10px, .9cqw) auto 0; color:#4b5a51; font-size:max(16px, 1.45cqw); font-weight:400; line-height:1.45; text-align:center; }
+.ci-pitch__ready .ci-ready { margin-top:max(36px, 4.4cqw); }
+
+/* ── The founder's application: the founder's pieces as the head start sets them out (2026-11-30) ── */
+.ci-app-kit figure { margin:0; }
+.ci-app-kit figcaption { margin-top:max(8px, .7vw); color:#013f17; font-size:max(14px, 1vw); font-weight:500; line-height:1.2; text-align:center; }
+.ci-app-kit .ci-kit-page__brand { position:static; display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:flex-start; gap:max(22px, 2.2vw) max(28px, 3.4vw); margin-top:max(18px, 1.8vw); }
+.ci-app-kit .ci-kit__logo { height:clamp(72px, 6.6vw, 128px); }
+.ci-app-kit .ci-kit__logo .ci-kit__open img { max-width:clamp(120px, 11vw, 220px); max-height:clamp(70px, 6.4vw, 124px); border-radius:max(8px, .6vw); }
+.ci-app-kit .ci-kit__colours { gap:max(8px, .8vw); }
+.ci-app-kit .ci-kit__colours .ci-kit__colour { width:clamp(56px, 5vw, 96px); border-radius:max(10px, .9vw); }
+.ci-app-kit .ci-kit__colours:has(.ci-kit__colour:nth-child(5)) .ci-kit__colour { width:clamp(46px, 4vw, 78px); }
+.ci-app-kit .ci-kit__colour small { padding:3px 1px; font-size:clamp(9px, .66vw, 12px); }
+.ci-app-kit .ci-kit__voice { min-height:clamp(72px, 6.6vw, 128px); gap:max(8px, .6vw); }
+.ci-app-kit .ci-kit__voice:has(p:nth-child(3)) { max-width:clamp(220px, 18vw, 340px); }
+.ci-app-kit .ci-kit__voice p { padding:max(7px, .5vw) max(16px, 1.2vw); border-radius:999px; color:#013f17; font-size:clamp(15px, 1.25vw, 22px); font-weight:500; line-height:1.2; text-align:center; white-space:nowrap; }
+.ci-app-kit .ci-kit-page__shots { position:static; margin-top:max(26px, 2.6vw); }
+.ci-app-kit .ci-kit-page__shots figcaption { margin-top:max(6px, .4vw); text-align:left; }
+.ci-app-kit .ci-kit__strip { justify-content:flex-start; margin:0 max(-12px, -.8vw); gap:max(12px, 1.2vw); height:clamp(150px, 13vw, 250px); padding:max(10px, .8vw) max(12px, .8vw); }
+.ci-app-kit .ci-kit__strip .ci-kit__open img, .ci-app-kit .ci-kit__strip video { border-radius:max(8px, .6vw); }
+.ci-app-kit__interview { display:flex; align-items:flex-start; gap:max(16px, 1.8vw); margin-top:max(26px, 2.6vw); }
+.ci-app-kit .ci-pitch__assets { position:static; display:block; flex:0 0 clamp(200px, 15vw, 300px); }
+.ci-app-kit .ci-pitch__assets figure { width:100%; }
+.ci-app-kit .ci-pitch__asset { height:clamp(150px, 11vw, 220px); border-radius:max(16px, 1.3vw); }
+.ci-app-kit .ci-pitch__assets figcaption { margin-top:max(8px, .7vw); }
+.ci-app-kit .ci-kit__player { height:clamp(48px, 3.6vw, 64px); gap:max(10px, .7vw); padding:0 max(14px, 1vw) 0 max(6px, .6vw); }
+.ci-app-kit .ci-kit__quote { padding:0 14px; color:#013f17; font-size:max(14px, 1vw); font-weight:500; line-height:1.35; text-align:center; }
+.ci-app-kit .ci-kit__transcript { flex:1 1 auto; min-width:0; margin-top:0; max-height:clamp(180px, 13vw, 260px); padding:max(12px, 1vw) max(14px, 1.1vw); border-radius:max(14px, 1vw); }
+.ci-app-kit .ci-kit__transcript p { color:#013f17; font-size:max(14px, 1vw); font-weight:400; line-height:1.5; white-space:pre-line; }
+.ci-app-kit .ci-kit__transcript .ci-kit__transcript-title { margin-bottom:4px; font-weight:600; }
+/* Proovd's cards, at the application's column. */
+.ci-app__ready .ci-ready { --p:calc(45.5vw / 1100); margin-top:max(18px, 1.8vw); }
+/* The column is narrower than a campaign page's: the script cards keep their words on one line, and the two kits sit one under the other. */
+@media (min-width:901px) {
+  .ci-app__ready .ci-manage__scripts { gap:calc(28 * var(--p)); }
+  .ci-app__ready .ci-manage__script { padding-inline:calc(28 * var(--p)); }
+  .ci-app__ready :is(.ci-manage__script-copy, .ci-manage__script-get) { white-space:nowrap; }
+  .ci-app__ready .ci-manage__kits { grid-template-columns:minmax(0, 1fr); gap:calc(24 * var(--p)); }
+}
+/* X and YouTube are one-colour marks: drawn a little smaller inside the same square as the others. */
+.ci-app__socials > a.ci-app__mark { display:grid; place-items:center; }
+.ci-app__socials { flex-wrap:wrap; row-gap:max(12px, 1vw); }
+.ci-app__socials .ci-app__discord { white-space:nowrap; }
+.ci-app__socials > a.ci-app__mark img { width:72%; height:72%; }
+
+@media (max-width:900px) {
+  .ci-app-kit__interview { flex-direction:column; align-items:stretch; }
+  .ci-app-kit .ci-pitch__assets { flex:none; width:100%; }
+  .ci-app__ready .ci-ready { --p:calc((100vw - 40px) / 1340); }
+  .ci-pitch[data-stage='ready'] .ci-pitch__stage { padding:96px 22px 120px; }
 }

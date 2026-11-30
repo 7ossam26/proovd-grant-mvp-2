@@ -72,6 +72,10 @@
 
 /* Nothing moves (FounderPreviewMoment, with motion off): it stands as it ends up, the loader already aside. */
 .fp-moment.is-still .fp-load { transform:translateX(calc(-521 * var(--p))); }
+/* DEMO, between the loading and the recap (2026-11-30): one big white word, moved as one, up through the middle of the night. Hidden until its beat, and never shown with motion off. */
+.fp-demo { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; margin:0; max-width:none; pointer-events:none; visibility:hidden; color:#fafafa; font:900 clamp(118px, 27vw, 560px)/1 'Satoshi',sans-serif; letter-spacing:-.045em; white-space:nowrap; }
+.fp-demo span { display:inline-block; transform-origin:50% 50%; will-change:transform; backface-visibility:hidden; }
+.fp-moment.is-still .fp-demo { display:none; }
 
 /* The way on, for a keyboard: out of sight until it is reached (as the hello's is). */
 .fp-moment__next { position:absolute; right:4.25%; bottom:6%; padding:0; border:0; background:none; color:#fafafa; font:700 clamp(14px, 1.1vw, 20px)/1.2 'Satoshi',sans-serif; text-decoration:underline; text-underline-offset:4px; cursor:pointer; opacity:0; }

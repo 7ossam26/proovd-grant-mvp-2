@@ -193,7 +193,7 @@ export function RecommendationNotes() {
     <Stepper {...stepper} className="home-fb-steps home-fb-steps--notes" label="Notes" />
     <ol ref={track} className="home-fb-track home-fb-track--notes" style={{ '--at': stepper.at } as CSSProperties} aria-label="What backers expect">
       {BACKER_NOTES.map((note, index) => <li
-        key={note.name}
+        key={index}
         className="home-fb-note"
         style={{ '--i': index, '--tilt': `${NOTE_TILTS[index % NOTE_TILTS.length]}deg` } as CSSProperties}
       >
@@ -201,7 +201,8 @@ export function RecommendationNotes() {
         <p className="home-fb-note__quote">{note.quote}</p>
         <p className="home-fb-note__name">{note.name}</p>
         <p className="home-fb-note__role">{note.role}</p>
-        <span className="home-fb-note__age">AGE {note.age}</span>
+        {/* A real backer was never asked their age. */}
+        {note.age !== undefined && <span className="home-fb-note__age">AGE {note.age}</span>}
       </li>)}
     </ol>
   </>;
@@ -210,13 +211,19 @@ export function RecommendationNotes() {
 /* ── Who's Buying ─────────────────────────────────────────────────────── */
 
 export function WhosBuying() {
+  // A real campaign's backers say what they are (the checkout's last question), and nobody is asked their age.
+  const { real } = useFeedback();
+  const OCCUPATIONS = real ? real.occupations : BACKER_OCCUPATIONS;
+  const AGES = real ? [] : BACKER_AGES;
+  // The bars run full at a share near the biggest, so it nearly fills its track; the example's is its own.
+  const scale = real ? Math.max(1, ...OCCUPATIONS.map(entry => entry.share)) / 0.9 : OCCUPATION_SCALE;
   const [occupation, setOccupation] = useState(0);
-  const biggestAge = BACKER_AGES.reduce((best, age, index) => (age.share > BACKER_AGES[best]!.share ? index : best), 0);
+  const biggestAge = AGES.reduce((best, age, index) => (age.share > AGES[best]!.share ? index : best), 0);
   const [age, setAge] = useState(biggestAge);
   return <>
     <Copy x={137} base={313} size={43.3} weight={700} className="home-fb-title">Who’s Buying</Copy>
     <Copy x={136} base={385.3} size={22} weight={600} className="home-fb-sub">By Occupation</Copy>
-    <Copy x={1267} base={385.5} size={22} weight={600} className="home-fb-sub">By Age</Copy>
+    {AGES.length > 0 && <Copy x={1267} base={385.5} size={22} weight={600} className="home-fb-sub">By Age</Copy>}
     <div className="home-fb-window">
       <div className="home-fb-window__bar" aria-hidden="true">
         <span className="home-fb-window__button"><svg viewBox="0 0 12 12"><path d="M3 6h6" /></svg></span>
@@ -225,22 +232,22 @@ export function WhosBuying() {
       </div>
       <span className="home-fb-window__highlight" style={{ '--row': occupation } as CSSProperties} aria-hidden="true" />
       <ol className="home-fb-occupations" onPointerLeave={() => setOccupation(0)}>
-        {BACKER_OCCUPATIONS.map((entry, index) => <li
+        {OCCUPATIONS.map((entry, index) => <li
           key={entry.label}
           className={`home-fb-occupation${index === occupation ? ' is-active' : ''}`}
-          style={{ '--row': index, '--fill': Math.min(1, entry.share / OCCUPATION_SCALE) } as CSSProperties}
+          style={{ '--row': index, '--fill': Math.min(1, entry.share / scale) } as CSSProperties}
           onPointerEnter={() => setOccupation(index)}
         >
           <span className="home-fb-occupation__num">{two(index + 1)}</span>
-          <span className="home-fb-occupation__label">{entry.label}</span>
+          <span className="home-fb-occupation__label" title={entry.label}>{entry.label}</span>
           <span className="home-fb-occupation__track"><span className="home-fb-occupation__fill" /></span>
           <span className="home-fb-occupation__share" data-to={entry.share}>{`${entry.share}%`}</span>
         </li>)}
       </ol>
     </div>
-    <span className="home-fb-divider" aria-hidden="true" />
-    <ol className="home-fb-ages" aria-label="Backers by age" onPointerLeave={() => setAge(biggestAge)}>
-      {BACKER_AGES.map((entry, index) => <li
+    {AGES.length > 0 && <span className="home-fb-divider" aria-hidden="true" />}
+    {AGES.length > 0 && <ol className="home-fb-ages" aria-label="Backers by age" onPointerLeave={() => setAge(biggestAge)}>
+      {AGES.map((entry, index) => <li
         key={entry.label}
         className={`home-fb-age${index === age ? ' is-active' : ''}`}
         style={{ '--col': index, '--share': entry.share } as CSSProperties}
@@ -250,7 +257,7 @@ export function WhosBuying() {
         <span className="home-fb-age__column" />
         <span className="home-fb-age__label">{entry.label}</span>
       </li>)}
-    </ol>
+    </ol>}
   </>;
 }
 
@@ -290,21 +297,34 @@ export function ReasonsToBack() {
 
 /* ── Most Backers Currently Use ───────────────────────────────────────── */
 
+/** The widest bar the screen has room for, as a share: the example's biggest, drawn. */
+const TOOL_SCALE = 38;
+
+/** "3 Backers", or "3 of 5 Backers" when not all of them answered: who the shares are of. */
+function answeredWords(answered: number, backing: number): string {
+  const word = (count: number) => `${count.toLocaleString('en-US')} Backer${count === 1 ? '' : 's'}`;
+  return answered >= backing ? word(answered) : `${answered.toLocaleString('en-US')} of ${word(backing)}`;
+}
+
 export function CurrentTools() {
-  const BACKER_CURRENT_TOOLS = useFeedback().content.tools;
+  const { content, real } = useFeedback();
+  const BACKER_CURRENT_TOOLS = content.tools;
+  // A share bigger than the screen has room for (a real campaign's few backers can all say one thing) sets the scale.
+  const widest = Math.max(TOOL_SCALE, ...BACKER_CURRENT_TOOLS.map(tool => tool.share));
+  const bar = (share: number) => (widest > TOOL_SCALE ? (share * TOOL_SCALE) / widest : share);
   const [active, setActive] = useState(0);
   return <>
     <Copy x={187.7} base={335} size={43.2} weight={700} className="home-fb-title">Most Backers Currently Use</Copy>
-    <Copy x={188} base={398.5} size={13.8} weight={600} className="home-fb-total">{`${BACKERS_TOTAL.toLocaleString('en-US')} Backers`}</Copy>
+    <Copy x={188} base={398.5} size={13.8} weight={600} className="home-fb-total">{real ? answeredWords(real.answered, real.backing) : `${BACKERS_TOTAL.toLocaleString('en-US')} Backers`}</Copy>
     <span className="home-fb-tools__grid" aria-hidden="true">{[0, 1, 2, 3, 4].map(line => <span key={line} style={{ '--line': line } as CSSProperties} />)}</span>
     <ol className="home-fb-tools" onPointerLeave={() => setActive(0)}>
       {BACKER_CURRENT_TOOLS.map((tool, index) => <li
         key={tool.label}
         className={`home-fb-tool${index === active ? ' is-active' : ''}`}
-        style={{ '--row': index, '--share': tool.share } as CSSProperties}
+        style={{ '--row': index, '--share': bar(tool.share) } as CSSProperties}
         onPointerEnter={() => setActive(index)}
       >
-        <span className="home-fb-tool__label">{tool.label}</span>
+        <span className="home-fb-tool__label" title={tool.label}>{tool.label}</span>
         <span className="home-fb-tool__bar" />
         <span className="home-fb-tool__share" data-to={tool.share}>{`${tool.share}%`}</span>
       </li>)}
@@ -326,7 +346,7 @@ function rememberedAnswers(campaignId: string): Record<string, Answer> {
   }
 }
 
-function QuestionCard({ question, index, answer, open, onOpen, onClose, onPublish }: {
+function QuestionCard({ question, index, answer, open, onOpen, onClose, onPublish, real = null, saving = false, problem = null }: {
   question: BackerQuestion;
   index: number;
   answer: Answer | undefined;
@@ -334,31 +354,47 @@ function QuestionCard({ question, index, answer, open, onOpen, onClose, onPublis
   onOpen: () => void;
   onClose: () => void;
   onPublish: (answer: Answer) => void;
+  /**
+   * A real backer's question (2026-11-29, the owner: "when the backer puts a question it doesn't show the buttons on
+   * the question card"): the same card and buttons, and they do what they say. Publish to FAQ puts the answer in the
+   * campaign's own FAQ; the box under it posts it to the backers as an update; the Discord link is the campaign's own
+   * community, and is left off where it has none.
+   */
+  real?: { backing: number; community: string | null } | null;
+  saving?: boolean;
+  /** Why the last answer did not save. */
+  problem?: string | null;
 }) {
   const [text, setText] = useState(answer?.text ?? '');
   const [inUpdate, setInUpdate] = useState(answer?.inUpdate ?? true);
   const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (open) field.current?.focus(); }, [open]);
-  const discord = <a className="home-fb-question__discord" href="https://discord.com/app" target="_blank" rel="noreferrer">or discuss in Discord<Arrow /></a>;
+  // What it says once saved, kept to the card's text when the FAQ is read back.
+  useEffect(() => { if (!open) setText(answer?.text ?? ''); }, [answer?.text, open]);
+  const where = real ? real.community : 'https://discord.com/app';
+  const discord = where ? <a className="home-fb-question__discord" href={where} target="_blank" rel="noreferrer">{real && !/discord/i.test(where) ? 'or discuss in your community' : 'or discuss in Discord'}<Arrow /></a> : null;
+  const backers = real ? real.backing : BACKERS_TOTAL;
   let body: ReactNode;
   if (open) {
-    body = <form className="home-fb-question__form" onSubmit={event => { event.preventDefault(); if (text.trim()) onPublish({ text: text.trim(), inUpdate }); }}>
+    body = <form className="home-fb-question__form" onSubmit={event => { event.preventDefault(); if (text.trim() && !saving) onPublish({ text: text.trim(), inUpdate }); }}>
       <textarea ref={field} className="home-fb-question__field" value={text} onChange={event => setText(event.target.value)} placeholder="Write your answer…" aria-label={`Your answer to ${question.question}`} />
       <label className="home-fb-question__check">
         <input type="checkbox" checked={inUpdate} onChange={event => setInUpdate(event.target.checked)} />
         <span className="home-fb-question__box" aria-hidden="true"><svg viewBox="0 0 14 14"><path d="m3 7.2 2.6 2.6L11 4.4" /></svg></span>
-        <span className="home-fb-question__also">Also add to next update</span>
-        <span className="home-fb-question__emailed">{`Emailed to all ${BACKERS_TOTAL.toLocaleString('en-US')} backers`}</span>
+        <span className="home-fb-question__also">{real ? 'Also post it as an update' : 'Also add to next update'}</span>
+        <span className="home-fb-question__emailed">{real ? `To your ${backers.toLocaleString('en-US')} ${backers === 1 ? 'backer' : 'backers'}` : `Emailed to all ${backers.toLocaleString('en-US')} backers`}</span>
       </label>
-      <button type="submit" className="home-fb-question__publish" disabled={!text.trim()}>Publish to FAQ</button>
+      {problem && <p className="home-fb-question__problem" role="alert">{problem}</p>}
+      <button type="submit" className="home-fb-question__publish" disabled={!text.trim() || saving}>{saving ? 'Publishing…' : 'Publish to FAQ'}</button>
       <button type="button" className="home-fb-question__cancel" onClick={() => { setText(answer?.text ?? ''); onClose(); }}>Cancel</button>
     </form>;
   } else if (answer) {
     body = <>
-      <p className="home-fb-question__answered"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="m3 7.2 2.6 2.6L11 4.4" /></svg>{answer.inUpdate ? 'In the FAQ and the next update' : 'In the FAQ'}</p>
+      <p className="home-fb-question__answered"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="m3 7.2 2.6 2.6L11 4.4" /></svg>{answer.inUpdate ? (real ? 'In your FAQ, and posted to your backers' : 'In the FAQ and the next update') : (real ? 'In your FAQ' : 'In the FAQ')}</p>
       <p className="home-fb-question__answer">{answer.text}</p>
       <button type="button" className="home-fb-question__button is-quiet" onClick={onOpen}>Edit answer</button>
-      {discord}
+      {/* Saved without its update: said where the Discord link sits, under the button. */}
+      {problem ? <p className="home-fb-question__problem" role="alert">{problem}</p> : discord}
     </>;
   } else {
     body = <>
@@ -373,7 +409,7 @@ function QuestionCard({ question, index, answer, open, onOpen, onClose, onPublis
 }
 
 export function BackerQuestions({ campaignId }: { campaignId: string }) {
-  const { content, company } = useFeedback();
+  const { content, company, real } = useFeedback();
   const BACKER_QUESTIONS = content.questions;
   const whose = headingName(company);
   const stepper = useStepper(BACKER_QUESTIONS.length, 3);
@@ -384,6 +420,10 @@ export function BackerQuestions({ campaignId }: { campaignId: string }) {
     ...rememberedAnswers(campaignId),
   }));
   const [open, setOpen] = useState<string | null>(null);
+  // A real campaign's answers, as just saved (the FAQ read back has them after), and what is saving or failed.
+  const [said, setSaid] = useState<Record<string, Answer>>({});
+  const [saving, setSaving] = useState<string | null>(null);
+  const [problems, setProblems] = useState<Record<string, string>>({});
   const publish = (id: string, answer: Answer) => {
     setAnswers(current => {
       const next = { ...current, [id]: answer };
@@ -392,6 +432,21 @@ export function BackerQuestions({ campaignId }: { campaignId: string }) {
     });
     setOpen(null);
   };
+  const publishReal = (question: BackerQuestion, answer: Answer) => {
+    if (!real) return;
+    setSaving(question.id);
+    setProblems(current => ({ ...current, [question.id]: '' }));
+    real.answer({ question: question.text ?? question.question, answer: answer.text, update: answer.inUpdate }).then(result => {
+      setSaid(current => ({ ...current, [question.id]: { text: result.faq.answer, inUpdate: answer.inUpdate && result.update === 'posted' } }));
+      if (result.update === 'not_posted') setProblems(current => ({ ...current, [question.id]: `In your FAQ, but not posted as an update: ${result.updateProblem ?? 'try again from Manage Shop.'}` }));
+      setOpen(null);
+    }, (caught: unknown) => {
+      const detail = (caught as { detail?: { whatHappened?: string; next?: string } } | null)?.detail;
+      setProblems(current => ({ ...current, [question.id]: [detail?.whatHappened ?? 'The answer wasn’t saved.', detail?.next].filter(Boolean).join(' ') }));
+    }).finally(() => setSaving(null));
+  };
+  // A real question's answer: what was just saved here, else the one its FAQ already has.
+  const realAnswer = (question: BackerQuestion): Answer | undefined => said[question.id] ?? (question.answer ? { text: question.answer, inUpdate: false } : undefined);
   return <>
     <Copy x={79} base={280.2} size={48.9} weight={700} className="home-fb-title">Questions</Copy>
     <Copy x={80} base={361.5} size={15.5} weight={400} className="home-fb-kicker">{whose ? `${whose.toUpperCase()}’S BACKERS ARE ASKING...` : 'BACKERS ARE ASKING...'}</Copy>
@@ -402,11 +457,14 @@ export function BackerQuestions({ campaignId }: { campaignId: string }) {
         key={question.id}
         question={question}
         index={index}
-        answer={answers[question.id]}
+        answer={real ? realAnswer(question) : answers[question.id]}
         open={open === question.id}
         onOpen={() => setOpen(question.id)}
-        onClose={() => setOpen(null)}
-        onPublish={answer => publish(question.id, answer)}
+        onClose={() => { setOpen(null); setProblems(current => ({ ...current, [question.id]: '' })); }}
+        onPublish={answer => (real ? publishReal(question, answer) : publish(question.id, answer))}
+        real={real ? { backing: real.backing, community: real.community } : null}
+        saving={saving === question.id}
+        problem={problems[question.id] || null}
       />)}
     </ol>
   </>;

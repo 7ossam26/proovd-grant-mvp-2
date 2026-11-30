@@ -38,12 +38,13 @@
  * do not stub a consent, do not accept a draft.
  */
 
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
 import type { Auth } from '../auth/auth.js';
 import type { TokenService } from '../auth/token-service.js';
 import { campaigns, campaignAffiliateAssociations } from '../db/schema/domain.js';
-import { affiliateProspects } from '../db/schema/affiliates.js';
+import { affiliateProspects, affiliateShowcases } from '../db/schema/affiliates.js';
+import { directoryAudience } from './audience.js';
 import {
   affiliateSignupProfiles,
   type AffiliateSignupProfile,
@@ -306,9 +307,13 @@ export async function readSignupProfile(
       profile: affiliateSignupProfiles,
       subtype: affiliateProspects.subtype,
       campaignId: campaignAffiliateAssociations.campaignId,
+      prospectAudience: affiliateProspects.audienceSize,
+      stats: affiliateShowcases.stats,
+      channelAudience: sql<string | null>`${affiliateShowcases.reach}->>'audience'`,
     })
     .from(affiliateSignupProfiles)
     .innerJoin(affiliateProspects, eq(affiliateSignupProfiles.prospectId, affiliateProspects.id))
+    .leftJoin(affiliateShowcases, eq(affiliateShowcases.prospectId, affiliateProspects.id))
     .innerJoin(
       campaignAffiliateAssociations,
       eq(affiliateSignupProfiles.associationId, campaignAffiliateAssociations.id),
@@ -317,7 +322,15 @@ export async function readSignupProfile(
     .limit(1);
 
   if (!row) return null;
-  return { ...toState(row.profile, row.subtype), campaignId: row.campaignId };
+  const state = { ...toState(row.profile, row.subtype), campaignId: row.campaignId };
+  // Their audience as Admin shows it, where the Creator has not given one of their own: Admin may fill it in (or
+  // only as a showcase stat, "Members 150") after this profile's one-time prefill (owner, 2026-11-29).
+  const size = state.fields.audienceSize;
+  if (!size.value?.trim() && !size.editedAt) {
+    const fromAdmin = directoryAudience(row.profile.channelType, row.stats, row.channelAudience, row.prospectAudience);
+    if (fromAdmin) state.fields.audienceSize = { ...size, value: fromAdmin, supplier: 'proovd', prefilled: size.prefilled ?? fromAdmin };
+  }
+  return state;
 }
 
 /* ── Saving (§11, DNA §5.12) ──────────────────────────────────────────────── */

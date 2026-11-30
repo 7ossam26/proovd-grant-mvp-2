@@ -109,6 +109,20 @@ async function renderShell(s: Shell): Promise<{ subject: string; html: string; t
   return { subject: s.subject, html: await render(<LaunchEmail s={s} />), text: plainText(s) };
 }
 
+export function renderFounderDesktopLink(destination: 'demo' | 'dashboard', url: string, reference: string, supportEmail: string) {
+  const what = destination === 'demo' ? 'campaign demo' : 'campaign dashboard';
+  const heading = `Open your ${what} on desktop`;
+  return renderShell({
+    subject: `Your Proovd ${what} link`,
+    heading,
+    preview: heading,
+    sections: [{ lines: [`You asked for a link from your phone. Open it on your computer and sign in with your founder account to reach your ${what}.`] }],
+    action: { label: destination === 'demo' ? 'Open my demo' : 'Open my dashboard', url },
+    reference,
+    supportEmail,
+  });
+}
+
 function named(value: string | null | undefined, fallback: string): string {
   const trimmed = value?.trim() ?? '';
   return trimmed || fallback;

@@ -263,9 +263,11 @@ describe('the Founder’s homepage on a day of the sim', () => {
     fireEvent.click(within(card('@cam’s Video')).getByRole('button', { name: 'Play @cam’s Video' }));
     expect(card('@cam’s Video').querySelector('iframe')?.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0&playsinline=1');
 
-    // No player to put in a page: it opens where it was posted, in a tab of its own.
-    const link = within(card('@cam’s Newsletter')).getByRole('link', { name: 'Open @cam’s Newsletter, in a new tab' });
+    // Where it was posted is the link under the card (2026-11-29), with no arrow in the corner.
+    const link = within(card('@cam’s Newsletter')).getByRole('link', { name: 'Open @cam’s Newsletter where it was posted, in a new tab' });
     expect([link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel')]).toEqual(['https://letters.example.com/issue-12', '_blank', 'noopener noreferrer']);
+    expect(link.classList.contains('home-live__icon')).toBe(true);
+    expect(document.querySelector('.submitted-post-source')).toBeNull();
 
     // A creator's own Posts tab plays theirs the same way.
     const manage = screen.getByRole('region', { name: 'Creator management' });
@@ -274,6 +276,22 @@ describe('the Founder’s homepage on a day of the sim', () => {
     fireEvent.click(first);
     expect(manage.querySelector('.home-posts__thumb iframe')?.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0&playsinline=1');
     // The sample's own posts have nothing to play: the sample campaign's cards stay as drawn (founder-home tests).
+  });
+
+  it('shows what an affiliate wrote about a club’s post: its caption on the card, and both above the post in its sheet (2026-11-30)', async () => {
+    HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute('open', ''); };
+    const flyer = { ...post('s1', 'cam', 'passed', null), channel: 'student', postUrl: 'https://club.example.org/flyer.png', caption: 'Our coding club’s flyer', description: 'Pinned in the CS club chat. 300 members.' };
+    home(4, [flyer, post('s2', 'tess')]);
+    await chartTotal();
+    const card = Array.from(document.querySelectorAll<HTMLElement>('.home-live__card')).find(item => item.getAttribute('aria-label') === '@cam’s Post')!;
+    expect(card.querySelector('.home-live__caption')?.textContent).toBe('Our coding club’s flyer');
+    // A post with a still keeps nothing written over it that its affiliate didn't write.
+    const other = Array.from(document.querySelectorAll<HTMLElement>('.home-live__card')).find(item => item.getAttribute('aria-label') === '@tess’s Tiktok')!;
+    expect(other.querySelector('.home-live__caption')).toBeNull();
+    fireEvent.click(within(card).getByRole('button', { name: 'View @cam’s Post' }));
+    const sheet = document.querySelector('.submitted-post-dialog')!;
+    expect(sheet.querySelector('.submitted-post__caption')?.textContent).toBe('Our coding club’s flyer');
+    expect(sheet.querySelector('.submitted-post__description')?.textContent).toBe('Pinned in the CS club chat. 300 members.');
   });
 
   it('shows a blog post as an article that opens to be read, and asks for its words once', async () => {

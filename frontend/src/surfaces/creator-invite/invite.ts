@@ -130,7 +130,7 @@ export const INVITE_PLATFORMS: readonly { id: string; label: string; audience: s
   { id: 'newsletter', label: 'Writer', audience: 'Readers' },
   { id: 'community', label: 'Community host', audience: 'Members' },
   { id: 'course', label: 'Course creator', audience: 'Students' },
-  { id: 'student', label: 'Student creator', audience: 'Followers' },
+  { id: 'student', label: 'Student creator', audience: 'Members' },
   { id: 'niche_marketer', label: 'Niche marketer', audience: 'Followers' },
 ];
 
@@ -140,7 +140,8 @@ export const audienceWord = (id: string | null) => INVITE_PLATFORMS.find(item =>
 /** `184K followers` → `184K`, `48000` → `48K`: the stored size carries its own word, which the platform now supplies. */
 export function audienceFigure(stored: string | null | undefined): string {
   const value = (stored ?? '').trim();
-  const figure = value.match(/^[\d.,]+\s*[kKmMbB]?\+?/)?.[0]?.replace(/\s+/g, '');
+  // A k, m or b is the figure's own only when no word goes on from it: "150 members" is 150, not 150M.
+  const figure = value.match(/^[\d.,]+(?:\s*[kKmMbB](?![a-zA-Z]))?\+?/)?.[0]?.replace(/\s+/g, '');
   if (!figure) return value;
   const plain = /^\d[\d,]*$/.test(figure) ? Number(figure.replace(/,/g, '')) : NaN;
   if (plain >= 1_000_000) return `${+(plain / 1_000_000).toFixed(1)}M`;
@@ -193,9 +194,13 @@ function sampleInvite(): Invite {
 
 /* ── A real invitation ───────────────────────────────────────────────────── */
 
+/**
+ * The name the invitation greets them by: the whole name as Admin wrote it ("AI @ Penn", not "AI"). Admin writes a
+ * first name alone where that is what they want said (owner, 2026-11-29).
+ */
 const firstNameOf = (state: CreatorInvitationState) => {
   const legal = state.profile.fields['legalName']?.value?.trim();
-  if (legal) return legal.split(/\s+/)[0]!;
+  if (legal) return legal.replace(/\s+/g, ' ');
   return state.landing.recipientName.replace(/^@/, '').trim();
 };
 
@@ -484,9 +489,31 @@ export function useInvite(token: string): InviteGateState {
 
     if (isAccountToken(token)) {
       setInvite(keptAccount());
+      /*
+       * Back on the dashboard (from another tab, another app), it asks again, so what changed meanwhile shows without
+       * a reload: a bonus the Founder gifted or raised, say (2026-11-29, the owner: "when I increase the bonus for an
+       * affiliate it doesn't show in the affiliate dashboard"). Only an answer that differs is drawn.
+       */
+      let seen = '';
+      let asking = false;
+      const askAgain = () => {
+        if (cancelled || asking || document.visibilityState !== 'visible' || !seen) return;
+        asking = true;
+        fetchAccountMatches()
+          .then(view => {
+            const mark = JSON.stringify(view);
+            if (cancelled || mark === seen) return;
+            seen = mark;
+            setInvite(keepAccount(accountInvite(view)));
+          }, () => { /* asked again the next time they come back */ })
+          .finally(() => { asking = false; });
+      };
+      window.addEventListener('focus', askAgain);
+      document.addEventListener('visibilitychange', askAgain);
       fetchAccountMatches()
         .then(view => {
           if (cancelled) return;
+          seen = JSON.stringify(view);
           setInvite(keepAccount(accountInvite(view)));
         })
         .catch((caught: unknown) => {
@@ -502,7 +529,11 @@ export function useInvite(token: string): InviteGateState {
             setProblem(problemOf(caught));
           }
         });
-      return () => { cancelled = true; };
+      return () => {
+        cancelled = true;
+        window.removeEventListener('focus', askAgain);
+        document.removeEventListener('visibilitychange', askAgain);
+      };
     }
 
     setInvite(null);

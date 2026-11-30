@@ -288,6 +288,9 @@ describe('Admin accepts a post', () => {
         channel: 'youtube',
         submittedAt: expect.any(String),
         status: 'passed',
+        // What the affiliate wrote about it (2026-11-30): nothing, here.
+        caption: null,
+        description: null,
       },
       simDay: 1,
     });
@@ -435,6 +438,9 @@ describe('Admin asks for a change', () => {
         channel: 'youtube',
         submittedAt: expect.any(String),
         status: 'correction_needed',
+        // What the affiliate wrote about it (2026-11-30): nothing, here.
+        caption: null,
+        description: null,
       },
       simDay: null,
     });
@@ -545,6 +551,9 @@ describe('Admin removes a post it had accepted', () => {
         channel: 'youtube',
         submittedAt: expect.any(String),
         status: 'removed',
+        // What the affiliate wrote about it (2026-11-30): nothing, here.
+        caption: null,
+        description: null,
       },
       // The day is where Admin moved it.
       simDay: 5,
@@ -1037,7 +1046,7 @@ describe('Admin moves an accepted post’s picture', () => {
     ]);
     // And the affiliate's own list carries nothing of Admin's: no picture, and no position.
     const theirs = ((await affiliateMatches(affiliate.cookie).expect(200)).body.pitches as Array<{ posts: Array<Record<string, unknown>> }>)[0]!.posts[0]!;
-    expect(Object.keys(theirs).sort()).toEqual(['channel', 'id', 'status', 'submittedAt', 'url']);
+    expect(Object.keys(theirs).sort()).toEqual(['caption', 'channel', 'description', 'id', 'status', 'submittedAt', 'url']);
   });
 
   it('takes only a whole number from 0 to 100, or nothing for the centre', async () => {

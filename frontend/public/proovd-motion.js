@@ -495,7 +495,9 @@
       el.appendChild(s);
     }
     document.body.appendChild(el);
-    G.set(el, { xPercent: -50 });                       // re-center via GSAP
+    // Re-centred by GSAP alone: it reads the stylesheet's translateX(-50%) as a pixel x, which doubled the shift
+    // and stood every toast half its width left of centre (2026-12-01).
+    G.set(el, { xPercent: -50, x: 0 });
     const hold = opts.hold != null ? opts.hold : 1;
     if (reduced()) {
       setTimeout(function () { el.remove(); }, (hold + 1) * 1000);

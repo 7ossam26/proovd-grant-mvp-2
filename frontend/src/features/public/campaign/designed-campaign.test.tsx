@@ -224,7 +224,7 @@ describe('the page’s Preorder buttons start the real preorder', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
 
     says(frame, { type: 'proovd:page:preorder', planId: SECOND });
-    const checkout = await screen.findByRole('dialog', { name: 'Preorder Team plan' });
+    const checkout = await screen.findByRole('dialog', { name: 'Pre-order Team plan' });
     // The checkout, opened for that plan: the consent and the seller are read in it before any card field exists.
     expect(await within(checkout).findByText('Team plan', { selector: 'strong' })).toBeTruthy();
     expect(within(checkout).getByText('Step 1 of 3')).toBeTruthy();
@@ -253,7 +253,7 @@ describe('the page’s Preorder buttons start the real preorder', () => {
     says(frame, { type: 'proovd:page:drawn' });
 
     says(frame, { type: 'proovd:page:preorder', planId: FIRST });
-    const checkout = await screen.findByRole('dialog', { name: 'Preorder Solo plan' });
+    const checkout = await screen.findByRole('dialog', { name: 'Pre-order Solo plan' });
     // The whole window, not a drawer at its edge, and nothing of Proovd's look.
     expect(checkout).toHaveClass('co-page');
     expect(document.querySelector('.drawer')).toBeNull();
@@ -284,7 +284,7 @@ describe('the page’s Preorder buttons start the real preorder', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
 
     says(frame, { type: 'proovd:page:drawn' });
-    const checkout = await screen.findByRole('dialog', { name: 'Preorder Team plan' });
+    const checkout = await screen.findByRole('dialog', { name: 'Pre-order Team plan' });
     expect(checkout.style.getPropertyValue('--brand-ink')).toBe('#121212');
     expect(checkout.style.getPropertyValue('--brand-surface')).toBe('#ffffff');
     // No logo picture on this page: the product's name, as the template sets its text logo.

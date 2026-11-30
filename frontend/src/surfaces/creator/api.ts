@@ -269,6 +269,18 @@ export interface CreatorCampaign {
   reviewAvailable: boolean;
 }
 
+export async function uploadAffiliatePost(associationId: string, file: File, scope: 'matches' | 'campaigns') {
+  const { fileChecksum } = await import('../founder/api.js');
+  const { postFileExtension } = await import('@proovd/shared');
+  const grant = await sessionCall<{ url: string; requiredHeaders: Record<string, string>; src: string }>(
+    '/api/creator/' + scope + '/' + encodeURIComponent(associationId) + '/post-upload',
+    { method: 'POST', body: JSON.stringify({ hash: await fileChecksum(file), ext: postFileExtension(file.name), size: file.size }) },
+  );
+  const result = await fetch(grant.url, { method: 'PUT', headers: grant.requiredHeaders, body: file, credentials: 'omit' });
+  if (!result.ok) throw new Error('The file did not finish uploading. Try again.');
+  return grant.src;
+}
+
 export const fetchCreatorCampaigns = (): Promise<{ campaigns: CreatorCampaign[] }> =>
   sessionCall('/api/creator/campaigns');
 
@@ -377,6 +389,7 @@ export interface PitchContent {
   };
   chargeRule: { campaignType: string; rule: string };
   materials: {
+    kit?: { media: PitchMedia; logo: string | null; colors: string[] } | null;
     story: string | null;
     socials: Array<{ platform: string | null; url: string }>;
     visuals: { count: number; available: boolean; unavailableBecause: string | null };
@@ -545,6 +558,7 @@ export interface CreatorPartnership {
     | { applicable: true; status: string; label: string; amountCents: string | null; fundedAt: string | null }
     | { applicable: false };
   firstPost: {
+    url?: string | null;
     status: string | null;
     submittedAt: string | null;
     verifiedAt: string | null;
@@ -868,6 +882,12 @@ export const createInviteAccount = (
 export type MatchAnswer = 'accept' | 'pass';
 
 /** One Founder pitch this account is set for, as `GET /api/creator/matches` composes it. */
+export interface PitchMedia {
+  visuals: { src: string; kind: 'image' | 'video'; label: string; caption: string | null }[];
+  audio: { src: string; contentType: string } | null;
+  transcript: string | null;
+}
+
 export interface AccountPitch {
   /** The campaign relationship: what an answer is recorded against. */
   id: string;
@@ -882,11 +902,16 @@ export interface AccountPitch {
   competition: string | null;
   /** Percent of each sale through this account's link. */
   commission: number;
+  /** The extra percent the Founder gifted them on their own sales (2026-11-29), or null; optional for older replies. */
+  bonus?: number | null;
+  /** What they asked the Founder, newest first, with each answer (2026-11-29); optional for older replies. */
+  requests?: CreatorRequest[];
+  media?: PitchMedia;
   shots: string[];
   logo: string | null;
   colors: string[];
   tones: string[];
-  socials: { instagram?: string; tiktok?: string; discord?: string };
+  socials: { instagram?: string; tiktok?: string; x?: string; youtube?: string; discord?: string; website?: string };
   /** This account's own answer, and the Founder's. */
   decision: MatchAnswer | null;
   founderDecision: MatchAnswer | null;
@@ -903,6 +928,8 @@ export interface AccountPitch {
   sim?: { day: number; days: number; place: number } | null;
   /** The posts this account handed in for it, newest first. */
   posts: AccountPost[];
+  /** The campaign's goal: how many backers it needs, in how many days (2026-11-29). Null while none is set. */
+  goal?: { backers: number; days: number; creators?: number } | null;
 }
 
 /** A post an account handed in, and where Proovd's check of it stands (§17). */
@@ -913,6 +940,9 @@ export interface AccountPost {
   submittedAt: string;
   /** `submitted`, `passed`, `correction_needed` or `rejected`; `removed` once Proovd took an accepted one off. */
   status: string;
+  /** What they wrote about it (2026-11-30): a caption, and where and how it went out. Null when not written. */
+  caption?: string | null;
+  description?: string | null;
 }
 
 export interface AccountMatches {
@@ -921,6 +951,39 @@ export interface AccountMatches {
 }
 
 export const fetchAccountMatches = (): Promise<AccountMatches> => sessionCall('/api/creator/matches');
+
+/** What a Creator asks of the Founder they partner with (2026-11-29), and the Founder's answer. */
+export interface CreatorRequest {
+  id: string;
+  kind: 'tone' | 'meeting' | 'message';
+  /** For a tone, the tone asked for. */
+  detail: string | null;
+  message: string;
+  status: 'open' | 'accepted' | 'declined' | 'replied';
+  reply: string | null;
+  createdAt: string;
+  answeredAt: string | null;
+}
+export const sendCreatorRequest = (associationId: string, body: { kind: CreatorRequest['kind']; detail?: string; message: string }): Promise<{ request: CreatorRequest }> =>
+  sessionCall(`/api/creator/matches/${encodeURIComponent(associationId)}/requests`, { method: 'POST', body: JSON.stringify(body) });
+
+/** What the Creator's bell tells them (2026-11-29), newest first. */
+export type CreatorNotificationKind =
+  | 'pitch_new' | 'founder_accepted' | 'founder_passed'
+  | 'post_passed' | 'post_correction' | 'post_rejected'
+  | 'campaign_live' | 'partnership_ended';
+export interface CreatorNotification {
+  id: string;
+  kind: CreatorNotificationKind;
+  createdAt: string;
+  read: boolean;
+  detail: { associationId: string | null; product: string | null; founder: string | null };
+}
+export const fetchCreatorNotifications = (): Promise<{ notifications: CreatorNotification[]; unread: number }> =>
+  sessionCall('/api/creator/notifications');
+/** No ids reads everything. */
+export const markCreatorNotificationsRead = (ids?: readonly string[]): Promise<{ unread: number }> =>
+  sessionCall('/api/creator/notifications/read', { method: 'POST', body: JSON.stringify(ids ? { ids } : {}) });
 export const checkClaimedInvitation = (token: string) => sessionCall<{ claimed: true }>(`${base(token)}/claimed-account`);
 
 /**
@@ -939,11 +1002,22 @@ export const answerMatch = (associationId: string, decision: MatchAnswer): Promi
   });
 
 /** Hands in a post made for a partnership both sides accepted (2026-11-16). The same link again is the same post. */
-export const handInMatchPost = (associationId: string, post: { url: string; channel: string }): Promise<{ post: AccountPost }> =>
+export const handInMatchPost = (associationId: string, post: { url: string; channel: string; caption?: string; description?: string }): Promise<{ post: AccountPost }> =>
   sessionCall(`/api/creator/matches/${encodeURIComponent(associationId)}/posts`, {
     method: 'POST',
     body: JSON.stringify(post),
   });
+
+/** Changes what they wrote about one of their posts, and where it went up (2026-11-30). The post itself stays. */
+export const editMatchPost = (associationId: string, postId: string, patch: { caption: string; description: string; channel: string }): Promise<{ post: AccountPost }> =>
+  sessionCall(`/api/creator/matches/${encodeURIComponent(associationId)}/posts/${encodeURIComponent(postId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+
+/** Takes one of their posts back (2026-11-30): it stops counting, and the Founder no longer sees it. */
+export const removeMatchPost = (associationId: string, postId: string): Promise<{ removed: true }> =>
+  sessionCall(`/api/creator/matches/${encodeURIComponent(associationId)}/posts/${encodeURIComponent(postId)}`, { method: 'DELETE' });
 
 /** An account's own Stripe setup (§13), as `GET /api/creator/payouts` reports it. */
 export interface AccountPayouts {

@@ -3,7 +3,7 @@ import { FlowPageHeader, FlowBackButton } from './FlowMobileChrome.js';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { SurfaceLoading } from '../../features/public/states.js';
-import { StatePanel, NO_ACTION } from '../../components/index.js';
+import { NO_ACTION, LoadFailure } from '../../components/index.js';
 import { describeSaveState } from '../../lib/autosave.js';
 import { useAutosave } from '../../lib/useAutosave.js';
 import { removeFaq, saveFaq, type FaqView } from '../founder/api.js';
@@ -22,7 +22,19 @@ import './faqs-phone.css';
 interface Card { key: string; id?: string; t: string; b: string }
 type FaqPatch = Record<string, true>;
 const EDITABLE_STATUSES = ['affiliate_response_and_build', 'changes_required'];
-const SUGGESTIONS = ['When will I get access?', 'What if the order threshold isn’t reached?', 'Can I cancel my reservation?', 'Whose clips can I use?'];
+/*
+ * The suggested questions, each with an answer drafted for the Founder to edit (2026-11-30, the owner: "make the ones
+ * on the left prefill the answer too"). The answers keep to how a preorder works on Proovd: nothing charged today, a
+ * $3 reservation fee only if enough people reserve, and the rest only once the product is out.
+ */
+const SUGGESTIONS: readonly { question: string; answer: string }[] = [
+  { question: 'When will I get access?', answer: 'As soon as it’s ready. Everyone who preorders gets in first, and we’ll email you the day it opens.' },
+  { question: 'What if the order threshold isn’t reached?', answer: 'Then nothing goes ahead and you pay nothing. Your card is never charged.' },
+  { question: 'Can I cancel my reservation?', answer: 'Yes. Cancel before preorders close and you pay nothing. After that you can still cancel any time before the full charge; only the $3 reservation fee isn’t refunded.' },
+  { question: 'What do I get for preordering?', answer: 'A lower price than after launch, early access, and updates from us while we build it.' },
+];
+/** At least this many questions with answers before the page moves on (2026-11-30). */
+const MIN_FAQS = 3;
 const FAQ_BOOK: SupportBook = { page: 'faqs', file: 'faqs', cover: '/assets/faq-guide.png', title: 'Predicting questions', color: '#ff0c61' };
 /**
  * Phones: the question list scrolls on its own above the keyboard, so the card
@@ -42,6 +54,26 @@ function revealCard(field: HTMLElement) {
   if (box.bottom > room.bottom) list.scrollTop += box.bottom - room.bottom;
   else if (box.top < room.top) list.scrollTop -= room.top - box.top;
 }
+/**
+ * A question just added glides to the top of the list's window, where the one before it sat
+ * (2026-11-30, the owner), so its fields are in view without hunting for them. The last
+ * question cannot scroll that high on its own, so the list gets just enough room under it.
+ * Returns false when the list is not its own scrolling window (the page scrolls instead).
+ */
+function glideToTop(field: HTMLElement): boolean {
+  const list = field.closest<HTMLElement>('.faqs-editor__questions');
+  const card = field.closest<HTMLElement>('.faqs-editor__question');
+  if (!list || !card || !/auto|scroll/.test(getComputedStyle(list).overflowY)) return false;
+  list.style.paddingBottom = '';
+  const room = list.getBoundingClientRect();
+  const target = list.scrollTop + card.getBoundingClientRect().top - room.top;
+  const short = target - (list.scrollHeight - list.clientHeight);
+  if (short > 0) list.style.paddingBottom = `${parseFloat(getComputedStyle(list).paddingBottom) + short}px`;
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+  if (typeof list.scrollTo === 'function') list.scrollTo({ top: target, behavior: reduced ? 'auto' : 'smooth' });
+  else list.scrollTop = target;
+  return true;
+}
 function seed(campaignId: string, faqs: readonly FaqView[], walkthrough: boolean): Card[] {
   const draft = walkthrough ? readReferenceDraft(campaignId, 'faqs') : null;
   if (Array.isArray(draft) && draft.length && draft.every((v: unknown) => typeof v === 'object' && v !== null && typeof (v as Card).t === 'string' && typeof (v as Card).b === 'string')) {
@@ -53,7 +85,7 @@ export function FaqsStep() {
   const { campaignId = '' } = useParams();
   const build = useBuildFlow(campaignId);
   if (build.failure) return <FlowPage pageId="faqs" param={campaignId}>
-    <StatePanel state="We could not open your campaign page" whatHappened={build.failure} next="Reload the page. Every question you have already saved is on your campaign." owner="Proovd" nextUpdate="As soon as you reload" action={NO_ACTION} reference={campaignId} getHelp={{ href: '/support' }} ring />
+    <LoadFailure state="We could not open your campaign page" whatHappened={build.failure} next="Reload the page. Every question you have already saved is on your campaign." owner="Proovd" nextUpdate="As soon as you reload" action={NO_ACTION} reference={campaignId} getHelp={{ href: '/support' }} ring />
   </FlowPage>;
   if (!build.state) return <SurfaceLoading subject="your FAQs" reference="Your campaign" />;
   return <FlowPage pageId="faqs" param={campaignId}><FaqsStepScreen campaignId={campaignId} build={build} /></FlowPage>;
@@ -99,6 +131,8 @@ export function FaqScreen({ campaignId, faqs, walkthrough, locked, store, onBack
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [focusKey, setFocusKey] = useState('');
+  // The question add() just made, to glide to the top of the list once it is drawn.
+  const glideKey = useRef('');
   // The entrance: title, the Preview switch, the suggestions cascading in,
   // the questions, Add a question, Next.
   const stageRoot = useRef<HTMLDivElement>(null);
@@ -118,8 +152,11 @@ export function FaqScreen({ campaignId, faqs, walkthrough, locked, store, onBack
   useLayoutEffect(() => {
     if (!focusKey) return;
     const field = fields.current.get(focusKey);
-    field?.focus({ preventScroll: phone });
-    if (phone && !pinned && field) revealCard(field);
+    const added = !!glideKey.current && focusKey.startsWith(`${glideKey.current}-`);
+    glideKey.current = '';
+    const glided = added && !pinned && !!field && glideToTop(field);
+    field?.focus({ preventScroll: phone || glided });
+    if (!glided && phone && !pinned && field) revealCard(field);
     setFocusKey('');
   }, [focusKey, preview, phone, pinned]);
   const commit = useCallback((next: Card[]) => {
@@ -146,12 +183,17 @@ export function FaqScreen({ campaignId, faqs, walkthrough, locked, store, onBack
     const current = next.find(card => card.key === key)!;
     if (current.t.trim() && current.b.trim()) autosave.queue({ [key]: true });
   }
-  function add(question = '') {
+  function add(question = '', answer = '') {
     setPreview(false); setError('');
     const empty = question ? cardsRef.current.find(card => !card.t.trim() && !card.b.trim()) : undefined;
     const duplicate = question ? cardsRef.current.find(card => card.t === question) : undefined;
     const key = duplicate?.key ?? empty?.key ?? `draft-${nextKey.current++}`;
-    if (!duplicate) commit(empty ? cardsRef.current.map(card => card.key === key ? { ...card, t: question } : card) : [...cardsRef.current, { key, t: question, b: '' }]);
+    if (!duplicate) {
+      commit(empty ? cardsRef.current.map(card => card.key === key ? { ...card, t: question, b: answer } : card) : [...cardsRef.current, { key, t: question, b: answer }]);
+      // A suggestion comes with its answer, so it is a whole question to keep.
+      if (question && answer) autosave.queue({ [key]: true });
+    }
+    glideKey.current = key;
     setFocusKey(`${key}-${question ? 'answer' : 'question'}`);
   }
   async function drop(key: string) {
@@ -163,18 +205,39 @@ export function FaqScreen({ campaignId, faqs, walkthrough, locked, store, onBack
       if (current?.id) await store.remove(current.id);
       const remaining = cardsRef.current.filter(card => card.key !== key);
       commit(remaining.length ? remaining : [{ key: `draft-${nextKey.current++}`, t: '', b: '' }]);
+      // The room a glide left under the last question goes with it.
+      stageRoot.current?.querySelector<HTMLElement>('.faqs-editor__questions')?.style.removeProperty('padding-bottom');
       const reordered: FaqPatch = {};
       remaining.forEach(card => { if (card.t.trim() && card.b.trim()) reordered[card.key] = true; });
       if (Object.keys(reordered).length) autosave.queue(reordered);
     } catch { setError('We couldn’t remove this question. Please try again.'); }
     finally { setBusy(false); }
   }
+  /* Too few: Next shakes its head and the line under it says why, centred and large enough to be read; nothing opens
+     by itself (2026-12-01, the owner: "center the error in the middle and make it bigger and make the button shake, do
+     not automatically open another FAQ"). */
+  const nextButton = useRef<HTMLButtonElement>(null);
+  const shakeNext = () => {
+    const button = nextButton.current;
+    if (!button?.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    button.animate(
+      [{ transform: 'none' }, { transform: 'translateX(-10px)' }, { transform: 'translateX(9px)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }],
+      { duration: 460, easing: 'ease-out' },
+    );
+  };
   async function goNext() {
     if (locked) { onNext(); return; }
     const incomplete = cardsRef.current.find(card => (card.id || card.t.trim() || card.b.trim()) && (!card.t.trim() || !card.b.trim()));
     if (incomplete) {
       setError('Add a question and answer, or remove the incomplete question.'); setPreview(false);
       setFocusKey(`${incomplete.key}-${incomplete.t.trim() ? 'answer' : 'question'}`); return;
+    }
+    // At least three, so backers' first questions are answered (2026-11-30, the owner).
+    const written = cardsRef.current.filter(card => card.t.trim() && card.b.trim()).length;
+    if (written < MIN_FAQS) {
+      setError(`Add at least ${MIN_FAQS} questions with answers. You have ${written}.`);
+      shakeNext();
+      return;
     }
     setBusy(true); await autosave.flush();
     if (!saveFailed.current) onNext();
@@ -217,7 +280,7 @@ export function FaqScreen({ campaignId, faqs, walkthrough, locked, store, onBack
         {!pinned && toggle}
         {/* Phones in the flow: Preview Live sits at the right of "Suggested questions", under the guide. */}
         <div className="faqs-editor__suggestions" data-guide-reveal>{pinned ? <div className="faqs-editor__suggestions-head"><p>Suggested questions</p>{toggle}</div> : <p>Suggested questions</p>}
-          <div className="faqs-editor__chips">{SUGGESTIONS.map(question => <button key={question} type="button" data-stage-each disabled={locked || busy} onClick={() => add(question)}><span aria-hidden="true">+</span>{question}</button>)}</div>
+          <div className="faqs-editor__chips">{SUGGESTIONS.map(({ question, answer }) => <button key={question} type="button" data-stage-each disabled={locked || busy} onClick={() => add(question, answer)}><span aria-hidden="true">+</span>{question}</button>)}</div>
         </div>
         <div className="faqs-editor__guide"><SingleSupportBook book={FAQ_BOOK} param={campaignId} /></div>
       </aside>
@@ -230,8 +293,10 @@ export function FaqScreen({ campaignId, faqs, walkthrough, locked, store, onBack
             <span className="faqs-editor__rail" aria-hidden="true"><span className="faqs-editor__thumb" data-window-thumb /></span>
           </div> : <>{questions}{addQuestion}</>}
         </>}
-        <button type="button" className="faqs-editor__next" data-stage-anim="cta" disabled={busy} onClick={() => void goNext()}>Next</button>
-        <div className="faqs-editor__status" aria-live="polite">
+        <button type="button" ref={nextButton} className="faqs-editor__next" data-stage-anim="cta" disabled={busy}
+          data-short={!locked && cards.filter(card => card.t.trim() && card.b.trim()).length < MIN_FAQS ? '' : undefined}
+          onClick={() => void goNext()}>Next</button>
+        <div className="faqs-editor__status" aria-live="polite" data-error={error ? '' : undefined}>
           {error ? <p role="alert">{error}</p> : <span>{locked ? 'These FAQs are currently read-only.' : status}</span>}
           {autosave.state.status === 'failed' && <button type="button" onClick={() => void autosave.flush()}>Try saving again</button>}
         </div>

@@ -51,3 +51,11 @@
  .match-sequence__types { align-items:center; gap:2px; }
  .match-sequence__types p { font-size:19px; }
 }
+/* The affiliates' faces under the line (2026-12-01): round, overlapping, each ringed in the page's white so the edges
+   read, and popping in one after another (MatchStep). Without motion they simply stand there. */
+.match-sequence__faces { display:flex; justify-content:center; align-items:center; margin:clamp(22px,2.4vw,40px) 0 0; padding-left:calc(var(--face) * .3); --face:clamp(44px,3.9vw,68px); }
+.match-sequence__face { position:relative; flex:none; display:grid; place-items:center; width:var(--face); height:var(--face); margin-left:calc(var(--face) * -.3); border-radius:50%; overflow:hidden; background:#e9ffe1; box-shadow:0 0 0 3px #fff; color:#013f17; font-size:calc(var(--face) * .38); font-weight:700; }
+.match-sequence__face img { width:100%; height:100%; object-fit:cover; }
+.match-sequence__face--more { background:#013f17; color:#fafafa; font-size:calc(var(--face) * .3); }
+.match-sequence[data-phase=motion] .match-sequence__face { visibility:hidden; }
+@media(max-width:700px) { .match-sequence__faces { --face:46px; margin-top:24px; } }

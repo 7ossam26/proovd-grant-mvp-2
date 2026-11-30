@@ -37,6 +37,9 @@
 .campaign-review__art { display:block; width:160px; height:auto; max-height:125px; object-fit:contain; margin:0 auto 28px; }
 .campaign-review h2 { margin:0; font-size:clamp(36px,4vw,48px); line-height:1.05; letter-spacing:-.035em; font-weight:700; }
 .campaign-review p { margin:22px auto 26px; max-width:38ch; color:#526b5c; font-size:17px; line-height:1.6; }
+/* A description kept for screen readers only. Desktop shows its line again since 2026-11-30 ("you can edit while you wait"). */
+.campaign-review .campaign-review__sr { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.campaign-review__sr + .campaign-review__primary { margin-top:32px; }
 .campaign-review__primary { display:flex; justify-content:center; align-items:center; gap:16px; width:100%; min-height:60px; padding:12px 24px; border:0; border-radius:14px; background:#38e995; box-shadow:inset 0 3px 8px #c1ffd8; color:#013f17; font:900 21px 'Satoshi',sans-serif; cursor:pointer; }
 .campaign-review__primary svg { width:23px; height:23px; }
 .campaign-review__primary:hover { background:#29df88; }

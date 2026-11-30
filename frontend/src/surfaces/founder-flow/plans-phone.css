@@ -21,6 +21,7 @@
    view inside the window. */
 @media (max-width:600px) {
  .ff[data-flow-page='rewards'] { --kb-nav-clear:60px; --kb-clearance:12px; }
+}
  .plans-phone {
   --row:clamp(52px,calc(3.81svh + 28.2px),56px);
   --price-row:clamp(56px,calc(3.81svh + 34.2px),62px);
@@ -111,7 +112,6 @@
  .plans-phone__amount > span { flex:none; }
  .plans-phone .plans-phone__amount input { flex:1; height:24px; font-weight:500; font-variant-numeric:tabular-nums; }
  .plans-phone__amount:has(input:placeholder-shown) > span { color:#a2afa8; }
- .plans-phone__amount--later:has(input:placeholder-shown:not(:focus)) > span { display:none; }
  .plans-phone .plans-phone__amount--later input:focus::placeholder { color:transparent; }
 
  /* Over the features: "What's included" on plan 1; plans 2 and 3 build on
@@ -169,6 +169,7 @@
  .plans-phone__cards-thumb { position:absolute; left:0; top:0; bottom:0; width:40px; border-radius:999px; background:#012d10; opacity:.5; }
  .plans-phone__cards-rail.is-idle { display:none; }
 
+@media (max-width:600px) {
  /* A field in use: pinned between the bar and the keyboard, the head folded
     away in the same frame (no height tween: a head still at full height in the
     first pinned frame would hide the field), the field placed at once
@@ -186,4 +187,95 @@
  .plans-phone__head, .plans-phone__tab, .plans-phone__window, .plans-phone__next, .plans-phone__feature-remove,
  .plans-phone__switch > span:first-child, .plans-phone__switch > span:first-child::before { transition:none; }
  .plans-phone__next:active:not(:disabled) { transform:none; }
+}
+
+@media (min-width:601px) {
+ .plans-phone { --plan-unit:min(.048828125vw,.0790513834svh); --row:clamp(60px,8svh,78px); --price-row:clamp(76px,10svh,96px); --gap-group:24px; --gap-foot:18px; --next:clamp(58px,7svh,70px); display:grid; grid-template-rows:minmax(0,1fr); place-items:center; padding:clamp(68px,9svh,110px) 32px; }
+ .plans-phone__column { position:static; width:min(100%,clamp(680px,72vw,1060px)); max-height:100%; min-height:0; padding:0; }
+ .plans-phone__head { margin-bottom:12px; }
+ .plans-phone__title-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding-bottom:36px; }
+ .ff .plans-phone__title-row h1 { margin:0; text-align:left; font-size:clamp(28px,2.3vw,36px); line-height:1.15; font-weight:500; letter-spacing:-.025em; }
+ .plans-phone__tabs { margin-top:12px; gap:24px; }
+ .plans-phone :is(input,textarea), .plans-phone .plans-phone__amount { font-size:clamp(19px,1.5vw,23px); }
+ .plan-features { margin-top:24px; }
+ .ff .plan-features h2 { margin:0 0 8px; font:600 18px/1.3 'Satoshi',sans-serif; color:#013f17; overflow-wrap:anywhere; }
+ .plan-features__item { display:grid; gap:2px; padding:6px 0; border-top:1px solid #dbe4de; }
+ .plans-phone .plan-features__item > input { height:40px; padding:6px 10px; font-size:18px; border-radius:8px; }
+ .plans-phone .plan-features textarea { margin:0 10px 6px 24px; width:calc(100% - 34px); min-height:32px; padding:4px 0; border-bottom:1px dashed #a2afa8; color:#53665a; font-size:16px; line-height:1.4; field-sizing:content; resize:none; }
+ .plans-phone .plan-features input:focus-visible { outline:2px solid #72ba90; outline-offset:-2px; }
+ .plans-phone .plan-features textarea:focus { border-color:#013f17; }
+ .plans-phone__caption, .plans-phone__includes { font-size:16px; line-height:20px; }
+ .plans-phone :is(.plans-phone__add,.plans-phone__tab,.plans-phone__actions) { font-size:18px; }
+ .plans-phone .plans-phone__switch { height:48px; gap:12px; font-size:clamp(19px,1.55vw,23px); line-height:1.2; }
+ .plans-phone__switch > span:first-child { width:68px; height:38px; padding:4px; }
+ .plans-phone__switch > span:first-child::before { width:30px; height:30px; }
+ .plans-phone__switch[aria-checked='true'] > span:first-child::before { transform:translateX(30px); }
+ .plans-phone__next { font-size:clamp(26px,2vw,32px); }
+ .plans-phone__bar { height:auto; padding:0; gap:20px; }
+ .plans-phone__bar > .plans-phone__add { margin:0; }
+ .plans-phone__tab { max-width:190px; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+ .plans-phone__tab[aria-selected='true'] { background:transparent; }
+ .plans-phone__tab-indicator { position:absolute; inset:0; border-radius:inherit; background:#e0f7e9; transform-origin:left center; pointer-events:none; }
+ .plans-phone__tab > span, .plans-phone__tab-check { position:relative; z-index:1; }
+ .plans-phone__tab-check { color:#167347; font-size:14px; }
+ .plans-phone .plans-phone__amount { align-items:center; height:auto; gap:3px; }
+ .plans-phone .plans-phone__amount input { height:1.4em; font-size:clamp(22px,1.75vw,27px); line-height:1.4; font-weight:600; }
+ .plans-phone__price { gap:4px; }
+ .plans-phone__window { padding-bottom:4px; }
+ .plans-phone__actions { margin-inline-start:auto; padding:0; gap:clamp(16px,2vw,28px); }
+ .plans-phone .plans-editor__back { position:absolute; bottom:24px; left:32px; border:0; background:transparent; color:inherit; font:inherit; }
+ .plans-phone[data-preview] .plans-editor__back { visibility:hidden; }
+ .plans-phone[data-preview] .plans-phone__preview-layout { padding:32px 5vw; }
+ .ff .plans-phone .plans-preview header h1 { font-size:clamp(32px,3vw,56px); }
+ .plans-phone[data-preview] .plans-preview__grid { flex:0 0 auto; margin-inline:auto; }
+}
+@media (min-width:960px) {
+ .plans-phone:not([data-preview]) {
+  --next:clamp(64px,8svh,76px);
+  inset-block:calc(var(--setup-nav-top) + var(--setup-nav-height)) clamp(56px,9svh,110px);
+  grid-template-columns:min(50vw,660px);
+  grid-template-rows:min(100%,clamp(480px,71svh,842px));
+  align-content:safe center;
+  align-items:stretch;
+  justify-content:center;
+  padding:16px 32px;
+  overflow:clip;
+ }
+ .plans-phone:not([data-preview]) .plans-phone__column { grid-area:1 / 1; width:100%; min-width:0; max-height:100%; }
+ .plans-phone:not([data-preview]) .plans-phone__scroll { margin-inline:-4px; }
+ .plans-phone:not([data-preview]) .plans-phone__window { padding:4px; scroll-padding-block:6px; }
+ .plans-phone:not([data-preview]) .plans-phone__rail { right:-4px; }
+ .plans-phone:not([data-preview]) .plans-editor__back { position:fixed; }
+ .plans-phone .plans-phone__switch { height:52px; font-size:clamp(22px,1.7vw,26px); }
+ .plans-phone__switch > span:first-child { width:76px; height:42px; }
+ .plans-phone__switch > span:first-child::before { width:34px; height:34px; }
+ .plans-phone__switch[aria-checked='true'] > span:first-child::before { transform:translateX(34px); }
+ .plans-phone__next { font-size:clamp(28px,2.15vw,34px); }
+}
+@media (min-width:960px) and (max-height:800px) {
+ .plans-phone:not([data-preview]) { padding-block:4px; }
+}
+@media (min-width:601px) and (prefers-reduced-motion:no-preference) {
+ .plans-phone:not([data-entrance='held']) :is(.plans-phone__title-row,.plans-phone__tabs,.plans-phone__scroll,.plans-phone__next) {
+  animation:plans-desktop-arrive .36s cubic-bezier(.2,.8,.2,1) var(--arrival-delay,0ms) backwards;
+ }
+ .plans-phone__tabs { --arrival-delay:35ms; }
+ .plans-phone__scroll { --arrival-delay:65ms; }
+ .plans-phone__next { --arrival-delay:95ms; }
+ .plans-phone__tab-check { animation:plans-check-in .28s cubic-bezier(.2,.9,.3,1.25); }
+ @keyframes plans-desktop-arrive { from { opacity:.2; translate:0 10px; } }
+ @keyframes plans-check-in { from { opacity:0; transform:scale(.65); } }
+}
+
+/* Phones (owner, 2026-11-29): Preview Live sits at the left, on the page's
+   20px gutter, right under the title; "Add plan" moves to the right end of the
+   same row. The guide beside the title is a step bigger: 76px tall, not 64. */
+@media (max-width:600px) {
+ .plans-phone__switch { order:1; margin:0; }
+ .plans-phone__bar > .plans-phone__add { order:2; margin-left:auto; margin-right:-12px; }
+ .ff[data-flow-page='rewards'] .plans-phone .ff-guide-heading { grid-template-columns:minmax(0,1fr) 53px; }
+ .ff[data-flow-page='rewards'] .plans-phone .ff-guide-heading__dock { width:53px; height:76px; }
+ .ff[data-flow-page='rewards'] .plans-guide-shelf .support-shelf[data-guide-docked] {
+  --shelf-height:76px; --cover-height:76px; --cover-width:calc(76px * var(--guide-aspect,.6914498141)); height:76px;
+ }
 }

@@ -253,8 +253,9 @@ export function addRecap(g: Gsap, tl: Timeline, node: HTMLElement, from: string)
   // All three at rest, to be read.
   tl.addLabel('b3', b2 + 2);
 
-  // The three lift out, one after the other.
-  const bOut = b2 + 3.9;
+  // The three lift out, one after the other, a short beat after their figures land (about b2 + 1.75). The owner
+  // twice found them staying too long (2026-11-30): first 2.15s of rest, then 1.6s; now about 0.6s.
+  const bOut = b2 + 2.35;
   tl.to(clicks, { autoAlpha: 0, y: px(pose.clicks.y - 44), duration: 0.4, ease: 'power2.in' }, bOut)
     .to(revenue, { autoAlpha: 0, y: px(pose.revenue.y - 44), duration: 0.4, ease: 'power2.in' }, bOut + 0.06)
     .to(views, { autoAlpha: 0, y: px(-44), duration: 0.4, ease: 'power2.in' }, bOut + 0.12);
@@ -270,8 +271,9 @@ export function addRecap(g: Gsap, tl: Timeline, node: HTMLElement, from: string)
     .fromTo(chips, { xPercent: -101 }, { xPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.16 }, c + 0.75)
     .fromTo(chipHolds, { xPercent: 101 }, { xPercent: 0, duration: 0.6, ease: 'power3.out', stagger: 0.16 }, c + 0.75);
 
-  // It all lifts away, and the sky after it: the homepage is next.
-  const end = c + 3.9;
+  // It all lifts away, and the sky after it: the homepage is next. As with the three, a short beat after its last
+  // chip lands (about c + 1.7): 0.8s of rest, down from 2.2s and then 1.6s (2026-11-30, the owner).
+  const end = c + 2.5;
   tl.addLabel('end', end)
     .to(recap, { autoAlpha: 0, y: px(-24), duration: 0.45, ease: 'power2.in' }, end)
     .to(skip, { autoAlpha: 0, duration: 0.3, ease: 'power2.in' }, end)

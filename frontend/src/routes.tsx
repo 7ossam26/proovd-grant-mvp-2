@@ -17,6 +17,7 @@ import { AdminSignIn } from './features/admin/AdminSignIn.js';
 import { SectionPlaceholder, AdminAddressRetired } from './features/admin/SectionPlaceholder.js';
 import { FoundersPanel } from './features/admin/founders/FoundersPanel.js';
 import { AffiliatesPanel } from './features/admin/affiliates/AffiliatesPanel.js';
+import { SettingsPanel } from './features/admin/settings/SettingsPanel.js';
 import { RequireRole, RedirectIfAuthenticated } from './lib/routeGuards.js';
 import { roleHome } from './lib/session.js';
 import { CampaignBuild } from './surfaces/founder/CampaignBuild.js';
@@ -250,12 +251,15 @@ const rootChildren: RouteObject[] = [
         only `support` path in this file was inside the `admin` group below,
         which makes it `/admin/support`.
 
-        Inside `PublicLayout` and outside every guard, because the pages that
-        link to it include the draft-token flow (no session until §10's claim)
-        and a global error boundary that can catch anything. Sending somebody
-        whose page just broke to a sign-in form is not a support path.
+        Outside every guard, because the pages that link to it include the
+        draft-token flow (no session until §10's claim) and a global error
+        boundary that can catch anything. Sending somebody whose page just
+        broke to a sign-in form is not a support path.
+
+        Since 2026-11-30 it is drawn as the 404 page is (the owner: "I want the
+        help page to look like the 404 page"), so it lives beside it below,
+        outside this layout's header and footer.
       */
-      { path: 'support', element: <SupportPage /> },
       ...policyRoutes,
     ],
   },
@@ -372,6 +376,16 @@ const rootChildren: RouteObject[] = [
     element: (
       <RequireRole allow={['admin']} signInPath="/admin/signin">
         <AffiliatesPanel />
+      </RequireRole>
+    ),
+  },
+  {
+    // Admin's Settings tab (2026-11-30): the keys for the services Proovd runs on, today the Apify token, in the same
+    // frame as Founders and Affiliates.
+    path: 'admin/settings',
+    element: (
+      <RequireRole allow={['admin']} signInPath="/admin/signin">
+        <SettingsPanel />
       </RequireRole>
     ),
   },
@@ -1074,6 +1088,12 @@ const rootChildren: RouteObject[] = [
     // reason — a site nav is a list of things to probe.
     path: 'link-unavailable',
     element: <LinkUnavailable />,
+  },
+  {
+    // The help page, in the 404 page's own shell (2026-11-30): one answer, how to reach a person, with nothing
+    // crowding it. Still outside every guard (see the note in PublicLayout's children above).
+    path: 'support',
+    element: <SupportPage />,
   },
   {
     // Exception pages own a deliberately minimal shell. Keeping this catch-all

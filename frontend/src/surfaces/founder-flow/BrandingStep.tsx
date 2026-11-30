@@ -15,7 +15,7 @@ import { bonusReturn } from './bonusReturn.js';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { EVIDENCE_REJECTIONS, founderFlowPath } from '@proovd/shared';
-import { NO_ACTION, StatePanel } from '../../components/index.js';
+import { NO_ACTION, LoadFailure } from '../../components/index.js';
 import { fileRowIn, stageRelayIn } from '../../components/anim.js';
 import { SurfaceLoading } from '../../features/public/states.js';
 import {
@@ -57,7 +57,7 @@ export function BrandingStep() {
     return (
       <FlowPage pageId="branding" param={campaignId}>
         <div className="ff-brandlogo__state">
-          <StatePanel
+          <LoadFailure
             state="We could not open your campaign"
             whatHappened={setup.failure}
             next="Reload the page. Nothing you have saved is affected — this is only about reading it back."

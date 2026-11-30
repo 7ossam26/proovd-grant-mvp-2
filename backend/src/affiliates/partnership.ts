@@ -99,6 +99,7 @@ export interface CreatorPartnership {
 
   /** §18: first-post state. */
   firstPost: {
+    url: string | null;
     status: string | null;
     submittedAt: string | null;
     verifiedAt: string | null;
@@ -344,6 +345,8 @@ export async function buildCreatorPartnership(
     .select()
     .from(creatorBonuses)
     .where(eq(creatorBonuses.associationId, input.associationId))
+    // A Founder's raise is a new, higher offer (0113): the highest is the one that counts.
+    .orderBy(desc(creatorBonuses.additionalPercent))
     .limit(1);
 
   // §31.5 kit material for the campaign. Downloaded, never generated.
@@ -427,6 +430,7 @@ export async function buildCreatorPartnership(
             }
           : { applicable: false },
       firstPost: {
+        url: submission?.postUrl ?? null,
         status: submission?.status ?? null,
         submittedAt: submission?.submittedAt?.toISOString() ?? null,
         verifiedAt: submission?.verifiedAt?.toISOString() ?? null,

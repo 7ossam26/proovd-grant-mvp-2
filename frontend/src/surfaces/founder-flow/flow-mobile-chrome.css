@@ -26,3 +26,23 @@
   .ff:has(> .ff-mobile-nav:not([hidden])) .ff__top { display:none; }
   .ff:has(.ff-position[inert]) > .ff-mobile-nav { visibility:hidden; }
 }
+
+/* The Visuals step sets the desktop gutters and a 44px Help row. */
+.ff {
+ --setup-nav-top:calc(6.64svh - clamp(6px,1.25svh,14px)); --setup-nav-height:44px;
+ --setup-gutter-start:4.2vw; --setup-gutter-end:7.7vw; --setup-logo-width:clamp(112px,7.9vw,162px);
+ /* The logo artwork starts at x=5.124 in its 629-unit SVG viewBox. */
+ --setup-content-start:calc(var(--setup-gutter-start) + var(--setup-logo-width) * .008146);
+}
+.ff > .ff-setup-nav:not([hidden]) {
+ position:fixed; z-index:30; top:var(--setup-nav-top); left:var(--setup-gutter-start); right:var(--setup-gutter-end);
+ height:var(--setup-nav-height); pointer-events:none;
+}
+.ff-setup-nav > .ff-mobile-nav__main:not([hidden]) { display:flex; height:100%; align-items:center; justify-content:space-between; }
+.ff > .ff-setup-nav img { display:block; position:static; width:var(--setup-logo-width); height:auto; margin:0; transform:none; }
+.ff > .ff-setup-nav button {
+ position:static; display:block; width:auto; height:44px; min-height:44px; margin:0; padding:0; border:0; background:none;
+ color:#41ed98; font:900 clamp(18px,1.1vw,22px)/1.2 'Satoshi',sans-serif; letter-spacing:0; text-transform:uppercase;
+ text-decoration:underline; text-underline-offset:4px; cursor:pointer; pointer-events:auto; transform:none;
+}
+.ff:has(.ff-vc__scrim) > .ff-setup-nav { visibility:hidden; }

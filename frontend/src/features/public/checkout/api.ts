@@ -16,6 +16,30 @@ import type { CheckoutAnswersInput, CheckoutFormView } from '@proovd/shared';
 export interface QuoteRequest {
   rewardSku: string;
   billing: { country: string; postalCode: string; state?: string; city?: string; line1?: string };
+  /** The backer's own time zone (IANA), so the close time is said in it (2026-11-29). */
+  timeZone?: string;
+}
+
+/**
+ * The two charges still to come on an Idea campaign (2026-11-29, the checkout remake): $3 if the goal is reached,
+ * the rest once the app is out and working. Worded by the server, which keeps what was shown with the pre-order.
+ */
+export interface ChargeLater {
+  version: '2.0';
+  /** "I understand these two charges." */
+  label: string;
+  rows: Array<{ key: 'hold' | 'rest'; amount: string; condition: string; detail: string[] }>;
+  /** What is kept with the pre-order when the box is ticked. */
+  text: string;
+}
+
+/** The full pre-order terms, one tap away from the button (version 2.0). */
+export interface PreorderTerms {
+  version: '2.0';
+  title: string;
+  actionLabel: string;
+  paragraphs: Array<{ heading: string | null; text: string }>;
+  hash: string;
 }
 
 export interface Quote {
@@ -37,6 +61,20 @@ export interface Quote {
   sharingDisclosure: string;
   cancellationPath: string;
   capacity: { capCents: string; reservedSubtotalCents: string } | null;
+  /** The campaign's goal, in pre-orders. */
+  orderThreshold?: number | null;
+  /** A local test server's pre-order: a test card, and nothing at Stripe. */
+  simulated?: boolean;
+  /* ── The two-charge page (Idea campaigns; null on a Product one) ── */
+  holdAmount?: string | null;
+  restAmount?: string | null;
+  closeAt?: string;
+  closeLocal?: string;
+  closeLocalLong?: string;
+  closeUtc?: string;
+  releaseMonth?: string | null;
+  chargeLater?: ChargeLater | null;
+  terms?: PreorderTerms | null;
 }
 
 export interface PreorderRequest {
@@ -48,8 +86,15 @@ export interface PreorderRequest {
   /** Their answers to the checkout form's questions. */
   form: CheckoutAnswersInput;
   operationalSharingAck: boolean;
-  founderMarketingConsent: boolean;
-  newsletterConsent: boolean;
+  /** They ticked "I understand these two charges." (`Quote.chargeLater`). */
+  chargeLaterAck?: boolean;
+  /** The terms they were shown, so the server keeps those and refuses if they changed. */
+  termsVersion?: '2.0';
+  termsHash?: string;
+  timeZone?: string;
+  /** Asked on the saved page instead now; omitted is no (2026-11-29). */
+  founderMarketingConsent?: boolean;
+  newsletterConsent?: boolean;
   paymentMethodId: string;
   requestId?: string;
 }
@@ -69,6 +114,16 @@ export interface PreorderSuccess {
   statementDescriptor: string;
   magicLinkUrl: string;
   suspectedDuplicate: boolean;
+  /* ── The two-charge page (Idea campaigns) ── */
+  holdAmount?: string | null;
+  restAmount?: string | null;
+  closeAt?: string;
+  closeLocal?: string;
+  closeLocalLong?: string;
+  closeUtc?: string;
+  releaseMonth?: string | null;
+  orderThreshold?: number | null;
+  chargeLater?: ChargeLater | null;
 }
 
 export interface PreorderError {
@@ -116,6 +171,31 @@ export async function submitPreorder(
   });
   if (res.ok) return { ok: true, success: (await res.json()) as PreorderSuccess };
   return { ok: false, error: await readError(res) };
+}
+
+/** Which of the two optional asks on the saved page. */
+export type OptionalConsent = 'founder_marketing' | 'newsletter';
+
+/**
+ * Says yes (or takes it back) to one of the optional asks on the saved page (2026-11-29): behind the backer's own
+ * magic link, for their own pre-order. Each is its own, and nothing is chosen until it is tapped.
+ */
+export async function saveOptionalConsent(
+  token: string,
+  reservationId: string,
+  input: { consent: OptionalConsent; value: boolean; shownText: string },
+): Promise<{ ok: true } | { ok: false }> {
+  try {
+    const res = await fetch(`/api/link/${encodeURIComponent(token)}/reservations/${encodeURIComponent(reservationId)}/optional-consents`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(input),
+    });
+    return res.ok ? { ok: true } : { ok: false };
+  } catch {
+    return { ok: false };
+  }
 }
 
 async function readError(res: Response): Promise<PreorderError> {

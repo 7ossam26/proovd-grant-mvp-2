@@ -202,4 +202,10 @@ export * from './draft-credentials.js';
 // The Founder's notifications (migration 0093, 2026-11-19): the list a Founder
 // opens on their homepage, and which kinds of news they want in it.
 export * from './founder-notifications.js';
+// The Creator's notifications (migration 0111, 2026-11-29): only what a Creator
+// has read; the list itself is worked out from the records it is about.
+export * from './creator-notifications.js';
+export * from './creator-requests.js';
 export * from './image-optimization.js';
+// A service key Admin sets from the panel (migration 0116, 2026-11-30): Apify's.
+export * from './integrations.js';

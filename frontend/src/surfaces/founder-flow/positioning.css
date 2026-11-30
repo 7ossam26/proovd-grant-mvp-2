@@ -14,6 +14,10 @@
 .ff-position__field { display:block; box-sizing:border-box; width:100%; height:100%; margin:0; padding:3cqw 3.3cqw 15cqw; border:0; border-radius:inherit; outline:0; resize:none; background:transparent; color:#013f17; font:400 3.5cqw/1.4 'Satoshi',sans-serif; box-shadow:none; }
 .ff-position__field::placeholder { color:rgb(162 175 168 / 83%); opacity:1; }
 .ff-position__field { cursor:text; caret-color:#013f17; }
+/* No browser scrollbar: the problem and solution answers' own scroll mark is drawn beside the text instead
+   (ScrollMark.tsx, 2026-11-30, the owner: "make these scroll bars like the ones in the problem and solution ones"). */
+.ff-position__field { scrollbar-width:none; }
+.ff-position__field::-webkit-scrollbar { display:none; width:0; height:0; }
 .ff-position__field:focus { outline:0; box-shadow:none; }
 .ff-position__field:focus::placeholder { color:rgb(162 175 168 / 83%); opacity:1; }
 .ff-position__panel:focus-within { border-color:#013f17; }

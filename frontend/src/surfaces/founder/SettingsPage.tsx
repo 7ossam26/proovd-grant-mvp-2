@@ -45,17 +45,7 @@ import {
   W9_IS_PER_CAMPAIGN,
   settingsAbsence,
 } from '@proovd/shared';
-import {
-  Button,
-  Field,
-  Input,
-  Measure,
-  NO_ACTION,
-  Section,
-  StatePanel,
-  Tag,
-  Textarea,
-} from '../../components/index.js';
+import { Button, Field, Input, Measure, NO_ACTION, Section, StatePanel, Tag, Textarea, LoadFailure } from '../../components/index.js';
 import { SurfaceLoading, supportMailto } from '../../features/public/states.js';
 import { NotificationSettings } from '../notifications/NotificationSettings.js';
 import { PayoutOnboarding } from '../payouts/PayoutOnboarding.js';
@@ -405,7 +395,7 @@ export function SettingsPage() {
           <h1 className="h2" id="set-error">
             We could not load your account
           </h1>
-          <StatePanel
+          <LoadFailure
             state="We could not load your account"
             whatHappened={`${failure ?? 'The server did not return your record.'} Nothing about your account has changed.`}
             next="Reload the page. Your campaign, your payments, and the emails you receive are all unaffected."

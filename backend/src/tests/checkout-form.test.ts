@@ -172,7 +172,7 @@ async function seedCampaign(
 }
 
 const SETTINGS = {
-  job: 'stay on one task',
+  job: 'What do you mostly use today to stay on one task?',
   alternatives: ['Pomodoro apps', 'A kitchen timer'],
   segments: ['Freelancer', 'Student'],
 };
@@ -262,7 +262,7 @@ describe('the backend states the checkout form exactly as @proovd/shared does', 
       'a string',
       [],
       {},
-      { job: '  to   keep track of invoices?? ', alternatives: [' FreshBooks ', 'freshbooks', 'QuickBooks'], segments: ['Freelancer'] },
+      { job: '  How do you   track invoices?? ', alternatives: [' FreshBooks ', 'freshbooks', 'QuickBooks'], segments: ['Freelancer'] },
       { job: 'To-do lists', alternatives: [], segments: [] },
       { job: 7 },
       { job: 'x'.repeat(121) },
@@ -279,12 +279,12 @@ describe('the backend states the checkout form exactly as @proovd/shared does', 
       expect(restated.normalizeCheckoutSettings(raw), JSON.stringify(raw)).toEqual(shared.normalizeCheckoutSettings(raw));
     }
     expect(restated.normalizeCheckoutSettings(cases[5])).toEqual({
-      job: 'keep track of invoices',
+      job: 'How do you track invoices?',
       alternatives: ['FreshBooks', 'QuickBooks'],
       segments: ['Freelancer'],
     });
-    // "To-do lists" keeps its first word: only a "to" on its own is the question's.
-    expect(restated.normalizeCheckoutSettings(cases[6])).toEqual({ job: 'To-do lists', alternatives: [], segments: [] });
+    // Admin writes question 1 whole (2026-11-30): it is kept as written, ending with its question mark.
+    expect(restated.normalizeCheckoutSettings(cases[6])).toEqual({ job: 'To-do lists?', alternatives: [], segments: [] });
     expect(restated.normalizeCheckoutSettings({ alternatives: ['Only one'] })).toBe('invalid');
     expect(restated.normalizeCheckoutSettings({ job: '', alternatives: ['', '  '], segments: [] })).toBeNull();
   });
@@ -389,7 +389,7 @@ describe('Admin sets the checkout questions with the campaign page', () => {
     await putDesign(c.campaignId, { ideas: ['I wish it could plan my week'] }).expect(200);
 
     const saved = await putDesign(c.campaignId, {
-      checkout: { job: ' to stay on one task? ', alternatives: ['Pomodoro apps', ' A kitchen timer ', 'pomodoro apps'], segments: ['Freelancer', 'Student'] },
+      checkout: { job: ' What do you mostly use   today to stay on one task ', alternatives: ['Pomodoro apps', ' A kitchen timer ', 'pomodoro apps'], segments: ['Freelancer', 'Student'] },
     }).expect(200);
     expect(saved.body.design.checkout).toEqual(SETTINGS);
     // What was not sent is kept.
@@ -539,7 +539,7 @@ describe('a pre-order keeps the backer’s name and answers', () => {
     expect(row.backerPhone).toBeNull();
     expect(row.checkoutAnswers).toEqual({
       v: 1,
-      asked: { model: 'product', product: 'Timer pre1', job: 'stay on one task' },
+      asked: { model: 'product', product: 'Timer pre1', job: 'What do you mostly use today to stay on one task?' },
       uses: { kind: 'alternative', text: 'A kitchen timer' },
       feeling: 'somewhat',
       want: 'Finish one thing before I start the next.',

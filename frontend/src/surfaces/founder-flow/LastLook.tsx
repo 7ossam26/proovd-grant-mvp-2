@@ -105,7 +105,7 @@ import {
   founderFlowPath,
   type FounderAnswerEntry,
 } from '@proovd/shared';
-import { StatePanel, NO_ACTION } from '../../components/index.js';
+import { NO_ACTION, LoadFailure } from '../../components/index.js';
 import { SurfaceLoading } from '../../features/public/states.js';
 import { lastLookIntro } from '../../components/anim.js';
 import { FlowPage, HelpDrawer, flowDirection, useFlowNav } from './FlowPage.js';
@@ -275,7 +275,7 @@ function Screen({
 
       {failure ? (
         <div className="ff-ll__state">
-          <StatePanel
+          <LoadFailure
             state="We could not open your campaign"
             whatHappened={failure}
             next="Reload the page. Nothing you have saved is affected — this is only about reading it back."

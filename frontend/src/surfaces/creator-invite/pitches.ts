@@ -9,7 +9,7 @@
  * partnership is on once the Founder accepts too.
  */
 
-import { answerMatch, handInMatchPost, type AccountPitch, type AccountPost } from '../creator/api.js';
+import { answerMatch, editMatchPost, handInMatchPost, removeMatchPost, type AccountPitch, type AccountPost, type CreatorRequest, type PitchMedia } from '../creator/api.js';
 import { creatorDetailsWith, leaderboardWith, moneyProgressAt } from '../founder/founder-home-data.js';
 import { tourNote } from '../tour/tour.js';
 import type { Invite } from './invite.js';
@@ -32,15 +32,24 @@ export interface Pitch {
   competition: string | null;
   /** Percent of each sale through the Creator's link. */
   commission: number | null;
+  /**
+   * The extra percent the Founder gifted them on their own sales (2026-11-29, the owner: it has to show on their
+   * Money made), from then until the campaign ends. Absent when there is none.
+   */
+  bonus?: number;
+  /** What they asked the Founder from this campaign's page, newest first, with each answer (2026-11-29). */
+  requests?: readonly CreatorRequest[];
   /** Dollars on every reservation, when the campaign pays one. */
   reservationBonus: number | null;
   effort: Effort | null;
+  /** Sample cover art; playable interviews come from the recording in media. */
   interview: string | null;
+  media?: PitchMedia;
   shots: string[];
   logo: string | null;
   colors: string[];
   tones: { label: string; color: string }[];
-  socials: { instagram?: string; tiktok?: string; discord?: string };
+  socials: { instagram?: string; tiktok?: string; x?: string; youtube?: string; discord?: string; website?: string };
   meetingUrl: string | null;
   /**
    * A campaign the Creator is already running: how far in it is, how much of
@@ -51,9 +60,18 @@ export interface Pitch {
   running?: { day: number; days: number; raised: number; clicks: number; sales: number; orders: number; rank: number | null };
   /** Where a real match stands. Only an account's pitches carry it; the sample's never do. */
   match?: PitchMatch;
+  /**
+   * The campaign's goal (2026-11-29, the owner: "the affiliate should also know the goal in the pitch"): how many
+   * backers it needs, in how many days. Absent while the founder has set none.
+   * `creators`: how many other creators are going for it with them (2026-11-30).
+   */
+  goal?: { backers: number; days: number; creators?: number };
 }
 
 /** A real match (2026-11-16): both answers, and the Creator's link once both accepted. */
+export type ScriptPitch = Pick<Pitch, 'id' | 'product' | 'founder' | 'tagline' | 'problem' | 'solution' | 'story'>;
+export type KitPitch = ScriptPitch & Pick<Pitch, 'shots' | 'media' | 'interview' | 'colors' | 'tones' | 'logo'>;
+
 export interface PitchMatch {
   decision: Decision | null;
   founderDecision: Decision | null;
@@ -102,9 +120,12 @@ export function pitchFromAccount(row: AccountPitch): Pitch {
     story: row.story,
     competition: row.competition,
     commission: row.commission,
+    ...(row.bonus ? { bonus: row.bonus } : {}),
+    ...(row.requests ? { requests: row.requests } : {}),
     reservationBonus: null,
     effort: null,
     interview: null,
+    ...(row.media && { media: row.media }),
     shots: row.shots,
     logo: row.logo,
     colors: row.colors,
@@ -115,8 +136,17 @@ export function pitchFromAccount(row: AccountPitch): Pitch {
     // Founder's and the affiliate's dashboards follow the sim).
     ...(row.sim ? { running: simRunning(row.sim) } : row.running ? { running: row.running } : {}),
     match: { decision: row.decision, founderDecision: row.founderDecision, state: row.state, link: row.link, posts: row.posts ?? [] },
+    ...(row.goal ? { goal: row.goal } : {}),
   };
 }
+
+/** Who the goal is across, as the pitch says it: "The goal across you and 4 creators"; with no one else on it yet, just "The goal". */
+export const goalAcross = (goal: NonNullable<Pitch['goal']>): string =>
+  goal.creators ? `The goal across you and ${goal.creators} ${goal.creators === 1 ? 'creator' : 'creators'}` : 'The goal';
+
+/** The goal as the pitch says it: "150 backers in 14 days". */
+export const goalWords = (goal: NonNullable<Pitch['goal']>): string =>
+  `${goal.backers.toLocaleString('en-US')} ${goal.backers === 1 ? 'backer' : 'backers'} in ${goal.days} ${goal.days === 1 ? 'day' : 'days'}`;
 
 const CLIPZY = '/assets/creator-invite/clipzy';
 /** Stand-in faces until founders have their own: the affiliates from the founder dash, by the names it gives them. */
@@ -126,21 +156,28 @@ const clipzy: Pitch = {
   id: 'clipzy',
   product: 'Clipzy',
   founder: 'Frozair',
-  founderPhoto: `${CLIPZY}/founder.webp`,
+  founderPhoto: null,
   tagline: 'Make captioned social media videos, right from your phone.',
   problem: 'Turning Twitch clips into captioned vertical videos takes time and editing skills that many streamers don’t have.',
   solution: 'Clipzy turns Twitch clips into captioned vertical videos, making them easier to share on social media. Streamers can spend less time editing and more time creating.',
   story: 'I’m building Clipzy to help streamers turn their Twitch clips into captioned vertical videos. The idea is simple: make it easier to share great moments beyond the stream. I want creators to spend less time editing and more time doing what they love.',
   competition: 'Streamers can use clipping tools or general video editors to turn their Twitch clips into social content. Clipzy focuses on a simple workflow for creating captioned vertical videos with less manual editing.',
   commission: CREATOR_SHARE,
+  goal: { backers: 150, days: 14, creators: 4 },
   reservationBonus: 2,
   effort: 'Easy',
-  interview: `${CLIPZY}/interview.webp`,
-  shots: [1, 2, 3, 4].map(n => `${CLIPZY}/shot-${n}.webp`),
-  logo: `${CLIPZY}/logo.png`,
+  interview: null,
+  media: {
+    visuals: [],
+    audio: { src: CLIPZY + '/sample-interview.mp3', contentType: 'audio/mpeg' },
+    transcript: "Why build this for streamers? After a stream, you can spend the rest of the evening trimming a clip and lining up captions. I wanted to be able to pick a moment on my phone, see it as a vertical video, and share it while people still remember the stream.",
+  },
+  shots: [],
+  // A logo is something the Founder uploads (2026-11-30): the sample shows what a pitch without one shows.
+  logo: null,
   colors: ['#9146ff', '#3ccdb4', '#1c1b22', '#fafafa'],
   tones: [{ label: 'Luxurious', color: '#f6fca0' }, { label: 'Youthful', color: '#e1f8fb' }],
-  socials: { instagram: 'https://instagram.com/clipzy', tiktok: 'https://tiktok.com/@clipzy', discord: 'https://discord.gg/clipzy' },
+  socials: { website: 'https://clipzy.app', instagram: 'https://instagram.com/clipzy', x: 'https://x.com/clipzy', tiktok: 'https://tiktok.com/@clipzy', discord: 'https://discord.gg/clipzy' },
   meetingUrl: null,
   // Already live: once the Creator accepts, Management shows where they come in among its creators.
   running: { day: 9, days: 30, raised: 40, clicks: 410, sales: 776.88, orders: 16, rank: 5 },
@@ -173,13 +210,14 @@ const hypecut: Pitch = {
   product: 'Hypecut',
   founder: 'Marc',
   founderPhoto: `${DASH}/creator-locs.webp`,
-  // Its one line, which every campaign has; otherwise only product shots.
+  // Its one line, which every campaign has; otherwise only product shots (none since Clipzy's sample shots went, 2026-11-30).
   tagline: 'Turn your stream’s best moments into Shorts, Reels and TikToks.',
   problem: null,
   solution: null,
   story: null,
   competition: null,
   commission: CREATOR_SHARE,
+  goal: { backers: 120, days: 14, creators: 2 },
   reservationBonus: null,
   effort: null,
   interview: null,
@@ -217,6 +255,7 @@ export const SAMPLE_PITCHES: readonly Pitch[] = [
     story: null,
     competition: null,
     commission: CREATOR_SHARE,
+    goal: { backers: 200, days: 14, creators: 6 },
     reservationBonus: null,
     effort: 'Medium',
     interview: null,
@@ -238,6 +277,7 @@ export const SAMPLE_PITCHES: readonly Pitch[] = [
     story: 'I ran out of money every March at university. Budgetly is the app I wanted then: one number each week, and nothing to set up.',
     competition: null,
     commission: CREATOR_SHARE,
+    goal: { backers: 250, days: 14, creators: 3 },
     reservationBonus: 1,
     effort: 'Easy',
     interview: null,
@@ -258,7 +298,7 @@ export const SAMPLE_PITCHES: readonly Pitch[] = [
  * else the first sentence of how it solves the problem, cut at its first
  * comma when it runs long.
  */
-export function aboutFor(pitch: Pitch): string | null {
+export function aboutFor(pitch: Pick<Pitch, 'tagline' | 'solution'>): string | null {
   if (pitch.tagline) return pitch.tagline;
   if (!pitch.solution) return null;
   const sentence = pitch.solution.match(/^.+?[.!?](?=\s|$)/)?.[0] ?? pitch.solution;
@@ -283,6 +323,7 @@ export const SAMPLE_RUNNING: readonly Pitch[] = [
     story: 'I started investing with $3 a week in my second year. Stackd is that habit, made automatic.',
     competition: null,
     commission: CREATOR_SHARE,
+    goal: { backers: 180, days: 14, creators: 5 },
     reservationBonus: 1,
     effort: 'Easy',
     interview: null,
@@ -298,13 +339,14 @@ export const SAMPLE_RUNNING: readonly Pitch[] = [
     id: 'notely',
     product: 'Notely',
     founder: 'David',
-    founderPhoto: '/assets/creator-matches/david-portrait.png',
+    founderPhoto: '/assets/creator-matches/david-portrait.webp',
     tagline: 'Turn a lecture recording into revision notes in a minute.',
     problem: 'Revising from a two-hour lecture recording takes longer than the lecture did.',
     solution: 'Notely listens to the recording and writes the notes, with the bits the lecturer stressed marked for revision.',
     story: null,
     competition: null,
     commission: CREATOR_SHARE,
+    goal: { backers: 100, days: 14, creators: 3 },
     reservationBonus: null,
     effort: 'Medium',
     interview: null,
@@ -322,7 +364,9 @@ export const SAMPLE_RUNNING: readonly Pitch[] = [
 export const runningFor = (invite: Invite): readonly Pitch[] => (invite.sample ? SAMPLE_RUNNING : []);
 
 /** What a running campaign has earned the Creator so far. */
-export const earnedFrom = (pitch: Pitch): number => (pitch.running ? Math.round(pitch.running.sales * (pitch.commission ?? 0)) / 100 : 0);
+/** What their sales through their link have earned them: their percent and any bonus the Founder gifted, on those sales. */
+export const cutOf = (pitch: Pitch): number => (pitch.commission ?? 0) + (pitch.bonus ?? 0);
+export const earnedFrom = (pitch: Pitch): number => (pitch.running ? Math.round(pitch.running.sales * cutOf(pitch)) / 100 : 0);
 
 /**
  * The pitches behind an invite: the sample's, or the account's. A partnership
@@ -358,24 +402,47 @@ export function statusWord(invite: Invite, pitch: Pitch): string {
 
 /* ── The steps of a pitch's click-through ─────────────────────────────────── */
 
-export type PitchStage = 'intro' | 'problem' | 'solution' | 'cake' | 'headstart' | 'headsup';
+export type PitchStage = 'intro' | 'problem' | 'solution' | 'cake' | 'headstart' | 'story' | 'ready' | 'headsup';
 
-/** Only the steps a pitch has something for; the intro and the heads-up always. */
+export function hasFounderKit(pitch: KitPitch) {
+  return Boolean(pitch.media?.visuals.length || pitch.shots.length || pitch.media?.audio || pitch.media?.transcript || pitch.interview || pitch.logo || pitch.colors.length || pitch.tones.length);
+}
+
+/**
+ * Only the steps a pitch has something for; the intro, what Proovd made ready (2026-11-30) and the heads-up always.
+ *
+ * Everything the founder gave is shown, each piece on its own, grouped so it is
+ * a few clicks and not one a piece (2026-11-29, the owner): the head start has
+ * the logo, the colours, the brand voice and every product shot and video; the
+ * story has the founder's story and their interview, with what they said.
+ */
 export function stagesOf(pitch: Pitch): PitchStage[] {
+  const brand = Boolean(pitch.media?.visuals.length || pitch.shots.length || pitch.logo || pitch.colors.length || pitch.tones.length);
+  const story = Boolean(pitch.story || pitch.media?.audio || pitch.media?.transcript || pitch.interview);
   return [
     'intro',
     ...(pitch.problem ? ['problem' as const] : []),
     ...(pitch.solution ? ['solution' as const] : []),
     ...(pitch.commission != null ? ['cake' as const] : []),
-    ...(pitch.effort || pitch.interview || pitch.shots.length || pitch.logo ? ['headstart' as const] : []),
+    ...(pitch.effort || brand ? ['headstart' as const] : []),
+    ...(story ? ['story' as const] : []),
+    'ready',
     'headsup',
   ];
 }
 
-/** How full the bar along the bottom is on each step. A full pitch keeps the design's own stops. */
+/**
+ * How full the bar along the bottom is on each step. A pitch with the design's six beats keeps the design's own
+ * stops, and Proovd's beat (2026-11-30), which the design didn't have, fills halfway between the two around it.
+ */
 const DESIGN_STOPS = [0.02, 0.25, 0.425, 0.595, 0.89, 1];
 export function progressAt(stages: readonly PitchStage[], at: number): number {
-  if (stages.length === DESIGN_STOPS.length) return DESIGN_STOPS[at] ?? 1;
+  const own = stages.filter(stage => stage !== 'ready');
+  if (own.length === DESIGN_STOPS.length) {
+    const before = stages.slice(0, at + 1).filter(stage => stage !== 'ready').length - 1;
+    if (stages[at] !== 'ready') return DESIGN_STOPS[before] ?? 1;
+    return ((DESIGN_STOPS[before] ?? 0) + (DESIGN_STOPS[before + 1] ?? 1)) / 2;
+  }
   return at === 0 ? 0.02 : at / (stages.length - 1);
 }
 
@@ -424,8 +491,18 @@ export const takeHeldDecisions = (): Record<string, Decision> => {
 
 /* ── Posts the Creator submits for a campaign ─────────────────────────────── */
 
-export type PostPlatform = 'tiktok' | 'instagram' | 'youtube' | 'other';
-const isPostPlatform = (value: string | null): value is PostPlatform => value === 'tiktok' || value === 'instagram' || value === 'youtube' || value === 'other';
+export const POST_CHANNEL_NAMES = {
+  tiktok: 'TikTok', instagram: 'Instagram', youtube: 'YouTube', x: 'X', newsletter: 'Newsletter or blog',
+  podcast: 'Podcast', community: 'Community', course: 'Course', student: 'Student group', niche_marketer: 'Niche marketing', other: 'Other',
+} as const;
+export type PostPlatform = keyof typeof POST_CHANNEL_NAMES;
+export const isPostPlatform = (value: string | null): value is PostPlatform => !!value && Object.hasOwn(POST_CHANNEL_NAMES, value);
+const PROFILE_CHANNELS: Record<string, PostPlatform> = {
+  newsletter_blog_operator: 'newsletter', podcast_host: 'podcast', community_owner: 'community', course_instructor: 'course', student_affiliate: 'student',
+};
+export function startingPlatform(value: string | null): PostPlatform {
+  return isPostPlatform(value) ? value : value && Object.hasOwn(PROFILE_CHANNELS, value) ? PROFILE_CHANNELS[value]! : 'other';
+}
 export const POST_PLATFORMS: readonly { id: PostPlatform; label: string }[] = [
   { id: 'tiktok', label: 'TikTok' },
   { id: 'instagram', label: 'Instagram' },
@@ -438,7 +515,27 @@ export interface SubmittedPost {
   at: string;
   /** An account's post: where Proovd's check of it stands (§17). The sample's have none. */
   status?: string;
+  /** An account's post: its id on the server, which it is changed or taken back by. */
+  id?: string;
+  /** What they wrote about it (2026-11-30): a caption, and where and how it went out. */
+  caption?: string | null;
+  description?: string | null;
 }
+
+/*
+ * A post that is not a link to a public post (2026-11-30, the owner: "a creator who is not a content creator who
+ * can just link his content like student clubs or communities"): a file, or one that went out on a channel with no
+ * post of its own to link to. Its Creator writes a caption and a description for it, which the Founder sees.
+ */
+const LINKED_PLATFORMS: readonly PostPlatform[] = ['tiktok', 'instagram', 'youtube', 'x'];
+export const writesAbout = (platform: PostPlatform, file: boolean): boolean => file || !LINKED_PLATFORMS.includes(platform);
+export const POST_CAPTION_MAX = 220;
+export const POST_DESCRIPTION_MAX = 1500;
+
+/** What a handed-in post is changed by: an account's post by its id, any other by when it was handed in. */
+export const postKey = (post: SubmittedPost): string => post.id ?? post.at;
+/** Where Proovd's check of it lets its Creator still change it or take it back: not under review, not removed by Proovd. */
+export const canChangePost = (post: SubmittedPost): boolean => !post.status || ['submitted', 'passed', 'correction_needed'].includes(post.status);
 
 /** Where a post's link points, read off its address; null when it isn't a web address at all. */
 export function platformOfLink(link: string): PostPlatform | null {
@@ -450,6 +547,8 @@ export function platformOfLink(link: string): PostPlatform | null {
   } catch {
     return null;
   }
+  if (host === 'x.com' || host === 'twitter.com' || host === 'mobile.twitter.com') return 'x';
+  if (host === 'open.spotify.com' || host === 'podcasts.apple.com') return 'podcast';
   if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) return 'tiktok';
   if (host === 'instagram.com' || host.endsWith('.instagram.com')) return 'instagram';
   if (host === 'youtu.be' || host === 'youtube.com' || host.endsWith('.youtube.com')) return 'youtube';
@@ -472,6 +571,9 @@ export function postsFor(invite: Invite, pitch: Pitch): readonly SubmittedPost[]
       platform: isPostPlatform(post.channel) ? post.channel : platformOfLink(post.url) ?? 'other',
       at: post.submittedAt,
       status: post.status,
+      id: post.id,
+      caption: post.caption ?? null,
+      description: post.description ?? null,
     }));
   }
   if (invite.sample) {
@@ -510,9 +612,49 @@ export async function handInPost(invite: Invite, pitch: Pitch, post: SubmittedPo
     submitPost(invite, pitch, post);
     return;
   }
-  const { post: saved } = await handInMatchPost(pitch.id, { url: post.url, channel: post.platform });
+  const { post: saved } = await handInMatchPost(pitch.id, {
+    url: post.url,
+    channel: post.platform,
+    ...(post.caption ? { caption: post.caption } : {}),
+    ...(post.description ? { description: post.description } : {}),
+  });
   const others = (matchOf(invite, pitch)?.posts ?? []).filter(item => item.id !== saved.id);
   updateMatch(invite, pitch.id, { posts: [saved, ...others] });
+}
+
+/** Keeps a change to the posts handed in this visit, as `submitPost` keeps a new one. */
+function changeHeldPosts(invite: Invite, pitch: Pitch, change: (posts: SubmittedPost[]) => SubmittedPost[]) {
+  const next = change([...postsFor(invite, pitch)]);
+  if (!invite.practice) heldPosts.set(pitch.id, next);
+  if (!invite.sample) return;
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(postsKey(invite)) ?? '{}') as Record<string, SubmittedPost[]>;
+    window.sessionStorage.setItem(postsKey(invite), JSON.stringify({ ...saved, [pitch.id]: next }));
+  } catch { /* kept for this page only */ }
+}
+
+/**
+ * Changes what the Creator wrote about a post they handed in, and where it went up (2026-11-30). An account's is
+ * saved to the server, which keeps the post itself as it was handed in; the sample's for the visit. Rejects with
+ * the server's words when it was not changed.
+ */
+export async function editPost(invite: Invite, pitch: Pitch, key: string, patch: { caption: string; description: string; platform: PostPlatform }): Promise<void> {
+  if (!invite.account) {
+    changeHeldPosts(invite, pitch, posts => posts.map(post => (postKey(post) === key ? { ...post, caption: patch.caption || null, description: patch.description || null, platform: patch.platform } : post)));
+    return;
+  }
+  const { post: saved } = await editMatchPost(pitch.id, key, { caption: patch.caption, description: patch.description, channel: patch.platform });
+  updateMatch(invite, pitch.id, { posts: (matchOf(invite, pitch)?.posts ?? []).map(item => (item.id === saved.id ? saved : item)) });
+}
+
+/** Takes a post back (2026-11-30): an account's on the server, where it stops counting; the sample's for the visit. */
+export async function removePost(invite: Invite, pitch: Pitch, key: string): Promise<void> {
+  if (!invite.account) {
+    changeHeldPosts(invite, pitch, posts => posts.filter(post => postKey(post) !== key));
+    return;
+  }
+  await removeMatchPost(pitch.id, key);
+  updateMatch(invite, pitch.id, { posts: (matchOf(invite, pitch)?.posts ?? []).filter(item => item.id !== key) });
 }
 
 export const takeHeldPosts = (): Record<string, SubmittedPost[]> => {

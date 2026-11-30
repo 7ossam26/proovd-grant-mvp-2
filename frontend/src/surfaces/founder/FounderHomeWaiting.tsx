@@ -129,6 +129,8 @@ export function HomeWaiting({ groups, lead = 'Your creators are', line = 'once y
     const frameBox = root.getBoundingClientRect();
     const word = box.getBoundingClientRect();
     const used: SVGPathElement[] = [];
+    /** Where each picture's line arrives: under it for a picture above the word, at its left for one beside it. */
+    const ends: string[] = [];
     if (frameBox.width) {
       const k = FRAME_W / frameBox.width;
       const at = { left: (word.left - frameBox.left) * k, right: (word.right - frameBox.left) * k, top: (word.top - frameBox.top) * k, bottom: (word.bottom - frameBox.top) * k };
@@ -139,6 +141,7 @@ export function HomeWaiting({ groups, lead = 'Your creators are', line = 'once y
         drawn[i]?.setAttribute('d', d);
         reveals[i]?.setAttribute('d', d);
         if (slot && reveals[i]) used.push(reveals[i]!);
+        if (slot) ends.push(slot.x > at.right ? '0% 50%' : '50% 100%');
       }
     }
     if (!gsap) return;
@@ -165,18 +168,23 @@ export function HomeWaiting({ groups, lead = 'Your creators are', line = 'once y
     moves
       // The word, a letter at a time, up from under the box's foot.
       .fromTo(letters, { yPercent: 120, rotate: 10, autoAlpha: 0 }, { yPercent: 0, rotate: 0, autoAlpha: 1, duration: 0.65, ease: 'back.out(2.2)', stagger: 0.035 }, start)
-      // A line out of the box to each picture, then the picture out of the line's end.
-      .fromTo(used, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.8, ease: 'power2.inOut', stagger: 0.14 }, start + 0.55)
-      .fromTo(photos, { scale: 0, rotate: -16, autoAlpha: 0 }, { scale: 1, rotate: 0, autoAlpha: 1, duration: 0.7, ease: 'back.out(2.4)', stagger: 0.14 }, start + 1.15);
+      // A line drawn out of the box to each picture (the dash runs 1 → 0 along the path, so GSAP must not round it
+      // to whole pixels: rounded, the line jumped from hidden to whole halfway through, owner 2026-11-29)…
+      .fromTo(used, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.8, ease: 'power2.inOut', stagger: 0.16, autoRound: false }, start + 0.55);
+    // …and the moment it reaches its picture, the picture bounces out of the line's end.
+    photos.forEach((photo, i) => {
+      moves.fromTo(photo, { scale: 0, rotate: i % 2 ? 14 : -14, autoAlpha: 0, transformOrigin: ends[i] ?? '50% 100%' },
+        { scale: 1, rotate: 0, autoAlpha: 1, duration: 0.9, ease: 'elastic.out(1.1, 0.45)' }, start + 0.55 + 0.74 + i * 0.16);
+    });
     // At rest, each picture floats a little, out of step with the others.
-    const floats = photos.map((photo, i) => gsap.to(photo, { y: i % 2 ? 7 : -7, rotate: i % 2 ? 1.5 : -1.5, duration: 2.1 + i * 0.35, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: start + 1.9 + i * 0.2 }));
+    const floats = photos.map((photo, i) => gsap.to(photo, { y: i % 2 ? 7 : -7, rotate: i % 2 ? 1.5 : -1.5, duration: 2.1 + i * 0.35, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: start + 2.35 + i * 0.2 }));
     if (list.length > 1) {
       // The turn ends as it began, backwards: the pictures go, the lines draw back in, the letters leave upward.
       const end = start + HOLD;
       moves
         .call(() => floats.forEach(float => float.kill()), [], end)
         .to(photos, { scale: 0.5, autoAlpha: 0, duration: 0.28, ease: 'back.in(2)', stagger: 0.05 }, end)
-        .to(used, { strokeDashoffset: 1, duration: 0.36, ease: 'power2.in', stagger: 0.05 }, end + 0.12)
+        .to(used, { strokeDashoffset: 1, duration: 0.36, ease: 'power2.in', stagger: 0.05, autoRound: false }, end + 0.12)
         .to(letters, { yPercent: -120, rotate: -8, autoAlpha: 0, duration: 0.32, ease: 'power2.in', stagger: 0.022 }, end + 0.34)
         .call(() => setTurn(value => value + 1), [], end + 0.74);
     }

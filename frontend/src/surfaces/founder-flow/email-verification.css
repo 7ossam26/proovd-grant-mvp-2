@@ -62,7 +62,7 @@
   display: block;
   width: 100%;
   min-width: 0;
-  height: 9.68cqw;
+  height: 1.45em;
   margin: 0;
   padding: 0;
   border: 0;
@@ -73,7 +73,7 @@
   font-family: 'Satoshi', sans-serif;
   font-size: 8.41cqw;
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.45;
   letter-spacing: -.035em;
   color: #013f17;
   caret-color: #013f17;
@@ -161,7 +161,7 @@
   .ff-verify__col { width: min(100%, 720px); }
   .ff-verify__head { font-size: clamp(32px, 5.4cqw, 42px); }
   .ff-verify__field { margin-top: 56px; padding-bottom: 20px; }
-  .ff-verify__input { height: 76px; font-size: clamp(32px, 8.4cqw, 60px); }
+  .ff-verify__input { font-size: clamp(32px, 8.4cqw, 60px); }
   .ff-verify__actions { width: 100%; margin-top: 48px; }
   .ff-verify__cta { height: 68px; font-size: 28px; border-radius: 14px; box-shadow: inset 0 3px 12px rgb(255 255 255 / 75%); }
 }

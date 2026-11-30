@@ -19,8 +19,14 @@ export function matchSummary(channels: readonly (string | null)[] | null): { cou
   return { count: channels.length, lines: summarizeAssignedCreatorTypes(channels)?.split(' · ') ?? [] };
 }
 
+/** One matched affiliate as this screen shows them: their kind of channel, and a face for the row under the line. */
+export interface MatchFace { platform: string | null; photo: string | null; handle: string | null }
+
 /** The pitch demo's sample campaign: its six sample creators, all on social media. */
-const SAMPLE_CHANNELS = REFERENCE_CREATOR_MATCHES.map(() => 'social_creator');
+const SAMPLE_MATCHES: MatchFace[] = REFERENCE_CREATOR_MATCHES.map((match) => ({ platform: 'social_creator', photo: match.avatar, handle: match.handle || match.name }));
+
+/** The faces row shows this many, then "+N" for the rest. */
+const FACES_SHOWN = 12;
 
 /*
   The matches are read ahead, from Your details (2026-11-26), so the match
@@ -28,25 +34,28 @@ const SAMPLE_CHANNELS = REFERENCE_CREATOR_MATCHES.map(() => 'social_creator');
   first, and the owner did not want to see it. The read is used once and then
   forgotten, so coming back to the screen reads it again.
 */
-const aheadOfTime = new Map<string, Promise<(string | null)[]>>();
-export function prefetchMatchChannels(campaignId: string): Promise<(string | null)[]> {
+const aheadOfTime = new Map<string, Promise<MatchFace[]>>();
+export function prefetchMatchChannels(campaignId: string): Promise<MatchFace[]> {
   let read = aheadOfTime.get(campaignId);
   if (!read) {
     // A partnership the affiliate ended is over, as the parade and the matches screen count it.
-    read = fetchMatches(campaignId).then(({ matches }) => matches.filter(match => match.state !== 'ended').map(match => match.platform));
+    read = fetchMatches(campaignId).then(({ matches }) => matches.filter(match => match.state !== 'ended').map(match => ({ platform: match.platform, photo: match.photo, handle: match.handle })));
     read.catch(() => aheadOfTime.delete(campaignId));
     aheadOfTime.set(campaignId, read);
   }
   return read;
 }
-function takeMatchChannels(campaignId: string): Promise<(string | null)[]> {
+function takeMatchChannels(campaignId: string): Promise<MatchFace[]> {
   const read = prefetchMatchChannels(campaignId);
   aheadOfTime.delete(campaignId);
   return read;
 }
 
+/** A face's stand-in where there is no picture: the first letter of their handle. */
+const initialOf = (face: MatchFace) => (Array.from((face.handle ?? '').replace(/^@/, '').trim())[0] ?? '').toUpperCase();
+
 const STICKER='/assets/match-sticker.png';
-const CUPID='/assets/match-cupid.png';
+const CUPID='/assets/match-cupid.webp';
 let artworkPreload:Promise<void>|null=null;
 export function preloadMatchArtwork():Promise<void> {
   if(typeof Image==='undefined') return Promise.resolve();
@@ -65,7 +74,8 @@ export function MatchStep() {
   const root=useRef<HTMLElement>(null);
   const leaving=useRef(false);
   const sample=PITCH_DEMO && campaignId==='reference';
-  const [channels,setChannels]=useState<(string|null)[]|null>(sample?SAMPLE_CHANNELS:null);
+  const [faces,setFaces]=useState<MatchFace[]|null>(sample?SAMPLE_MATCHES:null);
+  const channels=faces?faces.map(face=>face.platform):null;
   const [motion]=useState(wantsMotion);
   // The sticker has landed and is bobbing: the count may come in whenever the matches are read.
   const [introDone,setIntroDone]=useState(!motion);
@@ -73,7 +83,7 @@ export function MatchStep() {
   useEffect(()=>{
     if(sample)return;
     let cancelled=false;
-    void takeMatchChannels(campaignId).then(found=>{if(!cancelled)setChannels(found);}).catch(()=>{if(!cancelled)setChannels([]);});
+    void takeMatchChannels(campaignId).then(found=>{if(!cancelled)setFaces(found);}).catch(()=>{if(!cancelled)setFaces([]);});
     return()=>{cancelled=true;};
   },[campaignId,sample]);
   const advance=useCallback(()=>{
@@ -118,10 +128,12 @@ export function MatchStep() {
           items:host.querySelectorAll('.match-sequence__types p'),
           subtitle:host.querySelector('.match-sequence__subtitle'),
         }),0.3)
+        // Under the line, the affiliates' faces, each coming out from under the edge of the one before (2026-12-01).
+        .fromTo(host.querySelectorAll('[data-match-face]'),{autoAlpha:0,y:18,scale:.55},{autoAlpha:1,y:0,scale:1,duration:.5,ease:'back.out(1.9)',stagger:.075},'>-0.2')
         .to(result,{y:-40,autoAlpha:0,duration:.45,ease:'power2.in'},'+=3');
     },host);
     return()=>ctx.revert();
-  },[advance,channels,introDone,motion,parts]);
+  },[advance,faces,introDone,motion,parts]);
   const summary=matchSummary(channels);
   const count=summary && summary.count>0 ? summary.count : null;
   const lines=summary?.lines.length ? summary.lines : ['Finding the right creator types'];
@@ -136,7 +148,12 @@ export function MatchStep() {
     </div>}
     {/* Nothing stands in while the matches are read: the sticker covers that moment, or the page simply waits. */}
     {summary && <section className="match-sequence__result" data-match-result aria-label="Your affiliate matches">
-      <div className="match-sequence__copy"><div className="match-sequence__row"><h1>{count==null?'Matches pending':<><span data-match-count>{count}</span> {count===1?'Affiliate':'Affiliates'}</>}</h1><div className="match-sequence__types">{lines.map(line=><p key={line}>{line}</p>)}</div></div><p className="match-sequence__subtitle">{count ? 'In your category are ready to promote this' : 'We’re finding affiliates for your category'}</p></div>
+      <div className="match-sequence__copy"><div className="match-sequence__row"><h1>{count==null?'Matches pending':<><span data-match-count>{count}</span> {count===1?'Affiliate':'Affiliates'}</>}</h1><div className="match-sequence__types">{lines.map(line=><p key={line}>{line}</p>)}</div></div><p className="match-sequence__subtitle">{count ? 'In your category are ready to promote this' : 'We’re finding affiliates for your category'}</p>
+        {/* Who they are, at a glance (2026-12-01, the owner: "add the images of the affiliates under that sentence circles overlapping"). */}
+        {count ? <div className="match-sequence__faces" aria-hidden="true">
+          {faces!.slice(0,FACES_SHOWN).map((face,index)=><span key={index} className="match-sequence__face" data-match-face style={{zIndex:FACES_SHOWN-index}}>{face.photo?<img src={face.photo} alt=""/>:<span>{initialOf(face)}</span>}</span>)}
+          {faces!.length>FACES_SHOWN && <span className="match-sequence__face match-sequence__face--more" data-match-face><span>+{faces!.length-FACES_SHOWN}</span></span>}
+        </div> : null}</div>
     </section>}
   </main></FlowPage>;
 }

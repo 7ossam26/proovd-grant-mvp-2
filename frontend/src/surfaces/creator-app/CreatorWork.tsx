@@ -29,6 +29,9 @@
  * arithmetic with invented weights.
  */
 
+import { PostFilePicker, postFileProblem } from '../../components/PostFilePicker.js';
+import { PostContent, PostPreviewButton } from '../../components/PostContent.js';
+import { uploadAffiliatePost } from '../creator/api.js';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import {
@@ -253,6 +256,7 @@ function FirstPost({
   onDone: () => Promise<void>;
   onNotice: (message: string) => void;
 }) {
+  const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -261,13 +265,15 @@ function FirstPost({
     setBusy(true);
     setError(null);
     try {
-      await submitFirstPost(p.associationId, { postUrl: url.trim() });
+      const postUrl = file ? await uploadAffiliatePost(p.associationId, file, 'campaigns') : url.trim();
+      await submitFirstPost(p.associationId, { postUrl });
+      setFile(null);
       setUrl('');
       onNotice('Your post is with Proovd for verification. We will tell you the outcome.');
       await onDone();
     } catch (caught) {
       const detail = caught instanceof CreatorRequestError ? caught.detail : null;
-      setError(detail?.whatHappened ?? 'That could not be submitted.');
+      setError(detail?.whatHappened ?? (caught instanceof Error ? caught.message : 'That could not be submitted.'));
     } finally {
       setBusy(false);
     }
@@ -275,7 +281,7 @@ function FirstPost({
 
   return (
     <Card>
-      <h2>Your first post</h2>
+      <h2>{p.firstPost.status ? 'Your latest post' : 'Your first post'}</h2>
       <dl className="kv">
         <Row label="State">
           {p.firstPost.status
@@ -289,28 +295,29 @@ function FirstPost({
           <Row label="What to correct">{p.firstPost.correctionDetail}</Row>
         ) : null}
       </dl>
+      {p.firstPost.url && <PostPreviewButton url={p.firstPost.url} label="View submitted post" />}
       <p className="cra-help">{FIRST_POST_IS_SUBMITTED_FOR_VERIFICATION}</p>
       <p className="cra-help">{VERIFICATION_MOVES_NO_MONEY}</p>
-      {p.firstPost.status === 'passed' ? null : (
-        <>
-          <Field label="Link to your post" hint="The full public URL, starting with https://">
-            <Input
-              value={url}
-              onChange={(event) => setUrl(event.target.value)}
-              inputMode="url"
-              placeholder="https://"
-            />
-          </Field>
-          {error ? (
-            <p role="alert" className="cra-error">
-              {error}
-            </p>
-          ) : null}
-          <Button onClick={() => void submit()} disabled={busy || url.trim().length === 0}>
-            Send my post for verification
-          </Button>
-        </>
-      )}
+      {p.firstPost.status === 'passed' && <h3>Submit another post</h3>}
+      <Field label="Link to your post" hint="The full public URL, starting with https://">
+        <Input
+          disabled={busy || !!file}
+          value={url}
+          onChange={(event) => setUrl(event.target.value)}
+          inputMode="url"
+          placeholder="https://"
+        />
+      </Field>
+      <PostFilePicker file={file} disabled={busy} onChange={next => { setFile(next); setError(next && postFileProblem(next)); }} />
+      {!file && <PostContent url={url.trim()} />}
+      {error ? (
+        <p role="alert" className="cra-error">
+          {error}
+        </p>
+      ) : null}
+      <Button onClick={() => void submit()} disabled={busy || (file ? Boolean(postFileProblem(file)) : url.trim().length === 0)}>
+        Send my post for verification
+      </Button>
     </Card>
   );
 }

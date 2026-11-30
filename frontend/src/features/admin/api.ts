@@ -189,3 +189,28 @@ export const fetchDraftLanding = async (token: string): Promise<DraftLanding> =>
   draftLandingCache.set(token, draft);
   return draft;
 };
+
+/* ── Service keys (2026-11-30) ────────────────────────────────────────────── */
+
+/** Where the Apify token Admin's account imports run on stands. The token itself never comes back. */
+export interface ApifyStatus {
+  /** The token saved here in Admin, the server's own, or none at all. */
+  source: 'admin' | 'server' | 'none';
+  last4: string | null;
+  /** The Apify account it belongs to, as Apify said; null when that couldn't be asked. */
+  account: string | null;
+  savedAt: string | null;
+  savedBy: string | null;
+  /** The server has a token of its own to go back to. */
+  serverToken: boolean;
+  /** A token was saved here and can't be opened any more. */
+  unreadable: boolean;
+}
+
+const APIFY_PATH = '/api/admin/integrations/apify';
+export const fetchApifyStatus = (): Promise<{ apify: ApifyStatus }> => call(APIFY_PATH);
+/** Apify is asked whose the token is before it is kept; refused, nothing changes. */
+export const saveApifyToken = (token: string): Promise<{ apify: ApifyStatus }> =>
+  call(APIFY_PATH, { method: 'PUT', body: JSON.stringify({ token }) });
+/** Back to the server's own token. */
+export const clearApifyToken = (): Promise<{ apify: ApifyStatus }> => call(APIFY_PATH, { method: 'DELETE' });

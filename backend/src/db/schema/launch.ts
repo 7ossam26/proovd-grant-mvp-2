@@ -157,6 +157,17 @@ export const creatorPostSubmissions = pgTable(
     article: jsonb('article'),
     /** When the writing was looked for: each post is looked at once. */
     articleCheckedAt: timestamp('article_checked_at', { withTimezone: true }),
+    /**
+     * The affiliate's own words about the post (2026-11-30, 0115): a caption, and a longer description of where and
+     * how it went out. Shown with it to them and to the Founder; theirs to edit. No part of the §17 record.
+     */
+    caption: text('caption'),
+    description: text('description'),
+    /**
+     * When the affiliate took the post back (2026-11-30, 0115). It is then `removed`, as one Admin removed is, and
+     * left off their own list as well; handing the same link in again clears this.
+     */
+    withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
 
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

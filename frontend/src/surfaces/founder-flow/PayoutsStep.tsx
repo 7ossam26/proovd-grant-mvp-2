@@ -41,7 +41,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useParams } from 'react-router';
-import { StatePanel, NO_ACTION } from '../../components/index.js';
+import { NO_ACTION, LoadFailure } from '../../components/index.js';
 import { SurfaceLoading } from '../../features/public/states.js';
 import { PayoutOnboarding, type PayoutState } from '../payouts/PayoutOnboarding.js';
 import { fetchPayouts, requestOnboardingLink, PayoutRequestError } from '../payouts/api.js';
@@ -128,7 +128,7 @@ export function PayoutsStep() {
     return (
       <FlowPage pageId="payouts" param={campaignId}>
         <div className="ff-money">
-          <StatePanel
+          <LoadFailure
             state="We could not check your payout setup"
             whatHappened={failure}
             next="Nothing about your account has changed. Reload the page, or contact support if it keeps happening."

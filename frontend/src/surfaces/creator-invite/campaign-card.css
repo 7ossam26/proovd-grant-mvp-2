@@ -68,6 +68,20 @@
 
 /* The post form: the white bar Submit a post grew into, holding where it went up, its link, and in. */
 .ci-ccard__compose { display:grid; gap:calc(12 * var(--p)); }
+/* The post as a file, under the bar (components/post-content.css), on the card's own scale. */
+.ci-ccard__compose .post-file { --post-file-unit:calc(1.3 * var(--p)); gap:calc(12 * var(--p)); }
+/* Room between the link bar and the file under it (2026-11-29, the owner: "add some vertical space between these"). */
+.ci-ccard__compose > .post-file { margin-top:calc(16 * var(--p)); }
+/* As tall and as round as the bar above it, the arrow under the bar's first icon. */
+.ci-ccard__compose .post-file__drop { min-height:calc(108 * var(--p)); padding:0 calc(32 * var(--p)) 0 calc(28 * var(--p)); gap:calc(26 * var(--p)); border-radius:calc(30 * var(--p)); }
+/* The card's line-icon rule (`.ci-ccard svg`) would hollow out the founder's solid arrow and blow up the small cross. */
+.ci-ccard__compose .post-file__drop svg { width:calc(52 * var(--p)); height:calc(52 * var(--p)); fill:currentColor; stroke:none; }
+.ci-ccard__compose .post-file__remove svg { width:46%; height:46%; }
+.ci-ccard__compose .post-file__label { font-size:calc(28 * var(--p)); }
+.ci-ccard__compose .post-file__types { font-size:calc(22 * var(--p)); }
+.ci-ccard__compose .post-file__card { min-height:calc(108 * var(--p)); padding:0 calc(22 * var(--p)) 0 calc(36 * var(--p)); border-radius:calc(30 * var(--p)); }
+.ci-ccard__compose .post-file__name { font-size:calc(28 * var(--p)); }
+.ci-ccard__compose .post-file__size { font-size:calc(22 * var(--p)); }
 .ci-ccard__bar { display:flex; align-items:center; gap:calc(8 * var(--p)); height:calc(108 * var(--p)); padding:calc(8 * var(--p)); border-radius:calc(30 * var(--p)); background:#fff; }
 .ci-ccard__bar:has(.ci-ccard__input:focus) { outline:calc(3 * var(--p)) solid #41ed98; outline-offset:calc(-3 * var(--p)); }
 .ci-ccard__bar:has(.ci-ccard__input[aria-invalid='true']) { outline:calc(3 * var(--p)) solid #ff2d55; outline-offset:calc(-3 * var(--p)); }
@@ -121,6 +135,15 @@
   /* The post form wraps inside its white bar: the platforms, then the link, then in. */
   .ci-ccard__compose { gap:8px; }
   .ci-ccard__bar { flex-wrap:wrap; height:auto; gap:6px; padding:6px; border-radius:14px; }
+  .ci-ccard__compose .post-file { --post-file-unit:1px; gap:8px; }
+  .ci-ccard__compose > .post-file { margin-top:8px; }
+  .ci-ccard__compose .post-file__drop { min-height:64px; padding:10px 14px; gap:12px; border-radius:14px; }
+  .ci-ccard__compose .post-file__drop svg { width:28px; height:28px; }
+  .ci-ccard__compose .post-file__label { font-size:16px; }
+  .ci-ccard__compose .post-file__types { font-size:13px; }
+  .ci-ccard__compose .post-file__card { min-height:56px; padding:6px 6px 6px 14px; border-radius:14px; }
+  .ci-ccard__compose .post-file__name { font-size:16px; }
+  .ci-ccard__compose .post-file__size { font-size:13px; }
   .ci-ccard__platforms { flex-basis:100%; height:46px; }
   .ci-ccard__platform { flex:1; width:auto; border-radius:10px; }
   .ci-ccard__platform .ci-icon { width:22px; }
@@ -156,4 +179,23 @@
 @media (max-width: 600px) {
   .ci-ccard__pending { padding:12px 16px; border-radius:14px; font-size:14px; }
   .ci-ccard__pending--note { margin-top:-4px; padding:0 4px; font-size:13px; }
+}
+/* What the Creator writes about a post that isn't a link (2026-11-30): two white fields like the bar, a quiet note under them. */
+.ci-post-words { display:grid; gap:calc(12 * var(--p)); margin-top:calc(4 * var(--p)); }
+.ci-post-words__field { display:grid; gap:calc(8 * var(--p)); }
+.ci-post-words__field > span { padding-left:calc(6 * var(--p)); color:#4b5a51; font-size:calc(22 * var(--p)); font-weight:600; }
+.ci-post-words__field :is(input, textarea) { box-sizing:border-box; width:100%; padding:calc(24 * var(--p)) calc(28 * var(--p)); border:0; border-radius:calc(26 * var(--p)); background:#fff; color:#001407; font:500 calc(28 * var(--p)) / 1.4 'Satoshi', sans-serif; }
+.ci-post-words__field input { height:calc(92 * var(--p)); padding-block:0; }
+.ci-post-words__field textarea { min-height:calc(150 * var(--p)); resize:vertical; scrollbar-width:thin; scrollbar-color:#41ed98 transparent; }
+.ci-post-words__field :is(input, textarea)::placeholder { color:#9ea8a3; }
+.ci-post-words__field :is(input, textarea):focus { outline:calc(3 * var(--p)) solid #41ed98; outline-offset:calc(-3 * var(--p)); }
+.ci-post-words__note { margin:0; padding-left:calc(6 * var(--p)); color:#77817e; font-size:calc(20 * var(--p)); font-weight:500; }
+@media (max-width:900px) {
+  .ci-post-words { gap:10px; }
+  .ci-post-words__field { gap:6px; }
+  .ci-post-words__field > span { font-size:13px; }
+  .ci-post-words__field :is(input, textarea) { padding:12px 14px; border-radius:14px; font-size:16px; }
+  .ci-post-words__field input { height:48px; padding-block:0; }
+  .ci-post-words__field textarea { min-height:96px; }
+  .ci-post-words__note { font-size:12px; }
 }

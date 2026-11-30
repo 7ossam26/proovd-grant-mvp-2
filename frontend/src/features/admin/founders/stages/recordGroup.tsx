@@ -39,7 +39,8 @@
  * browser worked out is a second answer waiting to disagree with the ledger.
  */
 
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { FounderPhoneInput, PHONE_SHORT, founderPhone, usPhoneDigits } from '../FounderPhoneInput.js';
 import {
   MEETING_PROVIDER_LABELS,
   formatCents,
@@ -682,7 +683,26 @@ export interface StageFrameProps {
   children: ReactNode;
 }
 
+/**
+ * Inside another stage (Ready to launch shows every earlier stage in its own page, 2026-12-01): a stage draws its
+ * heading small and none of the page around it, so one page holds several.
+ */
+export const StageEmbedded = createContext(false);
+
 export function StageFrame({ stage, heading, lead, children }: StageFrameProps) {
+  const embedded = useContext(StageEmbedded);
+  if (embedded) {
+    return (
+      <section className="stage-embedded">
+        <div className="stage-heading">
+          <p className="stage-name">{stage}</p>
+          <h2>{heading}</h2>
+          <p>{lead}</p>
+        </div>
+        {children}
+      </section>
+    );
+  }
   return (
     <section className="workspace" id="main">
       <div className="workspace-grid">
@@ -779,6 +799,8 @@ export interface ManualEditDialogProps {
   options?: readonly { id: string; label: string }[];
   /** §25.6 requires a reason once the Founder owns the account. */
   reasonRequired?: boolean;
+  /** A phone number: only a US or Canada one can be typed, and it may be left empty (2026-11-30). */
+  phone?: boolean;
   busy?: boolean;
   refusal?: string | null;
   onSave: (value: string, reason: string) => void;
@@ -790,6 +812,7 @@ export function ManualEditDialog({
   initialValue,
   options,
   reasonRequired,
+  phone,
   busy,
   refusal,
   onSave,
@@ -797,6 +820,10 @@ export function ManualEditDialog({
 }: ManualEditDialogProps) {
   const [value, setValue] = useState(initialValue);
   const [reason, setReason] = useState('');
+  // A saved number that can't be one (extra digits, another country) opens empty, to be typed again.
+  const [digits, setDigits] = useState(() => (phone ? usPhoneDigits(initialValue) ?? '' : ''));
+  const [phoneProblem, setPhoneProblem] = useState('');
+  const phoneId = useId();
 
   return (
     <Overlay onClose={onClose}>
@@ -804,6 +831,11 @@ export function ManualEditDialog({
         className="decision-form"
         onSubmit={(e) => {
           e.preventDefault();
+          if (phone) {
+            if (digits && digits.length !== 10) { setPhoneProblem(PHONE_SHORT); return; }
+            onSave(founderPhone(digits), reason);
+            return;
+          }
           onSave(value, reason);
         }}
       >
@@ -828,6 +860,15 @@ export function ManualEditDialog({
                 </option>
               ))}
             </select>
+          ) : phone ? (
+            <FounderPhoneInput
+              id={`${phoneId}-phone`}
+              hintId={`${phoneId}-hint`}
+              className="manual-edit-input"
+              digits={digits}
+              problem={phoneProblem}
+              onDigits={(next) => { setDigits(next); setPhoneProblem(''); }}
+            />
           ) : (
             <input
               className="manual-edit-input"

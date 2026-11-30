@@ -14,10 +14,13 @@ const id = (raw: unknown): raw is string => typeof raw === 'string' && /^[a-zA-Z
 type Stored = typeof table.$inferSelect;
 
 /** A public card reads the saved snapshot. Only Admin starts a billable account import.
- * The provider run ID survives a restart, so subsequent requests can retrieve the same run. */
-export function accountInsightImports(db: Database, token: string | undefined, fetcher = fetch) {
+ * The provider run ID survives a restart, so subsequent requests can retrieve the same run.
+ * The token is asked for on each call (2026-11-30): Admin can change it in the panel (`integrations/apify-token.ts`). */
+export function accountInsightImports(db: Database, tokenOf: string | undefined | (() => Promise<string | undefined>), fetcher = fetch) {
   const workers = new Map<string, Promise<void>>();
+  const currentToken = typeof tokenOf === 'function' ? tokenOf : async () => tokenOf;
   async function api(path: string, body?: object) {
+    const token = await currentToken();
     const response = await fetcher('https://api.apify.com/v2/' + path, {
       method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
       ...(body && { body: JSON.stringify(body) }), redirect: 'error', signal: AbortSignal.timeout(body ? 18_000 : 75_000),
@@ -94,7 +97,7 @@ export function accountInsightImports(db: Database, token: string | undefined, f
   return {
     saveTikTok, read,
     async start(account: SocialAccount) {
-      if (!token || (account.platform === 'tiktok' && !process.env['INSTAGRAM_REELS_READER_URL']))
+      if (!await currentToken() || (account.platform === 'tiktok' && !process.env['INSTAGRAM_REELS_READER_URL']))
         return { ...await read(account), status: 'unconfigured' };
       const row = await db.transaction(async tx => {
         await tx.insert(table).values({ url: account.url }).onConflictDoNothing();

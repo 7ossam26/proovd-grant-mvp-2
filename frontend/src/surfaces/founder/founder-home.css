@@ -1154,6 +1154,10 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
 .home-live__post-title { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; line-clamp:4; overflow:hidden; font-size:calc(44 * var(--p)); font-weight:500; line-height:calc(60 * var(--p)); overflow-wrap:break-word; }
 .home-live__post-date { margin-top:calc(57.8 * var(--p)); max-width:100%; overflow:hidden; font-size:calc(24.4 * var(--p)); font-weight:500; line-height:1.1; text-overflow:ellipsis; white-space:nowrap; }
 .home-live__post-read { position:absolute; left:calc(24 * var(--p)); top:calc(485.6 * var(--p)); color:#013f17; font-size:calc(22 * var(--p)); font-weight:700; line-height:1; white-space:nowrap; text-decoration:underline; text-decoration-color:#34eb98; text-decoration-thickness:max(2px, calc(3 * var(--p))); text-underline-offset:calc(7 * var(--p)); transition:text-decoration-color .2s ease; }
+.submitted-post-cover { width:100%; height:100%; object-fit:contain; background:#112319; }
+.submitted-post-action, .submitted-post-source { position:absolute; z-index:1; background:#fff; color:#163421; border-radius:1rem; padding:.25rem .65rem; font:600 .8rem/1.5 system-ui,sans-serif; }
+.submitted-post-action { left:50%; bottom:8%; transform:translateX(-50%); white-space:nowrap; }
+.submitted-post-source { top:.35rem; right:.35rem; }
 .home-live__playable:hover .home-live__post-read,
 .home-live__playable:focus-visible .home-live__post-read { text-decoration-color:#013f17; }
 .home-live__blank { position:absolute; inset:0; display:grid; place-items:center; padding:0 10%; background:#eef0ef; color:#7d8a82; font-size:max(12px, calc(20 * var(--p))); font-weight:500; line-height:1.3; text-align:center; overflow-wrap:anywhere; }
@@ -1171,6 +1175,8 @@ iframe.home-posts__playable { background:#000; cursor:auto; }
 .home-live__playable:hover .home-live__play,
 .home-posts__playable:hover .home-posts__play { scale:1.12; }
 .home-live__play { position:absolute; left:calc(153 * var(--p)); top:calc(247.5 * var(--p)); width:calc(69 * var(--p)); height:calc(77 * var(--p)); fill:rgb(255 255 255 / 52%); max-width:none; }
+/* A post with no picture yet (2026-11-29): its pale frame would hide the white mark, so the mark is drawn dark there and still says it plays. */
+.home-live__blank ~ .home-live__play { fill:rgb(1 63 23 / 40%); }
 .home-live__discord-logo { position:absolute; left:calc(144 * var(--p)); top:calc(43 * var(--p)); width:calc(88 * var(--p)); height:calc(59 * var(--p)); fill:#fff; max-width:none; }
 .home-live__discord-panel { position:absolute; left:calc(10 * var(--p)); right:calc(10 * var(--p)); top:calc(134.5 * var(--p)); bottom:calc(9.5 * var(--p)); border-radius:0 0 calc(14 * var(--p)) calc(14 * var(--p)); background:#fafafa; }
 .home-live__discord-avatar { position:absolute; left:calc(35 * var(--p)); top:calc(174.5 * var(--p)); width:calc(72 * var(--p)); height:calc(72 * var(--p)); border-radius:50%; max-width:none; object-fit:cover; }
@@ -1178,6 +1184,9 @@ iframe.home-posts__playable { background:#000; cursor:auto; }
 .home-live__player { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none; }
 .home-live__line { position:absolute; left:calc(27 * var(--p)); top:calc(var(--ly) * var(--p)); width:calc(322 * var(--p)); height:calc(8 * var(--p)); background:url('/assets/founder-home/post-article-squiggle.svg') 0 0 / 100% auto no-repeat; opacity:.18; }
 .home-live__on-photo { color:#fff; }
+/* What its affiliate wrote about a post (2026-11-30), across the card's top as the club card's words are: white on the shade over its picture, the frame's ink where it has none. */
+.home-live__caption { position:absolute; left:calc(34 * var(--p)); right:calc(34 * var(--p)); top:calc(40 * var(--p)); z-index:1; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:5; overflow:hidden; color:#012d10; font-size:calc(30 * var(--p)); font-weight:500; line-height:1.36; overflow-wrap:anywhere; pointer-events:none; }
+.home-live__caption.home-live__on-photo { color:#fff; }
 .home-live__stat { position:absolute; left:calc(var(--c) * var(--p)); top:0; width:0; height:0; }
 /* Stays centred on its column even when a longer figure is wider than the design's. */
 .home-live__stat .home-copy--center { left:0; right:auto; transform:translateX(-50%); }
@@ -1403,6 +1412,9 @@ iframe.home-posts__playable { background:#000; cursor:auto; }
 .home-manage__card[aria-pressed='true'] { background:#f6fbf9; box-shadow:0 0 0 calc(1 * var(--p)) #9de5c3, inset 0 0 0 calc(1 * var(--p)) #9de5c3; color:var(--green); }
 .home-manage__card-role { color:#9ea8a3; }
 .home-manage__card[aria-pressed='true'] .home-manage__card-role { color:var(--green); }
+/* A gifted bonus, on the creator's card: the mint of the gifted bonus card, in its corner (2026-11-29). */
+.home-manage__card-bonus { position:absolute; top:calc(14 * var(--p)); right:calc(14 * var(--p)); padding:calc(5 * var(--p)) calc(11 * var(--p)); border-radius:999px; background:rgb(65 237 152 / 16%); color:#14794a; font-size:max(11px, calc(17 * var(--p))); font-weight:700; line-height:1; }
+.home-extras p.home-extras__problem { color:#ff9aa8; }
 .home-manage__card-avatar,
 .home-manage__avatar { position:absolute; display:block; border-radius:50%; overflow:hidden; }
 /* Stacked: the photo centred at the top, then the role and the handle. */
@@ -1749,9 +1761,12 @@ iframe.home-posts__playable { background:#000; cursor:auto; }
 .home-review__inner { min-height:0; padding:0 calc(25.5 * var(--p)) 0 calc(28.2 * var(--p)); overflow:hidden; }
 /* Set narrower than the box so the lines break where the design breaks them. */
 .home-review__message {
-  height:calc(224 * var(--p));
+  /* At least as tall as drawn; a longer message from an affiliate makes it taller (2026-11-29). */
+  min-height:calc(224 * var(--p));
+  overflow-wrap:anywhere;
+  white-space:pre-line;
   margin:calc(5.8 * var(--p)) 0 0;
-  padding:calc(34.8 * var(--p)) calc(111.3 * var(--p)) 0 calc(20 * var(--p));
+  padding:calc(34.8 * var(--p)) calc(111.3 * var(--p)) calc(28 * var(--p)) calc(20 * var(--p));
   border-radius:calc(9.1 * var(--p));
   background:#fafafa;
   color:#022d10;
@@ -1792,6 +1807,16 @@ iframe.home-posts__playable { background:#000; cursor:auto; }
   text-decoration-thickness:calc(1.8 * var(--p));
   text-underline-offset:calc(3.6 * var(--p));
 }
+/* A real campaign's (2026-11-29): the box to write back in, how it was answered, and nothing asked yet. */
+.home-review__accept:disabled, .home-review__reply:disabled, .home-review__decline:disabled { opacity:.6; cursor:default; }
+.home-review__chip { flex:none; padding:calc(6 * var(--p)) calc(14 * var(--p)); border-radius:999px; background:#fafafa; color:#61aefe; font-size:calc(17 * var(--p)); font-weight:600; line-height:1; }
+.home-review__write { display:block; margin-top:calc(16 * var(--p)); }
+.home-review__write textarea { display:block; box-sizing:border-box; width:100%; min-height:calc(140 * var(--p)); padding:calc(20 * var(--p)); border:max(1px, calc(1.5 * var(--p))) solid #8ecbfd; border-radius:calc(9.1 * var(--p)); background:#fafafa; color:#022d10; font:400 calc(24 * var(--p))/1.35 'Satoshi', sans-serif; resize:vertical; outline:none; }
+.home-review__write textarea:focus { border-color:#61aefe; }
+.home-review__answered { margin:calc(30 * var(--p)) 0 calc(44 * var(--p)); color:#61aefe; font-size:calc(22 * var(--p)); font-weight:600; line-height:1.4; }
+.home-review__answered span { color:#022d10; font-weight:400; }
+.home-review__problem { margin:calc(-30 * var(--p)) 0 calc(36 * var(--p)); color:#c4153a; font-size:calc(18 * var(--p)); font-weight:500; }
+.home-review__none { margin:0; padding:calc(30 * var(--p)) calc(28 * var(--p)); border-radius:calc(16.4 * var(--p)); background:#dffafc; color:#61aefe; font-size:calc(22 * var(--p)); font-weight:500; line-height:1.4; }
 
 /*
  * The Performance tab: the homepage's chart card for one creator, set at the
@@ -2294,6 +2319,8 @@ iframe.home-posts__playable { background:#000; cursor:auto; }
   white-space:nowrap;
   transition:color .25s ease;
 }
+/* A Founder's task opens a screen of this homepage (Manage Shop), so it is a button drawn as the link it was. */
+button.home-tasks__go { padding:0; border:0; background:none; font-family:inherit; cursor:pointer; }
 /* Dots two wide, a little over four apart, seven under the baseline, as under Withdraw. */
 .home-tasks__dots {
   position:absolute;
@@ -2503,7 +2530,9 @@ iframe.home-posts__playable { background:#000; cursor:auto; }
 @media (max-width:900px) {
   .home { --p:.5px; --u:.2px; display:block; }
   .home__stage { width:100%; min-height:100%; padding:16px 16px 72px; overflow:visible; }
-  .home__pins { position:static; height:auto; }
+  /* Keep the header's stacking order when it scrolls with the mobile page.
+     The money and waiting frames extend behind its buttons. */
+  .home__pins { position:relative; height:auto; }
   .home__first { position:static; height:auto; }
   /* Each card scales to the phone's width from its own design width. */
   .home-quick { position:static; display:flex; flex-direction:column; gap:12px; width:auto; height:auto; margin-top:24px; }
@@ -2552,6 +2581,9 @@ iframe.home-posts__playable { background:#000; cursor:auto; }
   .home-review__chevron { margin-top:0; }
   .home-review__message { height:auto; min-height:calc(224 * var(--p)); padding-right:calc(20 * var(--p)); padding-bottom:calc(20 * var(--p)); }
   .home-review__actions { flex-wrap:wrap; }
+  .home-review__write textarea { min-height:120px; padding:14px; font-size:16px; }
+  .home-review__answered, .home-review__none { font-size:15px; }
+  .home-review__chip { font-size:12px; padding:4px 10px; }
   /* The chart card keeps its layout, scaled to the phone's width. */
   .home-perf { --p:calc((100vw - 32px) / 1040); position:relative; left:auto; top:auto; }
   .home-history { position:relative; left:auto; top:auto; width:100%; padding-bottom:0; }
@@ -2575,10 +2607,10 @@ iframe.home-posts__playable { background:#000; cursor:auto; }
   .home-manage__cut { margin-top:12px; }
   .home__head { display:flex; align-items:center; gap:12px; }
   .home__toggle { position:static; width:40px; height:36px; margin-right:auto; }
-  .home__shop { position:static; width:auto; max-width:none; min-width:0; text-align:right; }
-  .home__shop-name { font-size:15px; line-height:20px; }
-  .home__shop-link { justify-content:flex-end; margin:0 0 0 auto; font-size:14px; line-height:20px; }
-  .home__shop-link svg { width:13px; height:13px; }
+  .home__shop { display:contents; }
+  .home__shop-name,
+  .home__shop-link { display:none; }
+  .home__head:has(.home__bell) { column-gap:4px; }
   .home__avatar { position:static; width:48px; height:48px; }
   /* A row of its own under the header's. */
   .home__head { flex-wrap:wrap; }
@@ -2701,7 +2733,6 @@ iframe.home-posts__playable { background:#000; cursor:auto; }
    */
   /* The head: each button takes a thumb's 44px round the mark it draws, which stays where it was. */
   .home:not(.ci-home, [data-kit='creator']) .home__toggle { width:44px; height:44px; margin:-4px auto -4px -2px; padding:4px 2px; }
-  .home:not(.ci-home, [data-kit='creator']) .home__shop-link { margin:-12px 0 -12px auto; padding:12px 0; }
   /* The foot: tall enough to press, its words clear of the window's edge and of the home bar under it. */
   .home:not(.ci-home, [data-kit='creator']) .home__stage { padding-bottom:calc(84px + env(safe-area-inset-bottom, 0px)); }
   .home:not(.ci-home, [data-kit='creator']) .home__dock { height:calc(52px + env(safe-area-inset-bottom, 0px)); }
@@ -2717,46 +2748,123 @@ iframe.home-posts__playable { background:#000; cursor:auto; }
   .home:not(.ci-home, [data-kit='creator']) .home-menu__list { right:calc(52 * var(--p)); top:calc(148.6 * var(--p)); }
   .home:not(.ci-home, [data-kit='creator']) .home-menu__item { width:100%; height:calc(104 * var(--p)); padding:calc(26 * var(--p)) 0; }
 
-  /*
-   * Reach's list of posts, creators or channels: a row swiped sideways, the next one showing at the window's
-   * edge. It was a 460px box that scrolled up and down inside a page that scrolls up and down, the width of the
-   * phone, so a thumb moving down the page was caught in it. Same tiles, same order, same sizes.
-   */
-  .home:not(.ci-home, [data-kit='creator']) .home__list {
+  /* Reach selections share a shallow strip so the chart stays in view. */
+  .home.home--reach .home__list {
+    --p:.57px;
     display:flex;
     align-items:center;
-    gap:calc(11 * var(--p));
+    gap:10px;
     width:auto;
     height:auto;
-    margin:12px -16px 0;
-    padding:8px 16px;
+    margin:8px -16px 0;
+    padding:6px 16px;
     overflow:auto hidden;
     overscroll-behavior-x:contain;
     scroll-snap-type:x proximity;
     scroll-padding-inline:16px;
-    -webkit-mask-image:none;
     mask-image:none;
   }
-  .home:not(.ci-home, [data-kit='creator']) .home__list > * { flex:none; scroll-snap-align:start; }
-  .home:not(.ci-home, [data-kit='creator']) .home__list .home-post--full { width:calc(812 * var(--u)); }
-  /* Creators: a little smaller than the box drew them, so a third shows there is more; room under each for its name. */
-  .home:not(.ci-home, [data-kit='creator']) .home__list--creators { --d:140; padding:calc(10 * var(--p)) 16px calc(54 * var(--p)); }
-  .home:not(.ci-home, [data-kit='creator']) .home__list--creators .home-creator { width:calc(var(--d) * var(--p)); height:calc(var(--d) * var(--p)); }
-  .home:not(.ci-home, [data-kit='creator']) .home-creator__view { font-size:15px; line-height:20px; }
-  .home:not(.ci-home, [data-kit='creator']) .home__list--channels { --p:calc((100vw - 32px) / 420); gap:16px; padding:8px 16px; }
-  .home:not(.ci-home, [data-kit='creator']) .home__list--channels .home-channel { width:calc(327 * var(--p)); height:calc(206 * var(--p)); }
-  .home:not(.ci-home, [data-kit='creator']) .home__list-actions { gap:0; margin-top:4px; }
-  .home:not(.ci-home, [data-kit='creator']) .home__list-actions button { min-height:44px; padding:10px 12px; }
-  /* The chart: its axes at a size that is read, and the figures over a split bar with them. */
-  .home:not(.ci-home, [data-kit='creator']) .home-chart { margin-top:calc(var(--n, 0) * 15px); }
-  .home:not(.ci-home, [data-kit='creator']) .home-chart__y,
-  .home:not(.ci-home, [data-kit='creator']) .home-chart__x { font-size:12px; }
-  .home:not(.ci-home, [data-kit='creator']) .home-bar__values { font-size:12px; line-height:15px; }
-  .home:not(.ci-home, [data-kit='creator']) .home-tip { --p:.78px; }
-  .home:not(.ci-home, [data-kit='creator']) .home-tabbar__button { width:44px; height:44px; }
+  .home--reach .home__list > * { flex:none; scroll-snap-align:start; }
+  .home--reach .home__list .home-post--full { width:calc(812 * var(--u)); }
+  .home--reach .home-post__view { font-size:12px; line-height:14px; }
+  .home--reach .home-post--tall { width:68px; height:112px; --foot:44px; }
+  .home--reach .home-post__view-text { overflow-wrap:anywhere; }
+  .home.home--reach .home__list--creators { gap:14px; padding-bottom:26px; }
+  .home--reach .home__list--creators .home-creator { width:56px; height:56px; }
+  .home--reach .home-creator__view { top:calc(100% + 5px); width:66px; justify-content:center; font-size:12px; line-height:16px; opacity:1; }
+  .home--reach .home-creator__view span { overflow:hidden; text-overflow:ellipsis; text-decoration:none; }
+  .home--reach .home-creator__view svg { display:none; }
+  .home--reach .home-creator[aria-pressed='true'] .home-creator__view { font-weight:800; }
+  .home--reach .home__list--channels .home-channel { width:calc(327 * var(--p)); height:calc(206 * var(--p)); }
+  .home--reach .home__list-actions { gap:0; margin-top:0; }
+  .home--reach .home__list-actions button,
+  .home--reach .home__list-actions button:last-child { min-height:44px; padding:8px; font-size:14px; }
+  .home--reach .home__main { margin-top:14px; }
+
+  /* Both performance charts put the controls and total above a seven-column plot.
+     Only the columns flex with width. Tick spacing, labels and controls stay legible. */
+  .home--reach :is(.home__panel, .home-perf) {
+    position:relative;
+    inset:auto;
+    display:grid;
+    grid-template-columns:auto minmax(0, 1fr);
+    grid-template-areas:"filters filters" "total unit" "plot plot" "legend legend";
+    align-items:baseline;
+    column-gap:8px;
+    width:100%;
+    height:auto;
+    padding:16px;
+  }
+  .home--reach .home-manage__panel { align-self:stretch; }
+  .home--reach .home-stat { display:contents; }
+  .home--reach :is(.home-stat__filters, .home-perf__filters) {
+    grid-area:filters; position:static; flex-flow:row wrap; width:auto; gap:8px; margin:0 0 12px;
+  }
+  .home--reach :is(.home-stat__filters, .home-perf__filters) .home-pill {
+    position:relative; display:inline-flex; align-items:center; gap:7px; width:auto; height:44px;
+    padding:0 12px; border-radius:8px; font-size:15px;
+  }
+  .home--reach .home-pill svg { position:static; width:13px; height:10px; margin:0; }
+  .home--reach .home-filter-anchor:is(.home-filter-anchor--metric, .home-filter-anchor--range) { --pill:44px; }
+  .home--reach :is(.home-stat__total, .home-perf__total) { grid-area:total; position:static; font-size:32px; line-height:1.15; }
+  .home--reach :is(.home-stat__word, .home-perf__word) { grid-area:unit; position:static; font-size:17px; line-height:1.3; white-space:normal; }
+  .home--reach .home-legend { grid-area:legend; margin:12px 0 0; gap:8px; font-size:13px; font-weight:500; }
+  .home--reach .home-legend__row { grid-template-columns:10px minmax(0,1fr) auto; }
+  .home--reach .home-legend__swatch { width:10px; height:10px; }
+  .home--reach .home-legend__name { white-space:normal; overflow-wrap:anywhere; }
+  .home--reach :is(.home-chart, .home-perf__chart) {
+    --step:30px;
+    --gutter:34px;
+    --column:calc((100% - var(--gutter)) / 7);
+    grid-area:plot; position:relative; inset:auto; width:100%; height:calc(7 * var(--step) + 36px); margin:12px 0 0;
+  }
+  .home--reach :is(.home-chart__y, .home-perf__y) {
+    left:0; right:auto; top:auto; bottom:calc(29px + var(--level, 0) * var(--step));
+    width:calc(var(--gutter) - 6px); height:14px; margin:0; font-size:12px; line-height:14px; text-align:right;
+  }
+  .home--reach :is(.home-chart__axis, .home-perf__axis) { left:var(--gutter); top:0; bottom:36px; height:auto; }
+  .home--reach :is(.home-chart__base, .home-perf__base) { left:var(--gutter); right:0; top:auto; bottom:36px; width:auto; }
+  .home--reach :is(.home-bar, .home-perf__bar) {
+    left:calc(var(--gutter) + (var(--slot) + .2) * var(--column)); bottom:36px; width:calc(.6 * var(--column));
+    height:calc(var(--h) / var(--units-per-step) * var(--step));
+  }
+  .home--reach :is(.home-chart__x, .home-perf__x) {
+    left:calc(var(--gutter) + var(--slot) * var(--column)); top:calc(100% - 28px); width:var(--column);
+    height:auto; margin:0; transform:none; text-align:center; font-size:12px; line-height:14px; white-space:normal;
+  }
+  .home--reach .home-bar__values { display:none; } /* Slice values are available by tapping the bar. */
+  .home--reach .home-tip { --p:.7px; }
+  .home--reach .home-tabbar__button { width:44px; height:44px; }
 
   /* Quick Facts: the link on a card is read at the card's own size, which a phone draws small. */
   .home:not(.ci-home, [data-kit='creator']) .home-quick__link { font-size:13px; }
+  /* Media scales within each tile. Stats and platform names keep their own type size. */
+  .home--reach .home-live__grid,
+  .home--reach .home-live__grid.is-one-row {
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(min(136px, 100%), 1fr));
+    gap:22px 12px;
+  }
+  .home--reach .home-live__card:not([hidden]) {
+    container-type:inline-size;
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+    align-content:start;
+    gap:8px 0;
+    width:100%;
+    height:auto;
+  }
+  .home--reach .home-live__media {
+    --p:calc(100cqw / 376);
+    grid-column:1 / -1; position:relative; height:auto; aspect-ratio:376 / 556.5;
+  }
+  .home--reach .home-live__stat { position:static; width:auto; height:auto; }
+  .home--reach .home-live__stat .home-copy { position:static; display:block; transform:none; font-size:13px; line-height:17px; }
+  .home--reach .home-live__stat .home-live__word { font-size:12px; color:#56685c; }
+  .home--reach .home-live__foot { grid-column:1 / -1; display:flex; align-items:center; gap:5px; }
+  .home--reach .home-live__foot .home-copy { position:static; min-width:0; margin-right:auto; font-size:12px; white-space:normal; }
+  .home--reach .home-live__foot :is(.home-live__mark, .home-live__icon) { position:static; width:15px; height:15px; flex:none; }
+
   /* Live Posts: its pills a thumb's height, and the rows of the platform and creator menus with them. */
   .home:not(.ci-home, [data-kit='creator']) .home-live__today,
   .home:not(.ci-home, [data-kit='creator']) .home-live__filter { height:44px; }

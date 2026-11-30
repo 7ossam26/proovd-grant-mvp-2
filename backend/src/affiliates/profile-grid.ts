@@ -1,12 +1,22 @@
 type GridPlatform = 'instagram' | 'tiktok';
 
+/**
+ * The Apify token Admin saved in the panel (2026-11-30, `integrations/apify-token.ts`), handed to the reader with each
+ * TikTok read so it runs on that token rather than its own environment's. Unset, the reader uses its own.
+ */
+let readerToken: () => Promise<string | undefined> = async () => undefined;
+export function useReaderApifyToken(token: () => Promise<string | undefined>): void {
+  readerToken = token;
+}
+
 export async function publicProfileGrid(platform: GridPlatform, handle: string, mode: false | true | 'final' | 'latest' = false): Promise<unknown> {
   const origin = process.env['INSTAGRAM_REELS_READER_URL'];
   if (!origin || !(platform === 'instagram' ? /^[\w.]{1,30}$/ : /^[\w.]{1,32}$/).test(handle)) return null;
   try {
     const suffix = typeof mode === 'string' ? '/' + mode : mode ? '/counts' : '';
+    const token = platform === 'tiktok' ? await readerToken().catch(() => undefined) : undefined;
     const response = await fetch(new URL('/' + platform + '/' + handle + suffix, origin),
-      { signal: AbortSignal.timeout(mode === 'final' ? 465_000 : mode ? 5000 : 48_000), redirect: 'error' });
+      { signal: AbortSignal.timeout(mode === 'final' ? 465_000 : mode ? 5000 : 48_000), redirect: 'error', ...(token ? { headers: { 'x-apify-token': token } } : {}) });
     return response.ok ? await response.json() : null;
   } catch { return null; }
 }

@@ -26,15 +26,23 @@
  *
  * Recovery is a reload, because a boundary that offers "try again" without
  * remounting anything is a button that re-renders the same throw.
+ *
+ * ── Drawn as the 404 page is (2026-11-30) ───────────────────────────────────
+ * The owner: "I want this to be the page broke and we are a startup one". It
+ * is the exception screens' own full-screen shell (`StateScreen`'s classes in
+ * `proovd.css`): the logo to go home, Help, one flocked sticker (the shouting
+ * face, the Problem sticker), a title in Proovd's voice, one line that says
+ * nothing saved was touched, and one green button that reloads. The thrower's
+ * words stay, small, as the detail a developer needs. Its links are plain
+ * ones, not the router's: it has to draw whatever broke, the router included,
+ * and a full load is the cleanest way out of a crash.
  */
 
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { Button } from './Button.js';
-import { StatePanel } from './StatePanel.js';
 
 interface Props {
   children: ReactNode;
-  /** Where this boundary sits, so the panel can name it. */
+  /** Where this boundary sits, so the screen can name it. */
   area?: string;
 }
 
@@ -62,19 +70,36 @@ export class ErrorBoundary extends Component<Props, State> {
 
     const where = this.props.area ? ` on ${this.props.area}` : '';
     return (
-      <div className="wrap" style={{ paddingBlock: 'var(--sp-48)' }}>
-        <StatePanel
-          state="This screen could not be displayed"
-          whatHappened={`Something${where} failed while the page was being built, so it stopped rather than showing you a half-drawn screen. Nothing you had already saved was changed by this.`}
-          next="Reload the page. If it fails again in the same place, the detail below is what a developer needs."
-          owner="Proovd"
-          nextUpdate="No update is pending — this is a fault in the page, not a queue you are waiting in."
-          action={
-            <Button onClick={() => window.location.reload()}>Reload this page</Button>
-          }
-          getHelp={{ href: '/support' }}
-          reference={`${error.name}: ${error.message}`}
-        />
+      <div className="state-screen state-screen--artwork state-screen--broke">
+        <header className="state-screen__header">
+          <a className="state-screen__brand" href="/" aria-label="Go to the Proovd homepage">
+            <img src="/assets/proovd-logo.svg" alt="" />
+          </a>
+          <a className="state-screen__help" href="/support">
+            Help
+          </a>
+        </header>
+        <main className="state-screen__main">
+          <img className="state-screen__artwork" src="/assets/sticker-problem.webp" alt="A hand-drawn face shouting under a burst" />
+          <div className="state-screen__copy">
+            <h1 className="state-screen__title">Well, that broke&hellip;</h1>
+            <p className="state-screen__description">
+              We&rsquo;re a startup and this page tripped over itself{where}. Nothing you saved was changed.
+            </p>
+            <button type="button" className="state-screen__action" onClick={() => window.location.reload()}>
+              Reload the page
+            </button>
+          </div>
+          <div className="state-screen__note">
+            <p>
+              Still broken? <a href="/support">Tell us</a> and a person will fix it.
+            </p>
+            {/* The thrower's own words: never the explanation, always the detail a developer needs. */}
+            <p className="state-screen__detail">
+              {error.name}: {error.message}
+            </p>
+          </div>
+        </main>
       </div>
     );
   }

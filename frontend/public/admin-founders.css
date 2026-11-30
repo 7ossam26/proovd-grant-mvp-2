@@ -38,6 +38,8 @@
   --accent-blue:   #DEFAFC;
   --accent-yellow: #F7FF9E;
   --ink-50:        rgba(1, 45, 16, .5);
+  /* the count's blue: the Founder homepage's own (`.home-menu__count`), for a number waiting on Admin */
+  --count-blue:    #0A84FF;
 
   /* greys */
   --grey:          #A2AFA8;
@@ -8046,6 +8048,20 @@ select {
   background: var(--grey-lightest);
   border: var(--hair) solid var(--grey-light);
 }
+/* "How it works picture" with no product shot yet (2026-11-30): the tile says what the page shows instead. */
+.content-media__none {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  box-sizing: border-box;
+  padding: var(--sp-4);
+  text-align: center;
+  font-size: .8125rem;
+  color: var(--body);
+  background: var(--grey-lightest);
+  border: var(--hair) dashed var(--grey-light);
+}
 .content-media__visuals a { font-size: .8125rem; font-weight: 700; color: var(--body); }
 .content-media__logo {
   display: block;
@@ -9552,3 +9568,83 @@ textarea.inline-input { resize: vertical; }
 }
 .post-order__thumb .gallery-picture { display:block; width:100%; height:100%; overflow:hidden; border-radius:inherit; }
 .post-order__thumb .gallery-picture img { display:block; width:100%; height:100%; }
+
+/* ── What waits on Admin (2026-11-29) ─────────────────────────────────────────
+   A round dot with the number in it, beside the place it waits: the Founders
+   tab carries every post affiliates handed in that is not checked yet, and each
+   Founder's row carries theirs. It is the Founder homepage's own count
+   (`.home-menu__count`): blue, the number the only thing in it, nothing at zero.
+   No shadow (§1). */
+.count-dot {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  margin-inline-start: var(--sp-8);
+  padding: 0 .4rem;
+  border-radius: 999px;
+  background: var(--count-blue);
+  color: var(--pure);
+  font-size: .78rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  vertical-align: .1em;
+  white-space: nowrap;
+}
+/* Beside a Founder's name in the directory, the name gives way to the dot: it is cut short, the dot never is. */
+.directory .founder-table-row .directory-founder-identity strong:has(> .count-dot) { display: flex; align-items: center; min-width: 0; }
+.directory .founder-table-row .directory-founder-identity strong:has(> .count-dot) > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.directory-founder-identity strong > .count-dot { flex: none; }
+
+/* The posts to check, over whichever stage a Founder's page is at. The records are the affiliates block's own,
+   with the posts beside the affiliate rather than under figures this block does not draw. The stage follows with
+   its own opening gap. */
+.workspace.posts-waiting { padding-block-end: 0; }
+.posts-waiting .creator-record > .creator-main { grid-row: 1; }
+.posts-waiting .creator-record > .match-posts { grid-row: 1; }
+@media (max-width: 900px) {
+  .posts-waiting .creator-record > .match-posts { grid-column: 1; grid-row: 2; }
+}
+
+/* Where an affiliate stands in the Founder's list, beside Move up / Move down (CampaignMatches, 2026-12-01). */
+.inline-actions .match-place { align-self: center; min-width: 3ch; font-weight: 700; color: var(--ink, #013f17); font-variant-numeric: tabular-nums; }
+/* ─── Ready to launch: the numbers, the affiliates, everything so far (2026-12-01)
+   Three sections under the launch strip (ReadyToLaunchStage). The numbers are the Founder dashboard's own chart
+   (LaunchNumbers): its dark panel, its mint bars, its total beside them. Each earlier stage opens in place and draws
+   inside this page (`StageEmbedded`): its heading small, none of the page around it. */
+.launch-section { max-width: min(100%, 62rem); min-width: 0; }
+.launch-section > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; padding-bottom: 0.75rem; margin-bottom: 1rem; border-bottom: var(--hair) solid var(--brand); }
+.launch-section > header h2 { margin: 0; color: var(--ink); font-size: 1.35rem; font-weight: 700; }
+.launch-section > header p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+
+.launch-numbers { display: flex; flex-direction: column; gap: 0.75rem; }
+.launch-numbers__menus { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; }
+.launch-numbers__menus > div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.launch-numbers__menus button { min-height: 40px; padding: 0 1rem; border: var(--bw-btn) solid var(--dark); border-radius: 10px; background: var(--page); color: var(--dark); font: inherit; font-weight: 600; cursor: pointer; }
+.launch-numbers__menus button[aria-pressed='true'] { background: var(--darker); color: var(--page); }
+.launch-numbers__panel { display: flex; flex-wrap: wrap; align-items: stretch; gap: 1.5rem 2.5rem; padding: 1.75rem 2rem; border-radius: 22px; background: #001407; color: #fafafa; }
+.launch-numbers__chart { flex: 3 1 26rem; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem; height: 18rem; }
+.launch-numbers__ticks { display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 1.6rem; font-size: 0.8rem; text-align: right; color: rgb(250 250 250 / 0.85); }
+.launch-numbers__bars { display: flex; align-items: stretch; gap: 0.6rem; border-left: 1px solid rgb(250 250 250 / 0.35); padding-left: 0.6rem; }
+.launch-numbers__slot { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 0.5rem; }
+.launch-numbers__bar { width: 100%; max-width: 3.5rem; min-height: 2px; border-radius: 3px; background: #41ed98; box-shadow: 0 0 0 4px #d2fbc2 inset; }
+.launch-numbers__label { height: 1.1rem; font-size: 0.75rem; white-space: nowrap; color: rgb(250 250 250 / 0.85); }
+.launch-numbers__total { flex: 1 1 10rem; display: flex; flex-direction: column; justify-content: center; margin: 0; }
+.launch-numbers__total b { font-size: clamp(2.5rem, 5vw, 4rem); font-weight: 500; line-height: 1; letter-spacing: -0.02em; }
+.launch-numbers__total span { font-size: clamp(1.4rem, 2.6vw, 2.25rem); line-height: 1.15; }
+.launch-numbers__note { margin: 0; color: var(--muted); font-size: 0.9rem; }
+
+.launch-earlier { border-top: var(--hair) solid var(--grey-light); }
+.launch-earlier:last-of-type { border-bottom: var(--hair) solid var(--grey-light); }
+.launch-earlier > summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; color: var(--ink); font-size: 1.05rem; font-weight: 700; cursor: pointer; list-style: none; }
+.launch-earlier > summary::-webkit-details-marker { display: none; }
+.launch-earlier > summary::after { content: 'Open'; color: var(--muted); font-size: 0.9rem; font-weight: 600; }
+.launch-earlier[open] > summary::after { content: 'Close'; }
+.launch-earlier[open] { padding-bottom: 1.5rem; }
+.stage-embedded { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.stage-embedded > .stage-heading { margin: 0; }
+.stage-embedded > .stage-heading .stage-name { margin: 0; color: var(--muted); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.stage-embedded > .stage-heading h2 { margin: 0.25rem 0 0; color: var(--ink); font-size: 1.2rem; }
+.stage-embedded > .stage-heading p { margin: 0.25rem 0 0; color: var(--body); font-size: 0.95rem; }

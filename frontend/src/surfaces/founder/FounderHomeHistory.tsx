@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
+import type { MatchHistoryItem } from './api.js';
 import { FounderHomeFilter, type FilterRow } from './FounderHomeFilter.js';
+import { useHomeKit } from './home-kit.js';
 
 /*
  * The History tab: what has happened between the founder and the creator,
@@ -7,7 +9,7 @@ import { FounderHomeFilter, type FilterRow } from './FounderHomeFilter.js';
  * Charles's three moments; other creators get the same three under their name.
  */
 
-export type HistoryType = 'match' | 'post' | 'sale';
+export type HistoryType = 'match' | 'post' | 'sale' | 'bonus' | 'request';
 
 export interface HistoryEvent {
   id: string;
@@ -28,6 +30,33 @@ export function historyFor(name: string): HistoryEvent[] {
   ];
 }
 
+/**
+ * A real campaign's (2026-11-29, the owner: "make these actually work"): what Proovd has on record between the
+ * Founder and this affiliate, in the design's words. The match, the first post Proovd accepted, the first sale
+ * through their link, a bonus the Founder gifted, and each thing they asked.
+ */
+export function realHistory(name: string, items: readonly MatchHistoryItem[]): HistoryEvent[] {
+  // The first bonus is gifted; each one after it is the same bonus raised (2026-11-29).
+  let gifted = false;
+  return items.map((item): HistoryEvent => {
+    const date = item.at.slice(0, 10);
+    if (item.type === 'match') return { id: item.id, date, type: 'match', label: 'It’s a match', text: `You and ${name} accepted each others pitches` };
+    if (item.type === 'post') return { id: item.id, date, type: 'post', label: 'First post!', text: `${name} posted the first post of this campaign, you can check it out`, linksToPosts: true };
+    if (item.type === 'sale') return { id: item.id, date, type: 'sale', label: 'First sale', text: `You just made your first sale through ${name}, more to come!` };
+    if (item.type === 'bonus') {
+      const raised = gifted;
+      gifted = true;
+      return raised
+        ? { id: item.id, date, type: 'bonus', label: 'Bonus raised', text: `You raised ${name}’s bonus to an extra ${item.detail ?? ''}% on every sale they bring in` }
+        : { id: item.id, date, type: 'bonus', label: 'Bonus gifted', text: `You gifted ${name} an extra ${item.detail ?? ''}% on every sale they bring in` };
+    }
+    const tone = item.detail?.startsWith('tone:') ? item.detail.slice(5) : null;
+    const text = tone !== null ? `${name} asked to change the brand tone to ${tone || 'something new'}`
+      : item.detail === 'meeting' ? `${name} asked for a meeting with you` : `${name} sent you a message`;
+    return { id: item.id, date, type: 'request', label: 'A request', text };
+  });
+}
+
 const WEEKDAYS = ['Sun', 'Mon', 'Tues', 'Wed', 'Thurs', 'Fri', 'Sat'];
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
@@ -38,7 +67,7 @@ export function historyDay(date: string): [string, string] {
   return [`${WEEKDAYS[weekday]}, ${day}`, `${MONTHS[month - 1]} ${year}`];
 }
 
-const TYPE_LABEL: Record<HistoryType, string> = { match: 'Matches', post: 'Posts', sale: 'Sales' };
+const TYPE_LABEL: Record<HistoryType, string> = { match: 'Matches', post: 'Posts', sale: 'Sales', bonus: 'Bonuses', request: 'Requests' };
 const ANY = 'any';
 /* The same menu as the Live Posts filters, whose rows are 130 Figma units apart. */
 const MENU_FIRST_BASELINE = 96;
@@ -51,8 +80,10 @@ function menuRows(allLabel: string, pill: string, options: readonly { value: str
 const unique = (values: readonly string[]) => [...new Set(values)];
 const pillClass = (value: string) => `home-history__filter${value === ANY ? '' : ' is-current'}`;
 
-export function CreatorHistory({ name, onShowPosts }: { name: string; onShowPosts: () => void }) {
-  const events = useMemo(() => historyFor(name), [name]);
+export function CreatorHistory({ name, creatorId, onShowPosts }: { name: string; creatorId?: string; onShowPosts: () => void }) {
+  const talk = useHomeKit().talk;
+  const real = talk && creatorId !== undefined ? talk.history[creatorId] ?? [] : null;
+  const events = useMemo(() => (real ? realHistory(name, real) : historyFor(name)), [name, real]);
   const [query, setQuery] = useState('');
   const [date, setDate] = useState(ANY);
   const [type, setType] = useState(ANY);
@@ -93,6 +124,6 @@ export function CreatorHistory({ name, onShowPosts }: { name: string; onShowPost
         </li>;
       })}
     </ol>
-    {shown.length === 0 && <p className="home-history__empty">Nothing in {name}’s history matches that.</p>}
+    {shown.length === 0 && <p className="home-history__empty">{events.length === 0 ? `Nothing has happened with ${name} yet. Your match, their first post and their first sale show up here.` : `Nothing in ${name}’s history matches that.`}</p>}
   </section>;
 }

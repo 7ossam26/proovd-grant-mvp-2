@@ -11,7 +11,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { appRoutes } from '../../routes.js';
 import type { AccountMatches, AccountPitch } from '../creator/api.js';
-import { endPractice, practiceSeen, practiceState } from '../tour/tour.js';
+import { endPractice, practiceSeen, practiceState, practiceStatus } from '../tour/tour.js';
 import { forgetAccount } from './invite.js';
 import { takeHeldDecisions, takeHeldPosts } from './pitches.js';
 
@@ -73,6 +73,10 @@ describe('the Creator’s practice run', () => {
     expect(practiceSeen('creator', 'me')).toBe(true);
     // Turning it down starts nothing.
     expect(practiceState().plan).toBeNull();
+    // Its cross takes the tab off for good, as the Founder's demo tab's does (2026-11-29).
+    await user.click(screen.getByRole('button', { name: 'Remove the practice run' }));
+    expect(screen.queryByRole('button', { name: 'Practice run' })).toBeNull();
+    expect(practiceStatus('creator', 'me')).toBe('removed');
   });
 
   it('walks the one task on sample campaigns under their own name, sends nothing to their account, and comes back to their own', async () => {

@@ -123,6 +123,9 @@ async function fillYou(user: User) {
   await user.type(screen.getByLabelText('Email'), 'backer@example.com');
   await user.type(screen.getByLabelText('Billing postal code'), '10001');
   await user.type(screen.getByLabelText('State (2-letter)'), 'NY');
+  // Asked on Step 1 of an Idea campaign and in a preview (2026-11-29).
+  const age = screen.queryByRole('checkbox', { name: 'I’m 18 or older and my billing address is in the US.' });
+  if (age) await user.click(age);
   await user.click(screen.getByRole('button', { name: 'Continue' }));
 }
 
@@ -232,6 +235,185 @@ describe('§33.5.12 — the success state leads with not-charged and matches the
     await user.click(screen.getByRole('button', { name: 'Authorize pre-order' }));
     expect(submitFn).not.toHaveBeenCalled();
     expect(screen.getByRole('alert')).toHaveTextContent(/18/);
+  });
+});
+
+
+/* ── The remade review step and saved page (Idea campaigns, 2026-11-29) ───── */
+
+const IDEA_FACTS: CheckoutFormFacts = { ...FACTS, model: 'idea' };
+
+const CHARGES: NonNullable<Quote['chargeLater']> = {
+  version: '2.0',
+  label: 'I understand these two charges.',
+  rows: [
+    {
+      key: 'hold',
+      amount: '$3',
+      condition: 'only if 200 people pre-order by Tue, Mar 3, 12:00 PM EST.',
+      detail: ['Charged when pre-orders close.', 'It holds your spot and isn’t refundable.', 'Fewer than 200, or you cancel before then?', 'You pay nothing.'],
+    },
+    {
+      key: 'rest',
+      amount: '$24',
+      condition: 'only when The Focus Timer is out and working, unless you cancel.',
+      detail: ['The rest of the $27.', 'We’ll email you first.', 'No release date yet.'],
+    },
+  ],
+  text: 'I understand these two charges.',
+};
+
+const IDEA_QUOTE: Quote = {
+  ...QUOTE,
+  consentAppendix: 'A.3',
+  sharingDisclosure: 'Dana Rivera gets your email and pre-order details right away, to give you access and help you. It’s not for marketing.',
+  orderThreshold: 200,
+  holdAmount: '3.00',
+  restAmount: '24.00',
+  closeAt: '2026-03-03T17:00:00.000Z',
+  closeLocal: 'Tue, Mar 3, 12:00 PM EST',
+  closeLocalLong: 'Tue, Mar 3, 2026, 12:00 PM EST',
+  closeUtc: 'Mar 3, 2026, 5:00 PM UTC',
+  releaseMonth: null,
+  chargeLater: CHARGES,
+  terms: {
+    version: '2.0',
+    title: 'Pre-order terms',
+    actionLabel: 'Pre-order — $0 today',
+    paragraphs: [
+      { heading: null, text: 'You’re pre-ordering The Focus Timer’s Founding backer plan from Dana Rivera for $27.00 (plan $25.00 + sales tax $2.00).' },
+      { heading: 'Today.', text: 'Nothing is charged. Stripe saves your card for the charges below.' },
+    ],
+    hash: 'terms-hash-1',
+  },
+};
+
+const IDEA_SUCCESS: PreorderSuccess = {
+  ...SUCCESS,
+  holdAmount: '3.00',
+  restAmount: '24.00',
+  closeLocal: 'Tue, Mar 3, 12:00 PM EST',
+  closeLocalLong: 'Tue, Mar 3, 2026, 12:00 PM EST',
+  closeUtc: 'Mar 3, 2026, 5:00 PM UTC',
+  releaseMonth: null,
+  orderThreshold: 200,
+  chargeLater: CHARGES,
+};
+
+function renderIdea(overrides: Partial<RealSteps> = {}) {
+  const submitFn = vi.fn(async (_campaignId: string, _input: PreorderRequest): Promise<SubmitResult> => ({ ok: true, success: IDEA_SUCCESS }));
+  const view = renderForm(IDEA_FACTS, {
+    fetchQuoteFn: vi.fn(async () => ({ ok: true as const, quote: IDEA_QUOTE })),
+    submitFn,
+    ...overrides,
+  });
+  return { ...view, submitFn };
+}
+
+describe('the remade review step (2026-11-29, the owner: “walls of text and 4 check marks”)', () => {
+  it('puts the money first: nothing today, the two charges, one tick, the card and one button, with the terms one tap away', async () => {
+    const user = userEvent.setup();
+    renderIdea();
+    await fillDetailsAndCalculate(user);
+
+    expect(await screen.findByRole('heading', { name: 'Nothing today.' })).toBeInTheDocument();
+    expect(screen.getByText('Your card is saved, not charged.')).toBeInTheDocument();
+    expect(screen.getByText('Sold by Dana Rivera')).toBeInTheDocument();
+    const sum = document.querySelector<HTMLElement>('.co-sum')!;
+    expect(within(sum).getByText('$25.00')).toBeInTheDocument();
+    expect(within(sum).getByText('$2.00')).toBeInTheDocument();
+    expect(within(sum).getByText('$27.00')).toBeInTheDocument();
+    expect(screen.getByText('only if 200 people pre-order by Tue, Mar 3, 12:00 PM EST.')).toBeInTheDocument();
+    expect(screen.getByText('only when The Focus Timer is out and working, unless you cancel.')).toBeInTheDocument();
+    // One tick, and no switches: its name carries both charges.
+    const ticks = screen.getAllByRole('checkbox');
+    expect(ticks).toHaveLength(1);
+    expect(ticks[0]).not.toBeChecked();
+    expect(ticks[0]!).toHaveAccessibleName(expect.stringContaining('I understand these two charges.'));
+    expect(ticks[0]!).toHaveAccessibleName(expect.stringContaining('$3'));
+    expect(screen.queryByRole('switch')).toBeNull();
+    // Every fact comes before the card.
+    const promise = document.querySelector('.co-promise')!;
+    const pay = document.querySelector('.co-pay')!;
+    expect(promise.compareDocumentPosition(pay) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText(IDEA_QUOTE.sharingDisclosure).compareDocumentPosition(pay) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // No wall of legal text on the page: it is one tap away.
+    expect(screen.queryByText(/The full consent you are authorizing/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'pre-order terms' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Pre-order terms' });
+    expect(within(sheet).getByText('Nothing is charged. Stripe saves your card for the charges below.')).toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: 'Close pre-order terms' }));
+    expect(screen.queryByRole('dialog', { name: 'Pre-order terms' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back to your answers' })).toBeInTheDocument();
+  });
+
+  it('refuses without the tick, says so beside the button, and sends the terms it showed', async () => {
+    const user = userEvent.setup();
+    const { submitFn } = renderIdea();
+    await fillDetailsAndCalculate(user);
+    const button = await screen.findByRole('button', { name: 'Pre-order — $0 today' });
+    await user.click(button);
+    expect(submitFn).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Tick the box to pre-order.');
+    expect(screen.getByRole('checkbox')).toHaveFocus();
+
+    await user.click(screen.getByRole('checkbox'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(button);
+    expect(submitFn).toHaveBeenCalledOnce();
+    const sent = submitFn.mock.calls[0]![1];
+    expect(sent).toMatchObject({ chargeLaterAck: true, termsVersion: '2.0', termsHash: 'terms-hash-1', ageConfirmed: true, operationalSharingAck: true });
+    // The optional asks are on the saved page now: nothing about them is sent from here.
+    expect('founderMarketingConsent' in sent).toBe(false);
+    expect('newsletterConsent' in sent).toBe(false);
+  });
+
+  it('asks the 18+ tick on Step 1, and goes on only with it', async () => {
+    const user = userEvent.setup();
+    renderIdea();
+    await user.type(await screen.findByLabelText('Name'), 'Sam Okafor');
+    await user.type(screen.getByLabelText('Email'), 'backer@example.com');
+    await user.type(screen.getByLabelText('Billing postal code'), '10001');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument();
+    const age = screen.getByRole('checkbox', { name: 'I’m 18 or older and my billing address is in the US.' });
+    expect(age).toHaveAccessibleDescription('Tick the box to go on. Pre-orders are for people 18 or older with a US billing address.');
+    expect(age).toHaveFocus();
+    await user.click(age);
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText('Step 2 of 3')).toBeInTheDocument();
+  });
+
+  it('saves to a short page: not charged, the three lines, the way to check or cancel, and the optional asks', async () => {
+    const user = userEvent.setup();
+    const network = vi.fn(async () => new Response(JSON.stringify({ consent: 'founder_marketing', value: true }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    vi.stubGlobal('fetch', network);
+    renderIdea();
+    await fillDetailsAndCalculate(user);
+    await user.click(await screen.findByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Pre-order — $0 today' }));
+
+    const headline = await screen.findByRole('heading', { name: /Pre-order saved\s—\syou were not charged\./ });
+    expect(headline).toHaveFocus();
+    expect(screen.getByText(/a link to check or cancel/)).toHaveTextContent('We emailed backer@example.com a link to check or cancel.');
+    expect(screen.getByText(/today\. Your card is saved\./)).toBeInTheDocument();
+    expect(screen.getByText('the rest, only when The Focus Timer is out and working, unless you cancel.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Review or cancel pre-order' })).toHaveAttribute('href', '/backer/rawtoken123');
+    // No table of the record and no second way back in the body: Details holds the record.
+    expect(document.querySelector('.co-rows')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
+
+    // Each optional ask is its own, nothing chosen until tapped, and it can be undone.
+    await user.click(screen.getByRole('button', { name: 'Yes, keep me posted' }));
+    expect(network).toHaveBeenCalledOnce();
+    const [url, init] = network.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/api/link/rawtoken123/reservations/res-1/optional-consents');
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(String(init.body))).toMatchObject({ consent: 'founder_marketing', value: true });
+    expect(screen.getByRole('button', { name: 'Yes, email me monthly' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(JSON.parse(String((network.mock.calls[1] as unknown as [string, RequestInit])[1].body))).toMatchObject({ consent: 'founder_marketing', value: false });
+    expect(await screen.findByRole('button', { name: 'Yes, keep me posted' })).toBeInTheDocument();
   });
 });
 
@@ -630,6 +812,8 @@ describe('a Founder’s preview of the steps (2026-11-20)', () => {
     // No total, no consent to tick, no card field and nothing to authorize.
     expect(document.querySelector('.co-amounts')).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(document.querySelector('.co-promise, .co-sum')).toBeNull();
     expect(document.querySelector('.co-card')).toBeNull();
     expect(screen.queryByText(/Card/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Authorize pre-order' })).toBeNull();
@@ -638,7 +822,7 @@ describe('a Founder’s preview of the steps (2026-11-20)', () => {
     expect(network).not.toHaveBeenCalled();
 
     // Back to the questions, or back to the page.
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Back to your answers' }));
     expect(screen.getByText('Preview · Step 2 of 3')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     await user.click(screen.getByRole('button', { name: 'Back to Focus Timer' }));

@@ -802,4 +802,22 @@ describe('plan after-launch pricing', () => {
     const cleared = await request(h.app).put(url).set('cookie',j.founder.cookie).send({...reward,packageId:saved.body.package.id,afterLaunchPriceCents:null}).expect(200);
     expect(cleared.body.package.afterLaunchPriceCents).toBeNull();
   });
+
+  it('keeps how often a plan is billed: month, year or the Founder’s own words, and refuses a blank or long one', async () => {
+    const j = await paidJourney('billing');
+    const url = `/api/founder/campaigns/${j.campaignId}/build/rewards`;
+    const reward = {sku:'MONTHLY',title:'Monthly',priceCents:'2500',afterLaunchPriceCents:'3500',contents:'Access',fulfillmentCommitment:'For your everyday',billingPeriod:'month'};
+    const saved = await request(h.app).put(url).set('cookie',j.founder.cookie).send(reward).expect(200);
+    expect(saved.body.package.billingPeriod).toBe('month');
+    const read = await request(h.app).get(`/api/founder/campaigns/${j.campaignId}/build`).set('cookie',j.founder.cookie).expect(200);
+    expect(read.body.rewardPackages).toEqual(expect.arrayContaining([expect.objectContaining({id:saved.body.package.id,billingPeriod:'month'})]));
+    const custom = await request(h.app).put(url).set('cookie',j.founder.cookie).send({...reward,packageId:saved.body.package.id,billingPeriod:'  every 3 months '}).expect(200);
+    expect(custom.body.package.billingPeriod).toBe('every 3 months');
+    await request(h.app).put(url).set('cookie',j.founder.cookie).send({...reward,packageId:saved.body.package.id,billingPeriod:'   '}).expect(422);
+    await request(h.app).put(url).set('cookie',j.founder.cookie).send({...reward,packageId:saved.body.package.id,billingPeriod:'x'.repeat(41)}).expect(422);
+    // An older client that sends no period leaves the saved one alone.
+    const { billingPeriod: _omit, ...legacy } = reward;
+    const kept = await request(h.app).put(url).set('cookie',j.founder.cookie).send({...legacy,packageId:saved.body.package.id}).expect(200);
+    expect(kept.body.package.billingPeriod).toBe('every 3 months');
+  });
 });

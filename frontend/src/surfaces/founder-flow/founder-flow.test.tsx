@@ -25,6 +25,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
+import { StrictMode } from 'react';
 import { axe } from 'jest-axe';
 import {
   FOUNDER_ANSWER_SEQUENCE,
@@ -2006,7 +2007,7 @@ describe('the five §12 answers (10–14)', () => {
 
     expect(screen.getByRole('button', { name:'Edit Instagram link' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name:'Edit Website link' })).toHaveTextContent('proovd.example');
-    expect(screen.getAllByRole('button', { name:/^Add (X|Discord) link$/ })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name:/^Add (X|TikTok) link$/ })).toHaveLength(2);
     expect(screen.queryByText('I control this profile')).toBeNull();
     expect(screen.queryByText('Check it again')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
@@ -2029,7 +2030,7 @@ describe('the five §12 answers (10–14)', () => {
     (document.querySelector('.ff-socials__pill') as HTMLElement).animate = animate;
     await userEvent.click(screen.getByRole('button', { name:'Add Instagram link' }));
     expect(screen.queryByRole('button', { name:'Add X link' })).toBeNull();
-    expect(screen.getByRole('button', { name:'Add Discord link' })).toBeVisible();
+    expect(screen.getByRole('button', { name:'Add TikTok link' })).toBeVisible();
     await userEvent.type(screen.getByRole('textbox', { name:'Instagram link' }), 'https://instagram.com/seif');
     await userEvent.click(screen.getByRole('button', { name:'Add' }));
     expect(animate).not.toHaveBeenCalled();
@@ -2065,12 +2066,10 @@ describe('the five §12 answers (10–14)', () => {
     await screen.findByRole('heading', { level: 1 });
     expect(screen.getByRole('heading', { name: /book your founder interview/i })).toBeInTheDocument();
     expect(document.querySelector('.ff-interview__embed')).toBeNull();
-    const zones = within(screen.getByRole('combobox', { name:'Interview timezone' })).getAllByRole('option');
-    expect(zones.map(option => (option as HTMLOptionElement).value)).toEqual([
-      'America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix',
-      'America/Los_Angeles', 'America/Anchorage', 'America/Adak', 'Pacific/Honolulu',
-      'America/Puerto_Rico', 'Pacific/Pago_Pago', 'Pacific/Guam',
-    ]);
+    const picker = screen.getByRole('combobox', { name:'Interview timezone' });
+    expect(within(picker).getAllByRole('group').map(group => group.getAttribute('label'))).toEqual(['United States','Canada']);
+    expect(within(picker).getByRole('option', { name:/^Newfoundland St\. John's \(UTC-[23]:30\)$/ })).toHaveValue('America/St_Johns');
+    expect(picker).not.toHaveTextContent(/\bEST\b/);
   });
 
   it.each([
@@ -2189,6 +2188,18 @@ describe('the five §12 answers (10–14)', () => {
     await userEvent.click(screen.getByRole('button', { name:'Next - your story' }));
     await waitFor(() => expect(requests.some((request) => request.url.endsWith('/interview/booking-edit/reschedule') && request.body?.['scheduledAt'] === '2030-03-12T20:00:00.000Z')).toBe(true));
     expect(requests.some((request) => request.method === 'POST' && request.url.endsWith('/interview'))).toBe(false);
+  });
+
+  it('shows a saved interview in Newfoundland time without rescheduling', async () => {
+    stubStage3({ interview: {
+      ...(workspaceState()['interview'] as object),
+      booking:{ id:'booking-zone', status:'confirmed', scheduledAt:'2030-03-12T15:00:00.000Z', timezone:'America/New_York', provider:'zoom', link:null, interviewer:null },
+    } });
+    renderAt(at('interview'));
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name:'Interview timezone' }), 'America/St_Johns');
+    expect(screen.getByRole('option', { name:'12:30 PM' })).toHaveAttribute('aria-selected','true');
+    expect(screen.getByText('Your interview is confirmed.')).toBeVisible();
+    expect(requests.some(request => request.method === 'POST')).toBe(false);
   });
 
   it('leaves an unchanged saved interview alone on Next', async () => {
@@ -2456,6 +2467,21 @@ describe('the five §12 answers (10–14)', () => {
     expect(screen.getByText('This color is already in your palette.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Remove #FFE2A3' }));
     await waitFor(() => expect(requests.some((request) => request.body?.['brandColors'] === '')).toBe(true));
+  });
+
+  // 2026-12-01, the owner: "if the user moves the color around add the first color for them".
+  it('adds the first color by itself once the picker stops moving, and only the first', async () => {
+    stubStage3();
+    renderAt(at('color'));
+    await screen.findByRole('heading', { name: 'Show us your colors!' });
+    const plane = screen.getByRole('group', { name: /Pick a shade/ });
+    fireEvent.keyDown(plane, { key: 'ArrowLeft' });
+    expect(screen.queryByRole('button', { name: /^Remove #/ })).toBeNull();
+    expect(await screen.findByRole('button', { name: /^Remove #/ }, { timeout: 2500 })).toBeInTheDocument();
+    await waitFor(() => expect(requests.some((request) => typeof request.body?.['brandColors'] === 'string' && request.body['brandColors'].startsWith('#'))).toBe(true));
+    fireEvent.keyDown(plane, { key: 'ArrowLeft' });
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(1);
   });
 
   it('saves gradient stops and opacity together and restores them as one palette entry', async () => {
@@ -2999,6 +3025,17 @@ describe('what Session E moved', () => {
     await screen.findByRole('heading', { name: '4 Affiliates' });
   });
 
+  it('requires a birthdate, and opens an old phone with extra digits as empty boxes without a word about it', async () => {
+    stubStage3();
+    handlers.unshift(url => url.endsWith('/details') ? { status:200, body:{ details:{ name:'Rowan', username:'rowan', phone:'+1325460415222', dateOfBirth:null } } } : undefined);
+    renderAt(at('details'));
+    expect(await screen.findByRole('button', { name:'Match me with creators' })).toBeDisabled();
+    expect(screen.queryByText(/extra digits/)).not.toBeInTheDocument();
+    const digits = [...document.querySelectorAll<HTMLInputElement>('.ff-hl__phone-digit')];
+    expect(digits).toHaveLength(10);
+    expect(digits.every(box => box.value === '')).toBe(true);
+  });
+
   it('prefills the onboarding username and lets the Founder correct it', async () => {
     stubStage3();
     renderAt(at('details'));
@@ -3020,6 +3057,21 @@ describe('what Session E moved', () => {
         ),
       ).toBe(true),
     );
+  });
+
+  // 2026-11-30, the owner: "the username is on file tho". Rendered twice over (StrictMode, as the app runs in
+  // development), the boxes opened empty and leaving the username box saved it as empty.
+  it('keeps the username on file when rendered in StrictMode, and saves nothing on leaving it untouched', async () => {
+    stubStage3();
+    const router = createMemoryRouter(appRoutes, { initialEntries: [at('details')] });
+    render(<StrictMode><RouterProvider router={router} /></StrictMode>);
+
+    const username = await screen.findByLabelText('Username:');
+    await waitFor(() => expect(username).toHaveValue('rowanbuilds'));
+    username.focus();
+    await userEvent.tab();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(requests.some((request) => request.method === 'PATCH' && request.url.endsWith('/details'))).toBe(false);
   });
 
   it('counts the affiliates set for the campaign, with their type', async () => {
@@ -3582,7 +3634,7 @@ describe('the build steps (23–26)', () => {
     await screen.findByRole('heading', { name: 'Set your order threshold' });
 
     expect(screen.getByText('(number of pre-orders)')).toBeInTheDocument();
-    expect(screen.getByText(/a number of pre-orders, not an amount of money/)).toBeInTheDocument();
+    expect(screen.getByText(/This is the number of pre-orders\. It should be high enough that you and your affiliates are excited, and reachable in 14 days\./)).toBeInTheDocument();
     expect(screen.queryByText('(USD)')).toBeNull();
     expect(screen.getByText(/Min\.\s+40/)).toBeInTheDocument();
     const input = screen.getByLabelText('Order threshold, in pre-orders');
@@ -3760,15 +3812,19 @@ describe('the build steps (23–26)', () => {
     renderAt(at('rewards'));
     await userEvent.click(await screen.findByRole('button', { name: 'Close guide recommendation' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    // A new draft starts with one plan, so there are no plan tabs yet.
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Add plan' })).toBeVisible();
     await userEvent.type(screen.getByLabelText('Plan name'), 'Founding Edition');
-    await userEvent.type(screen.getByLabelText('Plan price'), '120.5');
+    await userEvent.type(screen.getByRole('textbox', {name:'Preorder price'}), '120.5');
     await userEvent.type(screen.getByLabelText('After launch price'), '250.75');
     await userEvent.type(screen.getByLabelText('Feature 1'), 'One lamp.');
     await userEvent.type(screen.getByLabelText('Plan description'), 'For early supporters.');
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     await waitFor(() => expect(requests.some((r) => r.url.endsWith('/build/rewards'))).toBe(true));
     const sent = requests.find((r) => r.url.endsWith('/build/rewards'))!;
-    expect(sent.body).toMatchObject({priceCents:'12050',afterLaunchPriceCents:'25075',delivery:''});
+    // A new plan is billed every month until the Founder says otherwise (billing.ts).
+    expect(sent.body).toMatchObject({priceCents:'12050',afterLaunchPriceCents:'25075',billingPeriod:'month',delivery:''});
     expect(screen.queryByLabelText('Plan delivery')).not.toBeInTheDocument();
     await screen.findByRole('heading', { name: 'Edit your FAQs.' });
   });

@@ -101,6 +101,9 @@ export function CheckoutPage(props: CheckoutPageProps) {
   const [step, setStep] = useState<CheckoutStep>('you');
   const column = useRef<HTMLElement>(null);
   const done = step === 'done' ? CHECKOUT_STEPS.length : CHECKOUT_STEPS.indexOf(step) + 1;
+  // An Idea campaign's last step and saved page use the window's width: what it is on the left, the paying on the
+  // right (the checkout remake, 2026-11-29). Steps 1 and 2 keep their one narrow column.
+  const wide = !steps.preview && steps.model === 'idea' && (step === 'review' || step === 'done');
 
   return (
     <Dialog.Root
@@ -112,6 +115,7 @@ export function CheckoutPage(props: CheckoutPageProps) {
       <Dialog.Portal>
         <Dialog.Content
           className="co-page"
+          data-wide={wide ? 'true' : undefined}
           // Everything under it is out of reach while it is open, and it says so.
           aria-modal="true"
           style={brand.vars as CSSProperties}
@@ -129,7 +133,7 @@ export function CheckoutPage(props: CheckoutPageProps) {
           onInteractOutside={(event) => event.preventDefault()}
         >
           <Dialog.Title className="co-sr">
-            {steps.preview ? 'Preview: preorder' : 'Preorder'} {steps.reward.title}
+            {steps.preview ? 'Preview: pre-order' : 'Pre-order'} {steps.reward.title}
           </Dialog.Title>
 
           <header className="co-top">
@@ -140,7 +144,8 @@ export function CheckoutPage(props: CheckoutPageProps) {
               </button>
             </div>
             {/* Decorative: the step is said in words in the column, which is what a screen reader reads. */}
-            <div className="co-progress" aria-hidden="true">
+            {/* Saved: the three parts close into one line. Finished, not a fourth step. */}
+            <div className="co-progress" aria-hidden="true" data-finished={step === 'done' ? 'true' : undefined}>
               {CHECKOUT_STEPS.map((name, index) => (
                 <span key={name} data-done={index < done ? 'true' : 'false'} />
               ))}
@@ -153,7 +158,7 @@ export function CheckoutPage(props: CheckoutPageProps) {
 
           {/* Proovd is named here, small and plain, and nowhere above but where the law's own words name it. */}
           <footer className="co-foot">
-            <p>Preorders on this page are run by Proovd. Card details are handled by Stripe.</p>
+            <p>Pre-orders on this page are run by Proovd. Card details are handled by Stripe.</p>
           </footer>
         </Dialog.Content>
       </Dialog.Portal>

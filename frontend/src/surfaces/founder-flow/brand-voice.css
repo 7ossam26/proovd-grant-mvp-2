@@ -15,6 +15,9 @@
 .ff-vc__opts { gap:clamp(16px,2vw,42px); margin-top:clamp(28px,3vw,62px); }
 .ff-vc__opt,.ff-vc__custom { border-radius:20px; font-weight:500; }
 .ff-vc__opt.is-on { font-weight:600; }
+/* A picked word is ringed in a thicker mint stroke drawn outside its edge, so nothing moves (2026-12-01, the owner). */
+.ff-vc__opt { transition:box-shadow .2s ease; }
+.ff-vc__opt.is-on { box-shadow:0 0 0 3px #41ed98; }
 .ff-vc__opt { padding:10px 28px; font-size:clamp(20px,2vw,40px); }
 .ff-vc__opt--sm { font-size:clamp(18px,1.6vw,32px); border-radius:20px; }
 .ff-vc__done,.ff-vc__done--sm { border-radius:999px; box-shadow:inset 0 3px 10px rgb(255 255 255 / .65); }
@@ -86,17 +89,17 @@
   }
   .ff-vc__col { position: static; width: 100%; transform: none; }
   .ff-vc__note { font-size: clamp(20px, 5.6vw, 26px); text-align: center; }
-  .ff-vc__panel { margin-top: clamp(28px, 8vw, 40px); gap: 12px 10px; }
+  .ff-vc__panel { margin-top: clamp(20px, 5vw, 28px); gap: 12px 10px; }
   .ff-vc__brand, .ff-vc__word { font-size: clamp(34px, 9.6vw, 46px); }
   .ff-vc__chipwrap { gap: 10px; }
   .ff-vc__chip { padding: 10px 16px; gap: 12px; border-radius: 14px; font-size: clamp(22px, 6.1vw, 28px); min-height: 48px; }
   .ff-vc__caret { font-size: 16px; }
   .ff-vc__empty { font-size: clamp(20px, 5.6vw, 26px); text-align: center; }
-  .ff-vc__hint { margin-top: clamp(32px, 9vw, 44px); padding-bottom: 4px; font-size: clamp(20px, 5.6vw, 26px); min-height: 44px; }
+  .ff-vc__hint { margin-top: 16px; padding-bottom: 4px; font-size: clamp(20px, 5.6vw, 26px); min-height: 44px; }
   .ff-vc__cta {
     width: 100%;
     height: clamp(58px, 16.5vw, 72px);
-    margin-top: clamp(36px, 10vw, 52px);
+    margin-top: clamp(24px, 6vw, 32px);
     border-radius: clamp(14px, 4vw, 18px);
     font-size: clamp(23px, 6.6vw, 29px);
   }
@@ -108,23 +111,27 @@
 .ff-vc__help { min-height:44px; padding:0; border:0; border-radius:0; background:none; font-size:clamp(16px,.98vw,20px); letter-spacing:0; text-decoration:underline; text-underline-offset:4px; }
 .ff-vc__help:hover { background:none; }
 
-/* Brand traits (2026-11-16): a size smaller, and the sentence keeps room for
-   three lines (the empty sentence's own height, and up to eight traits) with
-   its words centred in it, so "Add more" and Next hold their place while
-   traits are added. */
+/* Size the whole sentence from the chip type so spacing follows the trait count. */
+.ff-vc__panel { overflow-y:auto; align-content:safe center; }
+.ff-vc__brand,.ff-vc__chipwrap,.ff-vc__chip { max-width:100%; min-width:0; box-sizing:border-box; overflow-wrap:anywhere; }
+.ff-vc__word:empty { display:none; }
 @media (min-width:601px) and (not ((pointer:coarse) and (max-height:500px) and (max-width:960px))) {
- .ff-vc__brand,.ff-vc__word { font-size:58px; }
- .ff-vc__chip { padding:14px 26px; gap:28px; font-size:34px; }
- .ff-vc__caret { font-size:24px; }
- .ff-vc__panel { min-height:284px; align-content:center; }
+ .ff-vc__col { top:59%; }
+ .ff-vc__panel { width:100%; max-height:330px; font-size:max(28px,calc(40px - 2px * var(--extra-traits))); gap:.9em; }
+ .ff-vc__brand,.ff-vc__word { font-size:1.7em; }
+ .ff-vc__chipwrap { gap:.9em; }
+ .ff-vc__chip { padding:.35em .75em; gap:.8em; font-size:inherit; }
+ .ff-vc__caret { font-size:.65em; }
  /* The replacement sheet sits in the middle of the window, not near its top. */
  .ff-vc__scrim:has(> .ff-vc__sheet:not(.ff-vc__sheet--add)) { padding:7vh 0; }
  .ff-vc__scrim > .ff-vc__sheet:not(.ff-vc__sheet--add) { margin:auto; }
 }
 @media (max-width:600px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
- .ff-vc__brand, .ff-vc__word { font-size:clamp(30px, 8.6vw, 40px); }
- .ff-vc__chip { font-size:clamp(20px, 5.6vw, 25px); }
- .ff-vc__panel { min-height:168px; align-content:center; }
+ .ff-vc__panel { max-height:34svh; font-size:max(16px,calc(clamp(22px,6vw,26px) - 1.5px * var(--extra-traits))); gap:.35em; }
+ .ff-vc__brand, .ff-vc__word { font-size:1.3em; }
+ .ff-vc__chipwrap { gap:.35em; }
+ .ff-vc__chip { font-size:inherit; padding:.35em .6em; gap:.4em; min-height:44px; }
+ .ff-vc__caret { font-size:.65em; }
 }
 
 /* Thumbs (2026-11-20).
@@ -158,7 +165,7 @@
    shows while more than one word is chosen, so one always stays. Quiet until
    pointed at or pressed, then it reads as removal. */
 .ff-vc__sheet-foot { align-items:center; gap:clamp(12px,1.2vw,20px); }
-.ff-vc__delete { flex:none; display:grid; place-items:center; width:clamp(66px,6.6vw,94px); height:clamp(66px,6.6vw,94px); margin:0 auto 0 0; padding:0; border:1.5px solid #e0e3e1; border-radius:999px; background:transparent; color:#013f17; cursor:pointer; transition:background-color .15s ease, border-color .15s ease, color .15s ease; }
+.ff-vc__delete { flex:none; display:grid; place-items:center; width:clamp(66px,6.6vw,94px); height:clamp(66px,6.6vw,94px); margin:0 auto 0 0; padding:0; border:1.5px solid #e0e3e1; border-radius:999px; background:transparent; color:#777777; cursor:pointer; transition:background-color .15s ease, border-color .15s ease, color .15s ease; }
 .ff-vc__delete svg { width:40%; height:40%; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .ff-vc__delete:hover, .ff-vc__delete:active { border-color:#f97066; background:#fef3f2; color:#d92d20; }
 .ff-vc__delete:focus-visible { outline:3px solid #013f17; outline-offset:3px; }

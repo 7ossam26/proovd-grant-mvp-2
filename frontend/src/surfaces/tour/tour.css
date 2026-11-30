@@ -51,23 +51,25 @@
    moving that dash in is the drawing. */
 .tour__arrow { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
 .tour__arrow .tour__line,
-.tour__arrow .tour__head { fill:none; stroke:#4eacff; stroke-width:max(2px, calc(3.2 * var(--p))); stroke-linecap:round; stroke-linejoin:round; }
+.tour__arrow .tour__head { fill:none; stroke:#4eacff; stroke-width:max(4px, calc(6.5 * var(--p))); stroke-linecap:round; stroke-linejoin:round; }
+/* Thicker than it was, to be seen at a glance (2026-12-01, the owner: "the arrow is too thin"). */
 .tour__arrow .tour__line { stroke-dasharray:1; stroke-dashoffset:0; }
 
 /* The hint: a sentence on a #fafafa card in the target's mint, as wide and as round as its ring. */
+/* A little larger than it was, to be read at a glance (2026-12-01, the owner: "make the tip bigger"). */
 .tour-hint {
   position:absolute;
-  width:min(calc(560 * var(--p)), calc(100vw - 32px));
-  padding:calc(52 * var(--p)) calc(32 * var(--p));
+  width:min(calc(680 * var(--p)), calc(100vw - 32px));
+  padding:calc(58 * var(--p)) calc(40 * var(--p));
   border-radius:calc(18 * var(--p));
   background:#fafafa;
   /* Inside its edge, so the card is the size the hint is placed and the arrow drawn by. */
   box-shadow:inset 0 0 0 max(2px, calc(4 * var(--p))) #41ed98;
   color:#012d10;
 }
-.tour-hint p { max-width:none; margin:0; color:inherit; font-size:max(16px, calc(28 * var(--p))); font-weight:500; line-height:1.35; letter-spacing:-.01em; }
+.tour-hint p { max-width:none; margin:0; color:inherit; font-size:max(18px, calc(34 * var(--p))); font-weight:500; line-height:1.35; letter-spacing:-.01em; }
 /* Something only said about a thing (a whisper, once the page is theirs): a line as wide as its words. */
-.tour-hint.is-quiet { width:max-content; max-width:min(calc(560 * var(--p)), calc(100vw - 32px)); padding-top:calc(34 * var(--p)); padding-bottom:calc(34 * var(--p)); }
+.tour-hint.is-quiet { width:max-content; max-width:min(calc(680 * var(--p)), calc(100vw - 32px)); padding-top:calc(34 * var(--p)); padding-bottom:calc(34 * var(--p)); }
 /* The way past typing runs on in the sentence, in Proovd's tertiary: bold dark green words. */
 .tour-hint__assist { pointer-events:auto; display:inline; margin:0; padding:0; border:0; background:none; color:#012d10; font:inherit; font-weight:700; text-decoration:underline; text-underline-offset:4px; white-space:nowrap; cursor:pointer; }
 /* Somebody's own words (a backer's, 2026-11-18): who said them and the way to the rest, smaller, under them.
@@ -117,6 +119,9 @@
 .tour-bar__steps li { width:max(22px, calc(40 * var(--p))); height:max(5px, calc(8 * var(--p))); border-radius:999px; background:#e2e5e3; }
 .tour-bar__steps li.is-now { background:#012d10; }
 .tour-bar__steps li.is-done { background:#41ed98; }
+/* Six steps or more: shorter dashes and gaps, so the bar's line keeps to one row (2026-12-01). */
+.tour-bar__steps:has(li:nth-child(6)) { gap:max(6px, calc(11 * var(--p))); }
+.tour-bar__steps:has(li:nth-child(6)) li { width:max(16px, calc(28 * var(--p))); }
 /* The ways out: Proovd's tertiary, bold dark green words. */
 .tour-bar__skip,
 .tour-offer__close,
@@ -135,6 +140,21 @@ html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
 /* Start: the dashboards' mint button (creator-home.css, .ci-card__go). */
 .tour-offer__start { display:inline-grid; place-items:center; flex:none; height:max(38px, calc(60 * var(--p))); padding:0 max(18px, calc(28 * var(--p))); border:0; border-radius:max(10px, calc(14 * var(--p))); background:#41ed98; box-shadow:inset 0 3px 12px rgb(255 255 255 / 42%); color:#fafafa; font:700 max(15px, calc(22 * var(--p)))/1 'Satoshi',sans-serif; cursor:pointer; transition:background-color .2s ease; }
 .tour-offer__start:hover { background:#2fdc87; }
+/* The whole finished bar bounces every three seconds, far enough to catch the eye, for anyone wondering where to go
+   (2026-12-01, the owner: "I want the whole thing to move and move a noticeable amount"). Hung from the top of the
+   window it drops and bounces back; at the foot it jumps up. `translate`, not transform: the bar's own transform
+   centres it and carries its other moves. It holds still while the pointer is on it. */
+.tour-bar.is-done { animation:tour-bar-call 3s cubic-bezier(.3,0,.3,1) 3s infinite; --call:-22px; }
+.tour-bar.is-done.is-top { --call:22px; }
+.tour-bar.is-done:hover { animation-play-state:paused; }
+@keyframes tour-bar-call {
+  0%, 70%, 100% { translate:0 0; }
+  77% { translate:0 var(--call); }
+  84% { translate:0 0; }
+  89% { translate:0 calc(var(--call) * .4); }
+  94% { translate:0 0; }
+}
+@media (prefers-reduced-motion:reduce) { .tour-bar.is-done { animation:none; } }
 
 /* After that, a dock tab of its own in the corner, as the section picker is. */
 .tour-again {
@@ -206,6 +226,11 @@ html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
 .tour-card__go:hover { background:#36e58e; transform:translateY(-2px); }
 /* On the dimmed page, the way out reads in the page's own light colour. */
 .tour-card__skip { margin-top:calc(-12 * var(--p)); color:#fafafa; }
+[data-laptop-advice] .tour-card__go { color:#012d10; }
+[data-laptop-advice] .tour-card__body a { color:inherit; text-decoration:underline; }
+[data-laptop-advice] .tour-card__skip { min-height:44px; padding-inline:12px; }
+[data-laptop-advice] .tour-card__body { overflow-wrap:anywhere; }
+[data-laptop-advice] .tour-card__go[aria-disabled="true"] { cursor:default; transform:none; }
 .tour-card__skip:hover { color:#41ed98; }
 
 .tour-card__go:focus-visible,
@@ -245,7 +270,7 @@ html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
   .tour__ring { border-radius:14px; }
   .tour__outline { stroke-width:2.5px; }
   .tour__arrow .tour__line,
-  .tour__arrow .tour__head { stroke-width:2.5px; }
+  .tour__arrow .tour__head { stroke-width:4px; }
   .tour-again { left:12px; bottom:-22px; height:60px; padding:0 14px 22px; border-radius:6px; font-size:14px; line-height:20px; }
   .tour-veil { padding:96px 16px 24px; }
   .tour-card { gap:16px; }
