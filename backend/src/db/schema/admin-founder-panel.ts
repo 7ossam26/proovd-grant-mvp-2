@@ -31,7 +31,8 @@
  */
 
 import { sql } from 'drizzle-orm';
-import { index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import type { ChangeRequestPicture } from './setup-change-requests.js';
 import { campaigns } from './domain.js';
 import { campaignAffiliateAssociations } from './domain.js';
 import { founderProspects } from './invitations.js';
@@ -193,6 +194,8 @@ export const campaignApplicationChangeRequests = pgTable(
     requestedBy: text('requested_by').notNull(),
     requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    /** Pictures Admin attached to the request, sent with its email (migration 0118). */
+    attachments: jsonb('attachments').$type<ChangeRequestPicture[]>().notNull().default([]),
   },
   (t) => ({
     oneOpen: uniqueIndex('campaign_application_change_requests_one_open')

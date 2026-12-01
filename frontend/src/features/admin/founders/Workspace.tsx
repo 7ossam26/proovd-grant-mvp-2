@@ -583,14 +583,15 @@ export function Workspace({ prospectId, onBack }: Props) {
       {/* Posts an affiliate handed in that wait on Admin (2026-11-29): above every stage, because they arrive at
           any of them. Nothing is drawn while none wait. */}
       <PostsWaiting
-        key={campaign?.campaignId ?? 'no-campaign'}
+        // Its own key beside the stage's: both follow the campaign, and two siblings may not share one.
+        key={`posts:${campaign?.campaignId ?? 'no-campaign'}`}
         campaignId={campaign?.campaignId ?? null}
         founderName={header.preferredName || header.legalName}
       />
 
       {Screen ? (
         <Screen
-          key={campaign?.campaignId}
+          key={`stage:${campaign?.campaignId ?? 'no-campaign'}`}
           detail={detail}
           panel={panel}
           stageId={shown}

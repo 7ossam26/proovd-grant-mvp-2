@@ -59,7 +59,8 @@ export function wireValue(row: SetupRow, value: string): { wire: string } | { pr
 
 /** A row whose value can be typed where it stands. Colours and the avatar are pickers. */
 export function inlineable(row: SetupRow): boolean {
-  return row.actions.includes('edit') && row.editKind !== 'colors' && row.editKind !== 'avatar';
+  // A choice (how a plan is billed) is picked from its three, in a dialog, never typed in place.
+  return row.actions.includes('edit') && row.editKind !== 'colors' && row.editKind !== 'avatar' && row.editKind !== 'billing';
 }
 
 export type InlineSave = (row: SetupRow, value: string) => Promise<string | null>;

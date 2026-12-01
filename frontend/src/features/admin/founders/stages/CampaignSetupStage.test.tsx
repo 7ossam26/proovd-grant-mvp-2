@@ -12,12 +12,13 @@ const rewardId = '45454545-4545-4545-8545-454545454545';
 const file = (id: string) => `/api/admin/founder-panel/${prospectId}/assets/${id}/download`;
 
 function stage(
-  overrides: { content?: Record<string, unknown>; values?: Record<string, string | null>; page?: Record<string, unknown> } = {},
+  overrides: { content?: Record<string, unknown>; values?: Record<string, string | null>; page?: Record<string, unknown>; status?: string } = {},
 ): StageProps {
   return {
     detail: {
       header: { preferredName: 'Ari', legalName: 'Ari Founder' },
-      campaigns: { current: { campaignId, buildVersion: 1 } },
+      // While the Founder is building it: the stage their setup can still be changed in, so Request change is offered.
+      campaigns: { current: { campaignId, buildVersion: 1, rawStatus: overrides.status ?? 'affiliate_response_and_build' } },
     },
     panel: {
       setup: {
@@ -126,6 +127,14 @@ describe('Campaign Setup change requests', () => {
     expect(within(row('Order threshold', 'Threshold')).getByRole('button', { name: 'Edit' })).toBeEnabled();
     expect(within(row('Order threshold', 'Threshold')).getByRole('button', { name: 'Request change' })).toBeEnabled();
     expect(within(row('Draft campaign version')).queryByRole('button')).toBeNull();
+  });
+
+  it('offers no Request change where the server would refuse it: in review, approved, or live', () => {
+    for (const status of ['pending_review', 'approved', 'creator_prep', 'live']) {
+      const { unmount } = render(<CampaignSetupStage {...stage({ status })} />);
+      expect(within(row('Brand voice')).queryByRole('button', { name: 'Request change' })).toBeNull();
+      unmount();
+    }
   });
 });
 
@@ -326,6 +335,8 @@ describe('Campaign Setup lets Admin edit everything the Founder supplied (2026-1
       contents: 'Five seats',
       fulfillmentCommitment: '',
       delivery: '',
+      // Every month unless chosen otherwise, as the Founder's own plans (2026-12-01).
+      billingPeriod: 'month',
       internalReason: '',
     });
   });

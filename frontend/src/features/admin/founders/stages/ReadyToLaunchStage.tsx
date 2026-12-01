@@ -27,15 +27,15 @@
  * The Access column reads `Admin can edit` on every row, and the group header
  * counts the rows the group holds.
  *
- * ── Save all changes, without a bulk route ──────────────────────────────────
- * There is no bulk patch, and there should not be: §25.6 reads the prior value
- * under lock inside the transaction that changes it, and one transaction over
- * 138 fields would collapse 138 prior values into a single audit row. So the
- * button collects one reason and walks the changed fields through
- * `PATCH …/setup/:fieldKey`, one recorded write each. If one is refused the
- * walk stops, the fields already saved are cleared, and the action bar names
- * both halves — §30 forbids a generic error with no data status and no
- * recovery, and "four of seven saved" is exactly the status a person needs.
+ * ── The recap is read, not edited (2026-12-01) ───────────────────────────────
+ * It was a form with a "Save all changes" that walked each changed field
+ * through `PATCH …/setup/:fieldKey`. Checking every control in the Founder
+ * journey showed it could never save: its keys (`founderName`, `inviteSentAt`,
+ * `reward.0.price`…) are not fields the server knows, several are not editable
+ * anywhere (when an invite was sent, a password's state), and its amounts were
+ * dollars where the record keeps cents. Everything on it that can be changed is
+ * changed further down this page, in its own stage, which saves it in its own
+ * format. So the recap shows the values, and the button is gone.
  *
  * ── It launches by itself; Launch earlier (2026-12-01) ─────────────────────
  * The owner: "i don't want the admins to launch i want it to launch
@@ -60,7 +60,6 @@ import { useEffect, useState, type ComponentType } from 'react';
 import { AdminRequestError, call } from '../../api.js';
 import { CampaignMatchesSection } from '../../affiliates/CampaignMatches.js';
 import {
-  DecisionDialog,
   StageEmbedded,
   StageFrame,
   StateStrip,
@@ -69,7 +68,7 @@ import {
   usd,
   type StageProps,
 } from './recordGroup.js';
-import { buildLaunchGroups, readSupplement, type LaunchField } from './setupFields.js';
+import { buildLaunchGroups, readSupplement } from './setupFields.js';
 import { LaunchNumbers } from './LaunchNumbers.js';
 import { PageCopySection } from './pageCopy.js';
 import { InviteStage } from './InviteStage.js';
@@ -106,17 +105,6 @@ const enc = encodeURIComponent;
 /** Rendered in place of a value the record does not hold. Never a blank cell. */
 const NOT_RECORDED = 'Not recorded';
 
-const saveSetupField = (
-  campaignId: string,
-  fieldKey: string,
-  value: string,
-  internalReason: string,
-): Promise<unknown> =>
-  call(`/api/admin/campaigns/${enc(campaignId)}/setup/${enc(fieldKey)}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ value, internalReason }),
-  });
-
 const launchCampaign = (
   campaignId: string,
 ): Promise<{ launch?: { status?: string; campaignCloseAt?: string } }> =>
@@ -132,13 +120,6 @@ export function ReadyToLaunchStage({ detail, panel, onSaved, onOpenStage }: Stag
   const launch = supplement.launch ?? null;
   const creators = launch?.creators ?? [];
 
-  /**
-   * Only what the Admin has actually changed, keyed by field key. Clearing this
-   * after a save is what makes the screen show the server's answer rather than
-   * the browser's.
-   */
-  const [edits, setEdits] = useState<Record<string, string>>({});
-  const [sheet, setSheet] = useState<'save' | null>(null);
   /** The dashboard-sim day, read with the affiliates; the numbers chart draws that day. */
   const [simDay, setSimDay] = useState<number | null>(null);
   const founderName = detail.header.preferredName ?? detail.header.legalName ?? '';
@@ -149,55 +130,14 @@ export function ReadyToLaunchStage({ detail, panel, onSaved, onOpenStage }: Stag
   const [error, setError] = useState<AdminRequestError | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
-  /* A different record is a different set of pending edits. */
+  /* A different record says nothing of the last one's. */
   useEffect(() => {
-    setEdits({});
     setNote(null);
     setError(null);
   }, [detail.header.prospectId]);
 
-  const dirty = Object.keys(edits);
   const version = launch?.campaignVersion ?? detail.campaigns.current?.buildVersion;
 
-  const valueOf = (field: LaunchField) => edits[field.key] ?? field.value;
-  const change = (field: LaunchField, next: string) =>
-    setEdits((prev) => ({ ...prev, [field.key]: next }));
-
-  async function saveAll(internalReason: string) {
-    if (!campaignId) return;
-    setBusy(true);
-    setError(null);
-    const saved: string[] = [];
-    for (const key of dirty) {
-      try {
-        await saveSetupField(campaignId, key, edits[key] ?? '', internalReason);
-        saved.push(key);
-      } catch (e: unknown) {
-        /* Drop only what actually saved, so the rows still marked changed are
-           exactly the ones that did not (§30 — status, then recovery). */
-        setEdits((prev) => {
-          const rest = { ...prev };
-          for (const done of saved) delete rest[done];
-          return rest;
-        });
-        setBusy(false);
-        setSheet(null);
-        setError(asRequestError(e));
-        setNote(
-          `${saved.length} of ${dirty.length} field${dirty.length === 1 ? '' : 's'} saved. “${key}” was refused, and the walk stopped there. The rows still shown as changed are the ones that did not save.`,
-        );
-        onSaved();
-        return;
-      }
-    }
-    setEdits({});
-    setBusy(false);
-    setSheet(null);
-    setNote(
-      `${saved.length} field${saved.length === 1 ? '' : 's'} saved, each recorded against its own prior value.`,
-    );
-    onSaved();
-  }
 
   async function run(work: () => Promise<unknown>, closed: string) {
     if (!campaignId) return;
@@ -205,7 +145,6 @@ export function ReadyToLaunchStage({ detail, panel, onSaved, onOpenStage }: Stag
     setError(null);
     try {
       await work();
-      setSheet(null);
       setNote(closed);
       onSaved();
     } catch (e: unknown) {
@@ -220,10 +159,8 @@ export function ReadyToLaunchStage({ detail, panel, onSaved, onOpenStage }: Stag
     refusalLine(error) ??
     note ??
     (campaignId
-      ? dirty.length === 0
-        ? 'Changes are applied to this final recap immediately and recorded when saved.'
-        : `${dirty.length} field${dirty.length === 1 ? '' : 's'} changed and not yet saved. Each is recorded separately, against its own prior value.`
-      : 'This record has no campaign yet, so there is nothing to save, schedule or launch.');
+      ? 'Every part is changed in its own stage below, where each edit is recorded on its own.'
+      : 'This record has no campaign yet, so there is nothing to launch.');
 
   return (
     <>
@@ -279,7 +216,7 @@ export function ReadyToLaunchStage({ detail, panel, onSaved, onOpenStage }: Stag
             <section className="recap-group" key={group.id}>
               <header>
                 <h2>{group.title}</h2>
-                <span>{group.fields.length} editable fields</span>
+                <span>{group.fields.length} fields</span>
               </header>
               <div className="recap-table-head" aria-hidden="true">
                 <span>Field</span>
@@ -287,45 +224,14 @@ export function ReadyToLaunchStage({ detail, panel, onSaved, onOpenStage }: Stag
                 <span>Access</span>
               </div>
               {group.fields.map((field) => (
-                <label className="recap-row" key={field.key}>
+                <div className="recap-row" key={field.key}>
                   <strong>{field.label}</strong>
                   <span className="recap-editor">
-                    {field.control === 'textarea' ? (
-                      <textarea
-                        aria-label={field.label}
-                        value={valueOf(field)}
-                        onChange={(e) => change(field, e.target.value)}
-                      />
-                    ) : field.control === 'select' ? (
-                      <select
-                        aria-label={field.label}
-                        value={valueOf(field)}
-                        onChange={(e) => change(field, e.target.value)}
-                      >
-                        {/* The record can hold a value the reference's own
-                            vocabulary does not name, and a `select` with no
-                            matching option would silently show the first one.
-                            The empty option keeps the control honest about
-                            what is actually stored. */}
-                        <option value="">Not chosen</option>
-                        {(field.options ?? []).map((option) => (
-                          <option key={option} value={option}>
-                            {option}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        aria-label={field.label}
-                        type={field.control === 'number' ? 'number' : 'text'}
-                        value={valueOf(field)}
-                        onChange={(e) => change(field, e.target.value)}
-                      />
-                    )}
+                    <span className="recap-value">{field.value.trim() ? field.value : NOT_RECORDED}</span>
                     {field.note ? <small>{field.note}</small> : null}
                   </span>
-                  <span className="recap-access">Admin can edit</span>
-                </label>
+                  <span className="recap-access">Edited in its stage</span>
+                </div>
               ))}
             </section>
           ))}
@@ -400,14 +306,6 @@ export function ReadyToLaunchStage({ detail, panel, onSaved, onOpenStage }: Stag
             </div>
             <div className="action-buttons">
               <button
-                type="button"
-                disabled={busy || dirty.length === 0 || !campaignId}
-                aria-disabled={busy || dirty.length === 0 || !campaignId}
-                onClick={campaignId ? () => setSheet('save') : undefined}
-              >
-                Save all changes
-              </button>
-              <button
                 className="primary"
                 type="button"
                 disabled={busy || !campaignId}
@@ -433,18 +331,6 @@ export function ReadyToLaunchStage({ detail, panel, onSaved, onOpenStage }: Stag
         </div>
       </StageFrame>
 
-      {sheet === 'save' && campaignId ? (
-        <DecisionDialog
-          kicker="Admin decision"
-          heading="Save all changes"
-          lead={`Record why ${dirty.length} field${dirty.length === 1 ? '' : 's'} on this launch recap ${dirty.length === 1 ? 'is' : 'are'} changing. There is no bulk write: each field is saved as its own recorded edit against its own prior value, and this reason is stored with every one of them.`}
-          submitLabel="Save all changes"
-          busy={busy}
-          refusal={refusalLine(error)}
-          onClose={() => setSheet(null)}
-          onDecide={(reason) => void saveAll(reason)}
-        />
-      ) : null}
 
     </>
   );

@@ -43,6 +43,8 @@
  * same one.
  */
 
+import { parseViews, VIEWS_HELP } from './viewsCount.js';
+import type { RequestPicture } from './requestPictures.js';
 import { useContext, useRef, useState } from 'react';
 import { applicationReviewLabel } from '@proovd/shared';
 import {
@@ -96,6 +98,12 @@ type EditSpec =
       options?: readonly { id: string; label: string }[];
     };
 
+/*
+ * Only the rows a route will save have Edit (2026-12-01, checking every control in the Founder journey). Problem and
+ * Solution are the Founder's own submitted answers, locked once they submit (`prefillVetting` refuses), and this
+ * stage only ever shows a submitted application, so they are changed by Request change instead. Password, campaign
+ * choice, account standing, competition and the optional items have no Admin write at all.
+ */
 const EDITS: Record<string, EditSpec> = {
   email_verification: { kind: 'field', fieldKey: 'email' },
   phone: { kind: 'field', fieldKey: 'phone' },
@@ -103,23 +111,40 @@ const EDITS: Record<string, EditSpec> = {
   display_name: { kind: 'field', fieldKey: 'preferred' },
   legal_name: { kind: 'field', fieldKey: 'legal' },
   username: { kind: 'prefill', patch: (v) => ({ username: v.trim() || null }) },
-  problem: { kind: 'vetting', answer: 'problem' },
-  solution: { kind: 'vetting', answer: 'solution' },
-  views_count: { kind: 'prefill', patch: (v) => ({ viewsCount: countOrNull(v) }) },
+  views_count: { kind: 'prefill', patch: (v) => ({ viewsCount: parseViews(v) ?? null }) },
+};
+
+/**
+ * What the server calls each row's field (`backend/src/founders/panel/application-fields.ts`), which is what a change
+ * request is linked to. The rows' own keys are older names; before this map every Request change on this stage was
+ * refused as "not a field on the application". A row not here (the review totals) has no Request change.
+ */
+export const REQUEST_FIELD_KEYS: Readonly<Record<string, string>> = {
+  campaign_choice: 'account.campaign_choice',
+  email_verification: 'account.email_verification',
+  password: 'account.password',
+  username: 'account.username',
+  phone: 'account.phone',
+  dob: 'account.date_of_birth',
+  display_name: 'account.display_name',
+  legal_name: 'account.legal_name',
+  account_standing: 'account.standing',
+  problem: 'answers.problem',
+  solution: 'answers.solution',
+  competition: 'answers.competition',
+  views_count: 'answers.views_count',
+  'optional.visuals': 'optional.product_visuals',
+  'optional.branding.logos': 'optional.branding_logos',
+  'optional.branding.colors': 'optional.branding_colors',
+  'optional.interview': 'optional.founder_interview',
+  'optional.story': 'optional.founder_story',
+  'optional.socials': 'optional.social_links',
 };
 
 /** The chooser a row's edit dialog offers, where the value is chosen not typed. */
 function editOptions(key: string): readonly { id: string; label: string }[] | undefined {
   const spec: EditSpec | undefined = EDITS[key];
   return spec?.kind === 'prefill' ? spec.options : undefined;
-}
-
-/** An empty field is "nobody recorded one", never `0` (§1.4). */
-function countOrNull(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (trimmed === '') return null;
-  const value = Number(trimmed);
-  return Number.isInteger(value) && value >= 0 ? value : null;
 }
 
 type OpenDialog =
@@ -196,6 +221,11 @@ export function ApplicationReviewStage({ detail, panel, onSaved }: StageProps) {
    */
   const saveEdit = (row: SharedRow, value: string, reason: string) => {
     const spec: EditSpec | undefined = EDITS[row.key];
+    // Not a count is said so, and nothing is saved (an empty field still clears it).
+    if (row.key === 'views_count' && parseViews(value) === undefined) {
+      setError(new AdminRequestError({ error: 'invalid_value', title: 'That is not a number of views', whatHappened: VIEWS_HELP, next: 'Nothing was saved.', status: 0 }));
+      return;
+    }
     void run(() => {
       if (spec?.kind === 'vetting') {
         return spec.answer === 'problem'
@@ -210,11 +240,13 @@ export function ApplicationReviewStage({ detail, panel, onSaved }: StageProps) {
     }, `${row.label} saved.`);
   };
 
-  const requestChange = (row: SharedRow, reason: string) => {
-    if (!campaignId) return;
+  const requestChange = (row: SharedRow, reason: string, pictures: RequestPicture[]) => {
+    const fieldKey = REQUEST_FIELD_KEYS[row.key];
+    if (!campaignId || !fieldKey) return;
+    const sent = pictures.length === 0 ? '' : pictures.length === 1 ? ', with one picture' : `, with ${pictures.length} pictures`;
     void run(
-      () => requestApplicationChange(campaignId, { fieldKey: row.key, reason }),
-      `Change requested against ${row.label}.`,
+      () => requestApplicationChange(campaignId, { fieldKey, reason, ...(pictures.length ? { pictures } : {}) }),
+      `Change requested against ${row.label}${sent}. ${firstName(header.preferredName)} was emailed.`,
     );
   };
 
@@ -254,11 +286,15 @@ export function ApplicationReviewStage({ detail, panel, onSaved }: StageProps) {
 
   /* ── The controls every reviewable row carries ─────────────────────────── */
 
-  const editAction = (row: SharedRow): RowAction =>
-    action('Edit', () => setOpen({ kind: 'edit', row }));
+  // Each only where the server takes it (above); `present` drops the rest.
+  const editAction = (row: SharedRow): RowAction | null =>
+    EDITS[row.key] ? action('Edit', () => setOpen({ kind: 'edit', row })) : null;
 
-  const requestAction = (row: SharedRow): RowAction =>
-    action('Request change', () => setOpen({ kind: 'request', row }));
+  const requestAction = (row: SharedRow): RowAction | null =>
+    REQUEST_FIELD_KEYS[row.key] ? action('Request change', () => setOpen({ kind: 'request', row })) : null;
+
+  const present = (...actions: Array<RowAction | null>): RowAction[] =>
+    actions.filter((one): one is RowAction => one !== null);
 
   const viewAction = (row: SharedRow): RowAction =>
     action('View', () =>
@@ -329,7 +365,7 @@ export function ApplicationReviewStage({ detail, panel, onSaved }: StageProps) {
     key === 'problem' || key === 'solution' || key === 'competition';
 
   const group1 = accountRows(detail, p).map((row) =>
-    withActions(row, [editAction(row), requestAction(row)]),
+    withActions(row, present(editAction(row), requestAction(row))),
   );
 
   const answerRows = campaignAnswerRows(detail, p);
@@ -339,14 +375,14 @@ export function ApplicationReviewStage({ detail, panel, onSaved }: StageProps) {
       row.key === 'campaign_choice'
         ? []
         : isProse(row.key)
-          ? [editAction(row), requestAction(row), viewAction(row), downloadAction(row)]
-          : [editAction(row), requestAction(row)],
+          ? present(editAction(row), requestAction(row), viewAction(row), downloadAction(row))
+          : present(editAction(row), requestAction(row)),
     ),
   );
 
   const optionalRows = optionalItemRows(p);
   const group3 = optionalRows.map((row) => {
-    const base = [editAction(row), requestAction(row)];
+    const base = present(editAction(row), requestAction(row));
     const itemKey =
       row.key === 'optional.visuals'
         ? 'visuals'
@@ -400,7 +436,8 @@ export function ApplicationReviewStage({ detail, panel, onSaved }: StageProps) {
 
   const outcomeLabel = review?.outcome ? applicationReviewLabel(review.outcome) : null;
 
-  const totalsActions = (row: SharedRow) => [editAction(row), requestAction(row)];
+  // The totals sum up the rows above: nothing to edit or ask about on their own.
+  const totalsActions = (row: SharedRow) => present(editAction(row), requestAction(row));
 
   const totals: SharedRow[] = [
     {
@@ -542,7 +579,7 @@ export function ApplicationReviewStage({ detail, panel, onSaved }: StageProps) {
           founderName={firstName(header.preferredName)}
           busy={busy}
           refusal={refusalLine(error)}
-          onRequest={(reason) => requestChange(open.row, reason)}
+          onRequest={(reason, pictures) => requestChange(open.row, reason, pictures)}
           onClose={() => setOpen(null)}
         />
       ) : null}

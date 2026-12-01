@@ -570,7 +570,8 @@ export const decideApplicationReview = (
  */
 export const requestApplicationChange = (
   campaignId: string,
-  body: { fieldKey: string; reason: string },
+  /** `pictures` go with the email to the Founder (2026-12-01): base64, from `stages/requestPictures.tsx`. */
+  body: { fieldKey: string; reason: string; pictures?: ReadonlyArray<{ filename: string; contentType: string; data: string }> },
 ): Promise<unknown> =>
   call(
     `/api/admin/campaigns/${encodeURIComponent(campaignId)}/application-review/change-request`,

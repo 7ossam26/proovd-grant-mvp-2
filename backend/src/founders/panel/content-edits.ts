@@ -264,12 +264,25 @@ export async function addCampaignReward(
     contents: unknown;
     fulfillmentCommitment: unknown;
     delivery: unknown;
+    /**
+     * How often it is billed, as the Founder's own plans keep it (2026-12-01): `month`, `year`, `both`, or words up to
+     * 40 characters. Absent, it is every month, the Founder's own default; the page shows it beside the price.
+     */
+    billingPeriod?: unknown;
     internalReason: string;
   },
 ): Promise<ContentEditResult | PanelRefusal> {
   if (!looksLikeId(input.campaignId)) return MISSING_CAMPAIGN();
   const reason = reasonOf(input.internalReason);
   if (typeof reason !== 'string') return reason;
+
+  const billingRaw = input.billingPeriod;
+  const billing = billingRaw === undefined || billingRaw === null || billingRaw === ''
+    ? 'month'
+    : typeof billingRaw === 'string' ? billingRaw.trim().replace(/\s+/g, ' ') : null;
+  if (billing === null || billing.length === 0 || billing.length > 40) {
+    return refuse('invalid_value', 'How often a plan is billed is every month, every year, both, or a few words of at most 40 characters.', 'Nothing you entered was lost.');
+  }
 
   const title = text(input.title);
   const contents = typeof input.contents === 'string' ? input.contents.trim() : '';
@@ -306,6 +319,7 @@ export async function addCampaignReward(
         contents,
         fulfillmentCommitment: commitment,
         delivery,
+        billingPeriod: billing,
         sortOrder: existing.reduce((top, r) => Math.max(top, r.sortOrder), -1) + 1,
       })
       .returning({ id: campaignRewardPackages.id });
@@ -434,7 +448,14 @@ export async function requestCampaignUpload(
  * off the campaign in the same transaction, and History shows it as what was
  * there. Taking Admin's picture off then goes back to the page's default — the
  * Founder's first product picture — and never to an older replacement.
+ *
+ * The logo and the interview recording are one slot each on the page too (it
+ * shows the latest), so Admin's "Replace" takes the earlier one off the same
+ * way (2026-12-01): before, the earlier file stayed on the campaign and came
+ * back onto the page the moment the new one was removed.
  */
+const ONE_SLOT: ReadonlySet<string> = new Set(['workflow_shot', 'logo', 'interview_audio']);
+
 export async function verifyCampaignUpload(
   db: Database,
   storage: ObjectStorage,
@@ -463,14 +484,14 @@ export async function verifyCampaignUpload(
     const [asset] = await tx.select().from(campaignAssets).where(eq(campaignAssets.id, input.assetId));
     // Only a picture that is itself on the campaign takes another's place: one already taken off replaces nothing.
     const replaced =
-      asset?.purpose === 'workflow_shot' && asset.removedAt === null
+      asset && ONE_SLOT.has(asset.purpose) && asset.removedAt === null
         ? await tx
             .update(campaignAssets)
             .set({ removedAt: new Date(), removedBy: who.actor, approvedAt: null, approvedBy: null, updatedAt: new Date() })
             .where(
               and(
                 eq(campaignAssets.campaignId, input.campaignId),
-                eq(campaignAssets.purpose, 'workflow_shot'),
+                eq(campaignAssets.purpose, asset.purpose),
                 eq(campaignAssets.state, 'stored'),
                 isNull(campaignAssets.removedAt),
                 ne(campaignAssets.id, input.assetId),

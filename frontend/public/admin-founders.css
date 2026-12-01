@@ -9648,3 +9648,42 @@ textarea.inline-input { resize: vertical; }
 .stage-embedded > .stage-heading .stage-name { margin: 0; color: var(--muted); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .stage-embedded > .stage-heading h2 { margin: 0.25rem 0 0; color: var(--ink); font-size: 1.2rem; }
 .stage-embedded > .stage-heading p { margin: 0.25rem 0 0; color: var(--body); font-size: 0.95rem; }
+
+/* ── Pictures for a change request's email (requestPictures.tsx, 2026-12-01) ──
+   Under the reason: what will be attached, as small square previews with a
+   cross to take one out, and a way to choose more. Pasting anywhere in the
+   dialog or dropping on this block adds them too. Sharp, as the panel is. */
+.request-pictures {
+  display: grid;
+  gap: var(--sp-8);
+  padding: var(--sp-12) var(--sp-16);
+  border: var(--hair) dashed var(--grey);
+  border-radius: var(--radius);
+  background: var(--pure);
+}
+.request-pictures.is-over { border-style: solid; border-color: var(--brand); background: var(--grey-lightest); }
+.request-pictures__label { font-weight: 600; color: var(--ink); }
+.request-pictures__label small { margin-left: var(--sp-8); font-weight: 400; color: var(--muted); }
+.request-pictures__hint { margin: 0; max-width: 62ch; color: var(--muted); font-size: .875rem; line-height: 1.45; }
+.request-pictures__list { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin: 0; padding: 0; list-style: none; }
+.request-pictures__list li { position: relative; width: 5.5rem; height: 5.5rem; border: var(--hair) solid var(--grey-light); background: var(--grey-lightest); }
+.request-pictures__list img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.request-pictures__list button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--darker);
+  color: var(--pure);
+  cursor: pointer;
+}
+.request-pictures__list button svg { width: .8rem; height: .8rem; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+.request-pictures__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-16); }
+.request-pictures__row small { color: var(--muted); }
+.request-pictures[data-pasted-here] { border-style: solid; border-color: var(--brand); }

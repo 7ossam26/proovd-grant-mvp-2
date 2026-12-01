@@ -34,6 +34,10 @@ export function createResendTransport(apiKey: string): EmailTransport {
         // Codes and signup confirmations have no per-message reply address.
         // Their replies should still reach the published support inbox.
         replyTo: message.replyTo ?? 'support@proovd.co',
+        // Pictures Admin attached to a change request (2026-12-01).
+        ...(message.attachments?.length
+          ? { attachments: message.attachments.map((file) => ({ filename: file.filename, content: file.content, contentType: file.contentType })) }
+          : {}),
       });
 
       if (result.error) {

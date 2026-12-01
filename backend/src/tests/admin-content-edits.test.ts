@@ -918,3 +918,52 @@ describe('Admin replaces the picture in “Keep the moment” (2026-11-20)', () 
     expect((await pageOf(campaignId)).workflowShot.id).toBe(keptId);
   });
 });
+
+describe('every Admin replace keeps the field in its own format (2026-12-01)', () => {
+  const planBilling = async (id: string) =>
+    (await h.db.select({ billing: campaignRewardPackages.billingPeriod }).from(campaignRewardPackages).where(eq(campaignRewardPackages.id, id)))[0]?.billing;
+
+  it('gives a plan Admin adds how it is billed, every month unless chosen, and lets Admin change it', async () => {
+    const campaignId = await claimedCampaign();
+    const add = (body: Record<string, unknown>) =>
+      request(h.app).post(`${setup(campaignId)}/rewards`).set('cookie', admin.cookie).send({ contents: 'Access', ...body, ...why() });
+    const monthly = await add({ title: 'Monthly', priceCents: '1900' }).expect(201);
+    const yearly = await add({ title: 'Yearly', priceCents: '19000', billingPeriod: 'year' }).expect(201);
+    await add({ title: 'Odd', priceCents: '100', billingPeriod: 'x'.repeat(41) }).expect(400);
+    expect(await planBilling(monthly.body.id)).toBe('month');
+    expect(await planBilling(yearly.body.id)).toBe('year');
+
+    await request(h.app)
+      .patch(`${setup(campaignId)}/reward.${monthly.body.id}.billing_period`)
+      .set('cookie', admin.cookie)
+      .send({ value: 'both', ...why() })
+      .expect(200);
+    expect(await planBilling(monthly.body.id)).toBe('both');
+  });
+
+  it('replaces the logo: the one before comes off, so taking the new one off brings no old one back', async () => {
+    const campaignId = await claimedCampaign();
+    const firstId = await uploadPng(campaignId, 'logo', 'logo-1.png', 60);
+    const secondId = await uploadPng(campaignId, 'logo', 'logo-2.png', 61);
+    const [first] = await h.db.select().from(campaignAssets).where(eq(campaignAssets.id, firstId));
+    const [second] = await h.db.select().from(campaignAssets).where(eq(campaignAssets.id, secondId));
+    expect(first?.removedAt).not.toBeNull();
+    expect(first?.approvedAt).toBeNull();
+    expect(second?.removedAt).toBeNull();
+    const rows = await trail(campaignId);
+    expect(rows.find((r) => r.fieldKey === `asset.${secondId}`)).toMatchObject({ priorValue: 'Logo: logo-1.png', newValue: 'Logo: logo-2.png' });
+  });
+
+  it('takes a profile photo as large as the Founder’s own may be, past the panel’s usual 128 kB', async () => {
+    const campaignId = await claimedCampaign();
+    // A data URL just under the record's 200,000 characters: what a prepared photo can come to.
+    const photo = `data:image/webp;base64,${'A'.repeat(199_000)}`;
+    await request(h.app)
+      .patch(`${setup(campaignId)}/profile.avatar`)
+      .set('cookie', admin.cookie)
+      .send({ value: photo, ...why() })
+      .expect(200);
+    const [profile] = await h.db.select({ avatar: founderClaimProfiles.avatar }).from(founderClaimProfiles).where(eq(founderClaimProfiles.campaignId, campaignId));
+    expect(profile?.avatar).toBe(photo);
+  });
+});

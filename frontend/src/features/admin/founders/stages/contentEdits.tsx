@@ -63,6 +63,24 @@ export interface NewPlan {
   contents: string;
   fulfillmentCommitment: string;
   delivery: string;
+  /** `month`, `year` or `both`, as the Founder's own plans keep it (2026-12-01). */
+  billingPeriod: string;
+}
+
+/**
+ * How often a plan is billed, the three ways the Founder's rewards step offers (`founder-flow/billing.ts`), in the
+ * words Admin picks them by (2026-12-01). Before, a plan Admin added had none, so the page showed no "/month".
+ */
+export const BILLING_CHOICES: ReadonlyArray<{ id: string; label: string }> = [
+  { id: 'month', label: 'Every month' },
+  { id: 'year', label: 'Every year' },
+  { id: 'both', label: 'Monthly and yearly (yearly at 12 times the price)' },
+];
+
+/** A saved period in words: one of the three, or the Founder's own words ("every 3 months"). */
+export function billingLabel(saved: string | null | undefined): string | null {
+  if (!saved) return null;
+  return BILLING_CHOICES.find((choice) => choice.id === saved)?.label ?? saved;
 }
 
 export const addPlan = (campaignId: string, plan: NewPlan, internalReason: string) =>
@@ -491,6 +509,7 @@ export function AddPlanDialog({
   const [contents, setContents] = useState('');
   const [who, setWho] = useState('');
   const [delivery, setDelivery] = useState('');
+  const [billing, setBilling] = useState('month');
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -519,6 +538,7 @@ export function AddPlanDialog({
               contents: contents.trim(),
               fulfillmentCommitment: who.trim(),
               delivery: delivery.trim(),
+              billingPeriod: billing,
             },
             reason,
           );
@@ -541,6 +561,14 @@ export function AddPlanDialog({
             <input className="manual-edit-input" inputMode="decimal" value={after} onChange={(e) => setAfter(e.target.value)} placeholder="69" />
           </label>
         </div>
+        <label>
+          <span>Billed</span>
+          <select className="manual-edit-input" value={billing} onChange={(e) => setBilling(e.target.value)}>
+            {BILLING_CHOICES.map((choice) => (
+              <option key={choice.id} value={choice.id}>{choice.label}</option>
+            ))}
+          </select>
+        </label>
         <label>
           <span>What’s included (one perk per line)</span>
           <textarea value={contents} onChange={(e) => setContents(e.target.value)} />

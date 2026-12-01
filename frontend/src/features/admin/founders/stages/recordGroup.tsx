@@ -48,6 +48,7 @@ import {
 } from '@proovd/shared';
 import { AdminRequestError, type FounderWorkspaceDetail } from '../api.js';
 import { absoluteTime } from '../format.js';
+import { RequestPictures, type RequestPicture } from './requestPictures.js';
 
 /* ── Tones ────────────────────────────────────────────────────────────────── */
 
@@ -911,21 +912,37 @@ export interface RequestChangeDialogProps {
   label: string;
   /** The Founder's own name, as the reference addresses them — first name. */
   founderName: string;
+  /** Where the request is linked to, said in the lead: "this field" unless the stage says more. */
+  linkedTo?: string;
   busy?: boolean;
+  /**
+   * The request is saved and only its email is being retried: what was written, and the pictures, stay as they were
+   * sent, so the retry is the same request.
+   */
+  locked?: boolean;
   refusal?: string | null;
-  onRequest: (reason: string) => void;
+  onRequest: (reason: string, pictures: RequestPicture[]) => void;
   onClose: () => void;
 }
 
+/**
+ * Request change (2026-12-01): what to change, and pictures to show it, sent to the Founder by email when it is
+ * pressed. The owner: "the request change button should send an email the email should include the change the admin
+ * requested alsoo the admin can paste or upload pics to attach to that email".
+ */
 export function RequestChangeDialog({
   label,
   founderName,
+  linkedTo = 'this field',
   busy,
+  locked,
   refusal,
   onRequest,
   onClose,
 }: RequestChangeDialogProps) {
   const [reason, setReason] = useState('');
+  const [pictures, setPictures] = useState<RequestPicture[]>([]);
+  const [preparing, setPreparing] = useState(false);
 
   return (
     <Overlay onClose={onClose}>
@@ -933,30 +950,40 @@ export function RequestChangeDialog({
         className="decision-form"
         onSubmit={(e) => {
           e.preventDefault();
-          onRequest(reason);
+          if (preparing) return;
+          onRequest(reason, pictures);
         }}
       >
         <p className="dialog-kicker">Admin decision</p>
         <h2>Request change · {label}</h2>
         <p className="dialog-lead">
-          Explain exactly what is wrong with “{label}” and what {founderName} must change. This
-          request will be linked to this field and shown to the Founder.
+          Explain exactly what is wrong with “{label}” and what {founderName} must change. {founderName} gets it by
+          email, with any pictures you add, and it is linked to {linkedTo}.
         </p>
         <label>
           <span>Required reason</span>
           <textarea
             value={reason}
+            readOnly={locked}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="This reason is shown to the Founder when applicable and saved to History"
+            placeholder="What to change. This is in the email to the Founder and saved to History"
           />
         </label>
+        <RequestPictures
+          founderName={founderName}
+          disabled={Boolean(busy || locked)}
+          onChange={(next, getting) => {
+            setPictures(next);
+            setPreparing(getting);
+          }}
+        />
         {refusal ? <p className="form-note">{refusal}</p> : null}
         <div className="dialog-actions">
           <button type="button" onClick={onClose}>
             Cancel
           </button>
-          <button className="primary" type="submit" disabled={busy}>
-            Request this change
+          <button className="primary" type="submit" disabled={busy || preparing}>
+            {busy ? 'Sending…' : 'Request this change'}
           </button>
         </div>
       </form>

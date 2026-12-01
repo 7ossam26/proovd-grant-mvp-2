@@ -12,6 +12,7 @@ import {
 } from '../notifications/events.js';
 import { renderInternalNotice, renderPlainNotice } from '../notifications/templates/plain.js';
 import { loadFounder, type LaunchNotificationContext } from '../launch/notifications.js';
+import { picturesFact } from './change-request-pictures.js';
 
 export interface ApplicationReviewNotifyDeps {
   db: Database;
@@ -119,10 +120,22 @@ export async function notifyApplicationReviewSubmitted(
   }
 }
 
+/**
+ * One Admin change request, with the pictures Admin attached to it (2026-12-01): each request is its own email, so a
+ * second field asked about in the same round reaches the Founder as well, with its own words and pictures.
+ */
+export interface ApplicationChangeNotice {
+  id: string;
+  fieldKey: string;
+  fieldLabel?: string | null;
+  reason: string;
+  pictures: ReadonlyArray<{ filename: string; contentType: string; content: Buffer }>;
+}
+
 /** Delivers only Founder-actionable or terminal outcomes. */
 export async function notifyApplicationReviewOutcome(
   deps: ApplicationReviewNotifyDeps,
-  input: { campaignId: string; review: ApplicationReviewNotice },
+  input: { campaignId: string; review: ApplicationReviewNotice; request?: ApplicationChangeNotice },
 ): Promise<void> {
   if (!deps.notifier || !deps.context) return;
   const founder = await loadFounder(deps.db, input.campaignId);
@@ -164,7 +177,9 @@ export async function notifyApplicationReviewOutcome(
       break;
     case 'changes_requested': {
       eventKey = FOUNDER_APPLICATION_CHANGES_REQUESTED;
-      const request = input.review.changeRequests[0];
+      // The request just made, when the route says which; otherwise the round's latest.
+      const request = input.request ?? input.review.changeRequests[0];
+      const pictures = picturesFact(input.request?.pictures.length ?? 0);
       notice = await renderPlainNotice({
         subject: `Changes requested for ${campaign}`,
         headline: 'Please update your application and resubmit it.',
@@ -176,6 +191,7 @@ export async function notifyApplicationReviewOutcome(
                 { label: 'Requested change', value: request.reason },
               ]
             : [{ label: 'Requested change', value: explanation }]),
+          ...(pictures ? [pictures] : []),
           { label: 'Who owns the next step', value: 'You' },
         ],
         action: {
@@ -222,13 +238,16 @@ export async function notifyApplicationReviewOutcome(
       return;
   }
 
+  // A change request is sent once per request, not once per round, so every one reaches the Founder.
+  const perRequest = input.review.outcome === 'changes_requested' && input.request;
   await deps.notifier.send({
     eventKey,
-    entityType: 'campaign_application_review',
-    entityId: input.review.id,
+    entityType: perRequest ? 'campaign_application_change_request' : 'campaign_application_review',
+    entityId: perRequest ? input.request!.id : input.review.id,
     to: founder.email,
     from: deps.context.fromAddress,
     replyTo: deps.context.supportEmail,
     ...notice,
+    ...(perRequest && input.request!.pictures.length ? { attachments: input.request!.pictures } : {}),
   });
 }

@@ -1,5 +1,16 @@
-import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { campaigns } from './domain.js';
+
+/**
+ * A picture Admin attached to a change request (2026-12-01, the owner: "the admin can paste or upload pics to attach to
+ * that email"): kept in object storage, so a retried email carries it too. Shared by both kinds of request.
+ */
+export interface ChangeRequestPicture {
+  key: string;
+  filename: string;
+  contentType: string;
+  byteSize: number;
+}
 
 /** A field-specific ask, independent of either application or campaign review. */
 export const campaignSetupChangeRequests = pgTable('campaign_setup_change_requests', {
@@ -17,6 +28,8 @@ export const campaignSetupChangeRequests = pgTable('campaign_setup_change_reques
   deliveryStatus: text('delivery_status').notNull().default('not_attempted'),
   deliveryAttemptId: uuid('delivery_attempt_id'),
   deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+  /** Pictures Admin attached, sent with the email (migration 0118). */
+  attachments: jsonb('attachments').$type<ChangeRequestPicture[]>().notNull().default([]),
 }, (t) => ({
   requestKeyIdx: uniqueIndex('campaign_setup_change_requests_key_idx').on(t.campaignId, t.requestKey),
   campaignIdx: index('campaign_setup_change_requests_campaign_idx').on(t.campaignId, t.requestedAt),

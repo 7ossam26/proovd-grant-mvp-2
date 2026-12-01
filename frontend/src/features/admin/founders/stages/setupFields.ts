@@ -30,6 +30,7 @@
  * computes is a second answer waiting to disagree with the ledger.
  */
 
+import { billingLabel } from './contentEdits.js';
 import {
   CAMPAIGN_RUN_DAYS,
   MEETING_PROVIDER_LABELS,
@@ -198,6 +199,8 @@ export interface PanelReward {
   description?: string | null;
   /** Who the plan is for — the rewards step's short summary. */
   fulfillmentCommitment?: string | null;
+  /** `month`, `year`, `both` or the Founder's own words (2026-12-01). */
+  billingPeriod?: string | null;
 }
 
 /**
@@ -332,7 +335,7 @@ export interface SetupRow {
    * (`build.opens_at`) is picked as a local date and time and sent as ISO 8601;
    * a price is typed in dollars and sent as the whole cents the register stores.
    */
-  editKind?: 'instant' | 'dollars' | 'count' | 'colors' | 'avatar';
+  editKind?: 'instant' | 'dollars' | 'count' | 'colors' | 'avatar' | 'billing';
   /** A dollars value that may be emptied, to clear an optional price. */
   clearable?: boolean;
   /** What the edit dialog starts from, when it differs from the displayed value. */
@@ -775,6 +778,20 @@ export function buildContentGroups(ctx: PanelContext): SetupGroup[] {
         editKind: 'dollars',
         clearable: true,
         editValue: dollarsOf(reward.afterLaunchPriceCents ?? null),
+      },
+      {
+        key: `reward.${id}.billing_period`,
+        label: `${name} · Billed`,
+        value: billingLabel(reward.billingPeriod),
+        absence: 'Not set',
+        note: 'How often the plan is billed, shown beside its price on the page.',
+        source: 'Rewards step',
+        status: reward.billingPeriod ? 'Set' : 'Not set',
+        tone: reward.billingPeriod ? 'done' : 'action',
+        actions: can(false),
+        multiline: false,
+        editKind: 'billing',
+        editValue: reward.billingPeriod ?? 'month',
       },
       {
         key: `reward.${id}.contents`,

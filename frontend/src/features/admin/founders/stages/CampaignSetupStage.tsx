@@ -34,20 +34,22 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import type { CampaignPageContent } from '@proovd/shared';
 import { AdminRequestError, call } from '../../api.js';
 import {
-  DecisionDialog,
   ManualEditDialog,
   RecordGroup,
+  RequestChangeDialog,
   StageEmbedded,
   StageFrame,
   StateStrip,
   action,
   asRequestError,
+  firstName,
   inert,
   refusalLine,
   type RecordRowProps,
   type RowAction,
   type StageProps,
 } from './recordGroup.js';
+import type { RequestPicture } from './requestPictures.js';
 import {
   buildContentGroups,
   campaignReadiness,
@@ -59,6 +61,7 @@ import {
 import {
   AddFaqDialog,
   AddPlanDialog,
+  BILLING_CHOICES,
   AvatarEditDialog,
   ColorsEditDialog,
   LinksDialog,
@@ -375,10 +378,12 @@ const requestSetupChange = (
   fieldKey: string,
   reason: string,
   requestKey: string,
+  /** Attached to the email to the Founder (2026-12-01). */
+  pictures: readonly RequestPicture[],
 ): Promise<SetupChangeResponse> =>
   call(`/api/admin/campaigns/${enc(campaignId)}/setup-change-requests`, {
     method: 'POST',
-    body: JSON.stringify({ fieldKey, reason, requestKey }),
+    body: JSON.stringify({ fieldKey, reason, requestKey, ...(pictures.length ? { pictures } : {}) }),
   });
 
 const approveSetup = (campaignId: string): Promise<unknown> =>
@@ -425,19 +430,20 @@ export function CampaignSetupStage({ detail, panel, onSaved }: StageProps) {
     setOpen(dialog);
   }
 
-  async function sendChangeRequest(reason: string) {
+  async function sendChangeRequest(reason: string, pictures: RequestPicture[]) {
     if (busy || open?.kind !== 'request' || !campaignId) return;
     setBusy(true);
     setError(null);
     setDeliveryNote(null);
     try {
       const result = await requestSetupChange(
-        campaignId, open.row.requestFieldKey ?? open.row.key, reason, open.requestKey,
+        campaignId, open.row.requestFieldKey ?? open.row.key, reason, open.requestKey, pictures,
       );
       setRequestSaved(true);
       onSaved();
       if (result.notification.status === 'sent' || result.notification.status === 'duplicate') {
-        setDone(`Change requested against ${open.row.label}. The Founder email was sent.`);
+        const sent = pictures.length === 0 ? '' : pictures.length === 1 ? ', with one picture' : `, with ${pictures.length} pictures`;
+        setDone(`Change requested against ${open.row.label}. The Founder email was sent${sent}.`);
         setOpen(null);
       } else {
         setDeliveryNote(result.notification.status === 'pending'
@@ -484,6 +490,12 @@ export function CampaignSetupStage({ detail, panel, onSaved }: StageProps) {
    * it as a direct edit. Once live a change needs a reason, so the dialogs stay.
    */
   const live = page?.live === true;
+  /*
+   * The Founder can change their setup only while they are building it, or after a review sent it back
+   * (`setup-change-requests.ts`, EDITABLE). Anywhere else (in review, approved, Ready to launch, live) the server
+   * refuses a request, so none is offered (2026-12-01, checking every control in the Founder journey).
+   */
+  const founderCanChange = ['affiliate_response_and_build', 'changes_required'].includes(detail.campaigns.current?.rawStatus ?? '');
   const saveInline = inlineSaver(campaignId, onSaved, setDone);
 
   /* ── Whole-row changes ─────────────────────────────────────────────────── */
@@ -569,7 +581,7 @@ export function CampaignSetupStage({ detail, panel, onSaved }: StageProps) {
           : inert('Edit', NO_CAMPAIGN),
       );
     }
-    if (row.actions.includes('requestChange')) {
+    if (row.actions.includes('requestChange') && founderCanChange) {
       out.push(
         campaignId
           ? action('Request change', () => openDialog({ kind: 'request', row, requestKey: crypto.randomUUID() }))
@@ -763,6 +775,14 @@ export function CampaignSetupStage({ detail, panel, onSaved }: StageProps) {
           <ManualEditDialog
             label={open.row.label}
             initialValue={open.row.editValue ?? open.row.value ?? ''}
+            // How a plan is billed is one of the Founder's three, or words the Founder wrote, kept as a choice.
+            {...(open.row.editKind === 'billing'
+              ? {
+                  options: BILLING_CHOICES.some((choice) => choice.id === open.row.editValue)
+                    ? BILLING_CHOICES
+                    : [...BILLING_CHOICES, { id: open.row.editValue ?? '', label: open.row.editValue ?? '' }],
+                }
+              : {})}
             reasonRequired
             busy={busy}
             refusal={localRefusal ?? refusalLine(error)}
@@ -835,16 +855,15 @@ export function CampaignSetupStage({ detail, panel, onSaved }: StageProps) {
       ) : null}
 
       {open?.kind === 'request' && campaignId ? (
-        <DecisionDialog
-          kicker="Admin decision"
-          heading={`Request change · ${open.row.label}`}
-          lead={`Explain exactly what is wrong with “${open.row.label}” and what ${founderName} must change. This request will be linked to this Campaign Setup field and shown to the Founder.`}
-          submitLabel="Request this change"
-          reasonReadOnly={busy || requestSaved}
+        <RequestChangeDialog
+          label={open.row.label}
+          founderName={firstName(founderName)}
+          linkedTo="this Campaign Setup field"
+          locked={busy || requestSaved}
           busy={busy}
           refusal={deliveryNote ?? refusalLine(error)}
           onClose={() => setOpen(null)}
-          onDecide={(reason) => void sendChangeRequest(reason)}
+          onRequest={(reason, pictures) => void sendChangeRequest(reason, pictures)}
         />
       ) : null}
     </>

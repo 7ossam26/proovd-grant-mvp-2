@@ -36,6 +36,7 @@
  * the property a test can check.
  */
 
+import type { ChangeRequestPicture } from '../../campaign/change-request-pictures.js';
 import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import { auditEvents } from '../../db/schema/integrity.js';
@@ -301,6 +302,8 @@ export interface ApplicationReviewView {
     requestedBy: string;
     requestedAt: string;
     resolvedAt: string | null;
+    /** How many pictures Admin attached (2026-12-01); they went with the email. */
+    pictureCount: number;
   }[];
 }
 
@@ -464,6 +467,7 @@ export async function readFounderPanel(
           requestedBy: row.requestedBy,
           requestedAt: row.requestedAt.toISOString(),
           resolvedAt: iso(row.resolvedAt),
+          pictureCount: row.attachments?.length ?? 0,
         })),
       }
     : null;
@@ -843,6 +847,7 @@ export async function readFounderPanel(
           delivery: row.delivery,
           description: row.contents,
           fulfillmentCommitment: row.fulfillmentCommitment,
+          billingPeriod: row.billingPeriod ?? null,
         })),
       }
     : null;
@@ -1646,7 +1651,13 @@ export async function decideApplicationReview(
 export async function requestApplicationChange(
   db: Database,
   who: PanelActor,
-  input: { campaignId: string; fieldKey: string; reason: string },
+  input: {
+    campaignId: string;
+    fieldKey: string;
+    reason: string;
+    /** Keeps the pictures Admin attached (2026-12-01), called only once the request is sure to be made. */
+    storePictures?: () => Promise<ChangeRequestPicture[]>;
+  },
 ): Promise<
   | { ok: true; review: ApplicationReviewView; requestId: string }
   | PanelRefusal
@@ -1683,7 +1694,10 @@ export async function requestApplicationChange(
       .limit(1)
       .for('update');
     if (!open) return 'no_round' as const;
-    if (applicationReviewDecided(open.outcome)) return 'already_decided' as const;
+    // A round with changes already asked for takes more (2026-12-01, the owner: "make sure every single request
+    // change ... is working"): one per field, each its own email, until the Founder resubmits. Approved or rejected,
+    // it takes none.
+    if (applicationReviewDecided(open.outcome) && open.outcome !== 'changes_requested') return 'already_decided' as const;
 
     const [existing] = await tx
       .select({ id: campaignApplicationChangeRequests.id })
@@ -1698,6 +1712,7 @@ export async function requestApplicationChange(
       .limit(1);
     if (existing) return 'already_open' as const;
 
+    const attachments = input.storePictures ? await input.storePictures() : [];
     const [inserted] = await tx
       .insert(campaignApplicationChangeRequests)
       .values({
@@ -1706,6 +1721,7 @@ export async function requestApplicationChange(
         fieldKey: field.key,
         reason: reason.slice(0, 20000),
         requestedBy: who.actor,
+        attachments,
       })
       .returning();
 
@@ -1726,7 +1742,7 @@ export async function requestApplicationChange(
       targetId: input.campaignId,
       internalReason: `Change requested against ${field.label} on application review round ${open.round}.`,
       customerExplanation: reason,
-      newValue: { round: open.round, fieldKey: field.key, requestId: inserted!.id },
+      newValue: { round: open.round, fieldKey: field.key, requestId: inserted!.id, pictures: attachments.map((p) => p.filename) },
     });
 
     return { review: updatedReview!, requestId: inserted!.id };
@@ -1793,6 +1809,7 @@ async function hydrateReview(
       requestedBy: r.requestedBy,
       requestedAt: r.requestedAt.toISOString(),
       resolvedAt: iso(r.resolvedAt),
+      pictureCount: r.attachments?.length ?? 0,
     })),
   };
 }

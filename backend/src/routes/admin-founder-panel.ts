@@ -41,6 +41,7 @@
  *    BUILD review — a different decision later in the flow.
  */
 
+import { parsePictures, PicturesUnstored, storePictures, type ReceivedPicture } from '../campaign/change-request-pictures.js';
 import express from 'express';
 import { Router, type Request, type RequestHandler, type Response } from 'express';
 import { and, eq, isNull } from 'drizzle-orm';
@@ -209,6 +210,31 @@ export function createAdminFounderPanelRouter(deps: AdminFounderPanelDeps): Rout
   const admin = requireAdmin(auth);
   const fresh = requireFreshSession(auth, () => readAdminReauthWindowSeconds(db));
   const json: RequestHandler = express.json({ limit: '128kb' });
+  /**
+   * A change request can carry pictures (2026-12-01): a few screenshots as base64, each at most 5 MB and 15 MB in all
+   * once decoded (`change-request-pictures.ts`), so the body may run to about 20 MB.
+   */
+  const requestJson: RequestHandler = express.json({ limit: '21mb' });
+  /** Refuses pictures that cannot be attached, before anything is saved or sent. */
+  const picturesOf = (req: Request, res: Response): ReceivedPicture[] | null => {
+    const parsed = parsePictures(bodyOf(req)['pictures']);
+    if (parsed.ok) return parsed.pictures;
+    res.status(422).json({
+      error: 'invalid_pictures',
+      title: 'Those pictures could not be attached',
+      whatHappened: parsed.message,
+      next: 'Remove them or attach smaller PNG, JPEG, GIF or WebP pictures. Nothing was saved or sent.',
+    });
+    return null;
+  };
+  const picturesUnstored = (res: Response, error: PicturesUnstored) => {
+    res.status(503).json({
+      error: 'pictures_unstored',
+      title: 'The pictures could not be kept',
+      whatHappened: error.message,
+      next: 'Send the request without pictures, or try again once file storage is set up. Nothing was saved or sent.',
+    });
+  };
 
   /* ══ The registers ═════════════════════════════════════════════════════ */
 
@@ -590,18 +616,33 @@ export function createAdminFounderPanelRouter(deps: AdminFounderPanelDeps): Rout
     `${ADMIN_PANEL_CAMPAIGNS_PATH}/:campaignId/application-review/change-request`,
     admin,
     fresh,
-    json,
+    requestJson,
     async (req, res) => {
       const body = bodyOf(req);
-      const result = await requestApplicationChange(db, whoOf(req), {
-        campaignId: String(req.params['campaignId'] ?? ''),
-        fieldKey: str(body, 'fieldKey'),
-        reason: str(body, 'reason'),
-      });
+      const pictures = picturesOf(req, res);
+      if (!pictures) return;
+      const campaignId = String(req.params['campaignId'] ?? '');
+      let result: Awaited<ReturnType<typeof requestApplicationChange>>;
+      try {
+        result = await requestApplicationChange(db, whoOf(req), {
+          campaignId,
+          fieldKey: str(body, 'fieldKey'),
+          reason: str(body, 'reason'),
+          ...(pictures.length ? { storePictures: () => storePictures(storage, campaignId, pictures) } : {}),
+        });
+      } catch (error) {
+        if (error instanceof PicturesUnstored) {
+          picturesUnstored(res, error);
+          return;
+        }
+        throw error;
+      }
       if (!result.ok) {
         sendRefusal(res, result);
         return;
       }
+      // This request's own email, with its words and the pictures attached (2026-12-01).
+      const made = result.review.changeRequests.find((request) => request.id === result.requestId);
       await notifyApplicationReviewOutcome(
         {
           db,
@@ -610,8 +651,19 @@ export function createAdminFounderPanelRouter(deps: AdminFounderPanelDeps): Rout
           ...(deps.internalRecipient ? { internalRecipient: deps.internalRecipient } : {}),
         },
         {
-          campaignId: String(req.params['campaignId'] ?? ''),
+          campaignId,
           review: result.review,
+          ...(made
+            ? {
+                request: {
+                  id: made.id,
+                  fieldKey: made.fieldKey,
+                  fieldLabel: made.fieldLabel,
+                  reason: made.reason,
+                  pictures: pictures.map((picture) => ({ filename: picture.filename, contentType: picture.contentType, content: picture.body })),
+                },
+              }
+            : {}),
         },
       );
       res.status(201).json({ review: result.review, requestId: result.requestId });
@@ -756,7 +808,9 @@ export function createAdminFounderPanelRouter(deps: AdminFounderPanelDeps): Rout
     `${ADMIN_PANEL_CAMPAIGNS_PATH}/:campaignId/setup/:fieldKey`,
     admin,
     fresh,
-    json,
+    // A profile photo is one of these fields, up to 200,000 characters of data URL (`vetting/details.ts`): past the
+    // panel's 128 kB, so it was refused as too large before it was ever checked (2026-12-01).
+    pictureJson,
     async (req, res) => {
       const body = bodyOf(req);
       const result = await editSetupField(db, whoOf(req), {
@@ -785,15 +839,28 @@ export function createAdminFounderPanelRouter(deps: AdminFounderPanelDeps): Rout
     `${ADMIN_PANEL_CAMPAIGNS_PATH}/:campaignId/setup-change-requests`,
     admin,
     fresh,
-    json,
+    requestJson,
     async (req, res) => {
       const body = bodyOf(req);
-      const result = await requestSetupChange(db, whoOf(req), {
-        campaignId: String(req.params['campaignId'] ?? ''),
-        fieldKey: str(body, 'fieldKey'),
-        reason: str(body, 'reason'),
-        requestKey: str(body, 'requestKey'),
-      });
+      const pictures = picturesOf(req, res);
+      if (!pictures) return;
+      const campaignId = String(req.params['campaignId'] ?? '');
+      let result: Awaited<ReturnType<typeof requestSetupChange>>;
+      try {
+        result = await requestSetupChange(db, whoOf(req), {
+          campaignId,
+          fieldKey: str(body, 'fieldKey'),
+          reason: str(body, 'reason'),
+          requestKey: str(body, 'requestKey'),
+          ...(pictures.length ? { storePictures: () => storePictures(storage, campaignId, pictures) } : {}),
+        });
+      } catch (error) {
+        if (error instanceof PicturesUnstored) {
+          picturesUnstored(res, error);
+          return;
+        }
+        throw error;
+      }
       if (!result.ok) {
         if (result.code === 'not_editable' || result.code === 'idempotency_conflict') {
           res.status(409).json({ error: result.code, title: 'That change could not be requested', whatHappened: result.message, next: result.next });
@@ -803,7 +870,7 @@ export function createAdminFounderPanelRouter(deps: AdminFounderPanelDeps): Rout
         return;
       }
       const notification = await notifySetupChangeRequest({
-        db, notifier: deps.notifier, context: deps.notificationContext,
+        db, notifier: deps.notifier, context: deps.notificationContext, storage,
       }, result.request.id);
       res.status(result.created ? 201 : 200).json({
         requestId: result.request.id,
@@ -861,6 +928,7 @@ export function createAdminFounderPanelRouter(deps: AdminFounderPanelDeps): Rout
       contents: body['contents'],
       fulfillmentCommitment: body['fulfillmentCommitment'],
       delivery: body['delivery'],
+      billingPeriod: body['billingPeriod'],
       internalReason: str(body, 'internalReason'),
     }), 201);
   });

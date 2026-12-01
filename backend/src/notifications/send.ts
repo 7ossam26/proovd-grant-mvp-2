@@ -54,6 +54,8 @@ export interface OutgoingEmail {
   html: string;
   /** §27.2: a plain-text part carrying the support route and the reference. */
   text: string;
+  /** Files sent with it: the pictures Admin attaches to a change request (2026-12-01). */
+  attachments?: ReadonlyArray<{ filename: string; contentType: string; content: Buffer }> | undefined;
 }
 
 export interface SendRequest extends OutgoingEmail {
@@ -151,6 +153,7 @@ export function createNotifier({ db, transport, audit }: NotifierDeps) {
         subject: removeEmailEmDashes(request.subject),
         html: removeEmailEmDashes(request.html),
         text: removeEmailEmDashes(request.text),
+        ...(request.attachments?.length ? { attachments: request.attachments } : {}),
       }));
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);

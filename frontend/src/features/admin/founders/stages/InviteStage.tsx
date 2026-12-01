@@ -32,6 +32,7 @@
  * does not — §1.4 territory, and a copy decision rather than a code one.
  */
 
+import { parseViews, VIEWS_HELP } from './viewsCount.js';
 import { useEffect, useState } from 'react';
 import { parseAudience } from '@proovd/shared';
 import { listAffiliateAudiences } from '../../affiliates/api.js';
@@ -285,12 +286,7 @@ export function InviteStage({ detail, panel, onSaved }: StageProps) {
    * A count of zero is a real answer somebody could give, so the two cannot
    * share a representation (§1.4: "not yet populated" is not zero).
    */
-  const countOrNull = (raw: string): number | null => {
-    const trimmed = raw.trim();
-    if (trimmed === '') return null;
-    const value = Number(trimmed);
-    return Number.isInteger(value) && value >= 0 ? value : null;
-  };
+  const countOrNull = (raw: string): number | null => parseViews(raw) ?? null;
 
   const fieldSnapshot: InviteFieldSnapshot = {
     name,
@@ -482,13 +478,18 @@ export function InviteStage({ detail, panel, onSaved }: StageProps) {
                 <label>
                   <span>Number of views</span>
                   <input
-                    type="number"
-                    min={0}
+                    type="text"
+                    inputMode="numeric"
                     value={views}
                     disabled={totaling}
                     onChange={(e) => { setViews(e.target.value); setAudienceNote(''); }}
                     onBlur={() => {
-                      const count = countOrNull(views);
+                      // 12,000 and 12k are counts; anything else is said so, and the saved number stays (2026-12-01).
+                      const count = parseViews(views);
+                      if (count === undefined) {
+                        setAudienceNote(VIEWS_HELP);
+                        return;
+                      }
                       if (count !== (p.prefills?.viewsCount ?? null)) savePrefill({ viewsCount: count });
                     }}
                   />

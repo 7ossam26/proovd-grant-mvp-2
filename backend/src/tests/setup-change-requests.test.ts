@@ -9,6 +9,12 @@ import { campaigns } from '../db/schema/domain.js';
 import { founderProspects, campaignDrafts } from '../db/schema/invitations.js';
 import { founderClaimProfiles } from '../db/schema/vetting.js';
 import { campaignBuild, campaignFaqs } from '../db/schema/build.js';
+import { createMemoryStorage } from '../storage/object-storage.js';
+
+/** A real 1×1 PNG, and a JPEG's first bytes: what the server checks a picture by. */
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 7)]);
+const storage = createMemoryStorage('setup-change-requests');
 
 let h: Harness;
 let admin: AdminSession;
@@ -17,7 +23,7 @@ beforeAll(async () => {
     appBaseUrl: 'http://localhost:3000',
     fromAddress: 'hello@mail.proovd.co',
     supportEmail: 'support@proovd.co',
-  } }, 'setup-change-requests');
+  }, objectStorage: storage }, 'setup-change-requests');
   admin = await createAdmin(h, 'setup-change-operator');
   await seedAdminReauthWindow(h.db, 3600);
 }, 180_000);
@@ -153,5 +159,48 @@ describe('Campaign Setup field requests and their email', () => {
     expect(h.sentEmails.messages).toHaveLength(2);
     expect(h.sentEmails.messages[0]!.text).toContain('Use a clearer voice.');
     expect(h.sentEmails.messages[1]!.text).toContain('Describe the voice.');
+  });
+
+  it('attaches the pictures Admin added to the email, keeps them for a retry, and refuses what is not a picture', async () => {
+    const c = await seedCampaign();
+    const pictures = [
+      { filename: 'voice screenshot.png', contentType: 'image/png', data: PNG.toString('base64') },
+      { filename: 'example', contentType: 'image/jpeg', data: JPEG.toString('base64') },
+    ];
+    const body = { fieldKey: 'brandVoice', reason: 'Match the tone in these pictures.', requestKey: randomUUID(), pictures };
+    h.sentEmails.failNext = true;
+    const failed = await submit(c.campaignId, body).expect(201);
+    expect(failed.body.notification.status).toBe('failed');
+    expect(failed.body.request.pictureCount).toBe(2);
+    // The retry reads them back from storage and stores nothing again.
+    const sent = await submit(c.campaignId, body).expect(200);
+    expect(sent.body.notification.status).toBe('sent');
+    const [email] = h.sentEmails.messages;
+    expect(email!.text).toContain('Match the tone in these pictures.');
+    expect(email!.text).toContain('2 pictures are attached to this email.');
+    expect(email!.attachments?.map((file) => [file.filename, file.contentType])).toEqual([
+      ['voice screenshot.png', 'image/png'],
+      ['example.jpg', 'image/jpeg'],
+    ]);
+    expect(Buffer.compare(email!.attachments![0]!.content, PNG)).toBe(0);
+    const stored = await h.pool.query('SELECT attachments FROM campaign_setup_change_requests WHERE campaign_id=$1', [c.campaignId]);
+    expect(stored.rows[0].attachments).toHaveLength(2);
+
+    // Something that only says it is a picture, or too many, is refused before anything is saved or sent.
+    const fake = await submit(c.campaignId, { ...body, requestKey: randomUUID(), pictures: [{ filename: 'x.png', contentType: 'image/png', data: Buffer.from('not a picture').toString('base64') }] }).expect(422);
+    expect(fake.body.error).toBe('invalid_pictures');
+    await submit(c.campaignId, { ...body, requestKey: randomUUID(), pictures: Array.from({ length: 7 }, () => pictures[0]) }).expect(422);
+    await submit(c.campaignId, { ...body, requestKey: randomUUID(), pictures: [{ filename: 'x.svg', contentType: 'image/svg+xml', data: PNG.toString('base64') }] }).expect(422);
+    expect(h.sentEmails.messages).toHaveLength(1);
+    const count = await h.pool.query('SELECT id FROM campaign_setup_change_requests WHERE campaign_id=$1', [c.campaignId]);
+    expect(count.rowCount).toBe(1);
+  });
+
+  it('sends a request without pictures as it always has, with no attachment line', async () => {
+    const c = await seedCampaign();
+    await submit(c.campaignId, { fieldKey: 'brandVoiceContext', reason: 'Add one sentence of context.', requestKey: randomUUID() }).expect(201);
+    const [email] = h.sentEmails.messages;
+    expect(email!.attachments).toBeUndefined();
+    expect(email!.text).not.toContain('attached to this email');
   });
 });

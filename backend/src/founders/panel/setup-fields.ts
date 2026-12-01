@@ -546,6 +546,12 @@ export const SETUP_FIELDS: readonly SetupFieldDefinition[] = [
     'afterLaunchPriceCents',
     { kind: 'cents', materiality: 'material_to_creator_terms' },
   ),
+  // How often the plan is billed (2026-12-01): `month`, `year`, `both` or the Founder's own words, as their rewards
+  // step saves it (`founder-flow/billing.ts`). Pre-launch only, as the after-launch price is.
+  rowField('reward.billing_period', 'Billed', 'rewards', 'campaign_reward_packages', 'billingPeriod', {
+    maxLength: 40,
+    materiality: 'material_to_creator_terms',
+  }),
   refused(
     'reward.sku',
     'Reward SKU',

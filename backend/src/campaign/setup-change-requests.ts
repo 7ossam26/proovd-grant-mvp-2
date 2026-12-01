@@ -16,6 +16,8 @@ import { loadFounder } from '../launch/notifications.js';
 import type { Notifier } from '../notifications/send.js';
 import { FOUNDER_SETUP_CHANGE_REQUESTED } from '../notifications/events.js';
 import { renderPlainNotice } from '../notifications/templates/plain.js';
+import type { ObjectStorage } from '../storage/object-storage.js';
+import { picturesFact, picturesForEmail, type ChangeRequestPicture } from './change-request-pictures.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EDITABLE = ['affiliate_response_and_build', 'changes_required'];
@@ -29,6 +31,8 @@ export interface SetupChangeRequestView {
   reason: string;
   deepLink: string;
   requestedAt: string;
+  /** How many pictures Admin attached (2026-12-01); they go with the email. */
+  pictureCount: number;
 }
 
 export type SetupChangeDelivery = {
@@ -56,6 +60,7 @@ export function setupChangeRequestView(row: CampaignSetupChangeRequest): SetupCh
     reason: row.reason,
     deepLink: row.deepLink,
     requestedAt: row.requestedAt.toISOString(),
+    pictureCount: row.attachments?.length ?? 0,
   };
 }
 
@@ -125,7 +130,14 @@ async function targetLabel(tx: Tx, campaignId: string, target: NonNullable<Retur
 export async function requestSetupChange(
   db: Database,
   who: PanelActor,
-  input: { campaignId: string; fieldKey: string; reason: string; requestKey: string },
+  input: {
+    campaignId: string; fieldKey: string; reason: string; requestKey: string;
+    /**
+     * Keeps the pictures Admin attached (`change-request-pictures.ts`), called only once the request is sure to be
+     * made, so a retry of one already made stores nothing again.
+     */
+    storePictures?: () => Promise<ChangeRequestPicture[]>;
+  },
 ): Promise<{ ok: true; created: boolean; request: CampaignSetupChangeRequest } | SetupChangeRefusal> {
   if (!UUID.test(input.campaignId)) return refuse('not_found', 'That campaign could not be found.', 'Open the Founder record again.');
   const reason = input.reason.trim();
@@ -160,11 +172,13 @@ export async function requestSetupChange(
       return refuse('not_found', 'That FAQ or reward is not on this campaign.', 'Reload the Founder record and choose an existing row. Nothing was changed.');
     }
     const id = randomUUID();
+    const attachments = input.storePictures ? await input.storePictures() : [];
     const [inserted] = await tx.insert(campaignSetupChangeRequests).values({
       id, campaignId: input.campaignId, requestKey: input.requestKey,
       fieldKey: target.key, fieldLabel, reason,
       deepLink: `/campaigns/${input.campaignId}/setup/${target.page}?changeRequest=${id}`,
       requestedBy: who.actor,
+      attachments,
     }).returning();
     await tx.insert(auditEvents).values({
       actor: who.actor, mfaContext: who.mfaContext, reauthContext: who.reauthContext,
@@ -172,7 +186,7 @@ export async function requestSetupChange(
       action: 'campaign.setup_change_requested',
       internalReason: `Requested a Founder correction to ${fieldLabel}; campaign values and review state were preserved.`,
       customerExplanation: reason,
-      newValue: { requestId: id, fieldKey: target.key, deepLink: inserted!.deepLink },
+      newValue: { requestId: id, fieldKey: target.key, deepLink: inserted!.deepLink, pictures: attachments.map((p) => p.filename) },
     });
     return { ok: true as const, created: true, request: inserted! };
   });
@@ -187,7 +201,10 @@ export async function listSetupChangeRequests(db: Database, campaignId: string):
 
 export async function renderSetupChangeNotice(input: {
   campaignName: string; fieldLabel: string; reason: string; url: string; reference: string; supportEmail: string;
+  /** Pictures attached to the email (2026-12-01). */
+  pictureCount?: number;
 }) {
+  const pictures = picturesFact(input.pictureCount ?? 0);
   return renderPlainNotice({
     subject: `A change requested for ${input.campaignName}`,
     headline: 'Please update this part of your campaign setup.',
@@ -195,6 +212,7 @@ export async function renderSetupChangeNotice(input: {
       { label: 'Campaign', value: input.campaignName },
       { label: 'Field', value: input.fieldLabel },
       { label: 'Requested change', value: input.reason },
+      ...(pictures ? [pictures] : []),
       { label: 'Who owns the next step', value: 'You' },
     ],
     action: { label: 'Review the requested change', url: input.url },
@@ -209,7 +227,11 @@ export async function renderSetupChangeNotice(input: {
  * A process crash after acceptance can never cause an automatic duplicate send.
  */
 export async function notifySetupChangeRequest(
-  deps: { db: Database; notifier?: Notifier | undefined; context?: LaunchNotificationContext | undefined },
+  deps: {
+    db: Database; notifier?: Notifier | undefined; context?: LaunchNotificationContext | undefined;
+    /** Where attached pictures are read back from for the email. */
+    storage?: ObjectStorage | undefined;
+  },
   requestId: string,
 ): Promise<SetupChangeDelivery> {
   const claim = await deps.db.transaction(async (tx) => {
@@ -234,6 +256,16 @@ export async function notifySetupChangeRequest(
   });
   if (claim.status !== 'claimed') return claim;
   const context = deps.context!;
+  // The pictures go with it, read back from storage. One that cannot be read is a failed delivery Admin can retry,
+  // never an email quietly sent without what it says is attached.
+  let attachments: Awaited<ReturnType<typeof picturesForEmail>>;
+  try {
+    attachments = await picturesForEmail(deps.storage, claim.row.attachments);
+  } catch {
+    await deps.db.update(campaignSetupChangeRequests).set({ deliveryStatus: 'failed' })
+      .where(and(eq(campaignSetupChangeRequests.id, requestId), eq(campaignSetupChangeRequests.deliveryAttemptId, claim.attemptId)));
+    return { status: 'failed', reason: 'The attached pictures could not be read back from storage.' };
+  }
   try {
     const [build] = await deps.db.select({ title: campaignBuild.title }).from(campaignBuild)
       .where(eq(campaignBuild.campaignId, claim.row.campaignId)).limit(1);
@@ -241,13 +273,14 @@ export async function notifySetupChangeRequest(
     const notice = await renderSetupChangeNotice({
       campaignName: build?.title?.trim() || founder.productName || 'your campaign', fieldLabel: claim.row.fieldLabel,
       reason: claim.row.reason, url: `${context.appBaseUrl.replace(/\/$/, '')}${claim.row.deepLink}`,
-      reference: claim.row.id, supportEmail: context.supportEmail,
+      reference: claim.row.id, supportEmail: context.supportEmail, pictureCount: attachments.length,
     });
     const outcome = await deps.notifier!.send({
       eventKey: FOUNDER_SETUP_CHANGE_REQUESTED,
       entityType: 'campaign_setup_change_request_attempt', entityId: claim.attemptId,
       to: claim.email, from: context.fromAddress, replyTo: context.supportEmail,
       ...notice,
+      ...(attachments.length ? { attachments } : {}),
     });
     if (outcome.status === 'duplicate') return { status: 'pending' };
     const sent = outcome.status === 'sent';
