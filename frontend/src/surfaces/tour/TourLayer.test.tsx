@@ -254,6 +254,64 @@ describe('a practice run on screen', () => {
     expect(document.querySelector('.tour-hint')).toBeNull();
   }, 10000);
 
+  it('lets the bar say a hint itself: it opens with the words, lays nothing over the page, and folds back up once they scroll', async () => {
+    layOut();
+    const { outro: _outro, intro: _intro, ...rest } = PLAN;
+    const plan: TourPlan = {
+      ...rest,
+      id: 'in-bar',
+      steps: [{
+        id: 'scroll',
+        task: 'Look through the page',
+        hint: 'Scroll to the bottom.',
+        inBar: true,
+        targets: () => ['#press'],
+        hush: (facts, shown) => !!shown && facts['scrollMoves'] !== shown['scrollMoves'],
+        done: facts => facts['bottom'] === true,
+        away: () => '',
+      }],
+      after: { title: 'Now look around.', line: 'It is all yours.', leave: 'Go to my dashboard' },
+      whispers: [{ id: 'all', text: 'Scroll through all of it.', when: facts => facts['there'] === true, targets: [], inBar: true }],
+    };
+    function Scroll() {
+      return <main>
+        <button type="button" id="press">Press</button>
+        <TourLayer plan={plan} who="me" onLeave={() => undefined} />
+      </main>;
+    }
+    beginPractice(plan);
+    render(<Scroll />);
+    const drawer = () => document.querySelector<HTMLElement>('.tour-bar__drawer')!;
+    await waitFor(() => expect(drawer().dataset.open).toBe('true'), { timeout: 2500 });
+    expect(drawer().textContent).toBe('Scroll to the bottom.');
+    expect(screen.getByRole('status').textContent).toBe('Scroll to the bottom.');
+    expect(document.querySelector('.tour-hint')).toBeNull();
+    expect(document.querySelector('.tour__ring')).toBeNull();
+    expect(document.querySelector('.tour-bar__line')?.textContent).toBe('Look through the page');
+
+    // They scroll: it folds back up, its words going with it, and scrolling more does not bring it back.
+    tourNote('scrollMoves', 1);
+    await waitFor(() => expect(drawer().dataset.open).toBe('false'));
+    expect(drawer().textContent).toBe('Scroll to the bottom.');
+
+    // Done: on the page it is about, the finished bar opens with a whisper of its own, until they scroll there too.
+    tourNote('bottom', true);
+    await waitFor(() => expect(document.querySelector('.tour-bar__title')?.textContent).toBe('Now look around.'), { timeout: 2500 });
+    tourNote('there', true);
+    await waitFor(() => expect(drawer().dataset.open).toBe('true'), { timeout: 2500 });
+    expect(drawer().textContent).toBe('Scroll through all of it.');
+    expect(document.querySelector('.tour-hint')).toBeNull();
+    // It stays well past a whisper's few seconds while they have not scrolled.
+    await new Promise(resolve => setTimeout(resolve, 600));
+    expect(drawer().dataset.open).toBe('true');
+    tourNote('scrollMoves', 2);
+    await waitFor(() => expect(drawer().dataset.open).toBe('false'));
+    tourNote('there', false);
+    tourNote('there', true);
+    await new Promise(resolve => setTimeout(resolve, 1400));
+    expect(drawer().dataset.open).toBe('false');
+  }, 12000);
+
   it('lets a whisper be somebody’s words with a way on: the card is pressed, and is not taken from under a pointer', async () => {
     layOut();
     const { outro: _outro, intro: _intro, ...rest } = PLAN;

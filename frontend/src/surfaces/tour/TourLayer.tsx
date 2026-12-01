@@ -46,6 +46,8 @@ import {
 import './tour.css';
 
 interface Box { left: number; top: number; width: number; height: number }
+/** Where a hint the bar says itself (`inBar`) is: nowhere on the page, since nothing is laid over it. */
+const NOWHERE: Box = { left: 0, top: 0, width: 0, height: 0 };
 interface Point { x: number; y: number }
 
 /** Room kept clear at the foot of the window for the bar, where the bar itself can't be measured. */
@@ -878,6 +880,7 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
     done: () => false,
     away: () => '',
     ...(whisper.side ? { side: whisper.side } : {}),
+    ...(whisper.inBar ? { inBar: true } : {}),
   }, [whisper]);
   const bar = useRef<HTMLDivElement>(null);
   // A whisper that follows them (`docks`, 2026-11-18): beside its thing while that is on screen; once it is
@@ -909,7 +912,8 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
   const [unseen, setUnseen] = useState(false);
   useEffect(() => {
     setUnseen(false);
-    if (!step || box || !element) return;
+    // One the bar says itself (`inBar`) is never out of sight.
+    if (!step || step.inBar || box || !element) return;
     const timer = window.setTimeout(() => setUnseen(true), AWAY_AFTER_MS);
     return () => window.clearTimeout(timer);
   }, [step, box, element]);
@@ -939,7 +943,7 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
   // bring that out, so the bar moves up to sit just above it, and says the hint itself from there.
   const [lift, setLift] = useState(0);
   useEffect(() => {
-    if (!step || !element) { setLift(0); return; }
+    if (!step || step.inBar || !element) { setLift(0); return; }
     const measure = () => {
       const node = bar.current;
       if (!node) return;
@@ -975,12 +979,15 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
   useLayoutEffect(() => {
     if (seen.folding) folded.current = true;
   }, [seen.folding]);
+  // One the bar says itself (`inBar`) has nothing on the page to wait for: it comes when its turn does.
+  const barSays = step ? !!step.inBar : !!whisper?.inBar;
+  const handBox = barSays ? box ?? NOWHERE : box;
   const drawn = useHandoff(
     step && !away && landed && !seen.folding
-      ? { key: `${run.step}:${text}`, index: run.step, step, text, box, element, elements, ...(folded.current ? { wait: BACK_AFTER_MS } : {}) }
+      ? { key: `${run.step}:${text}`, index: run.step, step, text, box: handBox, element, elements, ...(folded.current ? { wait: BACK_AFTER_MS } : {}) }
       : whisper && whisperStep
         ? {
-          key: `whisper:${whisper.id}`, index: plan.steps.length, step: whisperStep, text: whisper.text, box, element, elements, quiet: true, wait: WHISPER_AFTER_MS,
+          key: `whisper:${whisper.id}`, index: plan.steps.length, step: whisperStep, text: whisper.text, box: handBox, element, elements, quiet: true, wait: WHISPER_AFTER_MS,
           ...(whisper.by ? { by: whisper.by } : {}),
           ...(whisper.action ? { action: whisper.action } : {}),
           ...(whisper.from ? { from: whisper.from } : {}),
@@ -1002,17 +1009,21 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
   }, [step, drawn, run.step, run.facts]);
   // A whisper is said once: it goes after a few seconds, or as soon as they move on from where it was said.
   const whispering = whisper && drawn?.key === `whisper:${whisper.id}` ? whisper.id : null;
-  const whisperHold = whisper?.hold ?? WHISPER_HOLD_MS;
+  // One the bar says itself stays until they scroll (below), however long that is.
+  const whisperHold = whisper?.inBar ? null : whisper?.hold ?? WHISPER_HOLD_MS;
   // One that can be pressed is not taken from under the pointer, or the keyboard, that is on it.
   const overWhisper = useRef(false);
   useEffect(() => {
     if (!whispering) return;
     overWhisper.current = false;
     const said = () => setHeard(current => (current.has(whispering) ? current : new Set(current).add(whispering)));
-    let timer = window.setTimeout(function go() {
-      if (overWhisper.current) timer = window.setTimeout(go, WHISPER_OVER_MS);
-      else said();
-    }, whisperHold);
+    let timer = 0;
+    if (whisperHold !== null) {
+      timer = window.setTimeout(function go() {
+        if (overWhisper.current) timer = window.setTimeout(go, WHISPER_OVER_MS);
+        else said();
+      }, whisperHold);
+    }
     return () => {
       window.clearTimeout(timer);
       said();
@@ -1049,6 +1060,18 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
   }, [!!afterDue]);
   const after = handed ? afterDue : undefined;
   const atTop = !!after && toTop;
+  // A whisper the bar says itself (`inBar`) is said until they scroll the page: then it has been heard, and the bar
+  // folds back up (2026-12-01, the owner: "when the user scrolls it goes back up"). From the count when it opened.
+  const whisperOpened = useRef<{ id: string; moves: TourFacts[string] } | null>(null);
+  useEffect(() => {
+    if (!after || !whispering || !whisper?.inBar) return;
+    const moves = run.facts['scrollMoves'];
+    if (whisperOpened.current?.id !== whispering) {
+      whisperOpened.current = { id: whispering, moves };
+      return;
+    }
+    if (whisperOpened.current.moves !== moves) setHeard(current => (current.has(whispering) ? current : new Set(current).add(whispering)));
+  }, [after, whispering, whisper, run.facts]);
   // Hung from the top, the bar says how far down the window it reaches (`--tour-head`), for a page with a bar and
   // buttons of its own up there: Manage Shop starts under it, so the bar hides none of them (the owner,
   // 2026-11-20: "the go to dashboard thing is hiding buttons"; founder-shop.css). Where it rests, whatever is
@@ -1094,6 +1117,18 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
         : hushed && !step?.task ? text
           // What they are doing now: the step's own task where it has one, the run's otherwise.
           : step?.task ?? plan.task;
+
+  // What the bar says itself (`inBar`, 2026-12-01, the owner: "the nav bar tip thing expands down with this tip then
+  // when the user scrolls it goes back up"): it opens downward with the words in it while they are being said, and
+  // folds back up once they are heard. The last words stay in it as it folds, so they go with it.
+  const hasDrawer = plan.steps.some(item => item.inBar) || !!plan.whispers?.some(item => item.inBar);
+  const drawerSays = step?.inBar && drawn?.step === step && !hushed && !away
+    ? text
+    : !step && after && whispering && whisper?.inBar
+      ? whisper.text
+      : null;
+  const drawerLast = useRef<string | null>(null);
+  if (drawerSays) drawerLast.current = drawerSays;
 
   // The bar rises out of the foot of the window a beat after the page arrives, and dips and rises again
   // to say the run is done; its words fade in as they change; it moves up off something pinned under it.
@@ -1238,7 +1273,7 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
   const total = plan.steps.length;
   // One landmark for the whole layer, so the hint's own button sits inside it as the bar's do.
   return createPortal(<div className="tour" role="region" aria-label={plan.words?.name ?? 'Practice run'} data-plan={plan.id}>
-    {drawn && <Hint key={drawn.key} view={drawn} ringOnly={lifted || hushed || !!spoken} onOver={over => { overWhisper.current = over; }} />}
+    {drawn && !drawn.step.inBar && <Hint key={drawn.key} view={drawn} ringOnly={lifted || hushed || !!spoken} onOver={over => { overWhisper.current = over; }} />}
     <div className={`tour-bar${lifted ? ' is-lifted' : ''}${after ? ' is-done' : ''}${hung || atTop ? ' is-top' : ''}${here ? ' is-here' : ''}${after && compact ? ' is-compact' : ''}`} ref={barRef}>
       <div className="tour-bar__words">
         {/* Done, it says so in its heading alone, with nothing small over it unless the plan asks. */}
@@ -1260,6 +1295,17 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
           </ol>
           <button type="button" className="tour-bar__skip" aria-label={plan.skip} onClick={leave}>Skip</button>
         </>}
+      {/* Heard by a screen reader from the status line above, so drawn only. */}
+      {hasDrawer && (
+        <div className="tour-bar__drawer" data-open={drawerSays ? 'true' : 'false'} aria-hidden="true">
+          <div>
+            <p className="tour-bar__tip">
+              <span className="tour-bar__tip-mark"><svg viewBox="0 0 24 24"><path d="M12 5v13M6.5 12.5 12 18l5.5-5.5" /></svg></span>
+              <span>{drawerSays ?? drawerLast.current}</span>
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   </div>, document.body);
 }

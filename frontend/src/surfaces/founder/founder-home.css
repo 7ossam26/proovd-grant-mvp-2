@@ -469,11 +469,12 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
 .home__thumb { position:absolute; left:calc(1.2 * var(--p)); top:calc(2 * var(--p)); width:calc(4.2 * var(--p)); height:calc(45 * var(--p)); border-radius:calc(2 * var(--p)); background:#012d10; }
 /* The page's own scrollbar (FounderHomePageRail, 2026-11-18), drawn as the lists' are: a pale track and a rounded dark
    thumb, down the window's right edge. Under the header and the dock, which ride that edge and are pressed first.
-   Close in to the edge and on to the foot of the window, with a short thumb (the user's sizes, 2026-11-18). */
-.home__page-rail { position:fixed; z-index:4; right:max(2px, calc(3 * var(--p))); top:calc(150 * var(--p)); bottom:max(4px, calc(8 * var(--p))); width:max(6px, calc(8 * var(--p))); border-radius:999px; background:#eef2f0; touch-action:none; cursor:default; }
+   Close in to the edge and on to the foot of the window, with a short thumb (the user's sizes, 2026-11-18); a little
+   wider and its thumb a little taller since 2026-12-01 (the owner: "just a bit wider and taller"). */
+.home__page-rail { position:fixed; z-index:4; right:max(2px, calc(3 * var(--p))); top:calc(150 * var(--p)); bottom:max(4px, calc(8 * var(--p))); width:max(8px, calc(11 * var(--p))); border-radius:999px; background:#eef2f0; touch-action:none; cursor:default; }
 /* Easier to take hold of than it is wide. */
 .home__page-rail::before { content:''; position:absolute; inset:0 -8px; }
-.home__page-thumb { position:absolute; left:1.5px; right:1.5px; top:2px; height:max(26px, calc(60 * var(--p))); border-radius:999px; background:#012d10; }
+.home__page-thumb { position:absolute; left:2px; right:2px; top:2px; height:max(36px, calc(84 * var(--p))); border-radius:999px; background:#012d10; }
 .home__page-rail:hover .home__page-thumb,
 .home__page-rail.is-held .home__page-thumb { background:#013f17; }
 .home__page-rail.is-idle { display:none; }
@@ -2628,7 +2629,7 @@ button.home-tasks__go { padding:0; border:0; background:none; font-family:inheri
   .home__list-actions button:last-child { font-size:18px; line-height:24px; }
   .home__rail { display:none; }
   /* On a phone the page is moved by a finger: the rail only shows where they are in it. */
-  .home__page-rail { right:3px; top:76px; bottom:96px; width:3px; background:none; pointer-events:none; }
+  .home__page-rail { right:3px; top:76px; bottom:96px; width:4px; background:none; pointer-events:none; }
   .home__page-thumb { left:0; right:0; opacity:.5; }
   .home__main { position:static; width:auto; height:auto; margin-top:24px; }
   .home__tabs { position:relative; height:44px; margin:0 -16px; overflow:auto hidden; scrollbar-width:none; }

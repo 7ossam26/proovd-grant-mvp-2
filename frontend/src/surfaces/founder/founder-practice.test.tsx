@@ -73,11 +73,21 @@ const openPage = (name: string) => {
   fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name }));
 };
-/** Goes through every screen of the page by the tab's menu, one after the other: the sections step is done only then. */
+/** The third step: the list's menu, then Active posts in it. */
+const throughViews = async () => {
+  await step('Step 3 of 6');
+  expect(await said()).toBe('Open this to see your posts or your channels.');
+  fireEvent.keyDown(document.querySelector('[data-filter="posts"]')!, { key: 'Enter' });
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Active posts' }));
+};
+/**
+ * Goes through every screen of the page by the tab's menu, one after the other: the sections step is done with the
+ * first, and the scroll step after it only with the last.
+ */
 const throughSections = async () => {
-  for (const next of ['Quick Facts', 'Live Posts', 'Creator Leaderboard', 'Creator Management']) {
-    // Still the third step, however many of them have been seen, until the last.
-    await step('Step 3 of 4');
+  for (const [index, next] of ['Quick Facts', 'Live Posts', 'Creator Leaderboard', 'Creator Management'].entries()) {
+    // The fourth step until one screen has been opened; then the fifth, until the last.
+    await step(index === 0 ? 'Step 4 of 6' : 'Step 5 of 6');
     // The tab itself: its name is the screen showing, which the list's own link to the leaderboard shares.
     fireEvent.keyDown(document.querySelector('[data-filter="dock"]')!, { key: 'Enter' });
     fireEvent.click(screen.getByRole('menuitemradio', { name: next }));
@@ -139,7 +149,7 @@ describe('the Founder’s preview', () => {
     expect(screen.queryByRole('region', { name: OPENING })).toBeNull();
     // It opens on what a Founder asks first: sales, and the creators behind them.
     expect(screen.getByRole('img', { name: /total/ }).getAttribute('aria-label')).toMatch(/^Weekly Sales: /);
-    await step('Step 1 of 4');
+    await step('Step 1 of 6');
     expect(await said()).toBe('Pick a creator to see what they’ve sold.');
     expect(document.querySelectorAll('.home__list--creators .home-creator').length).toBeGreaterThanOrEqual(2);
   });
@@ -153,7 +163,7 @@ describe('the Founder’s preview', () => {
     fireEvent.keyDown(opening, { key: 'Enter' });
     expect(screen.queryByRole('region', { name: 'Demo' })).toBeNull();
     fireEvent.keyDown(opening, { key: 'Escape' });
-    await step('Step 1 of 4');
+    await step('Step 1 of 6');
     cleanup();
     endPractice();
 
@@ -224,22 +234,23 @@ describe('the Founder’s preview', () => {
     expect(listed()).toEqual(['@maya', '@jonas', 'Creator 3', '@Marc', 'Financial Audit', 'Creator 6']);
 
     fireEvent.click(screen.getByRole('button', { name: '@maya' }));
-    await step('Step 2 of 4');
+    await step('Step 2 of 6');
     expect(await said()).toBe('Now add another to compare them.');
     // The chart names their slice as the list names them.
     expect(within(screen.getByRole('list', { name: 'Selected creators' })).getByText('@maya')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '@jonas' }));
     // Third, the way through the page: the tab that names the screen they are on. Its menu open, the ring is on the
     // next screen not yet seen; the step goes on until they have been through them all, by the menu or by scrolling.
-    await step('Step 3 of 4');
+    await throughViews();
+    await step('Step 4 of 6');
     expect(await said()).toBe('This takes you through the page. Or just scroll.');
     await throughSections();
-    await step('Step 4 of 4');
+    await step('Step 6 of 6');
     expect(await said()).toBe('After you’re done with this page, open the main menu to see what you’ve raised.');
 
     // The third press takes them to the money, where their name is too.
     openPage('Money Raised');
-    expect(within(await bar()).getByRole('list', { name: 'All 4 steps done' })).toBeTruthy();
+    expect(within(await bar()).getByRole('list', { name: 'All 6 steps done' })).toBeTruthy();
     expect(await screen.findByText('Aya')).toBeTruthy();
 
     // Leaving goes straight to their own homepage.
@@ -256,7 +267,7 @@ describe('the Founder’s preview', () => {
       { ...match('@lin'), platform: 'instagram' },
     ] });
     await start();
-    await step('Step 1 of 4');
+    await step('Step 1 of 6');
 
     // Reach: theirs, then the sample's own. The two the first hint rings are both theirs, so it calls them that.
     expect(listed()).toEqual(['@maya', '@jonas', '@lin', '@Marc', 'Financial Audit', 'Creator 6']);
@@ -321,7 +332,7 @@ describe('the Founder’s preview', () => {
   it('gives a Founder’s one affiliate first place everywhere, beside the sample’s', async () => {
     vi.mocked(fetchMatches).mockResolvedValue({ matches: [match('@solo')] });
     await start();
-    await step('Step 1 of 4');
+    await step('Step 1 of 6');
     expect(listed()).toEqual(['@solo', '@Chen', 'Creator 3', '@Marc', 'Financial Audit', 'Creator 6']);
     // One of theirs beside one of the sample’s is not "your creators".
     expect(await said()).toBe('Pick a creator to see what they’ve sold.');
@@ -336,16 +347,16 @@ describe('the Founder’s preview', () => {
     expect(liveCreators()).toEqual(['All creators', '@solo', '@Markovitch', '@Chen', '@Theanine', 'NYIM Training', 'Financial Audit', '@Ksenia', 'NYU Finance Club']);
     // With the sample’s beside them there is still somebody to compare them with.
     fireEvent.click(screen.getByRole('button', { name: '@solo' }));
-    await step('Step 2 of 4');
+    await step('Step 2 of 6');
     fireEvent.click(screen.getByRole('button', { name: '@Chen' }));
-    await step('Step 3 of 4');
+    await step('Step 3 of 6');
   }, 15000);
 
   it('leaves the sample as it stands for a Founder with no affiliates at work', async () => {
     vi.mocked(fetchWorkspace).mockResolvedValue({ workspace: { businessName: 'Lumen' } } as never);
     vi.mocked(fetchMatches).mockResolvedValue({ matches: [match('@left', 'ended')] });
     await start();
-    await step('Step 1 of 4');
+    await step('Step 1 of 6');
     expect(listed()).toEqual(['@Alan', '@Chen', 'Creator 3', '@Marc', 'Financial Audit', 'Creator 6']);
     expect(await said()).toBe('Pick a creator to see what they’ve sold.');
     expect(podium()).toEqual(['1. @that-boy-charles, 62 sold', '2. @angela_yang, 50 sold', '3. @thefinanceblog, 32 sold']);
@@ -373,32 +384,33 @@ describe('the Founder’s preview', () => {
     expect(none.money.creatorFaces).toEqual(FOUNDER_KIT.money.creatorFaces);
   });
 
-  it('asks for four things, the last the money page, hands the page over, and leaves for the Founder’s own homepage', async () => {
+  it('asks for six things, the last the money page, hands the page over, and leaves for the Founder’s own homepage', async () => {
     const router = await start();
-    await step('Step 1 of 4');
+    await step('Step 1 of 6');
     fireEvent.click(screen.getByRole('button', { name: '@Alan' }));
     // What the bar says they are doing: who is selling, for the first two steps.
     expect((await bar()).querySelector('.tour-bar__line')?.textContent).toBe('See who’s selling for you');
-    await step('Step 2 of 4');
+    await step('Step 2 of 6');
     expect(await said()).toBe('Now add another to compare them.');
     fireEvent.click(screen.getByRole('button', { name: '@Chen' }));
 
     // Third, the way through the page: the tab that names the screen they are on. Its menu open, the ring is on the
     // next screen not yet seen; the step goes on until they have been through them all, by the menu or by scrolling.
-    await step('Step 3 of 4');
+    await throughViews();
+    await step('Step 4 of 6');
     expect(await said()).toBe('This takes you through the page. Or just scroll.');
     // The bar's line changes with the task: for this part, how to get through the page.
     expect((await bar()).querySelector('.tour-bar__line')?.textContent).toBe('Click through or scroll through the page');
     await throughSections();
     // Last: the page of what that selling has raised, through the side menu. Its words change once the menu is open.
-    await step('Step 4 of 4');
+    await step('Step 6 of 6');
     expect(await said()).toBe('After you’re done with this page, open the main menu to see what you’ve raised.');
     expect((await bar()).querySelector('.tour-bar__line')?.textContent).toBe('See what you’ve raised');
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
     // The open menu is modal, so the bar is out of the accessibility tree while it is up: its words are read from the page.
     await waitFor(() => expect(document.querySelector('.tour [role="status"]')?.textContent).toBe('Choose Money Raised.'));
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Money Raised' }));
-    expect(within(await bar()).getByRole('list', { name: 'All 4 steps done' })).toBeTruthy();
+    expect(within(await bar()).getByRole('list', { name: 'All 6 steps done' })).toBeTruthy();
     expect(window.sessionStorage.getItem('proovd:founder-home:reference:page')).toBe('money');
 
     // Done with the asking: no card. After a beat that shows the last press, the bar says the page is theirs
@@ -439,7 +451,7 @@ describe('the Founder’s preview', () => {
     vi.mocked(fetchMatches).mockResolvedValue({ matches: [match('@maya'), match('@jonas', 'waiting')] });
     vi.mocked(fetchBuild).mockResolvedValue({ faqs: [{ id: 'f1', question: 'Does it work with Slack?', answer: 'Yes, from the first day.' }] } as never);
     await start();
-    await step('Step 1 of 4');
+    await step('Step 1 of 6');
     openPage('Backers Feedback');
     await screen.findByRole('region', { name: 'Sentiment overview' });
     const said = document.querySelector('.home--feedback')!.textContent!;
@@ -476,7 +488,7 @@ describe('the Founder’s preview', () => {
 
   it('keeps the reference campaign’s own example on its own preview: Data link’s backers, as they stand', async () => {
     await start('/campaigns/reference/home/practice');
-    await step('Step 1 of 4');
+    await step('Step 1 of 6');
     openPage('Backers Feedback');
     await screen.findByRole('region', { name: 'Sentiment overview' });
     const said = document.querySelector('.home--feedback')!.textContent!;
@@ -486,7 +498,7 @@ describe('the Founder’s preview', () => {
 
   it('skips straight to the Founder’s own homepage at any point', async () => {
     const router = await start();
-    await step('Step 1 of 4');
+    await step('Step 1 of 6');
     fireEvent.click(within(await bar()).getByRole('button', { name: 'Skip to my dashboard' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/campaigns/c-1/home'));
     expect(practiceState().plan).toBeNull();
@@ -496,7 +508,7 @@ describe('the Founder’s preview', () => {
   it('says how far down its bar reaches while it hangs from the top, so Manage Shop starts under it', async () => {
     const root = document.documentElement;
     await start();
-    await step('Step 1 of 4');
+    await step('Step 1 of 6');
     // The owner, 2026-11-20: "the go to dashboard thing is hiding buttons". The page's own bar is at the top too,
     // so the page is told where the demo's ends (founder-shop.css) and none of its buttons is behind it.
     expect(root.classList.contains('tour-head')).toBe(true);
@@ -513,13 +525,13 @@ describe('the Founder’s preview', () => {
 
   it('starts from the top each time its address opens', async () => {
     await start();
-    await step('Step 1 of 4');
+    await step('Step 1 of 6');
     fireEvent.click(screen.getByRole('button', { name: '@Alan' }));
     expect(practiceState()).toMatchObject({ plan: 'founder-demo', phase: 'steps', step: 1 });
     cleanup();
 
     await start();
-    await step('Step 1 of 4');
+    await step('Step 1 of 6');
     expect(practiceState()).toMatchObject({ plan: 'founder-demo', phase: 'steps', step: 0 });
   });
 
@@ -598,7 +610,7 @@ describe('the Founder’s preview', () => {
     expect(opening.textContent).toContain('This demo shows how Data link could look in two weeks and helps you get comfortable using Proovd.');
     fireEvent.click(opening);
     skipRecap();
-    await step('Step 1 of 4');
+    await step('Step 1 of 6');
     cleanup();
 
     window.localStorage.setItem('proovd:practice:seen:founder-demo:reference', 'done');

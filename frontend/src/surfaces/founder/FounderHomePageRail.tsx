@@ -17,9 +17,19 @@
  */
 
 import { useLayoutEffect, useRef } from 'react';
+import { tourNote } from '../tour/tour.js';
 
 /** The gap the thumb keeps from each end of its track (founder-home.css sets the same at its top). */
 const END_PX = 2;
+
+/**
+ * How many times they have moved down or up a page, in coarse steps (2026-12-01), on every page that has a rail: the
+ * demo's scroll tips fold back into its bar as soon as they start scrolling (the owner: "when the user scrolls it goes
+ * back up"). One count for all the pages, only ever rising, so opening another page is never taken for a scroll, and
+ * scrolling back to where a tip first showed does not bring it back.
+ */
+const MOVE_PX = 120;
+let scrollMoves = 0;
 
 export function PageRail() {
   const rail = useRef<HTMLSpanElement>(null);
@@ -47,6 +57,16 @@ export function PageRail() {
     };
     place();
     page.addEventListener('scroll', place, { passive: true });
+    let band = Math.floor(page.scrollTop / MOVE_PX);
+    const moved = () => {
+      const now = Math.floor(page.scrollTop / MOVE_PX);
+      if (now === band) return;
+      band = now;
+      scrollMoves += 1;
+      tourNote('scrollMoves', scrollMoves);
+    };
+    tourNote('scrollMoves', scrollMoves);
+    page.addEventListener('scroll', moved, { passive: true });
     window.addEventListener('resize', place);
     // The page grows and shrinks without the window changing (rows arriving, a tab's longer list).
     const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
@@ -87,6 +107,7 @@ export function PageRail() {
     bar.addEventListener('pointercancel', onUp);
     return () => {
       page.removeEventListener('scroll', place);
+      page.removeEventListener('scroll', moved);
       window.removeEventListener('resize', place);
       watch?.disconnect();
       bar.removeEventListener('pointerdown', onDown);

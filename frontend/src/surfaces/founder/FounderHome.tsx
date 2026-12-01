@@ -1144,27 +1144,6 @@ export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // How many times they have moved down or up the page, in coarse steps (2026-12-01): the demo's scroll tip steps off
-  // the content as soon as they start scrolling, since what they scroll past is the point. A count, not a place, so
-  // scrolling back to where the tip first showed does not bring it back (the owner: "when you scroll and scroll back
-  // it should disappear").
-  useEffect(() => {
-    const scroller = root.current;
-    if (!scroller) return;
-    let last = -1;
-    let moves = 0;
-    const note = () => {
-      const step = Math.floor(scroller.scrollTop / 120);
-      if (step === last) return;
-      if (last !== -1) moves += 1;
-      last = step;
-      tourNote('scrollMoves', moves);
-    };
-    note();
-    scroller.addEventListener('scroll', note, { passive: true });
-    return () => scroller.removeEventListener('scroll', note);
-  }, []);
-
   // The section last reported by scrolling, so only a move to another one counts as going through the page.
   const scrolledView = useRef(dockView);
   useEffect(() => {

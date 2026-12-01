@@ -89,6 +89,12 @@ export interface TourStep {
    * and more to try (a chart split by the posts picked).
    */
   linger?: number;
+  /**
+   * Said by the bar itself, not by a card over the page (2026-12-01): the bar opens downward with the hint in it, and
+   * folds back up once `hush` holds. For a hint about the whole page (scroll through it), where a card would sit on
+   * the content it asks them to look at.
+   */
+  inBar?: boolean;
 }
 
 /** Under or over where it cannot go beside; or which side to go beside, where one of them holds something that matters. */
@@ -107,6 +113,11 @@ export interface TourWhisper {
    * bar's thumb), it keeps its place on the page rather than riding along over the content.
    */
   stay?: boolean;
+  /**
+   * Said by the bar itself (2026-12-01): the bar opens with it, and folds back up as soon as they scroll the page.
+   * `targets` is not pointed at; nothing is laid over the page.
+   */
+  inBar?: boolean;
   /** Where they have to be for it, read from what the dashboard has noted (`page`, `at`). */
   when: (facts: TourFacts) => boolean;
   /** What it is about: the first of these on screen. */

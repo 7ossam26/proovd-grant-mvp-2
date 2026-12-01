@@ -130,15 +130,15 @@ export function founderPreview({ own = false, feedbackNote }: { own?: boolean; f
       },
       {
         id: 'scroll',
-        // The bar says it all, so the card can step aside (below) and the bar carries it alone.
-        task: 'Scroll through the page to the bottom',
-        // Beside the page's own scroll bar (2026-12-01, the owner: "a tip next to the scroll bar that says scroll
-        // through the page to the bottom"). Done once every screen of the page has been passed, the last at the bottom.
+        task: 'Look through the whole page',
+        // Said by the bar itself, which opens downward with it (2026-12-01, the owner: "make the scroll tip like the nav
+        // bar tip thing expands down with this tip then when the user scrolls it goes back up"): nothing is laid over
+        // the content they are being asked to look at. Done once every screen of the page has been passed, the last at
+        // the bottom.
         hint: 'Scroll through the page to the bottom.',
+        inBar: true,
         targets: () => ['.home__page-thumb'],
-        side: 'left',
-        // Off the content the moment they start scrolling (the owner, the same day: "it gets in the way of content and
-        // we're showcasing the content"): the ring stays on the scroll bar and the bar keeps saying it.
+        // Folded back up the moment they start scrolling; the bar's line says what they are doing until it is done.
         hush: (facts, shown) => !!shown && facts['scrollMoves'] !== shown['scrollMoves'],
         done: facts => facts['sectionsLeft'] === 0,
         // Time on the last screen before the last thing is asked.
@@ -160,14 +160,14 @@ export function founderPreview({ own = false, feedbackNote }: { own?: boolean; f
     whispers: [
       {
         // On Money Raised, once the steps are done (2026-12-01, the owner): what is left is theirs, and how to leave.
+        // Said by the bar, which opens downward with it and folds back up once they scroll (the owner, the same day:
+        // "same thing with this from the top navbar tip thing expands and says scroll through this page and all the
+        // others and when you're done the go to dashboard button").
         id: 'look-around',
-        text: 'Scroll through this page too, and all the other pages. When you’re ready, press Go to my dashboard.',
+        text: 'Scroll through this page and all the others. When you’re done, press Go to my dashboard.',
         when: facts => facts['page'] === 'money',
-        targets: ['.home__page-thumb'],
-        side: 'left',
-        // Where it was first said, not riding the thumb down over the page (2026-12-01, the owner).
-        stay: true,
-        hold: 9000,
+        targets: [],
+        inBar: true,
       },
     ],
   };
