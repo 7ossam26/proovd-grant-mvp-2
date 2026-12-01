@@ -96,11 +96,6 @@ export interface TourStep {
    */
   inBar?: boolean;
   /**
-   * Its card is Proovd white rather than dark (2026-12-01, the owner: "that tip make it proovd white tho"), for a hint
-   * laid over something dark (the chart's own menus).
-   */
-  light?: boolean;
-  /**
    * Where the hint goes before anywhere else, where it fits: over two things side by side (the chart's menus), so it
    * covers neither and its arrow runs straight down to each in turn.
    */

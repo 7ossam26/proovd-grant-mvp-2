@@ -111,8 +111,8 @@ export function founderPreview({ own = false, feedbackNote }: { own?: boolean; f
       {
         id: 'chart',
         // After Active posts, the chart's own two menus (2026-12-01, the owner: "after switching to active posts I want a
-        // tip on these make the user switch them to views today that tip make it proovd white tho"): Sales to Views,
-        // then This week to Today, each menu and then its row. White, since it lies over the dark chart.
+        // tip on these make the user switch them to views today"): Sales to Views, then This week to Today, each menu
+        // and then its row.
         task: 'Change what the chart shows',
         hint: facts => (facts['metric'] !== 'views'
           ? (facts['metricMenuOpen'] === true ? 'Choose Views.' : 'Switch this to Views.')
@@ -120,7 +120,6 @@ export function founderPreview({ own = false, feedbackNote }: { own?: boolean; f
         targets: facts => (facts['metric'] !== 'views'
           ? [facts['metricMenuOpen'] === true ? '.home-filter--metric [data-value="views"]' : '.home__panel [data-filter="metric"]', '[data-filter="metric"]']
           : [facts['rangeMenuOpen'] === true ? '.home-filter--range [data-value="today"]' : '.home__panel [data-filter="range"]', '[data-filter="range"]']),
-        light: true,
         // Over the two menus, covering neither, with its arrow straight down to each in turn.
         placeFirst: 'above',
         through: true,

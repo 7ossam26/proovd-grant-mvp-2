@@ -749,7 +749,7 @@ function Hint({ view, ringOnly = false, leaving = false, onGone, onOver }: {
       <path className="tour__head" ref={head} d={arrow.head} />
     </svg>}
     {!ringOnly && <div
-      className={`tour-hint${view.quiet ? ' is-quiet' : ''}${action ? ' is-pressable' : ''}${from ? ' is-window' : ''}${step.light ? ' is-light' : ''}${leaving ? ' is-leaving' : ''}`}
+      className={`tour-hint${view.quiet ? ' is-quiet' : ''}${action ? ' is-pressable' : ''}${from ? ' is-window' : ''}${leaving ? ' is-leaving' : ''}`}
       ref={card}
       style={placed ? { left: placed.left, top: placed.top } : { left: 0, top: 0, visibility: 'hidden' }}
       // With a way on, the whole card is the press (its link's own press arrives here too).
