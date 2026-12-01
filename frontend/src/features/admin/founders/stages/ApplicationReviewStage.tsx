@@ -43,7 +43,7 @@
  * same one.
  */
 
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { applicationReviewLabel } from '@proovd/shared';
 import {
   AdminRequestError,
@@ -62,6 +62,7 @@ import {
   ManualEditDialog,
   RecordGroup,
   RequestChangeDialog,
+  StageEmbedded,
   StageFrame,
   StateStrip,
   ValueDialog,
@@ -128,6 +129,7 @@ type OpenDialog =
   | { kind: 'reject' };
 
 export function ApplicationReviewStage({ detail, panel, onSaved }: StageProps) {
+  const embedded = useContext(StageEmbedded);
   const { header, overview, campaigns } = detail;
   const p = readPanel(panel);
   const review = p.applicationReview;
@@ -159,7 +161,8 @@ export function ApplicationReviewStage({ detail, panel, onSaved }: StageProps) {
         {/* With no review there is no wait to write the page in, so it can be
             written here as soon as the Founder has answered (2026-11-16). */}
         <div className="record-groups">
-          <PageCopySection detail={detail} panel={panel} onSaved={onSaved} />
+          {/* Inside Ready to launch the page editor is that stage's own, at its top (2026-12-01): one editor per page. */}
+          {!embedded ? <PageCopySection detail={detail} panel={panel} onSaved={onSaved} /> : null}
           <CampaignMatchesSection
             campaignId={campaignId}
             founderName={firstName(header.preferredName)}
@@ -484,8 +487,9 @@ export function ApplicationReviewStage({ detail, panel, onSaved }: StageProps) {
           <RecordGroup title="Founder and account" rows={group1} />
           <RecordGroup title="Campaign answers" rows={group2} />
           {/* 2026-11-16: Proovd writes the page's copy while it approves the
-              Founder for payment, beside the answers it is written from. */}
-          <PageCopySection detail={detail} panel={panel} onSaved={onSaved} />
+              Founder for payment, beside the answers it is written from. Inside Ready to launch the editor is that
+              stage's own, at its top (2026-12-01): one editor per page. */}
+          {!embedded ? <PageCopySection detail={detail} panel={panel} onSaved={onSaved} /> : null}
           <RecordGroup title="Optional items" rows={group3} />
           <RecordGroup title="Review totals" rows={group4} />
           {/* 2026-11-16: who will promote this Founder, and each one's share —

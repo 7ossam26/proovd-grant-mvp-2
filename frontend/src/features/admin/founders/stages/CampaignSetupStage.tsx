@@ -30,13 +30,14 @@
  * the kit's `ManualEditDialog`, and instants in a date-and-time picker.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import type { CampaignPageContent } from '@proovd/shared';
 import { AdminRequestError, call } from '../../api.js';
 import {
   DecisionDialog,
   ManualEditDialog,
   RecordGroup,
+  StageEmbedded,
   StageFrame,
   StateStrip,
   action,
@@ -393,6 +394,7 @@ const resendApprovalEmail = (campaignId: string): Promise<unknown> =>
   });
 
 export function CampaignSetupStage({ detail, panel, onSaved }: StageProps) {
+  const embedded = useContext(StageEmbedded);
   const supplement = readSupplement(panel);
   const campaignId = detail.campaigns.current?.campaignId ?? null;
   const context = { detail, panel: supplement };
@@ -646,7 +648,8 @@ export function CampaignSetupStage({ detail, panel, onSaved }: StageProps) {
         />
 
         <div className="record-groups">
-          {campaignId && content ? <CampaignPagePreview campaignId={campaignId} content={content} /> : null}
+          {/* In Ready to launch the page above this is the editable one (2026-12-01), so it is not shown twice. */}
+          {!embedded && campaignId && content ? <CampaignPagePreview campaignId={campaignId} content={content} /> : null}
           {campaignId ? <PageExtras campaignId={campaignId} content={content ?? null} live={live} onSaved={onSaved} /> : null}
 
           <RecordGroup title="Before approving" rows={readinessRows} />

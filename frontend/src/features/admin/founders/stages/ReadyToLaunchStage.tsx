@@ -71,6 +71,7 @@ import {
 } from './recordGroup.js';
 import { buildLaunchGroups, readSupplement, type LaunchField } from './setupFields.js';
 import { LaunchNumbers } from './LaunchNumbers.js';
+import { PageCopySection } from './pageCopy.js';
 import { InviteStage } from './InviteStage.js';
 import { OnboardingStage } from './OnboardingStage.js';
 import { ApplicationReviewStage } from './ApplicationReviewStage.js';
@@ -83,7 +84,6 @@ const EARLIER: ReadonlyArray<{ id: string; label: string; Screen: ComponentType<
   { id: 'onboarding', label: 'Onboarding', Screen: OnboardingStage },
   { id: 'review', label: 'Application review', Screen: ApplicationReviewStage },
   { id: 'fee', label: 'Listing fee', Screen: ListingFeeStage },
-  { id: 'setup', label: 'Campaign setup', Screen: CampaignSetupStage },
 ];
 
 /** An earlier stage, closed until opened: its screen (and the reads it makes) mounts only then. */
@@ -332,6 +332,23 @@ export function ReadyToLaunchStage({ detail, panel, onSaved, onOpenStage }: Stag
 
           {campaignId ? (
             <>
+              {/* The campaign page itself, editable on the page, then everything that makes it, open (2026-12-01, the
+                  owner: "I want the editable campaign page and founder visuals and interview and everything in it"). */}
+              {/* The editor brings its own "Campaign page" heading and its line on how to use it. */}
+              <section className="launch-section" aria-label="Campaign page">
+                <PageCopySection detail={detail} panel={panel} onSaved={onSaved} />
+              </section>
+
+              <section className="launch-section" aria-labelledby="launch-content-title">
+                <header>
+                  <h2 id="launch-content-title">Visuals, interview and everything on the page</h2>
+                  <p>Campaign setup as it stands, every part editable here.</p>
+                </header>
+                <StageEmbedded.Provider value={true}>
+                  <CampaignSetupStage detail={detail} panel={panel} stageId="setup" onSaved={onSaved} />
+                </StageEmbedded.Provider>
+              </section>
+
               <section className="launch-section" aria-labelledby="launch-numbers-title">
                 <header>
                   <h2 id="launch-numbers-title">Numbers</h2>
