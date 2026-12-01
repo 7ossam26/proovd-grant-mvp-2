@@ -51,8 +51,9 @@
    moving that dash in is the drawing. */
 .tour__arrow { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
 .tour__arrow .tour__line,
-.tour__arrow .tour__head { fill:none; stroke:#4eacff; stroke-width:max(4px, calc(6.5 * var(--p))); stroke-linecap:round; stroke-linejoin:round; }
-/* Thicker than it was, to be seen at a glance (2026-12-01, the owner: "the arrow is too thin"). */
+.tour__arrow .tour__head { fill:none; stroke:#4eacff; stroke-width:max(3px, calc(4.8 * var(--p))); stroke-linecap:round; stroke-linejoin:round; }
+/* Thicker than it was, to be seen at a glance (2026-12-01, the owner: "the arrow is too thin"), then thinner again
+   the same day ("make all arrows thinner"): between the two. */
 .tour__arrow .tour__line { stroke-dasharray:1; stroke-dashoffset:0; }
 
 /* The hint: a sentence on a #fafafa card in the target's mint, as wide and as round as its ring. */
@@ -270,7 +271,7 @@ html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
   .tour__ring { border-radius:14px; }
   .tour__outline { stroke-width:2.5px; }
   .tour__arrow .tour__line,
-  .tour__arrow .tour__head { stroke-width:4px; }
+  .tour__arrow .tour__head { stroke-width:3px; }
   .tour-again { left:12px; bottom:-22px; height:60px; padding:0 14px 22px; border-radius:6px; font-size:14px; line-height:20px; }
   .tour-veil { padding:96px 16px 24px; }
   .tour-card { gap:16px; }

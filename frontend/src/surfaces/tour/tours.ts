@@ -101,6 +101,9 @@ export function founderPreview({ own = false, feedbackNote }: { own?: boolean; f
         task: 'See your posts or channels',
         hint: facts => (facts['postsMenuOpen'] === true ? 'Choose Active posts or Channel.' : 'Open this to see your posts or your channels.'),
         targets: facts => (facts['postsMenuOpen'] === true ? ['.home-filter--posts [data-value="posts"]'] : ['.home__posts-menu']),
+        // Straight across to it from the hint's side, not arched over the chart's tabs (2026-12-01, the owner: "make
+        // the arrow go to the thing directly and not have this weird arc").
+        through: true,
         done: facts => typeof facts['view'] === 'string' && facts['view'] !== 'creators',
         linger: 1500,
         away: () => BACK_TO_REACH,
