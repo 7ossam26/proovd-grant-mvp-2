@@ -109,6 +109,26 @@ export function founderPreview({ own = false, feedbackNote }: { own?: boolean; f
         away: () => BACK_TO_REACH,
       },
       {
+        id: 'chart',
+        // After Active posts, the chart's own two menus (2026-12-01, the owner: "after switching to active posts I want a
+        // tip on these make the user switch them to views today that tip make it proovd white tho"): Sales to Views,
+        // then This week to Today, each menu and then its row. White, since it lies over the dark chart.
+        task: 'Change what the chart shows',
+        hint: facts => (facts['metric'] !== 'views'
+          ? (facts['metricMenuOpen'] === true ? 'Choose Views.' : 'Switch this to Views.')
+          : facts['rangeMenuOpen'] === true ? 'Choose Today.' : 'Now switch this to Today.'),
+        targets: facts => (facts['metric'] !== 'views'
+          ? [facts['metricMenuOpen'] === true ? '.home-filter--metric [data-value="views"]' : '.home__panel [data-filter="metric"]', '[data-filter="metric"]']
+          : [facts['rangeMenuOpen'] === true ? '.home-filter--range [data-value="today"]' : '.home__panel [data-filter="range"]', '[data-filter="range"]']),
+        light: true,
+        // Over the two menus, covering neither, with its arrow straight down to each in turn.
+        placeFirst: 'above',
+        through: true,
+        done: facts => facts['metric'] === 'views' && facts['range'] === 'today',
+        linger: 1500,
+        away: () => BACK_TO_REACH,
+      },
+      {
         id: 'sections',
         // The bar's line for this part, in the user's words (2026-11-18).
         task: 'Click through or scroll through the page',

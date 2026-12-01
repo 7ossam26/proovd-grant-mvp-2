@@ -485,6 +485,17 @@ describe('a practice run on screen', () => {
     expect(placeHint(button, card, { width: 1280, height: 800, floor: 784, ceiling: 88 })).toMatchObject({ side: 'right', top: 88 });
     expect(placeHint({ left: 600, top: 760, width: 120, height: 30 }, card, { width: 1280, height: 800, floor: 784, ceiling: 88 }, 'left').top).toBe(684);
   });
+
+  it('puts a hint over its thing first when the step asks, and beside it when there is no room over it', () => {
+    const pill = { left: 1000, top: 450, width: 110, height: 44 };
+    const card = { width: 300, height: 100 };
+    const view = { width: 1440, height: 900, floor: 884, ceiling: 100 };
+    expect(placeHint(pill, card, view).side).toBe('left');
+    const over = placeHint(pill, card, view, undefined, 80, undefined, 'above');
+    expect(over.side).toBe('above');
+    expect(over.top + card.height).toBe(pill.top - 80);
+    expect(placeHint({ ...pill, top: 150 }, card, view, undefined, 80, undefined, 'above').side).toBe('left');
+  });
 });
 
 describe('the offer on somebody’s own dashboard', () => {

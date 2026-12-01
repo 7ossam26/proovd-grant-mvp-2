@@ -221,11 +221,12 @@ export function FounderHomeFilter<T extends string>({ kind, pillClass = `home-pi
       .to(parts.icon, { ...pose.icon, ...FILL_IN }, 0.14);
   };
 
-  // The demo's list step points into this menu once it is open (2026-12-01).
+  // The demo's steps point into a menu once it is open (2026-12-01): the list's (`postsMenuOpen`), the chart's two
+  // (`metricMenuOpen`, `rangeMenuOpen`). The dock's says more, below.
   useEffect(() => {
-    if (kind !== 'posts' || !open) return;
-    tourNote('postsMenuOpen', true);
-    return () => tourNote('postsMenuOpen', false);
+    if (kind === 'dock' || !open) return;
+    tourNote(`${kind}MenuOpen`, true);
+    return () => tourNote(`${kind}MenuOpen`, false);
   }, [kind, open]);
 
   // The demo says how to get through the page once the dock's menu is open, and counts a scroll only from then on.

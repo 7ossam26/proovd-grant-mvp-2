@@ -128,6 +128,13 @@ interface Gsap {
 const liveGsap = () => (motionLive() ? (window as unknown as { gsap: Gsap }).gsap : null);
 /** expo.out, the curve the dashboard's own tabs and menus settle on: quick away, long and soft to land, no bounce. */
 const EASE = 'expo.out';
+/**
+ * A hint comes in and goes out softly (2026-12-01, the owner: "animate the tips in and out smooth cause rn they just
+ * appear"): an even curve over a little over half a second in, and a third of one out.
+ */
+const SOFT = 'power3.out';
+const HINT_IN_S = 0.6;
+const HINT_OUT_S = 0.34;
 
 /** The dashboards' unit (tour.css, --p): from the window's size on a desktop, half a pixel on a phone. */
 const unit = () => (window.innerWidth <= NARROW ? 0.5 : 2.5 * Math.min(window.innerWidth / 5000, window.innerHeight / 3097.5));
@@ -327,6 +334,8 @@ export function placeHint(
   gap: number = clamp(view.width * 0.06, 56, 96),
   /** The side it is on now: it stays there while it fits, so a hint that follows a moving thing does not hop about. */
   keep?: HintSide,
+  /** The side to try before any other, where it fits (a step's `placeFirst`). */
+  first?: HintSide,
 ): { left: number; top: number; side: HintSide } {
   const middle = centre(target);
   const floor = view.floor ?? view.height - BAR_ROOM;
@@ -354,7 +363,7 @@ export function placeHint(
   const order = [across[0], down[0], across[1], down[1]];
   // With no side that fits (a small screen, a tall target), under or over it, whichever has more room: never beside, which would land on it.
   const roomier = floor - (target.top + target.height) >= target.top - (view.ceiling ?? 0) ? 'below' : 'above';
-  const side = (keep && fits[keep] ? keep : undefined) ?? order.find(name => fits[name]) ?? roomier;
+  const side = (keep && fits[keep] ? keep : undefined) ?? (first && fits[first] ? first : undefined) ?? order.find(name => fits[name]) ?? roomier;
   return { left: slideX(spots[side].left), top: slideY(spots[side].top), side };
 }
 
@@ -565,10 +574,13 @@ function dashesRound(width: number, height: number, radius: number): string {
   return `${(dash * fit).toFixed(2)} ${(gap * fit).toFixed(2)}`;
 }
 
-function Hint({ view, ringOnly = false, onOver }: {
+function Hint({ view, ringOnly = false, leaving = false, onGone, onOver }: {
   view: HintView;
   /** The bar is saying the hint itself, right above the thing: only the ring is drawn. */
   ringOnly?: boolean;
+  /** No longer wanted: it fades out where it is, and then says so (`onGone`). */
+  leaving?: boolean;
+  onGone?: () => void;
   /** Told when the pointer or the keyboard is on a card that can be pressed, so it is not taken from under them. */
   onOver?: (over: boolean) => void;
 }) {
@@ -631,7 +643,7 @@ function Hint({ view, ringOnly = false, onOver }: {
     const spot = view.docked
       // On the bar: over its middle, a little off it, and kept on screen.
       ? { left: clamp(box.left + (box.width - size.width) / 2, EDGE, Math.max(EDGE, window.innerWidth - EDGE - size.width)), top: box.top - DOCK_GAP - size.height, side: 'above' as HintSide }
-      : placeHint(area ?? box, size, room, step.side, area && step.clearGap !== 'arrow' ? SNUG : undefined, seen.current?.side);
+      : placeHint(area ?? box, size, room, step.side, area && step.clearGap !== 'arrow' ? SNUG : undefined, seen.current?.side, step.placeFirst);
     // Beside the area but level with the thing itself, when the step asks: its arrow then runs straight.
     if (area && step.level && !view.docked && (spot.side === 'left' || spot.side === 'right')) {
       const floor = room.floor ?? room.height - BAR_ROOM;
@@ -649,16 +661,16 @@ function Hint({ view, ringOnly = false, onOver }: {
       const next = { ...spot, ...size, entry };
       return same(current, next) && current?.side === next.side && current.entry === next.entry ? current : next;
     });
-  }, [box, element, step.clear, step.clearGap, step.side, step.level, step.through, view.docked]);
+  }, [box, element, step.clear, step.clearGap, step.side, step.level, step.through, step.placeFirst, view.docked]);
 
   // From the bar it points at nothing: it is not about anything on this screen.
   const arrow = placed && !view.docked ? arrowBetween(placed, box, placed.entry) : null;
 
-  // It arrives once, quickly: the ring settles onto the thing and sends one ripple out, and the card rises in.
+  // It arrives once, softly: the ring settles onto the thing and sends one ripple out, and the card rises in.
   useLayoutEffect(() => {
     const g = liveGsap();
     if (!g) return;
-    if (ring.current) g.fromTo(ring.current, { autoAlpha: 0, scale: 1.04 }, { autoAlpha: 1, scale: 1, duration: 0.3, ease: EASE });
+    if (ring.current) g.fromTo(ring.current, { autoAlpha: 0, scale: 1.04 }, { autoAlpha: 1, scale: 1, duration: 0.45, ease: SOFT });
     const wave = ripple.current;
     if (wave) {
       const w = box.width + RING * 2;
@@ -670,7 +682,7 @@ function Hint({ view, ringOnly = false, onOver }: {
         { attr: { x: -out, y: -out, width: w + out * 2, height: h + out * 2, rx: r + out }, opacity: 0, duration: 0.8, delay: 0.12, ease: 'power2.out' });
     }
     // Said from the bar, it rises out of it, as the bar itself rises out of the foot of the window.
-    if (card.current) g.fromTo(card.current, { autoAlpha: 0, y: view.docked ? 44 : 12 }, { autoAlpha: 1, y: 0, duration: view.docked ? 0.55 : 0.35, ease: EASE });
+    if (card.current) g.fromTo(card.current, { autoAlpha: 0, y: view.docked ? 44 : 16, scale: view.docked ? 1 : 0.96 }, { autoAlpha: 1, y: 0, scale: 1, duration: HINT_IN_S, ease: SOFT });
     // Once, as it arrives.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -680,8 +692,8 @@ function Hint({ view, ringOnly = false, onOver }: {
   useLayoutEffect(() => {
     const g = liveGsap();
     if (!g || !drawn) return;
-    if (draw.current) g.fromTo(draw.current, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.32, delay: 0.06, ease: 'power2.out', autoRound: false });
-    if (head.current) g.fromTo(head.current, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.12, delay: 0.32, ease: 'power1.out' });
+    if (draw.current) g.fromTo(draw.current, { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.42, delay: 0.16, ease: 'power2.inOut', autoRound: false });
+    if (head.current) g.fromTo(head.current, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.2, delay: 0.52, ease: 'power1.out' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drawn]);
 
@@ -694,6 +706,32 @@ function Hint({ view, ringOnly = false, onOver }: {
     g.fromTo(card.current, { x: from.x, y: from.y }, { x: 0, y: 0, duration: GLIDE_S, ease: EASE, overwrite: 'auto' });
     if (arrowLayer.current) g.fromTo(arrowLayer.current, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.18, delay: GLIDE_S * 0.8, ease: 'power1.out', overwrite: 'auto' });
   }, [placed]);
+
+  // It leaves as softly as it came: the card sinks a little and fades, its ring and arrow fading with it. Wanted again
+  // before it has gone, it comes back from where it got to.
+  const wentOut = useRef(false);
+  useLayoutEffect(() => {
+    const g = liveGsap();
+    const parts = [card.current, ring.current, arrowLayer.current].filter(Boolean);
+    if (!leaving) {
+      if (g && wentOut.current) {
+        g.to(parts, { autoAlpha: 1, duration: 0.3, ease: SOFT, overwrite: 'auto' });
+        if (card.current) g.to(card.current, { y: 0, scale: 1, duration: 0.3, ease: SOFT, overwrite: 'auto' });
+      }
+      wentOut.current = false;
+      return;
+    }
+    wentOut.current = true;
+    if (!g || parts.length === 0) {
+      onGone?.();
+      return;
+    }
+    g.to(parts, { autoAlpha: 0, duration: HINT_OUT_S, ease: 'power1.in', overwrite: 'auto', onComplete: () => onGone?.() });
+    if (card.current) g.to(card.current, { y: 8, scale: 0.97, duration: HINT_OUT_S, ease: 'power2.in', overwrite: 'auto' });
+    return () => g.killTweensOf(parts);
+    // Only its going (or its coming back) starts this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leaving]);
 
   const fillable = step.assist && (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement);
   return <>
@@ -711,7 +749,7 @@ function Hint({ view, ringOnly = false, onOver }: {
       <path className="tour__head" ref={head} d={arrow.head} />
     </svg>}
     {!ringOnly && <div
-      className={`tour-hint${view.quiet ? ' is-quiet' : ''}${action ? ' is-pressable' : ''}${from ? ' is-window' : ''}`}
+      className={`tour-hint${view.quiet ? ' is-quiet' : ''}${action ? ' is-pressable' : ''}${from ? ' is-window' : ''}${step.light ? ' is-light' : ''}${leaving ? ' is-leaving' : ''}`}
       ref={card}
       style={placed ? { left: placed.left, top: placed.top } : { left: 0, top: 0, visibility: 'hidden' }}
       // With a way on, the whole card is the press (its link's own press arrives here too).
@@ -1118,6 +1156,24 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
           // What they are doing now: the step's own task where it has one, the run's otherwise.
           : step?.task ?? plan.task;
 
+  // The hint showing, and any on their way out (2026-12-01): one goes as softly as it came while the next comes in.
+  // Kept in the same list, by its key, so one that goes is the same card fading, not a new one drawn in its place.
+  const hintNow = drawn && !drawn.step.inBar ? drawn : null;
+  const hintRingOnly = lifted || hushed || !!spoken;
+  const lastHint = useRef<{ view: HintView; ringOnly: boolean } | null>(null);
+  const [hintsOut, setHintsOut] = useState<ReadonlyArray<{ view: HintView; ringOnly: boolean }>>([]);
+  const hintBefore = lastHint.current;
+  if (hintBefore && hintBefore.view.key !== hintNow?.key && !hintsOut.some(item => item.view.key === hintBefore.view.key)) {
+    setHintsOut([...hintsOut, hintBefore]);
+  }
+  useLayoutEffect(() => {
+    lastHint.current = hintNow ? { view: hintNow, ringOnly: hintRingOnly } : null;
+  });
+  const hints = [
+    ...hintsOut.filter(item => item.view.key !== hintNow?.key).map(item => ({ ...item, out: true })),
+    ...(hintNow ? [{ view: hintNow, ringOnly: hintRingOnly, out: false }] : []),
+  ];
+
   // What the bar says itself (`inBar`, 2026-12-01, the owner: "the nav bar tip thing expands down with this tip then
   // when the user scrolls it goes back up"): it opens downward with the words in it while they are being said, and
   // folds back up once they are heard. The last words stay in it as it folds, so they go with it.
@@ -1273,7 +1329,14 @@ export function TourLayer({ plan, who, onLeave }: { plan: TourPlan; who: string;
   const total = plan.steps.length;
   // One landmark for the whole layer, so the hint's own button sits inside it as the bar's do.
   return createPortal(<div className="tour" role="region" aria-label={plan.words?.name ?? 'Practice run'} data-plan={plan.id}>
-    {drawn && !drawn.step.inBar && <Hint key={drawn.key} view={drawn} ringOnly={lifted || hushed || !!spoken} onOver={over => { overWhisper.current = over; }} />}
+    {hints.map(({ view, ringOnly, out }) => <Hint
+      key={view.key}
+      view={view}
+      ringOnly={ringOnly}
+      leaving={out}
+      onGone={() => setHintsOut(list => list.filter(item => item.view.key !== view.key))}
+      onOver={over => { overWhisper.current = over; }}
+    />)}
     <div className={`tour-bar${lifted ? ' is-lifted' : ''}${after ? ' is-done' : ''}${hung || atTop ? ' is-top' : ''}${here ? ' is-here' : ''}${after && compact ? ' is-compact' : ''}`} ref={barRef}>
       <div className="tour-bar__words">
         {/* Done, it says so in its heading alone, with nothing small over it unless the plan asks. */}

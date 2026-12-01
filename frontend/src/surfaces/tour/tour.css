@@ -56,33 +56,42 @@
    the same day ("make all arrows thinner"): between the two. */
 .tour__arrow .tour__line { stroke-dasharray:1; stroke-dashoffset:0; }
 
-/* The hint: a sentence on a #fafafa card in the target's mint, as wide and as round as its ring. */
-/* A little larger than it was, to be read at a glance (2026-12-01, the owner: "make the tip bigger"). */
+/* The hint: a sentence on a card in the target's mint edge, as wide and as round as its ring. Dark, #001407 with
+   Proovd white words, and a little smaller than the size it grew to (2026-12-01, the owner: "make them just a bit
+   smaller, make them #001407 and the text proovd white"). One laid over something dark is Proovd white (`.is-light`). */
 .tour-hint {
   position:absolute;
-  width:min(calc(680 * var(--p)), calc(100vw - 32px));
-  padding:calc(58 * var(--p)) calc(40 * var(--p));
+  width:min(calc(600 * var(--p)), calc(100vw - 32px));
+  padding:calc(48 * var(--p)) calc(36 * var(--p));
   border-radius:calc(18 * var(--p));
-  background:#fafafa;
+  background:#001407;
   /* Inside its edge, so the card is the size the hint is placed and the arrow drawn by. */
   box-shadow:inset 0 0 0 max(2px, calc(4 * var(--p))) #41ed98;
-  color:#012d10;
+  color:#fafafa;
 }
-.tour-hint p { max-width:none; margin:0; color:inherit; font-size:max(18px, calc(34 * var(--p))); font-weight:500; line-height:1.35; letter-spacing:-.01em; }
+.tour-hint p { max-width:none; margin:0; color:inherit; font-size:max(17px, calc(30 * var(--p))); font-weight:500; line-height:1.35; letter-spacing:-.01em; }
+/* On its way out (TourLayer fades it): nothing under it is kept from a press. */
+.tour-hint.is-leaving { pointer-events:none; }
 /* Something only said about a thing (a whisper, once the page is theirs): a line as wide as its words. */
-.tour-hint.is-quiet { width:max-content; max-width:min(calc(680 * var(--p)), calc(100vw - 32px)); padding-top:calc(34 * var(--p)); padding-bottom:calc(34 * var(--p)); }
-/* The way past typing runs on in the sentence, in Proovd's tertiary: bold dark green words. */
-.tour-hint__assist { pointer-events:auto; display:inline; margin:0; padding:0; border:0; background:none; color:#012d10; font:inherit; font-weight:700; text-decoration:underline; text-underline-offset:4px; white-space:nowrap; cursor:pointer; }
+.tour-hint.is-quiet { width:max-content; max-width:min(calc(600 * var(--p)), calc(100vw - 32px)); padding-top:calc(30 * var(--p)); padding-bottom:calc(30 * var(--p)); }
+/* The way past typing runs on in the sentence: bold mint words on the dark card, dark green on a white one. */
+.tour-hint__assist { pointer-events:auto; display:inline; margin:0; padding:0; border:0; background:none; color:#41ed98; font:inherit; font-weight:700; text-decoration:underline; text-underline-offset:4px; white-space:nowrap; cursor:pointer; }
 /* Somebody's own words (a backer's, 2026-11-18): who said them and the way to the rest, smaller, under them.
    The whole card is the press, and takes the pale mint the dock's tabs do under a pointer. */
-.tour-hint p.tour-hint__by { margin-top:calc(12 * var(--p)); color:rgb(1 45 16 / 72%); font-size:max(13px, calc(21 * var(--p))); letter-spacing:0; }
+.tour-hint p.tour-hint__by { margin-top:calc(12 * var(--p)); color:rgb(250 250 250 / 72%); font-size:max(13px, calc(21 * var(--p))); letter-spacing:0; }
 .tour-hint.is-pressable { pointer-events:auto; cursor:pointer; }
-.tour-hint.is-pressable:hover { background:#eaffe2; }
+.tour-hint.is-pressable:hover { background:#012d10; }
+/* Proovd white, over something dark (the chart's menus): the card the hints all were before. */
+.tour-hint.is-light { background:#fafafa; color:#012d10; }
+.tour-hint.is-light .tour-hint__assist { color:#012d10; }
+.tour-hint.is-light p.tour-hint__by { color:rgb(1 45 16 / 72%); }
+.tour-hint.is-light.is-pressable:hover { background:#eaffe2; }
 /* A window onto another page (2026-11-18, the user's pick of three looks): the page's name and the way in
    across its top, as a window's title is, in the pale green Proovd's cards are, with the words under it.
    The strip sits inside the mint edge, and takes the mint itself under a pointer; the card stays as it is. */
 .tour-hint.is-window { padding:max(2px, calc(4 * var(--p))); overflow:hidden; }
-.tour-hint.is-window:hover { background:#fafafa; }
+.tour-hint.is-window:hover { background:#001407; }
+.tour-hint.is-window.is-light:hover { background:#fafafa; }
 .tour-hint__bar { display:flex; align-items:center; justify-content:space-between; gap:calc(40 * var(--p)); padding:calc(13 * var(--p)) calc(28 * var(--p)); border-radius:calc(14 * var(--p)) calc(14 * var(--p)) 0 0; background:#d2fbc2; color:#012d10; font-size:max(12px, calc(19 * var(--p))); font-weight:700; line-height:1.3; }
 .tour-hint.is-window:hover .tour-hint__bar { background:#41ed98; }
 .tour-hint__open { pointer-events:auto; display:inline-flex; align-items:center; gap:calc(5 * var(--p)); margin:0; padding:0; border:0; background:none; color:inherit; font:inherit; white-space:nowrap; cursor:pointer; }
@@ -241,6 +250,7 @@ html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
 .tour-offer__close:focus-visible,
 .tour-again:focus-visible,
 .tour-hint__assist:focus-visible { outline:2px solid #013f17; outline-offset:4px; }
+.tour-hint:not(.is-light) .tour-hint__assist:focus-visible { outline-color:#41ed98; }
 
 /* Phones: the dashboards drop their unit for plain pixels here (creator-home.css, .ci-home), and so does the run. */
 @media (max-width:900px) {
@@ -265,7 +275,7 @@ html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
   .tour-offer__close { font-size:15px; }
   .tour-bar__skip { font-size:16px; }
   .tour-offer__start { height:40px; padding:0 18px; border-radius:12px; font-size:15px; }
-  .tour-hint { width:min(320px, calc(100vw - 32px)); padding:26px 16px; border-radius:14px; box-shadow:inset 0 0 0 2.5px #41ed98; }
+  .tour-hint { width:min(300px, calc(100vw - 32px)); padding:22px 16px; border-radius:14px; box-shadow:inset 0 0 0 2.5px #41ed98; }
   .tour-hint p { font-size:16px; }
   .tour-hint p.tour-hint__by { margin-top:6px; font-size:14px; }
   .tour__ring { border-radius:14px; }
