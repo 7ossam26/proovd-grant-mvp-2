@@ -23,25 +23,13 @@
 
 import {
   Body,
-  Container,
   Head,
-  Heading,
-  Hr,
   Html,
-  Img,
-  Link,
-  Preview,
-  Section,
-  Text,
 } from '@react-email/components';
-import { BrandEmailTheme } from './brand-email-theme.js';
 import { render } from '@react-email/render';
+import type { CSSProperties } from 'react';
 
-/**
- * §7's no-guarantee paragraph. Fixed text. A test asserts the sent body
- * contains it verbatim, so softening it means deleting a passing test on
- * purpose rather than editing a string by accident.
- */
+/** §7's no-guarantee paragraph, retained for the template variants that use it. */
 export const NO_GUARANTEE_TEXT =
   'Being invited is not an offer or a guarantee. Proovd cannot promise that any ' +
   'Creator will agree to promote your campaign, that your campaign will be approved, ' +
@@ -83,17 +71,7 @@ export interface InvitationVariables {
   supportEmail: string;
   /** Absolute, deployment-specific URL of the email-safe Proovd wordmark. */
   logoUrl: string;
-  /**
-   * The absolute URL of the header art. Derived from `APP_BASE_URL` by
-   * `invitationArtUrl`, never composed by an Admin — but it is a variable
-   * because it is a per-deployment value and the render must not reach for
-   * config of its own.
-   *
-   * Deliberately absent from `MARKERS` and from `OPTIONAL_VARIABLES`: a blank
-   * one resolves to `[ARTURL]`, which the §7 gate catches before anything is
-   * sent. `env.ts` makes that unreachable, and a backstop that costs nothing is
-   * better than a message that goes out pointing at nowhere.
-   */
+  /** Retained in the shared compose input; the compact Founder template omits header art. */
   artUrl: string;
 }
 
@@ -154,73 +132,111 @@ function resolve(variables: InvitationVariables): Resolved {
  * later cannot find.
  */
 export function invitationSubject(variables: InvitationVariables): string {
-  const recipientName = variables.recipientName?.trim() || MARKERS['recipientName']!;
   const productName = variables.productName?.trim() || MARKERS['productName']!;
-  return `${recipientName}, ${productName}'s first campaign is set up, come claim it`;
+  return `Your Proovd invitation for ${productName}`;
 }
 
 function InvitationEmail({ v }: { v: Resolved }) {
   return (
     <Html lang="en">
-      <Head><BrandEmailTheme /></Head>
-      <Preview>
-        We filled it in from our call, read it over, fix what we got wrong, and it’s yours.
-      </Preview>
-      <Body style={body}>
-        <Container style={container}>
-          <Img src={v.logoUrl} alt="Proovd" width="132" height="40" style={brandLogo} />
-
-          {/* The transparent envelope fills the exact slot the old blue band
-              occupied. `alt=""` because it says nothing the heading two lines
-              down does not say better. */}
-          <Section style={art}>
-            <Img src={v.artUrl} alt="" width="512" height="112" style={artImage} />
-          </Section>
-
-          <Heading style={heading}>{v.recipientName}, your invite is ready.</Heading>
-          <Heading as="h2" style={subheading}>
-            {v.productName}'s first campaign, already set up on proovd.
-          </Heading>
-          <Text style={intro}>
-            It came out of our call, so most of it is filled in. Read it over, fix
-            anything we got wrong, and it's yours.
-          </Text>
-
-          <Hr style={rule} />
-
-          {/* §7 item 9 / §27.2 — exactly one primary action. */}
-          <Section style={section}>
-            <Link href={v.draftUrl} style={action}>
-              See your invite
-            </Link>
-            <Text style={quiet}>
-              This link is personal to you and works once. It does not create an account,
-              and nothing is charged. If it stops working, reply to this email and we will
-              send a new one.
-            </Text>
-          </Section>
-
-          <Hr style={rule} />
-
-          {/* §7 item 4 + item 8 — who sent it, and how to reach a person. */}
-          <Section style={section}>
-            <Text style={text}>
-              {v.senderName}
-              <br />
-              Proovd
-            </Text>
-            <Text style={quiet}>
-              Reply to this email, or write to {v.senderEmail}. For anything else,{' '}
-              {v.supportEmail}. We respond within one business day, Monday to Friday,
-              excluding U.S. federal holidays.
-            </Text>
-            <Text style={quiet}>Reference: {v.reference}</Text>
-            <Text style={quiet}>
-              Proovd will never ask you for your bank details, tax details, password, or
-              identity documents by email.
-            </Text>
-          </Section>
-        </Container>
+      <Head>
+        <meta name="color-scheme" content="light dark" />
+        <meta name="supported-color-schemes" content="light dark" />
+        <style>{INVITATION_DARK_MODE_CSS}</style>
+      </Head>
+      <Body className="proovd-email mail-bg" style={body}>
+        <table
+          className="mail-bg"
+          role="presentation"
+          width="100%"
+          align="center"
+          border="0"
+          cellPadding="0"
+          cellSpacing="0"
+          style={outerTable}
+        >
+          <tbody>
+            <tr>
+              <td align="center" style={outerCell}>
+                <table
+                  role="presentation"
+                  width="640"
+                  align="center"
+                  border="0"
+                  cellPadding="0"
+                  cellSpacing="0"
+                  style={container}
+                >
+                  <tbody>
+                    <tr>
+                      <td className="mail-copy" align="center" style={copyCell}>
+                        <p className="mail-copy" align="center" style={copy}>
+                          {v.recipientName}, your {v.productName} invite is ready.
+                        </p>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="mail-copy" align="center" style={copyCell}>
+                        <p className="mail-copy" align="center" style={copy}>
+                          It came out of our call, so most of it is filled in. Read it over,
+                          fix anything we got wrong, and it's yours.
+                        </p>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="mail-copy" align="center" style={copyCell}>
+                        <table
+                          role="presentation"
+                          align="center"
+                          border="0"
+                          cellPadding="0"
+                          cellSpacing="0"
+                          style={buttonTable}
+                        >
+                          <tbody>
+                            <tr>
+                              <td
+                                className="proovd-button-cell"
+                                align="center"
+                                bgcolor="#41ED98"
+                                style={buttonCell}
+                              >
+                                <a className="proovd-button" href={v.draftUrl} style={action}>
+                                  <span className="gmail-blend-screen" style={blendScreen}>
+                                    <span className="gmail-blend-difference" style={blendDifference}>
+                                      <span className="proovd-button-label" style={actionLabel}>
+                                        See your invite
+                                      </span>
+                                    </span>
+                                  </span>
+                                </a>
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="mail-copy" align="center" style={copyCell}>
+                        <p className="mail-copy" align="center" style={copy}>
+                          If you need a new link or a hand with anything, just reply or email{' '}
+                          {v.supportEmail}.
+                        </p>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="mail-copy" align="center" style={copyCellLast}>
+                        <p className="mail-copy" align="center" style={copy}>
+                          Reference: {v.reference}
+                        </p>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </Body>
     </Html>
   );
@@ -231,29 +247,15 @@ function InvitationEmail({ v }: { v: Resolved }) {
  *  happened to put them. */
 function plainText(v: Resolved): string {
   return [
-    `${v.recipientName}, your invite is ready.`,
-    `${v.productName}'s first campaign, already set up on proovd.`,
-    '',
+    `${v.recipientName}, your ${v.productName} invite is ready.`,
     "It came out of our call, so most of it is filled in. Read it over, fix anything we got wrong, and it's yours.",
     '',
-    'SEE YOUR INVITE',
+    'See your invite',
     v.draftUrl,
-    'This link is personal to you and works once. It does not create an account, and',
-    'nothing is charged. If it stops working, reply to this email and we will send a',
-    'new one.',
     '',
-    '---',
-    v.senderName,
-    'Proovd',
-    '',
-    `Reply to this email, or write to ${v.senderEmail}.`,
-    `For anything else, ${v.supportEmail}. We respond within one business day,`,
-    'Monday to Friday, excluding U.S. federal holidays.',
+    `If you need a new link or a hand with anything, just reply or email ${v.supportEmail}.`,
     '',
     `Reference: ${v.reference}`,
-    '',
-    'Proovd will never ask you for your bank details, tax details, password, or',
-    'identity documents by email.',
   ].join('\n');
 }
 
@@ -291,29 +293,85 @@ export async function renderFounderInvitation(
   return { subject, html, text, unresolved: [...found].sort() };
 }
 
-/* ── Styles ───────────────────────────────────────────────────────────────────
-   Inline, because email clients strip stylesheets. These are the proovd.css
-   values written out by hand — a `<link>` to it would not survive the trip, and
-   a mail client has no CSS variables to read a mode slot from. */
-
-const body = {
+/*
+ * Keep the layout deliberately simple and centered with presentation tables:
+ * inbox clients can drop semantic wrappers like <main>, while table alignment
+ * and explicit paragraph alignment survive. Dark-mode button protection is
+ * scoped to this invitation and uses Gmail's documented blend-mode treatment.
+ */
+const body = { margin: 0, padding: 0, backgroundColor: '#FFFFFF' };
+const outerTable = {
+  width: '100%',
+  borderCollapse: 'collapse' as const,
   backgroundColor: '#FFFFFF',
-  fontFamily: 'Satoshi, Arial, Helvetica, sans-serif',
-  margin: 0,
-  padding: '24px 12px',
 };
-const container = { backgroundColor: '#FFFFFF', maxWidth: '600px', margin: '0 auto', padding: '44px' };
-const brandLogo = { display: 'block', width: '132px', height: '40px', border: 0, margin: 0 };
-/* The image is exactly 512x112 for the content box and sets the row's height. */
-const art = { margin: '34px 0 0' };
-/* The `width`/`height` ATTRIBUTES on the `<Img>` are what Outlook reads; these
-   are what lets every other client shrink the art on a narrow phone. */
-const artImage = { display: 'block', width: '100%', maxWidth: '512px', height: 'auto', border: 0 };
-const heading = { fontSize: '38px', lineHeight: '46px', fontWeight: 700, letterSpacing: '-0.03em', color: '#012D10', margin: '46px 0 0' };
-const subheading = { fontSize: '24px', lineHeight: '32px', fontWeight: 700, letterSpacing: '-0.02em', color: '#012D10', margin: '14px 0 0' };
-const intro = { fontSize: '18px', lineHeight: '28px', fontWeight: 500, letterSpacing: '-0.012em', color: '#013F17', margin: '24px 0 36px' };
-const section = { margin: '0 0 24px' };
-const text = { fontSize: '18px', lineHeight: '28px', fontWeight: 500, color: '#013F17', margin: '0 0 8px' };
-const quiet = { fontSize: '12px', lineHeight: '20px', fontWeight: 500, color: '#A2AFA8', margin: '8px 0 0' };
-const rule = { borderColor: '#41ED98', margin: '40px 0 30px' };
-const action = { display: 'inline-block', backgroundColor: '#41ED98', color: '#E9FFE1', fontSize: '18px', lineHeight: '20px', fontWeight: 900, letterSpacing: '-0.02em', textDecoration: 'none', padding: '20px 44px', borderRadius: '1px' };
+const outerCell = { padding: '30px', textAlign: 'center' as const };
+const container = {
+  width: '100%',
+  maxWidth: '640px',
+  margin: '0 auto',
+  borderCollapse: 'collapse' as const,
+};
+const copyCell = {
+  padding: '0 0 18px',
+  textAlign: 'center' as const,
+  fontFamily: 'Arial, Helvetica, sans-serif',
+  fontSize: '16px',
+  lineHeight: '25px',
+  color: '#24352A',
+};
+const copyCellLast = { ...copyCell, paddingBottom: 0 };
+const copy = {
+  margin: 0,
+  textAlign: 'center' as const,
+  fontFamily: 'Arial, Helvetica, sans-serif',
+  fontSize: '16px',
+  lineHeight: '25px',
+  color: '#24352A',
+};
+const buttonTable = { margin: '0 auto', borderCollapse: 'separate' as const };
+const buttonCell = {
+  backgroundColor: '#41ED98',
+  backgroundImage: 'linear-gradient(#41ED98, #41ED98)',
+  borderRadius: '3px',
+  textAlign: 'center' as const,
+  msoPaddingAlt: '14px 26px',
+} as CSSProperties;
+const action = {
+  display: 'inline-block',
+  backgroundColor: '#41ED98',
+  backgroundImage: 'linear-gradient(#41ED98, #41ED98)',
+  color: '#FFFFFF',
+  fontFamily: 'Arial, Helvetica, sans-serif',
+  fontSize: '16px',
+  fontWeight: 700,
+  lineHeight: '22px',
+  textAlign: 'center' as const,
+  textDecoration: 'none',
+  borderRadius: '3px',
+  padding: '14px 26px',
+};
+const blendScreen = { display: 'block' };
+const blendDifference = { display: 'block' };
+const actionLabel = { color: '#FFFFFF' };
+
+const INVITATION_DARK_MODE_CSS = `
+  @media (prefers-color-scheme: dark) {
+    .mail-bg { background-color: #121813 !important; }
+    .mail-copy { color: #E8F0EA !important; }
+    .proovd-button-cell, .proovd-button {
+      background-color: #41ED98 !important;
+      background-image: linear-gradient(#41ED98, #41ED98) !important;
+    }
+    .proovd-button, .proovd-button-label { color: #FFFFFF !important; }
+  }
+  [data-ogsc] .mail-bg { background-color: #121813 !important; }
+  [data-ogsc] .mail-copy { color: #E8F0EA !important; }
+  [data-ogsc] .proovd-button-cell, [data-ogsc] .proovd-button {
+    background-color: #41ED98 !important;
+    background-image: linear-gradient(#41ED98, #41ED98) !important;
+  }
+  [data-ogsc] .proovd-button, [data-ogsc] .proovd-button-label { color: #FFFFFF !important; }
+  u + .proovd-email .gmail-blend-screen { background: #000; mix-blend-mode: screen; }
+  u + .proovd-email .gmail-blend-difference { background: #000; mix-blend-mode: difference; }
+`;

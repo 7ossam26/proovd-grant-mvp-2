@@ -559,7 +559,7 @@ describe('§7 preview shows final variables and no unresolved placeholder', () =
 
 /* ── §7: what the email contains ──────────────────────────────────────────── */
 
-describe('§7 the invitation email carries all nine items and one primary action', () => {
+describe('Founder invitation email uses the compact approved copy and one primary action', () => {
   it('keeps the invitation concise and omits the removed explanatory block', async () => {
     const created = await createProspect();
     await compose(created.draftId);
@@ -567,8 +567,7 @@ describe('§7 the invitation email carries all nine items and one primary action
     await sendAndCaptureLink(created.draftId);
     const message = h.sentEmails.messages[before]!;
 
-    // 1 · product reference, in the subject as §27.2 requires
-    expect(message.subject).toContain('Waitlist');
+    expect(message.subject).toBe('Your Proovd invitation for Waitlist');
     expect(message.text).not.toContain(COMPLETE_COMPOSE.whatWeUnderstood);
     expect(message.text).not.toContain(COMPLETE_COMPOSE.whyInvited);
     expect(message.text).not.toContain('WHAT WE UNDERSTOOD');
@@ -576,17 +575,22 @@ describe('§7 the invitation email carries all nine items and one primary action
     expect(message.text).not.toContain('WHAT THE PROCESS INVOLVES');
     expect(message.text).not.toContain('HOW LONG THE SETUP TAKES');
     expect(message.text).not.toContain('WHAT THIS IS NOT');
-    // The sender and support route remain.
-    expect(message.text).toContain('Ada Admin');
+    // The short copy keeps the warm call reference and support route, without a signature.
+    expect(message.text).toContain('Rowan, your Waitlist invite is ready.');
+    const callCopy =
+      "It came out of our call, so most of it is filled in. Read it over, fix anything we got wrong, and it's yours.";
+    expect(message.text).toContain(callCopy);
+    expect(message.text).not.toContain('Ada Admin');
     for (const step of PROCESS_SUMMARY) expect(message.text).not.toContain(step);
     expect(message.text).not.toContain(COMPLETE_COMPOSE.expectedSetupTime);
     expect(message.text).not.toContain(NO_GUARANTEE_TEXT);
     expect(message.text).toContain('support@proovd.co');
+    expect(message.text).toContain('Reference:');
     expect(message.replyTo).toBe('ada@proovd.co');
     expect(message.text).toContain('http://localhost:3000/draft/');
   });
 
-  it('offers exactly one primary action with the original invitation formatting (§27.2)', async () => {
+  it('uses centered tables and a dark-mode-safe white-on-green invitation button', async () => {
     const rendered = await renderFounderInvitation({
       recipientName: 'Rowan',
       productName: 'Waitlist',
@@ -603,15 +607,20 @@ describe('§7 the invitation email carries all nine items and one primary action
       supportEmail: 'support@proovd.co',
     });
 
-    // The original branded invitation has one button; support addresses stay plain text.
+    // The concise invitation has one button and a centered, image-free body.
     expect([...rendered.html.matchAll(/<a\b[^>]*>/gi)]).toHaveLength(1);
     expect(rendered.html).toContain('href="https://app.proovd.co/draft/abc"');
-    expect(rendered.html).toContain('src="https://app.proovd.co/assets/proovd-logo.png"');
-    expect(rendered.html).toContain('src="https://app.proovd.co/assets/email-invite-email.png"');
+    expect(rendered.html).not.toContain('<img');
+    expect(rendered.html).toContain('align="center"');
     expect(rendered.html).toContain('background-color:#41ED98');
-    expect(rendered.subject).toBe("Rowan, Waitlist's first campaign is set up, come claim it");
-    expect(rendered.text).toContain('Rowan, your invite is ready.');
+    expect(rendered.html).toContain('color:#FFFFFF');
+    expect(rendered.html).toContain('mix-blend-mode: screen');
+    expect(rendered.html).toContain('mix-blend-mode: difference');
+    expect(rendered.html).toContain('u + .proovd-email .gmail-blend-screen');
+    expect(rendered.subject).toBe('Your Proovd invitation for Waitlist');
+    expect(rendered.text).toContain('Rowan, your Waitlist invite is ready.');
     expect(rendered.text).toContain('https://app.proovd.co/draft/abc');
+    expect(rendered.text).toContain('Reference: campaign-1');
     expect(rendered.unresolved).toEqual([]);
   });
 
@@ -626,7 +635,9 @@ describe('§7 the invitation email carries all nine items and one primary action
     for (const forbidden of ['routing number', 'account number', 'ssn', 'social security', 'w-9 number', 'upload your id', 'enter your password']) {
       expect(body).not.toContain(forbidden);
     }
-    expect(message.text).toContain('will never ask you for your bank details');
+    expect(message.text).toContain('support@proovd.co');
+    expect(message.text).not.toContain('personal to you and works once');
+    expect(message.text).not.toContain('will never ask you for your bank details');
   });
 
   it('uses no internal vocabulary (§3)', async () => {
