@@ -307,6 +307,14 @@ function PostRow({ post, who, busy, onDecide, onRemove, onMoveStill }: {
       <PostPreviewButton url={post.url} label={`Preview ${postName(post)}`} />
       <small>Handed in {relativeTime(post.submittedAt)}</small>
       <small data-status={post.status}>{POST_STATUS[post.status] ?? post.status}</small>
+      {/* The affiliate's own words about it (2026-12-01, the owner: "it doesn't show the caption or description for
+          the non link posts"): a post handed in as a file has nothing else to read it by. */}
+      {post.caption?.trim() || post.description?.trim() ? (
+        <div className="match-post__words">
+          {post.caption?.trim() ? <p><span>Caption</span>{post.caption}</p> : null}
+          {post.description?.trim() ? <p><span>Description</span>{post.description}</p> : null}
+        </div>
+      ) : null}
       {waiting && !asking ? (
         <span className="inline-actions">
           <button type="button" disabled={busy} aria-describedby={linkId} onClick={() => void onDecide(post, 'accept')}>

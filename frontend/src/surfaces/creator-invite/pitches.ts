@@ -9,7 +9,9 @@
  * partnership is on once the Founder accepts too.
  */
 
-import { answerMatch, editMatchPost, handInMatchPost, removeMatchPost, type AccountPitch, type AccountPost, type CreatorRequest, type PitchMedia } from '../creator/api.js';
+import { answerMatch, editMatchPost, handInMatchPost, removeMatchPost, type AccountPitch, type AccountPlan, type AccountPost, type CreatorRequest, type PitchMedia } from '../creator/api.js';
+import { billingFromSaved } from '../founder-flow/billing.js';
+import type { PreviewPlan } from '../founder-flow/PlansPreview.js';
 import { creatorDetailsWith, leaderboardWith, moneyProgressAt } from '../founder/founder-home-data.js';
 import { tourNote } from '../tour/tour.js';
 import type { Invite } from './invite.js';
@@ -66,6 +68,35 @@ export interface Pitch {
    * `creators`: how many other creators are going for it with them (2026-11-30).
    */
   goal?: { backers: number; days: number; creators?: number };
+  /**
+   * The campaign's plans (2026-12-01, the owner: "add the pricing as well live preview style and include it in the
+   * recap"), in the shape the Founder's own live preview draws them (`founder-flow/PlansPreview.tsx`). Absent while
+   * the Founder has none.
+   */
+  plans?: PreviewPlan[];
+}
+
+/** Whole cents as the live preview takes a price: `4900` → `49`, `1950` → `19.50`. */
+const dollarsOf = (cents: string | null | undefined): string | undefined => {
+  if (cents === null || cents === undefined || cents === '') return undefined;
+  const value = Number(cents);
+  if (!Number.isFinite(value)) return undefined;
+  return value % 100 === 0 ? String(value / 100) : (value / 100).toFixed(2);
+};
+
+/** A campaign's plans as its page has them, in the live preview's shape. */
+export function plansFromAccount(plans: readonly AccountPlan[]): PreviewPlan[] {
+  return plans.map((plan) => {
+    const after = dollarsOf(plan.afterLaunchPriceCents);
+    return {
+      title: plan.title,
+      price: dollarsOf(plan.priceCents) ?? '0',
+      ...(after ? { afterLaunchPrice: after } : {}),
+      ...(plan.billingPeriod ? { billing: billingFromSaved(plan.billingPeriod) } : {}),
+      body: plan.features.join('\n'),
+      commitment: plan.description ?? '',
+    };
+  });
 }
 
 /** A real match (2026-11-16): both answers, and the Creator's link once both accepted. */
@@ -137,6 +168,7 @@ export function pitchFromAccount(row: AccountPitch): Pitch {
     ...(row.sim ? { running: simRunning(row.sim) } : row.running ? { running: row.running } : {}),
     match: { decision: row.decision, founderDecision: row.founderDecision, state: row.state, link: row.link, posts: row.posts ?? [] },
     ...(row.goal ? { goal: row.goal } : {}),
+    ...(row.plans?.length ? { plans: plansFromAccount(row.plans) } : {}),
   };
 }
 
@@ -181,6 +213,12 @@ const clipzy: Pitch = {
   meetingUrl: null,
   // Already live: once the Creator accepts, Management shows where they come in among its creators.
   running: { day: 9, days: 30, raised: 40, clicks: 410, sales: 776.88, orders: 16, rank: 5 },
+  // What backers pay, as a Founder's rewards step would have it (2026-12-01).
+  plans: [
+    { title: 'Starter', price: '5', afterLaunchPrice: '8', billing: 'month', body: '20 clips a month\nAuto captions\nVertical export', commitment: 'For streamers trying it out.' },
+    { title: 'Pro', price: '12', afterLaunchPrice: '19', billing: 'both', body: 'Unlimited clips\nYour own caption styles\nScheduled posting', commitment: 'For streamers who post every day.' },
+    { title: 'Team', price: '29', afterLaunchPrice: '45', billing: 'month', body: 'Three editors\nA shared clip library\nYour brand kit on every clip', commitment: 'For channels with an editor.' },
+  ],
 };
 
 /** Clipzy's own words with another product's name in them. */
@@ -227,6 +265,10 @@ const hypecut: Pitch = {
   tones: [],
   socials: {},
   meetingUrl: null,
+  plans: [
+    { title: 'Monthly', price: '9', afterLaunchPrice: '14', billing: 'month', body: 'Unlimited Shorts, Reels and TikToks\nAuto captions', commitment: 'For one channel.' },
+    { title: 'Yearly', price: '79', afterLaunchPrice: '129', billing: 'year', body: 'Everything in Monthly\nTwo months free', commitment: 'For streamers in it for the year.' },
+  ],
 };
 
 const loopcap: Pitch = {
@@ -402,7 +444,7 @@ export function statusWord(invite: Invite, pitch: Pitch): string {
 
 /* ── The steps of a pitch's click-through ─────────────────────────────────── */
 
-export type PitchStage = 'intro' | 'problem' | 'solution' | 'cake' | 'headstart' | 'story' | 'ready' | 'headsup';
+export type PitchStage = 'intro' | 'problem' | 'solution' | 'cake' | 'headstart' | 'story' | 'ready' | 'pricing' | 'headsup';
 
 export function hasFounderKit(pitch: KitPitch) {
   return Boolean(pitch.media?.visuals.length || pitch.shots.length || pitch.media?.audio || pitch.media?.transcript || pitch.interview || pitch.logo || pitch.colors.length || pitch.tones.length);
@@ -427,6 +469,8 @@ export function stagesOf(pitch: Pitch): PitchStage[] {
     ...(pitch.effort || brand ? ['headstart' as const] : []),
     ...(story ? ['story' as const] : []),
     'ready',
+    // What backers pay, after what Proovd made ready (2026-12-01).
+    ...(pitch.plans?.length ? ['pricing' as const] : []),
     'headsup',
   ];
 }
@@ -436,12 +480,21 @@ export function stagesOf(pitch: Pitch): PitchStage[] {
  * stops, and Proovd's beat (2026-11-30), which the design didn't have, fills halfway between the two around it.
  */
 const DESIGN_STOPS = [0.02, 0.25, 0.425, 0.595, 0.89, 1];
+/** The beats the design didn't have: what Proovd made ready (2026-11-30) and the pricing (2026-12-01). */
+const ADDED: ReadonlySet<PitchStage> = new Set(['ready', 'pricing']);
 export function progressAt(stages: readonly PitchStage[], at: number): number {
-  const own = stages.filter(stage => stage !== 'ready');
+  const own = stages.filter(stage => !ADDED.has(stage));
   if (own.length === DESIGN_STOPS.length) {
-    const before = stages.slice(0, at + 1).filter(stage => stage !== 'ready').length - 1;
-    if (stages[at] !== 'ready') return DESIGN_STOPS[before] ?? 1;
-    return ((DESIGN_STOPS[before] ?? 0) + (DESIGN_STOPS[before + 1] ?? 1)) / 2;
+    const before = stages.slice(0, at + 1).filter(stage => !ADDED.has(stage)).length - 1;
+    if (!ADDED.has(stages[at]!)) return DESIGN_STOPS[before] ?? 1;
+    // Added beats share the stretch between the design's stops around them, evenly.
+    let first = at;
+    while (first > 0 && ADDED.has(stages[first - 1]!)) first -= 1;
+    let last = at;
+    while (last < stages.length - 1 && ADDED.has(stages[last + 1]!)) last += 1;
+    const from = DESIGN_STOPS[before] ?? 0;
+    const to = DESIGN_STOPS[before + 1] ?? 1;
+    return from + ((to - from) * (at - first + 1)) / (last - first + 2);
   }
   return at === 0 ? 0.02 : at / (stages.length - 1);
 }

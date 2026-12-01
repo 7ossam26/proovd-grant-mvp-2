@@ -8,6 +8,7 @@ import { invitePath, useInvite, type Invite } from './invite.js';
 import { decisionFor, goalWords, hasFounderKit, matchOf, pitchesFor, recordDecision, type Decision, type Pitch } from './pitches.js';
 import { homePath } from './creator-home-data.js';
 import { ProovdReady } from './ProovdReady.js';
+import { PitchPricing } from './PitchPricing.js';
 import { PageRail } from '../founder/FounderHomePageRail.js';
 import { EffortBar, FounderFace, FounderPieces, InterviewTile } from './PitchStep.js';
 import './pitch.css';
@@ -142,6 +143,12 @@ function Application({ invite, index }: { invite: Invite; index: number }) {
           <h2 id="ci-app-ready-heading">Ready for you from Proovd</h2>
           <ProovdReady invite={invite} pitch={pitch} />
         </section>
+
+        {/* What backers pay, as the pitch's own beat showed it (2026-12-01). */}
+        {pitch.plans?.length ? <section className="ci-app__section ci-app__pricing" data-app-section aria-labelledby="ci-app-pricing-heading">
+          <h2 id="ci-app-pricing-heading">What backers pay</h2>
+          <PitchPricing pitch={pitch} />
+        </section> : null}
 
         {/* Every place the Founder gave on the Socials step, and their community (2026-11-30: X and the website were left off). */}
         {hasSocials && <div className="ci-app__socials" data-app-section>

@@ -14,6 +14,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { campaigns, campaignAffiliateAssociations } from '../db/schema/domain.js';
+import { campaignRewardPackages } from '../db/schema/build.js';
 import { trackingLinks } from '../db/schema/decisions.js';
 import { creatorPostSubmissions } from '../db/schema/launch.js';
 import { auditEvents } from '../db/schema/integrity.js';
@@ -306,6 +307,16 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
       state: 'matched',
       link: { url: `http://localhost:3000/c/${links[0]!.code}`, active: false },
     });
+
+    // What backers pay (2026-12-01): the campaign's plans come with the pitch, as its page sells them.
+    await h.db.insert(campaignRewardPackages).values({
+      campaignId, sku: 'early-bird', title: 'Early bird', priceCents: 4900n, afterLaunchPriceCents: 6900n, billingPeriod: 'month',
+      contents: 'One seat' + String.fromCharCode(10) + 'Every update', fulfillmentCommitment: 'For one person.', delivery: 'March 2027',
+    });
+    const priced = await request(h.app).get('/api/creator/matches').set('cookie', affiliate.cookie).expect(200);
+    expect(priced.body.pitches[0].plans).toEqual([expect.objectContaining({
+      title: 'Early bird', priceCents: '4900', afterLaunchPriceCents: '6900', billingPeriod: 'month', features: ['One seat', 'Every update'], description: 'For one person.',
+    })]);
 
     // A bonus the Founder gifts from their homepage (2026-11-29): extra percent on this affiliate's own sales,
     // with nothing to reach first. Both sides see it, beside the percent the affiliate accepted.

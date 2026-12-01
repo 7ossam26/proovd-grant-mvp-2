@@ -212,6 +212,22 @@ describe('the posts to check on a Founder’s page', () => {
     await waitFor(() => expect(screen.getByRole('link', { name: 'Founders' }).querySelector('.count-dot')).toBeNull());
   });
 
+  it('shows what the affiliate wrote about a post handed in as a file, which has no link to read it by', async () => {
+    view = {
+      matches: [match({
+        name: 'AI @ Penn',
+        handle: '@aiclubpenn',
+        platform: 'student',
+        posts: [post({ channel: 'student', url: '/api/admin/post-submissions/s-1/file', caption: 'Our first meeting of the term', description: 'Shared in the club’s GroupMe and on the board in Levine Hall.' })],
+      })],
+      pool: [],
+    };
+    render(<PostsWaiting campaignId={CAMPAIGN} founderName="Dana" />);
+    const block = await screen.findByRole('region', { name: 'Posts to check for Dana' });
+    expect(within(block).getByText('Our first meeting of the term')).toBeInTheDocument();
+    expect(within(block).getByText('Shared in the club’s GroupMe and on the board in Levine Hall.')).toBeInTheDocument();
+  });
+
   it('draws nothing while no post is waiting', async () => {
     view = { matches: [match({ posts: [post({ status: 'passed' })] })], pool: [] };
     const { container } = render(<PostsWaiting campaignId={CAMPAIGN} founderName="Dana" />);

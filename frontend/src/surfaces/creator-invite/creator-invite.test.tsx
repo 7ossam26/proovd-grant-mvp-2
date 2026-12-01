@@ -302,7 +302,8 @@ describe('the creator invitation flow', () => {
 describe('the founder pitches', () => {
   it('walks an account’s pitch from the founder’s name to the application, with what the founder wrote', async () => {
     const user = userEvent.setup();
-    account = signedIn(pitch());
+    // What backers pay (2026-12-01): the campaign's plans, a beat of their own after what Proovd made ready.
+    account = signedIn(pitch({ plans: [{ id: 'r-1', title: 'Early bird', priceCents: '4900', afterLaunchPriceCents: '6900', billingPeriod: 'month', features: ['One bench', 'Levelling feet'], description: 'For one workshop.' }] }));
     renderAt('/creator-invitation/me/pitch/1');
     expect(await screen.findByRole('heading', { name: 'Benchkit by Ada' })).toBeTruthy();
     expect(screen.getByText('1/1 Pitches')).toBeTruthy();
@@ -318,15 +319,23 @@ describe('the founder pitches', () => {
     // What Proovd made ready for it (2026-11-30): the campaign page's script and kit cards, and the creator library.
     await user.click(screen.getByRole('button', { name: 'Show the next part of Benchkit’s pitch' }));
     expect(await screen.findByRole('heading', { name: 'Ready for you from Proovd' })).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: /^Copy script/ })).toHaveLength(3);
+    // On one screen (2026-12-01): each script's buttons say just Copy and Download, and in full to a screen reader.
+    expect(screen.getAllByRole('button', { name: /^Copy\s*, the \d+ second script$/ })).toHaveLength(3);
     expect(screen.getByRole('button', { name: 'Download the hooks' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open Edit your first cut' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Show the next part of Benchkit’s pitch' }));
+    expect(await screen.findByRole('heading', { name: 'What backers pay' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Early bird' })).toBeTruthy();
+    expect(screen.getByText('$49')).toBeTruthy();
+    expect(screen.getByText('One bench')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Show the next part of Benchkit’s pitch' }));
     expect(await screen.findByRole('heading', { name: 'Quick heads up' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Open the founder’s application' }));
     expect(await screen.findByRole('heading', { name: 'Meet your potential partner...' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Earn 30% Per Sale' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'The problem' })).toBeTruthy();
+    // The plans again, with the rest of the application.
+    expect(screen.getByRole('heading', { name: 'What backers pay' })).toBeTruthy();
     // No meeting is booked from here for a real founder.
     expect(screen.queryByRole('button', { name: 'Schedule Meeting' })).toBeNull();
   });
@@ -451,14 +460,18 @@ describe('the founder pitches', () => {
     const clipzy = SAMPLE_PITCHES[0]!;
     const stages = stagesOf(clipzy);
     // Everything the founder gave, grouped (2026-11-29): the brand and product on the head start, then the story and
-    // interview; then what Proovd made ready (2026-11-30).
-    expect(stages).toEqual(['intro', 'problem', 'solution', 'cake', 'headstart', 'story', 'ready', 'headsup']);
-    expect(stages.map((_, at) => progressAt(stages, at))).toEqual([0.02, 1 / 7, 2 / 7, 3 / 7, 4 / 7, 5 / 7, 6 / 7, 1]);
-    // The design's six beats keep its own stops, with Proovd's beat halfway between the last two.
+    // interview; then what Proovd made ready (2026-11-30), and what backers pay (2026-12-01).
+    expect(stages).toEqual(['intro', 'problem', 'solution', 'cake', 'headstart', 'story', 'ready', 'pricing', 'headsup']);
+    expect(stages.map((_, at) => progressAt(stages, at))).toEqual([0.02, 1 / 8, 2 / 8, 3 / 8, 4 / 8, 5 / 8, 6 / 8, 7 / 8, 1]);
+    // The design's six beats keep its own stops, with the two beats it didn't have sharing the stretch between the
+    // last two evenly; with no plans, Proovd's beat alone sits halfway.
     const six = stagesOf({ ...clipzy, story: null, interview: null, media: { ...clipzy.media!, audio: null, transcript: null } });
-    expect(six).toEqual(['intro', 'problem', 'solution', 'cake', 'headstart', 'ready', 'headsup']);
-    expect(six.map((_, at) => Math.round(progressAt(six, at) * 1000) / 1000)).toEqual([0.02, 0.25, 0.425, 0.595, 0.89, 0.945, 1]);
-    expect(stagesOf({ ...clipzy, problem: null, commission: null })).toEqual(['intro', 'solution', 'headstart', 'story', 'ready', 'headsup']);
+    expect(six).toEqual(['intro', 'problem', 'solution', 'cake', 'headstart', 'ready', 'pricing', 'headsup']);
+    expect(six.map((_, at) => Math.round(progressAt(six, at) * 1000) / 1000)).toEqual([0.02, 0.25, 0.425, 0.595, 0.89, 0.927, 0.963, 1]);
+    const unpriced = stagesOf({ ...clipzy, story: null, interview: null, media: { ...clipzy.media!, audio: null, transcript: null }, plans: [] });
+    expect(unpriced).toEqual(['intro', 'problem', 'solution', 'cake', 'headstart', 'ready', 'headsup']);
+    expect(unpriced.map((_, at) => Math.round(progressAt(unpriced, at) * 1000) / 1000)).toEqual([0.02, 0.25, 0.425, 0.595, 0.89, 0.945, 1]);
+    expect(stagesOf({ ...clipzy, problem: null, commission: null })).toEqual(['intro', 'solution', 'headstart', 'story', 'ready', 'pricing', 'headsup']);
   });
 
   it('says who the goal is across: them and the other creators on it (2026-11-30)', () => {
@@ -489,18 +502,18 @@ describe('the creator’s homepage', () => {
     const everything = byId('reelup');
     const visuals = byId('hypecut');
     const words = byId('loopcap');
-    expect(stagesOf(everything)).toEqual(['intro', 'problem', 'solution', 'cake', 'headstart', 'story', 'ready', 'headsup']);
+    expect(stagesOf(everything)).toEqual(['intro', 'problem', 'solution', 'cake', 'headstart', 'story', 'ready', 'pricing', 'headsup']);
     // The interview photo, product shots and logo were Clipzy's own pictures, gone since 2026-11-30: those are things
     // a Founder uploads. The fullest stand-in still has the recording, its transcript, the story and the competition.
     expect([everything.media?.audio, everything.media?.transcript, everything.story, everything.competition].every(Boolean)).toBe(true);
     expect([everything.interview, everything.logo, everything.shots.length]).toEqual([null, null, 0]);
     expect(everything.solution).toContain('Reelup');
     // Its product shots were Clipzy's sample pictures (gone 2026-11-30), so only its one line is left.
-    expect(stagesOf(visuals)).toEqual(['intro', 'cake', 'ready', 'headsup']);
+    expect(stagesOf(visuals)).toEqual(['intro', 'cake', 'ready', 'pricing', 'headsup']);
     expect([visuals.problem, visuals.solution, visuals.interview, visuals.logo]).toEqual([null, null, null, null]);
     expect(visuals.colors).toEqual([]);
     // Its colours are something the founder gave, so they're shown too (2026-11-29).
-    expect(stagesOf(words)).toEqual(['intro', 'problem', 'solution', 'cake', 'headstart', 'ready', 'headsup']);
+    expect(stagesOf(words)).toEqual(['intro', 'problem', 'solution', 'cake', 'headstart', 'ready', 'pricing', 'headsup']);
     expect([words.shots.length, words.interview, words.logo]).toEqual([0, null, null]);
     // Each card says what the startup does: its one-liner, else the first sentence of its solution, cut short when long.
     expect(aboutFor(visuals)).toBe(visuals.tagline);

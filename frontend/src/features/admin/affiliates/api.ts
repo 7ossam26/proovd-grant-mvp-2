@@ -37,6 +37,12 @@ export interface MatchPost {
   still?: string | null;
   /** How far across that picture the dashboard's frame looks: 0 its left edge, 100 its right. Null is the centre. */
   stillX?: number | null;
+  /**
+   * The affiliate's own words about it (2026-11-30): the caption, and the description of where and how it went out.
+   * A post handed in as a file (a student club's, a community's) has nothing else to read it by. Null when not written.
+   */
+  caption?: string | null;
+  description?: string | null;
 }
 
 /** One affiliate set for a Founder's campaign. */

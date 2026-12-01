@@ -83,7 +83,7 @@ import { creatorRequests } from '../db/schema/creator-requests.js';
 import { inspectMedia } from '../storage/media.js';
 import type { TokenService } from '../auth/token-service.js';
 import type { AuditWriter } from '../auth/audit.js';
-import { paletteHexes, readCampaignPageContent } from '../campaign/page-content.js';
+import { paletteHexes, readCampaignPageContent, type CampaignPagePlan } from '../campaign/page-content.js';
 import { CAMPAIGN_RUN_DAYS } from '../campaign/logic.js';
 import { readSimDay } from '../campaign/sim.js';
 import { FIRST_POST_CHECK_KEYS } from '../launch/logic.js';
@@ -1683,6 +1683,11 @@ export interface AffiliatePitch {
    * backers it needs (its order threshold), and in how many days. Null while the Founder has set none.
    */
   goal: { backers: number; days: number; creators: number } | null;
+  /**
+   * The campaign's plans, as its page sells them (2026-12-01, the owner: "add the pricing as well live preview style
+   * and include it in the recap"): the page's own reader's, so the pitch and the page never disagree on a price.
+   */
+  plans: CampaignPagePlan[];
 }
 
 /** The §8 prospect a signed-in affiliate is. Null for an account that is not one. */
@@ -2012,6 +2017,7 @@ export async function readAffiliateMatches(
             creators: (going.get(row.campaignId) ?? []).filter((id) => id !== row.associationId).length,
           }
         : null,
+      plans: content.plans,
     });
   }
   return { profile, pitches };

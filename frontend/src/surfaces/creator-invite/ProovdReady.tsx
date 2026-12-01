@@ -16,10 +16,15 @@ import './proovd-ready.css';
  * cards and the hooks and social media kit cards; Resources has the creator library's books. The founder's
  * application shows it under the founder's materials, and the pitch on its own beat before the heads-up.
  */
-export function ProovdReady({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
+export function ProovdReady({ invite, pitch, compact = false }: {
+  invite: Invite;
+  pitch: Pitch;
+  /** The pitch's own beat, on one screen (2026-12-01): the cards smaller, their buttons side by side with short words. */
+  compact?: boolean;
+}) {
   const library = useId();
-  return <div className="ci-ready">
-    <ScriptCards invite={invite} pitch={pitch} />
+  return <div className={`ci-ready${compact ? ' ci-ready--compact' : ''}`}>
+    <ScriptCards invite={invite} pitch={pitch} compact={compact} />
     <Kits invite={invite} pitch={pitch} />
     <h3 className="ci-manage__subtitle" id={library}>The creator library</h3>
     <div className="ci-ready__shelf" role="group" aria-labelledby={library}><GuideShelf /></div>
@@ -42,7 +47,7 @@ export function useZipDownload(files: readonly KitFile[], name: string) {
 }
 
 /** A card for each script, 15, 30 and 90 seconds: what it is, and a way to copy it or take it as a file. */
-export function ScriptCards({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
+export function ScriptCards({ invite, pitch, compact = false }: { invite: Invite; pitch: Pitch; compact?: boolean }) {
   const scripts = useMemo(() => scriptsFor(pitch), [pitch]);
   const link = linkText(invite, pitch);
   const [copied, setCopied] = useState<number | null>(null);
@@ -75,10 +80,10 @@ export function ScriptCards({ invite, pitch }: { invite: Invite; pitch: Pitch })
             <div className="ci-manage__script-actions">
               <button type="button" className={`ci-manage__script-copy${copied === script.seconds ? ' is-copied' : ''}`} onClick={() => void copyScript(script.seconds, text)}>
                 {copied === script.seconds ? <CheckIcon /> : <CopyIcon />}
-                <span>{copied === script.seconds ? 'Copied' : 'Copy script'}</span><span className="sr-only">, the {length}</span>
+                <span className="ci-manage__script-word">{copied === script.seconds ? 'Copied' : compact ? 'Copy' : 'Copy script'}</span><span className="sr-only">, the {length}</span>
               </button>
               <button type="button" className="ci-manage__script-get" onClick={() => saveFile(`${slugOf(pitch.product)}-${script.seconds}s-script.txt`, new Blob([`${text}\n`], { type: 'text/plain;charset=utf-8' }))}>
-                <DownloadIcon /><span>Download script</span><span className="sr-only">, the {length}</span>
+                <DownloadIcon /><span className="ci-manage__script-word">{compact ? 'Download' : 'Download script'}</span><span className="sr-only">, the {length}</span>
               </button>
             </div>
           </article>

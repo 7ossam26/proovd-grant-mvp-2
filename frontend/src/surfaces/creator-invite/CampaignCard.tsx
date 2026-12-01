@@ -169,7 +169,7 @@ export function CampaignCard({ invite, pitch, onManage }: { invite: Invite; pitc
         <span
           className={`ci-ccard__mark${podium ? ' ci-ccard__mark--medal' : ''}`}
           {...(podium ? glintData(podium.ring.stops) : {})}
-          style={podium ? { background: shine(podium.ring.angle, podium.ring.stops, podium.ring.color, podium.pill.glow) } : undefined}
+          style={podium ? { background: shine(podium.ring.angle, podium.ring.stops, podium.ring.color, onPage(podium.ring.color, podium.pill.glow)), '--medal-edge': podium.ring.color } as CSSProperties : undefined}
         >
           <span className={`ci-ccard__face${pitch.logo ? ' ci-ccard__face--logo' : ''}`}>
             {pitch.logo ? <img src={pitch.logo} alt="" /> : <FounderFace pitch={pitch} />}
@@ -190,7 +190,7 @@ export function CampaignCard({ invite, pitch, onManage }: { invite: Invite; pitc
                   className="ci-ccard__rank ci-ccard__rank--medal"
                   data-land
                   {...glintData(podium.pill.stops)}
-                  style={{ background: shine(podium.pill.angle, podium.pill.stops, podium.pill.color, podium.pill.glow), color: lettering.ink } as CSSProperties}
+                  style={{ background: shine(podium.pill.angle, podium.pill.stops, podium.pill.color, onPage(podium.pill.color, podium.pill.glow)), '--medal-edge': podium.pill.color, color: lettering.ink } as CSSProperties}
                   title={`Where you stand among ${pitch.product}’s creators, by sales`}
                 >
                   <span className="ci-ccard__rank-ink" style={{ backgroundImage: shimmer(podium.pill.angle, podium.pill.stops, lettering.ink, lettering.shimmer) }}>
@@ -411,6 +411,14 @@ export function PostForm({ pitch, initial, opened = false, allowUpload = false, 
 }
 
 /* ── Arriving ─────────────────────────────────────────────────────────── */
+
+/**
+ * A medal's highlight on the dashboard's pale page (2026-12-01, the owner: "the gradients glitch on these in the aff
+ * dashboards"). The podium's pure white glint reads against its sky, but here it met the page's own near-white as it
+ * passed the ring's and the pill's edges, and the shapes seemed to break up. So here the highlight is a pale tint of
+ * the medal, and each keeps an edge in its own colour (`--medal-edge`, campaign-card.css) the whole way round.
+ */
+const onPage = (color: string, glow: string) => `color-mix(in srgb, ${glow} 68%, ${color})`;
 
 /**
  * The campaigns arrive as every homepage card does (`card-reveal.ts`), and as

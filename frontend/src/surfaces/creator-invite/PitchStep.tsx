@@ -6,6 +6,7 @@ import { invitePath, useInvite, type Invite } from './invite.js';
 import { EFFORT_FILL, goalAcross, goalWords, pitchesFor, progressAt, stagesOf, type Pitch, type PitchStage } from './pitches.js';
 import { ExpandImageIcon, ShowcaseImageViewer } from '../founder-flow/ShowcaseImageViewer.js';
 import { ProovdReady } from './ProovdReady.js';
+import { PitchPricing } from './PitchPricing.js';
 import './pitch.css';
 
 /**
@@ -23,7 +24,10 @@ const HINTS: Partial<Record<PitchStage, readonly [click: string, tap: string]>> 
   cake: ['Click anywhere to continue', 'Tap anywhere to continue'],
   headstart: ['Click anywhere to continue', 'Tap anywhere to continue'],
   story: ['Click anywhere to continue', 'Tap anywhere to continue'],
-  // Proovd's beat scrolls, so it has the Continue button and no hint (2026-11-30).
+  // On one screen now, and moved on like the rest (2026-12-01, the owner: "instead of this continue button make it so
+  // its click anywhere to continue like the rest").
+  ready: ['Click anywhere to continue', 'Tap anywhere to continue'],
+  pricing: ['Click anywhere to continue', 'Tap anywhere to continue'],
   headsup: ['one last click...', 'one last tap...'],
 };
 /** A finger, not a mouse: the hints say "tap". */
@@ -196,12 +200,23 @@ function Beat({ stage, invite, pitch, index, count }: { stage: PitchStage; invit
   /*
    * What Proovd made ready for the campaign (2026-11-30, the owner: "add the ready for you from proovd as a screen
    * in the pitch itself"): the same cards the founder's application and the campaign's own page have, and the
-   * creator library. It is longer than a screen, so the beat scrolls, and Continue moves on.
+   * creator library. Since 2026-12-01 ("make these smaller so they all fit in one screen no scrolling") all of it on
+   * one screen, the cards made compact, and a click anywhere else moves on as on every other beat.
    */
   if (stage === 'ready') return <div className="ci-pitch__ready">
     <h1 data-pitch-in>Ready for you from Proovd</h1>
     <p className="ci-pitch__ready-lead" data-pitch-in>Scripts, hooks and guides for {pitch.product}. Take them now, or find them on its page and in Resources once you accept.</p>
-    <div data-pitch-in><ProovdReady invite={invite} pitch={pitch} /></div>
+    <div data-pitch-in><ProovdReady invite={invite} pitch={pitch} compact /></div>
+  </div>;
+
+  /* What backers pay (2026-12-01): the campaign's plans, as the Founder's live preview draws them. */
+  if (stage === 'pricing') return <div className="ci-pitch__pricing">
+    <h1 data-pitch-in>What backers pay</h1>
+    <p className="ci-pitch__ready-lead" data-pitch-in>
+      {pitch.product}’s plans, as backers see them on its page.
+      {pitch.commission != null && <> You earn {pitch.commission}% of every sale through your link.</>}
+    </p>
+    <div className="ci-pitch__pricing-plans" data-pitch-in><PitchPricing pitch={pitch} /></div>
   </div>;
 
   return <div className="ci-pitch__headsup">

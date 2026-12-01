@@ -930,6 +930,20 @@ export interface AccountPitch {
   posts: AccountPost[];
   /** The campaign's goal: how many backers it needs, in how many days (2026-11-29). Null while none is set. */
   goal?: { backers: number; days: number; creators?: number } | null;
+  /** The campaign's plans, as its page sells them (2026-12-01). Absent from an older reply. */
+  plans?: AccountPlan[];
+}
+
+/** One of a campaign's plans, as its page has it: prices in whole cents, one line per perk. */
+export interface AccountPlan {
+  id: string;
+  title: string;
+  priceCents: string;
+  afterLaunchPriceCents: string | null;
+  /** `month`, `year`, `both`, the Founder's own words, or null. */
+  billingPeriod: string | null;
+  features: string[];
+  description: string | null;
 }
 
 /** A post an account handed in, and where Proovd's check of it stands (§17). */
