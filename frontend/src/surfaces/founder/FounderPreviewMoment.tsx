@@ -19,8 +19,9 @@
  * recap plays there.
  *
  * The load is for show, and always takes the same seven seconds (the user: "a
- * fake load", first five seconds, then "make it 7 seconds"); nothing is measured. A click, Enter,
- * Space or Escape moves the loading on at once, to the recap. The recap has
+ * fake load", first five seconds, then "make it 7 seconds"); nothing is measured. Enter, Space or
+ * Escape moves the loading on at once, to the recap, and so does its Continue, which only a keyboard reaches. A click
+ * does not (2026-12-01, the owner: "when you click on the loading screen it skips that shouldn't happen"). The recap has
  * its own way past, "Skip Recap", and Escape. With motion off the loader
  * stands as it ends up, sticker and sentence side by side, while the count
  * runs, and the recap's parts then stand in turn.
@@ -397,7 +398,7 @@ export function PreviewMoment({ label, sentence, recap, onGone, fromNight = fals
     advance.current();
   };
 
-  return createPortal(<section className="fp-moment" ref={root} aria-label={label} tabIndex={-1} data-phase="load" onClick={() => advance.current()} onKeyDown={onKeyDown}>
+  return createPortal(<section className="fp-moment" ref={root} aria-label={label} tabIndex={-1} data-phase="load" onKeyDown={onKeyDown}>
     <div className="fp-moment__sky" data-sky><img src={SKY} alt="" /></div>
     {/* The recap is on the sky from the start, under the night, so that the night lifting is what shows it. */}
     <Recap data={recap} />
@@ -417,7 +418,7 @@ export function PreviewMoment({ label, sentence, recap, onGone, fromNight = fals
       {/* DEMO, between the loading and the recap: one word, moving as one. */}
       <p className="fp-demo" data-demo aria-hidden="true"><span data-demo-word>DEMO</span></p>
     </div>
-    <button type="button" className="fp-moment__next">Continue</button>
+    <button type="button" className="fp-moment__next" onClick={() => advance.current()}>Continue</button>
     <SkipRecap onSkip={() => skip.current()} />
   </section>, document.body);
 }

@@ -46,6 +46,9 @@ describe('security headers', () => {
     expect(policy).toContain("frame-src 'self' https://www.youtube-nocookie.com https://www.tiktok.com https://www.instagram.com https://open.spotify.com https://embed.podcasts.apple.com");
     expect(policy).toContain("img-src 'self' data: https://i.ytimg.com https://*.mzstatic.com https://i.scdn.co https://pbs.twimg.com");
     expect(policy).toContain("media-src 'self' data: https:");
+    // A community post's video from its page can be Vimeo's (2026-12-02): its player and its stills.
+    expect(policy.split(';').find(rule => rule.trim().startsWith('frame-src'))).toContain('https://player.vimeo.com');
+    expect(policy.split(';').find(rule => rule.trim().startsWith('img-src'))).toContain('https://i.vimeocdn.com');
     expect(policy).toContain("default-src 'self'");
     // The supplied dashboard is a document of its own and frames nothing.
     const dashboard = await request(appWithSecurityHeaders()).get('/founder-dashboard-final.html');

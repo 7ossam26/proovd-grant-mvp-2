@@ -1,6 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { PostFace, PostPreviewButton } from '../../components/PostContent.js';
 import { PostFilePicker, postFileProblem } from '../../components/PostFilePicker.js';
+import { LayoutCrop, pictureFramesOf, type LayoutCrops } from '../../components/PictureCrop.js';
+import { directPostType } from '@proovd/shared';
 import { AdminRequestError } from '../../features/admin/api.js';
 import { uploadAffiliatePost } from '../creator/api.js';
 import { supportMailto } from '../../features/public/states.js';
@@ -13,6 +15,7 @@ import { formatTick, type ArtCrop, type LeaderboardCreator } from '../founder/fo
 import { HomeKitProvider, useHomeKit } from '../founder/home-kit.js';
 import { CheckIcon, CopyIcon, LinkIcon, PostForm, PostWords } from './CampaignCard.js';
 import { useScrollToHash } from './scroll-to-hash.js';
+import { AFFILIATE_PLACES } from './PostPicturePicker.js';
 import { AskFounder } from './AskFounder.js';
 import { Kits, ScriptCards, useZipDownload } from './ProovdReady.js';
 import {
@@ -290,14 +293,18 @@ function Posts({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
  * across its foot, then what it is and when it was handed in, and what the
  * founder said about it. One just handed in waits for its still and figures.
  */
-/** Where Proovd's check of an account's post stands (§17), in the Creator's words. */
-const POST_CHECK: Record<string, string> = {
-  submitted: 'Proovd will check it soon',
-  passed: 'Checked by Proovd',
-  correction_needed: 'Proovd asked for a change',
-  rejected: 'Not accepted by Proovd',
+/**
+ * Where Proovd's check of an account's post stands (§17), in the Creator's words (2026-12-02, the owner: "make the
+ * status' awaiting approval, approved & live, and change requested: [The change]"), and the colour it is said in.
+ */
+// `approved`, not `live`: the site's own `.is-live` rings whatever carries it.
+const POST_CHECK: Record<string, { word: string; tone: 'waiting' | 'approved' | 'change' | 'off' }> = {
+  submitted: { word: 'Awaiting approval', tone: 'waiting' },
+  passed: { word: 'Approved & live', tone: 'approved' },
+  correction_needed: { word: 'Change requested', tone: 'change' },
+  rejected: { word: 'Not approved', tone: 'off' },
   // Accepted, then taken off by Admin (2026-11-20): it stays in their list, saying so.
-  removed: 'Removed by Proovd',
+  removed: { word: 'Removed by Proovd', tone: 'off' },
 };
 
 function Post({ invite, post, pitch, onChanged }: { invite: Invite; post: CampaignPost; pitch: Pitch; onChanged: () => void }) {
@@ -308,7 +315,7 @@ function Post({ invite, post, pitch, onChanged }: { invite: Invite; post: Campai
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const changeable = Boolean(post.own) && canChangePost(post);
-  const check = post.status ? POST_CHECK[post.status] ?? 'Handed in' : null;
+  const check = post.status ? POST_CHECK[post.status] ?? { word: 'Handed in', tone: 'waiting' as const } : null;
   const failed = (caught: unknown, fallback: string) => {
     const detail = caught instanceof AdminRequestError ? caught.detail : null;
     setProblem([detail?.whatHappened, detail?.next].filter(Boolean).join(' ') || fallback);
@@ -325,14 +332,21 @@ function Post({ invite, post, pitch, onChanged }: { invite: Invite; post: Campai
     }
   };
   return <li className="ci-manage__post" data-mode={mode === 'view' ? undefined : mode}>
+    {/* Where Proovd's check stands, in a row of its own above the post, never laid over it (2026-12-02, the owner:
+        "make the pills not be ontop of something"). A change asked for says what it is, wrapping as long as it is. */}
+    {check
+      ? <p className={`ci-manage__post-status is-${check.tone}`}>
+          <span className="ci-manage__post-status-word">{check.word}{check.tone === 'change' && post.correction ? ':' : ''}</span>
+          {check.tone === 'change' && post.correction ? <span className="ci-manage__post-status-change"> {post.correction}</span> : null}
+        </p>
+      : !post.thumb ? <p className="ci-manage__post-status is-quiet"><span className="ci-manage__post-status-word">Its views and clicks show here soon</span></p> : null}
     <div className={`ci-manage__post-thumb${post.thumb ? '' : ' is-own'}`}>
       {post.thumb
         ? <a href={post.url} target="_blank" rel="noreferrer" tabIndex={-1} aria-hidden="true"><img src={post.thumb} alt="" loading="lazy" /><PlayMark /></a>
         // The post itself, while it waits for its still and figures (2026-11-30, the owner: "I also need to be able to
-        // see it even if proovd will check it"). Where Proovd's check stands is a small label on it.
+        // see it even if proovd will check it"). Where Proovd's check stands is said above it.
         : <PostFace url={post.url} label={name} />}
       {post.thumb && <span className="ci-manage__post-badge" aria-hidden="true">{mark}</span>}
-      {!post.thumb && <span className="ci-manage__post-check">{check ?? 'Its views and clicks show here soon'}</span>}
       {post.views !== null && post.clicks !== null && <dl className="ci-manage__post-figures">
         <div><dt>Views</dt><dd>{formatTick(post.views)}</dd></div>
         <div><dt>Link clicks</dt><dd>{post.clicks.toLocaleString('en-US')}</dd></div>
@@ -358,11 +372,14 @@ function Post({ invite, post, pitch, onChanged }: { invite: Invite; post: Campai
                 </div>
               </div>
             : <div className="ci-manage__post-actions">
-                <button type="button" className="ci-manage__post-act" onClick={() => { setMode('edit'); setProblem(null); }}>Edit<span className="sr-only"> {name}</span></button>
-                <button type="button" className="ci-manage__post-act" onClick={() => { setMode('remove'); setProblem(null); }}>Remove<span className="sr-only"> {name}</span></button>
+                {/* Edit with its pencil, Remove in the dashboard's red (2026-12-02, the owner: "add an edit icon to the edit
+                    and the remove make it red"). */}
+                <button type="button" className="ci-manage__post-act" onClick={() => { setMode('edit'); setProblem(null); }}><PencilIcon />Edit<span className="sr-only"> {name}</span></button>
+                <button type="button" className="ci-manage__post-act is-danger" onClick={() => { setMode('remove'); setProblem(null); }}>Remove<span className="sr-only"> {name}</span></button>
               </div>)}
           {problem && <p className="ci-manage__post-problem" role="alert">{problem}</p>}
         </>}
+    {/* Only comments there are: none says nothing (2026-12-02, the owner, of "No comments from … yet": "remove these"). */}
     {post.notes.length > 0
       ? <ul className="ci-manage__notes" aria-label={`${founder}’s comments`}>
           {post.notes.map(note => <li key={note.at} className="ci-manage__note">
@@ -373,7 +390,7 @@ function Post({ invite, post, pitch, onChanged }: { invite: Invite; post: Campai
             </div>
           </li>)}
         </ul>
-      : <p className="ci-manage__no-notes">No comments from {founder} yet.</p>}
+      : null}
   </li>;
 }
 
@@ -385,6 +402,10 @@ function Post({ invite, post, pitch, onChanged }: { invite: Invite; post: Campai
 function PostEdit({ invite, pitch, post, onCancel, onSaved }: { invite: Invite; pitch: Pitch; post: CampaignPost; onCancel: () => void; onSaved: () => void }) {
   const [caption, setCaption] = useState(post.caption ?? '');
   const [description, setDescription] = useState(post.description ?? '');
+  // A picture handed in as the post itself is framed here too (2026-12-01): as Live Posts draws it.
+  const picture = /^image\//.test(directPostType(post.url) ?? '') ? post.url : null;
+  // In each of the dashboard's two places (2026-12-02): Live Posts, and Active posts.
+  const [crops, setCrops] = useState<LayoutCrops>({ live: post.pictureCrop ?? null, tile: post.pictureCropTile ?? null });
   const [link, setLink] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -406,7 +427,11 @@ function PostEdit({ invite, pitch, post, onCancel, onSaved }: { invite: Invite; 
         await handInPost(invite, pitch, { url, platform, at: new Date().toISOString(), ...(caption.trim() ? { caption: caption.trim() } : {}), ...(description.trim() ? { description: description.trim() } : {}) });
         if (url !== post.url) await removePost(invite, pitch, postKey(post));
       } else {
-        await editPost(invite, pitch, postKey(post), { caption: caption.trim(), description: description.trim(), platform: post.platform });
+        const reframed = picture ? {
+          ...(JSON.stringify(crops.live) !== JSON.stringify(post.pictureCrop ?? null) ? { pictureCrop: crops.live } : {}),
+          ...(JSON.stringify(crops.tile) !== JSON.stringify(post.pictureCropTile ?? null) ? { pictureCropTile: crops.tile } : {}),
+        } : {};
+        await editPost(invite, pitch, postKey(post), { caption: caption.trim(), description: description.trim(), platform: post.platform, ...reframed });
       }
       onSaved();
     } catch (caught: unknown) {
@@ -416,7 +441,12 @@ function PostEdit({ invite, pitch, post, onCancel, onSaved }: { invite: Invite; 
     }
   };
   return <form className="ci-manage__post-edit ci-ccard__compose" onSubmit={event => void save(event)} noValidate aria-label="Edit your post" aria-busy={busy || undefined}>
-    <PostWords caption={caption} description={description} founder={pitch.founder} disabled={busy} onCaption={setCaption} onDescription={setDescription} />
+    {/* A newsletter has no caption or description: its picture stands for it (2026-12-01). */}
+    {post.platform !== 'newsletter' && <PostWords caption={caption} description={description} founder={pitch.founder} disabled={busy} onCaption={setCaption} onDescription={setDescription} />}
+    {picture && <div className="ci-picture">
+      <p className="ci-picture__label">How it shows</p>
+      <LayoutCrop src={picture} frames={pictureFramesOf(post.platform)} crops={crops} places={AFFILIATE_PLACES} label="Frame your picture" disabled={busy} onChange={(layout, crop) => setCrops(now => ({ ...now, [layout]: crop }))} />
+    </div>}
     <label className="ci-post-words__field">
       <span>Swap in a different post</span>
       <input type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} value={link} disabled={busy || !!file}
@@ -641,6 +671,9 @@ function ArrowIcon() {
 }
 function OutIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8M9 8h7v7" /></svg>;
+}
+function PencilIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4.2L19 9.2a2.1 2.1 0 0 0 0-3L17.8 5a2.1 2.1 0 0 0-3 0L4 15.8V20ZM13.5 6.5l4 4" /></svg>;
 }
 function DownloadIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg>;

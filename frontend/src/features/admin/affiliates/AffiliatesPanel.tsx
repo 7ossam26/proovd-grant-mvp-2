@@ -65,6 +65,7 @@ import {
   percentLabel,
   removeCampaignMatch,
   removePost,
+  editPostWords,
   setAffiliatePhoto,
   setAffiliateShowcase,
   setStatOrder,
@@ -984,6 +985,7 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                       <MatchPosts
                         posts={row.posts}
                         who={first}
+                        maker={{ name, handle: record.handle, platform: record.platform, photo: record.photo }}
                         state={row.state}
                         busy={busy}
                         onDecide={(post, outcome, detail) =>
@@ -1001,6 +1003,7 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                           )
                         }
                         onMoveStill={keepPostStill}
+                        onEditWords={(post, words) => settle(() => editPostWords(post.id, words), `What ${first}’s ${postName(post)} for ${founder} says is saved.`)}
                         sim={{
                           // One day for the whole campaign: it starts at Day 1 with the first post accepted.
                           day: row.simDay ?? null,

@@ -31,11 +31,11 @@ export type GsapTimeline = {
 /** GSAP when motion is on; null for reduced motion or a page without the runtime. */
 export const inviteGsap = (): Gsap | null => (motionLive() ? (window as unknown as { gsap?: Gsap }).gsap ?? null : null);
 
-/** Fade the page's stage, then go: the flow's one way forward. */
+/** Fade the page's stage, then go: the flow's one way forward. `state` goes with it, for where to open there. */
 export function useLeave() {
   const navigate = useNavigate();
-  return useCallback((stage: HTMLElement | null, to: string) => {
-    pageExit(stage, () => { void navigate(to); });
+  return useCallback((stage: HTMLElement | null, to: string, state?: unknown) => {
+    pageExit(stage, () => { void navigate(to, state === undefined ? undefined : { state }); });
   }, [navigate]);
 }
 
@@ -128,6 +128,7 @@ export function CalendarMark({ className }: { className: string }) {
 export function PlatformIcon({ platform }: { platform: string | null }) {
   if (platform === 'youtube') return <svg className="ci-icon" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#ff0000" /><path d="M11 5.6v8.8l7.6-4.4z" fill="#fff" /></svg>;
   if (platform === 'tiktok') return <svg className="ci-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 3c.4 2.2 1.8 3.7 4 4v3.1a7.3 7.3 0 0 1-4-1.2v6.3A6.1 6.1 0 1 1 10.5 9v3.2a3 3 0 1 0 2.9 3V3h3.2Z" fill="#111" /></svg>;
+  if (platform === 'x') return <svg className="ci-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 3h3.1l-6.8 7.8L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8zm-1.1 16.2h1.7L7.4 4.7H5.6z" fill="#111" /></svg>;
   if (platform === 'instagram') return <svg className="ci-icon" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="ci-ig" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#f9b13a" /><stop offset=".5" stopColor="#e1306c" /><stop offset="1" stopColor="#7b3fe4" /></linearGradient></defs><rect x="2" y="2" width="20" height="20" rx="6" fill="url(#ci-ig)" /><circle cx="12" cy="12" r="4.3" fill="none" stroke="#fff" strokeWidth="2" /><circle cx="17.4" cy="6.6" r="1.3" fill="#fff" /></svg>;
   // A podcast is Spotify's mark on the affiliate's side (2026-11-29, the owner), as the Founder's side already draws it (ChannelLogo).
   if (platform === 'podcast') return <img className="ci-icon" src="/assets/social-spotify.svg" alt="" />;

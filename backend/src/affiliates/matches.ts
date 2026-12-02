@@ -63,6 +63,7 @@ import { formalPitchAssetCampaign } from './decisions.js';
 import { pitchMedia } from './pitch-media.js';
 import type { ObjectStorage } from '../storage/object-storage.js';
 import { validPostUpload } from '../live/post-media.js';
+import { postUploadRef } from '../live/post-file-types.js';
 import { randomBytes } from 'node:crypto';
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
@@ -88,7 +89,11 @@ import { CAMPAIGN_RUN_DAYS } from '../campaign/logic.js';
 import { readSimDay } from '../campaign/sim.js';
 import { FIRST_POST_CHECK_KEYS } from '../launch/logic.js';
 import { removeAcceptedPost, verifyPost } from '../launch/post-verification.js';
-import { adminPostStillAddress, isStillPosition, setPostStillPosition, stillForList } from '../live/post-stills.js';
+import { keptXPost, xPostAddress, type KeptXPost } from './x-post.js';
+import { keptEpisode, type KeptEpisode } from './podcast-episode.js';
+import { MOST_PAGE_VIDEOS, pageVideoOf, type PageVideo } from './page-videos.js';
+import { adminPostStillAddress, articleSummary, holdPagePicture, isStillPosition, pictureCropOf, readPageMedia, setPostStillCrop, setPostStillPosition, stillForList, type ArticleSummary, type PictureCrop, type PictureLayout } from '../live/post-stills.js';
+import type { WebGet } from './public-web.js';
 import { recordAdminOffer, withdrawAdminOffer, type PanelActor } from '../founders/panel/service.js';
 import { assignProspectToCampaign } from './workspace/mutations.js';
 import { transitionAssociation } from './recruitment.js';
@@ -97,7 +102,7 @@ import { channelTileOf } from './signup.js';
 import { directoryAudience } from './audience.js';
 import { correctOwnProfileField } from './creator-settings.js';
 import { EMPTY_SHOWCASE, type AffiliateShowcase } from './showcase-shape.js';
-import { readShowcase, readShowcases } from './showcase.js';
+import { readShowcase, readShowcases, readSitePicture } from './showcase.js';
 import { tellFounder } from '../founder-notifications/feed.js';
 
 type Executor = Pick<Database, 'select' | 'insert' | 'update' | 'delete'>;
@@ -298,6 +303,16 @@ export interface MatchPost {
   /** The affiliate's own words about it (2026-11-30): a caption, and where and how it went out. Null when not written. */
   caption: string | null;
   description: string | null;
+  /** How its picture is framed on a dashboard (2026-12-01, 0119); null is its middle, filling the frame. */
+  stillCrop: PictureCrop | null;
+  /** How its picture is framed in Active posts (2026-12-02, 0120); `stillCrop` is Live Posts'. */
+  stillCropTile: PictureCrop | null;
+  /**
+   * The change Proovd asked for, in Admin's own words, while it is asked for (`correction_needed`, §17: the
+   * correction is between Proovd and the affiliate); null otherwise (2026-12-02, the owner: "change requested: [The
+   * change]").
+   */
+  correction: string | null;
 }
 
 /** A submission row as a post. */
@@ -309,6 +324,9 @@ const postOf = (row: typeof creatorPostSubmissions.$inferSelect): MatchPost => (
   status: row.status,
   caption: row.caption,
   description: row.description,
+  stillCrop: pictureCropOf(row.stillCrop),
+  stillCropTile: pictureCropOf(row.stillCropTile),
+  correction: row.status === 'correction_needed' ? row.correctionDetail : null,
 });
 
 /**
@@ -325,6 +343,20 @@ export interface AdminMatchPost extends MatchPost {
   stillX: number | null;
   /** The affiliate took it back themselves (2026-11-30): it is `removed`, and their own list leaves it off. */
   withdrawn: boolean;
+  /**
+   * An accepted post that is writing (2026-12-01): its title, where it is from and when, as its Founder's dashboard
+   * draws its card, so Admin's look at how the post shows there (`FounderHomePreview`) says the same. Null otherwise.
+   */
+  article: ArticleSummary | null;
+  /**
+   * A post that went out on X, as X hands it over (2026-12-02): who posted it, its words and attachments, and the post
+   * it quotes, so Admin's look at its card says what the Founder's will. Absent until it is read, and for any other post.
+   */
+  xPost?: KeptXPost;
+  /** A podcast episode as Spotify and Apple say it (2026-12-02): its title, show, length and sound. Absent until read. */
+  episode?: KeptEpisode;
+  /** The video a community's post is shown by, chosen from its page (2026-12-02); absent for any other post. */
+  chosenVideo?: PageVideo;
 }
 
 /** An accepted post Admin took off afterwards: it is listed with that state and counts nowhere. */
@@ -350,6 +382,14 @@ async function postsOf(db: Executor, associationIds: readonly string[]): Promise
       caption: creatorPostSubmissions.caption,
       description: creatorPostSubmissions.description,
       withdrawnAt: creatorPostSubmissions.withdrawnAt,
+      article: creatorPostSubmissions.article,
+      stillChosen: creatorPostSubmissions.stillChosen,
+      stillCrop: creatorPostSubmissions.stillCrop,
+      stillCropTile: creatorPostSubmissions.stillCropTile,
+      correctionDetail: creatorPostSubmissions.correctionDetail,
+      xPost: creatorPostSubmissions.xPost,
+      episode: creatorPostSubmissions.episode,
+      chosenVideo: creatorPostSubmissions.chosenVideo,
     })
     .from(creatorPostSubmissions)
     .where(inArray(creatorPostSubmissions.associationId, [...new Set(associationIds)]))
@@ -365,9 +405,21 @@ async function postsOf(db: Executor, associationIds: readonly string[]): Promise
       status: row.status,
       caption: row.caption,
       description: row.description,
-      still: accepted ? adminPostStillAddress(row.id, row.still) : null,
+      // Its picture, as its affiliate chose it or as it was read from its page when it was handed in (2026-12-01):
+      // Admin's to see while checking the post, so the look at how it will show on the dashboard has it.
+      still: row.status === REMOVED ? null : adminPostStillAddress(row.id, row.still),
       stillX: accepted ? row.stillX : null,
+      stillCrop: pictureCropOf(row.stillCrop),
+      stillCropTile: pictureCropOf(row.stillCropTile),
+      correction: row.status === 'correction_needed' ? row.correctionDetail : null,
       withdrawn: row.withdrawnAt !== null,
+      // Its title, once its page has been read: on a post waiting to be checked too (2026-12-01), so Admin's look at
+      // how it will show on the dashboard has it.
+      // A post on X is never writing to read (2026-12-02): its page's title is only who posted it.
+      article: row.withdrawnAt || xPostAddress(row.url) ? null : articleSummary(row.article),
+      ...(() => { const xPost = row.withdrawnAt ? null : keptXPost(row.xPost); return xPost ? { xPost } : {}; })(),
+      ...(() => { const episode = row.withdrawnAt ? null : keptEpisode(row.episode); return episode ? { episode } : {}; })(),
+      ...(() => { const chosenVideo = row.withdrawnAt ? null : pageVideoOf(row.chosenVideo); return chosenVideo ? { chosenVideo } : {}; })(),
     });
     out.set(row.associationId, list);
   }
@@ -377,6 +429,9 @@ async function postsOf(db: Executor, associationIds: readonly string[]): Promise
 /** A post as the affiliate's own list carries it: what they handed in and where its check stands, and nothing of Admin's. */
 const ownPost = (post: AdminMatchPost): MatchPost => ({
   id: post.id, url: post.url, channel: post.channel, submittedAt: post.submittedAt, status: post.status, caption: post.caption, description: post.description,
+  stillCrop: post.stillCrop,
+  stillCropTile: post.stillCropTile,
+  correction: post.correction,
 });
 
 /* ── Admin: the affiliates set for one Founder ────────────────────────────── */
@@ -2104,17 +2159,48 @@ const isWebAddress = (value: string): boolean => {
  */
 export async function submitMatchPost(
   db: Database,
-  input: { userId: string; associationId: string; url: unknown; channel: unknown; caption?: unknown; description?: unknown },
+  input: { userId: string; associationId: string; url: unknown; channel: unknown; caption?: unknown; description?: unknown; picture?: unknown; pictureCrop?: unknown; pictureCropTile?: unknown; video?: unknown },
   storage?: ObjectStorage,
+  web?: WebGet,
 ): Promise<{ ok: true; post: MatchPost; campaignId: string; alreadyHandedIn: boolean } | MatchRefusal> {
   const match = await ownMatch(db, input.userId, input.associationId);
   if (!match) return NOT_YOURS();
+  return handInPost(db, match, input, `user:${input.userId}`, storage, web);
+}
+
+/**
+ * Admin hands a post in for an affiliate (2026-12-02, the owner: "you should also be able to post for an affiliate
+ * from the admin dash"): as the affiliate would, for one of a Founder's partnerships that is on, recorded as Admin's.
+ * It is checked as any post is: it waits for Accept or Ask for a change, as theirs do.
+ */
+export async function adminSubmitMatchPost(
+  db: Database,
+  input: { adminId: string; campaignId: string; associationId: string; url: unknown; channel: unknown; caption?: unknown; description?: unknown },
+  storage?: ObjectStorage,
+  web?: WebGet,
+): Promise<{ ok: true; post: MatchPost; campaignId: string; alreadyHandedIn: boolean } | MatchRefusal> {
+  const NOT_SET = () => refuse('not_found', 'That affiliate is not set for this Founder.', 'Reload the page. Nothing was handed in.');
+  if (!isId(input.associationId) || !isId(input.campaignId)) return NOT_SET();
+  const [match] = await currentMatchRows(db, and(eq(campaignAffiliateAssociations.id, input.associationId), eq(campaignAffiliateAssociations.campaignId, input.campaignId))!);
+  if (!match) return NOT_SET();
+  return handInPost(db, match, input, `admin:${input.adminId}`, storage, web);
+}
+
+/** A post handed in for one partnership, by its affiliate or by Admin for them (`actor`). */
+async function handInPost(
+  db: Database,
+  match: MatchRow,
+  input: { url: unknown; channel: unknown; caption?: unknown; description?: unknown; picture?: unknown; pictureCrop?: unknown; pictureCropTile?: unknown; video?: unknown },
+  actor: string,
+  storage?: ObjectStorage,
+  web?: WebGet,
+): Promise<{ ok: true; post: MatchPost; campaignId: string; alreadyHandedIn: boolean } | MatchRefusal> {
   if (stateOf(match) !== 'matched') {
     return refuse('not_matched', 'Posts are handed in once you and the founder have both accepted.', 'Nothing was handed in.');
   }
   const url = text(input.url);
   const upload = url?.startsWith('/api/post-media/');
-  if (upload && !await validPostUpload(storage, input.associationId, url)) {
+  if (upload && !await validPostUpload(storage, match.associationId, url)) {
     return refuse('invalid_value', 'The file could not be verified. Choose the original file and try again.', 'Nothing was handed in.');
   }
   if (!url || url.length > 2000 || (!upload && !isWebAddress(url))) {
@@ -2123,7 +2209,22 @@ export async function submitMatchPost(
   const channel = typeof input.channel === 'string' && POST_CHANNELS.has(input.channel) ? input.channel : null;
   const words = postWords(input);
   if (!words.ok) return refuse('invalid_value', words.message, 'Nothing was handed in.');
-  const actor = `user:${input.userId}`;
+  const crop = framingOf(input.pictureCrop);
+  const tileCrop = framingOf(input.pictureCropTile);
+  if (crop === false || tileCrop === false) return refuse('invalid_value', 'How the picture is framed could not be read.', 'Nothing was handed in. Frame it again.');
+  const picture = await chosenPicture(input.picture, match.associationId, storage, web);
+  if (picture === false) {
+    return refuse('unreadable', 'That picture could not be read.', 'Nothing was handed in. Choose another picture, or upload one.');
+  }
+  // What they said of its picture (2026-12-01, 0119): one they chose, or none; said nothing, it is read as before.
+  const pictured = picture === undefined ? {} : { still: picture, stillChosen: true };
+  // A community's post shown by a video from its page (2026-12-02, 0123): its poster is the picture above. Sent and
+  // not one of the kinds a page is read for, nothing is handed in.
+  const video = input.video === undefined || input.video === null ? null : pageVideoOf(input.video);
+  if (input.video !== undefined && input.video !== null && !video) {
+    return refuse('invalid_value', 'That video could not be read.', 'Nothing was handed in. Choose another, or a picture.');
+  }
+  const byAdmin = actor.startsWith('admin:');
 
   const [inserted] = await db
     .insert(creatorPostSubmissions)
@@ -2134,6 +2235,10 @@ export async function submitMatchPost(
       channel,
       caption: words.caption,
       description: words.description,
+      ...pictured,
+      ...(video ? { chosenVideo: video } : {}),
+      ...(crop ? { stillCrop: crop } : {}),
+      ...(tileCrop ? { stillCropTile: tileCrop } : {}),
       submittedAt: new Date(),
       submittedBy: actor,
     })
@@ -2145,7 +2250,9 @@ export async function submitMatchPost(
       targetType: 'campaign_affiliate_association',
       targetId: match.associationId,
       action: 'creator_post.submitted',
-      internalReason: 'Post handed in by a matched affiliate, for Proovd to see and check (§17).',
+      internalReason: byAdmin
+        ? 'Post handed in by Admin for a matched affiliate, for Proovd to check as any post is (§17).'
+        : 'Post handed in by a matched affiliate, for Proovd to see and check (§17).',
       priorValue: null,
       newValue: { submissionId: inserted.id, postUrl: url },
     });
@@ -2170,7 +2277,7 @@ export async function submitMatchPost(
   if (!inserted && row?.withdrawnAt) {
     const [back] = await db
       .update(creatorPostSubmissions)
-      .set({ withdrawnAt: null, status: 'submitted', channel: channel ?? row.channel, caption: words.caption, description: words.description, updatedAt: new Date() })
+      .set({ withdrawnAt: null, status: 'submitted', channel: channel ?? row.channel, caption: words.caption, description: words.description, ...pictured, chosenVideo: video, stillCrop: crop ?? null, stillCropTile: tileCrop ?? null, updatedAt: new Date() })
       .where(eq(creatorPostSubmissions.id, row.id))
       .returning();
     await db.insert(auditEvents).values({
@@ -2199,6 +2306,63 @@ export async function submitMatchPost(
     alreadyHandedIn: !inserted,
     post: postOf(row!),
   };
+}
+
+/**
+ * The picture an affiliate chose for a post as they handed it in (2026-12-01, the owner: a newsletter's picture
+ * chosen from "all pics on that website", or uploaded "if for some reason you can't read any pic off", else "the
+ * placeholder"): one of the page's, held as Proovd holds a still; one they uploaded, by its own address; null for
+ * none; undefined where they said nothing, so it is read from the page as any post's is. False: it could not be had.
+ */
+async function chosenPicture(value: unknown, associationId: string, storage: ObjectStorage | undefined, web: WebGet | undefined): Promise<string | null | undefined | false> {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value !== 'string' || value.length > 2000) return false;
+  if (value.startsWith('/api/post-media/')) {
+    const ref = postUploadRef(value);
+    return ref?.type.startsWith('image/') && await validPostUpload(storage, associationId, value) ? value : false;
+  }
+  if (!isWebAddress(value)) return false;
+  return (await holdPagePicture(value, web)) ?? false;
+}
+
+/** How a picture is framed, as it was sent: none (undefined or null), one (read), or false where it is not one. */
+function framingOf(value: unknown): PictureCrop | null | undefined | false {
+  if (value === undefined || value === null) return value;
+  return pictureCropOf(value) ?? false;
+}
+
+/**
+ * The pictures on a page an affiliate is handing in as a post (2026-12-01): its newsletter's, for them to choose its
+ * picture from. Only for one of their own partnerships, and only a public page's: empty where it could not be read.
+ */
+export async function listMatchPagePictures(
+  db: Database,
+  input: { userId: string; associationId: string; url: unknown },
+  web?: WebGet,
+): Promise<{ ok: true; pictures: string[]; videos: PageVideo[] } | MatchRefusal> {
+  const match = await ownMatch(db, input.userId, input.associationId);
+  if (!match) return NOT_YOURS();
+  const url = text(input.url);
+  if (!url || url.length > 2000 || !isWebAddress(url)) return refuse('invalid_value', 'Paste the whole link to your post, starting with https://');
+  // Its videos too (2026-12-02): a community's post can be shown by one.
+  const media = await readPageMedia(url, web);
+  return { ok: true, pictures: media.pictures.slice(0, MOST_PAGE_PICTURES), videos: media.videos.slice(0, MOST_PAGE_VIDEOS) };
+}
+
+/** As many of a page's pictures as an affiliate is offered. */
+const MOST_PAGE_PICTURES = 24;
+
+/** One of those pictures, for the affiliate's browser to draw: only for one of their own partnerships, only a picture. */
+export async function matchPagePicture(
+  db: Database,
+  input: { userId: string; associationId: string; url: unknown },
+  web?: WebGet,
+): Promise<{ ok: true; type: string; bytes: Buffer } | MatchRefusal> {
+  const match = await ownMatch(db, input.userId, input.associationId);
+  if (!match) return NOT_YOURS();
+  const result = await readSitePicture(input.url, web);
+  return result.ok ? result : refuse('unreadable', 'That picture could not be read.');
 }
 
 /* ── The affiliate's own words about a post, and taking it back (2026-11-30) ─ */
@@ -2263,16 +2427,20 @@ async function ownPostRow(db: Database, input: { userId: string; associationId: 
  */
 export async function editMatchPost(
   db: Database,
-  input: { userId: string; associationId: string; postId: string; caption?: unknown; description?: unknown; channel?: unknown },
+  input: { userId: string; associationId: string; postId: string; caption?: unknown; description?: unknown; channel?: unknown; pictureCrop?: unknown; pictureCropTile?: unknown },
 ): Promise<{ ok: true; post: MatchPost } | MatchRefusal> {
   const found = await ownPostRow(db, input);
   if ('refusal' in found) return found.refusal!;
   const words = postWords(input);
   if (!words.ok) return refuse('invalid_value', words.message);
+  // How its picture is framed (2026-12-01): left as it is unless said; null puts it back to the middle.
+  const crop = framingOf(input.pictureCrop);
+  const tileCrop = framingOf(input.pictureCropTile);
+  if (crop === false || tileCrop === false) return refuse('invalid_value', 'How the picture is framed could not be read.', 'Nothing has changed. Frame it again.');
   const channel = typeof input.channel === 'string' && POST_CHANNELS.has(input.channel) ? input.channel : found.row.channel;
   const [row] = await db
     .update(creatorPostSubmissions)
-    .set({ caption: words.caption, description: words.description, channel, updatedAt: new Date() })
+    .set({ caption: words.caption, description: words.description, channel, ...(crop !== undefined ? { stillCrop: crop } : {}), ...(tileCrop !== undefined ? { stillCropTile: tileCrop } : {}), updatedAt: new Date() })
     .where(eq(creatorPostSubmissions.id, found.row.id))
     .returning();
   await db.insert(auditEvents).values({
@@ -2314,6 +2482,40 @@ export async function withdrawMatchPost(
     newValue: { submissionId: found.row.id, status: REMOVED, withdrawnAt: now.toISOString() },
   });
   return { ok: true };
+}
+
+/**
+ * Admin changes what is written about a post (2026-12-02, the owner: "you should be able to edit this from the admin
+ * dash"): its caption and its description, as its affiliate can, within the same limits. The post itself and Proovd's
+ * check of it stay as they are. Not a post that was removed. In the audit trail with what it said before.
+ */
+export async function adminEditPostWords(
+  db: Database,
+  deps: { audit: AuditWriter },
+  input: { submissionId: string; caption: unknown; description: unknown; actor: string },
+): Promise<{ ok: true; post: MatchPost } | MatchRefusal> {
+  const NO_POST = () => refuse('not_found', 'There is no post at that address.', 'Reload the affiliate to see the posts they handed in. Nothing has changed.');
+  if (!isId(input.submissionId)) return NO_POST();
+  const [row] = await db.select().from(creatorPostSubmissions).where(eq(creatorPostSubmissions.id, input.submissionId)).limit(1);
+  if (!row) return NO_POST();
+  if (row.status === REMOVED) return refuse('not_changeable', 'This post was removed, so what it says can’t be changed.', 'Nothing has changed.');
+  const words = postWords(input);
+  if (!words.ok) return refuse('invalid_value', words.message, 'Nothing has changed.');
+  const [saved] = await db
+    .update(creatorPostSubmissions)
+    .set({ caption: words.caption, description: words.description, updatedAt: new Date() })
+    .where(eq(creatorPostSubmissions.id, row.id))
+    .returning();
+  await deps.audit({
+    action: 'creator_post.words_edited_by_admin',
+    targetType: 'campaign_affiliate_association',
+    targetId: row.associationId,
+    internalReason: 'Admin changed what is written about a post: its caption and description. The post itself and Proovd’s check of it are unchanged.',
+    priorValue: { submissionId: row.id, caption: row.caption, description: row.description },
+    newValue: { submissionId: row.id, caption: words.caption, description: words.description },
+    actorId: input.actor.replace(/^admin:/, '') || null,
+  });
+  return { ok: true, post: postOf(saved ?? row) };
 }
 
 /* ── Admin decides a post ─────────────────────────────────────────────────── */
@@ -2496,6 +2698,31 @@ export async function moveMatchPostStill(
     return refuse('no_picture', 'This post has no picture to move.', 'Nothing has changed.');
   }
   return { ok: true, stillX: result.position };
+}
+
+/**
+ * Admin frames a post's picture (2026-12-01, the owner: "add the pic cropping editor to the affiliate and admin side
+ * of all pics uploaded"), accepted or not yet: `setPostStillCrop`. Null puts it back to the middle.
+ */
+export async function cropMatchPostStill(
+  db: Database,
+  deps: { audit: AuditWriter },
+  input: { submissionId: string; crop: unknown; actor: string; layout?: unknown },
+): Promise<{ ok: true; layout: PictureLayout; crop: PictureCrop | null } | MatchRefusal> {
+  if (input.layout !== undefined && input.layout !== 'live' && input.layout !== 'tile') {
+    return refuse('invalid_value', 'Say which of the dashboard’s two places the framing is for: live or tile.', 'Nothing has changed.');
+  }
+  const layout: PictureLayout = input.layout === 'tile' ? 'tile' : 'live';
+  const crop = input.crop === null ? null : pictureCropOf(input.crop);
+  if (input.crop !== null && !crop) {
+    return refuse('invalid_value', 'How the picture is framed could not be read.', 'Nothing has changed. Frame it again.');
+  }
+  const result = await setPostStillCrop(db, deps, { submissionId: input.submissionId, crop, actor: input.actor, layout });
+  if (result.status === 'not_found') {
+    return refuse('not_found', 'There is no post at that address.', 'Reload the affiliate to see the posts they handed in. Nothing has changed.');
+  }
+  if (result.status === 'no_picture') return refuse('no_picture', 'This post has no picture to frame.', 'Nothing has changed.');
+  return { ok: true, layout, crop: result.crop };
 }
 
 /** A campaign visual or logo an affiliate may load: one of their own matches' campaigns, stored and not removed. */

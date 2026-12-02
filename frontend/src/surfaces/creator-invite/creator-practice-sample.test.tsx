@@ -14,6 +14,13 @@ import { takeHeldEnded } from './campaign-manage-data.js';
 import { forgetAccount } from './invite.js';
 import { takeHeldDecisions, takeHeldPosts } from './pitches.js';
 
+/** Submit, once the link typed in has been read: until then it is grey and waits (2026-12-02). */
+const submitReady = (scope: Pick<typeof screen, 'getByRole'> = screen) => waitFor(() => {
+  const button = scope.getByRole('button', { name: 'Submit post' }) as HTMLButtonElement;
+  expect(button.disabled).toBe(false);
+  return button;
+});
+
 vi.mock('../founder-flow/referenceWalkthrough.js', async original => ({ ...(await original<Record<string, unknown>>()), PITCH_DEMO: true }));
 
 beforeEach(() => {
@@ -46,7 +53,7 @@ describe('the practice run in the pitch build', () => {
     // A post handed in on the sample visit itself, before the run.
     await user.click(await screen.findByRole('button', { name: 'Submit a post for Notely' }));
     await user.type(await screen.findByRole('textbox', { name: 'Link to your post' }), 'https://www.instagram.com/reel/abc/');
-    await user.click(screen.getByRole('button', { name: 'Submit post' }));
+    await user.click(await submitReady());
     expect(JSON.parse(window.sessionStorage.getItem('proovd:creator-invite:reference:posts')!).notely).toHaveLength(1);
 
     await user.click(within(screen.getByRole('region', { name: 'Practice run' })).getByRole('button', { name: 'Start' }));
@@ -60,7 +67,7 @@ describe('the practice run in the pitch build', () => {
     await user.click(screen.getByRole('button', { name: 'Copy your Stackd link' }));
     await user.click(screen.getByRole('button', { name: 'Submit a post for Stackd' }));
     await user.type(await screen.findByRole('textbox', { name: 'Link to your post' }), 'https://www.tiktok.com/@mayaspeaks/video/1');
-    await user.click(screen.getByRole('button', { name: 'Submit post' }));
+    await user.click(await submitReady());
     const outro = await screen.findByRole('dialog', { name: 'That’s the whole job' });
 
     // Each visit kept its own, under its own address.
@@ -96,7 +103,7 @@ describe('the practice run in the pitch build', () => {
     await user.click(screen.getByRole('button', { name: 'Copy your Stackd link' }));
     await user.click(screen.getByRole('button', { name: 'Submit a post for Stackd' }));
     await user.type(await screen.findByRole('textbox', { name: 'Link to your post' }), 'https://www.tiktok.com/@mayaspeaks/video/1');
-    await user.click(screen.getByRole('button', { name: 'Submit post' }));
+    await user.click(await submitReady());
     await user.click(within(await screen.findByRole('dialog', { name: 'That’s the whole job' })).getByRole('button', { name: 'Go to my homepage' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(SAMPLE));
 

@@ -54,11 +54,14 @@
  * and the number so Admin sees the frame they are moving.
  */
 
-import { and, eq, isNull, lt, notLike, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, ne, notLike, or, sql } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
 import type { AuditWriter } from '../auth/audit.js';
 import { creatorPostSubmissions } from '../db/schema/launch.js';
-import { lookupChannel, readChannelAddress, readSite, readSitePicture, resolveVideo, type PublicFetch } from '../affiliates/showcase.js';
+import { lookupChannel, readChannelAddress, readKeptEpisode, readKeptXPost, readSite, readSitePicture, resolveVideo, type PublicFetch } from '../affiliates/showcase.js';
+import { isEpisodeAddress } from '../affiliates/podcast-episode.js';
+import { readPageVideos, type PageVideo } from '../affiliates/page-videos.js';
+import { xPostAddress, xPostStill } from '../affiliates/x-post.js';
 import { PAGE_MAX, readArticle, readPost, textOf, type ReadPost } from '../affiliates/blog.js';
 import { webGet, type WebGet } from '../affiliates/public-web.js';
 import { readingMinutes, type PostBlock } from '../affiliates/showcase-shape.js';
@@ -87,20 +90,180 @@ export type PostStills = { fetch?: PublicFetch | undefined; web?: WebGet | undef
 /** As many of a page's pictures as are tried: the one it chose to be shown by, then its first few. */
 const PAGE_PICTURES_TRIED = 3;
 
+/**
+ * The addresses of the pictures on a page on the web, the one it chose to be shown by first; empty where the page
+ * could not be read or has none. What an affiliate chooses their newsletter's picture from (2026-12-01).
+ */
+export async function readPagePictures(postUrl: string, web: WebGet = webGet): Promise<string[]> {
+  const page = await web(postUrl, { maxBytes: PAGE_MAX });
+  if (!page || (page.type !== null && !page.type.includes('html'))) return [];
+  const html = textOf(page);
+  const addresses = [readArticle(html, page.url).cover, ...readSite(html, page.url).pictures].filter((address): address is string => Boolean(address));
+  // One of each picture, the first address it came by (2026-12-02: a newsletter's page offered the same picture in
+  // three sizes, and the affiliate saw it three times).
+  const seen = new Set<string>();
+  return addresses.filter((address) => {
+    const key = pictureKey(address);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * A page's pictures and its videos, read at once (2026-12-02): a community's page offers both for its post to be
+ * shown by. A Vimeo video's still is asked of Vimeo, a few at most; a YouTube video's is YouTube's own.
+ */
+export async function readPageMedia(postUrl: string, web: WebGet = webGet): Promise<{ pictures: string[]; videos: PageVideo[] }> {
+  const page = await web(postUrl, { maxBytes: PAGE_MAX });
+  if (!page || (page.type !== null && !page.type.includes('html'))) return { pictures: [], videos: [] };
+  const html = textOf(page);
+  const addresses = [readArticle(html, page.url).cover, ...readSite(html, page.url).pictures].filter((address): address is string => Boolean(address));
+  const seen = new Set<string>();
+  const pictures = addresses.filter((address) => {
+    const key = pictureKey(address);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const videos = readPageVideos(html, page.url);
+  let asked = 0;
+  for (const video of videos) {
+    if (video.platform !== 'vimeo' || video.poster || asked >= 3) continue;
+    asked += 1;
+    const said = await web(`https://vimeo.com/api/oembed.json?url=${encodeURIComponent(video.url)}`, { maxBytes: 50_000 });
+    try {
+      const thumbnail = said ? (JSON.parse(textOf(said)) as Record<string, unknown>)['thumbnail_url'] : null;
+      if (typeof thumbnail === 'string' && /^https:\/\/i\.vimeocdn\.com\//.test(thumbnail)) video.poster = thumbnail;
+    } catch { /* shown without its still */ }
+  }
+  return { pictures, videos };
+}
+
+/**
+ * One picture however many sizes a page offers it in: its file and the folder it is in, without what asks a picture
+ * host for a size (`/cdn-cgi/image/width=600/…`, `photo-300x200.jpg`, Next's `/_next/image?url=…`) or a query.
+ */
+export function pictureKey(address: string): string {
+  try {
+    const url = new URL(address);
+    const inner = url.pathname.endsWith('/_next/image') ? url.searchParams.get('url') : null;
+    if (inner) return pictureKey(new URL(inner, url.origin).toString());
+    const path = url.pathname.replace(/\/cdn-cgi\/image\/[^/]+\//, '/').replace(/-\d{2,4}x\d{2,4}(?=\.\w+$)/, '').toLowerCase();
+    return path.split('/').filter(Boolean).slice(-2).join('/') || url.toString();
+  } catch {
+    return address;
+  }
+}
+
+/** One picture from the web, held as a data URL; null where it is not a PNG, JPEG or WebP Proovd can hold. */
+export async function holdPagePicture(address: string, web: WebGet = webGet): Promise<string | null> {
+  const picture = await readSitePicture(address, web);
+  // A still is held as a PNG, JPEG or WebP (`readKeptStill`): a page's animation is passed over.
+  if (!picture.ok || picture.type === 'image/gif') return null;
+  const held = `data:${picture.type};base64,${picture.bytes.toString('base64')}`;
+  return held.length <= POST_STILL_MAX ? held : null;
+}
+
 /** The picture a page on the web shows itself by, held as a data URL; null where it has none Proovd can hold. */
 async function readPagePicture(postUrl: string, web: WebGet): Promise<string | null> {
-  const page = await web(postUrl, { maxBytes: PAGE_MAX });
-  if (!page || (page.type !== null && !page.type.includes('html'))) return null;
-  const html = textOf(page);
-  const addresses = [...new Set([readArticle(html, page.url).cover, ...readSite(html, page.url).pictures].filter((address): address is string => Boolean(address)))];
-  for (const address of addresses.slice(0, PAGE_PICTURES_TRIED)) {
-    const picture = await readSitePicture(address, web);
-    // A still is held as a PNG, JPEG or WebP (`readKeptStill`): a page's animation is passed over.
-    if (!picture.ok || picture.type === 'image/gif') continue;
-    const held = `data:${picture.type};base64,${picture.bytes.toString('base64')}`;
-    if (held.length <= POST_STILL_MAX) return held;
+  for (const address of (await readPagePictures(postUrl, web)).slice(0, PAGE_PICTURES_TRIED)) {
+    const held = await holdPagePicture(address, web);
+    if (held) return held;
   }
   return null;
+}
+
+/* ── How a post's picture is framed (2026-12-01, 0119) ───────────────────── */
+
+/**
+ * How a post's picture is framed wherever a dashboard draws it, as the showcase's pictures are (the frontend's
+ * `ThumbnailCrop`, restated here: the backend never imports `@proovd/shared`). `cover` fills the frame, from `x` and
+ * `y` across and down the picture (0 to 100), at `zoom` percent (100 to 300); `contain` shows it whole.
+ */
+export interface PictureCrop { fit: 'cover' | 'contain'; x: number; y: number; zoom: number }
+export const MOST_PICTURE_ZOOM = 300;
+
+const wholeIn = (value: unknown, low: number, high: number): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= low && value <= high;
+
+/** A framing as it is sent or kept, or null where it is not one: never part of one taken on trust. */
+export function pictureCropOf(value: unknown): PictureCrop | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const crop = value as Record<string, unknown>;
+  if ((crop['fit'] !== 'cover' && crop['fit'] !== 'contain') || !wholeIn(crop['x'], 0, 100) || !wholeIn(crop['y'], 0, 100) || !wholeIn(crop['zoom'], 100, MOST_PICTURE_ZOOM)) return null;
+  return { fit: crop['fit'], x: crop['x'], y: crop['y'], zoom: crop['zoom'] };
+}
+
+/** The two places a dashboard draws a post's picture (2026-12-02): Live Posts' card, and Active posts' smaller frame. */
+export type PictureLayout = 'live' | 'tile';
+
+export type CropStillOutcome =
+  | { status: 'cropped'; crop: PictureCrop | null }
+  | { status: 'unchanged'; crop: PictureCrop | null }
+  | { status: 'not_found' }
+  | { status: 'no_picture' };
+
+const sameCrop = (a: PictureCrop | null, b: PictureCrop | null): boolean =>
+  a === b || (!!a && !!b && a.fit === b.fit && a.x === b.x && a.y === b.y && a.zoom === b.zoom);
+
+/**
+ * Admin frames a post's picture (2026-12-01, the owner: "add the pic cropping editor to the affiliate and admin side
+ * of all pics uploaded"): a post's still, or the picture it was handed in as, whether or not it is accepted yet. Null
+ * puts it back to the middle, filling its frame. Where the frame looks across it (`still_x`, which Admin's slider set
+ * before this) follows the framing, so a page that only reads that still draws it near enough the same.
+ *
+ * Written to `audit_events` (`creator_post.still_cropped`) with what it was and what it is, in the same transaction.
+ * The same framing again changes nothing and records nothing. No part of the §17 record.
+ */
+export async function setPostStillCrop(
+  db: Database,
+  deps: { audit: AuditWriter },
+  input: { submissionId: string; crop: PictureCrop | null; actor: string; layout?: PictureLayout },
+): Promise<CropStillOutcome> {
+  const layout = input.layout ?? 'live';
+  if (!ID.test(input.submissionId)) return { status: 'not_found' };
+  return db.transaction(async (tx): Promise<CropStillOutcome> => {
+    const [row] = await tx
+      .select({
+        id: creatorPostSubmissions.id,
+        associationId: creatorPostSubmissions.associationId,
+        postUrl: creatorPostSubmissions.postUrl,
+        still: creatorPostSubmissions.still,
+        stillCrop: creatorPostSubmissions.stillCrop,
+        stillCropTile: creatorPostSubmissions.stillCropTile,
+      })
+      .from(creatorPostSubmissions)
+      .where(eq(creatorPostSubmissions.id, input.submissionId))
+      .for('update')
+      .limit(1);
+    if (!row) return { status: 'not_found' };
+    if (!row.still && !row.postUrl.startsWith('/api/post-media/')) return { status: 'no_picture' };
+    const was = pictureCropOf(layout === 'tile' ? row.stillCropTile : row.stillCrop);
+    if (sameCrop(was, input.crop)) return { status: 'unchanged', crop: input.crop };
+    await tx
+      .update(creatorPostSubmissions)
+      // Live Posts' framing carries where the frame looks across it (`still_x`) for a page that only reads that.
+      .set(layout === 'tile'
+        ? { stillCropTile: input.crop, updatedAt: new Date() }
+        : { stillCrop: input.crop, stillX: input.crop && input.crop.fit === 'cover' ? input.crop.x : null, updatedAt: new Date() })
+      .where(eq(creatorPostSubmissions.id, row.id));
+    await deps.audit(
+      {
+        action: 'creator_post.still_cropped',
+        targetType: 'campaign_affiliate_association',
+        targetId: row.associationId,
+        internalReason:
+          'Admin framed this post’s picture as the dashboards draw it. Only how the picture is drawn changes: ' +
+          'nothing about the post’s check, the affiliate, a link or any money reads it.',
+        priorValue: layout === 'tile' ? { stillCropTile: was } : { stillCrop: was },
+        newValue: layout === 'tile' ? { submissionId: row.id, stillCropTile: input.crop } : { submissionId: row.id, stillCrop: input.crop },
+        actorId: input.actor.replace(/^admin:|^user:/, '') || null,
+      },
+      tx,
+    );
+    return { status: 'cropped', crop: input.crop };
+  });
 }
 
 /**
@@ -177,6 +340,8 @@ export function tidyArticle(post: Pick<ReadPost, 'title' | 'site' | 'publishedAt
 
 /** The writing at a post's address, or null: only a page on the web has any (never a video, an episode or a channel). */
 export async function readPostArticle(postUrl: string, web: WebGet = webGet): Promise<KeptArticle | null> {
+  // A post on X is a post, not a page of writing: its page's title is only "Name (@handle) on X" (2026-12-02).
+  if (xPostAddress(postUrl)) return null;
   const channel = readChannelAddress(postUrl);
   if (!channel || channel.platform !== 'other') return null;
   const found = await readPost(postUrl, null, web);
@@ -211,17 +376,35 @@ export async function keepPostStill(db: Database, submissionId: string, fetcher?
   reading.add(submissionId);
   try {
     const [row] = await db
-      .select({ postUrl: creatorPostSubmissions.postUrl, still: creatorPostSubmissions.still, articleCheckedAt: creatorPostSubmissions.articleCheckedAt })
+      .select({
+        postUrl: creatorPostSubmissions.postUrl,
+        still: creatorPostSubmissions.still,
+        stillChosen: creatorPostSubmissions.stillChosen,
+        articleCheckedAt: creatorPostSubmissions.articleCheckedAt,
+        hasArticle: sql<boolean>`${creatorPostSubmissions.article} is not null`,
+        // Kept with its counts (2026-12-02): one kept before they were is read again for them.
+        hasXPost: sql<boolean>`coalesce(jsonb_typeof(${creatorPostSubmissions.xPost} -> 'stats') = 'object', false)`,
+        xPostCheckedAt: creatorPostSubmissions.xPostCheckedAt,
+        hasEpisode: sql<boolean>`${creatorPostSubmissions.episode} is not null`,
+        episodeCheckedAt: creatorPostSubmissions.episodeCheckedAt,
+      })
       .from(creatorPostSubmissions)
       .where(eq(creatorPostSubmissions.id, submissionId))
       .limit(1);
     if (!row || row.postUrl.startsWith('/api/post-media/')) return null;
     const now = new Date();
-    const still = row.still ?? (await readPostStill(row.postUrl, fetcher, web));
+    if (xPostAddress(row.postUrl)) return await keepXPost(db, submissionId, row, now, fetcher);
+    // A picture its affiliate chose, or chose to go without (2026-12-01, 0119), is never read over from the page.
+    const still = row.still ?? (row.stillChosen ? null : await readPostStill(row.postUrl, fetcher, web));
     const set: Partial<typeof creatorPostSubmissions.$inferInsert> = {};
-    if (!row.still) Object.assign(set, { ...(still ? { still } : {}), stillCheckedAt: now });
+    if (!row.still && !row.stillChosen) Object.assign(set, { ...(still ? { still } : {}), stillCheckedAt: now });
     // Its writing is looked for once, whatever was found.
     if (!row.articleCheckedAt) Object.assign(set, { article: await readPostArticle(row.postUrl, web), articleCheckedAt: now });
+    // A podcast episode's title, show, length and sound (2026-12-02), asked for again after a while where none came.
+    if (isEpisodeAddress(row.postUrl) && !row.hasEpisode && (!row.episodeCheckedAt || now.getTime() - row.episodeCheckedAt.getTime() >= POST_STILL_ASK_AGAIN_MS)) {
+      const episode = await readKeptEpisode(row.postUrl, fetcher);
+      Object.assign(set, { episodeCheckedAt: now, ...(episode ? { episode } : {}) });
+    }
     if (Object.keys(set).length > 0) await db.update(creatorPostSubmissions).set(set).where(eq(creatorPostSubmissions.id, submissionId));
     return still;
   } finally {
@@ -230,25 +413,80 @@ export async function keepPostStill(db: Database, submissionId: string, fetcher?
 }
 
 /**
+ * A post that went out on X (2026-12-02, the owner: "this is not the X posts format ... a link with a quote tweet should
+ * also get the quote tweet in it"): the post itself as X hands it over, with the post it quotes, which its card is drawn
+ * from. Its picture is its own attachment, or its quote's, never its page's preview, which is only its author's
+ * profile picture. A post on X has no writing to read: one whose page was read as an article before is let go of it.
+ * One X will not hand over is asked for again after a while, as a still is.
+ */
+async function keepXPost(
+  db: Database,
+  submissionId: string,
+  row: { postUrl: string; still: string | null; stillChosen: boolean; articleCheckedAt: Date | null; hasArticle: boolean; hasXPost: boolean; xPostCheckedAt: Date | null },
+  now: Date,
+  fetcher?: PublicFetch,
+): Promise<string | null> {
+  const set: Partial<typeof creatorPostSubmissions.$inferInsert> = {};
+  if (row.hasArticle) set.article = null;
+  if (!row.articleCheckedAt) set.articleCheckedAt = now;
+  let still = row.still;
+  const due = !row.hasXPost && (!row.xPostCheckedAt || now.getTime() - row.xPostCheckedAt.getTime() >= POST_STILL_ASK_AGAIN_MS);
+  if (due) {
+    const post = await readKeptXPost(row.postUrl, fetcher);
+    Object.assign(set, { xPostCheckedAt: now, ...(post ? { xPost: post } : {}) });
+    if (post && !row.stillChosen) still = xPostStill(post);
+  }
+  // Its still is asked for with the post: a post with no attachment has none, and is not asked again for one.
+  if (!row.stillChosen && (due || !row.still)) Object.assign(set, { still, stillCheckedAt: now });
+  if (Object.keys(set).length > 0) await db.update(creatorPostSubmissions).set(set).where(eq(creatorPostSubmissions.id, submissionId));
+  return still;
+}
+
+/** A post's address that is one podcast episode's, on Spotify or Apple, as the database matches it. */
+const EPISODE_ADDRESS = '^https://(open\\.spotify\\.com/(intl-[a-z-]+/)?episode/|podcasts\\.apple\\.com/.*[?&]i=[0-9])';
+
+/** A post's address that is a post on X, as the database matches it. */
+const X_POST_ADDRESS = '^https?://((www|m|mobile)\\.)?(x|twitter)\\.com/';
+
+/**
  * Reads what a campaign's accepted posts are still missing: a still never
  * asked for, or one that could not be read long enough ago, and writing that
  * has not been looked for. Says how many posts it left with a still.
+ *
+ * Admin's list asks the same of the posts waiting to be checked too (`statuses`, 2026-12-01, the owner: a
+ * newsletter "didn't fetch the heading or title" before it was accepted), so its look at how a post will show on
+ * the dashboard has its title and picture before it is accepted.
  */
-export async function keepMissingStills(db: Database, campaignId: string, fetcher?: PublicFetch, now: Date = new Date(), web?: WebGet): Promise<number> {
+export async function keepMissingStills(db: Database, campaignId: string, fetcher?: PublicFetch, now: Date = new Date(), web?: WebGet, statuses: readonly string[] = ['passed']): Promise<number> {
   const due = await db
     .select({ id: creatorPostSubmissions.id })
     .from(creatorPostSubmissions)
     .where(
       and(
         eq(creatorPostSubmissions.campaignId, campaignId),
-        eq(creatorPostSubmissions.status, 'passed'),
+        inArray(creatorPostSubmissions.status, [...statuses] as (typeof creatorPostSubmissions.$inferSelect.status)[]),
         notLike(creatorPostSubmissions.postUrl, '/api/post-media/%'),
         or(
           and(
             isNull(creatorPostSubmissions.still),
+            // One whose affiliate chose to go without a picture is never asked for one.
+            eq(creatorPostSubmissions.stillChosen, false),
             or(isNull(creatorPostSubmissions.stillCheckedAt), lt(creatorPostSubmissions.stillCheckedAt, new Date(now.getTime() - POST_STILL_ASK_AGAIN_MS))),
           ),
           isNull(creatorPostSubmissions.articleCheckedAt),
+          // A podcast episode not yet read (2026-12-02), or one that could not be read a while ago.
+          and(
+            sql`${creatorPostSubmissions.postUrl} ~* ${EPISODE_ADDRESS}`,
+            isNull(creatorPostSubmissions.episode),
+            or(isNull(creatorPostSubmissions.episodeCheckedAt), lt(creatorPostSubmissions.episodeCheckedAt, new Date(now.getTime() - POST_STILL_ASK_AGAIN_MS))),
+          ),
+          // A post on X not yet read as one (2026-12-02), or kept before its counts were, or one X would not hand
+          // over a while ago.
+          and(
+            sql`${creatorPostSubmissions.postUrl} ~* ${X_POST_ADDRESS}`,
+            sql`coalesce(jsonb_typeof(${creatorPostSubmissions.xPost} -> 'stats') = 'object', false) = false`,
+            or(isNull(creatorPostSubmissions.xPostCheckedAt), lt(creatorPostSubmissions.xPostCheckedAt, new Date(now.getTime() - POST_STILL_ASK_AGAIN_MS))),
+          ),
         ),
       ),
     )
@@ -310,13 +548,17 @@ export function adminPostStillAddress(submissionId: string, still: string | null
   return `/api/admin/post-submissions/${encodeURIComponent(submissionId)}/still`;
 }
 
-/** A still Proovd holds, for Admin's panel: an accepted post's, whichever campaign it is on; or null. */
+/**
+ * A still Proovd holds, for Admin's panel: a post's, whichever campaign it is on, accepted or waiting to be checked
+ * (2026-12-01: a post's still is read as it is handed in, and Admin sees it while checking the post); never a removed
+ * one's, which is drawn nowhere; or null.
+ */
 export async function readKeptStillForAdmin(db: Database, submissionId: string): Promise<{ type: string; bytes: Buffer } | null> {
   if (!ID.test(submissionId)) return null;
   const [row] = await db
     .select({ still: creatorPostSubmissions.still })
     .from(creatorPostSubmissions)
-    .where(and(eq(creatorPostSubmissions.id, submissionId), eq(creatorPostSubmissions.status, 'passed')))
+    .where(and(eq(creatorPostSubmissions.id, submissionId), ne(creatorPostSubmissions.status, 'removed')))
     .limit(1);
   const held = HELD.exec(row?.still ?? '');
   return held ? { type: held[1]!, bytes: Buffer.from(held[2]!, 'base64') } : null;

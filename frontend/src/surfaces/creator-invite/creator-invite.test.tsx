@@ -16,12 +16,19 @@ import { invalidateSession } from '../../lib/session.js';
 import type { AccountMatches, AccountPayouts, AccountPitch, CreatorInvitationState } from '../creator/api.js';
 import { YOU, assetFiles, campaignBoard, campaignRaised, hooksFor, hooksText, scriptsFor, standingLine } from './campaign-manage-data.js';
 import { ALL_CAMPAIGNS, creatorKit, creatorSeriesFor, pickedCampaigns } from './creator-home-data.js';
-import { audienceFigure, forgetAccount, type Invite } from './invite.js';
+import { audienceFigure, audienceWord, forgetAccount, platformLabel, type Invite } from './invite.js';
 import { pitchSpan } from './PitchCard.js';
 import { SAMPLE_PITCHES, SAMPLE_RUNNING, aboutFor, goalAcross, platformOfLink, progressAt, stagesOf, takeHeldDecisions, takeHeldPosts, type Pitch } from './pitches.js';
 import { CREATOR_GUIDES, guideRows, guidesCsv } from './creator-guides.js';
 import { campaignWindow, suggestedPlan, weeksCovering, withPlan } from './content-calendar.js';
 import { crc32, saveFile, zipBytes } from './zip.js';
+
+/** Submit, once the link typed in has been read: until then it is grey and waits (2026-12-02). */
+const submitReady = (scope: Pick<typeof screen, 'getByRole'> = screen) => waitFor(() => {
+  const button = scope.getByRole('button', { name: 'Submit post' }) as HTMLButtonElement;
+  expect(button.disabled).toBe(false);
+  return button;
+});
 
 // A download is a file the browser saves: here, what was asked to be saved.
 vi.mock('./zip.js', async importOriginal => ({ ...(await importOriginal<typeof import('./zip.js')>()), saveFile: vi.fn() }));
@@ -70,6 +77,10 @@ let payouts: AccountPayouts = { state: 'not_started', missingRequirements: [], c
 /** Holds the homepage's read open until released, to see what is on screen while it is still out. */
 let hold: Promise<void> | null = null;
 let requests: Array<{ url: string; method: string; body: unknown }> = [];
+/** The pictures Proovd reads off the page of a post being handed in (2026-12-01). */
+let pagePictures: string[] = [];
+/** The videos on a community's page (2026-12-02). */
+let pageVideos: Array<{ url: string; poster: string | null; platform: 'youtube' | 'vimeo' | 'file' }> = [];
 const respond = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response;
 
 /** One Founder pitch Proovd set this account for, as the server composes it. */
@@ -97,6 +108,8 @@ beforeEach(() => {
   hold = null;
   payouts = { state: 'not_started', missingRequirements: [], canResume: false, onboardingAvailable: false };
   requests = [];
+  pagePictures = [];
+  pageVideos = [];
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
@@ -112,6 +125,8 @@ beforeEach(() => {
       if (accountRefusal) return respond(accountRefusal.status, accountRefusal.body);
       return account ? respond(200, account) : respond(401, { error: 'unauthenticated' });
     }
+    // The pictures on a newsletter's page, read for the affiliate to choose its picture from.
+    if (/^\/api\/creator\/matches\/[^/]+\/page-pictures\?url=/.test(url) && account) return respond(200, { pictures: pagePictures, videos: pageVideos });
     // A post handed in: recorded on the account's pitch, as the server keeps it.
     const handed = /^\/api\/creator\/matches\/([^/]+)\/posts$/.exec(url);
     if (handed && account && method === 'POST') {
@@ -456,6 +471,26 @@ describe('the founder pitches', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/creator-invitation/me/home/pitches'));
   });
 
+  it('steps back one beat from the back button past the first, and opens on the last beat back from the application (2026-12-02)', async () => {
+    // The owner: "make the back button go to the step before it not outside".
+    const user = userEvent.setup();
+    account = signedIn(pitch());
+    const router = renderAt('/creator-invitation/me/pitch/1');
+    expect(await screen.findByRole('heading', { name: 'Benchkit by Ada' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Show the next part of Benchkit’s pitch' }));
+    expect(await screen.findByRole('heading', { name: 'The Problem' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Back to the step before' }));
+    expect(await screen.findByRole('heading', { name: 'Benchkit by Ada' })).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/creator-invitation/me/pitch/1');
+    expect(screen.getByRole('button', { name: 'Back to your pitches' })).toBeTruthy();
+
+    // Back from the application (its back button sends { beat: 'last' }), the pitch opens on the beat before it.
+    cleanup();
+    render(<RouterProvider router={createMemoryRouter(appRoutes, { initialEntries: [{ pathname: '/creator-invitation/me/pitch/1', state: { beat: 'last' } }] })} />);
+    expect(await screen.findByRole('button', { name: 'Open the founder’s application' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Back to the step before' })).toBeTruthy();
+  });
+
   it('gives a full pitch every beat, with the bar at the design’s stops', () => {
     const clipzy = SAMPLE_PITCHES[0]!;
     const stages = stagesOf(clipzy);
@@ -758,7 +793,7 @@ describe('a campaign’s own page', () => {
     renderAt('/creator-invitation/me/home/management/assoc-1');
     expect(await screen.findByText('Nothing handed in yet. Submit your first post above.')).toBeTruthy();
     await user.type(screen.getByRole('textbox', { name: 'Link to your post' }), 'https://www.tiktok.com/@solderandsawdust/video/7');
-    await user.click(screen.getByRole('button', { name: 'Submit post' }));
+    await user.click(await submitReady());
     expect(await screen.findByText(/Your TikTok post is in/)).toBeTruthy();
     expect(requests.filter(request => request.method === 'POST' && request.url.endsWith('/posts')).map(request => [request.url, request.body])).toEqual([
       ['/api/creator/matches/assoc-1/posts', { url: 'https://www.tiktok.com/@solderandsawdust/video/7', channel: 'tiktok' }],
@@ -766,7 +801,95 @@ describe('a campaign’s own page', () => {
     const posts = screen.getByRole('list', { name: 'Posts you’ve handed in' });
     expect(posts.children).toHaveLength(1);
     expect(posts.children[0]!.textContent).toContain('TikTok post');
-    expect(posts.children[0]!.textContent).toContain('Proovd will check it soon');
+    expect(posts.children[0]!.textContent).toContain('Awaiting approval');
+  });
+
+  it('hands a newsletter in with a picture chosen from its page, framed, and no caption or description (2026-12-01)', async () => {
+    // The owner: "when its a newsletter I want it to not have a caption or description instead I want you to scrape
+    // for all pics on that wesbite and let the affiliate choose a pic".
+    const user = userEvent.setup();
+    account = { ...signedIn(matched()), profile: { ...signedIn().profile, platform: 'newsletter_blog_operator' } };
+    pagePictures = ['https://letters.example.com/cover.jpg', 'https://letters.example.com/chart.png'];
+    renderAt('/creator-invitation/me/home/management/assoc-1');
+    await user.type(await screen.findByRole('textbox', { name: 'Link to your post' }), 'https://letters.example.com/issue-12');
+    // The page's pictures, read through Proovd; the one it chose to be shown by is picked to begin with.
+    expect(await screen.findByText('Choose the picture Ada sees with your post.')).toBeTruthy();
+    const choices = screen.getByRole('radiogroup', { name: 'Its picture' });
+    const options = within(choices).getAllByRole('radio');
+    expect(options.map(option => option.getAttribute('aria-label') ?? option.textContent)).toEqual(['Picture 1 from the page', 'Picture 2 from the page', 'Upload a picture', 'No picture']);
+    expect(options[0]!.querySelector('img')?.getAttribute('src')).toBe(`/api/creator/matches/assoc-1/page-picture?url=${encodeURIComponent(pagePictures[0]!)}`);
+    expect(options[0]!.getAttribute('aria-checked')).toBe('true');
+    // A newsletter has no caption or description: its picture stands for it.
+    expect(screen.queryByRole('textbox', { name: 'Caption' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Description' })).toBeNull();
+
+    // Another picked, and framed as Active posts draws it, in its tall strip: the affiliate frames that place alone
+    // (2026-12-02, the owner: "make the affiliate see only active posts"), with no Live Posts to switch to.
+    await user.click(options[1]!);
+    expect(options[1]!.getAttribute('aria-checked')).toBe('true');
+    const tile = screen.getByRole('group', { name: 'Frame its picture for Active posts' });
+    expect(tile.querySelector('.picture-crop__frame--side img')?.getAttribute('src')).toBe(`/api/creator/matches/assoc-1/page-picture?url=${encodeURIComponent(pagePictures[1]!)}`);
+    expect(screen.queryByRole('button', { name: 'Live Posts' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Where it shows' })).toBeNull();
+    fireEvent.change(within(tile).getByRole('slider', { name: 'Zoom' }), { target: { value: '140' } });
+    fireEvent.change(within(tile).getByRole('slider', { name: 'Move left or right' }), { target: { value: '70' } });
+    // Submit waits under the picture, the card's width, and not in the bar above it (2026-12-02).
+    const card = screen.getByRole('region', { name: 'Its picture' });
+    expect(within(card).getByRole('button', { name: 'Submit post' }).classList.contains('ci-ccard__send--wide')).toBe(true);
+    expect(document.querySelector('.ci-ccard__bar .ci-ccard__send')).toBeNull();
+    await user.click(await submitReady(within(card)));
+    expect(await screen.findByText(/post is in/)).toBeTruthy();
+    expect(requests.filter(request => request.method === 'POST' && request.url.endsWith('/posts')).map(request => request.body)).toEqual([
+      { url: 'https://letters.example.com/issue-12', channel: 'newsletter', picture: pagePictures[1], pictureCropTile: { fit: 'cover', x: 70, y: 50, zoom: 140 } },
+    ]);
+  });
+
+  it('hands a community’s post in with a picture or a video from its page: a picture captioned, a video not (2026-12-02)', async () => {
+    // The owner: "for communities make it so they aren't like blogs or newsletters but they make you choose a pic or
+    // video on the page and put captions on them or videos no caption".
+    const user = userEvent.setup();
+    account = { ...signedIn(matched()), profile: { ...signedIn().profile, platform: 'community_owner' } };
+    pagePictures = ['https://club.example.com/meetup.jpg'];
+    pageVideos = [{ url: 'https://www.youtube.com/watch?v=ijWwIQhJNiA', poster: 'https://i.ytimg.com/vi/ijWwIQhJNiA/hqdefault.jpg', platform: 'youtube' }];
+    renderAt('/creator-invitation/me/home/management/assoc-1');
+    await user.click(await screen.findByRole('radio', { name: 'Community' }));
+    await user.type(screen.getByRole('textbox', { name: 'Link to your post' }), 'https://club.example.com/labs/');
+    expect(await screen.findByText('Choose the picture or video Ada sees with your post. A picture gets a caption.')).toBeTruthy();
+    const options = within(screen.getByRole('radiogroup', { name: 'Its picture or video' })).getAllByRole('radio');
+    // Its pictures, then its videos, then an upload: never "no picture". Not written about as a blog is, and no preview.
+    expect(options.map(option => option.getAttribute('aria-label') ?? option.textContent)).toEqual(['Picture 1 from the page', 'Video 1 from the page', 'Upload a picture']);
+    expect(screen.queryByRole('textbox', { name: 'Description' })).toBeNull();
+    expect(document.querySelector('.submitted-post')).toBeNull();
+    // A picture is captioned.
+    expect(options[0]!.getAttribute('aria-checked')).toBe('true');
+    const card = screen.getByRole('region', { name: 'Its picture' });
+    await user.type(within(card).getByRole('textbox', { name: 'Caption' }), 'Demo night at the lab');
+    // A video is not, and has nothing to frame.
+    await user.click(options[1]!);
+    expect(within(card).queryByRole('textbox', { name: 'Caption' })).toBeNull();
+    expect(screen.queryByRole('group', { name: /^Frame its picture/ })).toBeNull();
+    await user.click(await submitReady(within(card)));
+    expect(await screen.findByText(/post is in/)).toBeTruthy();
+    expect(requests.filter(request => request.method === 'POST' && request.url.endsWith('/posts')).map(request => request.body)).toEqual([
+      { url: 'https://club.example.com/labs/', channel: 'community', picture: pageVideos[0]!.poster, video: pageVideos[0] },
+    ]);
+  });
+
+  it('hands a newsletter in with the placeholder where its page has no picture to read and none is uploaded', async () => {
+    const user = userEvent.setup();
+    account = { ...signedIn(matched()), profile: { ...signedIn().profile, platform: 'newsletter_blog_operator' } };
+    renderAt('/creator-invitation/me/home/management/assoc-1');
+    await user.type(await screen.findByRole('textbox', { name: 'Link to your post' }), 'https://letters.example.com/issue-13');
+    // Nothing to read: it says so, offers an upload, and starts on no picture, with nothing to frame.
+    expect(await screen.findByText('We couldn’t find a picture on that page. Upload one, or it shows with our placeholder.')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'No picture' }).getAttribute('aria-checked')).toBe('true'));
+    expect(screen.getByRole('radio', { name: /Upload a picture/ })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: /^Frame its picture/ })).toBeNull();
+    await user.click(await submitReady());
+    expect(await screen.findByText(/post is in/)).toBeTruthy();
+    expect(requests.filter(request => request.method === 'POST' && request.url.endsWith('/posts')).map(request => request.body)).toEqual([
+      { url: 'https://letters.example.com/issue-13', channel: 'newsletter', picture: null },
+    ]);
   });
 
   // 2026-11-20: Admin can remove a post it had accepted. It does not vanish from their list: it says where it stands.
@@ -784,9 +907,36 @@ describe('a campaign’s own page', () => {
     expect(posts.children[0]!.textContent).toContain('TikTok post');
     expect(posts.children[0]!.textContent).toContain('Removed by Proovd');
     expect(posts.children[1]!.textContent).toContain('YouTube post');
-    expect(posts.children[1]!.textContent).toContain('Checked by Proovd');
+    expect(posts.children[1]!.textContent).toContain('Approved & live');
     // It still opens where it went up.
     expect(within(posts.children[0] as HTMLElement).getByRole('link', { name: /TikTok post/ }).getAttribute('href')).toBe('https://www.tiktok.com/@solderandsawdust/video/9');
+  });
+
+  it('says where each post stands above it, and what Proovd asked to change (2026-12-02)', async () => {
+    // The owner: "make the pills not be ontop of something and make the status' awaiting approval, approved & live,
+    // and change requested: [The change]".
+    account = signedIn({
+      ...matched(),
+      posts: [
+        { id: 's-3', url: 'https://letters.example.com/issue-3', channel: 'newsletter', submittedAt: '2026-11-18T12:00:00.000Z', status: 'correction_needed', correction: 'Add the #ad disclosure in the first line.' },
+        { id: 's-2', url: 'https://letters.example.com/issue-2', channel: 'newsletter', submittedAt: '2026-11-17T12:00:00.000Z', status: 'submitted' },
+        { id: 's-1', url: 'https://letters.example.com/issue-1', channel: 'newsletter', submittedAt: '2026-11-16T12:00:00.000Z', status: 'passed' },
+      ],
+    });
+    renderAt('/creator-invitation/me/home/management/assoc-1');
+    const posts = await screen.findByRole('list', { name: 'Posts you’ve handed in' });
+    const status = (item: Element) => item.querySelector('.ci-manage__post-status');
+    expect(Array.from(posts.children, item => status(item)?.textContent)).toEqual([
+      'Change requested: Add the #ad disclosure in the first line.',
+      'Awaiting approval',
+      'Approved & live',
+    ]);
+    // Each in a row of its own before the post, not laid over it.
+    for (const item of Array.from(posts.children)) {
+      expect(status(item)?.nextElementSibling?.classList.contains('ci-manage__post-thumb')).toBe(true);
+      expect(item.querySelector('.ci-manage__post-thumb .ci-manage__post-status')).toBeNull();
+    }
+    expect(status(posts.children[0]!)?.classList.contains('is-change')).toBe(true);
   });
 
   it('says why a post was not handed in, and keeps the link to try again', async () => {
@@ -795,7 +945,7 @@ describe('a campaign’s own page', () => {
     renderAt('/creator-invitation/me/home/management/assoc-1');
     await user.type(await screen.findByRole('textbox', { name: 'Link to your post' }), 'https://www.tiktok.com/@solderandsawdust/video/8');
     refusal = { status: 422, body: { error: 'not_matched', title: 'Your post was not handed in', whatHappened: 'Posts are handed in once you and the founder have both accepted.', next: 'Nothing was handed in.' } };
-    await user.click(screen.getByRole('button', { name: 'Submit post' }));
+    await user.click(await submitReady());
     expect((await screen.findByRole('alert')).textContent).toBe('Posts are handed in once you and the founder have both accepted. Nothing was handed in.');
     expect((screen.getByRole('textbox', { name: 'Link to your post' }) as HTMLInputElement).value).toBe('https://www.tiktok.com/@solderandsawdust/video/8');
   });
@@ -813,7 +963,7 @@ describe('a campaign’s own page', () => {
     renderAt('/creator-invitation/me/home/management');
     await user.click(await screen.findByRole('button', { name: 'Submit a post for Benchkit' }));
     await user.type(await screen.findByRole('textbox', { name: 'Link to your post' }), 'https://www.instagram.com/reel/xyz/');
-    await user.click(screen.getByRole('button', { name: 'Submit post' }));
+    await user.click(await submitReady());
     expect(await screen.findByText(/Your Instagram post is in/)).toBeTruthy();
     expect(document.querySelector('.ci-ccard__live')?.textContent).toBe('Starting soon · 1 post');
   });
@@ -1103,5 +1253,14 @@ describe('audience figures', () => {
     expect(audienceFigure('1250000')).toBe('1.3M');
     expect(audienceFigure('950')).toBe('950');
     expect(audienceFigure(null)).toBe('');
+  });
+
+  it('names an affiliate by where they post, X included, and by the kind an older record names (2026-12-02)', () => {
+    // The owner, of an X affiliate on file as plain "Creator": "this should say X creator".
+    expect(platformLabel('x')).toBe('X creator');
+    expect(audienceWord('x')).toBe('Followers');
+    expect(platformLabel('course_instructor')).toBe('Course creator');
+    expect(audienceWord('newsletter_blog_operator')).toBe('Readers');
+    expect(platformLabel(null)).toBe('Creator');
   });
 });

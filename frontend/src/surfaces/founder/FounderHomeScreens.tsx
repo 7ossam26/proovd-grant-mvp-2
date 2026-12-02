@@ -16,6 +16,9 @@ export interface Gsap {
   fromTo: (target: unknown, from: Vars, to: Vars) => unknown;
   set: (target: unknown, vars: Vars) => void;
   killTweensOf: (target: unknown) => void;
+  /** GSAP's own frame clock, for motion that runs on (the podcast CD's turn, FounderHomeDisc). */
+  ticker?: { add: (tick: (time: number, deltaMs: number) => void) => void; remove: (tick: (time: number, deltaMs: number) => void) => void };
+  delayedCall?: (delay: number, callback: () => void) => { kill: () => void };
 }
 
 export const liveGsap = () => (motionLive() ? (window as unknown as { gsap: Gsap }).gsap : null);

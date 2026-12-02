@@ -19,7 +19,7 @@
 .post-file__drop:disabled { cursor: default; opacity: .6; }
 .post-file__drop svg { flex: none; width: calc(38 * var(--post-file-unit)); height: calc(38 * var(--post-file-unit)); }
 .post-file__words { display: grid; gap: calc(4 * var(--post-file-unit)); min-width: 0; }
-.post-file__label { color: #0f7f47; font-size: calc(20 * var(--post-file-unit)); font-weight: 700; line-height: 1.25; }
+.post-file__label { color: #013f17; font-size: calc(20 * var(--post-file-unit)); font-weight: 700; line-height: 1.25; }
 .post-file__types { color: #6a746f; font-size: calc(15 * var(--post-file-unit)); font-weight: 400; line-height: 1.35; text-wrap: balance; }
 .post-file__card { display: flex; align-items: center; gap: calc(14 * var(--post-file-unit)); min-width: 0; min-height: calc(72 * var(--post-file-unit)); padding: calc(12 * var(--post-file-unit)) calc(16 * var(--post-file-unit)) calc(12 * var(--post-file-unit)) calc(24 * var(--post-file-unit)); border-radius: calc(22 * var(--post-file-unit)); background: #defafc; color: #006fbf; }
 .post-file__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(20 * var(--post-file-unit)); font-weight: 500; line-height: 1.3; }

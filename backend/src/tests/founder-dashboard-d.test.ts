@@ -640,6 +640,10 @@ describe('deviation 2 · the acknowledgement carries no message and cannot be un
       // The public post's own picture, as its platform shows it (2026-11-20, `live/post-stills.ts`): where it
       // loads from, and nothing of the record that was written about the post.
       'still',
+      // How its picture is framed, by its affiliate and Admin (2026-12-01): how it is drawn, and nothing of the record.
+      'stillCrop',
+      // And how it is framed in Active posts (2026-12-02).
+      'stillCropTile',
       // Where a tall frame looks across that picture, once Admin has slid it (2026-11-20): how it is drawn, and
       // again nothing of the record.
       'stillX',

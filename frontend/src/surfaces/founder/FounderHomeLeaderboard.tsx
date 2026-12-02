@@ -115,13 +115,25 @@ export function glintWhileVisible(
 ): () => void {
   const gsap = liveGsap();
   if (!gsap || typeof IntersectionObserver === 'undefined') return () => undefined;
-  const rings = Array.from(card.querySelectorAll<HTMLElement>(ringSelector));
-  const pills = Array.from(card.querySelectorAll<HTMLElement>(pillSelector));
-  const shiny = [...rings, ...pills];
   // Fixed per visit to the page, so each ring keeps its own rhythm.
-  const loops = rings.map(ring => glintLoop(Number(ring.dataset.glintOut) + Number(ring.dataset.glintBack)));
+  const loops = new WeakMap<HTMLElement, ReturnType<typeof glintLoop>>();
+  const loopOf = (ring: HTMLElement) => {
+    let loop = loops.get(ring);
+    if (!loop) {
+      loop = glintLoop(Number(ring.dataset.glintOut) + Number(ring.dataset.glintBack));
+      loops.set(ring, loop);
+    }
+    return loop;
+  };
+  // The medals as they are drawn now: a rank read after the page opened draws its medal late.
+  const partsNow = () => [
+    Array.from(card.querySelectorAll<HTMLElement>(ringSelector)),
+    Array.from(card.querySelectorAll<HTMLElement>(pillSelector)),
+  ] as const;
   // Only the glint's own tweens: the entrance animates these same parts.
   let running: Tween[] = [];
+  let shiny: HTMLElement[] = [];
+  let visible = false;
 
   /* The highlight starts just off the near edge and ends just off the far one. */
   const sweep = (part: HTMLElement, vars: Record<string, unknown>) => gsap.fromTo(
@@ -131,8 +143,10 @@ export function glintWhileVisible(
   ) as Tween;
 
   const start = () => {
-    rings.forEach((ring, index) => {
-      const { duration, phase } = loops[index]!;
+    const [rings, pills] = partsNow();
+    shiny = [...rings, ...pills];
+    rings.forEach(ring => {
+      const { duration, phase } = loopOf(ring);
       const loop = sweep(ring, { duration, repeatDelay: ringRest });
       loop.progress(phase);
       running.push(loop);
@@ -147,16 +161,37 @@ export function glintWhileVisible(
   const stop = () => {
     running.forEach(tween => tween.kill());
     running = [];
-    gsap.set(shiny, { '--glint': '0%', '--glint-on': 0 });
+    if (shiny.length) gsap.set(shiny, { '--glint': '0%', '--glint-on': 0 });
+    shiny = [];
   };
 
-  const watch = new IntersectionObserver(([entry]) => {
+  /*
+   * Started when any of it comes on screen and stopped when all of it has left, and on nothing in between
+   * (2026-12-02, the owner: "the gradients sheen lags and stops for some reason sometimes on page load"). It was
+   * watched for a fifth of it on screen, so as the page's pictures came in and the cards grew past that, it started
+   * over: every highlight went back to where the design rests it and the pills sat still for their turn.
+   */
+  const watch = new IntersectionObserver((entries) => {
+    const now = entries[entries.length - 1]?.isIntersecting ?? false;
+    if (now === visible) return;
+    visible = now;
     stop();
-    if (entry?.isIntersecting) start();
-  }, { threshold: 0.2 });
+    if (visible) start();
+  });
   watch.observe(card);
+  // A medal drawn while it runs joins in, and one taken away is let go.
+  const redrawn = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => {
+    if (!visible) return;
+    const [rings, pills] = partsNow();
+    const now = [...rings, ...pills];
+    if (now.length === shiny.length && now.every((part, index) => part === shiny[index])) return;
+    stop();
+    start();
+  });
+  redrawn?.observe(card, { childList: true, subtree: true });
   return () => {
     watch.disconnect();
+    redrawn?.disconnect();
     stop();
   };
 }

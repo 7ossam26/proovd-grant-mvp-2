@@ -278,20 +278,71 @@ describe('the Founder’s homepage on a day of the sim', () => {
     // The sample's own posts have nothing to play: the sample campaign's cards stay as drawn (founder-home tests).
   });
 
-  it('shows what an affiliate wrote about a club’s post: its caption on the card, and both above the post in its sheet (2026-11-30)', async () => {
-    HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute('open', ''); };
+  it('draws a club’s post as the club card, its caption its title, and opens it with its description at its upper right (2026-12-01)', async () => {
     const flyer = { ...post('s1', 'cam', 'passed', null), channel: 'student', postUrl: 'https://club.example.org/flyer.png', caption: 'Our coding club’s flyer', description: 'Pinned in the CS club chat. 300 members.' };
     home(4, [flyer, post('s2', 'tess')]);
     await chartTotal();
     const card = Array.from(document.querySelectorAll<HTMLElement>('.home-live__card')).find(item => item.getAttribute('aria-label') === '@cam’s Post')!;
-    expect(card.querySelector('.home-live__caption')?.textContent).toBe('Our coding club’s flyer');
+    // The sample club's card: its picture filling it, the shade, and its caption as the title in white over it.
+    expect(card.querySelector('.home-live__club-title.home-live__on-photo')?.textContent).toBe('Our coding club’s flyer');
+    expect(card.querySelector('.home-live__shade')).toBeTruthy();
+    expect(card.querySelector('.home-live__media img')?.getAttribute('src')).toBe('/api/post-preview/image?url=' + encodeURIComponent('https://club.example.org/flyer.png'));
+    expect(card.textContent).toContain('Student Club');
+    // In Active posts it is the club's wide card too, not a tall frame of its own.
+    const tile = document.querySelector<HTMLElement>('.home__list .home-post[data-post="s1"]')!;
+    expect(tile.classList.contains('home-post--club')).toBe(true);
+    expect(tile.closest('.home-post-slot')?.classList.contains('home-post-slot--full')).toBe(true);
+    expect(tile.querySelector('.home-post__title--flow')?.textContent).toBe('Our coding club’s flyer');
     // A post with a still keeps nothing written over it that its affiliate didn't write.
     const other = Array.from(document.querySelectorAll<HTMLElement>('.home-live__card')).find(item => item.getAttribute('aria-label') === '@tess’s Tiktok')!;
-    expect(other.querySelector('.home-live__caption')).toBeNull();
+    expect(other.querySelector('.home-live__caption, .home-live__club-title')).toBeNull();
+    // Opened, it stands big in Proovd's post viewer, and what the club wrote stands at its upper right: the
+    // description, under who wrote it. The caption is the card's own title, so it is not said twice.
     fireEvent.click(within(card).getByRole('button', { name: 'View @cam’s Post' }));
-    const sheet = document.querySelector('.submitted-post-dialog')!;
-    expect(sheet.querySelector('.submitted-post__caption')?.textContent).toBe('Our coding club’s flyer');
-    expect(sheet.querySelector('.submitted-post__description')?.textContent).toBe('Pinned in the CS club chat. 300 members.');
+    const sheet = await screen.findByRole('dialog', { name: '@cam’s Post' });
+    const about = within(sheet).getByRole('complementary', { name: 'What @cam wrote about it' });
+    expect(about.querySelector('.home-stage__by')?.textContent).toBe('From @cam');
+    expect(about.querySelector('.home-stage__description')?.textContent).toBe('Pinned in the CS club chat. 300 members.');
+    expect(about.querySelector('.home-stage__caption')).toBeNull();
+    expect(sheet.classList.contains('has-about')).toBe(true);
+    expect(sheet.querySelector('.home-live__club-title')?.textContent).toBe('Our coding club’s flyer');
+    expect(within(sheet).getByRole('link', { name: 'Open where it was posted' }).getAttribute('href')).toBe('https://club.example.org/flyer.png');
+  });
+
+  it('draws each affiliate’s post as the sample’s card for their kind, never a frame of its own (2026-12-01)', async () => {
+    // The owner: "make sure clubs is clubs and course is course etc". Each post handed in from an affiliate's
+    // dashboard keeps the channel it went out on, and that picks its card.
+    const course = { ...post('s1', 'cam', 'passed', null), channel: 'course', postUrl: '/api/post-media/0b0b0b0b-0000-4000-8000-000000000001/' + 'a'.repeat(64) + '.png', caption: 'Budgeting 101, lesson 4', submittedAt: '2026-11-21T10:00:00Z' };
+    const message = { ...post('s2', 'cam', 'passed', null), channel: 'community', postUrl: 'https://discord.com/channels/1/2/3', caption: 'New tool for everyone here' };
+    const episode = { ...post('s3', 'tess'), channel: 'podcast', postUrl: 'https://podcasts.example.com/ep-9', caption: 'Money on Mondays, ep 9' };
+    const letter = { ...post('s4', 'tess', 'passed', null), channel: 'newsletter', postUrl: 'https://letters.example.com/issue-12', caption: 'Issue 12' };
+    home(4, [course, message, episode, letter]);
+    await chartTotal();
+    const tile = (id: string) => document.querySelector<HTMLElement>(`.home__list .home-post[data-post="${id}"]`)!;
+    const card = (id: string) => document.querySelector<HTMLElement>(`.home-live__card[data-post="${id}"]`)!;
+
+    // A course handed in as a file: the course's written card, titled by its caption, dated when it was handed in,
+    // its own file the picture.
+    expect(tile('s1').className).toContain('home-post--written is-course');
+    expect(tile('s1').querySelector('.home-post__written-title')?.textContent).toBe('Budgeting 101, lesson 4');
+    expect(tile('s1').querySelector('.home-post__written-from')?.textContent).toBe('@cam');
+    expect(card('s1').querySelector('.home-live__written-title')?.textContent).toBe('Budgeting 101, lesson 4');
+    expect(card('s1').querySelector('.home-live__written-date')?.textContent).toBe('Nov 21, 2026');
+    expect(card('s1').querySelector('.home-live__written-picture')?.getAttribute('src')).toBe(course.postUrl);
+    // A community's post: the message card, its caption the message, Discord's mark for a Discord link.
+    expect(tile('s2').classList.contains('home-post--discord')).toBe(true);
+    expect(tile('s2').querySelector('.home-post__quote')?.textContent).toBe('“New tool for everyone here”');
+    expect(card('s2').querySelector('.home-live__media')?.classList.contains('home-live__media--discord')).toBe(true);
+    expect(card('s2').querySelector('.home-live__message')?.textContent).toBe('“New tool for everyone here”');
+    // An episode is the CD, titled by its caption.
+    expect(tile('s3').classList.contains('home-post--disc')).toBe(true);
+    expect(card('s3').querySelector('.home-disc__title')?.textContent).toBe('Money on Mondays, ep 9');
+    // A newsletter's issue with no page read yet is the written card all the same, the typewriter for its picture.
+    expect(tile('s4').className).toContain('home-post--written');
+    expect(tile('s4').className).not.toContain('is-course');
+    expect(card('s4').querySelector('.home-live__written-picture')?.classList.contains('is-none')).toBe(true);
+    // None of them is the plain tall frame a post with no card of its own gets.
+    expect(document.querySelector('.home__list .home-post--real')).toBeNull();
   });
 
   it('shows a blog post as an article that opens to be read, and asks for its words once', async () => {
@@ -305,16 +356,22 @@ describe('the Founder’s homepage on a day of the sim', () => {
     });
     home(4, [blog, post('s2', 'tess')]);
     await chartTotal();
-    const card = Array.from(document.querySelectorAll<HTMLElement>('.home-live__card')).find(item => item.querySelector('.home-live__post-title'))!;
+    const card = Array.from(document.querySelectorAll<HTMLElement>('.home-live__card')).find(item => item.querySelector('.home-live__written-title'))!;
 
-    // Its card is the design's article card: its title, when it was written and the way in. No picture, no play mark,
-    // and nothing asked of Proovd until it is opened.
-    expect(card.querySelector('.home-live__post-title')?.textContent).toBe('Week Zero');
-    expect(card.querySelector('.home-live__post-date')?.textContent).toBe('Nov 1, 2026');
-    expect(card.querySelector('.home-live__post-read')?.textContent).toBe('Read the post · 3 min');
+    // Its card is the owner's written card (2026-12-01): where it is from, its title, when it went up, and the picture
+    // its own page gave across the card's foot. No play mark, and nothing asked of Proovd until it is opened.
+    expect(card.querySelector('.home-live__written-from')?.textContent).toBe('Believe in Zero');
+    expect(card.querySelector('.home-live__written-title')?.textContent).toBe('Week Zero');
+    expect(card.querySelector('.home-live__written-date')?.textContent).toBe('Nov 1, 2026');
     expect(card.querySelector('.home-live__media')?.classList.contains('home-live__media--outlined')).toBe(true);
-    expect(card.querySelector('.home-live__media img')).toBeNull();
+    expect(card.querySelector('.home-live__written-picture')?.getAttribute('src')).toBe('/stills/s1.jpg');
+    expect(card.querySelector('.home-live__play')).toBeNull();
     expect(words).not.toHaveBeenCalled();
+    // Active posts draws it as the wide written card, with the same picture at its side.
+    const tile = document.querySelector<HTMLElement>('.home__list .home-post[data-post="s1"]')!;
+    expect(tile.classList.contains('home-post--written')).toBe(true);
+    expect(tile.querySelector('.home-post__written-title')?.textContent).toBe('Week Zero');
+    expect(tile.querySelector('.home-post__side')?.getAttribute('src')).toBe('/stills/s1.jpg');
 
     const open = within(card).getByRole('button', { name: /^Read @cam’s / });
     fireEvent.click(open);
@@ -337,10 +394,15 @@ describe('the Founder’s homepage on a day of the sim', () => {
   });
 
   it('says so in the sheet when a post’s words could not be brought, and keeps the way to it', async () => {
-    const blog = { ...post('s1', 'cam'), channel: 'other', postUrl: 'https://club.example.org/week-zero.html', article: { title: 'Week Zero', site: null, publishedAt: null, minutes: 2 } };
+    const blog = { ...post('s1', 'cam', 'passed', null), channel: 'other', postUrl: 'https://club.example.org/week-zero.html', article: { title: 'Week Zero', site: null, publishedAt: null, minutes: 2 } };
     vi.spyOn(api, 'fetchPostArticle').mockRejectedValue(new Error('offline'));
     home(4, [blog]);
     await chartTotal();
+    // Its page gave no picture, so the typewriter stands at the foot of its cards (the owner: "if there are no images
+    // use this").
+    expect(document.querySelector('.home-live__written-picture')?.getAttribute('src')).toBe('/assets/founder-home/post-article-typewriter.webp');
+    expect(document.querySelector('.home-live__written-picture')?.classList.contains('is-none')).toBe(true);
+    expect(document.querySelector('.home__list .home-post__side')?.getAttribute('src')).toBe('/assets/founder-home/post-article-typewriter.webp');
     fireEvent.click(screen.getAllByRole('button', { name: /^Read @cam’s / })[0]!);
     const sheet = await screen.findByRole('dialog', { name: 'Week Zero' });
     expect((await within(sheet).findByRole('alert')).textContent).toBe('The post could not be opened here. It is still at its own address, below.');

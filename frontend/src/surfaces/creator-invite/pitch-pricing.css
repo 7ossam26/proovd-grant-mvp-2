@@ -14,6 +14,11 @@
 /* In the pitch's own beat: as tall as what they hold, never past what the window has left under the heading. */
 .ci-pitch__pricing .ci-pricing .ci-pricing__grid { max-width:1200px; }
 .ci-pitch__pricing .ci-pricing .plans-preview__card { height:auto; min-height:min(430px, calc(100svh - 330px)); max-height:calc(100svh - 330px); }
+/* Room over and under the Preorder button (2026-12-02, the owner: "make sure there is space between the button and the
+   text above and below it"): the pitch sets every line's margin to none, which took the card's own. */
+.ci-pitch__pricing .plans-preview__card p.plans-preview__description { margin:0 0 clamp(16px, 2.2svh, 24px); }
+.ci-pitch__pricing .plans-preview__card p.plans-preview__later { margin-top:clamp(12px, 1.6svh, 18px); }
+.ci-pitch__pricing .plans-preview__card .plans-preview__features > p { margin-bottom:12px; }
 
 /*
  * In the founder's application, as tall as what they hold, two to a row in its column so none is squeezed narrow.

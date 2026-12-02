@@ -134,6 +134,25 @@ beforeEach(() => {
       }
       return respond(200, view);
     }
+    if (url === `/api/admin/campaigns/${CAMPAIGN}/matches/order` && method === 'PUT' && body) {
+      const order = body['order'] as string[];
+      view = { ...view, matches: order.map(id => view.matches.find(row => row.associationId === id)!) };
+      return respond(200, view);
+    }
+    // A post handed in by Admin for an affiliate (2026-12-02): theirs, waiting to be checked.
+    const handedFor = new RegExp(`^/api/admin/campaigns/${CAMPAIGN}/matches/([^/]+)/posts$`).exec(url);
+    if (handedFor && method === 'POST' && body) {
+      const handed = post({ id: 's-admin', url: String(body['url']), channel: String(body['channel']), caption: (body['caption'] as string | undefined) ?? null, description: (body['description'] as string | undefined) ?? null });
+      view = { ...view, matches: view.matches.map(row => (row.associationId === handedFor[1] ? { ...row, posts: [handed, ...row.posts] } : row)) };
+      return respond(201, { post: handed });
+    }
+    // What a post says, changed by Admin (2026-12-02).
+    const worded = /^\/api\/admin\/post-submissions\/([^/]+)\/words$/.exec(url);
+    if (worded && method === 'PATCH' && body) {
+      const words = { caption: (body['caption'] as string) || null, description: (body['description'] as string) || null };
+      view = { ...view, matches: view.matches.map(row => ({ ...row, posts: row.posts.map(one => (one.id === worded[1] ? { ...one, ...words } : one)) })) };
+      return respond(200, { post: { ...post({ id: worded[1]! }), ...words } });
+    }
     const removed = new RegExp(`^/api/admin/campaigns/${CAMPAIGN}/matches/([^/]+)$`).exec(url);
     if (removed && method === 'DELETE') {
       view = { ...view, matches: view.matches.filter(row => row.associationId !== removed[1]) };
@@ -174,14 +193,16 @@ beforeEach(() => {
       if (record) record = { ...record, campaigns: record.campaigns.map(row => ({ ...row, posts: row.posts.map(marked) })) };
       return respond(200, { post: marked(post({ id: takenOff[1]! })), simDay });
     }
-    // Where a dashboard's frame looks across an accepted post's picture: kept on the post, wherever it is listed.
-    const slid = /^\/api\/admin\/post-submissions\/([^/]+)\/still-position$/.exec(url);
-    if (slid && method === 'PUT' && body) {
-      const position = body['position'] as number | null;
-      const moved = (one: MatchPost): MatchPost => (one.id === slid[1] ? { ...one, stillX: position } : one);
+    // How a post's picture is framed on a dashboard (2026-12-01): kept on the post, wherever it is listed.
+    const framed = /^\/api\/admin\/post-submissions\/([^/]+)\/still-crop$/.exec(url);
+    if (framed && method === 'PUT' && body) {
+      const crop = (body['crop'] ?? null) as MatchPost['stillCrop'];
+      // Live Posts' framing, or Active posts' with `layout: 'tile'` (2026-12-02).
+      const field = body['layout'] === 'tile' ? 'stillCropTile' : 'stillCrop';
+      const moved = (one: MatchPost): MatchPost => (one.id === framed[1] ? { ...one, [field]: crop } : one);
       view = { ...view, matches: view.matches.map(row => ({ ...row, posts: row.posts.map(moved) })) };
       if (record) record = { ...record, campaigns: record.campaigns.map(row => ({ ...row, posts: row.posts.map(moved) })) };
-      return respond(200, { stillX: position });
+      return respond(200, { [field]: crop });
     }
     // The day one campaign's dashboard sim is on, moved by Admin alone.
     const simMoved = /^\/api\/admin\/campaigns\/([^/]+)\/sim-day$/.exec(url);
@@ -363,6 +384,85 @@ describe('the affiliates set for a Founder', () => {
     });
     // Somebody with an account signs in; they are not sent another invitation.
     expect(within(list).queryByRole('button', { name: /invitation link/ })).toBeNull();
+    // One alone has no order to set, so no grip.
+    expect(within(list).queryByRole('button', { name: /^Move / })).toBeNull();
+  });
+
+  it('hands a post in for an affiliate, and changes what a post says, from the Founder’s page (2026-12-02)', async () => {
+    // The owner: "you should be able to edit this from the admin dash also you should also be able to post for an
+    // affiliate from the admin dash".
+    view = { matches: [match({ state: 'matched', founderDecision: 'accept', affiliateDecision: 'accept', platform: 'community_owner', posts: [post({ caption: 'Flyer night' })] })], pool: [] };
+    const user = userEvent.setup();
+    renderBlock();
+    const list = await screen.findByRole('region', { name: 'Affiliates set for Mohab' });
+
+    // What a post says, changed where it is read.
+    await user.click(within(list).getByRole('button', { name: 'Edit caption and description' }));
+    const words = within(list).getByRole('form', { name: 'What TikTok post says' });
+    expect((within(words).getByRole('textbox', { name: 'Caption' }) as HTMLInputElement).value).toBe('Flyer night');
+    await user.clear(within(words).getByRole('textbox', { name: 'Caption' }));
+    await user.type(within(words).getByRole('textbox', { name: 'Caption' }), 'Flyer night, week one');
+    await user.type(within(words).getByRole('textbox', { name: 'Description' }), 'Pinned in the club chat.');
+    await user.click(within(words).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('What Maya’s TikTok post says is saved.')).toBeTruthy();
+    expect(writes()).toEqual([['PATCH', '/api/admin/post-submissions/s-1/words', { caption: 'Flyer night, week one', description: 'Pinned in the club chat.' }]]);
+    expect(within(list).getByText('Flyer night, week one')).toBeTruthy();
+
+    // A post handed in for them: its link, where it went up (starting from their kind), and what it says.
+    await user.click(within(list).getByRole('button', { name: 'Hand in a post for Maya' }));
+    const form = within(list).getByRole('form', { name: 'Hand in a post for Maya' });
+    expect((within(form).getByRole('combobox', { name: 'Where it went up' }) as HTMLSelectElement).value).toBe('community');
+    expect((within(form).getByRole('button', { name: 'Hand it in' }) as HTMLButtonElement).disabled).toBe(true);
+    await user.type(within(form).getByRole('textbox', { name: 'Link to the post' }), 'https://club.example.com/meetup');
+    await user.type(within(form).getByRole('textbox', { name: /^Caption/ }), 'Meetup recap');
+    await user.click(within(form).getByRole('button', { name: 'Hand it in' }));
+    expect(await screen.findByText('A post is handed in for Maya. It waits to be checked.')).toBeTruthy();
+    expect(writes().slice(1)).toEqual([['POST', `/api/admin/campaigns/${CAMPAIGN}/matches/a-1/posts`, { url: 'https://club.example.com/meetup', channel: 'community', caption: 'Meetup recap' }]]);
+    expect(within(list).queryByRole('form', { name: 'Hand in a post for Maya' })).toBeNull();
+  });
+
+  it('orders the affiliates by a grip left of each picture, not by buttons (2026-12-02)', async () => {
+    // The owner: "make this like a grab thing on the left of the pics instead of buttons its awful ux".
+    view = {
+      matches: [
+        match(),
+        match({ associationId: 'a-2', prospectId: 'p-3', name: 'Omar Said', handle: '@omarbuilds' }),
+        match({ associationId: 'a-3', prospectId: 'p-4', name: 'Lina Cooks', handle: '@linacooks' }),
+      ],
+      pool: [],
+    };
+    renderBlock();
+    const list = await screen.findByRole('region', { name: 'Affiliates set for Mohab' });
+    const names = () => within(list).getAllByRole('heading', { level: 3 }).map(heading => heading.textContent);
+    expect(names()).toEqual(['Maya Lin', 'Omar Said', 'Lina Cooks']);
+    expect(within(list).queryByRole('button', { name: /^Move (up|down)$/ })).toBeNull();
+    expect(list.querySelector('.match-place')).toBeNull();
+    const grip = within(list).getByRole('button', { name: 'Move Lina Cooks, 3rd of 3' });
+    // Left of their picture, in the record's identity rail, and it says how it is used.
+    expect(grip.nextElementSibling?.classList.contains('affiliate-face')).toBe(true);
+    expect(document.getElementById(grip.getAttribute('aria-describedby') ?? '')?.textContent).toMatch(/Drag up or down, or use the up and down arrow keys. Mohab meets the affiliates in this order./);
+    // A key moves it a place: the list takes its new order at once, and the whole order is saved.
+    fireEvent.keyDown(grip, { key: 'ArrowUp' });
+    expect(names()).toEqual(['Maya Lin', 'Lina Cooks', 'Omar Said']);
+    expect(await screen.findByText('Lina Cooks is now 2nd in Mohab’s list.')).toBeTruthy();
+    expect(writes()).toEqual([['PUT', `/api/admin/campaigns/${CAMPAIGN}/matches/order`, { order: ['a-1', 'a-3', 'a-2'] }]]);
+    expect(within(list).getByRole('button', { name: 'Move Lina Cooks, 2nd of 3' })).toBeTruthy();
+    // The first can go no higher, and the last no lower.
+    fireEvent.keyDown(within(list).getByRole('button', { name: 'Move Maya Lin, 1st of 3' }), { key: 'ArrowUp' });
+    fireEvent.keyDown(within(list).getByRole('button', { name: 'Move Omar Said, 3rd of 3' }), { key: 'ArrowDown' });
+    expect(writes()).toHaveLength(1);
+    expect(names()).toEqual(['Maya Lin', 'Lina Cooks', 'Omar Said']);
+  });
+
+  it('puts the order back as it is kept when saving it is refused', async () => {
+    view = { matches: [match(), match({ associationId: 'a-2', prospectId: 'p-3', name: 'Omar Said', handle: '@omarbuilds' })], pool: [] };
+    refusal = { status: 409, body: { error: 'conflict', title: 'That order could not be saved' } };
+    renderBlock();
+    const list = await screen.findByRole('region', { name: 'Affiliates set for Mohab' });
+    const names = () => within(list).getAllByRole('heading', { level: 3 }).map(heading => heading.textContent);
+    fireEvent.keyDown(within(list).getByRole('button', { name: 'Move Omar Said, 2nd of 2' }), { key: 'ArrowUp' });
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'That order could not be saved');
+    await waitFor(() => expect(names()).toEqual(['Maya Lin', 'Omar Said']));
   });
 
   it('shows each affiliate’s face and the posts they handed in for this Founder', async () => {
@@ -376,7 +476,9 @@ describe('the affiliates set for a Founder', () => {
     renderBlock();
     const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
     expect(within(posts).getByRole('link', { name: 'TikTok post (opens in a new tab)' }).getAttribute('href')).toBe('https://www.tiktok.com/@mayaspeaks/video/1');
-    expect(within(posts).getByText('Not checked yet')).toBeTruthy();
+    // A post still waiting says no status (2026-12-02, the owner: "remove the not checked yet status"); its two answers do.
+    expect(within(posts).queryByText('Not checked yet')).toBeNull();
+    expect(within(posts).getByRole('button', { name: 'Accept' })).toBeTruthy();
     expect(screen.getByText('Omar hands in posts here once both sides have accepted.')).toBeTruthy();
     const faces = document.querySelectorAll('.creator-record .affiliate-face');
     expect(faces[0]?.querySelector('img')?.getAttribute('src')).toBe(PHOTO);
@@ -417,7 +519,7 @@ describe('the affiliates set for a Founder', () => {
     expect(await within(posts).findByText('Accepted')).toBeTruthy();
     expect(writes()).toEqual([['POST', '/api/admin/post-submissions/s-1/decide', { outcome: 'accept' }]]);
     // Decided, there is nothing more to answer: an accepted post can only be removed.
-    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['Preview TikTok post', 'Remove post']);
+    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['See it on the dashboard', 'Add a caption and description', 'Remove post']);
     expect(screen.queryByText('Open a post to check it, then accept it or ask for a change.')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('Maya’s TikTok post is accepted.');
     const sim = screen.getByRole('group', { name: 'Dashboard sim' });
@@ -457,7 +559,7 @@ describe('the affiliates set for a Founder', () => {
     expect(writes()).toEqual([
       ['POST', '/api/admin/post-submissions/s-1/decide', { outcome: 'ask_for_change', detail: 'Say it is a paid partnership in the first line.' }],
     ]);
-    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['Preview TikTok post']);
+    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['See it on the dashboard', 'Add a caption and description']);
     expect(within(posts).queryByRole('textbox')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('Maya was asked to change their TikTok post.');
     // Nothing was accepted, so no sim starts.
@@ -502,7 +604,7 @@ describe('the affiliates set for a Founder', () => {
     const rows = within(posts).getAllByRole('listitem');
     expect(rows.map(item => item.querySelector('[data-status]')?.textContent)).toEqual(['Accepted', 'Needs a correction', 'Rejected', 'Removed']);
     // The accepted one can be removed; one sent back, rejected or removed already only reads.
-    expect(rows.map(item => within(item).queryAllByRole('button').map(button => button.textContent))).toEqual([['Preview TikTok post', 'Remove post'], ['Preview TikTok post'], ['Preview TikTok post'], ['Preview TikTok post']]);
+    expect(rows.map(item => within(item).queryAllByRole('button').map(button => button.textContent))).toEqual([['See it on the dashboard', 'Add a caption and description', 'Remove post'], ['See it on the dashboard', 'Add a caption and description'], ['See it on the dashboard', 'Add a caption and description'], ['See it on the dashboard']]);
     expect(screen.queryByText('Open a post to check it, then accept it or ask for a change.')).toBeNull();
     // Each still opens where it went up.
     expect(within(posts).getAllByRole('link', { name: 'TikTok post (opens in a new tab)' })).toHaveLength(4);
@@ -550,7 +652,7 @@ describe('the affiliates set for a Founder', () => {
     expect(await within(posts).findByText('Removed')).toBeTruthy();
     expect(writes()).toEqual([['POST', '/api/admin/post-submissions/s-1/remove', {}]]);
     // Removed, it stays in the list and only reads.
-    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['Preview TikTok post']);
+    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['See it on the dashboard']);
     expect(within(posts).queryByRole('group', { name: 'Remove this post?' })).toBeNull();
     expect(within(posts).getByRole('link', { name: 'TikTok post (opens in a new tab)' })).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe('Maya’s TikTok post is removed. It no longer shows on Mohab’s dashboard.');
@@ -580,155 +682,212 @@ describe('the affiliates set for a Founder', () => {
     await user.click(within(posts).getByRole('button', { name: 'Yes, remove this post' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('This post is already removed — This post has already been removed. — Reload the affiliate to see where it stands. Nothing has changed.'));
     expect(await within(posts).findByText('Removed')).toBeTruthy();
-    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['Preview TikTok post']);
+    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['See it on the dashboard']);
     expect(writes()).toEqual([
       ['POST', '/api/admin/post-submissions/s-1/remove', {}],
       ['POST', '/api/admin/post-submissions/s-1/remove', {}],
     ]);
   });
 
-  /* ── Moving an accepted post's picture (2026-11-20) ───────────────────────── */
+  /* ── Framing a post's picture (2026-11-20, the crop editor since 2026-12-01) ── */
 
   const STILL = 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg';
-  const POSITION = '/api/admin/post-submissions/s-1/still-position';
+  const CROP = '/api/admin/post-submissions/s-1/still-crop';
   /** An accepted post with its picture, as Admin's rows carry it. */
   const pictured = (over: Partial<MatchPost> = {}): MatchPost => post({ status: 'passed', still: STILL, stillX: null, ...over });
-  /** The slider being dragged: every movement on the way, before it is let go. */
-  const drag = (slider: HTMLElement, to: number) => fireEvent.input(slider, { target: { value: String(to) } });
-  /** The slider let go where it is, which is also what a step from the keyboard ends with. */
-  const letGo = (slider: HTMLElement) => fireEvent.change(slider, { target: { value: (slider as HTMLInputElement).value } });
+  /** A slider moved: the frame follows it, and nothing is sent. */
+  const slide = (slider: HTMLElement, to: number) => fireEvent.change(slider, { target: { value: String(to) } });
+  /** Let go, which is also what a step from the keyboard ends with: then it is sent. */
+  const letGo = (slider: HTMLElement) => fireEvent.keyUp(slider, { key: 'ArrowRight' });
+  const cover = (over: Partial<{ x: number; y: number; zoom: number }> = {}) => ({ fit: 'cover', x: 50, y: 50, zoom: 100, ...over });
+  const frameOf = (picture: HTMLElement) => picture.querySelector('.picture-crop__frame img') as HTMLImageElement;
 
-  it('shows an accepted post’s picture as the dashboard frames it, and keeps where it is slid to when it is let go', async () => {
+  it('frames a post’s picture as the dashboard draws it, and keeps it each time a change is let go (2026-12-01)', async () => {
     const user = userEvent.setup();
     view = { matches: [partnership({ simDay: 2, posts: [pictured()] })], pool: [] };
     renderBlock();
     const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
     const picture = within(posts).getByRole('group', { name: 'TikTok post as the Founder’s dashboard shows it' });
     expect(within(picture).getByText('On the Founder’s dashboard')).toBeTruthy();
-    const frame = picture.querySelector('.post-still__frame img') as HTMLImageElement;
+    const frame = frameOf(picture);
     expect(frame.getAttribute('src')).toBe(STILL);
-    // Nothing set: the frame is on the picture's centre, and there is nothing to take off.
-    expect(frame.style.objectPosition).toBe('50% 50%');
-    const slider = within(picture).getByRole('slider', { name: 'Slide to show more of the left or the right' }) as HTMLInputElement;
-    expect([slider.type, slider.min, slider.max, slider.step, slider.value]).toEqual(['range', '0', '100', '1', '50']);
-    expect(slider.getAttribute('aria-valuetext')).toBe('The middle of the picture');
-    expect(within(picture).getByRole('button', { name: 'Centre it' })).toBeDisabled();
+    // In Live Posts' own card frame, on the picture's middle, filling it, with nothing set to reset.
+    expect(picture.querySelector('.picture-crop__frame--card')).toBeTruthy();
+    expect([frame.style.objectPosition, frame.style.transform]).toEqual(['50% 50%', 'scale(1)']);
+    const across = within(picture).getByRole('slider', { name: 'Move left or right' }) as HTMLInputElement;
+    const zoom = within(picture).getByRole('slider', { name: 'Zoom' }) as HTMLInputElement;
+    expect([zoom.value, across.value, (within(picture).getByRole('slider', { name: 'Move up or down' }) as HTMLInputElement).value]).toEqual(['100', '50', '50']);
+    expect(within(picture).getByRole('button', { name: 'Reset' })).toBeDisabled();
     // It sits in the same row as Remove post.
     expect(within(picture.closest('li') as HTMLElement).getByRole('button', { name: 'Remove post' })).toBeTruthy();
 
     // On its way the frame follows it, and nothing is sent.
-    drag(slider, 30);
+    slide(across, 30);
     expect(frame.style.objectPosition).toBe('30% 50%');
-    drag(slider, 18);
-    expect(frame.style.objectPosition).toBe('18% 50%');
-    expect(slider.getAttribute('aria-valuetext')).toBe('18 of 100 across the picture');
     expect(writes()).toEqual([]);
     expect(within(picture).queryByRole('status')).toBeNull();
 
     // Let go, it is kept, and one quiet word says so beside it: not in the screen's own line.
-    letGo(slider);
+    letGo(across);
     expect((await within(picture).findByRole('status')).textContent).toBe('Saved');
-    expect(writes()).toEqual([['PUT', POSITION, { position: 18 }]]);
+    expect(writes()).toEqual([['PUT', CROP, { crop: cover({ x: 30 }) }]]);
     expect(document.querySelector('.match-line')).toBeNull();
     // The list was not read again for it, and nothing else on the screen was held.
     expect(requests.filter(request => request.method === 'GET')).toHaveLength(1);
-    expect(within(picture).getByRole('button', { name: 'Centre it' })).toBeEnabled();
+    expect(within(picture).getByRole('button', { name: 'Reset' })).toBeEnabled();
 
-    // Moved again, the word goes until it is kept again. Let go where it already is, nothing is sent.
-    drag(slider, 19);
-    expect(within(picture).queryByRole('status')).toBeNull();
-    letGo(slider);
+    // Zoomed in, it is drawn bigger; let go where it already is, nothing more is sent.
+    slide(zoom, 180);
+    expect(frame.style.transform).toBe('scale(1.8)');
+    letGo(zoom);
     await waitFor(() => expect(writes()).toHaveLength(2));
-    expect(writes()[1]).toEqual(['PUT', POSITION, { position: 19 }]);
-    expect((await within(picture).findByRole('status')).textContent).toBe('Saved');
-    letGo(slider);
-    // Both edges are places it can be.
-    drag(slider, 0);
-    expect(slider.getAttribute('aria-valuetext')).toBe('The picture’s left edge');
-    drag(slider, 100);
-    expect(slider.getAttribute('aria-valuetext')).toBe('The picture’s right edge');
-    letGo(slider);
-    await waitFor(() => expect(writes()).toHaveLength(3));
-    expect(writes()[2]).toEqual(['PUT', POSITION, { position: 100 }]);
+    expect(writes()[1]).toEqual(['PUT', CROP, { crop: cover({ x: 30, zoom: 180 }) }]);
+    await within(picture).findByRole('status');
+    letGo(zoom);
 
-    // Centre it takes the setting off: back to the middle, with nothing set.
+    // Shown whole, the sliders go; Reset takes the framing off altogether.
+    await user.click(within(picture).getByRole('button', { name: 'Show it whole' }));
+    await waitFor(() => expect(writes()).toHaveLength(3));
+    expect(writes()[2]).toEqual(['PUT', CROP, { crop: { fit: 'contain', x: 30, y: 50, zoom: 180 } }]);
+    expect(within(picture).queryByRole('slider')).toBeNull();
     await waitFor(() => expect(within(picture).getByRole('status').textContent).toBe('Saved'));
-    await user.click(within(picture).getByRole('button', { name: 'Centre it' }));
+    await user.click(within(picture).getByRole('button', { name: 'Reset' }));
     await waitFor(() => expect(writes()).toHaveLength(4));
-    expect(writes()[3]).toEqual(['PUT', POSITION, { position: null }]);
-    expect(frame.style.objectPosition).toBe('50% 50%');
-    expect(slider.value).toBe('50');
-    await waitFor(() => expect(within(picture).getByRole('button', { name: 'Centre it' })).toBeDisabled());
-    expect(within(picture).getByRole('status').textContent).toBe('Saved');
+    expect(writes()[3]).toEqual(['PUT', CROP, { crop: null }]);
+    expect([frame.style.objectPosition, frame.style.transform]).toEqual(['50% 50%', 'scale(1)']);
+    await waitFor(() => expect(within(picture).getByRole('button', { name: 'Reset' })).toBeDisabled());
   });
 
-  it('opens a picture that was already slid where it was left, and sends only the latest of steps taken in a row', async () => {
-    view = { matches: [partnership({ simDay: 2, posts: [pictured({ stillX: 72, still: '/api/admin/post-submissions/s-1/still' })] })], pool: [] };
+  it('opens a picture as it was framed, or where it was slid, and sends only the latest of changes made in a row', async () => {
+    view = {
+      matches: [partnership({ simDay: 2, posts: [
+        pictured({ stillX: 72, still: '/api/admin/post-submissions/s-1/still' }),
+        pictured({ id: 's-2', stillCrop: { fit: 'cover', x: 20, y: 80, zoom: 150 } }),
+      ] })],
+      pool: [],
+    };
     renderBlock();
     const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
-    const picture = within(posts).getByRole('group', { name: 'TikTok post as the Founder’s dashboard shows it' });
-    const frame = picture.querySelector('.post-still__frame img') as HTMLImageElement;
-    // One Proovd holds loads from Admin's own route.
-    expect(frame.getAttribute('src')).toBe('/api/admin/post-submissions/s-1/still');
-    expect(frame.style.objectPosition).toBe('72% 50%');
-    const slider = within(picture).getByRole('slider') as HTMLInputElement;
-    expect(slider.value).toBe('72');
-    expect(within(picture).getByRole('button', { name: 'Centre it' })).toBeEnabled();
+    const [picture, framed] = within(posts).getAllByRole('group', { name: 'TikTok post as the Founder’s dashboard shows it' });
+    // One Proovd holds loads from Admin's own route; one slid before the crop editor starts from where it was slid.
+    expect(frameOf(picture!).getAttribute('src')).toBe('/api/admin/post-submissions/s-1/still');
+    expect(frameOf(picture!).style.objectPosition).toBe('72% 50%');
+    const across = within(picture!).getByRole('slider', { name: 'Move left or right' }) as HTMLInputElement;
+    expect(across.value).toBe('72');
+    expect(within(picture!).getByRole('button', { name: 'Reset' })).toBeEnabled();
+    // One framed before opens framed so.
+    expect([frameOf(framed!).style.objectPosition, frameOf(framed!).style.transform]).toEqual(['20% 80%', 'scale(1.5)']);
 
     // Three steps from the keyboard while the first is still being sent: the first, then only the last.
     let send = () => {};
     hold = new Promise<void>((resolve) => { send = resolve; });
     for (const step of [73, 74, 75]) {
-      drag(slider, step);
-      letGo(slider);
+      slide(across, step);
+      letGo(across);
     }
-    expect(frame.style.objectPosition).toBe('75% 50%');
+    expect(frameOf(picture!).style.objectPosition).toBe('75% 50%');
     send();
-    await waitFor(() => expect(writes()).toEqual([['PUT', POSITION, { position: 73 }], ['PUT', POSITION, { position: 75 }]]));
-    expect((await within(picture).findByRole('status')).textContent).toBe('Saved');
-    expect(slider.value).toBe('75');
+    await waitFor(() => expect(writes()).toEqual([['PUT', CROP, { crop: cover({ x: 73 }) }], ['PUT', CROP, { crop: cover({ x: 75 }) }]]));
+    expect((await within(picture!).findByRole('status')).textContent).toBe('Saved');
+    expect(across.value).toBe('75');
   });
 
-  it('says a move that was not kept in the server’s words, and puts the frame back where it is kept', async () => {
+  it('says a framing that was not kept in the server’s words, and puts the frame back as it is kept', async () => {
     const user = userEvent.setup();
     view = { matches: [partnership({ simDay: 2, posts: [pictured({ stillX: 40 })] })], pool: [] };
     renderBlock();
     const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
     const picture = within(posts).getByRole('group', { name: 'TikTok post as the Founder’s dashboard shows it' });
-    const frame = picture.querySelector('.post-still__frame img') as HTMLImageElement;
-    const slider = within(picture).getByRole('slider') as HTMLInputElement;
+    const across = within(picture).getByRole('slider', { name: 'Move left or right' }) as HTMLInputElement;
 
-    refusal = { status: 403, body: { error: 'reauthentication_required', title: 'Sign in again', whatHappened: 'This change needs a recent sign-in.', next: 'Sign in again, then slide it.' } };
-    drag(slider, 85);
-    letGo(slider);
-    expect((await within(picture).findByRole('alert')).textContent).toBe('Sign in again — This change needs a recent sign-in. — Sign in again, then slide it.');
-    expect(writes()).toEqual([['PUT', POSITION, { position: 85 }]]);
+    refusal = { status: 403, body: { error: 'reauthentication_required', title: 'Sign in again', whatHappened: 'This change needs a recent sign-in.', next: 'Sign in again, then frame it.' } };
+    slide(across, 85);
+    letGo(across);
+    expect((await within(picture).findByRole('alert')).textContent).toBe('Sign in again — This change needs a recent sign-in. — Sign in again, then frame it.');
+    expect(writes()).toEqual([['PUT', CROP, { crop: cover({ x: 85 }) }]]);
     // What is drawn here is what the dashboard draws: it was not kept, so it is back at 40.
-    expect(frame.style.objectPosition).toBe('40% 50%');
-    expect(slider.value).toBe('40');
+    expect(frameOf(picture).style.objectPosition).toBe('40% 50%');
+    expect(across.value).toBe('40');
     expect(within(picture).queryByRole('status')).toBeNull();
 
     // Kept the next time.
     refusal = null;
-    drag(slider, 85);
-    letGo(slider);
+    slide(across, 85);
+    letGo(across);
     expect((await within(picture).findByRole('status')).textContent).toBe('Saved');
     expect(within(picture).queryByRole('alert')).toBeNull();
 
-    // While another write is being sent the slider waits with every other control; removed, the picture goes.
+    // While another write is being sent the editor waits with every other control; removed, the picture goes.
     let send = () => {};
     hold = new Promise<void>((resolve) => { send = resolve; });
     await user.click(within(posts).getByRole('button', { name: 'Remove post' }));
     await user.click(within(posts).getByRole('button', { name: 'Yes, remove this post' }));
-    expect(slider).toBeDisabled();
-    expect(within(picture).getByRole('button', { name: 'Centre it' })).toBeDisabled();
+    expect(across).toBeDisabled();
+    expect(within(picture).getByRole('button', { name: 'Show it whole' })).toBeDisabled();
     send();
     expect(await within(posts).findByText('Removed')).toBeTruthy();
     expect(within(posts).queryByRole('slider')).toBeNull();
     expect(document.querySelector('.post-still')).toBeNull();
   });
 
-  it('shows nothing new for a post with no picture, or one that is not accepted', async () => {
+  it('frames a picture handed in as a file, and one its affiliate chose, before either is accepted', async () => {
+    const file = '/api/post-media/0b0b0b0b-0000-4000-8000-000000000001/' + 'c'.repeat(64) + '.png';
+    view = {
+      matches: [partnership({ simDay: null, posts: [
+        post({ id: 's-1', channel: 'student', url: file }),
+        // A newsletter's picture its affiliate chose from its page, held by Proovd: drawn in a written card's band.
+        post({ id: 's-2', channel: 'newsletter', url: 'https://letters.example.com/issue-12', still: '/api/admin/post-submissions/s-2/still' }),
+      ] })],
+      pool: [],
+    };
+    renderBlock();
+    const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
+    const [club, letter] = within(posts).getAllByRole('group', { name: /as the Founder’s dashboard shows it$/ });
+    expect(frameOf(club!).getAttribute('src')).toBe(file);
+    expect(club!.querySelector('.picture-crop__frame--card')).toBeTruthy();
+    expect(frameOf(letter!).getAttribute('src')).toBe('/api/admin/post-submissions/s-2/still');
+    expect(letter!.querySelector('.picture-crop__frame--strip')).toBeTruthy();
+  });
+
+  it('frames a post’s picture for Active posts apart from Live Posts, each in its own frame (2026-12-02)', async () => {
+    // The owner: "its not in the correct aspect ratio for the dashboard also add a crop editor in the admin for both layouts".
+    const user = userEvent.setup();
+    view = { matches: [partnership({ simDay: 2, posts: [pictured({ channel: 'newsletter', url: 'https://letters.example.com/issue-12', stillCrop: { fit: 'cover', x: 30, y: 50, zoom: 120 } })] })], pool: [] };
+    renderBlock();
+    const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
+    const picture = within(posts).getByRole('group', { name: /as the Founder’s dashboard shows it$/ });
+    // Live Posts first, in its wide band, as it was framed.
+    expect(within(picture).getByRole('button', { name: 'Live Posts' }).getAttribute('aria-pressed')).toBe('true');
+    expect(picture.querySelector('.picture-crop__frame--strip')).toBeTruthy();
+    expect(frameOf(picture).style.objectPosition).toBe('30% 50%');
+    // Active posts: its tall strip, framed on its own, from the middle.
+    await user.click(within(picture).getByRole('button', { name: 'Active posts' }));
+    expect(picture.querySelector('.picture-crop__frame--side')).toBeTruthy();
+    expect(frameOf(picture).style.objectPosition).toBe('50% 50%');
+    const across = within(picture).getByRole('slider', { name: 'Move left or right' });
+    slide(across, 80);
+    letGo(across);
+    expect((await within(picture).findByRole('status')).textContent).toBe('Saved');
+    expect(writes()).toEqual([['PUT', CROP, { crop: cover({ x: 80 }), layout: 'tile' }]]);
+    // Live Posts' framing is as it was.
+    await user.click(within(picture).getByRole('button', { name: 'Live Posts' }));
+    expect(frameOf(picture).style.objectPosition).toBe('30% 50%');
+  });
+
+  it('draws a club’s Active posts frame wide and a video’s tall', async () => {
+    const user = userEvent.setup();
+    const file = '/api/post-media/0b0b0b0b-0000-4000-8000-000000000001/' + 'c'.repeat(64) + '.png';
+    view = { matches: [partnership({ simDay: 2, posts: [post({ id: 's-1', channel: 'student', url: file }), pictured({ id: 's-2' })] })], pool: [] };
+    renderBlock();
+    const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
+    const [club, video] = within(posts).getAllByRole('group', { name: /as the Founder’s dashboard shows it$/ });
+    await user.click(within(club!).getByRole('button', { name: 'Active posts' }));
+    expect(club!.querySelector('.picture-crop__frame--wide')).toBeTruthy();
+    await user.click(within(video!).getByRole('button', { name: 'Active posts' }));
+    expect(video!.querySelector('.picture-crop__frame--tall')).toBeTruthy();
+  });
+
+  it('shows nothing to frame for a post with no picture, or one that is removed', async () => {
     view = {
       matches: [partnership({
         simDay: 2,
@@ -737,7 +896,7 @@ describe('the affiliates set for a Founder', () => {
           // An older reply carries neither.
           post({ id: 's-2', status: 'passed' }),
           post({ id: 's-3', status: 'submitted', still: null, stillX: null }),
-          post({ id: 's-4', status: 'removed', still: null, stillX: null }),
+          post({ id: 's-4', status: 'removed', still: STILL, stillX: null }),
         ],
       })],
       pool: [],
@@ -746,7 +905,6 @@ describe('the affiliates set for a Founder', () => {
     const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
     expect(within(posts).getAllByRole('listitem')).toHaveLength(4);
     expect(within(posts).queryByRole('slider')).toBeNull();
-    expect(within(posts).queryByRole('button', { name: 'Centre it' })).toBeNull();
     expect(document.querySelector('.post-still')).toBeNull();
     expect(posts.querySelector('img')).toBeNull();
   });
@@ -755,7 +913,7 @@ describe('the affiliates set for a Founder', () => {
     view = { matches: [partnership({ simDay: 2, posts: [pictured()] })], pool: [] };
     renderBlock();
     const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
-    fireEvent.error(posts.querySelector('.post-still__frame img') as HTMLImageElement);
+    fireEvent.error(posts.querySelector('.picture-crop__frame img') as HTMLImageElement);
     expect(within(posts).queryByRole('slider')).toBeNull();
     expect(document.querySelector('.post-still')).toBeNull();
     // The post itself is as it was.
@@ -1141,9 +1299,9 @@ describe('the Affiliates tab', () => {
     renderPanel('/admin/creators/p-1');
     const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
     // The one accepted can only be removed; the one not checked yet carries its two answers.
-    expect(within(posts).getAllByRole('listitem').map(item => item.textContent?.replace(/\s+/g, ' ').replace(/Handed in .*? ago|Handed in .*?(?=Accepted|Not checked)/, 'Handed in when'))).toEqual([
-      'Instagram post (opens in a new tab)Preview Instagram postHanded in whenAcceptedRemove post',
-      'TikTok post (opens in a new tab)Preview TikTok postHanded in whenNot checked yetAcceptAsk for a change',
+    expect(within(posts).getAllByRole('listitem').map(item => item.textContent?.replace(/\s+/g, ' ').replace(/Handed in .*? ago|Handed in .*?(?=Accept|Add a caption)/, 'Handed in when'))).toEqual([
+      'Instagram post (opens in a new tab)See it on the dashboardHanded in whenAcceptedAdd a caption and descriptionRemove post',
+      'TikTok post (opens in a new tab)See it on the dashboardHanded in whenAdd a caption and descriptionAcceptAsk for a change',
     ]);
     expect(within(posts).getByRole('link', { name: 'TikTok post (opens in a new tab)' }).getAttribute('href')).toBe('https://www.tiktok.com/@mayaspeaks/video/1');
     // Where nobody has accepted both ways yet, it says when posts can come in.
@@ -1235,7 +1393,7 @@ describe('the Affiliates tab', () => {
     expect(writes()).toEqual([
       ['POST', '/api/admin/post-submissions/s-1/decide', { outcome: 'ask_for_change', detail: 'Show the product in the first five seconds.' }],
     ]);
-    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['Preview TikTok post']);
+    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['See it on the dashboard', 'Add a caption and description']);
     expect((await screen.findByRole('status')).textContent).toBe('Maya was asked to change their TikTok post for Mohab.');
     expect(screen.getByText('The dashboard sim starts at Day 1 when a post is accepted.')).toBeTruthy();
   });
@@ -1274,7 +1432,7 @@ describe('the Affiliates tab', () => {
   });
 
   // 2026-11-20: an accepted post's picture is slid left or right from the affiliate's own record too.
-  it('slides an accepted post’s picture from the affiliate’s own record, for the Founder it was handed in for', async () => {
+  it('frames an accepted post’s picture from the affiliate’s own record, for the Founder it was handed in for', async () => {
     const pictured = (id: string, stillX: number | null) => post({ id, status: 'passed', still: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, stillX });
     const campaign = (over: Partial<AffiliateCampaign> = {}): AffiliateCampaign => ({
       associationId: 'a-1', campaignId: 'c-1', campaignName: 'Datalink', founderName: 'Mohab Ali', founderProspectId: 'f-1', percent: 35,
@@ -1293,20 +1451,20 @@ describe('the Affiliates tab', () => {
     const datalink = (await screen.findByRole('heading', { level: 3, name: 'Datalink' })).closest('article') as HTMLElement;
     const benchkit = screen.getByRole('heading', { level: 3, name: 'Benchkit' }).closest('article') as HTMLElement;
     const picture = within(datalink).getByRole('group', { name: 'TikTok post as the Founder’s dashboard shows it' });
-    const frame = picture.querySelector('.post-still__frame img') as HTMLImageElement;
-    const slider = within(picture).getByRole('slider') as HTMLInputElement;
+    const frame = picture.querySelector('.picture-crop__frame img') as HTMLImageElement;
+    const slider = within(picture).getByRole('slider', { name: 'Move left or right' }) as HTMLInputElement;
     // Each Founder's post has its own picture, where it was left.
     expect([frame.getAttribute('src'), frame.style.objectPosition, slider.value]).toEqual(['https://i.ytimg.com/vi/s-1/hqdefault.jpg', '10% 50%', '10']);
-    expect((benchkit.querySelector('.post-still__frame img') as HTMLImageElement).style.objectPosition).toBe('50% 50%');
+    expect((benchkit.querySelector('.picture-crop__frame img') as HTMLImageElement).style.objectPosition).toBe('50% 50%');
 
-    fireEvent.input(slider, { target: { value: '64' } });
+    fireEvent.change(slider, { target: { value: '64' } });
     expect(frame.style.objectPosition).toBe('64% 50%');
     expect(writes()).toEqual([]);
-    fireEvent.change(slider, { target: { value: '64' } });
+    fireEvent.keyUp(slider, { key: 'ArrowRight' });
     expect((await within(picture).findByRole('status')).textContent).toBe('Saved');
-    expect(writes()).toEqual([['PUT', '/api/admin/post-submissions/s-1/still-position', { position: 64 }]]);
+    expect(writes()).toEqual([['PUT', '/api/admin/post-submissions/s-1/still-crop', { crop: { fit: 'cover', x: 64, y: 50, zoom: 100 } }]]);
     // Ada's is untouched.
-    expect((within(benchkit).getByRole('slider') as HTMLInputElement).value).toBe('50');
+    expect((within(benchkit).getByRole('slider', { name: 'Move left or right' }) as HTMLInputElement).value).toBe('50');
   });
 
   it('says so when there is no affiliate at the address', async () => {
@@ -2663,10 +2821,11 @@ describe('an affiliate’s posts, where nothing can be decided', () => {
     render(<MatchPosts posts={[post(), post({ id: 's-2', status: 'passed' })]} who="Maya" state="matched" />);
     const posts = screen.getByRole('list', { name: 'Maya’s posts' });
     expect(within(posts).getAllByRole('link', { name: 'TikTok post (opens in a new tab)' })).toHaveLength(2);
-    expect(within(posts).getByText('Not checked yet')).toBeTruthy();
+    expect(within(posts).queryByText('Not checked yet')).toBeNull();
     expect(within(posts).getByText('Accepted')).toBeTruthy();
-    // Passed no way to decide or to remove, neither is offered: not even on the accepted one.
-    expect(within(posts).getAllByRole('button').map(button => button.getAttribute('aria-label'))).toEqual(['Preview TikTok post', 'Preview TikTok post']);
+    // Passed no way to decide or to remove, neither is offered: not even on the accepted one. Without who handed them
+    // in, there is no dashboard to see them on either.
+    expect(within(posts).queryAllByRole('button')).toEqual([]);
     expect(screen.queryByText(/dashboard sim/i)).toBeNull();
     expect(screen.queryByText('Open a post to check it, then accept it or ask for a change.')).toBeNull();
   });
@@ -2676,6 +2835,41 @@ describe('an affiliate’s posts, where nothing can be decided', () => {
     expect(within(screen.getByRole('list', { name: 'Maya’s posts' })).getByText('Accepted')).toBeTruthy();
     expect(screen.queryByRole('slider')).toBeNull();
     expect(document.querySelector('.post-still')).toBeNull();
+  });
+
+  it('shows a post as its Founder’s dashboard will draw it, before it is accepted (2026-12-01)', async () => {
+    // The owner: "make sure the admin can see how it will look like in the founder dashboard if accepted". A student
+    // club's picture, handed in as a file with a caption and a description, is the dashboard's club card.
+    const flyer = post({
+      channel: 'student',
+      url: '/api/post-media/0b0b0b0b-0000-4000-8000-000000000001/' + 'b'.repeat(64) + '.jpg',
+      caption: 'Our first meeting',
+      description: 'Shown to 140 members on the big screen.',
+    });
+    const user = userEvent.setup();
+    render(<MatchPosts posts={[flyer]} who="Maya" maker={{ name: 'Maya Chen', handle: '@mayaclub', platform: 'student_affiliate', photo: null }} state="matched" />);
+    await user.click(screen.getByRole('button', { name: 'See it on the dashboard' }));
+    const look = await screen.findByRole('dialog', { name: '@mayaclub’s Post on the Founder’s dashboard' });
+    // Live Posts' card: the picture with the caption as its title over it.
+    expect(look.querySelector('.home-preview__card .home-live__club-title')?.textContent).toBe('Our first meeting');
+    expect(look.querySelector('.home-preview__card img')?.getAttribute('src')).toBe(flyer.url);
+    // Active posts' card: the club's wide card.
+    expect(look.querySelector('.home-preview__list .home-post')?.className).toContain('home-post--club');
+    // A file is its own picture, so there is nothing still to be read once it is accepted.
+    expect(look.querySelector('.home-preview__note')).toBeNull();
+    // Opened as the Founder would, the description stands beside it.
+    await user.click(within(look).getByRole('button', { name: 'Open it as the Founder would' }));
+    const opened = await screen.findByRole('dialog', { name: '@mayaclub’s Post' });
+    expect(opened.querySelector('.home-stage__description')?.textContent).toBe('Shown to 140 members on the big screen.');
+  });
+
+  it('says a linked post’s picture and title are being read while its page has given neither', async () => {
+    const user = userEvent.setup();
+    render(<MatchPosts posts={[post()]} who="Maya" maker={{ name: 'Maya Chen', handle: '@mayaspeaks', platform: 'tiktok', photo: null }} state="matched" />);
+    await user.click(screen.getByRole('button', { name: 'See it on the dashboard' }));
+    const look = await screen.findByRole('dialog', { name: '@mayaspeaks’s Tiktok on the Founder’s dashboard' });
+    expect(look.querySelector('.home-preview__list .home-post--tall')).toBeTruthy();
+    expect(look.querySelector('.home-preview__note')?.textContent).toMatch(/^Proovd reads its picture, and a newsletter’s title, from where it was posted/);
   });
 
   it('shows a sim’s day with nothing to press when it is passed no way to move it', () => {

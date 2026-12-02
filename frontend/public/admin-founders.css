@@ -8468,16 +8468,61 @@ textarea.inline-input { resize: vertical; }
 .match-posts { display: grid; gap: var(--sp-8); min-width: 0; }
 .match-posts h4 { margin: 0; font-size: .77rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; line-height: 1.3; color: var(--faint); }
 .match-posts p { margin: 0; color: var(--muted); font-size: .95rem; line-height: 1.45; }
-.match-posts ul { display: grid; gap: var(--sp-8); margin: 0; padding: 0; list-style: none; }
-.match-posts li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-4) var(--sp-16); min-width: 0; }
+/* The posts side by side in one row, newest first, that slides sideways when there are more than fit (2026-12-02, the
+   owner: "make the posts next to each other horizontal not vertical"). Each card is as tall as what it holds, and narrow
+   enough that its picture's framing stacks the picture over its sliders. */
+.match-posts ul {
+  display: grid;
+  grid-auto-flow: column;
+  /* Three to a row where the column holds them, two where it is narrower, never under 20rem; the next peeks in. */
+  grid-auto-columns: min(100%, max(20rem, calc((100% - 2 * var(--sp-24)) / 3)));
+  align-items: start;
+  gap: var(--sp-24);
+  margin: 0;
+  padding: 0 0 var(--sp-8);
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: var(--grey) transparent;
+}
+/* Each post is a card of its own, with room between them (2026-12-02, the owner: "make these posts separate cards and
+   add more space between then"): white on the record's field, in the panel's light grey ring, sharp like the rest. */
+.match-posts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: baseline;
+  scroll-snap-align: start;
+  gap: var(--sp-8) var(--sp-16);
+  min-width: 0;
+  padding: var(--sp-16) var(--sp-24) var(--sp-24);
+  border: var(--bw) solid var(--grey-light);
+  border-radius: var(--radius);
+  background: var(--pure);
+}
+/* A card's two answers side by side, in its narrower width. */
+.creator-records .match-posts .inline-actions { column-gap: var(--sp-12); }
 .match-posts a { font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .match-posts small { color: var(--muted); font-size: .88rem; font-weight: 500; }
-/* The one still waiting on Admin is the one to read. */
-.match-posts small[data-status='submitted'] { color: var(--ink); font-weight: 700; }
 
 .creator-record > .match-posts { grid-column: 2; grid-row: 2; }
 .creator-record:has(> .match-posts) > .inline-actions { grid-row: 3; }
 .creator-record:has(> .match-posts) > .creator-main { grid-row: 1 / span 3; }
+/* A post handed in for an affiliate (2026-12-02): its button, then its fields under the brand rule as asking for a
+   change is, between the posts and the record's own tools. */
+.creator-record:has(> .post-hand-in) > .post-hand-in { grid-column: 2; grid-row: 3; min-width: 0; }
+.creator-record:has(> .post-hand-in) > .inline-actions:not(.post-hand-in) { grid-row: 4; }
+.creator-record:has(> .post-hand-in) > .creator-main { grid-row: 1 / span 4; }
+.creator-record > form.post-hand-in { display: grid; gap: var(--sp-8); max-width: 40rem; padding-left: calc(var(--sp-16) - var(--bw)); border-left: var(--bw) solid var(--brand); }
+.creator-record > form.post-hand-in strong,
+.creator-record > form.post-hand-in label { color: var(--ink); font-size: .95rem; font-weight: 700; line-height: 1.4; }
+.creator-record > form.post-hand-in label small { color: var(--muted); font-weight: 500; }
+.creator-record > form.post-hand-in p { margin: 0; color: var(--muted); font-size: .9rem; }
+.creator-record > form.post-hand-in textarea { min-height: 5.5rem; }
+/* What a post says, changed in its own card (2026-12-02). */
+.match-posts .post-words input { width: 100%; }
 @media (max-width: 900px) {
   /* The Affiliates list's account line is longer than a Founder's owner name,
      and the selection column narrows the row, so beside the date it broke
@@ -8487,6 +8532,9 @@ textarea.inline-input { resize: vertical; }
   .creator-record > .match-posts { grid-column: 1; grid-row: 3; }
   .creator-record:has(> .match-posts) > .inline-actions { grid-row: 4; }
   .creator-record:has(> .match-posts) > .creator-main { grid-row: 1; }
+  .creator-record:has(> .post-hand-in) > .post-hand-in { grid-column: 1; grid-row: 4; }
+  .creator-record:has(> .post-hand-in) > .inline-actions:not(.post-hand-in) { grid-row: 5; }
+  .creator-record:has(> .post-hand-in) > .creator-main { grid-row: 1; }
   .affiliate-photo { align-items: flex-start; }
   .affiliate-face--large { width: 4.5rem; height: 4.5rem; font-size: 1.75rem; }
 }
@@ -8548,7 +8596,9 @@ textarea.inline-input { resize: vertical; }
    frame of the Active posts tile's own shape (379.83 by 681.19), with the slider that moves the frame across the
    picture under it. The slider is the browser's own, as tall as every control here (44px) and left to a sideways
    drag, so a thumb moves it as surely as a mouse does. No shadow (§1). */
-.match-posts .post-still { flex: 1 0 100%; display: grid; justify-items: start; gap: var(--sp-8); min-width: 0; margin-top: var(--sp-4); }
+/* Since 2026-12-01 the picture is framed with the dashboard's own crop editor (PictureCrop, picture-crop.css), which
+   takes the row's width: the rules for the slider that came before it are kept to any other slider here. */
+.match-posts .post-still { flex: 1 0 100%; display: grid; justify-items: stretch; gap: var(--sp-8); min-width: 0; margin-top: var(--sp-4); }
 .match-posts .post-still__frame {
   display: block;
   width: 7rem;
@@ -8558,8 +8608,8 @@ textarea.inline-input { resize: vertical; }
   background: var(--grey-light);
 }
 .match-posts .post-still__frame img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
-.match-posts .post-still label { color: var(--ink); font-size: .95rem; font-weight: 700; line-height: 1.4; }
-.match-posts .post-still input[type='range'] {
+.match-posts .post-still label:not(.picture-crop__slider) { color: var(--ink); font-size: .95rem; font-weight: 700; line-height: 1.4; }
+.match-posts .post-still input[type='range']:not(.picture-crop__range) {
   display: block;
   width: min(20rem, 100%);
   height: var(--ctl-h-sm);
@@ -8571,9 +8621,9 @@ textarea.inline-input { resize: vertical; }
   cursor: pointer;
   touch-action: pan-y;
 }
-.match-posts .post-still input[type='range']:disabled { opacity: .45; cursor: default; }
+.match-posts .post-still input[type='range']:not(.picture-crop__range):disabled { opacity: .45; cursor: default; }
 /* A field's focus here is a border and a tint; a slider has no border, so it takes the ring a button does. */
-.match-posts .post-still input[type='range']:focus-visible { outline: var(--bw) solid var(--brand); outline-offset: 0; background-color: transparent; }
+.match-posts .post-still input[type='range']:not(.picture-crop__range):focus-visible { outline: var(--bw) solid var(--brand); outline-offset: 0; background-color: transparent; }
 /* A move that was not kept is said in the server's words, and reads as one. */
 .match-posts .post-still small[data-problem] { color: var(--ink); font-weight: 700; }
 
@@ -8599,8 +8649,7 @@ textarea.inline-input { resize: vertical; }
   .match-posts .post-ask,
   .match-posts .post-remove { max-width: none; }
   /* The slider takes the row: the longer it is, the finer a thumb can place it. */
-  .match-posts .post-still { justify-items: stretch; }
-  .match-posts .post-still input[type='range'] { width: 100%; }
+  .match-posts .post-still input[type='range']:not(.picture-crop__range) { width: 100%; }
   .sim-day__moves { gap: var(--sp-8) var(--sp-16); }
 }
 
@@ -9608,8 +9657,52 @@ textarea.inline-input { resize: vertical; }
   .posts-waiting .creator-record > .match-posts { grid-column: 1; grid-row: 2; }
 }
 
-/* Where an affiliate stands in the Founder's list, beside Move up / Move down (CampaignMatches, 2026-12-01). */
-.inline-actions .match-place { align-self: center; min-width: 3ch; font-weight: 700; color: var(--ink, #013f17); font-variant-numeric: tabular-nums; }
+/* The grip an affiliate's record is dragged by to set where the Founder meets them (CampaignMatches, useDragOrder,
+   2026-12-02, the owner: "make this like a grab thing on the left of the pics instead of buttons"): six dots left of
+   their picture, in the panel's muted green, darker under the pointer. Its target is wider than it is drawn. Held, the
+   record lifts in the brand's ring on white, and the hand closes. No shadow (§1). */
+.creator-main--grip { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--sp-12); }
+.creator-main--grip > * { grid-column: 2; }
+.creator-main--grip > .match-grip { grid-column: 1; grid-row: 1 / span 4; }
+.creator-main .match-grip {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  align-self: start;
+  width: 1.75rem;
+  height: 2.75rem;
+  min-height: 0;
+  margin: 0 0 0 calc(-1 * var(--sp-8));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.creator-main .match-grip::before { content: ''; position: absolute; inset: 0 calc(-1 * var(--sp-8)); }
+.creator-main .match-grip svg { display: block; width: .85rem; height: 1.35rem; fill: currentColor; }
+.creator-main .match-grip:hover { background: var(--grey-light); color: var(--ink); }
+.creator-main .match-grip:focus-visible { outline: var(--bw) solid var(--brand); outline-offset: 0; color: var(--ink); }
+.creator-main .match-grip[aria-disabled='true'] { cursor: default; opacity: .45; }
+.creator-main .match-grip[aria-disabled='true']:hover { background: transparent; color: var(--muted); }
+.creator-records[data-sorting],
+.creator-records[data-sorting] * { cursor: grabbing; -webkit-user-select: none; user-select: none; }
+.creator-records .creator-record[data-dragging] {
+  position: relative;
+  z-index: 2;
+  background: var(--pure);
+  outline: var(--bw) solid var(--brand);
+  outline-offset: calc(-1 * var(--bw));
+}
+.creator-records .creator-record[data-dragging] .match-grip { background: var(--brand-15); color: var(--ink); }
+@media (max-width: 600px) {
+  .match-posts ul { gap: var(--sp-16); }
+  .match-posts li { padding: var(--sp-12) var(--sp-16) var(--sp-16); }
+}
 /* ─── Ready to launch: the numbers, the affiliates, everything so far (2026-12-01)
    Three sections under the launch strip (ReadyToLaunchStage). The numbers are the Founder dashboard's own chart
    (LaunchNumbers): its dark panel, its mint bars, its total beside them. Each earlier stage opens in place and draws

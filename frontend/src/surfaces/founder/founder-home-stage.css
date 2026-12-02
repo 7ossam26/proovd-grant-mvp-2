@@ -1,0 +1,86 @@
+/*
+ * A post, big, over the dashboard (FounderHomeStage, 2026-12-01): its own card on the demo's night, and under it a bar
+ * in the page's off-white with Proovd's mint ring. Above the dashboard's own layers; under the article reader, which
+ * opens from it.
+ */
+.home-stage__overlay { position:fixed; inset:0; z-index:1650; background:rgb(0 10 4 / 66%); -webkit-backdrop-filter:blur(10px) saturate(1.05); backdrop-filter:blur(10px) saturate(1.05); }
+.home-stage {
+  position:fixed;
+  inset:0;
+  z-index:1651;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:safe center;
+  box-sizing:border-box;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:max(20px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  color:#012d10;
+  font-family:'Satoshi', sans-serif;
+  outline:none;
+  -webkit-font-smoothing:antialiased;
+}
+.home-stage * { box-sizing:border-box; }
+/* The post with its bar under it; what its affiliate wrote stands at its upper right (`has-about`), under it on a phone. */
+.home-stage__set { display:flex; flex:none; flex-direction:column; align-items:center; gap:18px; }
+.home-stage__main { display:flex; flex:none; flex-direction:column; align-items:center; gap:18px; }
+/* Live Posts' card, as large as the window lets it be; the bar under it is as wide as it is. */
+.home-stage--card { --p:min(calc((100dvh - 190px) / 556.5), calc((100vw - 32px) / 376), 1.5px); }
+.home-stage__frame--card { position:relative; flex:none; width:calc(376 * var(--p)); height:calc(556.5 * var(--p)); }
+.home-stage--card .home-stage__below { width:calc(376 * var(--p)); }
+.home-stage__media { box-shadow:none; }
+.home-stage__media.home-live__media--outlined { box-shadow:inset 0 0 0 max(1px, calc(1 * var(--p))) #41ed98; }
+.home-stage__media > iframe { position:absolute; inset:0; display:block; width:100%; height:100%; border:0; background:#000; }
+/* A video made wide (YouTube's own) plays wide. */
+.home-stage__frame--video { flex:none; width:min(calc(100vw - 32px), 960px, calc((100dvh - 190px) * 16 / 9)); aspect-ratio:16 / 9; overflow:hidden; border-radius:20px; background:#000; }
+.home-stage--video .home-stage__below { width:min(calc(100vw - 32px), 960px, calc((100dvh - 190px) * 16 / 9)); }
+.home-stage__frame--video iframe { display:block; width:100%; height:100%; border:0; }
+/* Active posts' wide card, for a post that only has that one. */
+.home-stage--wide { --p:min(calc((100vw - 32px) / 325), 2.2px); --u:calc(var(--p) * .4); }
+.home-stage__frame--wide { position:relative; flex:none; width:calc(325 * var(--p)); height:calc(176.8 * var(--p)); }
+.home-stage--wide .home-stage__below { width:calc(325 * var(--p)); }
+.home-stage__frame--wide > .home-post { cursor:default; }
+
+.home-stage__below { display:flex; flex-direction:column; align-items:center; gap:14px; width:min(560px, calc(100vw - 32px)); min-width:min(320px, calc(100vw - 32px)); }
+.home-stage__about { flex:none; width:340px; max-height:calc(100dvh - 140px); overflow-y:auto; overscroll-behavior:contain; padding:22px 24px 24px; border-radius:26px; background:#fafafa; box-shadow:inset 0 0 0 1px #41ed98; color:#012d10; text-align:left; scrollbar-width:thin; }
+.home-stage--card .home-stage__about { max-height:calc(556.5 * var(--p)); }
+.home-stage__by { margin:0; color:#5f7468; font-size:13px; font-weight:600; line-height:1.3; letter-spacing:.02em; overflow-wrap:anywhere; }
+.home-stage__caption { margin:8px 0 0; font-size:21px; font-weight:700; line-height:1.28; letter-spacing:-.015em; text-wrap:balance; overflow-wrap:anywhere; }
+.home-stage__caption:first-child { margin-top:0; }
+.home-stage__description { margin:10px 0 0; color:#33503f; font-size:16px; line-height:1.55; white-space:pre-line; overflow-wrap:anywhere; }
+.home-stage__description:first-child { margin-top:0; }
+/* Beside the post where the window is wide enough for both, and the post a little smaller to make the room. */
+@media (min-width:901px) {
+  .home-stage.has-about .home-stage__set { flex-direction:row; align-items:flex-start; gap:28px; }
+  .home-stage--card.has-about { --p:min(calc((100dvh - 190px) / 556.5), calc((100vw - 400px) / 376), 1.5px); }
+  .home-stage--video.has-about .home-stage__frame--video,
+  .home-stage--video.has-about .home-stage__below { width:min(calc(100vw - 400px), 960px, calc((100dvh - 190px) * 16 / 9)); }
+}
+@media (max-width:900px) {
+  .home-stage--card .home-stage__about { width:calc(376 * var(--p)); max-height:none; }
+  .home-stage--video .home-stage__about,
+  .home-stage--wide .home-stage__about { width:min(560px, calc(100vw - 32px)); max-height:none; }
+}
+.home-stage__bar { display:flex; align-items:center; gap:16px; width:100%; min-height:56px; padding:6px 6px 6px 24px; border-radius:999px; background:#fafafa; box-shadow:inset 0 0 0 1px #41ed98; }
+.home-stage__name { min-width:0; margin:0 auto 0 0; overflow:hidden; color:#012d10; font-size:17px; font-weight:600; line-height:1.2; letter-spacing:-.01em; text-overflow:ellipsis; white-space:nowrap; }
+/* The way to it, written as Proovd writes its links: dark words over a thick mint underline. */
+.home-stage__link,
+.home-stage__action { display:inline-flex; flex:none; align-items:center; gap:7px; min-height:44px; padding:0; border:0; background:none; color:#013f17; font:700 15px/1 'Satoshi', sans-serif; text-decoration:underline; text-decoration-color:#41ed98; text-decoration-thickness:3px; text-underline-offset:6px; white-space:nowrap; cursor:pointer; transition:text-decoration-color .2s ease; }
+.home-stage__link:hover,
+.home-stage__action:hover { text-decoration-color:#013f17; }
+.home-stage__link svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.home-stage__close { position:relative; flex:none; display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:#e9f0eb; color:#013f17; cursor:pointer; transition:background-color .2s ease; }
+.home-stage__close:hover { background:#41ed98; }
+.home-stage__close svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+.home-stage :focus-visible { outline:2px solid #41ed98; outline-offset:3px; }
+
+@media (max-width:600px) {
+  .home-stage__set,
+  .home-stage__main { gap:14px; }
+  .home-stage--card { --p:min(calc((100dvh - 200px) / 556.5), calc((100vw - 32px) / 376)); }
+  .home-stage__bar { gap:10px; padding-left:18px; }
+  .home-stage__name { font-size:16px; }
+  .home-stage__link,
+  .home-stage__action { font-size:14px; }
+}

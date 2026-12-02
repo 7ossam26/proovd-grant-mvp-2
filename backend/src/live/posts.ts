@@ -38,7 +38,10 @@ import { campaigns, campaignAffiliateAssociations } from '../db/schema/domain.js
 import { affiliateProspects } from '../db/schema/affiliates.js';
 import { founderClaimProfiles } from '../db/schema/vetting.js';
 import { creatorPostSubmissions } from '../db/schema/launch.js';
-import { articleSummary, postStillAddress, stillForList, type ArticleSummary } from './post-stills.js';
+import { articleSummary, pictureCropOf, postStillAddress, stillForList, type ArticleSummary, type PictureCrop } from './post-stills.js';
+import { keptXPost, xPostAddress, type KeptXPost } from '../affiliates/x-post.js';
+import { keptEpisode, type KeptEpisode } from '../affiliates/podcast-episode.js';
+import { pageVideoOf, type PageVideo } from '../affiliates/page-videos.js';
 import {
   founderPostAcknowledgements,
   type FounderPostAcknowledgement,
@@ -76,12 +79,25 @@ export interface CreatorPostView {
    * is the centre, where it is until Admin slides it. A dashboard draws the still from there.
    */
   stillX: number | null;
+  /** How its picture is framed (2026-12-01, 0119): set by its affiliate and Admin. Null is its middle, filling the frame. */
+  stillCrop: PictureCrop | null;
+  /** How its picture is framed in Active posts (2026-12-02, 0120); `stillCrop` is Live Posts'. */
+  stillCropTile: PictureCrop | null;
   /**
    * Where the post is a page of writing (a blog post, 2026-11-20): its title, where it is from and how long it
    * takes to read, for its card. The words themselves are read from the post's own route when it is opened. Null
    * for a post with no writing; left out altogether until the post has been looked at for any.
    */
   article?: ArticleSummary | null;
+  /**
+   * An accepted post that went out on X, as X hands it over (2026-12-02): who posted it, its words and attachments,
+   * and the post it quotes. Its card is drawn from it. Absent until it is read, and for any other post.
+   */
+  xPost?: KeptXPost;
+  /** An accepted podcast episode as Spotify and Apple say it (2026-12-02): title, show, length and sound. Absent until read. */
+  episode?: KeptEpisode;
+  /** The video an accepted community post is shown by, chosen from its page (2026-12-02). */
+  chosenVideo?: PageVideo;
   /**
    * §17's `correction_needed` and `rejected` are outcomes Proovd found a problem
    * with; an acknowledgement then would tell the Creator their Founder liked
@@ -122,8 +138,13 @@ export async function listCreatorPosts(
       // read out of the database to work out its address (`postStillAddress` needs no more than that).
       still: stillForList,
       stillX: creatorPostSubmissions.stillX,
+      stillCrop: creatorPostSubmissions.stillCrop,
+      stillCropTile: creatorPostSubmissions.stillCropTile,
       article: creatorPostSubmissions.article,
       articleCheckedAt: creatorPostSubmissions.articleCheckedAt,
+      xPost: creatorPostSubmissions.xPost,
+      episode: creatorPostSubmissions.episode,
+      chosenVideo: creatorPostSubmissions.chosenVideo,
     })
     .from(creatorPostSubmissions)
     .innerJoin(
@@ -170,9 +191,16 @@ export async function listCreatorPosts(
     acknowledgedAt: acknowledged.get(row.submissionId) ?? null,
     acknowledgeable: !UNDER_CORRECTION.has(row.status),
     // Where its still loads from, never the picture itself: the list is read every few seconds.
-    still: postStillAddress(input.campaignId, row.submissionId, row.still),
+    // Only an accepted post's: a post's still is read as it is handed in (2026-12-01), for Admin to check it by.
+    still: row.status === 'passed' ? postStillAddress(input.campaignId, row.submissionId, row.still) : null,
     stillX: row.stillX,
-    ...(row.articleCheckedAt ? { article: articleSummary(row.article) } : {}),
+    stillCrop: pictureCropOf(row.stillCrop),
+    stillCropTile: pictureCropOf(row.stillCropTile),
+    // A post on X is never writing to read (2026-12-02); its card is drawn from the post itself, once it is accepted.
+    ...(row.articleCheckedAt ? { article: xPostAddress(row.postUrl) ? null : articleSummary(row.article) } : {}),
+    ...(() => { const xPost = row.status === 'passed' ? keptXPost(row.xPost) : null; return xPost ? { xPost } : {}; })(),
+    ...(() => { const episode = row.status === 'passed' ? keptEpisode(row.episode) : null; return episode ? { episode } : {}; })(),
+    ...(() => { const chosenVideo = row.status === 'passed' ? pageVideoOf(row.chosenVideo) : null; return chosenVideo ? { chosenVideo } : {}; })(),
   }));
 }
 

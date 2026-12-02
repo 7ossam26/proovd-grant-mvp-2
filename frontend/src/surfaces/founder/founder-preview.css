@@ -37,7 +37,7 @@
   color:#fafafa;
   font-family:'Satoshi',sans-serif;
   -webkit-font-smoothing:antialiased;
-  cursor:pointer;
+  cursor:default;
   user-select:none;
   outline:none;
 }
@@ -80,11 +80,11 @@
 /* The way on, for a keyboard: out of sight until it is reached (as the hello's is). */
 .fp-moment__next { position:absolute; right:4.25%; bottom:6%; padding:0; border:0; background:none; color:#fafafa; font:700 clamp(14px, 1.1vw, 20px)/1.2 'Satoshi',sans-serif; text-decoration:underline; text-underline-offset:4px; cursor:pointer; opacity:0; }
 .fp-moment__next:focus-visible { opacity:1; outline:2px solid #fafafa; outline-offset:4px; }
+/* Out of a pointer's way while it is out of sight, so a stray click or tap never moves the loading on (2026-12-01). */
+.fp-moment__next:not(:focus-visible) { pointer-events:none; }
 
 /* ── The recap (2026-11-19): on the sky, under the night ───────────────────── */
 
-/* Once the loading is done a click no longer moves anything on: the recap has its own way past. */
-.fp-moment[data-phase="recap"] { cursor:default; }
 .fp-moment[data-phase="recap"] .fp-moment__next { visibility:hidden; }
 .fp-moment[data-phase="load"] .fp-skip { visibility:hidden; }
 

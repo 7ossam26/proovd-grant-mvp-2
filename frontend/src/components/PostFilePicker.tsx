@@ -18,7 +18,7 @@ const size = (bytes: number) => bytes >= 1048576 ? `${(bytes / 1048576).toFixed(
  * card with its name and a round button that takes it out, the file shown
  * underneath. The browser's own file input stays hidden behind the box.
  */
-export function PostFilePicker({ file, onChange, disabled, label = 'No link? Add the post as a file' }: { file: File | null; onChange: (file: File | null) => void; disabled: boolean; label?: string }) {
+export function PostFilePicker({ file, onChange, disabled, label = 'No link? Add the post as a file', preview = true }: { file: File | null; onChange: (file: File | null) => void; disabled: boolean; label?: string; /** Shows the file under its card; off where the screen shows it another way (framing a picture, 2026-12-01). */ preview?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   return <div className="post-file">
@@ -43,6 +43,6 @@ export function PostFilePicker({ file, onChange, disabled, label = 'No link? Add
             <span className="post-file__types">Image, video, audio, PDF or text, up to 25 MB</span>
           </span>
         </button>}
-    {file && !postFileProblem(file) && <FilePreview key={file.name + file.lastModified} file={file} />}
+    {preview && file && !postFileProblem(file) && <FilePreview key={file.name + file.lastModified} file={file} />}
   </div>;
 }

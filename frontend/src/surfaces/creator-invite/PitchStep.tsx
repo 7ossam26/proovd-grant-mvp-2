@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { Navigate, useParams } from 'react-router';
+import { Navigate, useLocation, useParams } from 'react-router';
 import { InviteGate, InviteHeader, inviteGsap, useLeave } from './InviteChrome.js';
 import { homePath } from './creator-home-data.js';
 import { invitePath, useInvite, type Invite } from './invite.js';
@@ -46,7 +46,9 @@ function PitchSequence({ invite, index }: { invite: Invite; index: number }) {
   const pitch = pitches[index];
   const root = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState(0);
+  // Back from the application, the pitch opens on its last beat: the step before the application.
+  const location = useLocation();
+  const [at, setAt] = useState(() => ((location.state as { beat?: string } | null)?.beat === 'last' && pitch ? stagesOf(pitch).length - 1 : 0));
   const moving = useRef(false);
   const stages = pitch ? stagesOf(pitch) : [];
   const stage = stages[at] ?? 'intro';
@@ -131,6 +133,10 @@ function PitchSequence({ invite, index }: { invite: Invite; index: number }) {
   if (!pitch) return <Navigate to={pitches.length ? invitePath('pitch', invite.token, 1) : homePath(invite.token)} replace />;
 
   const hint = HINTS[stage]?.[touchScreen() ? 1 : 0];
+  const hintLine = hint ? <p className="ci-pitch__hint" aria-hidden="true">{hint}</p> : null;
+  // Proovd's own beats fill the window (2026-12-02, the owner: "make the click anywhere to continue centered"): there
+  // the hint is on the stage, in the room under what the beat shows, and centred in it.
+  const hintOnStage = stage === 'ready' || stage === 'pricing';
   return <main
     className="ci-page ci-pitch"
     ref={root}
@@ -146,12 +152,15 @@ function PitchSequence({ invite, index }: { invite: Invite; index: number }) {
     }}
     tabIndex={-1}
   >
-    <InviteHeader back={{ label: 'Back to your pitches', onBack: backToPitches }} />
+    {/* Back a beat, as ← goes (2026-12-02, the owner: "make the back button go to the step before it not outside");
+        from the first beat, back to the pitches. */}
+    <InviteHeader back={at > 0 ? { label: 'Back to the step before', onBack: () => go(-1) } : { label: 'Back to your pitches', onBack: backToPitches }} />
     <div className="ci-pitch__frame">
       <div className="ci-pitch__stage" ref={stageRef} key={stage} data-page-stage>
         <Beat stage={stage} invite={invite} pitch={pitch} index={index} count={pitches.length} />
+        {hintOnStage && hintLine}
       </div>
-      {hint && <p className="ci-pitch__hint" aria-hidden="true">{hint}</p>}
+      {!hintOnStage && hintLine}
     </div>
     <button type="button" className="ci-pitch__next" aria-label={last ? "Open the founder’s application" : `Show the next part of ${pitch.product}’s pitch`} onClick={() => go(1)}>
       {last ? 'Review application' : 'Continue'}

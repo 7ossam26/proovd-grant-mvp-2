@@ -16,19 +16,21 @@
  * them: never a dialog, and nothing is sent until Admin says yes. Removed, the
  * post stays in the list as Removed, with nothing to press.
  *
- * ── Moving an accepted post's picture (2026-11-20) ──────────────────────────
- * A Founder's dashboard draws an accepted post with its picture in a tall
- * frame, cut around the picture's centre, and a wide picture often loses the
- * person in it. So an accepted post that has a picture shows it here in that
- * frame, with a slider that moves the frame left or right across it
- * (`PostPicture`). It is kept each time the slider is let go.
+ * ── Framing a post's picture (2026-11-20, then 2026-12-01) ─────────────────
+ * A Founder's dashboard draws a post's picture in a frame that cuts it, and a
+ * wide picture often loses the person in it. It began as a slider that moved
+ * the frame left or right; since 2026-12-01 (the owner: "add the pic cropping
+ * editor to the affiliate and admin side of all pics uploaded") a post with a
+ * picture, accepted or not yet, shows it here in the frame Live Posts draws it
+ * in, to drag, zoom, show whole or reset (`PostPicture`, `PictureCrop`). It
+ * is kept each time a change is let go.
  */
 
-import { PostPreviewButton } from '../../../components/PostContent.js';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { stillLook } from '../../../lib/postStill.js';
+import { Suspense, lazy, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { DEFAULT_THUMBNAIL_CROP, directPostType, type ThumbnailCrop } from '@proovd/shared';
+import { LayoutCrop, pictureFramesOf, type LayoutCrops, type PictureLayout } from '../../../components/PictureCrop.js';
 import { relativeTime } from '../founders/format.js';
-import { POST_CHANGE_MAX, SIM_DAYS, type MatchPost, type MatchState, type PostOutcome } from './api.js';
+import { POST_CAPTION_MAX, POST_CHANGE_MAX, POST_DESCRIPTION_MAX, SIM_DAYS, type MatchPost, type MatchState, type PostOutcome } from './api.js';
 
 /**
  * Their profile picture, or their initial on a tile when there is none. Beside
@@ -49,9 +51,26 @@ export function AffiliateFace({ photo, name, size = 'small', label }: {
   );
 }
 
-/** Where Proovd's check of a post stands (§17), in words. */
+/**
+ * A post as its Founder's dashboard will draw it, accepted (2026-12-01, the owner: "make sure the admin can see how it
+ * will look like in the founder dashboard if accepted"). The dashboard's own parts, loaded only when it is opened.
+ */
+const DashboardPreview = lazy(() => import('../../../surfaces/founder/FounderHomePreview.js').then((module) => ({ default: module.DashboardPreview })));
+
+/** Who handed a post in, for drawing it as their Founder's dashboard will: their card for some posts shows them. */
+export interface PostMaker {
+  name: string;
+  handle: string | null;
+  /** What they are on Proovd (`student_affiliate`, `course_instructor`…): a post's card where it did not say its channel. */
+  platform: string | null;
+  photo: string | null;
+}
+
+/**
+ * Where Proovd's check of a post stands (§17), in words. One still waiting says nothing (2026-12-02, the owner: "remove
+ * the not checked yet status"): its Accept and Ask for a change say it.
+ */
 const POST_STATUS: Record<string, string> = {
-  submitted: 'Not checked yet',
   passed: 'Accepted',
   correction_needed: 'Needs a correction',
   rejected: 'Rejected',
@@ -93,145 +112,128 @@ export type MoveSimDay = (day: number) => Promise<boolean>;
 export type RemovePost = (post: MatchPost) => Promise<boolean>;
 
 /**
- * Keeps where a dashboard's frame looks across one accepted post's picture: 0 its left edge to 100 its right, null
- * the centre. Resolves to null once it is kept, or to the server's refusal in words. Either is said beside the
- * picture, quietly, and not in the screen's own line: it is sent each time the slider is let go.
+ * Changes what is written about a post (2026-12-02, the owner: "you should be able to edit this from the admin dash").
+ * Resolves to true once it went through; the screen says what happened.
  */
-export type MovePostStill = (post: MatchPost, position: number | null) => Promise<string | null>;
-
-/* ── An accepted post's picture, and where the dashboard's frame looks ────── */
-
-/** The middle of a picture: where the frame looks while nothing is set. */
-const CENTRE = 50;
-
-/** Where the frame looks, in words: what a screen reader says for the slider, whose number alone says little. */
-const lookingAt = (at: number): string =>
-  at === 0 ? 'The picture’s left edge' : at === 100 ? 'The picture’s right edge' : at === CENTRE ? 'The middle of the picture' : `${at} of 100 across the picture`;
+export type EditPostWords = (post: MatchPost, words: { caption: string; description: string }) => Promise<boolean>;
 
 /**
- * An accepted post's picture in the tall frame a Founder's dashboard cuts it to, with one slider under it (the
- * owner, 2026-11-20: "sometimes it doesn't get the face so I wanna move it left or right"). The slider's place is
- * the frame's place across the picture, as a scroll bar's is: at its left end the frame shows the picture's left
- * edge. The frame follows the slider as it moves. Nothing is sent until it is let go, or stepped from the
- * keyboard, and then one quiet word says it is saved. "Centre it" takes the setting off again.
+ * Keeps how a post's picture is framed on a dashboard (2026-12-01), null for its middle. Resolves to null once it is
+ * kept, or to the server's refusal in words. Either is said beside the picture, quietly, and not in the screen's own
+ * line: it is sent each time a change is let go.
  */
-function PostPicture({ post, src, busy, onMove }: { post: MatchPost; src: string; busy: boolean; onMove: MovePostStill }) {
-  const sliderId = useId();
-  const slider = useRef<HTMLInputElement>(null);
-  const given = post.stillX ?? null;
-  // Where the frame looks as it is drawn here, which follows the slider; and what is kept (null: the centre).
-  const [at, setAt] = useState(given ?? CENTRE);
-  const [kept, setKept] = useState<number | null>(given);
+export type MovePostStill = (post: MatchPost, crop: ThumbnailCrop | null, layout: PictureLayout) => Promise<string | null>;
+
+/** A post on X: its card shows its attachments as X does, so it has no picture of Proovd's to frame (2026-12-02). */
+const isXPost = (post: Pick<MatchPost, 'url'>): boolean => /^https?:\/\/((www|m|mobile)\.)?(x|twitter)\.com\/\w{1,15}\/status(es)?\/\d/i.test(post.url);
+
+/* ── A post's picture, framed as the dashboard draws it ──────────────────── */
+
+/** A post's picture: its still where it has one, or the picture it was handed in as. */
+export const postPictureOf = (post: MatchPost): string | null =>
+  post.still ?? (/^image\//.test(directPostType(post.url) ?? '') ? post.url : null);
+
+const sameCrop = (a: ThumbnailCrop | null, b: ThumbnailCrop | null) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * A post's picture in the frames the dashboard draws it in, to frame it (2026-12-01): drag it, zoom, show it whole, or
+ * reset it (`PictureCrop`), for Live Posts and for Active posts, each its own (2026-12-02, the owner: "add a crop
+ * editor in the admin for both layouts"). A picture slid left or right before this starts Live Posts' framing from
+ * where it was slid. Nothing is sent until a change is let go, and then one quiet word says it is saved; a refusal puts
+ * the frame back as it is kept.
+ */
+function PostPicture({ post, kind, src, busy, onMove }: { post: MatchPost; kind: string | null; src: string; busy: boolean; onMove: MovePostStill }) {
+  const given: LayoutCrops = {
+    live: post.stillCrop ?? (typeof post.stillX === 'number' ? { ...DEFAULT_THUMBNAIL_CROP, x: post.stillX } : null),
+    tile: post.stillCropTile ?? null,
+  };
+  const givenMark = JSON.stringify(given);
+  // How it is framed as drawn here, which follows each change; and what is kept.
+  const [crops, setCrops] = useState<LayoutCrops>(given);
   const [said, setSaid] = useState<{ words: string; problem: boolean } | null>(null);
   const [broken, setBroken] = useState(false);
-  const keptNow = useRef<number | null>(given);
-  // One save at a time: a step taken while one is being sent waits, and only the latest is sent after it.
+  const kept = useRef<LayoutCrops>(given);
+  // One save at a time: a change made while one is being sent waits, and only the latest for each place is sent after.
   const sending = useRef(false);
-  const waiting = useRef<{ position: number | null } | null>(null);
-  const move = useRef<(position: number | null) => Promise<string | null>>(async () => null);
-  move.current = (position) => onMove(post, position);
+  const waiting = useRef(new Map<PictureLayout, ThumbnailCrop | null>());
+  const move = useRef<(layout: PictureLayout, crop: ThumbnailCrop | null) => Promise<string | null>>(async () => null);
+  move.current = (layout, next) => onMove(post, next, layout);
 
   // The record read again, after another write, says what is kept.
   useEffect(() => {
-    keptNow.current = given;
-    setKept(given);
-    setAt(given ?? CENTRE);
-  }, [given]);
+    const now = JSON.parse(givenMark) as LayoutCrops;
+    kept.current = now;
+    setCrops(now);
+  }, [givenMark]);
 
-  const save = useRef(async (position: number | null): Promise<void> => {
-    if (sending.current) {
-      waiting.current = { position };
-      return;
-    }
+  const save = useRef(async (layout: PictureLayout, next: ThumbnailCrop | null): Promise<void> => {
+    waiting.current.set(layout, next);
+    if (sending.current) return;
     sending.current = true;
-    let want = position;
-    for (;;) {
+    for (let item = waiting.current.entries().next(); !item.done; item = waiting.current.entries().next()) {
+      const [place, want] = item.value;
+      waiting.current.delete(place);
       // Let go where it already is: there is nothing to keep, and nothing is said.
-      if (want !== keptNow.current) {
-        setSaid(null);
-        let refused: string | null;
-        try {
-          refused = await move.current(want);
-        } catch {
-          refused = 'That did not go through. Nothing was changed.';
-        }
-        if (refused) {
-          waiting.current = null;
-          sending.current = false;
-          setSaid({ words: refused, problem: true });
-          // Not kept, so the frame goes back to where it is: what is drawn here is what the dashboard draws.
-          setAt(keptNow.current ?? CENTRE);
-          return;
-        }
-        keptNow.current = want;
-        setKept(want);
-        setSaid({ words: 'Saved', problem: false });
+      if (sameCrop(want, kept.current[place])) continue;
+      setSaid(null);
+      let refused: string | null;
+      try {
+        refused = await move.current(place, want);
+      } catch {
+        refused = 'That did not go through. Nothing was changed.';
       }
-      const next = waiting.current;
-      waiting.current = null;
-      if (!next) break;
-      want = next.position;
+      if (refused) {
+        waiting.current.clear();
+        sending.current = false;
+        setSaid({ words: refused, problem: true });
+        // Not kept, so the frame goes back to how it is kept: what is drawn here is what the dashboard draws.
+        setCrops({ ...kept.current });
+        return;
+      }
+      kept.current = { ...kept.current, [place]: want };
+      setSaid({ words: 'Saved', problem: false });
     }
     sending.current = false;
   }).current;
 
-  // The browser's own `change` comes when the slider is let go, and on each step from the keyboard. React's
-  // `onChange` is every movement on the way there, which only moves the frame.
-  useEffect(() => {
-    const input = slider.current;
-    if (!input) return;
-    const letGo = () => void save(Number(input.value));
-    input.addEventListener('change', letGo);
-    return () => input.removeEventListener('change', letGo);
-  }, [save, broken]);
-
-  // A picture that does not load is not one to move: the row is as it is for a post with none.
+  // A picture that does not load is not one to frame: the row is as it is for a post with none.
   if (broken) return null;
 
   return (
     <div className="post-still" role="group" aria-label={`${postName(post)} as the Founder’s dashboard shows it`}>
       <small>On the Founder’s dashboard</small>
-      <span className="post-still__frame">
-        <img src={src} alt="" style={stillLook(at, src)} onError={() => setBroken(true)} />
-      </span>
-      <label htmlFor={sliderId}>Slide to show more of the left or the right</label>
-      <input
-        id={sliderId}
-        ref={slider}
-        type="range"
-        min={0}
-        max={100}
-        step={1}
-        value={at}
+      <LayoutCrop
+        src={src}
+        frames={pictureFramesOf(post.channel, kind, post.url)}
+        crops={crops}
+        label="Frame the picture"
         disabled={busy}
-        aria-valuetext={lookingAt(at)}
-        onChange={(event) => {
-          setAt(Number(event.target.value));
-          setSaid(null);
-        }}
+        onChange={(layout, next) => { setCrops((now) => ({ ...now, [layout]: next })); setSaid(null); }}
+        onSettle={(layout, next) => void save(layout, next)}
+        onBroken={() => setBroken(true)}
       />
-      <span className="inline-actions">
-        <button
-          type="button"
-          disabled={busy || kept === null}
-          onClick={() => {
-            setAt(CENTRE);
-            void save(null);
-          }}
-        >
-          Centre it
-        </button>
-        {said ? (
-          <small role={said.problem ? 'alert' : 'status'} data-problem={said.problem || undefined}>
-            {said.words}
-          </small>
-        ) : null}
-      </span>
+      {said ? (
+        <small role={said.problem ? 'alert' : 'status'} data-problem={said.problem || undefined}>
+          {said.words}
+        </small>
+      ) : null}
     </div>
   );
 }
 
 /* ── One post ─────────────────────────────────────────────────────────────── */
+
+/**
+ * Said under Admin's look at a linked post whose page has not given its picture or title yet (2026-12-01): Proovd reads
+ * them as the post is handed in, and again when this list is read, so they come in a moment. A file handed in is its
+ * own picture, and one with its picture or title read needs no word.
+ */
+function dashboardNote(post: MatchPost): string | null {
+  // A post on X is read from X itself, with the post it quotes (2026-12-02).
+  if (isXPost(post)) return post.xPost ? null : 'Proovd reads the post from X, with any post it quotes. Reload in a moment to see it here.';
+  if (post.still || post.article || post.url.startsWith('/api/post-media/')) return null;
+  return 'Proovd reads its picture, and a newsletter’s title, from where it was posted. Reload in a moment to see them here. If none comes, the dashboard shows a plain frame or the placeholder.';
+}
 
 /**
  * One handed-in post: its link first, then when it came in and where its check stands. One not checked yet can be
@@ -240,14 +242,28 @@ function PostPicture({ post, src, busy, onMove }: { post: MatchPost; src: string
  * sends anything. An accepted one that has a picture shows it as the dashboard frames it, to slide left or right,
  * when the screen passes a way to keep that. Any other post only reads.
  */
-function PostRow({ post, who, busy, onDecide, onRemove, onMoveStill }: {
+function PostRow({ post, who, maker, busy, onDecide, onRemove, onMoveStill, onEditWords }: {
   post: MatchPost;
   who: string;
+  maker: PostMaker | undefined;
   busy: boolean;
   onDecide: DecidePost | undefined;
   onRemove: RemovePost | undefined;
   onMoveStill: MovePostStill | undefined;
+  onEditWords?: EditPostWords | undefined;
 }) {
+  // What is written about it, changed where it is read (2026-12-02).
+  const [editingWords, setEditingWords] = useState(false);
+  const [captionDraft, setCaptionDraft] = useState('');
+  const [descriptionDraft, setDescriptionDraft] = useState('');
+  const wordsId = useId();
+  const startWords = () => { setCaptionDraft(post.caption ?? ''); setDescriptionDraft(post.description ?? ''); setEditingWords(true); };
+  const saveWords = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!onEditWords || busy) return;
+    if (await onEditWords(post, { caption: captionDraft, description: descriptionDraft })) setEditingWords(false);
+  };
+  const [previewing, setPreviewing] = useState(false);
   const linkId = useId();
   const fieldId = useId();
   const countId = useId();
@@ -304,16 +320,46 @@ function PostRow({ post, who, busy, onDecide, onRemove, onMoveStill }: {
         {postName(post)}
         <span className="sr-only"> (opens in a new tab)</span>
       </a>
-      <PostPreviewButton url={post.url} label={`Preview ${postName(post)}`} />
+      {/* How it will look is the dashboard's own card (2026-12-02, the owner: "remove the preview post button just keep
+          the see it on the dashboard"). */}
+      {maker ? (
+        <button type="button" aria-describedby={linkId} onClick={() => setPreviewing(true)}>
+          See it on the dashboard
+        </button>
+      ) : null}
+      {maker && previewing ? (
+        <Suspense fallback={null}>
+          <DashboardPreview post={post} maker={maker} note={dashboardNote(post)} onClose={() => setPreviewing(false)} />
+        </Suspense>
+      ) : null}
       <small>Handed in {relativeTime(post.submittedAt)}</small>
-      <small data-status={post.status}>{POST_STATUS[post.status] ?? post.status}</small>
+      {post.status === 'submitted' ? null : <small data-status={post.status}>{POST_STATUS[post.status] ?? post.status}</small>}
       {/* The affiliate's own words about it (2026-12-01, the owner: "it doesn't show the caption or description for
           the non link posts"): a post handed in as a file has nothing else to read it by. */}
-      {post.caption?.trim() || post.description?.trim() ? (
+      {!editingWords && (post.caption?.trim() || post.description?.trim()) ? (
         <div className="match-post__words">
           {post.caption?.trim() ? <p><span>Caption</span>{post.caption}</p> : null}
           {post.description?.trim() ? <p><span>Description</span>{post.description}</p> : null}
         </div>
+      ) : null}
+      {onEditWords && post.status !== 'removed' && !editingWords ? (
+        <span className="inline-actions">
+          <button type="button" disabled={busy} aria-describedby={linkId} onClick={startWords}>
+            {post.caption?.trim() || post.description?.trim() ? 'Edit caption and description' : 'Add a caption and description'}
+          </button>
+        </span>
+      ) : null}
+      {onEditWords && editingWords ? (
+        <form className="post-ask post-words" onSubmit={(event) => void saveWords(event)} onKeyDown={(event) => { if (event.key === 'Escape' && !busy) setEditingWords(false); }} noValidate aria-label={`What ${postName(post)} says`}>
+          <label htmlFor={`${wordsId}-caption`}>Caption</label>
+          <input id={`${wordsId}-caption`} className="inline-input" maxLength={POST_CAPTION_MAX} value={captionDraft} readOnly={busy} autoFocus onChange={(event) => setCaptionDraft(event.target.value)} />
+          <label htmlFor={`${wordsId}-description`}>Description</label>
+          <textarea id={`${wordsId}-description`} className="inline-input" rows={3} maxLength={POST_DESCRIPTION_MAX} value={descriptionDraft} readOnly={busy} onChange={(event) => setDescriptionDraft(event.target.value)} />
+          <span className="inline-actions">
+            <button type="submit" disabled={busy}>Save</button>
+            <button type="button" disabled={busy} onClick={() => setEditingWords(false)}>Cancel</button>
+          </span>
+        </form>
       ) : null}
       {waiting && !asking ? (
         <span className="inline-actions">
@@ -387,8 +433,80 @@ function PostRow({ post, who, busy, onDecide, onRemove, onMoveStill }: {
           </span>
         </div>
       ) : null}
-      {post.status === 'passed' && post.still && onMoveStill ? <PostPicture post={post} src={post.still} busy={busy} onMove={onMoveStill} /> : null}
+      {/* Its picture to frame (2026-12-01): an accepted post's still, one its affiliate chose, or the picture it is. */}
+      {post.status !== 'removed' && postPictureOf(post) && onMoveStill && !isXPost(post) && !post.chosenVideo ? <PostPicture post={post} kind={maker?.platform ?? null} src={postPictureOf(post)!} busy={busy} onMove={onMoveStill} /> : null}
     </li>
+  );
+}
+
+/* ── Handing a post in for an affiliate (2026-12-02) ─────────────────────── */
+
+/** Where a post went up, as an affiliate says it when they hand one in. */
+const HAND_IN_CHANNELS: readonly { id: string; label: string }[] = [
+  { id: 'tiktok', label: 'TikTok' }, { id: 'instagram', label: 'Instagram' }, { id: 'youtube', label: 'YouTube' }, { id: 'x', label: 'X' },
+  { id: 'newsletter', label: 'Newsletter or blog' }, { id: 'podcast', label: 'Podcast' }, { id: 'community', label: 'Community' },
+  { id: 'course', label: 'Course' }, { id: 'student', label: 'Student club' }, { id: 'niche_marketer', label: 'Niche marketing' }, { id: 'other', label: 'Somewhere else' },
+];
+/** The channel an affiliate's kind most often posts on, to start the choice from. */
+const CHANNEL_OF_KIND: Readonly<Record<string, string>> = {
+  social_creator: 'tiktok', newsletter_blog_operator: 'newsletter', podcast_host: 'podcast', community_owner: 'community',
+  course_instructor: 'course', student_affiliate: 'student',
+};
+
+/**
+ * Admin hands a post in for an affiliate (2026-12-02, the owner: "you should also be able to post for an affiliate from
+ * the admin dash"): its link, where it went up, and what is written about it, as the affiliate would hand it in. It
+ * waits to be checked as theirs do. A button that opens the fields in the record, under the same rule as asking for a
+ * change: never a dialog.
+ */
+export function HandInForAffiliate({ who, platform, busy, onHandIn }: {
+  who: string;
+  /** What they are on Proovd, or the channel they post on: where the choice starts. */
+  platform: string | null;
+  busy: boolean;
+  onHandIn: (post: { url: string; channel: string; caption?: string; description?: string }) => Promise<boolean>;
+}) {
+  const id = useId();
+  const start = HAND_IN_CHANNELS.some((option) => option.id === platform) ? platform! : CHANNEL_OF_KIND[platform ?? ''] ?? 'other';
+  const [open, setOpen] = useState(false);
+  const [url, setUrl] = useState('');
+  const [channel, setChannel] = useState(start);
+  const [caption, setCaption] = useState('');
+  const [description, setDescription] = useState('');
+  const close = () => { setOpen(false); setUrl(''); setCaption(''); setDescription(''); setChannel(start); };
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !url.trim()) return;
+    const done = await onHandIn({
+      url: url.trim(),
+      channel,
+      ...(caption.trim() ? { caption: caption.trim() } : {}),
+      ...(description.trim() ? { description: description.trim() } : {}),
+    });
+    if (done) close();
+  }
+  if (!open) {
+    return <span className="inline-actions post-hand-in"><button type="button" disabled={busy} onClick={() => setOpen(true)}>Hand in a post for {who}</button></span>;
+  }
+  return (
+    <form className="post-ask post-hand-in" onSubmit={(event) => void send(event)} onKeyDown={(event) => { if (event.key === 'Escape' && !busy) close(); }} noValidate aria-label={`Hand in a post for ${who}`}>
+      <strong>Hand in a post for {who}</strong>
+      <label htmlFor={`${id}-url`}>Link to the post</label>
+      <input id={`${id}-url`} className="inline-input" type="url" inputMode="url" required autoFocus placeholder="https://" value={url} readOnly={busy} onChange={(event) => setUrl(event.target.value)} />
+      <label htmlFor={`${id}-channel`}>Where it went up</label>
+      <select id={`${id}-channel`} className="inline-input" value={channel} disabled={busy} onChange={(event) => setChannel(event.target.value)}>
+        {HAND_IN_CHANNELS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+      </select>
+      <label htmlFor={`${id}-caption`}>Caption <small>optional</small></label>
+      <input id={`${id}-caption`} className="inline-input" maxLength={POST_CAPTION_MAX} value={caption} readOnly={busy} onChange={(event) => setCaption(event.target.value)} />
+      <label htmlFor={`${id}-description`}>Description <small>optional</small></label>
+      <textarea id={`${id}-description`} className="inline-input" rows={3} maxLength={POST_DESCRIPTION_MAX} value={description} readOnly={busy} onChange={(event) => setDescription(event.target.value)} />
+      <p>It waits to be checked, as {who}’s own posts do.</p>
+      <span className="inline-actions">
+        <button type="submit" disabled={busy || !url.trim()}>Hand it in</button>
+        <button type="button" disabled={busy} onClick={close}>Cancel</button>
+      </span>
+    </form>
   );
 }
 
@@ -484,15 +602,19 @@ export function SimDay({ day, label = 'Dashboard sim', busy = false, onMove }: {
  * it, to slide left or right. Without them the posts are only listed. With `sim`, that Founder's dashboard sim day
  * is drawn under the posts.
  */
-export function MatchPosts({ posts, who, state, busy = false, onDecide, onRemove, onMoveStill, sim }: {
+export function MatchPosts({ posts, who, maker, state, busy = false, onDecide, onRemove, onMoveStill, onEditWords, sim }: {
   posts: readonly MatchPost[];
   who: string;
+  /** Who handed them in: with it, each post can be seen as its Founder's dashboard will draw it. */
+  maker?: PostMaker | undefined;
   state: MatchState;
   /** True while the screen is sending a write: every button here waits for it. */
   busy?: boolean;
   onDecide?: DecidePost | undefined;
   onRemove?: RemovePost | undefined;
   onMoveStill?: MovePostStill | undefined;
+  /** Changes what is written about a post (2026-12-02); without it, what is written only reads. */
+  onEditWords?: EditPostWords | undefined;
   sim?: { day: number | null; label?: string; onMove?: MoveSimDay | undefined } | undefined;
 }) {
   const toCheck = onDecide !== undefined && posts.some((post) => post.status === 'submitted');
@@ -510,7 +632,7 @@ export function MatchPosts({ posts, who, state, busy = false, onDecide, onRemove
           {toCheck ? <p>Open a post to check it, then accept it or ask for a change.</p> : null}
           <ul aria-label={`${who}’s posts`}>
             {posts.map((post) => (
-              <PostRow key={post.id} post={post} who={who} busy={busy} onDecide={onDecide} onRemove={onRemove} onMoveStill={onMoveStill} />
+              <PostRow key={post.id} post={post} who={who} maker={maker} busy={busy} onDecide={onDecide} onRemove={onRemove} onMoveStill={onMoveStill} onEditWords={onEditWords} />
             ))}
           </ul>
         </>

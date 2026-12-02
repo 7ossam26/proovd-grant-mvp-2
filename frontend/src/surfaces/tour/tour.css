@@ -388,7 +388,7 @@ html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
 .tour-bar__drawer { flex:0 0 100%; display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .45s cubic-bezier(.22,1,.36,1), opacity .2s ease; }
 .tour-bar__drawer[data-open='true'] { grid-template-rows:1fr; opacity:1; transition:grid-template-rows .6s cubic-bezier(.22,1,.36,1), opacity .35s ease .15s; }
 .tour-bar__drawer > div { min-height:0; overflow:hidden; }
-.tour-bar__tip { display:flex; align-items:center; gap:calc(14 * var(--p)); margin:calc(26 * var(--p)) 0 0; padding-top:calc(26 * var(--p)); border-top:max(1px, calc(2 * var(--p))) solid #e2e5e3; color:#012d10; font-size:max(20px, calc(40 * var(--p))); font-weight:600; line-height:1.3; letter-spacing:-.01em; text-wrap:pretty; }
+.tour-bar__tip { display:flex; align-items:center; gap:calc(14 * var(--p)); margin:calc(26 * var(--p)) 0 0; padding-top:calc(26 * var(--p)); border-top:max(1px, calc(2 * var(--p))) solid #e2e5e3; color:#012d10; font-size:max(23px, calc(46 * var(--p))); font-weight:600; line-height:1.28; letter-spacing:-.012em; text-wrap:pretty; }
 .tour-bar__tip-mark { display:grid; place-items:center; flex:none; width:1.15em; height:1.15em; }
 .tour-bar__tip-mark svg { width:100%; height:100%; overflow:visible; fill:none; stroke:#012d10; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; animation:tour-tip-down 1.5s cubic-bezier(.45,0,.3,1) infinite; }
 @keyframes tour-tip-down {
@@ -405,7 +405,7 @@ html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
   .tour .tour-bar.is-done:has(> .tour-bar__drawer) .tour-offer__start { margin-top:12px; }
   .tour .tour-bar.is-done.is-compact:has(> .tour-bar__drawer) .tour-offer__start { margin-top:10px; }
   .tour-bar__drawer { order:-1; }
-  .tour-bar__tip { gap:8px; margin:0 0 14px; padding:0 0 14px; border-top:0; border-bottom:1px solid #e2e5e3; font-size:20px; }
+  .tour-bar__tip { gap:9px; margin:0 0 14px; padding:0 0 14px; border-top:0; border-bottom:1px solid #e2e5e3; font-size:23px; }
 }
 @media (prefers-reduced-motion:reduce) {
   .tour-bar__drawer,

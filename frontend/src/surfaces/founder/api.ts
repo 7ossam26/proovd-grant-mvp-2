@@ -23,7 +23,8 @@
  */
 
 import { AdminRequestError, type AdminError } from '../../features/admin/api.js';
-import type { CampaignPageContent, CheckoutFormView, FounderNotificationPreferences, FounderNotificationView } from '@proovd/shared';
+import type { ChosenVideoView, EpisodeView, XPostView } from './founder-home-data.js';
+import type { CampaignPageContent, CheckoutFormView, FounderNotificationPreferences, FounderNotificationView, ThumbnailCrop } from '@proovd/shared';
 
 export { AdminRequestError as FounderRequestError };
 export type { AdminError as FounderError };
@@ -1453,12 +1454,22 @@ export interface CreatorPostView {
    * so the person in a wide picture is not cut off. Null, or absent on an older reply, is the centre.
    */
   stillX?: number | null;
+  /** How its picture is framed (2026-12-01): set by its affiliate and Admin. Null or absent is its middle, filling the frame. */
+  stillCrop?: ThumbnailCrop | null;
+  /** How it is framed in Active posts (2026-12-02); `stillCrop` is Live Posts'. */
+  stillCropTile?: ThumbnailCrop | null;
   /**
    * Where the post is a page of writing (a blog post, 2026-11-20): what its card says. Its words are read from the
    * post's own route when it is opened (`fetchPostArticle`). Null for a post with no writing, and absent until the
    * post has been looked at for any.
    */
   article?: PostArticleSummary | null;
+  /** An accepted post that went out on X, as X handed it over (2026-12-02); absent until it is read, and for any other. */
+  xPost?: XPostView;
+  /** An accepted podcast episode as Spotify and Apple say it (2026-12-02); absent until it is read, and for any other post. */
+  episode?: EpisodeView;
+  /** The video from its page an accepted community post is shown by (2026-12-02). */
+  chosenVideo?: ChosenVideoView;
 }
 
 export interface PostArticleSummary {

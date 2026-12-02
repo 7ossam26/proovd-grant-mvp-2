@@ -41,6 +41,27 @@
 .ci-page { position:fixed; inset:0; overflow:auto; background:#fafafa; color:#013f17; font-family:'Satoshi',sans-serif; scrollbar-width:none; }
 /* No browser scrollbar (2026-11-29, the owner): a page that scrolls draws the dashboard's own (FounderHomePageRail). */
 .ci-page::-webkit-scrollbar { display:none; width:0; height:0; }
+/*
+ * Every other scrollbar in the affiliate dash, drawn as the dashboard's own page rail is (2026-12-02, the owner: "make
+ * all scroll bars in the affiliate dash like this custom proovd ones"): a pale rounded track and a rounded dark green
+ * thumb inside it (founder-home.css, .home__page-rail), never the browser's grey one or a mint one with arrows. These are
+ * the weakest rules there are, so a list that hides its bar keeps it hidden. The ones that were tinted mint are told to
+ * leave it to these.
+ */
+@supports selector(::-webkit-scrollbar) {
+  :is(.ci-home, .home[data-kit='creator'], .ci-page) :is(.post-face > article, .ci-post-words__field textarea, .ci-ready .ci-shelf, .ci-kit__strip, .ci-kit__transcript, .plans-preview__features) { scrollbar-width:auto; scrollbar-color:auto; }
+  :where(.ci-home, .home[data-kit='creator'], .ci-page) ::-webkit-scrollbar { width:10px; height:10px; }
+  :where(.ci-home, .home[data-kit='creator'], .ci-page) ::-webkit-scrollbar-track { margin:4px; border-radius:999px; background:#eef2f0; }
+  :where(.ci-home, .home[data-kit='creator'], .ci-page) ::-webkit-scrollbar-thumb { min-height:36px; min-width:36px; border:2px solid transparent; border-radius:999px; background:#012d10 padding-box; }
+  :where(.ci-home, .home[data-kit='creator'], .ci-page) ::-webkit-scrollbar-thumb:hover { background-color:#013f17; }
+  :where(.ci-home, .home[data-kit='creator'], .ci-page) ::-webkit-scrollbar-button { display:none; width:0; height:0; }
+  :where(.ci-home, .home[data-kit='creator'], .ci-page) ::-webkit-scrollbar-corner { background:transparent; }
+}
+/* Where the browser draws only its own, in the same two colours. */
+@supports not selector(::-webkit-scrollbar) {
+  :where(.ci-home, .home[data-kit='creator'], .ci-page) :where(*) { scrollbar-color:#012d10 #eef2f0; }
+  :is(.ci-home, .home[data-kit='creator'], .ci-page) :is(.post-face > article, .ci-post-words__field textarea, .ci-ready .ci-shelf, .ci-kit__strip, .ci-kit__transcript, .plans-preview__features) { scrollbar-color:#012d10 #eef2f0; }
+}
 /* Drawn here whole, as founder-home.css draws the dashboard's: this page may open before that sheet has loaded. */
 .ci-page > .home__page-rail { position:fixed; z-index:4; right:4px; top:max(96px, 12svh); bottom:10px; width:8px; border-radius:999px; background:#eef2f0; touch-action:none; cursor:default; }
 .ci-page > .home__page-rail::before { content:''; position:absolute; inset:0 -8px; }

@@ -85,7 +85,6 @@
 .ci-ccard__compose .post-file__name { font-size:calc(28 * var(--p)); }
 .ci-ccard__compose .post-file__size { font-size:calc(22 * var(--p)); }
 .ci-ccard__bar { display:flex; align-items:center; gap:calc(8 * var(--p)); height:calc(108 * var(--p)); padding:calc(8 * var(--p)); border-radius:calc(30 * var(--p)); background:#fff; }
-.ci-ccard__bar:has(.ci-ccard__input:focus) { outline:calc(3 * var(--p)) solid #41ed98; outline-offset:calc(-3 * var(--p)); }
 .ci-ccard__bar:has(.ci-ccard__input[aria-invalid='true']) { outline:calc(3 * var(--p)) solid #ff2d55; outline-offset:calc(-3 * var(--p)); }
 .ci-ccard__platforms { display:flex; gap:calc(4 * var(--p)); height:100%; margin:0; padding:0; border:0; }
 .ci-ccard__platform { position:relative; display:grid; place-items:center; width:calc(92 * var(--p)); height:100%; border-radius:calc(22 * var(--p)); cursor:pointer; transition:background-color .2s ease; }
@@ -99,8 +98,13 @@
 .ci-ccard__input:focus { outline:none; }
 .ci-ccard__send,
 .ci-ccard__cancel { display:inline-flex; align-items:center; justify-content:center; height:100%; border:0; border-radius:calc(22 * var(--p)); font:700 calc(32 * var(--p)) / 1 'Satoshi', sans-serif; cursor:pointer; transition:background-color .25s ease; }
+/* White on Proovd's mint (2026-12-02, the owner: "make the submit buttons text white"). */
 .ci-ccard__send { padding:0 calc(48 * var(--p)); background:#41ed98; color:#fafafa; }
+/* Under a picture to choose or frame, the card's whole width (2026-12-02). */
+.ci-ccard__send--wide { width:100%; height:max(52px, calc(100 * var(--p))); border-radius:max(14px, calc(26 * var(--p))); font-size:max(17px, calc(32 * var(--p))); }
 .ci-ccard__send:hover { background:#2fdc87; }
+/* Grey while the link is being read or the post handed in (2026-12-02), so it isn't pressed again and again. */
+.ci-ccard__send:disabled, .ci-ccard__send:disabled:hover { background:#e4e9e6; color:#8f9a94; cursor:default; }
 .ci-ccard__cancel { width:calc(92 * var(--p)); background:transparent; color:#4b5a51; }
 .ci-ccard__cancel:hover { background:#f6f7f6; }
 .ci-ccard .ci-ccard__problem { padding-left:calc(10 * var(--p)); color:#c4153a; font-size:calc(28 * var(--p)); font-weight:500; }

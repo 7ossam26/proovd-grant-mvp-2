@@ -379,6 +379,26 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
 .home-post--tall { --foot:calc(82 * var(--p)); }
 .home-post--full,
 .home-post--wide { --foot:calc(42 * var(--p)); }
+/* Each post sits in a slot (2026-12-01): its card, and once it is selected, the label under its content that opens
+   it big (FounderHome, `PostTile`). The label is a button of its own, the whole of it, with a larger arrow, so
+   pressing it no longer unselects the card. */
+.home-post-slot { position:relative; display:block; min-width:0; }
+.home-post-slot--tall { --foot:calc(82 * var(--p)); }
+.home-post-slot--full,
+.home-post-slot--wide { --foot:calc(42 * var(--p)); grid-column:1 / -1; transform-origin:0 50%; }
+.home-post-slot > .home-post__view { z-index:1; margin:0; padding:0; border:0; background:none; font-family:inherit; cursor:pointer; opacity:1; pointer-events:auto; animation:home-post-view-in .3s ease .12s both; -webkit-tap-highlight-color:transparent; }
+.home-post-slot > .home-post__view:focus-visible { outline:2px solid #41ed98; outline-offset:-2px; border-radius:calc(4 * var(--p)); }
+.home-post-slot > .home-post__view svg { top:calc(38 * var(--p)); width:calc(28 * var(--p)); height:calc(28 * var(--p)); stroke-width:1.6; transition:transform .3s cubic-bezier(.34, 1.56, .64, 1); }
+.home-post-slot > .home-post__view:hover svg { transform:translate(calc(2 * var(--p)), calc(-2 * var(--p))); }
+.home-post-slot--tall > .home-post__view .home-post__view-text { margin-right:0; padding-right:calc(30 * var(--p)); }
+.home-post-slot--full > .home-post__view,
+.home-post-slot--wide > .home-post__view { display:flex; align-items:center; font-size:calc(18 * var(--p)); }
+.home-post-slot--full > .home-post__view .home-post__view-text,
+.home-post-slot--wide > .home-post__view .home-post__view-text { overflow:hidden; margin-right:0; padding:0 calc(40 * var(--p)) 0 0; text-overflow:ellipsis; white-space:nowrap; }
+.home-post-slot--full > .home-post__view svg,
+.home-post-slot--wide > .home-post__view svg { top:50%; width:calc(30 * var(--p)); height:calc(30 * var(--p)); margin-top:calc(-15 * var(--p)); }
+@keyframes home-post-view-in { from { opacity:0; } to { opacity:1; } }
+@media (prefers-reduced-motion:reduce) { .home-post-slot > .home-post__view { animation:none; } }
 .home-post--tall img { object-position:50% 0; }
 /* A real campaign's own post, drawn with its own still (the picture its platform shows for it), kept centred.
    One with no still to show has a plain frame, in the grey a creator's Posts tab leaves under a picture, that says
@@ -410,7 +430,8 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
 .home-post--thread .home-post__inner,
 .home-post--podcast .home-post__inner { background:#fafafa; }
 .home-post--article .home-post__inner { background:#fefffa; }
-.home-post__band { display:flex; align-items:center; justify-content:center; gap:calc(13.5 * var(--p)); height:calc(60 * var(--p)); background:#5966f2; }
+/* Their picture at the left and Discord's mark at the right (the owner's frame, 2026-12-01). */
+.home-post__band { display:flex; align-items:center; justify-content:space-between; gap:calc(13.5 * var(--p)); height:calc(60 * var(--p)); padding:0 calc(14 * var(--p)) 0 calc(12 * var(--p)); background:#5966f2; }
 .home-post__band img { width:calc(36 * var(--p)); height:calc(36 * var(--p)); border-radius:50%; }
 .home-post__band svg { width:calc(35 * var(--p)); height:calc(35 * var(--p)); fill:#fff; }
 .home-post__quote {
@@ -428,17 +449,47 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
 .home-post--club img { position:absolute; inset:0; object-position:50% 41%; }
 .home-post__shade,
 .home-live__shade { position:absolute; inset:0; background:linear-gradient(180deg, #001407 6%, rgb(0 20 7 / 58%) 30%, rgb(0 20 7 / 0%) 54%); }
+/* Bigger and wider across the card than the design first drew it (the owner, 2026-12-01), as Live Posts sets it. */
 .home-post__title {
   position:absolute;
-  left:calc(5 * var(--p));
-  top:calc(10.5 * var(--p));
+  left:calc(14 * var(--p));
+  top:calc(12 * var(--p));
   color:#fafafa;
-  font-size:calc(19.5 * var(--p));
+  font-size:calc(27 * var(--p));
   font-weight:700;
-  line-height:calc(25.5 * var(--p));
+  line-height:calc(32 * var(--p));
+  letter-spacing:.01em;
   text-align:left;
   white-space:nowrap;
 }
+/* The shade reaches a little further down, under the title's third line. */
+.home-post--club .home-post__shade { background:linear-gradient(180deg, #001407 6%, rgb(0 20 7 / 62%) 38%, rgb(0 20 7 / 0%) 66%); }
+/* A real club's post (FounderHomeCards, 2026-12-01): its own title flows over up to three lines where the sample's
+   is broken by hand, and a video handed in fills the card as the picture does. With no picture it is in ink. */
+.home-post__title--flow { right:calc(14 * var(--p)); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; line-clamp:3; overflow:hidden; white-space:normal; text-wrap:balance; overflow-wrap:anywhere; pointer-events:none; }
+.home-post__title.is-plain { color:#012d10; }
+.home-post--club video { position:absolute; inset:0; display:block; width:100%; height:100%; object-fit:cover; object-position:50% 41%; }
+/* A community's picture under its caption (2026-12-02): who sent it and the caption across the panel's top, the
+   picture filling the rest; a video's still fills the panel under the play mark. */
+.home-live__message-head { position:absolute; left:calc(30 * var(--p)); right:calc(30 * var(--p)); top:calc(152 * var(--p)); display:flex; align-items:center; gap:calc(14 * var(--p)); color:#012d10; text-align:left; }
+.home-live__message-head img { flex:none; width:calc(48 * var(--p)); height:calc(48 * var(--p)); border-radius:50%; max-width:none; object-fit:cover; }
+.home-live__message-head span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; line-clamp:3; overflow:hidden; font-size:calc(22 * var(--p)); font-weight:500; line-height:calc(29 * var(--p)); overflow-wrap:anywhere; }
+.home-live__message-under { position:absolute; left:calc(10 * var(--p)); right:calc(10 * var(--p)); top:calc(262 * var(--p)); bottom:calc(9.5 * var(--p)); border-radius:0 0 calc(14 * var(--p)) calc(14 * var(--p)); overflow:hidden; }
+.home-live__message-under img { display:block; width:100%; height:100%; max-width:none; object-fit:cover; }
+.home-live__message-dark { background:#0f1a14; }
+/* On a video's still, the play mark reads clearly. */
+.home-live__media--discord .home-live__play { top:calc(302 * var(--p)); fill:rgb(255 255 255 / 88%); }
+.home-post--discord .home-live__play { fill:rgb(255 255 255 / 88%); }
+.home-post__message-caption { position:absolute; left:0; right:0; bottom:0; padding:calc(22 * var(--p)) calc(14 * var(--p)) calc(10 * var(--p)); background:linear-gradient(0deg, rgb(0 20 7 / 78%), rgb(0 20 7 / 0%)); color:#fafafa; font-size:calc(17 * var(--p)); font-weight:600; line-height:calc(22 * var(--p)); text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* A real community's message with no words of its own: the picture they handed in under the band. */
+.home-post .home-post__message-picture { position:absolute; left:0; right:0; top:calc(60 * var(--p)); bottom:0; width:100%; height:auto; object-fit:cover; }
+/* A video in Active posts carries Live Posts' play mark, at the card's own size. */
+.home-post .home-live__play { left:50%; top:50%; width:calc(30 * var(--p)); height:calc(33.5 * var(--p)); transform:translate(-50%, -50%); transition:scale .3s cubic-bezier(.34, 1.56, .64, 1); }
+.home-post:hover .home-live__play { scale:1.12; }
+.home-post .home-post__blank ~ .home-live__play { fill:rgb(1 63 23 / 40%); }
+/* Its site's name under the mark, not behind it (2026-12-01). */
+.home-post--tall .home-post__blank:has(~ .home-live__play) { place-items:end center; padding-bottom:calc(84 * var(--p)); }
+.home-post--wide .home-post__blank:has(~ .home-live__play) { place-items:end center; padding-bottom:calc(30 * var(--p)); }
 
 .home-post--course,
 .home-post--thread,
@@ -464,6 +515,32 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
 .home-post .home-post__squiggle { position:absolute; left:calc(184.4 * var(--p)); top:calc(126 * var(--p)); width:calc(130.6 * var(--p)); height:calc(19.59 * var(--p)); max-width:none; object-fit:fill; }
 .home-post .home-post__cover { position:absolute; left:calc(12 * var(--p)); top:calc(33.4 * var(--p)); width:calc(124 * var(--p)); height:calc(110 * var(--p)); max-width:none; object-fit:fill; }
 .home-post__controls { position:absolute; left:calc(146 * var(--p)); top:calc(72 * var(--p)); width:calc(168 * var(--p)); height:calc(31.5 * var(--p)); }
+/* A post that is writing, wide (the owner's frames, 2026-12-01): its words at the left, its own picture filling the
+   right side, or the typewriter standing at the foot where its page has none (FounderHomeWritten, `WrittenTile`). */
+.home-post--written { box-shadow:0 0 0 max(.5px, calc(1 * var(--u))) #41ed98; color:#012d10; text-align:left; }
+.home-post--written .home-post__inner { background:#fefffa; }
+.home-post--written.is-course .home-post__inner { background:#fafafa; }
+.home-post__copy { position:absolute; left:calc(16 * var(--p)); top:calc(14.8 * var(--p)); width:calc(165 * var(--p)); transform:scale(var(--fit, 1)); transform-origin:0 0; transition:transform .36s cubic-bezier(.22, 1, .36, 1); }
+.home-post__copy--course { left:calc(20 * var(--p)); top:0; bottom:0; display:flex; flex-direction:column; justify-content:center; gap:calc(9 * var(--p)); width:calc(178 * var(--p)); transform-origin:0 50%; }
+.home-post__written-title { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; line-clamp:3; overflow:hidden; font-size:calc(21.5 * var(--p)); font-weight:500; line-height:calc(29 * var(--p)); letter-spacing:-.01em; overflow-wrap:break-word; }
+.home-post__copy--course .home-post__written-title { -webkit-line-clamp:2; line-clamp:2; font-size:calc(16.5 * var(--p)); line-height:calc(22.8 * var(--p)); letter-spacing:0; }
+.home-post__written-from { overflow:hidden; font-size:calc(11.5 * var(--p)); font-weight:500; line-height:1.2; text-overflow:ellipsis; white-space:nowrap; }
+.home-post__written-date { position:absolute; left:calc(16 * var(--p)); bottom:calc(18 * var(--p)); font-size:calc(12 * var(--p)); font-weight:500; line-height:1; white-space:nowrap; transform:scale(var(--fit, 1)); transform-origin:0 100%; transition:transform .36s cubic-bezier(.22, 1, .36, 1); }
+.home-post .home-post__side { position:absolute; top:0; right:0; bottom:0; left:auto; width:37.4%; height:100%; max-width:none; object-fit:cover; }
+.home-post .home-post__side-frame { position:absolute; top:0; right:0; bottom:0; display:block; width:37.4%; overflow:hidden; }
+.home-post .home-post__side.is-none { top:auto; right:calc(8 * var(--p)); bottom:calc(-6 * var(--p)); width:calc(100 * var(--p)); height:auto; object-fit:contain; }
+.home-post[aria-pressed='true'] .home-post__copy,
+.home-post[aria-pressed='true'] .home-post__written-date { --fit:.71; }
+/* The same post in Live Posts: who it is from in grey, its title, when, and its picture across the card's foot. */
+.home-live__written { position:absolute; left:calc(18 * var(--p)); right:calc(22 * var(--p)); top:calc(22 * var(--p)); display:flex; flex-direction:column; gap:calc(14 * var(--p)); color:#012d10; text-align:left; }
+.home-live__written-from { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; overflow:hidden; color:#9ba29e; font-size:calc(20 * var(--p)); font-weight:500; line-height:calc(27 * var(--p)); overflow-wrap:break-word; }
+.home-live__written-title { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; line-clamp:3; overflow:hidden; font-size:calc(34 * var(--p)); font-weight:500; line-height:calc(46 * var(--p)); letter-spacing:-.01em; overflow-wrap:break-word; }
+.home-live__written-date { position:absolute; left:calc(18 * var(--p)); top:calc(253 * var(--p)); color:#012d10; font-size:calc(19 * var(--p)); font-weight:500; line-height:1; white-space:nowrap; }
+.home-live__written-picture { position:absolute; left:0; right:0; bottom:0; display:block; width:100%; height:calc(259.5 * var(--p)); max-width:none; object-fit:cover; }
+/* A picture its affiliate or Admin framed (2026-12-01): the band itself clips it, so a zoomed picture stays in it. */
+.home-live__written-frame { position:absolute; left:0; right:0; bottom:0; display:block; height:calc(259.5 * var(--p)); overflow:hidden; }
+.home-live__written-frame img { display:block; width:100%; height:100%; max-width:none; }
+.home-live__written-picture.is-none { left:50%; right:auto; bottom:calc(-16 * var(--p)); width:calc(230 * var(--p)); height:auto; object-fit:contain; transform:translateX(-50%); }
 
 .home__rail { position:absolute; left:calc(345.5 * var(--p)); top:calc(221 * var(--p)); width:calc(7 * var(--p)); height:calc(537 * var(--p)); background:#f3f6f5; }
 .home__thumb { position:absolute; left:calc(1.2 * var(--p)); top:calc(2 * var(--p)); width:calc(4.2 * var(--p)); height:calc(45 * var(--p)); border-radius:calc(2 * var(--p)); background:#012d10; }
@@ -1178,6 +1255,8 @@ iframe.home-posts__playable { background:#000; cursor:auto; }
 .home-live__play { position:absolute; left:calc(153 * var(--p)); top:calc(247.5 * var(--p)); width:calc(69 * var(--p)); height:calc(77 * var(--p)); fill:rgb(255 255 255 / 52%); max-width:none; }
 /* A post with no picture yet (2026-11-29): its pale frame would hide the white mark, so the mark is drawn dark there and still says it plays. */
 .home-live__blank ~ .home-live__play { fill:rgb(1 63 23 / 40%); }
+/* Its site's name sits under the mark there, not behind it (2026-12-01). */
+.home-live__blank:has(~ .home-live__play) { place-items:end center; padding-bottom:calc(178 * var(--p)); }
 .home-live__discord-logo { position:absolute; left:calc(144 * var(--p)); top:calc(43 * var(--p)); width:calc(88 * var(--p)); height:calc(59 * var(--p)); fill:#fff; max-width:none; }
 .home-live__discord-panel { position:absolute; left:calc(10 * var(--p)); right:calc(10 * var(--p)); top:calc(134.5 * var(--p)); bottom:calc(9.5 * var(--p)); border-radius:0 0 calc(14 * var(--p)) calc(14 * var(--p)); background:#fafafa; }
 .home-live__discord-avatar { position:absolute; left:calc(35 * var(--p)); top:calc(174.5 * var(--p)); width:calc(72 * var(--p)); height:calc(72 * var(--p)); border-radius:50%; max-width:none; object-fit:cover; }
@@ -1188,6 +1267,14 @@ iframe.home-posts__playable { background:#000; cursor:auto; }
 /* What its affiliate wrote about a post (2026-11-30), across the card's top as the club card's words are: white on the shade over its picture, the frame's ink where it has none. */
 .home-live__caption { position:absolute; left:calc(34 * var(--p)); right:calc(34 * var(--p)); top:calc(40 * var(--p)); z-index:1; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:5; overflow:hidden; color:#012d10; font-size:calc(30 * var(--p)); font-weight:500; line-height:1.36; overflow-wrap:anywhere; pointer-events:none; }
 .home-live__caption.home-live__on-photo { color:#fff; }
+/* A real club's post (FounderHomeCards, 2026-12-01): its title as the sample club's three lines are set, from the
+   same left edge and baseline, flowing over up to three lines; in ink on a plain frame. */
+.home-live__club-title { position:absolute; left:calc(20 * var(--p)); right:calc(20 * var(--p)); top:calc(14 * var(--p)); z-index:1; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; line-clamp:3; overflow:hidden; color:#012d10; font-size:calc(44.5 * var(--p)); font-weight:700; line-height:calc(59 * var(--p)); text-align:left; text-wrap:balance; overflow-wrap:anywhere; pointer-events:none; }
+.home-live__club-title.home-live__on-photo { color:#fff; }
+.home-live__shade { pointer-events:none; }
+/* A real community's message, set as the sample Discord announcement's lines are, flowing over up to six. */
+.home-live__message { position:absolute; left:calc(34 * var(--p)); right:calc(34 * var(--p)); top:calc(278.8 * var(--p)); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:6; line-clamp:6; overflow:hidden; color:#012d10; font-size:calc(30.3 * var(--p)); font-weight:400; line-height:calc(41.35 * var(--p)); text-align:left; overflow-wrap:anywhere; }
+.home-live__message-picture { position:absolute; left:calc(10 * var(--p)); top:calc(134.5 * var(--p)); width:calc(356 * var(--p)); height:calc(412.5 * var(--p)); max-width:none; border-radius:0 0 calc(14 * var(--p)) calc(14 * var(--p)); object-fit:cover; }
 .home-live__stat { position:absolute; left:calc(var(--c) * var(--p)); top:0; width:0; height:0; }
 /* Stays centred on its column even when a longer figure is wider than the design's. */
 .home-live__stat .home-copy--center { left:0; right:auto; transform:translateX(-50%); }

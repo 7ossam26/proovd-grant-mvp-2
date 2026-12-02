@@ -1,4 +1,5 @@
 import { withBrowserPosts, type Capture } from './profileReader.js';
+import type { ThumbnailCrop } from '@proovd/shared';
 /**
  * The Admin client for affiliates and matches (2026-11-16).
  *
@@ -15,6 +16,7 @@ import { call } from '../api.js';
 import { announcePostsChanged } from '../postsAwaiting.js';
 import { photoFromDataUrl, showcasePictureDataUrl, youtubeCoverFile } from '../photo.js';
 import { isBandedStill, thumbnailSources } from '../../../lib/postStill.js';
+import type { ChosenVideoView, EpisodeView, XPostView } from '../../../surfaces/founder/founder-home-data.js';
 
 const enc = encodeURIComponent;
 
@@ -43,6 +45,21 @@ export interface MatchPost {
    */
   caption?: string | null;
   description?: string | null;
+  /**
+   * An accepted post that is writing (2026-12-01): its title, where it is from and when, as its Founder's dashboard
+   * draws its card. Null otherwise; absent from an older reply.
+   */
+  article?: { title: string; site: string | null; publishedAt: string | null; minutes: number } | null;
+  /** A post that went out on X, as X handed it over (2026-12-02): who, its words and attachments, the post it quotes. */
+  xPost?: XPostView;
+  /** A podcast episode as Spotify and Apple say it (2026-12-02): its title, show, length and sound. */
+  episode?: EpisodeView;
+  /** The video from its page a community's post is shown by (2026-12-02); its poster is its still. */
+  chosenVideo?: ChosenVideoView;
+  /** How its picture is framed on a dashboard (2026-12-01): set by its affiliate and by Admin. Null is its middle. */
+  stillCrop?: ThumbnailCrop | null;
+  /** How it is framed in Active posts (2026-12-02); `stillCrop` is Live Posts'. */
+  stillCropTile?: ThumbnailCrop | null;
 }
 
 /** One affiliate set for a Founder's campaign. */
@@ -120,6 +137,9 @@ export type PostOutcome = 'accept' | 'ask_for_change';
 
 /** The most that can be written when asking for a change. */
 export const POST_CHANGE_MAX = 600;
+/** The longest caption and description a post's words can be, as the server holds them (2026-12-02). */
+export const POST_CAPTION_MAX = 220;
+export const POST_DESCRIPTION_MAX = 1500;
 
 /** How many days a campaign runs, and so how far its dashboard sim can be moved. */
 export const SIM_DAYS = 14;
@@ -150,6 +170,14 @@ export const decidePost = (
 export const removePost = (submissionId: string): Promise<{ post: MatchPost; simDay: number | null }> =>
   call(`/api/admin/post-submissions/${enc(submissionId)}/remove`, { method: 'POST', body: JSON.stringify({}) });
 
+/** Changes what is written about a post, its caption and description, as its affiliate can (2026-12-02). */
+export const editPostWords = (submissionId: string, words: { caption: string; description: string }): Promise<{ post: MatchPost }> =>
+  call(`/api/admin/post-submissions/${enc(submissionId)}/words`, { method: 'PATCH', body: JSON.stringify(words) });
+
+/** Hands a post in for an affiliate whose partnership with this Founder is on, as they would (2026-12-02). */
+export const handInPostFor = (campaignId: string, associationId: string, post: { url: string; channel: string; caption?: string; description?: string }): Promise<{ post: MatchPost }> =>
+  call(`/api/admin/campaigns/${enc(campaignId)}/matches/${enc(associationId)}/posts`, { method: 'POST', body: JSON.stringify(post) });
+
 /**
  * Slides an accepted post's picture left or right (2026-11-20): `position` is how far across the picture the
  * dashboard's tall frame looks, a whole number from 0 (its left edge) to 100 (its right), or null to put it back on
@@ -157,6 +185,13 @@ export const removePost = (submissionId: string): Promise<{ post: MatchPost; sim
  */
 export const movePostStill = (submissionId: string, position: number | null): Promise<{ stillX: number | null }> =>
   call(`/api/admin/post-submissions/${enc(submissionId)}/still-position`, { method: 'PUT', body: JSON.stringify({ position }) });
+
+/**
+ * Frames a post's picture as the dashboards draw it (2026-12-01), in Live Posts or (`'tile'`, 2026-12-02) in Active
+ * posts; null puts it back to its middle.
+ */
+export const cropPostStill = (submissionId: string, crop: ThumbnailCrop | null, layout: 'live' | 'tile' = 'live'): Promise<{ stillCrop?: ThumbnailCrop | null; stillCropTile?: ThumbnailCrop | null }> =>
+  call(`/api/admin/post-submissions/${enc(submissionId)}/still-crop`, { method: 'PUT', body: JSON.stringify(layout === 'tile' ? { crop, layout } : { crop }) });
 
 /** Puts a campaign's dashboard sim on a day, 1 to 14. It moves only when Admin moves it. */
 export const setSimDay = (campaignId: string, day: number): Promise<{ simDay: number; previous: number }> =>

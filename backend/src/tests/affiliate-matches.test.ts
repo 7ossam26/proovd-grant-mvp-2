@@ -25,6 +25,9 @@ import { startHarness, type Harness } from './app-harness.js';
 import { createDevelopmentStorage } from '../storage/object-storage.js';
 import { MAX_UPLOAD_BYTES } from '../storage/media.js';
 import { cookiesOf, createAdmin, signInPlain, TEST_PASSWORD, type AdminSession } from './admin-session.js';
+import { listMatchPagePictures, submitMatchPost } from '../affiliates/matches.js';
+import { keepPostStill } from '../live/post-stills.js';
+import type { WebGet } from '../affiliates/public-web.js';
 
 let h: Harness;
 let admin: AdminSession;
@@ -983,6 +986,43 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
     await request(h.app).get(grant.body.src).set('cookie', other.founderCookie).expect(404);
   });
 
+  it('lets Admin hand a post in for an affiliate and change what a post says (2026-12-02)', async () => {
+    // The owner: "you should be able to edit this from the admin dash also you should also be able to post for an
+    // affiliate from the admin dash".
+    const { campaignId, founderCookie } = await founderCampaign();
+    const creator = await addAffiliate('admin-posts-for');
+    const set = await setMatch(campaignId, creator.prospectId, 35).expect(201);
+    const id = set.body.matches[0].associationId as string;
+    const affiliate = await onboard(creator.prospectId, creator.email);
+    const handInFor = (body: Record<string, unknown>) => request(h.app).post(`/api/admin/campaigns/${campaignId}/matches/${id}/posts`).set('cookie', admin.cookie).send(body);
+
+    // Not before both sides have accepted, as for the affiliate themselves.
+    expect((await handInFor({ url: 'https://example.com/club/flyer', channel: 'community' }).expect(422)).body.error).toBe('not_matched');
+    await request(h.app).post('/api/creator/matches/' + id + '/decision').set('cookie', affiliate.cookie).send({ decision: 'accept' }).expect(200);
+    await request(h.app).post('/api/founder/campaigns/' + campaignId + '/matches/' + id + '/decision').set('cookie', founderCookie).send({ decision: 'accept' }).expect(200);
+
+    // Handed in by Admin: it waits to be checked as theirs do, it is theirs in their own list, and the trail says who.
+    const handed = await handInFor({ url: 'https://example.com/club/flyer', channel: 'community', caption: '  Flyer  night ', description: 'Pinned in the club chat.' }).expect(201);
+    expect(handed.body.post).toMatchObject({ url: 'https://example.com/club/flyer', channel: 'community', caption: 'Flyer night', description: 'Pinned in the club chat.', status: 'submitted' });
+    const postId = handed.body.post.id as string;
+    const [row] = await h.db.select().from(creatorPostSubmissions).where(eq(creatorPostSubmissions.id, postId));
+    expect(row?.submittedBy).toBe(`admin:${admin.id}`);
+    expect((await request(h.app).get('/api/creator/matches').set('cookie', affiliate.cookie).expect(200)).body.pitches[0].posts.map((post: { id: string }) => post.id)).toEqual([postId]);
+    // Only for an affiliate set for this Founder, and only a link.
+    await request(h.app).post(`/api/admin/campaigns/${campaignId}/matches/00000000-0000-4000-8000-000000000000/posts`).set('cookie', admin.cookie).send({ url: 'https://example.com/x', channel: 'other' }).expect(404);
+    expect((await handInFor({ url: 'not a link', channel: 'other' }).expect(400)).body.error).toBe('invalid_value');
+    // Not by an affiliate.
+    await request(h.app).post(`/api/admin/campaigns/${campaignId}/matches/${id}/posts`).set('cookie', affiliate.cookie).send({ url: 'https://example.com/y', channel: 'other' }).expect(403);
+
+    // Admin changes what it says, within the affiliate's own limits; the post and its check stay as they are.
+    const words = (body: Record<string, unknown>) => request(h.app).patch(`/api/admin/post-submissions/${postId}/words`).set('cookie', admin.cookie).send(body);
+    const edited = await words({ caption: 'Flyer night, week one', description: '' }).expect(200);
+    expect(edited.body.post).toMatchObject({ id: postId, caption: 'Flyer night, week one', description: null, status: 'submitted', url: 'https://example.com/club/flyer' });
+    expect((await words({ caption: 'x'.repeat(221) }).expect(400)).body.error).toBe('invalid_value');
+    await request(h.app).patch(`/api/admin/post-submissions/${postId}/words`).set('cookie', affiliate.cookie).send({ caption: 'mine' }).expect(403);
+    await request(h.app).patch('/api/admin/post-submissions/00000000-0000-4000-8000-000000000000/words').set('cookie', admin.cookie).send({ caption: 'x' }).expect(404);
+  });
+
   it('lets an affiliate write about a post, change what they wrote and take it back, and shows the Founder the words (2026-11-30)', async () => {
     const { campaignId, founderCookie } = await founderCampaign();
     const creator = await addAffiliate('club-poster');
@@ -1035,6 +1075,114 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
     const back = await request(h.app).post(path + '/posts').set('cookie', affiliate.cookie).send({ url: 'https://example.com/club/post-1', channel: 'community', caption: 'Back again' }).expect(201);
     expect(back.body.post).toMatchObject({ id: link.body.post.id, status: 'submitted', caption: 'Back again' });
     expect((await request(h.app).get('/api/creator/matches').set('cookie', affiliate.cookie).expect(200)).body.pitches[0].posts).toHaveLength(1);
+  });
+
+  it('keeps a post’s picture as its affiliate chose it, framed, and lets Admin frame it again (2026-12-01)', async () => {
+    // The owner: a newsletter's picture chosen from "all pics on that website", or uploaded, else "the placeholder",
+    // and "the pic cropping editor" on the affiliate's side and Admin's.
+    const { campaignId, founderCookie } = await founderCampaign();
+    const creator = await addAffiliate('letter-writer');
+    const set = await setMatch(campaignId, creator.prospectId, 35).expect(201);
+    const id = set.body.matches[0].associationId as string;
+    const affiliate = await onboard(creator.prospectId, creator.email);
+    const path = '/api/creator/matches/' + id;
+    await request(h.app).post(path + '/decision').set('cookie', affiliate.cookie).send({ decision: 'accept' }).expect(200);
+    await request(h.app).post('/api/founder/campaigns/' + campaignId + '/matches/' + id + '/decision').set('cookie', founderCookie).send({ decision: 'accept' }).expect(200);
+    const bytes = png();
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    const grant = await request(h.app).post(path + '/post-upload').set('cookie', affiliate.cookie).send({ hash, size: bytes.length, ext: 'png' }).expect(200);
+    await request(h.app).put(grant.body.url).set(grant.body.requiredHeaders).send(bytes).expect(201);
+    const crop = { fit: 'cover', x: 30, y: 60, zoom: 150 };
+
+    // A framing that is not one, or a picture that is not one they can give, is refused, and nothing is handed in.
+    expect((await request(h.app).post(path + '/posts').set('cookie', affiliate.cookie)
+      .send({ url: 'https://letters.example.com/issue-1', channel: 'newsletter', picture: grant.body.src, pictureCrop: { ...crop, x: 120 } }).expect(400)).body.error).toBe('invalid_value');
+    expect((await request(h.app).post(path + '/posts').set('cookie', affiliate.cookie)
+      .send({ url: 'https://letters.example.com/issue-1', channel: 'newsletter', picture: 'javascript:alert(1)' }).expect(422)).body.error).toBe('unreadable');
+
+    // A picture they uploaded, framed: kept as theirs, never read over from the page.
+    const chosen = await request(h.app).post(path + '/posts').set('cookie', affiliate.cookie)
+      .send({ url: 'https://letters.example.com/issue-1', channel: 'newsletter', picture: grant.body.src, pictureCrop: crop }).expect(201);
+    expect(chosen.body.post.stillCrop).toEqual(crop);
+    // None at all: the placeholder, and still never read from the page.
+    const none = await request(h.app).post(path + '/posts').set('cookie', affiliate.cookie)
+      .send({ url: 'https://letters.example.com/issue-2', channel: 'newsletter', picture: null }).expect(201);
+    const rows = await h.db.select().from(creatorPostSubmissions).where(eq(creatorPostSubmissions.associationId, id));
+    const byId = new Map(rows.map(row => [row.id, row]));
+    expect([byId.get(chosen.body.post.id)?.still, byId.get(chosen.body.post.id)?.stillChosen]).toEqual([grant.body.src, true]);
+    expect([byId.get(none.body.post.id)?.still, byId.get(none.body.post.id)?.stillChosen]).toEqual([null, true]);
+    const readsPage: WebGet = vi.fn(async () => null);
+    expect(await keepPostStill(h.db, none.body.post.id, undefined, readsPage)).toBeNull();
+    // Its writing is still looked for; its picture is not asked of the page.
+    expect(vi.mocked(readsPage).mock.calls.every(([address]) => address === 'https://letters.example.com/issue-2')).toBe(true);
+    expect((await h.db.select().from(creatorPostSubmissions).where(eq(creatorPostSubmissions.id, none.body.post.id)))[0]?.still).toBeNull();
+
+    // Admin sees the chosen picture and its framing while checking the post, and frames it again.
+    const listed = (await request(h.app).get(matchesOf(campaignId)).set('cookie', admin.cookie).expect(200)).body.matches[0].posts as Array<Record<string, unknown>>;
+    expect(listed.find(post => post['id'] === chosen.body.post.id)).toMatchObject({ still: grant.body.src, stillCrop: crop });
+    const whole = { fit: 'contain', x: 50, y: 50, zoom: 100 };
+    expect((await request(h.app).put('/api/admin/post-submissions/' + chosen.body.post.id + '/still-crop').set('cookie', admin.cookie).send({ crop: { ...whole, zoom: 999 } }).expect(400)).body.error).toBe('invalid_value');
+    expect((await request(h.app).put('/api/admin/post-submissions/' + chosen.body.post.id + '/still-crop').set('cookie', admin.cookie).send({ crop: whole }).expect(200)).body).toEqual({ stillCrop: whole });
+    expect((await request(h.app).put('/api/admin/post-submissions/' + none.body.post.id + '/still-crop').set('cookie', admin.cookie).send({ crop: whole }).expect(422)).body.error).toBe('no_picture');
+    await request(h.app).put('/api/admin/post-submissions/' + chosen.body.post.id + '/still-crop').set('cookie', affiliate.cookie).send({ crop: whole }).expect(403);
+    const [audit] = await h.db.select().from(auditEvents).where(and(eq(auditEvents.action, 'creator_post.still_cropped'), eq(auditEvents.targetId, id)));
+    expect(audit?.newValue).toEqual({ submissionId: chosen.body.post.id, stillCrop: whole });
+
+    // Accepted, the Founder's dashboard draws it as framed.
+    await request(h.app).post('/api/admin/post-submissions/' + chosen.body.post.id + '/decide').set('cookie', admin.cookie).send({ outcome: 'accept' }).expect(200);
+    const seen = await request(h.app).get(`/api/founder/campaigns/${campaignId}/home/posts`).set('cookie', founderCookie).expect(200);
+    expect(seen.body.posts.find((post: { submissionId: string }) => post.submissionId === chosen.body.post.id)).toMatchObject({ still: grant.body.src, stillCrop: whole });
+
+    // The affiliate frames their own again from their list.
+    const edited = await request(h.app).patch(`${path}/posts/${chosen.body.post.id}`).set('cookie', affiliate.cookie).send({ caption: '', description: '', pictureCrop: crop }).expect(200);
+    expect(edited.body.post.stillCrop).toEqual(crop);
+
+    // Active posts' framing is its own (2026-12-02): handed in, edited, set by Admin, and sent to the Founder apart.
+    const tall = { fit: 'cover', x: 80, y: 40, zoom: 130 };
+    const framedTwice = await request(h.app).post(path + '/posts').set('cookie', affiliate.cookie)
+      .send({ url: 'https://letters.example.com/issue-3', channel: 'newsletter', picture: grant.body.src, pictureCrop: crop, pictureCropTile: tall }).expect(201);
+    expect(framedTwice.body.post).toMatchObject({ stillCrop: crop, stillCropTile: tall });
+    expect((await request(h.app).put('/api/admin/post-submissions/' + framedTwice.body.post.id + '/still-crop').set('cookie', admin.cookie).send({ crop: whole, layout: 'sideways' }).expect(400)).body.error).toBe('invalid_value');
+    expect((await request(h.app).put('/api/admin/post-submissions/' + framedTwice.body.post.id + '/still-crop').set('cookie', admin.cookie).send({ crop: whole, layout: 'tile' }).expect(200)).body).toEqual({ stillCropTile: whole });
+    const [twice] = await h.db.select().from(creatorPostSubmissions).where(eq(creatorPostSubmissions.id, framedTwice.body.post.id));
+    expect([twice?.stillCrop, twice?.stillCropTile]).toEqual([crop, whole]);
+    await request(h.app).post('/api/admin/post-submissions/' + framedTwice.body.post.id + '/decide').set('cookie', admin.cookie).send({ outcome: 'accept' }).expect(200);
+    const both = await request(h.app).get(`/api/founder/campaigns/${campaignId}/home/posts`).set('cookie', founderCookie).expect(200);
+    expect(both.body.posts.find((post: { submissionId: string }) => post.submissionId === framedTwice.body.post.id)).toMatchObject({ stillCrop: crop, stillCropTile: whole });
+  });
+
+  it('reads a newsletter page’s pictures for its affiliate, and keeps the one they choose as Proovd holds a still', async () => {
+    const { campaignId, founderCookie } = await founderCampaign();
+    const creator = await addAffiliate('letter-reader');
+    const set = await setMatch(campaignId, creator.prospectId, 35).expect(201);
+    const id = set.body.matches[0].associationId as string;
+    const affiliate = await onboard(creator.prospectId, creator.email);
+    await request(h.app).post('/api/creator/matches/' + id + '/decision').set('cookie', affiliate.cookie).send({ decision: 'accept' }).expect(200);
+    await request(h.app).post('/api/founder/campaigns/' + campaignId + '/matches/' + id + '/decision').set('cookie', founderCookie).send({ decision: 'accept' }).expect(200);
+    const cover = png(40);
+    const page = '<html><head><meta property="og:image" content="/img/cover.png"></head><body><img src="https://letters.example.com/img/chart.png" width="600"><img src="https://letters.example.com/cdn-cgi/image/width=1200/img/cover.png" width="600"><img src="/img/chart-300x200.png" width="300"><img src="/icon.png" width="16"></body></html>';
+    const web: WebGet = async (url) => (url === 'https://letters.example.com/issue-12'
+      ? { url, type: 'text/html', bytes: Buffer.from(page) }
+      : url === 'https://letters.example.com/img/cover.png' ? { url, type: 'image/png', bytes: cover } : null);
+
+    // Its pictures, the one the page chose to be shown by first, one of each however many sizes it is offered in, and no icon.
+    expect(await listMatchPagePictures(h.db, { userId: affiliate.userId, associationId: id, url: 'https://letters.example.com/issue-12' }, web))
+      .toEqual({ ok: true, pictures: ['https://letters.example.com/img/cover.png', 'https://letters.example.com/img/chart.png'], videos: [] });
+    // Only their own partnership's.
+    const stranger = await addAffiliate('not-a-letter-reader');
+    await setMatch(campaignId, stranger.prospectId, 20).expect(201);
+    const strangerUser = await onboard(stranger.prospectId, stranger.email);
+    expect(await listMatchPagePictures(h.db, { userId: strangerUser.userId, associationId: id, url: 'https://letters.example.com/issue-12' }, web)).toMatchObject({ ok: false, code: 'not_found' });
+
+    // Chosen, it is held as a picture Proovd keeps, as any read still is.
+    const handed = await submitMatchPost(h.db, { userId: affiliate.userId, associationId: id, url: 'https://letters.example.com/issue-12', channel: 'newsletter', picture: 'https://letters.example.com/img/cover.png' }, undefined, web);
+    expect(handed.ok).toBe(true);
+    const [row] = await h.db.select().from(creatorPostSubmissions).where(eq(creatorPostSubmissions.associationId, id));
+    expect(row?.still).toBe(`data:image/png;base64,${cover.toString('base64')}`);
+    expect(row?.stillChosen).toBe(true);
+    // One that cannot be read is refused, and nothing is handed in.
+    expect(await submitMatchPost(h.db, { userId: affiliate.userId, associationId: id, url: 'https://letters.example.com/issue-13', channel: 'newsletter', picture: 'https://letters.example.com/img/chart.png' }, undefined, web))
+      .toMatchObject({ ok: false, code: 'unreadable' });
   });
 
   it('refuses an affiliate it cannot add, and a link it cannot make', async () => {

@@ -9,11 +9,12 @@
  * partnership is on once the Founder accepts too.
  */
 
-import { answerMatch, editMatchPost, handInMatchPost, removeMatchPost, type AccountPitch, type AccountPlan, type AccountPost, type CreatorRequest, type PitchMedia } from '../creator/api.js';
+import { answerMatch, editMatchPost, handInMatchPost, removeMatchPost, type AccountPitch, type AccountPlan, type AccountPost, type CreatorRequest, type PageVideo, type PitchMedia } from '../creator/api.js';
 import { billingFromSaved } from '../founder-flow/billing.js';
 import type { PreviewPlan } from '../founder-flow/PlansPreview.js';
 import { creatorDetailsWith, leaderboardWith, moneyProgressAt } from '../founder/founder-home-data.js';
 import { tourNote } from '../tour/tour.js';
+import type { ThumbnailCrop } from '@proovd/shared';
 import type { Invite } from './invite.js';
 
 /** Every affiliate makes the same share of each sale through their link. */
@@ -573,6 +574,19 @@ export interface SubmittedPost {
   /** What they wrote about it (2026-11-30): a caption, and where and how it went out. */
   caption?: string | null;
   description?: string | null;
+  /**
+   * The picture it is shown with, as they chose it as they handed it in (2026-12-01): one of its page's, by address,
+   * or one they uploaded; null for none, the placeholder. Absent where they said nothing, and it is read from the page.
+   */
+  picture?: string | null;
+  /** How its picture is framed on a dashboard (2026-12-01); absent or null is its middle, filling the frame. */
+  pictureCrop?: ThumbnailCrop | null;
+  /** How it is framed in Active posts (2026-12-02); `pictureCrop` is Live Posts'. */
+  pictureCropTile?: ThumbnailCrop | null;
+  /** A community's post shown by a video from its page (2026-12-02); its poster is its `picture`. */
+  video?: PageVideo | null;
+  /** An account's post: the change Proovd asked for, while it is asked for (2026-12-02). */
+  correction?: string | null;
 }
 
 /*
@@ -581,7 +595,15 @@ export interface SubmittedPost {
  * post of its own to link to. Its Creator writes a caption and a description for it, which the Founder sees.
  */
 const LINKED_PLATFORMS: readonly PostPlatform[] = ['tiktok', 'instagram', 'youtube', 'x'];
-export const writesAbout = (platform: PostPlatform, file: boolean): boolean => file || !LINKED_PLATFORMS.includes(platform);
+/**
+ * Whether its affiliate writes a caption and a description for a post: not for one whose link says what it is, a
+ * newsletter (its picture is chosen instead), a community's page (a picture or video from it is chosen, and a picture
+ * captioned there, 2026-12-02) or a podcast's episode (its title, show and length are read from Spotify
+ * or Apple, 2026-12-02, the owner: "remove the title and caption and grab them automatically from spotify"). A file
+ * has nothing else to go by.
+ */
+export const writesAbout = (platform: PostPlatform, file: boolean): boolean =>
+  platform !== 'newsletter' && (file || (!LINKED_PLATFORMS.includes(platform) && platform !== 'podcast' && platform !== 'community'));
 export const POST_CAPTION_MAX = 220;
 export const POST_DESCRIPTION_MAX = 1500;
 
@@ -627,6 +649,9 @@ export function postsFor(invite: Invite, pitch: Pitch): readonly SubmittedPost[]
       id: post.id,
       caption: post.caption ?? null,
       description: post.description ?? null,
+      pictureCrop: post.stillCrop ?? null,
+      pictureCropTile: post.stillCropTile ?? null,
+      correction: post.correction ?? null,
     }));
   }
   if (invite.sample) {
@@ -670,6 +695,10 @@ export async function handInPost(invite: Invite, pitch: Pitch, post: SubmittedPo
     channel: post.platform,
     ...(post.caption ? { caption: post.caption } : {}),
     ...(post.description ? { description: post.description } : {}),
+    ...(post.picture !== undefined ? { picture: post.picture } : {}),
+    ...(post.pictureCrop ? { pictureCrop: post.pictureCrop } : {}),
+    ...(post.pictureCropTile ? { pictureCropTile: post.pictureCropTile } : {}),
+    ...(post.video ? { video: post.video } : {}),
   });
   const others = (matchOf(invite, pitch)?.posts ?? []).filter(item => item.id !== saved.id);
   updateMatch(invite, pitch.id, { posts: [saved, ...others] });
@@ -691,12 +720,13 @@ function changeHeldPosts(invite: Invite, pitch: Pitch, change: (posts: Submitted
  * saved to the server, which keeps the post itself as it was handed in; the sample's for the visit. Rejects with
  * the server's words when it was not changed.
  */
-export async function editPost(invite: Invite, pitch: Pitch, key: string, patch: { caption: string; description: string; platform: PostPlatform }): Promise<void> {
+export async function editPost(invite: Invite, pitch: Pitch, key: string, patch: { caption: string; description: string; platform: PostPlatform; pictureCrop?: ThumbnailCrop | null; pictureCropTile?: ThumbnailCrop | null }): Promise<void> {
+  const framing = { ...(patch.pictureCrop !== undefined ? { pictureCrop: patch.pictureCrop } : {}), ...(patch.pictureCropTile !== undefined ? { pictureCropTile: patch.pictureCropTile } : {}) };
   if (!invite.account) {
-    changeHeldPosts(invite, pitch, posts => posts.map(post => (postKey(post) === key ? { ...post, caption: patch.caption || null, description: patch.description || null, platform: patch.platform } : post)));
+    changeHeldPosts(invite, pitch, posts => posts.map(post => (postKey(post) === key ? { ...post, caption: patch.caption || null, description: patch.description || null, platform: patch.platform, ...framing } : post)));
     return;
   }
-  const { post: saved } = await editMatchPost(pitch.id, key, { caption: patch.caption, description: patch.description, channel: patch.platform });
+  const { post: saved } = await editMatchPost(pitch.id, key, { caption: patch.caption, description: patch.description, channel: patch.platform, ...framing });
   updateMatch(invite, pitch.id, { posts: (matchOf(invite, pitch)?.posts ?? []).map(item => (item.id === saved.id ? saved : item)) });
 }
 

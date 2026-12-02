@@ -281,7 +281,7 @@ export function GuideShelf() {
           aria-label={saved === guide.id ? `${guide.title} downloaded` : `Download ${guide.title} as CSV`}
           onClick={() => download(guide.id, [guide], `proovd-${slugOf(guide.title)}.csv`)}
         >
-          {saved === guide.id ? <CheckIcon /> : <DownloadIcon />}<span aria-hidden="true">{saved === guide.id ? 'Downloaded' : 'Download CSV'}</span>
+          {saved === guide.id ? <CheckIcon /> : <DownloadIcon />}<span aria-hidden="true">{saved === guide.id ? 'Downloaded' : <><span className="ci-book__csv-verb">Download </span>CSV</>}</span>
         </button>
       </li>)}
     </ul>

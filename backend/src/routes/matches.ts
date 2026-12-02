@@ -46,7 +46,7 @@ import { notifyPostVerificationDue } from '../notifications/internal-queue.js';
 import { setSimDay } from '../campaign/sim.js';
 import logger from '../lib/logger.js';
 import { sendAffiliateInvitation } from '../affiliates/invitation.js';
-import { keepPostStill, readKeptStillForAdmin, type PostStills } from '../live/post-stills.js';
+import { keepMissingStills, keepPostStill, readKeptStillForAdmin, type PostStills } from '../live/post-stills.js';
 import {
   affiliateAsset,
   affiliateInvitationTarget,
@@ -55,6 +55,8 @@ import {
   editMatchPost,
   endAffiliateMatch,
   withdrawMatchPost,
+  adminEditPostWords,
+  adminSubmitMatchPost,
   founderSeesProspect,
   issueInvitationLink,
   listAffiliateDirectory,
@@ -62,6 +64,9 @@ import {
   listCampaignMatches,
   listFounderMatches,
   moveMatchPostStill,
+  cropMatchPostStill,
+  listMatchPagePictures,
+  matchPagePicture,
   readAffiliateMatches,
   readAffiliateRecord,
   recordAffiliateDecision,
@@ -248,7 +253,16 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
 
   /** The affiliates set for this Founder, and everyone else on the list who could be. */
   router.get(ADMIN_MATCHES, admin, async (req, res) => {
-    await sendCampaignMatches(res, param(req, 'campaignId'));
+    const campaignId = param(req, 'campaignId');
+    await sendCampaignMatches(res, campaignId);
+    // What its posts waiting to be checked are still missing, their page's title and picture, is read apart from this
+    // answer (2026-12-01): there the next time the list is read, so Admin sees a post as the dashboard will draw it.
+    // One sent back for a change is read too (2026-12-02): Admin looks at it again when it comes back.
+    if (postStills) {
+      void keepMissingStills(db, campaignId, postStills.fetch, undefined, postStills.web, ['passed', 'submitted', 'correction_needed']).catch((error: unknown) => {
+        logger.warn({ err: error, campaignId }, 'waiting posts not read');
+      });
+    }
   });
 
   /** Sets an affiliate for this Founder at a percentage, or changes the percentage. */
@@ -392,6 +406,54 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
   });
 
   /**
+   * Admin changes what is written about a post (2026-12-02): `{ caption, description }`, as its affiliate can. The
+   * post itself and its check stay as they are. Answers with the post.
+   */
+  router.patch('/api/admin/post-submissions/:submissionId/words', admin, fresh, json, async (req, res) => {
+    const body = bodyOf(req);
+    const result = await adminEditPostWords(db, { audit }, {
+      submissionId: param(req, 'submissionId'),
+      caption: body['caption'],
+      description: body['description'],
+      actor: `admin:${req.authUser?.id ?? ''}`,
+    });
+    if (!result.ok) {
+      sendRefusal(res, result, result.code === 'not_found' ? 'Post not found' : 'What it says was not changed');
+      return;
+    }
+    res.json({ post: result.post });
+  });
+
+  /**
+   * Admin hands a post in for an affiliate whose partnership with this Founder is on (2026-12-02): `{ url, channel,
+   * caption?, description? }`, as the affiliate would. It waits to be checked as theirs do, and its page is read as
+   * theirs is.
+   */
+  router.post('/api/admin/campaigns/:campaignId/matches/:associationId/posts', admin, fresh, json, async (req, res) => {
+    const body = bodyOf(req);
+    const result = await adminSubmitMatchPost(db, {
+      adminId: req.authUser?.id ?? '',
+      campaignId: param(req, 'campaignId'),
+      associationId: param(req, 'associationId'),
+      url: typeof body['url'] === 'string' ? body['url'].trim() : body['url'],
+      channel: body['channel'],
+      caption: body['caption'],
+      description: body['description'],
+    }, storage, publicWeb);
+    if (!result.ok) {
+      sendRefusal(res, result, 'The post was not handed in');
+      return;
+    }
+    res.status(result.alreadyHandedIn ? 200 : 201).json({ post: result.post });
+    if (postStills && !result.alreadyHandedIn) {
+      const submissionId = result.post.id;
+      void keepPostStill(db, submissionId, postStills.fetch, postStills.web).catch((error: unknown) => {
+        logger.warn({ err: error, submissionId }, 'post handed in by Admin not read');
+      });
+    }
+  });
+
+  /**
    * An accepted post's still, where Proovd holds the picture itself, for Admin's
    * panel to draw beside the post (2026-11-20). The Founder's own route for it
    * is their campaign's; this is Admin's, for any campaign's accepted post. The
@@ -434,6 +496,25 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
       return;
     }
     res.json({ stillX: result.stillX });
+  });
+
+  /**
+   * Admin frames a post's picture (2026-12-01): `{ crop }`, as a showcase picture's is, or null to put it back to
+   * the middle, for Live Posts, or for Active posts with `layout: 'tile'` (2026-12-02). Any post with a picture,
+   * accepted or not yet. Answers with the framing that place now has.
+   */
+  router.put('/api/admin/post-submissions/:submissionId/still-crop', admin, fresh, json, async (req, res) => {
+    const result = await cropMatchPostStill(db, { audit }, {
+      submissionId: param(req, 'submissionId'),
+      crop: bodyOf(req)['crop'] ?? null,
+      actor: `admin:${req.authUser?.id ?? ''}`,
+      layout: bodyOf(req)['layout'],
+    });
+    if (!result.ok) {
+      sendRefusal(res, result, result.code === 'not_found' ? 'Post not found' : 'The picture was not framed');
+      return;
+    }
+    res.json(result.layout === 'tile' ? { stillCropTile: result.crop } : { stillCrop: result.crop });
   });
 
   /**
@@ -964,7 +1045,13 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
       channel: body['channel'],
       caption: body['caption'],
       description: body['description'],
-    }, storage);
+      // The picture they chose for it, and how it is framed (2026-12-01): absent from an older client.
+      ...(body['picture'] !== undefined ? { picture: body['picture'] } : {}),
+      ...(body['pictureCrop'] !== undefined ? { pictureCrop: body['pictureCrop'] } : {}),
+      ...(body['pictureCropTile'] !== undefined ? { pictureCropTile: body['pictureCropTile'] } : {}),
+      // The video from its page a community's post is shown by (2026-12-02): absent from an older client.
+      ...(body['video'] !== undefined ? { video: body['video'] } : {}),
+    }, storage, publicWeb);
     if (!result.ok) {
       sendRefusal(res, result, 'Your post was not handed in');
       return;
@@ -984,6 +1071,45 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
       );
     }
     res.status(result.alreadyHandedIn ? 200 : 201).json({ post: result.post });
+    // A post handed in as a link has its page read now, apart from this answer (2026-12-01, the owner: a newsletter
+    // "didn't fetch the heading or title"): its title, and its picture where its affiliate chose none. So Admin sees
+    // it as the dashboard will draw it while checking it.
+    if (postStills && !result.alreadyHandedIn && !result.post.url.startsWith('/api/post-media/')) {
+      const submissionId = result.post.id;
+      void keepPostStill(db, submissionId, postStills.fetch, postStills.web).catch((error: unknown) => {
+        logger.warn({ err: error, submissionId }, 'handed-in post not read');
+      });
+    }
+  });
+
+  /**
+   * The pictures on the page an affiliate is handing in (2026-12-01): a newsletter's, for them to choose its picture
+   * from. Only for one of their own partnerships. Read from the public page, and nothing is stored.
+   */
+  router.get('/api/creator/matches/:associationId/page-pictures', affiliate, async (req, res) => {
+    const result = await listMatchPagePictures(db, { userId: req.authUser?.id ?? '', associationId: param(req, 'associationId'), url: req.query['url'] }, publicWeb);
+    if (!result.ok) {
+      sendRefusal(res, result, 'The page could not be read');
+      return;
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ pictures: result.pictures, videos: result.videos });
+  });
+
+  /**
+   * One of those pictures, for the affiliate's browser to draw (2026-12-01), as Admin's are
+   * (`/api/admin/affiliate-channel/site-picture`): only ever a PNG, JPEG, WebP or GIF, sent as what its bytes are.
+   */
+  router.get('/api/creator/matches/:associationId/page-picture', affiliate, async (req, res) => {
+    const result = await matchPagePicture(db, { userId: req.authUser?.id ?? '', associationId: param(req, 'associationId'), url: req.query['url'] }, publicWeb);
+    if (!result.ok) {
+      sendRefusal(res, result, 'That picture could not be read');
+      return;
+    }
+    res.setHeader('Content-Type', result.type);
+    res.setHeader('Cache-Control', 'private, max-age=600');
+    res.setHeader('Content-Disposition', 'inline');
+    res.end(result.bytes);
   });
 
   /** The affiliate changes what they wrote about one of their posts, and where it went up (2026-11-30). */
@@ -996,6 +1122,8 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
       caption: body['caption'],
       description: body['description'],
       channel: body['channel'],
+      ...(body['pictureCrop'] !== undefined ? { pictureCrop: body['pictureCrop'] } : {}),
+      ...(body['pictureCropTile'] !== undefined ? { pictureCropTile: body['pictureCropTile'] } : {}),
     });
     if (!result.ok) {
       sendRefusal(res, result, 'Your post was not changed');

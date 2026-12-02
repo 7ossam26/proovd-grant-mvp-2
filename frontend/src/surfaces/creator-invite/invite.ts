@@ -125,6 +125,8 @@ export interface Invite {
 export const INVITE_PLATFORMS: readonly { id: string; label: string; audience: string }[] = [
   { id: 'youtube', label: 'Youtuber', audience: 'Subscribers' },
   { id: 'tiktok', label: 'TikToker', audience: 'Followers' },
+  // X is one of Admin's channels too (2026-12-02, the owner: "this should say X creator"), as the Founder's dash calls it.
+  { id: 'x', label: 'X creator', audience: 'Followers' },
   { id: 'instagram', label: 'Instagrammer', audience: 'Followers' },
   { id: 'podcast', label: 'Podcaster', audience: 'Listeners' },
   { id: 'newsletter', label: 'Writer', audience: 'Readers' },
@@ -134,8 +136,17 @@ export const INVITE_PLATFORMS: readonly { id: string; label: string; audience: s
   { id: 'niche_marketer', label: 'Niche marketer', audience: 'Followers' },
 ];
 
-export const platformLabel = (id: string | null) => INVITE_PLATFORMS.find(item => item.id === id)?.label ?? 'Creator';
-export const audienceWord = (id: string | null) => INVITE_PLATFORMS.find(item => item.id === id)?.audience ?? 'Followers';
+/** The kind of affiliate an older record names in Proovd's own words, as the channel it is (the Founder's dash reads them alike). */
+const CHANNEL_OF_KIND: Readonly<Record<string, string>> = {
+  newsletter_blog_operator: 'newsletter',
+  podcast_host: 'podcast',
+  community_owner: 'community',
+  course_instructor: 'course',
+  student_affiliate: 'student',
+};
+const platformOf = (id: string | null) => INVITE_PLATFORMS.find(item => item.id === (id && (CHANNEL_OF_KIND[id] ?? id)));
+export const platformLabel = (id: string | null) => platformOf(id)?.label ?? 'Creator';
+export const audienceWord = (id: string | null) => platformOf(id)?.audience ?? 'Followers';
 
 /** `184K followers` → `184K`, `48000` → `48K`: the stored size carries its own word, which the platform now supplies. */
 export function audienceFigure(stored: string | null | undefined): string {

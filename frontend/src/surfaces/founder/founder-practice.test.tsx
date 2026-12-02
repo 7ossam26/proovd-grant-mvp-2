@@ -54,9 +54,13 @@ function renderAt(path: string, own: ReactElement = <h1>{OWN}</h1>) {
 
 /** The recap's own way past. */
 const skipRecap = () => fireEvent.click(screen.getByRole('button', { name: 'Skip Recap' }));
-/** A moment's loading is moved on with a click, as with Enter or Space; that lands on its recap, which is then skipped. */
+/**
+ * A moment's loading is moved on with Enter, Space or Escape, never a click (2026-12-01, the owner: "when you click on
+ * the loading screen it skips that shouldn't happen"); that lands on its recap, which is then skipped.
+ */
+const onPast = (opening: HTMLElement) => fireEvent.keyDown(opening, { key: 'Enter' });
 const past = async (label: string) => {
-  fireEvent.click(await screen.findByRole('region', { name: label }));
+  onPast(await screen.findByRole('region', { name: label }));
   skipRecap();
 };
 /** Opens the preview and goes past its opening moment, onto the homepage. */
@@ -141,9 +145,13 @@ describe('the Founder’s preview', () => {
     expect(screen.queryByRole('region', { name: 'Demo' })).toBeNull();
     expect(opening.getAttribute('data-phase')).toBe('load');
 
-    // A click moves the loading on, to its recap: what happened "while you were gone", the day's three figures,
-    // and who did best: who tops the sample's leaderboard.
+    // A click or a tap on the loading moves nothing on (2026-12-01, the owner: "when you click on the loading screen it
+    // skips that shouldn't happen").
     fireEvent.click(opening);
+    expect(opening.getAttribute('data-phase')).toBe('load');
+    // Enter moves the loading on, to its recap: what happened "while you were gone", the day's three figures, and
+    // who did best: who tops the sample's leaderboard.
+    onPast(opening);
     expect(opening.getAttribute('data-phase')).toBe('recap');
     expect(within(opening).getByRole('heading', { name: 'While you were gone...' })).toBeTruthy();
     for (const said of ['Clicks Wed 23', '270K', 'Revenue Wed 23', '$2400', 'Views Wed 23', '650K']) expect(opening.textContent).toContain(said);
@@ -216,7 +224,7 @@ describe('the Founder’s preview', () => {
     vi.mocked(fetchMatches).mockResolvedValue({ matches: [{ ...match('@maya'), photo: 'data:image/png;base64,AAAA' }, match('@jonas')] });
     renderAt('/campaigns/c-1/home/practice');
     const opening = await screen.findByRole('region', { name: OPENING });
-    fireEvent.click(opening);
+    onPast(opening);
     expect(opening.getAttribute('data-phase')).toBe('recap');
     expect(opening.textContent).toContain('@that-boy-charles');
     expect(opening.textContent).not.toContain('@maya');
@@ -232,7 +240,7 @@ describe('the Founder’s preview', () => {
     const opening = await screen.findByRole('region', { name: OPENING });
     // Their company's name in the sentence.
     expect(opening.textContent).toContain('This demo shows how Lumen could look in two weeks and helps you get comfortable using Proovd.');
-    fireEvent.click(opening);
+    onPast(opening);
     // The recap's best performer is the sample's, never one of theirs (the user, 2026-11-20).
     expect(opening.textContent).toContain('@that-boy-charles');
     expect(opening.textContent).not.toContain('@maya');
@@ -621,7 +629,7 @@ describe('the Founder’s preview', () => {
     // The sample campaign's own name on the opening.
     const opening = await screen.findByRole('region', { name: OPENING });
     expect(opening.textContent).toContain('This demo shows how Data link could look in two weeks and helps you get comfortable using Proovd.');
-    fireEvent.click(opening);
+    onPast(opening);
     skipRecap();
     await step('Step 1 of 7');
     cleanup();

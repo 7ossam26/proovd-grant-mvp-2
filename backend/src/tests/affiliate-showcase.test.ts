@@ -26,6 +26,8 @@ import {
   readSpotifyEmbed,
   readStatedAudience,
   readTiktokEmbed,
+  readKeptEpisode,
+  readKeptXPost,
   readXPost,
   readYoutubeAudience,
   readYoutubeLifetimeViews,
@@ -38,6 +40,7 @@ import {
   type PublicFetch,
 } from '../affiliates/showcase.js';
 import type { SpotifyAnswer, SpotifyApi, SpotifyShow } from '../affiliates/spotify-api.js';
+import { keptXPost, xPostStill } from '../affiliates/x-post.js';
 import { readPostArticle, readPostStill, tidyArticle } from '../live/post-stills.js';
 
 /** A 2×2 PNG, small enough to write out. */
@@ -1382,6 +1385,94 @@ describe('community messages and other platforms', () => {
     expect(asked).toHaveLength(1);
     expect(parseShowcase({ messages: [message] })).toMatchObject({ ok: true, showcase: { messages: [message] } });
     expect(parseShowcase({ messages: [{ ...message, media: [{ type: 'video', url: 'https://example.org/movie.mp4' }] }] })).toMatchObject({ ok: false });
+  });
+
+  it('keeps an affiliate’s post on X whole for its card, with the post it quotes (2026-12-02)', async () => {
+    // The owner: "this is not the X posts format ... a link with a quote tweet should also get the quote tweet in it".
+    const riley = 'https://pbs.twimg.com/profile_images/riley_200x200.jpg';
+    const muhammad = 'https://pbs.twimg.com/profile_images/muhammad_200x200.jpg';
+    const poster = 'https://pbs.twimg.com/amplify_video_thumb/1/img/jeep.jpg';
+    const video = 'https://video.twimg.com/amplify_video/1/vid/avc1/1920x1080/jeep.mp4';
+    const { fetch, asked } = platforms({ 'https://api.fxtwitter.com/2/status/900': JSON.stringify({ status: {
+      id: '900', text: 'Mo sent me this video last night to watch...', created_timestamp: 1796149062,
+      replies: 14, reposts: 12, likes: 421, bookmarks: 337, views: 40676,
+      author: { name: 'Riley Brown', screen_name: 'rileybrown', avatar_url: riley, verification: { verified: true } },
+      media: [],
+      quote: {
+        id: '899', text: 'Claude took over my 1994 Jeep.', created_at: 'Tue Dec 01 18:13:36 +0000 2026',
+        author: { name: 'Muhammad', screen_name: 'zulali', avatar_url: muhammad, verification: { verified: true } },
+        media: { all: [{ type: 'video', url: video, thumbnail_url: poster }] },
+      },
+    } }) });
+    const kept = await readKeptXPost('https://x.com/rileybrown/status/900?s=20', fetch);
+    expect(kept).toEqual({
+      author: { name: 'Riley Brown', handle: 'rileybrown', photo: riley, verified: true },
+      text: 'Mo sent me this video last night to watch...',
+      media: [],
+      postedAt: '2026-12-01T18:17:42.000Z',
+      url: 'https://x.com/rileybrown/status/900',
+      quote: {
+        author: { name: 'Muhammad', handle: 'zulali', photo: muhammad, verified: true },
+        text: 'Claude took over my 1994 Jeep.',
+        media: [{ type: 'video', url: video, poster }],
+        postedAt: '2026-12-01T18:13:36.000Z',
+        url: 'https://x.com/zulali/status/899',
+      },
+      // Its counts, as X showed them when it was read: drawn under it as X draws its own.
+      stats: { replies: 14, reposts: 12, likes: 421, bookmarks: 337, views: 40676 },
+    });
+    expect(asked).toEqual(['https://api.fxtwitter.com/2/status/900']);
+    // Its picture where one is wanted is its own attachment's, or here its quote's: never its author's.
+    expect(xPostStill(kept)).toBe(poster);
+    // As kept and read back, it is the same; anything else held there is not one.
+    expect(keptXPost(JSON.parse(JSON.stringify(kept)))).toEqual(kept);
+    expect(keptXPost({ title: 'Riley Brown (@rileybrown) on X' })).toBeNull();
+    // A post X will not hand over, and an address that is not a post's, keep nothing.
+    expect(await readKeptXPost('https://x.com/rileybrown/status/901', fetch)).toBeNull();
+    expect(await readKeptXPost('https://x.com/rileybrown', fetch)).toBeNull();
+    // Its page is never read as writing: its title is only who posted it.
+    let read = 0;
+    const web: WebGet = async () => { read += 1; return { ok: false, status: 404, url: '', text: async () => '', bytes: async () => Buffer.alloc(0), headers: { get: () => null } } as never; };
+    expect(await readPostArticle('https://x.com/rileybrown/status/900', web)).toBeNull();
+    expect(read).toBe(0);
+  });
+
+  it('reads a podcast episode for its card: title, show and length from Spotify, its whole sound from Apple (2026-12-02)', async () => {
+    // The owner: "remove the title and caption and grab them automatically from spotify and make sure has the min time",
+    // and "I just need the outside thing to have a play button and that plays or stops the pod".
+    const embed = (entity: Record<string, unknown>) => `<html><script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { state: { data: { entity } } } } })}</script></html>`;
+    const title = 'Why Leibniz Couldn’t Find the Mind Inside the Mill (Joscha Bach)';
+    const lookup = (id: number) => JSON.stringify({ results: [
+      { wrapperType: 'track', kind: 'podcast', collectionId: id, collectionName: 'Machine Learning Street Talk (MLST)', artworkUrl600: 'https://is1-ssl.mzstatic.com/show.jpg' },
+      { wrapperType: 'podcastEpisode', trackId: 1000799321705, trackName: 'An older one', episodeUrl: 'https://traffic.megaphone.fm/OLD.mp3', trackTimeMillis: 60_000 },
+      { wrapperType: 'podcastEpisode', trackId: 1000799321706, trackName: 'Why Leibniz Couldn\'t Find the Mind Inside the Mill (Joscha Bach)', episodeUrl: 'https://traffic.megaphone.fm/APO2351435168.mp3', trackTimeMillis: 5_827_000, collectionName: 'Machine Learning Street Talk (MLST)', releaseDate: '2026-11-02T04:43:00Z', artworkUrl600: 'https://is1-ssl.mzstatic.com/episode.jpg' },
+    ] });
+    const { fetch, asked } = platforms({
+      'https://open.spotify.com/embed/episode/10ouih7wN75AzKoRoefOWD': embed({
+        type: 'episode', name: title, subtitle: 'Machine Learning Street Talk (MLST)', duration: 5_827_447, releaseDate: { isoString: '2026-11-02T04:43:00Z' },
+        visualIdentity: { image: [{ url: 'https://image-cdn-ak.spotifycdn.com/small', maxWidth: 64 }, { url: 'https://image-cdn-ak.spotifycdn.com/large', maxWidth: 640 }] },
+        audioPreview: { url: 'https://p.scdn.co/mp3-preview/half-a-minute.mp3' },
+      }),
+      ['https://itunes.apple.com/search?media=podcast&entity=podcast&limit=10&term=' + encodeURIComponent('Machine Learning Street Talk (MLST)')]: JSON.stringify({ results: [
+        { collectionId: 99, collectionName: 'Machine Learning Street Talk Clips' },
+        { collectionId: 1510472996, collectionName: 'Machine Learning Street Talk (MLST)' },
+      ] }),
+      'https://itunes.apple.com/lookup?id=1510472996&media=podcast&entity=podcastEpisode&limit=200': lookup(1510472996),
+    });
+    // Its words and length are Spotify's; its whole sound is the show's own, never Spotify's half-minute preview.
+    expect(await readKeptEpisode('https://open.spotify.com/episode/10ouih7wN75AzKoRoefOWD?si=kb0d0xo', fetch)).toEqual({
+      title, show: 'Machine Learning Street Talk (MLST)', seconds: 5827, art: 'https://image-cdn-ak.spotifycdn.com/large',
+      releasedAt: '2026-11-02T04:43:00.000Z', audio: 'https://traffic.megaphone.fm/APO2351435168.mp3',
+    });
+    // Only the show of exactly its name is looked up.
+    expect(asked.filter(url => url.includes('/lookup?'))).toEqual(['https://itunes.apple.com/lookup?id=1510472996&media=podcast&entity=podcastEpisode&limit=200']);
+    // An Apple link is read from Apple alone, by the episode it names.
+    const apple = platforms({ 'https://itunes.apple.com/lookup?id=1510472996&media=podcast&entity=podcastEpisode&limit=200': lookup(1510472996) });
+    expect(await readKeptEpisode('https://podcasts.apple.com/us/podcast/mlst/id1510472996?i=1000799321705', apple.fetch)).toMatchObject({ title: 'An older one', seconds: 60, audio: 'https://traffic.megaphone.fm/OLD.mp3' });
+    // A show's link, or anything else, is not an episode: nobody is asked.
+    const none = platforms({});
+    expect(await readKeptEpisode('https://open.spotify.com/show/2MAi0BvDc6GTFvKFPXnkCL', none.fetch)).toBeNull();
+    expect(none.asked).toEqual([]);
   });
 
   it('reads how many read a blog only where its own page says so', () => {

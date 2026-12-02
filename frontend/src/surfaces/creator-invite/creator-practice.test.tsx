@@ -15,6 +15,13 @@ import { endPractice, practiceSeen, practiceState, practiceStatus } from '../tou
 import { forgetAccount } from './invite.js';
 import { takeHeldDecisions, takeHeldPosts } from './pitches.js';
 
+/** Submit, once the link typed in has been read: until then it is grey and waits (2026-12-02). */
+const submitReady = (scope: Pick<typeof screen, 'getByRole'> = screen) => waitFor(() => {
+  const button = scope.getByRole('button', { name: 'Submit post' }) as HTMLButtonElement;
+  expect(button.disabled).toBe(false);
+  return button;
+});
+
 /** The account's one real campaign: accepted on both sides, with the link Proovd made for it. */
 const pitch = (over: Partial<AccountPitch> = {}): AccountPitch => ({
   id: 'assoc-1', campaignId: 'c-1', product: 'Benchkit', founder: 'Ada', founderPhoto: null,
@@ -108,7 +115,7 @@ describe('the Creator’s practice run', () => {
     expect(field.closest('form')?.hasAttribute('data-ready')).toBe(false);
     await user.type(field, 'https://www.tiktok.com/@solderandsawdust/video/1');
     expect(field.closest('form')?.hasAttribute('data-ready')).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Submit post' }));
+    await user.click(await submitReady());
 
     // The page says the post is in before the closing card covers it.
     expect(screen.getByText(/Your TikTok post is in/)).toBeTruthy();

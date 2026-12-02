@@ -4,6 +4,7 @@
  * builds (see FounderHome).
  */
 
+import type { ShowcaseXMedia, ThumbnailCrop } from '@proovd/shared';
 import type { ShopTarget } from './FounderHomeShop.js';
 
 export type Metric = 'views' | 'clicks' | 'sales';
@@ -113,6 +114,85 @@ export const HOME_POSTS: Record<HomePostId, { color: string; name: string }> = {
   article: { color: CYAN, name: 'Fed Article' },
   podcast: { color: INDIGO, name: 'Financial Audit' },
 };
+
+/**
+ * A post that is writing (a course's page, a blog post), as its card draws it (2026-12-01, the owner's frames): who
+ * it is from, its title, when it went up, and its picture. A real post's comes from its own page (the picture is
+ * the page's own, read when Admin accepts it: `still`); one whose page has no picture is drawn with
+ * WRITTEN_NO_PICTURE in its place (the owner: "if there are no images use this").
+ */
+export interface WrittenPost { from: string | null; title: string; date: string | null; picture: string | null; crop?: ThumbnailCrop | null; tileCrop?: ThumbnailCrop | null }
+export const WRITTEN_NO_PICTURE = '/assets/founder-home/post-article-typewriter.webp';
+/** The sample's two, as the owner drew them; the pictures are only the demo's (they are any post's own picture). */
+export const SAMPLE_WRITTEN: Readonly<Record<'course' | 'article', WrittenPost>> = {
+  course: { from: 'NYIM Training', title: 'Course: Intermediate Financial Accounting', date: 'Jun 23, 2026', picture: '/assets/founder-home/post-course-cover.webp' },
+  article: { from: 'Federal Reserve Bank of St. Louis blog', title: 'What you need to know about the FED', date: 'Jun 23, 2026', picture: '/assets/founder-home/post-article-cover.webp' },
+};
+
+/**
+ * A podcast episode as its disc draws it (2026-12-01): the episode's art printed on a CD, its title, who made it,
+ * how long it is where that is known, and how bright its art is (`light`, the average luminance of the art) with
+ * the colour of its backdrop (`tint`), which set the card's ground: light under a dark disc, dark under a bright
+ * one. A real episode's two are read from its art when the card is drawn (FounderHomeDisc, `useDiscGround`).
+ */
+export interface DiscEpisode {
+  art: string | null;
+  title: string;
+  by: string;
+  seconds: number | null;
+  light?: number;
+  tint?: readonly [number, number, number];
+  /** A real episode's whole sound, which its card plays (2026-12-02); the sample's play is shown, not heard. */
+  audio?: string | null;
+}
+
+/**
+ * A podcast episode as Spotify and Apple say it (2026-12-02, the owner: "grab them automatically from spotify and make
+ * sure has the min time"): its title, show, length, art, and the whole episode's sound, which its card plays.
+ */
+/** A video a community's post is shown by, chosen from its page (2026-12-02): YouTube's, Vimeo's, or a file. */
+export interface ChosenVideoView { url: string; poster: string | null; platform: 'youtube' | 'vimeo' | 'file' }
+
+export interface EpisodeView { title: string; show: string | null; seconds: number | null; audio: string | null; art: string | null; releasedAt: string | null }
+export const SAMPLE_EPISODE: DiscEpisode = { art: '/assets/founder-home/creator-audit.webp', title: 'The Financial Audit podcast ep1', by: 'Caleb Hammer', seconds: 1476, light: 0.147, tint: [23, 27, 23] };
+
+/**
+ * What the sample's student club wrote about its post, as a club does when it hands one in (2026-12-01, the owner:
+ * clubs "write titles and descriptions", shown beside the post when it is opened). Its title is the card's own.
+ */
+export const SAMPLE_CLUB_ABOUT = {
+  by: 'NYU Finance Club',
+  description: 'We put the app on the big screen at our first general meeting and walked 140 members through setting up their first budget. The link is pinned in our GroupMe for anyone who missed it.',
+} as const;
+
+/**
+ * Which of the dashboard's cards a real post is drawn as (2026-12-01, the owner: "make sure clubs is clubs and course
+ * is course"): the sample's card for the kind of affiliate who made it, by the channel the post went out on, and
+ * never one made up for it. A video is a TikTok's tall card, or YouTube's wide one; a student group's post is the
+ * club's picture with its title on it; a community's is a message; a course and a blog post are the written cards;
+ * an episode is the CD. A post on a channel with none of its own (an X post) keeps the plain tall card.
+ */
+export type PostFormat = 'video' | 'wide-video' | 'club' | 'course' | 'article' | 'podcast' | 'message' | 'x' | 'other';
+
+/** A post's address that is a post on X. */
+export const isXPostAddress = (url: string): boolean => /^https?:\/\/((www|m|mobile)\.)?(x|twitter)\.com\/\w{1,15}\/status(es)?\/\d/i.test(url);
+
+export function formatOf(post: Pick<RealPost, 'channel' | 'where' | 'url' | 'article' | 'video'> & { xPost?: XPostView | null | undefined }): PostFormat {
+  // A post on X is the sample's thread, whoever made it (2026-12-02, the owner: "this is not the X posts format take it
+  // from the founder dashboard"). Its page was once read as writing ("Name (@handle) on X"); it is not.
+  if (post.xPost || isXPostAddress(post.url)) return 'x';
+  switch (post.channel) {
+    case 'podcasts': return 'podcast';
+    case 'courses': return 'course';
+    case 'blogs': return 'article';
+    case 'promoters': return 'club';
+    case 'communities': return 'message';
+    default: break;
+  }
+  if (post.article) return 'article';
+  if (post.where === 'YouTube' && !/\/shorts\//.test(post.url)) return 'wide-video';
+  return post.video ? 'video' : 'other';
+}
 
 /** Anything that can be selected and stacked into the chart. */
 export interface HomeSource {
@@ -625,6 +705,32 @@ export interface RealArticle {
   from: string;
 }
 
+/** Who posted on X, as the post shows them (2026-12-02): their name, their handle without the @, picture and check mark. */
+export interface XPostAuthor { name: string | null; handle: string; photo: string | null; verified: boolean }
+/** A post on X: who, its words and attachments, when, and where it is. */
+export interface XPostQuote { author: XPostAuthor; text: string; media: ShowcaseXMedia[]; postedAt: string | null; url: string }
+/** A post's replies, reposts, likes, bookmarks and views as X counted them when it was read; each null where X gave none. */
+export interface XPostStats { replies: number | null; reposts: number | null; likes: number | null; bookmarks: number | null; views: number | null }
+/**
+ * An affiliate's post on X as Proovd keeps it (2026-12-02): the post, the one it quotes (a quote post) if any, and its
+ * counts, drawn under it as X draws its own (absent from a post kept before they were).
+ */
+export interface XPostView extends XPostQuote { quote: XPostQuote | null; stats?: XPostStats | null }
+
+/**
+ * The sample's X post, as X draws it (2026-12-02, the owner: "make x posts dark mode and make them have like the X
+ * ui"): Ksenia's thread, its words and her picture as the design's header shows them, with figures of the demo's own.
+ */
+export const SAMPLE_X_THREAD: XPostView = {
+  author: { name: 'Ksenia Moskalenko', handle: 'kseniam0s', photo: '/assets/founder-home/post-thread-avatar.webp', verified: true },
+  text: 'One tool helped me stick to my budget this month, so I deleted all other finance apps',
+  media: [],
+  postedAt: '2026-06-23T16:42:00.000Z',
+  url: 'https://x.com/kseniam0s',
+  quote: null,
+  stats: { replies: 86, reposts: 214, likes: 3120, bookmarks: 540, views: 128400 },
+};
+
 export interface RealPost {
   id: string;
   /** Whose it is, by their place among the Founder's own creators; null where that partnership has ended. */
@@ -637,6 +743,13 @@ export interface RealPost {
    * post. Null or absent is the centre. Every frame that cuts the still draws it from here (`stillLook`).
    */
   stillX?: number | null;
+  /**
+   * How its picture is framed (2026-12-01): set by its affiliate as they handed it in, and by Admin. Where it is set,
+   * every frame draws the picture by it (`cropStyle`) instead of by `stillX`.
+   */
+  stillCrop?: ThumbnailCrop | null;
+  /** How it is framed in Active posts' smaller frame (2026-12-02); `stillCrop` is Live Posts'. */
+  stillCropTile?: ThumbnailCrop | null;
   /** Where the post is writing (a blog post), it is drawn as an article to open and read, not as a picture. */
   article?: RealArticle | null;
   /** Where it went out, as a post's foot names it: "TikTok". */
@@ -652,6 +765,16 @@ export interface RealPost {
   /** What its affiliate wrote about it (2026-11-30): a caption, and where and how it went out. */
   caption?: string | null;
   description?: string | null;
+  /** When it was handed in: the date a written card gives where its page says none. */
+  at?: string | null;
+  /** Its maker's own picture, for the one card that shows who sent it: a community's message. */
+  photo?: string | null;
+  /** A post on X as X handed it over (2026-12-02): its card is drawn from it. Absent until it is read. */
+  xPost?: XPostView | null;
+  /** A podcast episode as Spotify and Apple say it (2026-12-02): its card's words, length and sound. Absent until read. */
+  episode?: EpisodeView | null;
+  /** The video from its page a community's post is shown by (2026-12-02); its poster is its still. */
+  chosenVideo?: ChosenVideoView | null;
 }
 
 /** The sample's figures for a place by sales; past the last place the design gives, a little less each time. */

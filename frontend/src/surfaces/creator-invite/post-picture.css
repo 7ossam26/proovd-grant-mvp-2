@@ -1,0 +1,67 @@
+/*
+ * A post's picture as its affiliate chooses it (PostPicturePicker, 2026-12-01), redrawn as the dashboard's own sections
+ * are (2026-12-02, the owner: "it feels like an admin page but its in the affiliate dash ... redesign it to look like
+ * something out of there"): a white card on the panel's pale grey, in the page's own units (--p). Its name large and
+ * what to do under it, the way to the post itself at its right in Proovd's link style; the page's pictures as rounded
+ * tiles, the chosen one ringed in mint with a mint tick; one of their own and no picture at the end; then, under a
+ * hairline, how it will show, with the framing beside it. The framing's own sizes are set here in the same units.
+ */
+.ci-picture {
+  --pc-text:max(16px, calc(25 * var(--p)));
+  --pc-small:max(14px, calc(21 * var(--p)));
+  --pc-button:max(14px, calc(21 * var(--p)));
+  --pc-gap:max(18px, calc(30 * var(--p)));
+  --pc-track:max(8px, calc(12 * var(--p)));
+  --pc-thumb:max(24px, calc(36 * var(--p)));
+  --pc-ring:max(3px, calc(4 * var(--p)));
+  --pc-radius:max(14px, calc(24 * var(--p)));
+  --pc-card:max(200px, calc(300 * var(--p)));
+  display:grid;
+  gap:max(14px, calc(22 * var(--p)));
+  margin-top:max(12px, calc(20 * var(--p)));
+  color:#012d10;
+}
+.ci-picture--card { padding:max(20px, calc(40 * var(--p))); border-radius:max(20px, calc(36 * var(--p))); background:#fff; }
+.ci-picture__head { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:max(10px, calc(16 * var(--p))) max(16px, calc(28 * var(--p))); }
+.ci-picture__words { display:grid; gap:max(4px, calc(8 * var(--p))); min-width:0; }
+.ci-picture__label { margin:0; color:#012d10; font-size:max(19px, calc(34 * var(--p))); font-weight:600; line-height:1.15; letter-spacing:-.01em; }
+.ci-picture__note { margin:0; color:#5f7468; font-size:max(14px, calc(23 * var(--p))); line-height:1.4; }
+.ci-picture__sublabel { margin:0; color:#012d10; font-size:max(16px, calc(26 * var(--p))); font-weight:600; line-height:1.2; }
+/* The way to the post itself, written as Proovd writes its links: dark words over a thick mint underline. */
+.ci-picture__original { display:inline-flex; align-items:center; gap:max(6px, calc(9 * var(--p))); flex:none; padding:max(4px, calc(6 * var(--p))) 0; color:#013f17; font-size:max(14px, calc(22 * var(--p))); font-weight:700; line-height:1; text-decoration:underline; text-decoration-color:#41ed98; text-decoration-thickness:max(2px, calc(4 * var(--p))); text-underline-offset:max(5px, calc(9 * var(--p))); white-space:nowrap; transition:text-decoration-color .2s ease; }
+.ci-picture__original:hover { text-decoration-color:#013f17; }
+.ci-picture__original:focus-visible { outline:2px solid #41ed98; outline-offset:4px; border-radius:4px; }
+.ci-picture__out { width:max(12px, calc(19 * var(--p))); height:max(12px, calc(19 * var(--p))); fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+
+.ci-picture__grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(max(92px, calc(180 * var(--p))), 1fr)); gap:max(10px, calc(16 * var(--p))); padding:max(4px, calc(6 * var(--p))); margin:calc(-6 * var(--p)); }
+.ci-picture__choice { position:relative; display:block; aspect-ratio:376 / 259.5; margin:0; padding:0; overflow:hidden; border:0; border-radius:max(12px, calc(22 * var(--p))); background:#f4f6f5; color:#013f17; cursor:pointer; transition:transform .25s cubic-bezier(.34, 1.56, .64, 1), opacity .2s ease; }
+.ci-picture__choice img { display:block; width:100%; height:100%; object-fit:cover; }
+.ci-picture__choice[aria-checked='true'] { outline:max(3px, calc(5 * var(--p))) solid #41ed98; outline-offset:max(2px, calc(4 * var(--p))); }
+.ci-picture__choice:hover:not(:disabled) { transform:translateY(-2px); }
+.ci-picture__choice:focus-visible { outline:max(3px, calc(5 * var(--p))) solid #013f17; outline-offset:max(2px, calc(4 * var(--p))); }
+.ci-picture__choice:disabled { cursor:default; opacity:.6; }
+/* The chosen one's tick, in the corner, as a mint disc. */
+.ci-picture__tick { position:absolute; top:max(6px, calc(10 * var(--p))); right:max(6px, calc(10 * var(--p))); display:grid; place-items:center; width:max(20px, calc(32 * var(--p))); height:max(20px, calc(32 * var(--p))); border-radius:50%; background:#41ed98; opacity:0; transform:scale(.6); transition:opacity .2s ease, transform .3s cubic-bezier(.34, 1.56, .64, 1); }
+.ci-picture__tick svg { width:62%; height:62%; fill:none; stroke:#012d10; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.ci-picture__choice[aria-checked='true'] .ci-picture__tick { opacity:1; transform:scale(1); }
+.ci-picture__upload { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:max(4px, calc(8 * var(--p))); height:100%; border:max(1.5px, calc(2 * var(--p))) dashed #41ed98; border-radius:inherit; background:#f3fcf7; font-size:max(13px, calc(20 * var(--p))); font-weight:600; }
+.ci-picture__upload svg { width:max(18px, calc(28 * var(--p))); height:max(18px, calc(28 * var(--p))); fill:currentColor; }
+.ci-picture__choice--none img { object-fit:contain; padding:max(6px, calc(12 * var(--p))) max(6px, calc(12 * var(--p))) max(22px, calc(38 * var(--p))); opacity:.8; }
+.ci-picture__none-word { position:absolute; left:0; right:0; bottom:max(6px, calc(10 * var(--p))); font-size:max(13px, calc(20 * var(--p))); font-weight:600; text-align:center; }
+.ci-picture__input { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+/* How it will show: under a hairline, its name, then the framing. */
+.ci-picture__framing { display:grid; gap:max(12px, calc(20 * var(--p))); margin-top:max(4px, calc(8 * var(--p))); padding-top:max(16px, calc(30 * var(--p))); border-top:1px solid #e7ece9; }
+.ci-picture .picture-crop { max-width:none; }
+/* The way to hand the post in, under everything it shows, centred and the card's whole width (2026-12-02). */
+.ci-picture__foot { display:flex; justify-content:center; margin-top:max(6px, calc(10 * var(--p))); padding-top:max(16px, calc(28 * var(--p))); border-top:1px solid #e7ece9; }
+@media (max-width:900px) {
+  .ci-picture--card { padding:18px; border-radius:20px; }
+}
+/* A video on a community's page (2026-12-02): its still, darkened a touch, with a round play mark in its middle. */
+.ci-picture__choice--video img { filter:brightness(.86); }
+.ci-picture__video-blank { position:absolute; inset:0; background:#0f1a14; }
+.ci-picture__play { position:absolute; left:50%; top:50%; display:grid; place-items:center; width:max(30px, calc(52 * var(--p))); height:max(30px, calc(52 * var(--p))); border-radius:50%; background:rgb(255 255 255 / 92%); transform:translate(-50%, -50%); pointer-events:none; }
+.ci-picture__play svg { width:52%; height:52%; margin-left:8%; fill:#013f17; }
+/* A picture's caption, under its framing (2026-12-02): the post words' own field. */
+.ci-picture__caption { display:grid; margin-top:max(4px, calc(8 * var(--p))); padding-top:max(16px, calc(26 * var(--p))); border-top:1px solid #e7ece9; }
+@media (prefers-reduced-motion:reduce) { .ci-picture__choice, .ci-picture__tick { transition:none; } }

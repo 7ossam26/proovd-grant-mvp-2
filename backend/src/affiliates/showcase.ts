@@ -113,7 +113,8 @@ import { readInstagramAccount, instagramPost, instagramPostMinimumAge } from './
 import { publicTikTokCover, readTiktokGrid } from './tiktok-grid.js';
 import type { tikTokFeedReader } from './tiktok-feed.js';
 import { isLinkedOriginal, originalImageType, readShowcaseOriginal, readShowcaseVideo, showcaseImageRef, showcaseVideoRef } from './showcase-images.js';
-import { readFxPost, xAttachment, xPhoto, xPostAddress } from './x-post.js';
+import { readFxPost, readFxStatus, xAttachment, xPhoto, xPostAddress, type KeptXPost } from './x-post.js';
+import { appleEpisodeAddress, plainTitle, readAppleEpisode, readSpotifyEpisode, spotifyEpisodeId, type KeptEpisode } from './podcast-episode.js';
 import type { ObjectStorage } from '../storage/object-storage.js';
 
 type Executor = Pick<Database, 'select' | 'insert' | 'update' | 'delete'>;
@@ -1171,6 +1172,56 @@ export async function findAppleShow(name: string, latest: string | null, fetcher
   return null;
 }
 
+/**
+ * A podcast episode an affiliate handed in, read for its card (2026-12-02): its title, show, length and art, and the
+ * whole episode's sound to play from the card. A Spotify link is read from Spotify's embed of it, and its sound found
+ * by the same title among its show's episodes in Apple's directory; an Apple link from Apple alone. Null where the
+ * link is not an episode's or nothing could be read; an episode whose sound is not found keeps the rest.
+ */
+export async function readKeptEpisode(raw: unknown, fetcher: PublicFetch = defaultFetch): Promise<KeptEpisode | null> {
+  if (typeof raw !== 'string') return null;
+  const lookup = async (showId: string): Promise<unknown> => {
+    const response = await reach(fetcher, `${APPLE_DIRECTORY}/lookup?id=${showId}&media=podcast&entity=podcastEpisode&limit=${MOST_EPISODES}`);
+    try {
+      return response ? (JSON.parse(await response.text()) as unknown) : null;
+    } catch {
+      return null;
+    }
+  };
+  const apple = appleEpisodeAddress(raw);
+  if (apple) {
+    const json = await lookup(apple.show);
+    return json ? readAppleEpisode(json, { id: apple.episode }) : null;
+  }
+  const id = spotifyEpisodeId(raw);
+  if (!id) return null;
+  const page = await reach(fetcher, `https://open.spotify.com/embed/episode/${id}`);
+  const said = page ? readSpotifyEpisode(await page.text().catch(() => '')) : null;
+  if (!said) return null;
+  let found: KeptEpisode | null = null;
+  if (said.show) {
+    const search = await reach(fetcher, `${APPLE_DIRECTORY}/search?media=podcast&entity=podcast&limit=10&term=${encodeURIComponent(said.show.slice(0, 120))}`);
+    let results: unknown[] = [];
+    try {
+      const json: unknown = search ? JSON.parse(await search.text()) : null;
+      results = json && typeof json === 'object' && Array.isArray((json as Record<string, unknown>)['results']) ? ((json as Record<string, unknown>)['results'] as unknown[]) : [];
+    } catch {
+      results = [];
+    }
+    // The show by exactly its name; a name alone is not enough to take another show's episode, so the title must match too.
+    const shows = results
+      .map((entry) => (entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : {}))
+      .filter((entry) => typeof entry['collectionId'] === 'number' && plainTitle(typeof entry['collectionName'] === 'string' ? entry['collectionName'] : '') === plainTitle(said.show))
+      .slice(0, 3);
+    for (const show of shows) {
+      const json = await lookup(String(show['collectionId']));
+      found = json ? readAppleEpisode(json, { title: said.title }) : null;
+      if (found) break;
+    }
+  }
+  return { ...said, audio: found?.audio ?? null, seconds: said.seconds ?? found?.seconds ?? null, art: said.art ?? found?.art ?? null };
+}
+
 /** A podcast's episodes, as they are offered: with how many there are and how often they come. */
 function podcastListing(episodes: ListedVideo[], count: number | null): { videos: ListedVideo[]; suggested: ShowcaseStat[] } {
   const suggested: ShowcaseStat[] = [];
@@ -1501,6 +1552,23 @@ export async function readXPost(raw: unknown, fetcher: PublicFetch = defaultFetc
   if (!text) return refuse('unreadable', 'X did not hand that post over: it may be private, or gone.', 'Paste its words and the name it was posted under instead.');
   const author = typeof said['author_url'] === 'string' ? /\/([A-Za-z0-9_]{1,15})\/?$/.exec(said['author_url'])?.[1] : undefined;
   return { ok: true, message: { community: 'x', text, username: `@${author ?? found.handle}`, photo: null, url } };
+}
+
+/**
+ * An affiliate's post on X kept whole for its card on a Founder's dashboard (2026-12-02): who posted it, its words and
+ * attachments, and the post it quotes. Null where X does not hand it over (a private or deleted post), or the address
+ * is not a post's.
+ */
+export async function readKeptXPost(raw: unknown, fetcher: PublicFetch = defaultFetch): Promise<KeptXPost | null> {
+  const found = xPostAddress(raw);
+  if (!found) return null;
+  const details = await reach(fetcher, 'https://api.fxtwitter.com/2/status/' + found.id, { 'user-agent': 'Proovd/1.0 (public post previews)' });
+  if (!details) return null;
+  try {
+    return readFxStatus(JSON.parse(await details.text()), found.id);
+  } catch {
+    return null;
+  }
 }
 
 /**

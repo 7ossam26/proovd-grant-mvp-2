@@ -36,6 +36,7 @@ import {
   pgTable,
   pgEnum,
   uuid,
+  boolean,
   integer,
   smallint,
   text,
@@ -150,6 +151,18 @@ export const creatorPostSubmissions = pgTable(
      */
     stillX: smallint('still_x'),
     /**
+     * The affiliate said which picture the post is shown with, or that it has none (2026-12-01, 0119): Proovd then
+     * never reads one from the page in its place, and a post with none is drawn with the placeholder.
+     */
+    stillChosen: boolean('still_chosen').notNull().default(false),
+    /**
+     * How the post's picture is framed wherever a dashboard draws it (2026-12-01, 0119): { fit, x, y, zoom }, set by
+     * the affiliate as they hand it in and by Admin after. Null is the picture's middle, filling its frame.
+     */
+    stillCrop: jsonb('still_crop'),
+    /** How the post's picture is framed in Active posts (2026-12-02, 0120): `stillCrop` is Live Posts'. Null is its middle. */
+    stillCropTile: jsonb('still_crop_tile'),
+    /**
      * A post that is a page of writing (a blog post), as words to read (2026-11-20, 0097): its title, where it is
      * from, and its headings, paragraphs, quotes, list items and code. Read once when Admin accepts the post
      * (`live/post-stills.ts`); null for a post with no writing to show. No part of the §17 record.
@@ -157,6 +170,25 @@ export const creatorPostSubmissions = pgTable(
     article: jsonb('article'),
     /** When the writing was looked for: each post is looked at once. */
     articleCheckedAt: timestamp('article_checked_at', { withTimezone: true }),
+    /**
+     * A post on X as X hands it over (2026-12-02, 0121): who posted it, its words and attachments, when, and the post it
+     * quotes. Its card on a Founder's dashboard is drawn from it (`live/post-stills.ts`). No part of the §17 record.
+     */
+    xPost: jsonb('x_post'),
+    /** When the post on X was last asked for; one that could not be read is asked for again after a while. */
+    xPostCheckedAt: timestamp('x_post_checked_at', { withTimezone: true }),
+    /**
+     * A podcast episode as Spotify and Apple say it (2026-12-02, 0122): its title, show, length, art, and the whole
+     * episode's sound, which its card plays (`affiliates/podcast-episode.ts`). No part of the §17 record.
+     */
+    episode: jsonb('episode'),
+    /** When the episode was last asked for; one that could not be read is asked for again after a while. */
+    episodeCheckedAt: timestamp('episode_checked_at', { withTimezone: true }),
+    /**
+     * The video a community's post is shown by, chosen from its page as it was handed in (2026-12-02, 0123): a YouTube
+     * or Vimeo video, or a file, { url, poster, platform }; its poster is the post's still. No part of the §17 record.
+     */
+    chosenVideo: jsonb('chosen_video'),
     /**
      * The affiliate's own words about the post (2026-11-30, 0115): a caption, and a longer description of where and
      * how it went out. Shown with it to them and to the Founder; theirs to edit. No part of the §17 record.

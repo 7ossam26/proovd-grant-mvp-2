@@ -1,11 +1,20 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject, type SVGProps } from 'react';
-import { PostPreviewButton, type PostAbout } from '../../components/PostContent.js';
-import { directPostType, readVideoAddress } from '@proovd/shared';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { PostFace, type PostAbout } from '../../components/PostContent.js';
+import { directPostType, postUploadRef, readVideoAddress } from '@proovd/shared';
 import { FounderHomeFilter, type FilterRow } from './FounderHomeFilter.js';
 import { Copy, liveGsap, type Timeline } from './FounderHomeScreens.js';
-import { PostReader, postDate } from '../../components/PostReader.js';
+import { PostReader } from '../../components/PostReader.js';
 import { fetchPostArticle, type PostArticle } from './api.js';
-import { formatTick, livePostAt, livePostResult, postOwner, siteOf, stillLook, type Range, type RealArticle, type RealPost } from './founder-home-data.js';
+import { SAMPLE_EPISODE, SAMPLE_WRITTEN, formatOf, formatTick, livePostAt, livePostResult, postOwner, siteOf, stillLook, type PostFormat, type Range, type RealArticle, type RealPost } from './founder-home-data.js';
+import { WrittenFace } from './FounderHomeWritten.js';
+import { DiscCard } from './FounderHomeDisc.js';
+import { XFace, xPostOf } from './FounderHomeX.js';
+import { PostStage, type StageItem } from './FounderHomeStage.js';
+import { ClubFace, DISCORD_FIT, DiscordMark, MessageFace, PlayTriangle, aboutOf, episodeOf, pictureStyle, playerAddress, videoFileOf, writtenOf } from './FounderHomeCards.js';
+import type { ThumbnailCrop } from '@proovd/shared';
+
+// Drawn here first, and still imported from here by the matches screen and the homepage.
+export { DiscordMark, PlayTriangle, playerAddress } from './FounderHomeCards.js';
 import { useHomeDay, useOwnCreators, useRealPosts } from './home-kit.js';
 
 const ASSETS = '/assets/founder-home';
@@ -24,13 +33,6 @@ const SLOT_NUDGE: Readonly<Record<number, { x: number; y: number }>> = {
   6: { x: -0.5, y: 0 },
   7: { x: -0.5, y: 0 },
 };
-
-export function DiscordMark(props: SVGProps<SVGSVGElement>) {
-  return <svg viewBox="0 0 24 24" aria-hidden="true" {...props}><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z" /></svg>;
-}
-
-/** The design's Discord logo is a little wider than the brand file. */
-const DISCORD_FIT = { viewBox: '0 2.85 24 18.3', preserveAspectRatio: 'none' };
 
 /** Places a footer icon, in reference pixels from the top-left of the card. */
 const iconBox = (x: number, y: number, width: number, height: number) => ({ '--mx': x, '--my': y, '--mw': width, '--mh': height }) as CSSProperties;
@@ -51,13 +53,8 @@ function Photo({ src, width, height, x = 0, y = 0, mirrored = false }: { src: st
  * A picture of any shape filling the card's media: one the design gave no crop for (a real campaign's own post).
  * `x` is where Proovd slid it to, left or right, so the card keeps the person in a wide picture (`stillLook`).
  */
-function Cover({ src, x }: { src: string; x?: number | null | undefined }) {
-  return <img className="home-live__crop home-live__crop--cover" src={src} alt="" style={stillLook(x, src)} />;
-}
-
-/** The play mark on a video’s still. The Founder’s matches page draws an affiliate’s videos with the same one. */
-export function PlayTriangle() {
-  return <svg className="home-live__play" viewBox="0 0 70 78" aria-hidden="true"><path d="M0 9C0 2 7.5-2 13.5 1.5L65.5 31.5C71.5 35 71.5 43 65.5 46.5L13.5 76.5C7.5 80 0 76 0 69Z" /></svg>;
+function Cover({ src, x, crop }: { src: string; x?: number | null | undefined; crop?: ThumbnailCrop | null | undefined }) {
+  return <img className="home-live__crop home-live__crop--cover" src={src} alt="" style={pictureStyle(src, crop, x)} />;
 }
 
 /** A podcast’s controls, under its art: the line it has played, shuffle, play and add. Shared as the play mark is. */
@@ -81,8 +78,6 @@ function Video(props: { src: string; width: number; height?: number; x?: number;
 }
 
 const DISCORD_QUOTE = ['“@all new finance tool', 'just released and ya’ll', 'have an exclusive', 'discount”'];
-const BLOG_TITLE = ['What You', 'Need to Know', 'About the Fed'];
-const BLOG_LINES = [385.5, 420.5, 456.5, 491.5];
 
 interface LivePost {
   id: string;
@@ -99,13 +94,12 @@ interface LivePost {
   play?: PostPlay;
   /** A real post that is writing is opened and read where it is (`PostArticleButton`). */
   read?: { article: RealArticle; url: string; by: string; cover: string | null };
-}
-
-/** The platform's own player for a video, started. The Founder's matches page plays an affiliate's videos with the same. */
-export function playerAddress(embed: string, platform: string): string {
-  if (platform === 'youtube') return `${embed}?autoplay=1&rel=0&playsinline=1`;
-  if (platform === 'tiktok') return `${embed}?autoplay=1&rel=0`;
-  return embed;
+  /** A real post with nothing to play or read in place opens big, as its card, with what was written about it. */
+  stage?: () => StageItem;
+  /** Where a real post went out, for the link under its card, whatever pressing the card does. */
+  href?: string;
+  /** The card frame's own look where the sample's ids do not say it: a real community's message. */
+  look?: string;
 }
 
 /**
@@ -127,6 +121,7 @@ export function postPlay(url: string, about?: PostAbout): PostPlay {
  */
 export function PostPlayer({ play, label, className, children }: { play: PostPlay; label: string; className: string; children: ReactNode }) {
   const [playing, setPlaying] = useState(false);
+  const [open, setOpen] = useState(false);
   if (playing && play.embed) {
     return <iframe
       className={`${className} is-playing`}
@@ -140,10 +135,14 @@ export function PostPlayer({ play, label, className, children }: { play: PostPla
   if (!play.embed) {
     const type = directPostType(play.url);
     const video = type?.startsWith('video/') || readVideoAddress(play.url)?.native;
-    return <PostPreviewButton className={className} url={play.url} label={`View ${label}`} about={play.about}>
-      {video ? <video muted playsInline preload="metadata" className="submitted-post-cover" src={play.url} /> : children}
-      <span className="submitted-post-action">{video || type?.startsWith('audio/') ? 'Play post' : 'View post'}</span>
-    </PostPreviewButton>;
+    // Opened, it stands big over the page in Proovd's post viewer (2026-12-01), not in a sheet of its own.
+    return <>
+      <button type="button" className={className} aria-label={`View ${label}`} onClick={() => setOpen(true)}>
+        {video ? <video muted playsInline preload="metadata" className="submitted-post-cover" src={play.url} /> : children}
+        <span className="submitted-post-action">{video || type?.startsWith('audio/') ? 'Play post' : 'View post'}</span>
+      </button>
+      <PostStage item={open ? { name: label, frame: 'card', face: <PostFace url={play.url} label={label} />, url: play.url, about: play.about ?? null } : null} onClose={() => setOpen(false)} />
+    </>;
   }
   return <button type="button" className={className} aria-label={`Play ${label}`} onClick={() => setPlaying(true)}>{children}</button>;
 }
@@ -211,30 +210,106 @@ export function PostArticleButton({ article, url, by, cover, label, className, c
   </>;
 }
 
-/** Where the lines standing for an article's text go under its title, as on the matches screen's post card. */
-const ARTICLE_LINES = [385.5, 420.5, 456.5];
+/**
+ * A real post as its card draws it in Live Posts, before anything is pressed: the sample's card for its kind
+ * (2026-12-01, `formatOf`), and the frame's look for it. A video keeps its own still, or a plain frame while there is
+ * none, with its caption across the top as the club card's words are (2026-11-30).
+ */
+export function realFace(post: RealPost, format: PostFormat = formatOf(post)): { media: ReactNode; look: string } {
+  const label = `${post.handle}’s ${post.kind}`;
+  switch (format) {
+    case 'club': return { look: '', media: <ClubFace title={post.caption?.trim() || null} picture={post.still} pictureX={post.stillX} crop={post.stillCrop} video={videoFileOf(post)} /> };
+    case 'message': return { look: 'home-live__media--discord', media: <MessageFace post={post} /> };
+    case 'course':
+    case 'article': return { look: 'home-live__media--outlined', media: <WrittenFace post={writtenOf(post)} /> };
+    // Its own play button plays the episode itself (2026-12-02, the owner: "make sure this isn't the player that plays").
+    case 'podcast': return { look: '', media: <DiscCard episode={episodeOf(post)} label={label} href={post.url || null} /> };
+    // A post on X as X draws it in dark mode, with its attachments and the post it quotes (2026-12-02).
+    case 'x': return { look: '', media: <XFace x={xPostOf(post)} /> };
+    default: return {
+      look: '',
+      media: <>
+        {post.still ? <Cover src={post.still} x={post.stillX} crop={post.stillCrop} /> : <span className="home-live__blank">{post.caption ? '' : siteOf(post.url) || post.where}</span>}
+        {post.caption && (post.still
+          ? <><span className="home-live__shade" /><span className="home-live__caption home-live__on-photo">{post.caption}</span></>
+          : <span className="home-live__caption">{post.caption}</span>)}
+        {post.url && post.video && <PlayTriangle />}
+      </>,
+    };
+  }
+}
 
-/** An article's card: its title large, when it was written (else where), lines standing for its text, and the way in. */
-function articleFace(article: RealArticle): ReactNode {
-  const under = postDate(article.publishedAt) ?? article.site;
+/**
+ * A real post opened big over the page (the post viewer, 2026-12-01): its card for its kind, and beside it what its
+ * affiliate wrote that the card does not already say (`aboutOf`). A video plays in its platform's own player; a
+ * club's video file plays in its card; writing can be read where it is.
+ */
+const NAMED_PLACES = new Set(['TikTok', 'YouTube', 'Instagram', 'X']);
+
+export function realStageItem(post: RealPost, format: PostFormat = formatOf(post)): StageItem {
+  const name = `${post.handle}’s ${post.kind}`;
+  const upload = postUploadRef(post.url) !== null;
+  const base = {
+    name,
+    by: post.handle,
+    // "Open on TikTok", where it is a place to name; a club's or a newsletter's own page is where it was posted.
+    where: !upload && NAMED_PLACES.has(post.where) ? post.where : null,
+    ...(upload ? { link: 'Open the file they handed in' } : {}),
+    url: post.url || null,
+    about: aboutOf(post, format),
+  };
+  const face = realFace(post, format);
+  if ((format === 'course' || format === 'article') && post.article?.from) {
+    return { ...base, frame: 'card', look: face.look, face: face.media, action: <PostArticleButton article={post.article} url={post.url} by={post.handle} cover={post.still} label={name} className="home-stage__action">Read it here</PostArticleButton> };
+  }
+  if (format === 'club') {
+    return { ...base, frame: 'card', face: <ClubFace title={post.caption?.trim() || null} picture={post.still} pictureX={post.stillX} crop={post.stillCrop} video={videoFileOf(post)} playing /> };
+  }
+  // A community's post shown by a video from its page plays it, as its platform's player or the file itself (2026-12-02).
+  if (format === 'message' && post.chosenVideo) {
+    const video = post.chosenVideo;
+    const hosted = readVideoAddress(video.url);
+    // Vimeo's player, which the shared reader does not know.
+    const vimeo = video.platform === 'vimeo' ? /vimeo\.com\/(\d+)/.exec(video.url)?.[1] : undefined;
+    const player = hosted?.embed ? playerAddress(hosted.embed, hosted.platform) : vimeo ? `https://player.vimeo.com/video/${vimeo}?autoplay=1` : null;
+    return player
+      ? { ...base, frame: 'video', face: <iframe src={player} title={name} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /> }
+      : { ...base, frame: 'video', face: <video src={video.url} poster={video.poster ?? undefined} controls autoPlay playsInline /> };
+  }
+  if (format === 'course' || format === 'article' || format === 'message' || format === 'podcast') {
+    return { ...base, frame: 'card', look: face.look, face: face.media };
+  }
+  // Opened big, a post on X is its card, its videos playing there.
+  if (format === 'x') return { ...base, frame: 'card', look: face.look, face: <XFace x={xPostOf(post)} playing /> };
+  const address = readVideoAddress(post.url);
+  if (address?.embed) {
+    // YouTube's own videos are wide and play wide; a TikTok, a Short or a Reel stands as its card does.
+    const wide = address.platform === 'youtube' && !/\/shorts\//.test(post.url);
+    return { ...base, frame: wide ? 'video' : 'card', face: <iframe src={playerAddress(address.embed, address.platform)} title={name} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /> };
+  }
+  return { ...base, frame: 'card', face: post.still ? <img className="home-live__crop home-live__crop--cover" src={post.still} alt="" style={pictureStyle(post.still, post.stillCrop, post.stillX)} /> : <PostFace url={post.url} label={name} /> };
+}
+
+/** A card pressed to open it big (`realStageItem`): what it is drawn with is the button. */
+export function StageOpener({ item, label, className, children }: { item: () => StageItem; label: string; className: string; children: ReactNode }) {
+  const [open, setOpen] = useState<StageItem | null>(null);
   return <>
-    <span className="home-live__post-head">
-      <span className="home-live__post-title">{article.title}</span>
-      {under ? <span className="home-live__post-date">{under}</span> : null}
-    </span>
-    {ARTICLE_LINES.map(top => <span key={top} className="home-live__line" style={{ '--ly': top } as CSSProperties} />)}
-    <span className="home-live__post-read">Read the post · {article.minutes} min</span>
+    <button type="button" className={className} aria-label={`View ${label}`} onClick={() => setOpen(item())}>{children}</button>
+    <PostStage item={open} onClose={() => setOpen(null)} />
   </>;
 }
 
 /**
- * A real campaign's accepted post in the same card (2026-11-20): drawn with its own still, or a plain frame
- * while there is none, with the play mark where it is a video, and it has the figures of the design's post in
- * its place. One that is writing is the design's own article card, which opens to be read.
+ * A real campaign's accepted post in Live Posts (2026-11-20), as the sample's card for its kind (2026-12-01), with
+ * the figures of the design's post in its place. Pressed, a video plays where it is, writing opens to be read, an
+ * episode plays on its disc, and anything else (a club's picture, a community's message) opens big.
  */
 function realLivePost(post: RealPost, place: number): LivePost {
   const marks: Partial<Record<string, { mark: ReactNode; x: number }>> = { TikTok: { mark: <TikTokMark />, x: 32 }, YouTube: { mark: <YouTubeMark />, x: 36 } };
   const marked = marks[post.where];
+  const format = formatOf(post);
+  const face = realFace(post, format);
+  const written = format === 'course' || format === 'article';
   return {
     id: post.id,
     label: `${post.handle}’s ${post.kind}`,
@@ -242,20 +317,13 @@ function realLivePost(post: RealPost, place: number): LivePost {
     platformX: marked?.x ?? 3,
     creator: post.handle,
     ...(marked ? { mark: marked.mark } : {}),
-    ...(post.article
-      ? { outlined: true, media: articleFace(post.article), read: { article: post.article, url: post.url, by: post.handle, cover: post.still } }
-      : {
-          // Its caption across its top, as the club card's words are (2026-11-30): white on a shade over its picture,
-          // and in the frame's own ink where it has none.
-          media: <>
-            {post.still ? <Cover src={post.still} x={post.stillX} /> : <span className="home-live__blank">{post.caption ? '' : siteOf(post.url) || post.where}</span>}
-            {post.caption && (post.still
-              ? <><span className="home-live__shade" /><span className="home-live__caption home-live__on-photo">{post.caption}</span></>
-              : <span className="home-live__caption">{post.caption}</span>)}
-            {post.url && post.video && <PlayTriangle />}
-          </>,
-          ...(post.url ? { play: postPlay(post.url, { caption: post.caption ?? null, description: post.description ?? null }) } : {}),
-        }),
+    media: face.media,
+    ...(face.look ? { look: face.look } : {}),
+    ...(written && post.article?.from ? { read: { article: post.article, url: post.url, by: post.handle, cover: post.still } }
+      : format === 'podcast' ? {}
+      : written || format === 'club' || format === 'message' || format === 'x' ? { stage: () => realStageItem(post, format) }
+      : post.url ? { play: postPlay(post.url, { caption: post.caption ?? null, description: post.description ?? null }) } : {}),
+    ...(post.url ? { href: post.url } : {}),
     figures: livePostAt(place),
   };
 }
@@ -309,12 +377,7 @@ const LIVE_POSTS: readonly LivePost[] = [
     platformX: 3,
     creator: 'NYIM Training',
     outlined: true,
-    media: <>
-      <Copy x={17} base={59} size={34.4}>Course: Intermediate</Copy>
-      <Copy x={17} base={106} size={34.4}>Financial Accounting</Copy>
-      <Copy x={18} base={165.5} size={24.5} weight={500}>NYIM Training</Copy>
-      <Photo src={`${ASSETS}/post-course-sticker.webp`} width={377} x={75} y={250} />
-    </>,
+    media: <WrittenFace post={SAMPLE_WRITTEN.course} />,
   },
   {
     id: 'podcast',
@@ -322,15 +385,8 @@ const LIVE_POSTS: readonly LivePost[] = [
     platform: 'Podcast',
     platformX: 3,
     creator: 'Financial Audit',
-    outlined: true,
-    media: <>
-      {/* The art stops just short of the cover's left edge in the design's crop, so its mirror image fills the sliver. */}
-      <span className="home-live__cover">
-        <Photo src={`${ASSETS}/creator-audit.webp`} width={377} x={4 - 377} mirrored />
-        <Photo src={`${ASSETS}/creator-audit.webp`} width={377} x={4} />
-      </span>
-      <PodcastControls />
-    </>,
+    // The episode as a CD that plays (2026-12-01, the owner's mockup rounds).
+    media: <DiscCard episode={SAMPLE_EPISODE} label={SAMPLE_EPISODE.title} />,
   },
   {
     id: 'blogpost',
@@ -339,11 +395,7 @@ const LIVE_POSTS: readonly LivePost[] = [
     platformX: 3,
     creator: '@Ksenia',
     outlined: true,
-    media: <>
-      {BLOG_TITLE.map((line, index) => <Copy key={line} x={24} base={75.5 + index * 60} size={44} weight={500}>{line}</Copy>)}
-      <Copy x={24} base={288} size={24.4} weight={500}>Jun 23, 2026</Copy>
-      {BLOG_LINES.map(top => <span key={top} className="home-live__line" style={{ '--ly': top } as CSSProperties} />)}
-    </>,
+    media: <WrittenFace post={SAMPLE_WRITTEN.article} />,
   },
   {
     id: 'club',
@@ -362,6 +414,16 @@ const LIVE_POSTS: readonly LivePost[] = [
 ];
 
 const figuresOf = (post: LivePost) => post.figures ?? post.id;
+
+/** Which of Live Posts' sample cards each of Active posts' sample posts is. */
+const LIVE_CARD_OF: Partial<Record<string, string>> = { wallet: 'wallet', consulting: 'consulting', discord: 'discord', club: 'club', blog: 'youtube', course: 'course', article: 'blogpost', podcast: 'podcast' };
+const lookOf = (post: Pick<LivePost, 'id' | 'outlined' | 'look'>) => post.look ?? `${post.outlined ? 'home-live__media--outlined' : ''}${post.id === 'discord' ? ' home-live__media--discord' : ''}`.trim();
+
+/** One of the sample's posts as its Live Posts card draws it, to show it big (the post viewer, 2026-12-01). */
+export function sampleFace(id: string): { face: ReactNode; look: string } | null {
+  const card = LIVE_POSTS.find(post => post.id === LIVE_CARD_OF[id]);
+  return card ? { face: card.media, look: lookOf(card) } : null;
+}
 
 const statColumns = (range: Range, id: string, day: number | undefined) => {
   const { views, clicks, ctr } = livePostResult(id, range, day);
@@ -383,6 +445,21 @@ function slotStyle(slot: number, hasMoreRows: boolean) {
   } as CSSProperties;
 }
 
+/** A post's card in Live Posts without its figures: what it is drawn with, and what pressing it does. */
+function LiveMedia({ post }: { post: LivePost }) {
+  return <div className={`home-live__media${lookOf(post) ? ` ${lookOf(post)}` : ''}`}>
+    {post.read
+      ? <PostArticleButton {...post.read} label={post.label} className="home-live__playable">{post.media}</PostArticleButton>
+      : post.stage ? <StageOpener item={post.stage} label={post.label} className="home-live__playable">{post.media}</StageOpener>
+      : post.play ? <PostPlayer play={post.play} label={post.label} className="home-live__playable">{post.media}</PostPlayer> : post.media}
+  </div>;
+}
+
+/** A real post's card as Live Posts draws it, and as it answers being pressed, for a look at it off the page (Admin's). */
+export function RealLiveMedia({ post }: { post: RealPost }) {
+  return <LiveMedia post={realLivePost(post, 0)} />;
+}
+
 function LiveCard({ post, range, slot, hasMoreRows }: { post: LivePost; range: Range; slot: number; hasMoreRows: boolean }) {
   // Each post's figures are for the day the campaign's sim is on, where it has one (founder-home-data).
   const day = useHomeDay();
@@ -393,11 +470,7 @@ function LiveCard({ post, range, slot, hasMoreRows }: { post: LivePost; range: R
     hidden={slot < 0}
     style={slotStyle(Math.max(slot, 0), hasMoreRows)}
   >
-    <div className={`home-live__media${post.outlined ? ' home-live__media--outlined' : ''}${post.id === 'discord' ? ' home-live__media--discord' : ''}`}>
-      {post.read
-        ? <PostArticleButton {...post.read} label={post.label} className="home-live__playable">{post.media}</PostArticleButton>
-        : post.play ? <PostPlayer play={post.play} label={post.label} className="home-live__playable">{post.media}</PostPlayer> : post.media}
-    </div>
+    <LiveMedia post={post} />
     {statColumns(range, figuresOf(post), day).map(stat => <div key={stat.word} className="home-live__stat" style={{ '--c': stat.center } as CSSProperties}>
       <Copy base={606.5} size={24.6} center className="home-live__value">{stat.value}</Copy>
       <Copy base={636.5} size={21.9} weight={500} center className="home-live__word">{stat.word}</Copy>
@@ -405,7 +478,7 @@ function LiveCard({ post, range, slot, hasMoreRows }: { post: LivePost; range: R
     <div className="home-live__foot">
       {post.mark}
       <Copy x={post.platformX} base={708.5} size={22.1}>{post.platform}</Copy>
-      <PostLink url={post.play?.url ?? post.read?.url} label={post.label} className="home-live__icon" style={iconBox(298, 684.2, 30.5, 30.5)} />
+      <PostLink url={post.href ?? post.play?.url ?? post.read?.url} label={post.label} className="home-live__icon" style={iconBox(298, 684.2, 30.5, 30.5)} />
       <button type="button" className="home-live__icon home-live__icon--star" style={iconBox(349, 685.2, 27.5, 26.5)} aria-disabled="true" aria-label={`Star ${post.label}`}>
         <svg viewBox="1.6 1.6 20.8 20" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.58 1.1 6.47L12 17.45 6.2 20.5l1.1-6.47L2.6 9.45l6.5-.95z" /></svg>
       </button>

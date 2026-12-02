@@ -1,0 +1,84 @@
+/*
+ * Framing a post's picture (PictureCrop, 2026-12-01; redrawn 2026-12-02 as the dashboard draws its own controls): the
+ * picture in the frame Live Posts draws it in, beside its controls where there is room, under them where there is not.
+ * How it fills the frame is a pill of two, as the dashboard's filters are; Reset is a link in Proovd's way, dark words
+ * on a mint underline; each slider is its name over a pale grey track that fills in mint, with a white thumb ringed in
+ * mint. No shadows: Proovd rings instead.
+ *
+ * Sizes are custom properties so a page can set them in its own units (the affiliate's dashboard does, post-picture.css).
+ */
+.picture-crop {
+  --pc-text:16px;
+  --pc-small:14px;
+  --pc-button:15px;
+  --pc-gap:24px;
+  --pc-track:8px;
+  --pc-thumb:24px;
+  --pc-ring:3px;
+  --pc-radius:18px;
+  --pc-card:240px;
+  container-type:inline-size;
+  width:100%;
+  max-width:760px;
+  color:#012d10;
+  font:inherit;
+}
+.picture-crop__body { display:grid; gap:var(--pc-gap); align-items:center; }
+@container (min-width:560px) {
+  .picture-crop__body { grid-template-columns:minmax(0, 1.25fr) minmax(220px, 1fr); column-gap:calc(var(--pc-gap) * 1.5); }
+  .picture-crop--card .picture-crop__body { grid-template-columns:var(--pc-card) minmax(220px, 1fr); }
+  .picture-crop--tall .picture-crop__body { grid-template-columns:var(--pc-card) minmax(220px, 1fr); }
+  .picture-crop--side .picture-crop__body { grid-template-columns:calc(var(--pc-card) * .8) minmax(220px, 1fr); }
+}
+.picture-crop__frame { position:relative; width:100%; overflow:hidden; border-radius:var(--pc-radius); background:#eef0ef; box-shadow:inset 0 0 0 1px rgb(1 45 16 / 10%); touch-action:none; -webkit-user-select:none; user-select:none; }
+.picture-crop__frame--card { aspect-ratio:376 / 556.5; max-width:var(--pc-card); }
+.picture-crop__frame--strip { aspect-ratio:376 / 259.5; }
+.picture-crop__frame--side { aspect-ratio:121.55 / 176.8; max-width:calc(var(--pc-card) * .8); }
+.picture-crop__frame--wide { aspect-ratio:325 / 176.8; }
+.picture-crop__frame--tall { aspect-ratio:379.83 / 681.19; max-width:var(--pc-card); }
+.picture-crop__frame[data-draggable] { cursor:grab; }
+.picture-crop__frame[data-draggable]:active { cursor:grabbing; }
+.picture-crop__frame img { display:block; width:100%; height:100%; max-width:none; pointer-events:none; -webkit-user-drag:none; }
+
+.picture-crop__controls { display:grid; gap:calc(var(--pc-gap) * .8); min-width:0; }
+.picture-crop__fit { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+/* How it fills the frame: two choices in one pale pill, the chosen one white and ringed in mint. */
+.picture-crop__modes { display:inline-flex; padding:4px; border-radius:999px; background:#eef2ef; }
+.picture-crop__modes button { min-height:calc(var(--pc-button) * 2.6); margin:0; padding:0 calc(var(--pc-button) * 1.1); border:0; border-radius:999px; background:transparent; color:#4b5a51; font-family:inherit; font-size:var(--pc-button); font-weight:600; line-height:1; white-space:nowrap; cursor:pointer; transition:background-color .2s ease, color .2s ease, box-shadow .2s ease; }
+.picture-crop__modes button[aria-pressed='true'] { background:#fff; color:#012d10; box-shadow:inset 0 0 0 2px #41ed98; }
+.picture-crop__reset { margin:0 0 0 auto; padding:6px 0; border:0; background:none; color:#013f17; font-family:inherit; font-size:var(--pc-button); font-weight:700; line-height:1; text-decoration:underline; text-decoration-color:#41ed98; text-decoration-thickness:3px; text-underline-offset:6px; cursor:pointer; transition:text-decoration-color .2s ease; }
+.picture-crop__reset:hover:not(:disabled) { text-decoration-color:#013f17; }
+.picture-crop__fit button:disabled { opacity:.4; cursor:default; }
+.picture-crop__hint { margin:0; color:#5f7468; font-size:var(--pc-small); line-height:1.45; }
+
+/* A slider: its name and where it is, then the track, with room between them. */
+.picture-crop__slider { display:grid; gap:calc(var(--pc-gap) * .5); }
+.picture-crop__slider-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; color:#012d10; font-size:var(--pc-text); font-weight:600; line-height:1.2; }
+.picture-crop__value { color:#5f7468; font-size:var(--pc-small); font-weight:500; font-variant-numeric:tabular-nums; }
+.picture-crop__range { --fill:50%; width:100%; height:calc(var(--pc-thumb) + 6px); margin:0; padding:0; background:transparent; cursor:pointer; -webkit-appearance:none; appearance:none; }
+.picture-crop__range:disabled { cursor:default; opacity:.5; }
+.picture-crop__range:focus { outline:none; }
+.picture-crop__range::-webkit-slider-runnable-track { height:var(--pc-track); border-radius:999px; background:linear-gradient(90deg, #41ed98 0, #41ed98 var(--fill), #e4e9e6 var(--fill), #e4e9e6 100%); }
+.picture-crop__range::-webkit-slider-thumb { width:var(--pc-thumb); height:var(--pc-thumb); margin-top:calc((var(--pc-track) - var(--pc-thumb)) / 2); border:var(--pc-ring) solid #41ed98; border-radius:50%; background:#fff; box-sizing:border-box; transition:transform .2s cubic-bezier(.34, 1.56, .64, 1), border-color .2s ease; -webkit-appearance:none; appearance:none; }
+.picture-crop__range:hover:not(:disabled)::-webkit-slider-thumb,
+.picture-crop__range:active::-webkit-slider-thumb { transform:scale(1.12); }
+.picture-crop__range:focus-visible::-webkit-slider-thumb { border-color:#013f17; }
+.picture-crop__range::-moz-range-track { height:var(--pc-track); border-radius:999px; background:#e4e9e6; }
+.picture-crop__range::-moz-range-progress { height:var(--pc-track); border-radius:999px; background:#41ed98; }
+.picture-crop__range::-moz-range-thumb { width:var(--pc-thumb); height:var(--pc-thumb); border:var(--pc-ring) solid #41ed98; border-radius:50%; background:#fff; box-sizing:border-box; }
+.picture-crop__range:focus-visible::-moz-range-thumb { border-color:#013f17; }
+.picture-crop__modes button:focus-visible,
+.picture-crop__reset:focus-visible { outline:2px solid #41ed98; outline-offset:2px; }
+
+@media (prefers-reduced-motion:reduce) {
+  .picture-crop__modes button,
+  .picture-crop__reset,
+  .picture-crop__range::-webkit-slider-thumb { transition:none; }
+}
+
+/* Which of the dashboard's two places is being framed (LayoutCrop, 2026-12-02): a pill of two above the framing. */
+.layout-crop { display:grid; gap:var(--pc-gap, 24px); }
+.layout-crop__places { display:inline-flex; justify-self:start; padding:4px; border-radius:999px; background:#eef2ef; }
+.layout-crop__places button { min-height:calc(var(--pc-button, 15px) * 2.6); margin:0; padding:0 calc(var(--pc-button, 15px) * 1.2); border:0; border-radius:999px; background:transparent; color:#4b5a51; font-family:inherit; font-size:var(--pc-button, 15px); font-weight:600; line-height:1; white-space:nowrap; cursor:pointer; transition:background-color .2s ease, color .2s ease; }
+.layout-crop__places button[aria-pressed='true'] { background:#013f17; color:#fafafa; }
+.layout-crop__places button:focus-visible { outline:2px solid #41ed98; outline-offset:2px; }

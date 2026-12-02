@@ -144,7 +144,19 @@
  * to edit it or take it back, the second asked once more before it goes.
  */
 .ci-manage__post-thumb.is-own .post-face { border-radius:inherit; }
-.ci-manage__post-check { position:absolute; left:calc(14 * var(--p)); top:calc(14 * var(--p)); z-index:2; max-width:calc(100% - 28 * var(--p)); padding:calc(8 * var(--p)) calc(16 * var(--p)); border-radius:999px; background:rgb(255 255 255 / 94%); box-shadow:0 calc(2 * var(--p)) calc(10 * var(--p)) rgb(0 20 7 / 12%); color:#14794a; font-size:calc(19 * var(--p)); font-weight:600; line-height:1.3; pointer-events:none; }
+/* Where Proovd's check stands (2026-12-02): a pill of its own above the post, its dot and words in the state's colour,
+   never over the post itself. A change asked for wraps under its word in the same soft colour, as long as it is. */
+.ci-manage .ci-manage__post-status { align-self:flex-start; display:inline-block; max-width:100%; margin:calc(4 * var(--p)) calc(4 * var(--p)) calc(14 * var(--p)); padding:calc(9 * var(--p)) calc(18 * var(--p)); border-radius:999px; background:#f1f4f2; color:#4b5a51; font-size:max(12px, calc(19 * var(--p))); font-weight:600; line-height:1.35; overflow-wrap:anywhere; }
+/* In the founder dashboard's own colours (2026-12-02, the owner: "remove the dots and use reds and greens in the founder
+   dash"): a ring and a pale fill. Approved is Proovd's mint ring on its pale mint, in the dashboard's dark green; a change
+   asked for, and one not approved, are the red of Terminate Partnership (#ff2d55 on #faeff1); waiting is the plain grey
+   ring the post's own buttons have. No dots. */
+.ci-manage .ci-manage__post-status { box-shadow:inset 0 0 0 max(1px, calc(2 * var(--p))) #dfe6e2; background:#f6f7f6; color:#4b5a51; }
+.ci-manage .ci-manage__post-status.is-approved { box-shadow:inset 0 0 0 max(1.5px, calc(2 * var(--p))) #41ed98; background:#e9ffe1; color:#013f17; }
+.ci-manage .ci-manage__post-status.is-change { align-self:stretch; display:block; border-radius:calc(20 * var(--p)); box-shadow:inset 0 0 0 max(1.5px, calc(2 * var(--p))) #ff2d55; background:#faeff1; color:#ff2d55; }
+.ci-manage__post-status.is-change .ci-manage__post-status-change { color:#001407; font-weight:500; }
+.ci-manage .ci-manage__post-status.is-off { box-shadow:inset 0 0 0 max(1.5px, calc(2 * var(--p))) #ff2d55; background:#faeff1; color:#ff2d55; }
+.ci-manage .ci-manage__post-status.is-quiet { box-shadow:none; background:#f1f4f2; color:#77817e; font-weight:500; }
 .ci-manage .ci-manage__post-caption { margin-top:calc(8 * var(--p)); color:#001407; font-size:calc(23 * var(--p)); font-weight:600; line-height:1.4; overflow-wrap:anywhere; }
 .ci-manage .ci-manage__post-description { color:#4b5a51; font-size:calc(21 * var(--p)); font-weight:500; line-height:1.5; white-space:pre-line; overflow-wrap:anywhere; }
 .ci-manage__post-actions { display:flex; flex-wrap:wrap; gap:calc(10 * var(--p)); margin:calc(16 * var(--p)) calc(8 * var(--p)) 0; }
@@ -154,8 +166,12 @@
 .ci-manage__post-act:disabled { opacity:.6; cursor:default; }
 .ci-manage__post-act.is-go { border-color:#41ed98; background:#41ed98; color:#fafafa; }
 .ci-manage__post-act.is-go:hover { background:#2fdc87; border-color:#2fdc87; }
-.ci-manage__post-act.is-danger { border-color:#ec4a64; color:#e5294f; }
-.ci-manage__post-act.is-danger:hover { background:rgb(236 74 100 / 6%); }
+/* Removing is said in the dashboard's red, as Terminate Partnership is: its ring and words, pale red under the pointer. */
+.ci-manage__post-act.is-danger { border-color:#ff2d55; color:#ff2d55; }
+.ci-manage__post-act.is-danger:hover { border-color:#ff2d55; background:#faeff1; }
+/* Edit's pencil, before its word. */
+.ci-manage__post-act { display:inline-flex; align-items:center; justify-content:center; gap:calc(8 * var(--p)); }
+.ci-manage__post-act > svg { flex:none; width:calc(22 * var(--p)); height:calc(22 * var(--p)); min-width:14px; min-height:14px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 .ci-manage__post-ask { margin:calc(16 * var(--p)) calc(8 * var(--p)) 0; padding:calc(16 * var(--p)) calc(18 * var(--p)); border-radius:calc(20 * var(--p)); background:#fdf1f3; }
 .ci-manage .ci-manage__post-ask p { color:#5a1a26; font-size:calc(21 * var(--p)); font-weight:500; line-height:1.45; }
 .ci-manage__post-ask .ci-manage__post-actions { margin:calc(12 * var(--p)) 0 0; }
@@ -379,7 +395,9 @@
   /* On a phone each post is a row: its still on the left, the rest beside it. */
   .ci-manage__post-list { grid-template-columns:minmax(0, 1fr); gap:10px; margin-top:12px; }
   .ci-manage__post { display:grid; grid-template-columns:104px minmax(0, 1fr); align-items:start; column-gap:12px; padding:10px; border-radius:18px; }
-  .ci-manage__post-thumb { grid-row:span 3; border-radius:12px; }
+  .ci-manage__post-thumb { grid-row:1 / span 4; grid-column:1; border-radius:12px; }
+  .ci-manage .ci-manage__post-status { grid-column:2; grid-row:1; justify-self:start; margin:0 0 6px; padding:5px 10px; font-size:12px; }
+  .ci-manage .ci-manage__post-status.is-change { justify-self:stretch; border-radius:12px; }
   .ci-manage__post-badge { left:6px; top:6px; width:26px; height:26px; }
   .ci-manage__post-badge > svg { width:14px; height:14px; }
   .ci-manage__post-figures { gap:10px; padding:26px 8px 8px; }

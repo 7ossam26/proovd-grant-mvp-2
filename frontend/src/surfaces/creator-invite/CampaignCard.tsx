@@ -1,5 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactElement } from 'react';
-import { uploadAffiliatePost } from '../creator/api.js';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactElement } from 'react';
+import { uploadAffiliatePost, type PageVideo } from '../creator/api.js';
 import { PostContent } from '../../components/PostContent.js';
 import { PostFilePicker, postFileProblem } from '../../components/PostFilePicker.js';
 import { PLACES, glintData, shimmer, shine } from '../founder/FounderHomeLeaderboard.js';
@@ -13,6 +13,10 @@ import { FounderFace } from './PitchStep.js';
 import { AdminRequestError } from '../../features/admin/api.js';
 import { POST_CAPTION_MAX, POST_CHANNEL_NAMES, POST_DESCRIPTION_MAX, POST_PLATFORMS, startingPlatform, canHandInPosts, earnedFrom, handInPost, platformOfLink, statusWord, writesAbout, type Pitch, type PostPlatform } from './pitches.js';
 import { tourNote } from '../tour/tour.js';
+import { NO_CROPS, pictureFramesOf, type LayoutCrops } from '../../components/PictureCrop.js';
+import { FilePictureCrop, PagePicturePicker, isPictureChoice, isPictureFile, type PictureChoice } from './PostPicturePicker.js';
+import type { ThumbnailCrop } from '@proovd/shared';
+import { revealBelow } from './reveal-below.js';
 import './campaign-card.css';
 
 /*
@@ -295,20 +299,66 @@ export function PostForm({ pitch, initial, opened = false, allowUpload = false, 
   allowUpload?: boolean;
   onCancel?: () => void;
   /** May be async: while it runs the form waits, and if it rejects the form says why and keeps the link. */
-  onHandIn: (post: { url: string; platform: PostPlatform; at: string; caption?: string; description?: string }) => void | Promise<void>;
+  onHandIn: (post: { url: string; platform: PostPlatform; at: string; caption?: string; description?: string; picture?: string | null; pictureCrop?: ThumbnailCrop; pictureCropTile?: ThumbnailCrop; video?: PageVideo }) => void | Promise<void>;
 }) {
   const [file, setFile] = useState<File | null>(null);
+  // A newsletter's picture, as they choose it from its page (2026-12-01), and how a picture is framed.
+  const [pictureChoice, setPictureChoice] = useState<PictureChoice | null>(null);
+  // How its picture is framed in each of the dashboard's two places (2026-12-02): Live Posts, and Active posts.
+  const [crops, setCrops] = useState<LayoutCrops>(NO_CROPS);
   const [caption, setCaption] = useState('');
   const [description, setDescription] = useState('');
   const [platform, setPlatform] = useState(initial);
   const [link, setLink] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  /*
+   * While the link is being read (its preview, or a newsletter's pictures), Submit is grey and waits (2026-12-02, the
+   * owner: "if the link is being fetched make the submit button grey so the user doesn't keep clicking it"). So it does
+   * while the post is being handed in, which reads the link too.
+   */
+  const [readingPreview, setReadingPreview] = useState(false);
+  const [readingPictures, setReadingPictures] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const leaving = useRef(false);
   const id = useId();
   const parts = () => form.current?.querySelectorAll('.ci-ccard__bar > *') ?? [];
+  /*
+   * What a post brings in, shown (2026-12-02, the owner: "when a user uploads a pic or video or the link pulls anything
+   * scroll the screen down"): a file chosen, a picture uploaded for a newsletter or a community, a link's preview read
+   * (or its player shown), a page's pictures read. The dash moves down to it, never up: to Submit where it fits, and
+   * never past the top of what just showed (`keep`, reveal-below.ts).
+   */
+  const following = useRef<(() => void) | null>(null);
+  // On the next frame, once what showed is laid out.
+  const reveal = useCallback((keep: string) => {
+    following.current?.();
+    const frame = requestAnimationFrame(() => { if (form.current) following.current = revealBelow(form.current, keep); });
+    following.current = () => cancelAnimationFrame(frame);
+  }, []);
+  useEffect(() => () => following.current?.(), []);
+  const previewReading = useRef(false);
+  const picturesReading = useRef(false);
+  // A link's preview once it has been read; a new link's preview says it is reading in the same moment the last one
+  // says it stopped, so the reveal waits a tick to see which is so. Its Submit is beside the link, so the link stays.
+  const revealPreview = useCallback(() => {
+    window.setTimeout(() => {
+      if (!previewReading.current && form.current?.querySelector('.submitted-post')) reveal('.ci-ccard__bar');
+    }, 0);
+  }, [reveal]);
+  const onPreviewReading = (reading: boolean) => {
+    const was = previewReading.current;
+    previewReading.current = reading;
+    setReadingPreview(reading);
+    if (was && !reading) revealPreview();
+  };
+  const onPicturesReading = (reading: boolean) => {
+    const was = picturesReading.current;
+    picturesReading.current = reading;
+    setReadingPictures(reading);
+    if (was && !reading) reveal('.ci-picture');
+  };
 
   useLayoutEffect(() => {
     if (!opened) return;
@@ -333,9 +383,21 @@ export function PostForm({ pitch, initial, opened = false, allowUpload = false, 
     if (!allowUpload && !basic(found)) setPlatform('other');
     else setPlatform(current => found === 'other' && !basic(current) ? current : found);
   };
+  // A newsletter's link chooses its picture from its page (2026-12-01); an account's only, which can read it. So does a
+  // community's, a picture or a video (2026-12-02, the owner: "for communities make it so they aren't like blogs or
+  // newsletters but they make you choose a pic or video on the page and put captions on them or videos no caption").
+  const community = platform === 'community';
+  const pagePicture = allowUpload && (platform === 'newsletter' || community) && !file && platformOfLink(link.trim()) !== null;
+  const filePicture = isPictureFile(file);
+  const showsPreview = !file && !!platformOfLink(link.trim()) && platform !== 'newsletter';
+  const reading = (showsPreview && readingPreview) || (pagePicture && readingPictures);
+  // A file, as soon as it is chosen; a link whose preview needs no reading (a player, a file), as soon as it shows.
+  useEffect(() => { if (file) reveal('.post-file'); }, [file, reveal]);
+  const previewAddress = !file && platformOfLink(link.trim()) && platform !== 'newsletter' && platform !== 'community' ? link.trim() : '';
+  useEffect(() => { if (previewAddress) revealPreview(); }, [previewAddress, revealPreview]);
   const handIn = async (event: FormEvent) => {
     event.preventDefault();
-    if (sending) return;
+    if (sending || reading) return;
     const address = link.trim();
     if (file && postFileProblem(file)) { setProblem(postFileProblem(file)); return; }
     if (!file && !platformOfLink(address)) {
@@ -347,8 +409,23 @@ export function PostForm({ pitch, initial, opened = false, allowUpload = false, 
     try {
       const url = file ? await uploadAffiliatePost(pitch.id, file, 'matches') : address;
       // What they wrote about it, for a post that is a file or went out with no post of its own to link (2026-11-30).
-      const words = writesAbout(platform, !!file) ? { ...(caption.trim() ? { caption: caption.trim() } : {}), ...(description.trim() ? { description: description.trim() } : {}) } : {};
-      await onHandIn({ url, platform, at: new Date().toISOString(), ...words });
+      const words = writesAbout(platform, !!file) ? { ...(caption.trim() ? { caption: caption.trim() } : {}), ...(description.trim() ? { description: description.trim() } : {}) }
+        // A community's picture is captioned where it is chosen; its video is not.
+        : community && pagePicture && isPictureChoice(pictureChoice) && caption.trim() ? { caption: caption.trim() } : {};
+      // A newsletter's picture as they chose it: one of its page's, one of their own (uploaded now), or none.
+      const picture = !pagePicture
+        ? undefined
+        : pictureChoice?.kind === 'page' ? pictureChoice.url
+        : pictureChoice?.kind === 'upload' ? await uploadAffiliatePost(pitch.id, pictureChoice.file, 'matches')
+        // A video is shown by its own still until it plays.
+        : pictureChoice?.kind === 'video' ? pictureChoice.video.poster
+        // A community's page with nothing chosen is read as any page is.
+        : community && !pictureChoice ? undefined
+        : null;
+      const video = pagePicture && pictureChoice?.kind === 'video' ? pictureChoice.video : undefined;
+      const pictured = filePicture || (pagePicture && isPictureChoice(pictureChoice));
+      const framed = pictured ? { ...(crops.live ? { pictureCrop: crops.live } : {}), ...(crops.tile ? { pictureCropTile: crops.tile } : {}) } : {};
+      await onHandIn({ url, platform, at: new Date().toISOString(), ...words, ...(picture !== undefined ? { picture } : {}), ...framed, ...(video ? { video } : {}) });
     } catch (caught: unknown) {
       const detail = caught instanceof AdminRequestError ? caught.detail : null;
       setProblem([detail?.whatHappened, detail?.next].filter(Boolean).join(' ') || (caught instanceof Error ? caught.message : 'Your post was not handed in. Try again.'));
@@ -358,8 +435,14 @@ export function PostForm({ pitch, initial, opened = false, allowUpload = false, 
     }
   };
 
+  // Where there is a picture to choose or frame, Submit waits under it, the card's width (2026-12-02, the owner: "put it
+  // middle down under the crop editor and make it the width of the thing"), so it is pressed once the picture is seen.
+  const pictureSection = filePicture || pagePicture;
+  const submit = (wide: boolean) => <button type="submit" className={`ci-ccard__send${wide ? ' ci-ccard__send--wide' : ''}`} disabled={sending || reading}>
+    {sending ? 'Submitting…' : wide ? 'Submit post' : 'Submit'}{wide ? null : <span className="sr-only"> post</span>}
+  </button>;
   const actions = <>
-    <button type="submit" className="ci-ccard__send" disabled={sending}>{sending ? 'Submitting…' : 'Submit'}<span className="sr-only"> post</span></button>
+    {pictureSection ? null : submit(false)}
     {onCancel && <button type="button" className="ci-ccard__cancel" disabled={sending} onClick={close} aria-label="Cancel"><CrossIcon /></button>}
   </>;
   /*
@@ -403,9 +486,33 @@ export function PostForm({ pitch, initial, opened = false, allowUpload = false, 
       />
       {actions}
     </div>
-    {allowUpload && <PostFilePicker file={file} disabled={sending} onChange={next => { setFile(next); setProblem(next && postFileProblem(next)); }} />}
+    {allowUpload && <PostFilePicker file={file} preview={!filePicture} disabled={sending} onChange={next => { setFile(next); setCrops(NO_CROPS); setProblem(next && postFileProblem(next)); }} />}
+    {/* What they write about it comes before its picture's framing and Submit (2026-12-02, the owner: "move this above the
+        submit button and crop editor"). */}
     {writesAbout(platform, !!file) && <PostWords caption={caption} description={description} founder={pitch.founder} disabled={sending} onCaption={setCaption} onDescription={setDescription} />}
-    {!file && platformOfLink(link.trim()) && <PostContent url={link.trim()} />}
+    {filePicture && <FilePictureCrop file={file} frames={pictureFramesOf(platform)} crops={crops} disabled={sending} onCrops={setCrops} footer={submit(true)} />}
+    {pagePicture && <PagePicturePicker
+      associationId={pitch.id}
+      link={link.trim()}
+      founder={pitch.founder}
+      choice={pictureChoice}
+      crops={crops}
+      disabled={sending}
+      onChoice={choice => { setPictureChoice(choice); if (choice?.kind === 'upload') reveal('.ci-picture__framing'); }}
+      onCrops={setCrops}
+      onReading={onPicturesReading}
+      community={community}
+      {...(community ? { frames: pictureFramesOf('community') } : {})}
+      caption={community ? <label className="ci-post-words__field">
+        <span>Caption</span>
+        <input type="text" maxLength={POST_CAPTION_MAX} value={caption} disabled={sending} placeholder="What the picture says, in a line" onChange={event => setCaption(event.target.value)} />
+      </label> : null}
+      footer={submit(true)}
+    />}
+    {/* A newsletter shows no preview of its page (2026-12-02, the owner): its picture card has the way to it. */}
+    {!file && platformOfLink(link.trim()) && (platform !== 'newsletter' && platform !== 'community'
+      ? <PostContent url={link.trim()} onReading={onPreviewReading} />
+      : !pagePicture && <a className="ci-picture__original" href={link.trim()} target="_blank" rel="noopener noreferrer">Open original post</a>)}
     {problem && <p className="ci-ccard__problem" id={`${id}-problem`} role="alert">{problem}</p>}
   </form>;
 }

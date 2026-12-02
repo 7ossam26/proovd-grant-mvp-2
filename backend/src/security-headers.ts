@@ -11,8 +11,8 @@ export function createSecurityHeaders(storage: ObjectStorage): RequestHandler {
   // An affiliate's videos (2026-11-19): a Founder plays the three Admin chose in each platform's own player,
   // and a video's still is its platform's own picture (YouTube's, Apple's, Spotify's). These origins and no others;
   // the rest stays same-origin.
-  const frameSrc = ["'self'", 'https://www.youtube-nocookie.com', 'https://www.tiktok.com', 'https://www.instagram.com', 'https://open.spotify.com', 'https://embed.podcasts.apple.com', 'https://www.loom.com'];
-  const imgSrc = ["'self'", 'data:', 'https://i.ytimg.com', 'https://*.mzstatic.com', 'https://i.scdn.co', 'https://pbs.twimg.com', 'blob:'];
+  const frameSrc = ["'self'", 'https://www.youtube-nocookie.com', 'https://www.tiktok.com', 'https://www.instagram.com', 'https://open.spotify.com', 'https://embed.podcasts.apple.com', 'https://www.loom.com', 'https://player.vimeo.com'];
+  const imgSrc = ["'self'", 'data:', 'https://i.ytimg.com', 'https://*.mzstatic.com', 'https://i.scdn.co', 'https://pbs.twimg.com', 'https://i.vimeocdn.com', 'blob:'];
 
   const standardHeaders = helmet({
     contentSecurityPolicy: {

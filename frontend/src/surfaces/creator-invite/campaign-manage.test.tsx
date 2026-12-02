@@ -12,6 +12,13 @@ import { appRoutes } from '../../routes.js';
 import { takeHeldEnded } from './campaign-manage-data.js';
 import { takeHeldDecisions, takeHeldPosts } from './pitches.js';
 
+/** Submit, once the link typed in has been read: until then it is grey and waits (2026-12-02). */
+const submitReady = (scope: Pick<typeof screen, 'getByRole'> = screen) => waitFor(() => {
+  const button = scope.getByRole('button', { name: 'Submit post' }) as HTMLButtonElement;
+  expect(button.disabled).toBe(false);
+  return button;
+});
+
 vi.mock('../founder-flow/referenceWalkthrough.js', async original => ({ ...(await original<Record<string, unknown>>()), PITCH_DEMO: true }));
 
 beforeEach(() => {
@@ -57,7 +64,8 @@ describe('a running campaign’s own page', () => {
     const posts = screen.getByRole('list', { name: 'Posts you’ve handed in' });
     expect(posts.children).toHaveLength(3);
     expect(within(posts).getByText('Best round-up reveal anyone’s done. Mind if we share it on our page?')).toBeTruthy();
-    expect(within(posts).getByText('No comments from Leila yet.')).toBeTruthy();
+    // A post with no comments says nothing of them (2026-12-02, the owner: "remove these").
+    expect(within(posts).queryByText(/No comments from/)).toBeNull();
 
     expect(screen.getByRole('button', { name: /^Download campaign assets/ })).toBeTruthy();
     expect(within(screen.getByRole('list', { name: 'Download scripts' })).getAllByRole('heading', { level: 4 }).map(heading => heading.textContent)).toEqual(['Short & punchy', 'Standard', 'In-depth']);
@@ -119,12 +127,12 @@ describe('a running campaign’s own page', () => {
     const user = userEvent.setup();
     renderAt('/creator-invitation/reference/home/management/notely');
     await user.type(await screen.findByRole('textbox', { name: 'Link to your post' }), 'https://www.instagram.com/reel/abc/');
-    await user.click(screen.getByRole('button', { name: 'Submit post' }));
+    await user.click(await submitReady());
     expect(screen.getByText(/Your Instagram post is in/)).toBeTruthy();
     const posts = screen.getByRole('list', { name: 'Posts you’ve handed in' });
     expect(posts.children).toHaveLength(3);
     expect(posts.children[0]!.textContent).toContain('Instagram post');
-    expect(posts.children[0]!.textContent).toContain('No comments from David yet.');
+    expect(posts.children[0]!.textContent).not.toContain('No comments from');
     expect(takeHeldPosts().notely?.map(post => post.platform)).toEqual(['instagram']);
 
     await user.click(screen.getByRole('button', { name: 'Schedule Meeting' }));
@@ -149,7 +157,7 @@ describe('a running campaign’s own page', () => {
     await user.type(within(form).getByRole('textbox', { name: 'Link to your post' }), 'https://example.com/club/flyer.png');
     await user.type(within(form).getByRole('textbox', { name: 'Caption' }), 'Our coding club’s flyer');
     await user.type(within(form).getByRole('textbox', { name: 'Description' }), 'Pinned in the CS club chat.');
-    await user.click(within(form).getByRole('button', { name: 'Submit post' }));
+    await user.click(await submitReady(within(form)));
 
     const posts = screen.getByRole('list', { name: 'Posts you’ve handed in' });
     const mine = posts.children[0] as HTMLElement;

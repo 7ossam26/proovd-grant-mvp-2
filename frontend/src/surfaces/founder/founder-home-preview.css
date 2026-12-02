@@ -1,0 +1,35 @@
+/*
+ * Admin's look at a handed-in post as its Founder's dashboard will draw it (FounderHomePreview, 2026-12-01): the Live
+ * Posts card and the Active posts card side by side on the post viewer's night, each named in small caps above it,
+ * and the viewer's own bar under them. Under the post viewer, which opens from it.
+ */
+.home-preview__overlay { position:fixed; inset:0; z-index:1600; background:rgb(0 10 4 / 66%); -webkit-backdrop-filter:blur(10px) saturate(1.05); backdrop-filter:blur(10px) saturate(1.05); }
+.home-preview {
+  position:fixed;
+  inset:0;
+  z-index:1601;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:safe center;
+  gap:24px;
+  box-sizing:border-box;
+  padding:max(24px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  color:#fafafa;
+  font-family:'Satoshi', sans-serif;
+  outline:none;
+  -webkit-font-smoothing:antialiased;
+}
+.home-preview * { box-sizing:border-box; }
+.home-preview__set { display:flex; flex:none; flex-wrap:wrap; align-items:flex-start; justify-content:center; gap:36px; }
+.home-preview__part { display:flex; flex-direction:column; gap:12px; margin:0; }
+.home-preview__part figcaption { color:rgb(250 250 250 / 70%); font-size:12px; font-weight:700; line-height:1; letter-spacing:.09em; text-transform:uppercase; }
+/* Live Posts' card at most a little under the dashboard's own size, and never taller than the window leaves room for. */
+.home-preview__card { --p:min(.92px, calc((100dvh - 220px) / 556.5), calc((100vw - 32px) / 376)); position:relative; flex:none; width:calc(376 * var(--p)); height:calc(556.5 * var(--p)); color:#012d10; }
+/* Active posts' list, two columns of tall cards with the wide ones across both, as the dashboard's sidebar is. */
+.home-preview__list { --p:min(1.15px, calc((100vw - 32px) / 325)); --u:calc(var(--p) * .4); display:grid; grid-template-columns:repeat(2, calc(152 * var(--p))); column-gap:calc(21 * var(--p)); width:calc(325 * var(--p)); color:#012d10; }
+.home-preview__list > .home-post { cursor:default; }
+.home-preview__note { max-width:calc(325 * min(1.15px, calc((100vw - 32px) / 325))); margin:6px 0 0; color:rgb(250 250 250 / 74%); font-size:14px; line-height:1.5; }
+.home-preview__bar { flex:none; width:min(760px, calc(100vw - 32px)); }

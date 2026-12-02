@@ -291,6 +291,11 @@ describe('Admin accepts a post', () => {
         // What the affiliate wrote about it (2026-11-30): nothing, here.
         caption: null,
         description: null,
+        // How its picture is framed (2026-12-01): as it was handed in, nothing.
+        stillCrop: null,
+        stillCropTile: null,
+        // The change asked for, while it is asked for (2026-12-02); none otherwise.
+        correction: null,
       },
       simDay: 1,
     });
@@ -441,6 +446,10 @@ describe('Admin asks for a change', () => {
         // What the affiliate wrote about it (2026-11-30): nothing, here.
         caption: null,
         description: null,
+        // How its picture is framed (2026-12-01): as it was handed in, nothing.
+        stillCrop: null,
+        stillCropTile: null,
+        correction: 'Add the #ad disclosure in the first line.',
       },
       simDay: null,
     });
@@ -554,6 +563,10 @@ describe('Admin removes a post it had accepted', () => {
         // What the affiliate wrote about it (2026-11-30): nothing, here.
         caption: null,
         description: null,
+        // How its picture is framed (2026-12-01): as it was handed in, nothing.
+        stillCrop: null,
+        stillCropTile: null,
+        correction: null,
       },
       // The day is where Admin moved it.
       simDay: 5,
@@ -854,18 +867,17 @@ async function eventually<T>(read: () => Promise<T>, done: (value: T) => boolean
 const stillRoute = (campaignId: string, submissionId: string) => `/api/founder/campaigns/${campaignId}/home/posts/${submissionId}/still`;
 
 describe('an accepted post keeps its still', () => {
-  it('reads it from the platform when Admin accepts, and tells the Founder where it loads from', async () => {
+  it('reads it from the platform as it is handed in, and tells the Founder where it loads from once it is accepted', async () => {
     const { campaignId, founderCookie, affiliate } = await partnership('sim-still');
     const post = await handIn(affiliate, `https://www.tiktok.com/@simstill/video/${TIKTOK_VIDEO}?is_from_webapp=1&sender_device=pc`, 'tiktok');
 
-    // Handed in and not yet accepted: no still, and none asked for by listing it.
+    // Handed in (2026-12-01): read at once, apart from the answer, for Admin to check it by, and kept as the picture
+    // itself, since TikTok's address stops working. The Founder is not shown it until it is accepted.
+    await eventually(() => storedPost(post), (stored) => stored.still !== null);
     expect((await founderPosts(campaignId, founderCookie).expect(200)).body.posts[0].still).toBeNull();
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(await storedPost(post)).toMatchObject({ still: null, stillCheckedAt: null });
 
     await decide(post, { outcome: 'accept' }).expect(200);
-    // Read apart from the decision's own answer, and kept as the picture itself: TikTok's address stops working.
-    const row = await eventually(() => storedPost(post), (stored) => stored.still !== null);
+    const row = await storedPost(post);
     expect(row.still).toBe(`data:image/png;base64,${STILL.toString('base64')}`);
     expect(row.stillCheckedAt).not.toBeNull();
     // The submission's own facts are as they were.
@@ -949,7 +961,7 @@ describe('an accepted post keeps its still', () => {
     expect((await request(h.app).get(articleRoute(campaignId, post))).status).toBe(401);
   });
 
-  it('gives a YouTube still as its own address, and a post asked to change gets none', async () => {
+  it('gives a YouTube still as its own address, and the Founder none for a post asked to change', async () => {
     const { campaignId, founderCookie, affiliate } = await partnership('sim-still-yt');
     const video = await handIn(affiliate, 'https://youtu.be/dQw4w9WgXcQ?si=abc');
     const changed = await handIn(affiliate, `https://www.tiktok.com/@simstill/video/${TIKTOK_VIDEO}`, 'tiktok');
@@ -957,8 +969,6 @@ describe('an accepted post keeps its still', () => {
     await decide(changed, { outcome: 'ask_for_change', detail: 'Say what the product is.' }).expect(200);
     const row = await eventually(() => storedPost(video), (stored) => stored.still !== null);
     expect(row.still).toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    expect(await storedPost(changed)).toMatchObject({ still: null, stillCheckedAt: null });
     const posts = (await founderPosts(campaignId, founderCookie).expect(200)).body.posts as Array<{ submissionId: string; still: string | null }>;
     expect(posts.find((listed) => listed.submissionId === video)!.still).toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
     expect(posts.find((listed) => listed.submissionId === changed)!.still).toBeNull();
@@ -1046,7 +1056,7 @@ describe('Admin moves an accepted post’s picture', () => {
     ]);
     // And the affiliate's own list carries nothing of Admin's: no picture, and no position.
     const theirs = ((await affiliateMatches(affiliate.cookie).expect(200)).body.pitches as Array<{ posts: Array<Record<string, unknown>> }>)[0]!.posts[0]!;
-    expect(Object.keys(theirs).sort()).toEqual(['caption', 'channel', 'description', 'id', 'status', 'submittedAt', 'url']);
+    expect(Object.keys(theirs).sort()).toEqual(['caption', 'channel', 'correction', 'description', 'id', 'status', 'stillCrop', 'stillCropTile', 'submittedAt', 'url']);
   });
 
   it('takes only a whole number from 0 to 100, or nothing for the centre', async () => {
@@ -1079,17 +1089,21 @@ describe('Admin moves an accepted post’s picture', () => {
     const { campaignId, founderCookie, affiliate } = await partnership('sim-slide-refused');
     const waiting = await handIn(affiliate, 'https://youtu.be/dQw4w9WgXcQ?si=waiting');
     const removed = await handIn(affiliate, 'https://youtu.be/dQw4w9WgXcQ?si=removed');
-    const bare = await handIn(affiliate, `https://www.tiktok.com/@simstill/video/${TIKTOK_VIDEO}?bare=1`, 'tiktok');
+    await eventually(() => storedPost(waiting), (stored) => stored.stillCheckedAt !== null);
 
     await decide(removed, { outcome: 'accept' }).expect(200);
     await eventually(() => storedPost(removed), (stored) => stored.still !== null);
     await slide(removed, { position: 70 }).expect(200);
     await remove(removed).expect(200);
-    // Accepted while its platform does not answer: it has no picture.
+    // Handed in and accepted while its platform does not answer: it has no picture.
     platformsUp = false;
+    let bare = '';
     try {
+      bare = await handIn(affiliate, `https://www.tiktok.com/@simstill/video/${TIKTOK_VIDEO}?bare=1`, 'tiktok');
+      const first = await eventually(() => storedPost(bare), (stored) => stored.stillCheckedAt !== null);
       await decide(bare, { outcome: 'accept' }).expect(200);
-      await eventually(() => storedPost(bare), (stored) => stored.stillCheckedAt !== null);
+      // Asked again as it is accepted, and still nothing.
+      await eventually(() => storedPost(bare), (stored) => stored.stillCheckedAt?.getTime() !== first.stillCheckedAt?.getTime());
     } finally {
       platformsUp = true;
     }
@@ -1103,10 +1117,10 @@ describe('Admin moves an accepted post’s picture', () => {
     expect([(await storedPost(waiting)).stillX, (await storedPost(removed)).stillX, (await storedPost(bare)).stillX]).toEqual([null, 70, null]);
     expect(await auditOf(affiliate.associationId, 'creator_post.still_moved')).toHaveLength(1);
 
-    // Admin is shown a picture only on an accepted post: not on one waiting, removed, or with none.
+    // Admin is shown a picture on a post waiting to be checked too (2026-12-01), never on one removed or with none.
     const forCampaign = ((await adminMatches(campaignId).expect(200)).body.matches as Array<{ posts: AdminPost[] }>)[0]!.posts;
     expect(Object.fromEntries(forCampaign.map((post) => [post.id, [post.still, post.stillX]]))).toEqual({
-      [waiting]: [null, null],
+      [waiting]: [YOUTUBE_STILL, null],
       [removed]: [null, null],
       [bare]: [null, null],
     });
@@ -1138,12 +1152,13 @@ describe('Admin moves an accepted post’s picture', () => {
     expect(seen).toMatchObject({ id: video, still: YOUTUBE_STILL, stillX: null });
   });
 
-  it('gives Admin a picture Proovd holds from Admin’s own route, and only an accepted post’s', async () => {
+  it('gives Admin a picture Proovd holds from Admin’s own route, waiting or accepted, and none once removed', async () => {
     const { campaignId, founderCookie, affiliate } = await partnership('sim-slide-held');
     const held = await handIn(affiliate, `https://www.tiktok.com/@simstill/video/${TIKTOK_VIDEO}?held=1`, 'tiktok');
     const video = await handIn(affiliate, 'https://youtu.be/dQw4w9WgXcQ?si=held');
-    // Not accepted yet: nothing to serve.
-    await request(h.app).get(adminStillRoute(held)).set('cookie', admin.cookie).expect(404);
+    // Waiting to be checked, it is read as it is handed in (2026-12-01), and Admin is served it to check it by.
+    await eventually(() => storedPost(held), (stored) => stored.still !== null);
+    await request(h.app).get(adminStillRoute(held)).set('cookie', admin.cookie).expect(200);
     await decide(held, { outcome: 'accept' }).expect(200);
     await decide(video, { outcome: 'accept' }).expect(200);
     await eventually(() => storedPost(held), (stored) => stored.still !== null);

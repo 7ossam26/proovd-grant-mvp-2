@@ -20,6 +20,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AffiliateFace, MatchPosts, postName, type DecidePost } from '../affiliates/AffiliateParts.js';
 import { refusal } from '../affiliates/CampaignMatches.js';
 import { channelLabel, decidePost, fetchCampaignMatches, type AdminMatch, type CampaignMatches } from '../affiliates/api.js';
+import { keepPostStill } from '../affiliates/CampaignMatches.js';
 import { onPostsChanged } from '../postsAwaiting.js';
 
 const WAITING = 'submitted';
@@ -123,7 +124,7 @@ export function PostsWaiting({ campaignId, founderName: givenName }: Props) {
                     <h3>{name}</h3>
                     <p>{context || 'No channel or niche recorded'}</p>
                   </div>
-                  <MatchPosts posts={posts} who={who} state={match.state} busy={busy} onDecide={decideFor(who)} />
+                  <MatchPosts posts={posts} who={who} maker={{ name, handle: match.handle, platform: match.platform, photo: match.photo }} state={match.state} busy={busy} onDecide={decideFor(who)} onMoveStill={keepPostStill} />
                 </article>
               );
             })}

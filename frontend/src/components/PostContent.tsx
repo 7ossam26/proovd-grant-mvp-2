@@ -64,8 +64,14 @@ function Player({ src, label }: { src: string; label: string }) {
   return <iframe loading="lazy" src={src} title={label} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />;
 }
 
-function LinkedContent({ url, label }: { url: string; label: string }) {
+function LinkedContent({ url, label, onReading }: { url: string; label: string; onReading?: ((reading: boolean) => void) | undefined }) {
   const [preview, setPreview] = useState<Preview | null>(null);
+  // Whoever shows it can wait on it while it is read: a form's Submit, say (2026-12-02).
+  const reading = preview === null;
+  const said = useRef(onReading);
+  said.current = onReading;
+  useEffect(() => { said.current?.(reading); }, [reading]);
+  useEffect(() => () => said.current?.(false), []);
   useEffect(() => {
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
@@ -96,12 +102,17 @@ function LinkedContent({ url, label }: { url: string; label: string }) {
   return <p>This site doesn't provide a preview. Open the original to view the post.</p>;
 }
 
-export function PostContent({ url, label = 'Post preview' }: { url: string; label?: string }) {
+export function PostContent({ url, label = 'Post preview', onReading }: {
+  url: string;
+  label?: string;
+  /** Told while a link's preview is being read from where it was posted, and when it is done. */
+  onReading?: (reading: boolean) => void;
+}) {
   const address = readVideoAddress(url);
   const type = directPostType(url) ?? (address?.native ? 'video/mp4' : null);
   if (!safeLink(url) && !postUploadRef(url)) return null;
   return <div className="submitted-post">
-    {type ? <NativePost src={url} type={type} label={label} /> : address?.embed ? <Player src={address.embed} label={label} /> : <LinkedContent key={url} url={url} label={label} />}
+    {type ? <NativePost src={url} type={type} label={label} /> : address?.embed ? <Player src={address.embed} label={label} /> : <LinkedContent key={url} url={url} label={label} onReading={onReading} />}
     <a className="submitted-post__original" href={url} target="_blank" rel="noopener noreferrer">{postUploadRef(url) ? 'Open uploaded file' : 'Open original post'}</a>
   </div>;
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type UIEvent } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
-import { avatarSource, directPostType, founderDashboardPath, postUploadRef } from '@proovd/shared';
+import { avatarSource, directPostType, founderDashboardPath, postUploadRef, type ThumbnailCrop } from '@proovd/shared';
 import { motionLive } from '../../components/anim.js';
 import { SurfaceLoading } from '../../features/public/states.js';
 import { invalidateSession } from '../../lib/session.js';
@@ -26,7 +26,8 @@ import { FounderHomeMenu, HOME_PAGES, type HomePage } from './FounderHomeMenu.js
 import { FounderMoneyScreen, type ReachSection } from './FounderHomeMoney.js';
 import { FounderPayoutsScreen } from './FounderHomePayouts.js';
 import { DEMO_PAGE_SCOPE, FounderShopScreen } from './FounderHomeShop.js';
-import { DiscordMark, LivePosts, buildLiveReveal } from './FounderHomeLivePosts.js';
+import { DiscordMark, LivePosts, PlayTriangle, buildLiveReveal, realStageItem, sampleFace } from './FounderHomeLivePosts.js';
+import { realTileParts } from './FounderHomeCards.js';
 import { QuickFacts, buildQuickFactsReveal } from './FounderHomeQuickFacts.js';
 import { watchScreens } from './FounderHomeScreens.js';
 import {
@@ -67,8 +68,6 @@ import {
   type HomePostId,
   type HomeSeries,
   type HomeSource,
-  siteOf,
-  stillLook,
   type HomeTab,
   type RealArticle,
   type Metric,
@@ -82,6 +81,11 @@ import { LaptopAdvice, onPhone } from '../tour/LaptopAdvice.js';
 import { beginPractice, clearKept, tourNote } from '../tour/tour.js';
 import { FOUNDER_DEMO, founderPracticePath, founderPreview } from '../tour/tours.js';
 import './founder-home.css';
+import { SAMPLE_CLUB_ABOUT, SAMPLE_EPISODE, SAMPLE_WRITTEN, SAMPLE_X_THREAD, formatOf, type ChosenVideoView, type EpisodeView, type XPostView } from './founder-home-data.js';
+import { XFace, XTile } from './FounderHomeX.js';
+import { WrittenTile } from './FounderHomeWritten.js';
+import { DiscTile } from './FounderHomeDisc.js';
+import { PostStage, type StageItem } from './FounderHomeStage.js';
 import { PageRail } from './FounderHomePageRail.js';
 import { initialPicture } from '../../lib/initialPicture.js';
 
@@ -147,17 +151,27 @@ const acceptedOf = (posts: readonly CreatorPostView[], campaignId: string): Acce
     still: post.still ?? null,
     // Where Proovd slid the still to, left or right, so a frame that crops it keeps the person in it; none is the centre.
     stillX: post.stillX ?? null,
+    // How its affiliate and Admin framed its picture (2026-12-01).
+    stillCrop: post.stillCrop ?? null,
+    stillCropTile: post.stillCropTile ?? null,
     // A blog post is opened and read where it is: its words come from the post's own route.
     article: post.article ? { ...post.article, from: postArticlePath(campaignId, post.submissionId) } : null,
     // What the affiliate wrote about it, for a club's or a community's post (2026-11-30).
     caption: post.caption ?? null,
     description: post.description ?? null,
+    at: post.submittedAt,
+    // A post on X as X handed it over (2026-12-02).
+    xPost: post.xPost ?? null,
+    // A podcast episode as Spotify and Apple say it (2026-12-02).
+    episode: post.episode ?? null,
+    // The video from its page a community's post is shown by (2026-12-02).
+    chosenVideo: post.chosenVideo ?? null,
   }));
 /**
  * What an open page compares to tell whether its posts have changed: which they are, which have their still or
  * their writing, and where each still has been slid to. So a picture Proovd moves shows without a reload.
  */
-const postsMark = (posts: readonly AcceptedPost[]): string => posts.map(post => `${post.id}:${post.still ?? ''}:${post.stillX ?? ''}:${post.article?.title ?? ''}:${post.caption ?? ''}:${post.description ?? ''}`).join();
+const postsMark = (posts: readonly AcceptedPost[]): string => posts.map(post => `${post.id}:${post.still ?? ''}:${post.stillX ?? ''}:${JSON.stringify(post.stillCrop ?? null)}:${JSON.stringify(post.stillCropTile ?? null)}:${post.article?.title ?? ''}:${post.caption ?? ''}:${post.description ?? ''}:${post.xPost ? 'x' : ''}:${post.episode ? 'e' : ''}:${post.chosenVideo?.url ?? ''}`).join();
 
 /** Each affiliate's picture by their match, for the notifications that are about them. */
 const facesOf = (matches: readonly FounderMatch[]): Record<string, string> =>
@@ -351,7 +365,7 @@ const ROLES: readonly Role[] = [
   { word: 'Podcaster', where: 'Podcast', mark: 'podcast', channels: ['podcast', 'podcast_host'], group: 'podcasts', post: 'Episode', video: false },
   { word: 'Community host', where: 'Community', mark: null, channels: ['community', 'community_owner'], group: 'communities', post: 'Message', video: false },
   { word: 'Course creator', where: 'Course', mark: null, channels: ['course', 'course_instructor'], group: 'courses', post: 'Course', video: false },
-  { word: 'Student creator', where: 'Social', mark: null, channels: ['student', 'student_affiliate'], group: 'promoters', post: 'Post', video: false },
+  { word: 'Student creator', where: 'Student Club', mark: null, channels: ['student', 'student_affiliate'], group: 'promoters', post: 'Post', video: false },
   { word: 'Niche marketer', where: 'Social', mark: null, channels: ['niche_marketer'], group: 'social', post: 'Post', video: false },
 ];
 /** Somewhere Proovd has no word for. */
@@ -401,7 +415,42 @@ export function byPerformance<T extends Pick<FounderMatch, 'performance'> & Part
     .map(entry => entry.match);
 }
 /** One of a campaign's posts that Proovd has accepted. */
-export interface AcceptedPost { id: string; associationId: string; handle: string | null; channel: string | null; url: string; still: string | null; stillX?: number | null; article?: RealArticle | null; caption?: string | null; description?: string | null }
+export interface AcceptedPost { id: string; associationId: string; handle: string | null; channel: string | null; url: string; still: string | null; stillX?: number | null; stillCrop?: ThumbnailCrop | null; stillCropTile?: ThumbnailCrop | null; article?: RealArticle | null; caption?: string | null; description?: string | null; at?: string | null; xPost?: XPostView | null; episode?: EpisodeView | null; chosenVideo?: ChosenVideoView | null }
+
+/**
+ * One post as a homepage draws it (`RealPost`), from what Proovd holds of it and of who made it: by the channel it
+ * went out on, or where its maker mostly posts when they did not say. Its card follows from that (`formatOf`), so the
+ * Admin's look at a post before it is accepted (`FounderHomePreview`) is drawn by this same rule.
+ */
+export function realPostOf(post: AcceptedPost, maker: { place: number | null; handle: string | null; platform: string | null; photo?: string | null }): RealPost {
+  // Where the post itself went out, which need not be where its maker mostly posts.
+  const role = roleOf(post.channel && post.channel !== 'other' ? post.channel : maker.platform);
+  const type = directPostType(post.url);
+  const image = type?.startsWith('image/') ? (postUploadRef(post.url) ? post.url : '/api/post-preview/image?url=' + encodeURIComponent(post.url)) : null;
+  return {
+    id: post.id,
+    place: maker.place,
+    handle: maker.handle ?? post.handle ?? 'A creator',
+    still: post.still ?? image,
+    stillX: post.stillX ?? null,
+    stillCrop: post.stillCrop ?? null,
+    stillCropTile: post.stillCropTile ?? null,
+    article: post.article ?? null,
+    where: role.where,
+    kind: role.post,
+    video: type ? type.startsWith('video/') : role.video,
+    mark: role.mark,
+    channel: role.group,
+    url: post.url,
+    caption: post.caption ?? null,
+    description: post.description ?? null,
+    at: post.at ?? null,
+    xPost: post.xPost ?? null,
+    episode: post.episode ?? null,
+    chosenVideo: post.chosenVideo ?? null,
+    photo: maker.photo ?? null,
+  };
+}
 
 /**
  * A real campaign's own homepage: only who and what is real (2026-11-20, the owner: "In the actual dashboard sim
@@ -428,27 +477,7 @@ export function realKit(kit: HomeKit, creators: readonly HomeAffiliate[], accept
   }));
   const posts: RealPost[] = accepted.map(post => {
     const place = creators.findIndex(creator => creator.id === post.associationId);
-    const who = own[place];
-    // Where the post itself went out, which need not be where its maker mostly posts.
-    const role = roleOf(post.channel && post.channel !== 'other' ? post.channel : creators[place]?.platform);
-    const type = directPostType(post.url);
-    const image = type?.startsWith('image/') ? (postUploadRef(post.url) ? post.url : '/api/post-preview/image?url=' + encodeURIComponent(post.url)) : null;
-    return {
-      id: post.id,
-      place: place < 0 ? null : place,
-      handle: who?.handle ?? post.handle ?? 'A creator',
-      still: post.still ?? image,
-      stillX: post.stillX ?? null,
-      article: post.article ?? null,
-      where: role.where,
-      kind: role.post,
-      video: type ? type.startsWith('video/') : role.video,
-      mark: role.mark,
-      channel: role.group,
-      url: post.url,
-      caption: post.caption ?? null,
-      description: post.description ?? null,
-    };
+    return realPostOf(post, { place: place < 0 ? null : place, handle: own[place]?.handle ?? null, platform: creators[place]?.platform ?? null, photo: creators[place]?.photo ?? null });
   });
   const faces = [...new Set(creators.map(creator => creator.photo).filter((photo): photo is string => !!photo))].slice(0, 3);
   // A gifted bonus is Proovd's to keep (2026-11-29), so the affiliate's own Money made counts it: each creator on
@@ -790,10 +819,37 @@ const VIEW_HINT: Record<PostsView, string> = {
 };
 const VIEW_SELECTION_LABEL: Record<PostsView, string> = { posts: 'Selected posts', creators: 'Selected creators', channel: 'Selected channels' };
 
-/** The label a selected card shows under its content. The whole card is the toggle, so this is decoration. */
-function PostView({ children }: { children: React.ReactNode }) {
-  return <span className="home-post__view" aria-hidden="true"><span className="home-post__view-text">{children}</span><OpenIcon /></span>;
+/**
+ * One post in Active posts. The card selects it for the chart. Once it is selected, the label under its content opens
+ * the post, big, on the page (2026-12-01). It used to be part of the card, so pressing its arrow only unselected the
+ * card; the owner found the arrow too small and the whole thing glitchy. The label is a button of its own now, the
+ * whole of it, with a larger arrow.
+ */
+function PostTile({ id, color, shape, look = '', label, view, pressed, onToggle, onOpen, children }: {
+  id: string;
+  color: string;
+  shape: 'tall' | 'full' | 'wide';
+  /** The card's own look: `home-post--discord`, `home-post--written`… */
+  look?: string;
+  label: string;
+  /** What the label says once the card is selected: "View @Alans’s Tiktok". */
+  view: React.ReactNode;
+  pressed: boolean;
+  onToggle: () => void;
+  onOpen: () => void;
+  children: React.ReactNode;
+}) {
+  return <div className={`home-post-slot home-post-slot--${shape}`} style={{ '--post': color, '--post-ink': inkOn(color) } as React.CSSProperties} onPointerEnter={hoverPost} onPointerLeave={unhoverPost}>
+    <button type="button" className={`home-post home-post--${shape}${look ? ` ${look}` : ''}`} aria-label={label} aria-pressed={pressed} data-post={id} onClick={onToggle}>
+      <span className="home-post__inner">{children}</span>
+    </button>
+    <button type="button" className="home-post__view" hidden={!pressed} aria-label={`Open ${label}`} onClick={onOpen}>
+      <span className="home-post__view-text">{view}</span>
+      <OpenIcon />
+    </button>
+  </div>;
 }
+
 
 /**
  * The selected sources' dashed slices of one bar and, above it, what each is
@@ -1280,16 +1336,32 @@ export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0
     if (!who) return sample;
     return who.handle.length > room ? <span className="home-post__view-fade">{who.handle.slice(0, room)}</span> : who.handle;
   };
-  const tileProps = (id: string, color: string) => ({
-    'aria-pressed': selected.has(id),
-    'data-post': id,
-    onClick: () => toggleSelected(id),
-    onPointerEnter: hoverPost,
-    onPointerLeave: unhoverPost,
-    style: { '--post': color, '--post-ink': inkOn(color) } as React.CSSProperties,
-    type: 'button' as const,
-  });
-  const postProps = (id: HomePostId) => tileProps(id, HOME_POSTS[id].color);
+  // A post in Active posts selects for the chart; its label, once selected, opens it big (the post viewer).
+  const [staged, setStaged] = useState<StageItem | null>(null);
+  const sampleTile = (id: HomePostId) => ({ id, color: HOME_POSTS[id].color, pressed: selected.has(id), onToggle: () => toggleSelected(id), onOpen: () => openSample(id) });
+  const owner = (id: HomePostId, sample: string) => postOwner(own, id)?.handle ?? sample;
+  const SAMPLE_NAMES: Record<HomePostId, () => string> = {
+    wallet: () => `${owner('wallet', '@Alans')}’s TikTok`,
+    consulting: () => `${owner('consulting', '@Markovitch')}’s TikTok`,
+    discord: () => `${owner('discord', '@Theanine')}’s Discord message`,
+    club: () => 'NYU Finance Club’s first meeting',
+    blog: () => 'The blog feature',
+    course: () => `${SAMPLE_WRITTEN.course.from}’s course`,
+    thread: () => `${owner('thread', '@Ksenia')}’s thread`,
+    article: () => SAMPLE_WRITTEN.article.title,
+    podcast: () => SAMPLE_EPISODE.title,
+  };
+  const openSample = (id: HomePostId) => {
+    const name = SAMPLE_NAMES[id]();
+    if (id === 'thread') {
+      // An X post opens as X draws one (2026-12-02), as a real one does.
+      setStaged({ name, frame: 'card', face: <XFace x={SAMPLE_X_THREAD} playing /> });
+      return;
+    }
+    const found = sampleFace(id);
+    if (found) setStaged({ name, frame: 'card', face: found.face, look: found.look, ...(id === 'club' ? { by: SAMPLE_CLUB_ABOUT.by, about: { description: SAMPLE_CLUB_ABOUT.description } } : {}) });
+  };
+  const openReal = (post: RealPost) => setStaged(realStageItem(post));
   // A handle too long for the label under a tile fades out, as the sample's own long one does.
   const fitted = (handle: string, room: number): React.ReactNode => (handle.length > room ? <span className="home-post__view-fade">{handle.slice(0, room)}</span> : handle);
 
@@ -1314,87 +1386,59 @@ export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0
         {/* A real campaign's accepted posts, each drawn with its own still: the picture its platform shows for it,
             or, while there is none, a plain frame that says where the post is (founder-home-data, `RealPost`). */}
         {postsView === 'posts' && realPosts && realSources && <div className="home__list" onScroll={onPostsScroll}>
-          {realPosts.map((post, place) => <button key={post.id} className="home-post home-post--tall home-post--real" aria-label={`${post.handle}’s ${post.kind}`} {...tileProps(post.id, realSources.posts[place]!.color)}>
-            <span className="home-post__inner">{post.still ? <img src={post.still} alt="" style={stillLook(post.stillX, post.still)} /> : <span className="home-post__blank">{post.article?.title ?? siteOf(post.url)}</span>}</span>
-            <PostView>View {fitted(post.handle, 7)}’s {post.kind}</PostView>
-          </button>)}
+          {realPosts.map((post, place) => {
+            const name = `${post.handle}’s ${post.kind}`;
+            const tile = { id: post.id, color: realSources.posts[place]!.color, label: name, pressed: selected.has(post.id), onToggle: () => toggleSelected(post.id), onOpen: () => openReal(post) };
+            // The sample's card for its kind (2026-12-01): a club's picture with its title, a course's or a blog's written
+            // card, an episode's CD, a community's message, a video's tall or wide frame (FounderHomeCards).
+            const parts = realTileParts(post, formatOf(post));
+            return <PostTile key={post.id} {...tile} shape={parts.shape} look={parts.look} view={<>View {fitted(post.handle, parts.room)}’s {post.kind}</>}>{parts.content}</PostTile>;
+          })}
         </div>}
         {postsView === 'posts' && !realPosts && <div className="home__list" onScroll={onPostsScroll}>
-          <button className="home-post home-post--tall" aria-label="Wallet video" {...postProps('wallet')}>
-            <span className="home-post__inner"><img src="/assets/founder-home/post-wallet.webp" alt="" /></span>
-            <PostView>View {whose('wallet', '@Alans', 7)}’s Tiktok</PostView>
-          </button>
-          <button className="home-post home-post--tall" aria-label="Consulting checklist video" {...postProps('consulting')}>
-            <span className="home-post__inner"><img src="/assets/founder-home/post-consulting.webp" alt="" /></span>
-            <PostView>View {whose('consulting', <span className="home-post__view-fade">@Markov</span>, 7)}’s Tiktok</PostView>
-          </button>
-          <button className="home-post home-post--full home-post--discord" aria-label="Discord announcement" {...postProps('discord')}>
-            <span className="home-post__inner">
+          <PostTile {...sampleTile('wallet')} shape="tall" label="Wallet video" view={<>View {whose('wallet', '@Alans', 7)}’s Tiktok</>}>
+            <img src="/assets/founder-home/post-wallet.webp" alt="" />
+            <PlayTriangle />
+          </PostTile>
+          <PostTile {...sampleTile('consulting')} shape="tall" label="Consulting checklist video" view={<>View {whose('consulting', <span className="home-post__view-fade">@Markov</span>, 7)}’s Tiktok</>}>
+            <img src="/assets/founder-home/post-consulting.webp" alt="" />
+            <PlayTriangle />
+          </PostTile>
+          <PostTile {...sampleTile('discord')} shape="full" look="home-post--discord" label="Discord announcement" view={<>View {whose('discord', 'Theanine', 14)}’s Message</>}>
             <span className="home-post__band">
               <img src="/assets/founder-home/discord-avatar.webp" alt="" />
               <DiscordMark />
             </span>
             <span className="home-post__quote">“@all new finance tool just released and ya’ll have an exclusive disc…”</span>
-            </span>
-            <PostView>View {whose('discord', 'Theanine', 14)}’s Message</PostView>
-          </button>
-          <button className="home-post home-post--full home-post--club" aria-label="NYU Finance Club first meeting" {...postProps('club')}>
-            <span className="home-post__inner">
-              <img src="/assets/founder-home/post-club.webp" alt="" />
-              <span className="home-post__shade" />
-              <span className="home-post__title">The NYU<br />Fincance Club’s<br />1st meeting</span>
-            </span>
-            <PostView>View NYU Finance Club’s Post</PostView>
-          </button>
-          <button className="home-post home-post--wide" aria-label="Blog feature" {...postProps('blog')}>
-            <span className="home-post__inner"><img src="/assets/founder-home/post-blog.webp" alt="" /></span>
-            <PostView>View the Blog Feature</PostView>
-          </button>
-          <button className="home-post home-post--full home-post--course" aria-label="Intermediate Financial Accounting course" {...postProps('course')}>
-            <span className="home-post__inner"><span className="home-post__fit">
-              <span className="home-post__course-title">Course: Intermediate<br />Financial Accounting</span>
-              <span className="home-post__course-school">NYIM Training</span>
-              <img className="home-post__sticker" src="/assets/founder-home/post-course-sticker.webp" alt="" />
-            </span></span>
-            <PostView>View NYIM’s Course</PostView>
-          </button>
-          <button className="home-post home-post--full home-post--thread" aria-label={`${postOwner(own, 'thread')?.handle ?? 'Ksenia Moskalenko'}’s thread`} {...postProps('thread')}>
-            <span className="home-post__inner"><span className="home-post__fit">
-              <img className="home-post__thread-head" src="/assets/founder-home/post-thread-header.webp" alt="" />
-              <span className="home-post__thread-tag">Thread</span>
-              <span className="home-post__thread-body">One tool helped me stick to my budget this month, so I deleted all other finance apps</span>
-            </span></span>
-            <PostView>View {whose('thread', '@Ksenia', 14)}’s Thread</PostView>
-          </button>
-          <button className="home-post home-post--full home-post--article" aria-label="What You Need to Know About the Fed article" {...postProps('article')}>
-            <span className="home-post__inner"><span className="home-post__fit">
-              <span className="home-post__article-title">What You Need to Know<br />About the Fed</span>
-              <span className="home-post__article-date">Jun 23, 2026</span>
-              <img className="home-post__squiggle" src="/assets/founder-home/post-article-squiggle.svg" alt="" />
-            </span></span>
-            <PostView>View the Article</PostView>
-          </button>
-          <button className="home-post home-post--full home-post--podcast" aria-label="Financial Audit podcast" {...postProps('podcast')}>
-            <span className="home-post__inner"><span className="home-post__fit">
-            <img className="home-post__cover" src="/assets/founder-home/post-podcast-cover.webp" alt="" />
-            <svg className="home-post__controls" viewBox="0 0 570 107" aria-hidden="true">
-              <rect x=".4" y="9.6" width="569.2" height="9.3" rx="4.65" fill="#dcdcdc" />
-              <rect x=".4" y="9.6" width="120" height="9.3" rx="4.65" />
-              <circle cx="120.5" cy="12.75" r="11.4" fill="#fff" stroke="#000" strokeWidth="2.7" />
-              <path transform="translate(5 65)" d="M2.17 7.92H10.08C15.5 7.92 19.5 12.08 19.92 17.5C20.33 23.33 24.67 27.25 30.5 27.25H37.17M2.17 27.25H9.67C12.17 27.25 14.25 26.5 15.67 25.42M23.17 9.83C25.08 8.5 27.17 7.92 29.67 7.92H37.17M31.08 2.08 37.17 7.92 31.08 13.75M31.08 21.67 37.17 27.25 31.08 33.33" fill="none" stroke="#000" strokeWidth="3.7" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M265 56.5v46l40-23z" stroke="#000" strokeWidth="9" strokeLinejoin="round" />
-              <circle cx="551.25" cy="83.75" r="16.25" />
-              <path d="M542.5 83.75H561.25M551.9 74.5V93" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
-            </svg>
-            </span></span>
-            <PostView>View the Podcast</PostView>
-          </button>
+          </PostTile>
+          <PostTile {...sampleTile('club')} shape="full" look="home-post--club" label="NYU Finance Club first meeting" view="View NYU Finance Club’s Post">
+            <img src="/assets/founder-home/post-club.webp" alt="" />
+            <span className="home-post__shade" />
+            <span className="home-post__title">The NYU<br />Fincance Club’s<br />1st meeting</span>
+          </PostTile>
+          <PostTile {...sampleTile('blog')} shape="wide" label="Blog feature" view="View the Blog Feature">
+            <img src="/assets/founder-home/post-blog.webp" alt="" />
+            <PlayTriangle />
+          </PostTile>
+          <PostTile {...sampleTile('course')} shape="full" look="home-post--written is-course" label="Intermediate Financial Accounting course" view="View NYIM’s Course">
+            <WrittenTile post={SAMPLE_WRITTEN.course} course />
+          </PostTile>
+          <PostTile {...sampleTile('thread')} shape="full" look="home-post--x" label={`${postOwner(own, 'thread')?.handle ?? 'Ksenia Moskalenko'}’s thread`} view={<>View {whose('thread', '@Ksenia', 14)}’s Thread</>}>
+            <XTile x={SAMPLE_X_THREAD} />
+          </PostTile>
+          <PostTile {...sampleTile('article')} shape="full" look="home-post--written" label="What You Need to Know About the Fed article" view="View the Article">
+            <WrittenTile post={SAMPLE_WRITTEN.article} />
+          </PostTile>
+          <PostTile {...sampleTile('podcast')} shape="full" look="home-post--disc" label="Financial Audit podcast" view="View the Podcast">
+            <DiscTile episode={SAMPLE_EPISODE} />
+          </PostTile>
         </div>}
         <span key={postsView} className="home__rail" aria-hidden="true"><span className="home__thumb" ref={thumb} /></span>
         {selected.size > 0 && <div className={`home__list-actions home__list-actions--${postsView}`}>
           {postsView === 'creators' && <button type="button" onClick={() => pickDock('leaderboard')}>Creator Leaderboard</button>}
           <button type="button" onClick={clearSelected}>Deselect All</button>
         </div>}
+        <PostStage item={staged} onClose={() => setStaged(null)} />
       </section>
 
       <section className="home__main" aria-label="Performance">

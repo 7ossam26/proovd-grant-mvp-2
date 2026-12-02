@@ -11,6 +11,7 @@
  */
 
 import { AdminRequestError, type AdminError } from '../../features/admin/api.js';
+import type { ThumbnailCrop } from '@proovd/shared';
 
 export { AdminRequestError as CreatorRequestError };
 export type { AdminError as CreatorError };
@@ -957,6 +958,12 @@ export interface AccountPost {
   /** What they wrote about it (2026-11-30): a caption, and where and how it went out. Null when not written. */
   caption?: string | null;
   description?: string | null;
+  /** How its picture is framed on a dashboard (2026-12-01); null or absent is its middle, filling the frame. */
+  stillCrop?: ThumbnailCrop | null;
+  /** How it is framed in Active posts (2026-12-02); `stillCrop` is Live Posts'. */
+  stillCropTile?: ThumbnailCrop | null;
+  /** The change Proovd asked for, while it is asked for (2026-12-02); null otherwise, absent from an older reply. */
+  correction?: string | null;
 }
 
 export interface AccountMatches {
@@ -1016,18 +1023,32 @@ export const answerMatch = (associationId: string, decision: MatchAnswer): Promi
   });
 
 /** Hands in a post made for a partnership both sides accepted (2026-11-16). The same link again is the same post. */
-export const handInMatchPost = (associationId: string, post: { url: string; channel: string; caption?: string; description?: string }): Promise<{ post: AccountPost }> =>
+export const handInMatchPost = (associationId: string, post: { url: string; channel: string; caption?: string; description?: string; picture?: string | null; pictureCrop?: ThumbnailCrop | null; pictureCropTile?: ThumbnailCrop | null; video?: PageVideo | null }): Promise<{ post: AccountPost }> =>
   sessionCall(`/api/creator/matches/${encodeURIComponent(associationId)}/posts`, {
     method: 'POST',
     body: JSON.stringify(post),
   });
 
 /** Changes what they wrote about one of their posts, and where it went up (2026-11-30). The post itself stays. */
-export const editMatchPost = (associationId: string, postId: string, patch: { caption: string; description: string; channel: string }): Promise<{ post: AccountPost }> =>
+export const editMatchPost = (associationId: string, postId: string, patch: { caption: string; description: string; channel: string; pictureCrop?: ThumbnailCrop | null; pictureCropTile?: ThumbnailCrop | null }): Promise<{ post: AccountPost }> =>
   sessionCall(`/api/creator/matches/${encodeURIComponent(associationId)}/posts/${encodeURIComponent(postId)}`, {
     method: 'PATCH',
     body: JSON.stringify(patch),
   });
+
+/**
+ * The pictures on the page of a post they are handing in (2026-12-01): a newsletter's, to choose its picture from.
+ * Empty where the page could not be read or shows none.
+ */
+/** A video on a page an affiliate hands in (2026-12-02): a YouTube or Vimeo video it embeds, or a file it plays. */
+export interface PageVideo { url: string; poster: string | null; platform: 'youtube' | 'vimeo' | 'file' }
+
+export const fetchPagePictures = (associationId: string, url: string): Promise<{ pictures: string[]; videos?: PageVideo[] }> =>
+  sessionCall(`/api/creator/matches/${encodeURIComponent(associationId)}/page-pictures?url=${encodeURIComponent(url)}`);
+
+/** Where their browser draws one of those pictures from: through Proovd, which only ever sends a picture. */
+export const pagePictureSrc = (associationId: string, url: string): string =>
+  `/api/creator/matches/${encodeURIComponent(associationId)}/page-picture?url=${encodeURIComponent(url)}`;
 
 /** Takes one of their posts back (2026-11-30): it stops counting, and the Founder no longer sees it. */
 export const removeMatchPost = (associationId: string, postId: string): Promise<{ removed: true }> =>

@@ -1,0 +1,102 @@
+/*
+ * A podcast episode as a CD (FounderHomeDisc, 2026-12-01). Sizes are in the card's own units (--p): Live Posts' card
+ * is 376 x 556.5 of them, Active posts' wide card 325 x 176.8. Inside the disc everything is a fraction of its radius:
+ * the hole 12.7%, a silver ring to 17%, the clear hub to 25%, an iridescent ring to 29.3%, the print to 98.5%, then
+ * a clear rim. The script sets the ground's five colours from the episode's art and names the tone of its words.
+ */
+.home-disc {
+  --g-glow:236 245 235; --g-top:221 230 221; --g-mid:211 220 211; --g-bot:196 205 196; --g-side:216 225 216;
+  position:absolute;
+  inset:0;
+  display:block;
+  overflow:hidden;
+  border-radius:inherit;
+  isolation:isolate;
+  background:
+    radial-gradient(90% 46% at 50% 30%, rgb(var(--g-glow) / 85%), rgb(var(--g-glow) / 0%) 100%),
+    radial-gradient(70% 34% at 12% 66%, rgb(var(--g-side) / 60%), rgb(var(--g-side) / 0%) 100%),
+    linear-gradient(180deg, rgb(var(--g-top)) 0%, rgb(var(--g-mid)) 45%, rgb(var(--g-bot)) 100%);
+  color:var(--disc-ink);
+  font-family:ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  font-weight:400;
+  text-align:center;
+}
+/* A fine grain, so the ground reads as a surface and its gradient never bands. */
+.home-disc::before { content:''; position:absolute; inset:0; background:url('/assets/founder-home/disc-grain.png') 0 0 / 110px 110px; mix-blend-mode:soft-light; opacity:.12; pointer-events:none; }
+.home-disc.on-dark { --disc-ink:#fff; --disc-ink-2:rgb(255 255 255 / 62%); --disc-ink-3:rgb(255 255 255 / 50%); --disc-wave:rgb(255 255 255 / 46%); --disc-wave-on:rgb(255 255 255 / 92%); --disc-track:rgb(255 255 255 / 22%); --disc-fill:rgb(255 255 255 / 92%); }
+.home-disc.on-light { --disc-ink:#141210; --disc-ink-2:rgb(20 18 16 / 56%); --disc-ink-3:rgb(20 18 16 / 46%); --disc-wave:rgb(20 18 16 / 36%); --disc-wave-on:rgb(20 18 16 / 78%); --disc-track:rgb(20 18 16 / 16%); --disc-fill:rgb(20 18 16 / 78%); }
+.home-disc__hit { position:absolute; inset:0; z-index:3; display:block; width:100%; height:100%; margin:0; padding:0; border:0; border-radius:inherit; background:transparent; cursor:pointer; -webkit-appearance:none; appearance:none; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+.home-disc__hit:focus { outline:none; }
+.home-disc__hit:focus-visible { outline:2px solid #41ed98; outline-offset:-3px; }
+
+/* The disc: its middle on the card's top edge, as in the reference. Playing, it comes further out (--slide). */
+.home-disc__cd { --dd:376; --cx:188; --cy:7.5; position:absolute; z-index:1; left:calc((var(--cx) - var(--dd) / 2) * var(--p)); top:calc((var(--cy) - var(--dd) / 2) * var(--p)); width:calc(var(--dd) * var(--p)); height:calc(var(--dd) * var(--p)); border-radius:50%; pointer-events:none; transform:translateY(calc(var(--slide, 0) * var(--p))); }
+.home-disc__layer { position:absolute; inset:0; display:block; border-radius:50%; }
+.home-disc__body { background:radial-gradient(circle closest-side, transparent 0, transparent 12.5%, rgb(255 255 255 / 90%) 12.65%, rgb(255 255 255 / 55%) 13.25%, rgb(255 255 255 / 0%) 13.4%); box-shadow:0 calc(var(--dd) * .045 * var(--p)) calc(var(--dd) * .13 * var(--p)) rgb(0 0 0 / 30%), 0 calc(var(--dd) * .01 * var(--p)) calc(var(--dd) * .025 * var(--p)) rgb(0 0 0 / 20%); }
+.home-disc__silver { background:conic-gradient(from 0deg, #d7dbe0, #f7f8f9 36deg, #b4bac2 92deg, #eef0f2 132deg, #a6adb6 184deg, #e8eaed 232deg, #b1b7bf 284deg, #f4f5f7 322deg, #d7dbe0); -webkit-mask-image:radial-gradient(circle closest-side, transparent 13.35%, #000 13.5%, #000 16.95%, transparent 17.1%); mask-image:radial-gradient(circle closest-side, transparent 13.35%, #000 13.5%, #000 16.95%, transparent 17.1%); }
+.home-disc__clear { background:radial-gradient(circle closest-side, rgb(226 230 244 / 0%) 17%, rgb(226 230 244 / 34%) 17.15%, rgb(210 214 232 / 20%) 20.5%, rgb(226 230 244 / 30%) 25%, rgb(226 230 244 / 0%) 25.15%); }
+.home-disc__spin,
+.home-disc__ticks { will-change:transform; }
+.home-disc__print { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none; border-radius:50%; object-fit:cover; filter:saturate(.92) contrast(.98); -webkit-user-drag:none; user-select:none; -webkit-mask-image:radial-gradient(circle closest-side, transparent 25.7%, #000 25.85%, #000 98.4%, transparent 98.55%); mask-image:radial-gradient(circle closest-side, transparent 25.7%, #000 25.85%, #000 98.4%, transparent 98.55%); }
+/* An episode with no art of its own is a plain silver disc. */
+.home-disc__print--none { background:radial-gradient(circle, #e3e6ea, #aeb4bb); }
+.home-disc__band { background:conic-gradient(from 0deg, rgb(66 52 72 / 56%) 0deg, rgb(150 170 205 / 42%) 40deg, rgb(228 232 238 / 50%) 78deg, rgb(214 198 138 / 52%) 125deg, rgb(204 178 92 / 60%) 170deg, rgb(192 158 80 / 58%) 210deg, rgb(146 108 70 / 54%) 245deg, rgb(84 58 60 / 56%) 285deg, rgb(66 52 72 / 56%) 360deg); -webkit-mask-image:radial-gradient(circle closest-side, transparent 25.7%, #000 25.8%, #000 29.3%, transparent 29.4%); mask-image:radial-gradient(circle closest-side, transparent 25.7%, #000 25.8%, #000 29.3%, transparent 29.4%); }
+.home-disc__ticks { background:repeating-conic-gradient(rgb(255 246 214 / 20%) 0deg 2.2deg, rgb(38 24 4 / 20%) 2.2deg 3.6deg); -webkit-mask-image:radial-gradient(circle closest-side, transparent 25.9%, #000 26%, #000 29.2%, transparent 29.3%); mask-image:radial-gradient(circle closest-side, transparent 25.9%, #000 26%, #000 29.2%, transparent 29.3%); }
+/* Light on the disc. These stay still while the print turns under them, as a lamp's reflection does. */
+.home-disc__fin { -webkit-mask-image:radial-gradient(circle closest-side, transparent 25.7%, #000 25.85%, #000 98.45%, transparent 98.6%); mask-image:radial-gradient(circle closest-side, transparent 25.7%, #000 25.85%, #000 98.45%, transparent 98.6%); }
+/* Silver under the ink: white print turns brushed silver, brighter where the lamp is. */
+.home-disc__metal { background:conic-gradient(from 0deg, #e6e9ec 0deg, #fbfbfc 28deg, #cdd2d8 70deg, #f6f7f8 112deg, #c2c8cf 152deg, #edf0f2 188deg, #cbd0d6 224deg, #fbfbfc 248deg, #c6cbd2 292deg, #f1f3f5 330deg, #e6e9ec 360deg); mix-blend-mode:multiply; opacity:.9; }
+/* Two soft reflections down the disc, with the faintest rainbow at their edges. */
+.home-disc__spec { background:conic-gradient(from 0deg, rgb(255 255 255 / 0%) 0deg, rgb(255 255 255 / 0%) 84deg, rgb(150 205 255 / 6%) 94deg, rgb(255 255 255 / 12%) 104deg, rgb(255 255 255 / 30%) 116deg, rgb(255 255 255 / 42%) 122deg, rgb(255 255 255 / 28%) 128deg, rgb(255 255 255 / 10%) 140deg, rgb(255 196 156 / 6%) 150deg, rgb(255 255 255 / 0%) 162deg, rgb(255 255 255 / 0%) 202deg, rgb(150 205 255 / 5%) 212deg, rgb(255 255 255 / 10%) 222deg, rgb(255 255 255 / 24%) 233deg, rgb(255 255 255 / 30%) 237deg, rgb(255 255 255 / 20%) 242deg, rgb(255 255 255 / 7%) 252deg, rgb(255 196 156 / 5%) 260deg, rgb(255 255 255 / 0%) 270deg, rgb(255 255 255 / 0%) 360deg), linear-gradient(118deg, rgb(255 255 255 / 0%) 30%, rgb(255 255 255 / 7%) 46%, rgb(255 255 255 / 0%) 60%); mix-blend-mode:screen; }
+/* The disc's fine tracks, seen only where the light catches them. */
+.home-disc__tracks { background:repeating-radial-gradient(circle at 50% 50%, rgb(255 255 255 / 7.5%) 0 .6px, rgb(255 255 255 / 0%) .6px 1.5px); mix-blend-mode:screen; -webkit-mask-image:conic-gradient(from 0deg, transparent 98deg, #000 116deg, #000 128deg, transparent 148deg, transparent 214deg, rgb(0 0 0 / 60%) 230deg, rgb(0 0 0 / 60%) 242deg, transparent 260deg), radial-gradient(circle closest-side, transparent 25.7%, #000 25.85%, #000 98.45%, transparent 98.6%); -webkit-mask-composite:source-in; mask-image:conic-gradient(from 0deg, transparent 98deg, #000 116deg, #000 128deg, transparent 148deg, transparent 214deg, rgb(0 0 0 / 60%) 230deg, rgb(0 0 0 / 60%) 242deg, transparent 260deg), radial-gradient(circle closest-side, transparent 25.7%, #000 25.85%, #000 98.45%, transparent 98.6%); mask-composite:intersect; }
+.home-disc__shade { background:conic-gradient(from 0deg, rgb(0 0 0 / 0%) 150deg, rgb(0 0 0 / 20%) 179deg, rgb(0 0 0 / 0%) 206deg, rgb(0 0 0 / 0%) 270deg, rgb(0 0 0 / 12%) 300deg, rgb(0 0 0 / 0%) 330deg), radial-gradient(circle closest-side, rgb(0 0 0 / 0%) 92%, rgb(0 0 0 / 24%) 98.4%); mix-blend-mode:multiply; }
+.home-disc__rim { background:conic-gradient(from 0deg, rgb(255 255 255 / 30%) 0deg, rgb(255 255 255 / 30%) 80deg, rgb(255 255 255 / 90%) 120deg, rgb(255 255 255 / 35%) 168deg, rgb(255 255 255 / 75%) 236deg, rgb(255 255 255 / 30%) 290deg, rgb(255 255 255 / 30%) 360deg); -webkit-mask-image:radial-gradient(circle closest-side, transparent 98.45%, #000 98.6%, #000 99.75%, transparent 99.95%); mask-image:radial-gradient(circle closest-side, transparent 98.45%, #000 98.6%, #000 99.75%, transparent 99.95%); }
+.home-disc__gloss { background:conic-gradient(from 0deg, rgb(255 255 255 / 0%) 90deg, rgb(255 255 255 / 34%) 120deg, rgb(255 255 255 / 0%) 150deg, rgb(255 255 255 / 0%) 212deg, rgb(255 255 255 / 22%) 236deg, rgb(255 255 255 / 0%) 262deg); -webkit-mask-image:radial-gradient(circle closest-side, transparent 17.2%, #000 17.5%, #000 24.7%, transparent 25%); mask-image:radial-gradient(circle closest-side, transparent 17.2%, #000 17.5%, #000 24.7%, transparent 25%); }
+.home-disc__lines { background:radial-gradient(circle closest-side, rgb(0 0 0 / 0%) 16.9%, rgb(0 0 0 / 35%) 17.05%, rgb(0 0 0 / 0%) 17.2%, rgb(0 0 0 / 0%) 24.95%, rgb(0 0 0 / 45%) 25.15%, rgb(0 0 0 / 45%) 25.7%, rgb(0 0 0 / 0%) 25.85%); }
+
+/* Under the disc, the reference's stack: the waveform, who made it, the episode, where it is in it. */
+.home-disc__info { position:absolute; left:0; right:0; top:calc(226 * var(--p)); bottom:calc(20 * var(--p)); z-index:4; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; transition:opacity .35s ease; }
+.home-disc.has-player .home-disc__info { opacity:0; }
+/* No line gives way when the box is short (a selected tile): the stack stays whole and --fit scales it instead. */
+.home-disc__info > * { flex:none; }
+.home-disc__wave { display:flex; align-items:center; gap:calc(4 * var(--p)); height:calc(30 * var(--p)); }
+.home-disc__wave i { display:block; width:calc(2.8 * var(--p)); height:100%; border-radius:99px; background:var(--disc-wave); transform:scaleY(var(--r)); transition:background-color .5s ease; }
+.home-disc.is-playing .home-disc__wave i { background:var(--disc-wave-on); }
+.home-disc__by { display:block; max-width:calc(352 * var(--p)); margin-top:calc(14 * var(--p)); overflow:hidden; color:var(--disc-ink-2); font-size:calc(28 * var(--p)); line-height:1.2; text-overflow:ellipsis; white-space:nowrap; }
+.home-disc__title { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; line-clamp:3; max-width:calc(352 * var(--p)); margin-top:calc(8 * var(--p)); overflow:hidden; color:var(--disc-ink); font-size:calc(40 * var(--p)); font-weight:500; line-height:calc(47 * var(--p)); letter-spacing:-.02em; text-wrap:pretty; overflow-wrap:anywhere; }
+/* The reference's tiny two-tone dash is where it is in the episode; reached for, it grows into a line to drag. */
+.home-disc__seek { --sw:32; --pct:0%; position:relative; width:calc(var(--sw) * var(--p)); min-width:32px; height:calc(28 * var(--p)); min-height:24px; margin:calc(8 * var(--p)) 0 0; padding:0; background:transparent; cursor:pointer; pointer-events:auto; -webkit-appearance:none; appearance:none; -webkit-tap-highlight-color:transparent; transition:width .55s cubic-bezier(.22, 1, .36, 1); }
+.home-disc__seek:hover,
+.home-disc__seek:active,
+.home-disc__seek:focus-visible { --sw:200; --thumb:1; }
+.home-disc__seek:focus { outline:none; }
+.home-disc__seek:focus-visible { outline:2px solid #41ed98; outline-offset:3px; border-radius:4px; }
+.home-disc__seek::-webkit-slider-runnable-track { height:calc(2.6 * var(--p)); border-radius:99px; background:linear-gradient(90deg, var(--disc-fill) 0, var(--disc-fill) var(--pct), var(--disc-track) var(--pct)); }
+.home-disc__seek::-moz-range-track { height:calc(2.6 * var(--p)); border-radius:99px; background:linear-gradient(90deg, var(--disc-fill) 0, var(--disc-fill) var(--pct), var(--disc-track) var(--pct)); }
+.home-disc__seek::-webkit-slider-thumb { width:calc(12 * var(--p)); height:calc(12 * var(--p)); margin-top:calc(-4.7 * var(--p)); border:0; border-radius:50%; background:var(--disc-ink); transform:scale(var(--thumb, 0)); transition:transform .4s cubic-bezier(.34, 1.56, .64, 1); -webkit-appearance:none; appearance:none; }
+.home-disc__seek::-moz-range-thumb { width:calc(12 * var(--p)); height:calc(12 * var(--p)); border:0; border-radius:50%; background:var(--disc-ink); transform:scale(var(--thumb, 0)); transition:transform .4s cubic-bezier(.34, 1.56, .64, 1); }
+.home-disc__time { display:block; margin-top:calc(2 * var(--p)); color:var(--disc-ink); font-size:calc(28 * var(--p)); line-height:1.2; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.home-disc__now { font-weight:600; }
+.home-disc__total { color:var(--disc-ink-3); }
+/* A real episode plays in its platform's own player, which stands where the words were. */
+.home-disc__player { position:absolute; left:calc(12 * var(--p)); right:calc(12 * var(--p)); bottom:calc(12 * var(--p)); z-index:5; width:calc(100% - 24 * var(--p)); height:152px; border:0; border-radius:12px; background:transparent; }
+.home-disc__player.is-tall { height:175px; }
+
+/* The wide card in Active posts: the disc out of the right edge, its middle on that edge; the words at the left. */
+.home-disc--tile .home-disc__cd { --dd:156; --cx:322; --cy:88.4; transform:none; }
+.home-disc--tile .home-disc__info { left:calc(20 * var(--p)); right:auto; top:0; bottom:0; align-items:flex-start; text-align:left; transform:scale(var(--fit, 1)); transform-origin:0 50%; transition:transform .36s cubic-bezier(.22, 1, .36, 1); }
+.home-disc--tile .home-disc__wave { gap:calc(2.4 * var(--p)); height:calc(16 * var(--p)); }
+.home-disc--tile .home-disc__wave i { width:calc(1.6 * var(--p)); }
+.home-disc--tile .home-disc__by { max-width:calc(210 * var(--p)); margin-top:calc(10 * var(--p)); font-size:calc(16 * var(--p)); }
+.home-disc--tile .home-disc__title { -webkit-line-clamp:2; line-clamp:2; max-width:calc(210 * var(--p)); margin-top:calc(5 * var(--p)); font-size:calc(21 * var(--p)); line-height:calc(26 * var(--p)); letter-spacing:-.03em; }
+.home-disc__dash { display:block; width:calc(22 * var(--p)); height:calc(1.5 * var(--p)); margin:calc(11 * var(--p)) 0 calc(6 * var(--p)); border-radius:99px; background:var(--disc-track); }
+.home-disc--tile .home-disc__time { margin-top:0; font-size:calc(16 * var(--p)); }
+.home-post[aria-pressed='true'] .home-disc--tile .home-disc__info { --fit:.71; }
+
+@media (prefers-reduced-motion:reduce) {
+  .home-disc__info,
+  .home-disc__seek,
+  .home-disc__seek::-webkit-slider-thumb,
+  .home-disc__wave i { transition:none; }
+}

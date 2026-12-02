@@ -105,7 +105,7 @@ function Application({ invite, index }: { invite: Invite; index: number }) {
   return <main className="ci-page ci-app" ref={root}>
     <PageRail />
     <div className="ci-app__top">
-      <button type="button" className="ci-app__back" aria-label={`Back to ${pitch.product}’s pitch`} onClick={() => leave(root.current, invitePath('pitch', invite.token, index + 1))}>
+      <button type="button" className="ci-app__back" aria-label={`Back to ${pitch.product}’s pitch`} onClick={() => leave(root.current, invitePath('pitch', invite.token, index + 1), { beat: 'last' })}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
       </button>
       <a className="ci-head__help" href={supportMailto('Help with a founder’s pitch on Proovd')}>HELP</a>
