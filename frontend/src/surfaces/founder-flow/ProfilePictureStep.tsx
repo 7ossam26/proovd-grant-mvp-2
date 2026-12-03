@@ -19,7 +19,12 @@ import './profile-picture.css';
  * record (`avatar` on Your details) and moves on.
  */
 
-const AVATARS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+/**
+ * The twelve avatars in the order the row shows them (owner, 2026-12-03): a guy, then a woman, in turn. The five
+ * guys run out first, so the last two are women. Each keeps its number (`preset:NN`, its file, its "Avatar N"
+ * name), so a pick already saved still opens on the same face.
+ */
+const AVATARS = ['02', '01', '03', '07', '04', '08', '05', '09', '06', '10', '11', '12'];
 const avatarSrc = (n: string) => `/assets/avatars/avatar-${n}.webp`;
 /** How Admin's picture for the Founder is named to assistive technology. */
 const SUGGESTION_LABEL = 'The picture Proovd chose for you';
@@ -62,7 +67,10 @@ function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
         if (!details.avatar) return;
         const shift = offered ? 1 : 0;
         const preset = /^preset:(\d{2})$/.exec(details.avatar);
-        if (preset) setIndex(shift + Math.max(1, Math.min(AVATARS.length, Number(preset[1]))));
+        if (preset) {
+          const at = AVATARS.indexOf(preset[1]!);
+          if (at >= 0) setIndex(shift + 1 + at);
+        }
         else if (offered && details.avatar === offered) setIndex(1);
         else if (details.avatar.startsWith('data:image/')) { setPhoto(details.avatar); setIndex(0); }
       })
@@ -141,7 +149,7 @@ function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
   };
 
   const ready = index > 0 || photo !== null;
-  const picked = index === 0 ? 'Your own photo' : suggestion && index === 1 ? SUGGESTION_LABEL : `Avatar ${index - extra}`;
+  const picked = index === 0 ? 'Your own photo' : suggestion && index === 1 ? SUGGESTION_LABEL : `Avatar ${Number(AVATARS[index - 1 - extra])}`;
 
   return <section className="ff-pp" ref={stageRoot} aria-labelledby="ff-pp-heading">
     <FlowPageHeader as="header" className="ff-pp__top">
@@ -184,7 +192,7 @@ function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
             <img src={suggestion} alt="" draggable={false} />
           </button>}
           {AVATARS.map((n, i) => <button key={n} type="button" role="radio" aria-checked={index === i + 1 + extra} tabIndex={index === i + 1 + extra ? 0 : -1}
-            aria-label={`Avatar ${i + 1}`} className="ff-pp__thumb" data-stage-each onClick={() => go(i + 1 + extra)}>
+            aria-label={`Avatar ${Number(n)}`} className="ff-pp__thumb" data-stage-each onClick={() => go(i + 1 + extra)}>
             <img src={avatarSrc(n)} alt="" loading={i < 6 ? 'eager' : 'lazy'} draggable={false} />
           </button>)}
         </div>

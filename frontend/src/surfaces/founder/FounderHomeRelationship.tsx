@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { BONUS_RANGE } from './founder-home-data.js';
+import { CheckMark } from '../../components/CheckMark.js';
 
 /*
  * The rest of the Relationship tab, below the overview: the creator's bonus
@@ -196,7 +197,7 @@ export function RelationshipExtras({ bonus, onBonus, gifted, onGift, name, prono
         <button type="button" className="home-extras__gift" onClick={() => setConfirming(true)}>Raise to {shown}%</button>
       ) : gifted !== null ? (
         <div className="home-extras__gifted" role="status">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+          <CheckMark />
           <span>{gifted}% bonus gifted to {first}</span>
           {!final && <button type="button" className="home-extras__undo" onClick={() => onGift(null)}>Undo</button>}
         </div>

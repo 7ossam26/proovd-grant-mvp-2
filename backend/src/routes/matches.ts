@@ -56,13 +56,16 @@ import {
   endAffiliateMatch,
   withdrawMatchPost,
   adminEditPostWords,
+  adminReplacePostMedia,
   adminSubmitMatchPost,
+  postAssociationOf,
   founderSeesProspect,
   issueInvitationLink,
   listAffiliateDirectory,
   listAffiliateAudiences,
   listCampaignMatches,
   listFounderMatches,
+  keepAffiliateSiteIcons,
   moveMatchPostStill,
   cropMatchPostStill,
   listMatchPagePictures,
@@ -98,6 +101,7 @@ import { readVideoAddress, SHOWCASE_LIMITS } from '../affiliates/showcase-shape.
 import { PASTED_PICTURE_MAX, lookupChannel, readChannelAddress, readPicture, readSitePicture, readXPost, resolveVideo, setAffiliateShowcase, setStatOrder, setStatVisibility, type PublicFetch } from '../affiliates/showcase.js';
 import { webGet, type WebGet } from '../affiliates/public-web.js';
 import { siteIconReader } from '../affiliates/site-icon.js';
+import { askForPostIcons, keepPostIcon, setPostIconKeeper } from '../affiliates/post-icons-kept.js';
 import { isLinkedOriginal, isLinkedVideo, readShowcaseOriginal, readShowcaseVideo, showcaseImageRef, showcaseVideoRef } from '../affiliates/showcase-images.js';
 import { ALLOWED_IMAGE_TYPES, MAX_UPLOAD_BYTES } from '../storage/media.js';
 import { affiliateProspects } from '../db/schema/affiliates.js';
@@ -133,6 +137,11 @@ export interface MatchesRouterDeps {
    * accepted (the test harness, which must not reach the network).
    */
   postStills?: PostStills | undefined;
+  /**
+   * How an affiliate's links' icons are read to keep them with the affiliate (2026-12-03). Null: none is read or kept
+   * (the test harness, which must not reach the network). Absent: the guarded reader reads the sites.
+   */
+  iconWeb?: WebGet | null | undefined;
   /** The Apify token Admin can change in the panel (2026-11-30). Without it, the server's own. */
   apify?: ApifyTokens | undefined;
 }
@@ -164,7 +173,7 @@ const param = (req: Request, name: string): string => String(req.params[name] ??
 const bodyOf = (req: Request): Record<string, unknown> =>
   req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? (req.body as Record<string, unknown>) : {};
 
-export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseUrl, notifier, context, localEmailTesting, internalRecipient, publicFetch, publicWeb, spotify, postStills, apify }: MatchesRouterDeps): Router {
+export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseUrl, notifier, context, localEmailTesting, internalRecipient, publicFetch, publicWeb, spotify, postStills, iconWeb, apify }: MatchesRouterDeps): Router {
   const router = Router();
   const admin = requireAdmin(auth);
   const fresh = requireFreshSession(auth, () => readAdminReauthWindowSeconds(db));
@@ -204,6 +213,8 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
   function finishSavedImports(req: Request, prospectId: string, channelLinks: string[]) {
     void finishSavedTikTokViews(db, whoOf(req), prospectId, channelLinks, accountImports.completion)
       .catch(err => logger.warn({ err, prospectId }, 'could not save completed TikTok views'));
+    // Their links' icons, fetched once now that Admin has added or saved them, and kept with them (2026-12-03).
+    keepIcons(prospectId);
   }
   router.get('/api/affiliate-channel/metrics', requireRole(auth, 'admin', 'founder'), async (req, res) => {
     const metrics = await publicMetrics(req.query['url']);
@@ -211,6 +222,39 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
     res.json(metrics);
   });
   const siteIcon = siteIconReader(publicWeb);
+  /**
+   * An affiliate's link icons, fetched once and kept on their record (2026-12-03, migration 0124), in the background:
+   * after Admin saves them, and the first time a Founder sees one added before. One fetch at a time per affiliate.
+   */
+  const iconReader = iconWeb === null ? null : siteIconReader(iconWeb ?? publicWeb);
+  const keepingIcons = new Set<string>();
+  // Asked again while one runs (Admin saved a new link meanwhile): run once more after it, for the links it missed.
+  const keepAgain = new Set<string>();
+  /**
+   * A community post's own icon (2026-12-03, migration 0125), kept in the background: when it is handed in, and the
+   * first time a page lists one handed in before. One fetch at a time per post; none under test.
+   */
+  const keepingPostIcons = new Set<string>();
+  setPostIconKeeper(iconReader ? (ids) => {
+    for (const id of ids) {
+      if (keepingPostIcons.has(id)) continue;
+      keepingPostIcons.add(id);
+      void keepPostIcon(db, id, iconReader)
+        .catch(err => logger.warn({ err, submissionId: id }, 'could not keep the community post’s icon'))
+        .finally(() => keepingPostIcons.delete(id));
+    }
+  } : null);
+  function keepIcons(prospectId: string) {
+    if (!iconReader) return;
+    if (keepingIcons.has(prospectId)) { keepAgain.add(prospectId); return; }
+    keepingIcons.add(prospectId);
+    void keepAffiliateSiteIcons(db, prospectId, iconReader)
+      .catch(err => logger.warn({ err, prospectId }, 'could not keep the affiliate’s link icons'))
+      .finally(() => {
+        keepingIcons.delete(prospectId);
+        if (keepAgain.delete(prospectId)) keepIcons(prospectId);
+      });
+  }
   router.get('/api/affiliate-channel/site-icon', requireRole(auth, 'admin', 'founder'), async (req, res) => {
     const icon = await siteIcon(req.query['url']);
     res.setHeader('Cache-Control', `private, max-age=${icon ? 86400 : 300}`);
@@ -425,6 +469,36 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
   });
 
   /**
+   * Admin uploads a new picture for a post (2026-12-03): `{ hash, ext, size }`, as an affiliate's upload for a post is
+   * asked for, under the post's own partnership. Nothing about the post changes until it is put on it.
+   */
+  router.post('/api/admin/post-submissions/:submissionId/upload', admin, fresh, json, async (req, res) => {
+    const associationId = await postAssociationOf(db, param(req, 'submissionId'));
+    if (!associationId) {
+      res.status(404).json({ error: 'not_found', title: 'Post not found', whatHappened: 'There is no post at that address.', next: 'Reload the page. Nothing has changed.' });
+      return;
+    }
+    await issuePostUpload(storage, associationId, bodyOf(req), res);
+  });
+
+  /**
+   * Admin puts the uploaded picture on the post (2026-12-03, the owner: "replace the image itself"): `{ src }`. Every
+   * card of the post draws it; what the post was handed in as stays as it was. Answers with the post.
+   */
+  router.put('/api/admin/post-submissions/:submissionId/media', admin, fresh, json, async (req, res) => {
+    const result = await adminReplacePostMedia(db, { audit }, storage, {
+      submissionId: param(req, 'submissionId'),
+      src: bodyOf(req)['src'],
+      actor: `admin:${req.authUser?.id ?? ''}`,
+    });
+    if (!result.ok) {
+      sendRefusal(res, result, result.code === 'not_found' ? 'Post not found' : 'The picture was not replaced');
+      return;
+    }
+    res.json({ post: result.post });
+  });
+
+  /**
    * Admin hands a post in for an affiliate whose partnership with this Founder is on (2026-12-02): `{ url, channel,
    * caption?, description? }`, as the affiliate would. It waits to be checked as theirs do, and its page is read as
    * theirs is.
@@ -445,6 +519,7 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
       return;
     }
     res.status(result.alreadyHandedIn ? 200 : 201).json({ post: result.post });
+    if (!result.alreadyHandedIn) askForPostIcons([{ ...result.post, siteIcon: null }]);
     if (postStills && !result.alreadyHandedIn) {
       const submissionId = result.post.id;
       void keepPostStill(db, submissionId, postStills.fetch, postStills.web).catch((error: unknown) => {
@@ -830,7 +905,7 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
       return;
     }
     res.setHeader('Cache-Control', 'private, no-store');
-    res.json({ matches: await listFounderMatches(db, campaignId) });
+    res.json({ matches: await listFounderMatches(db, campaignId, keepIcons) });
   });
 
   router.post('/api/founder/campaigns/:campaignId/matches/:associationId/decision', founder, json, async (req, res) => {
@@ -1057,6 +1132,8 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
       return;
     }
     if (!result.alreadyHandedIn) {
+      // A community post's own icon, kept in the background (2026-12-03).
+      askForPostIcons([{ ...result.post, siteIcon: null }]);
       // §27.6: tells Admin the post is there to see; deduped on the submission.
       await notifyPostVerificationDue(
         { db, ...(notifier ? { notifier } : {}), ...(context ? { context } : {}), ...(internalRecipient ? { internalRecipient } : {}) },

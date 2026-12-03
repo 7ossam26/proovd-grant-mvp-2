@@ -190,6 +190,12 @@ export const creatorPostSubmissions = pgTable(
      */
     chosenVideo: jsonb('chosen_video'),
     /**
+     * A community post's own icon (2026-12-03, 0125): on a community the dashboard has no mark of its own for, the
+     * favicon of its link or the icon kept with its affiliate, as a data URL; '' where none was found; null until it
+     * has been looked for (`affiliates/post-icons-kept.ts`). No part of the §17 record.
+     */
+    siteIcon: text('site_icon'),
+    /**
      * The affiliate's own words about the post (2026-11-30, 0115): a caption, and a longer description of where and
      * how it went out. Shown with it to them and to the Founder; theirs to edit. No part of the §17 record.
      */

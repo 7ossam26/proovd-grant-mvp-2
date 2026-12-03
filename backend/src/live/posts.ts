@@ -42,6 +42,7 @@ import { articleSummary, pictureCropOf, postStillAddress, stillForList, type Art
 import { keptXPost, xPostAddress, type KeptXPost } from '../affiliates/x-post.js';
 import { keptEpisode, type KeptEpisode } from '../affiliates/podcast-episode.js';
 import { pageVideoOf, type PageVideo } from '../affiliates/page-videos.js';
+import { askForPostIcons, postIconOf } from '../affiliates/post-icons-kept.js';
 import {
   founderPostAcknowledgements,
   type FounderPostAcknowledgement,
@@ -98,6 +99,8 @@ export interface CreatorPostView {
   episode?: KeptEpisode;
   /** The video an accepted community post is shown by, chosen from its page (2026-12-02). */
   chosenVideo?: PageVideo;
+  /** A community post's own icon, on a community the dashboard has no mark for (2026-12-03): absent until it is kept. */
+  siteIcon?: string;
   /**
    * §17's `correction_needed` and `rejected` are outcomes Proovd found a problem
    * with; an acknowledgement then would tell the Creator their Founder liked
@@ -145,6 +148,7 @@ export async function listCreatorPosts(
       xPost: creatorPostSubmissions.xPost,
       episode: creatorPostSubmissions.episode,
       chosenVideo: creatorPostSubmissions.chosenVideo,
+      siteIcon: creatorPostSubmissions.siteIcon,
     })
     .from(creatorPostSubmissions)
     .innerJoin(
@@ -177,6 +181,8 @@ export async function listCreatorPosts(
       ),
     );
   const acknowledged = new Map(acks.map((a) => [a.submissionId, a.acknowledgedAt.toISOString()]));
+  // Community posts' own icons not looked for yet (2026-12-03), kept in the background for the next look.
+  askForPostIcons(rows.map((row) => ({ id: row.submissionId, url: row.postUrl, channel: row.channel, siteIcon: row.siteIcon })));
 
   return rows.map((row) => ({
     submissionId: row.submissionId,
@@ -201,6 +207,7 @@ export async function listCreatorPosts(
     ...(() => { const xPost = row.status === 'passed' ? keptXPost(row.xPost) : null; return xPost ? { xPost } : {}; })(),
     ...(() => { const episode = row.status === 'passed' ? keptEpisode(row.episode) : null; return episode ? { episode } : {}; })(),
     ...(() => { const chosenVideo = row.status === 'passed' ? pageVideoOf(row.chosenVideo) : null; return chosenVideo ? { chosenVideo } : {}; })(),
+    ...(() => { const siteIcon = postIconOf(row.siteIcon); return siteIcon ? { siteIcon } : {}; })(),
   }));
 }
 

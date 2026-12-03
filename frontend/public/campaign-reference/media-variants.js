@@ -5,9 +5,9 @@
  const key=window.ProovdCampaignScope.key('media-variants');
  const defaults={podcast:'podcast-spotify',blog:'blog-newspaper',course:'course-udemy'};
  const samples={
-  podcast:{who:'Financial Audit',creator:'Caleb Hammer',episodeTitle:"Financial Audit's Most Toxic Wife",heading:'',body:'',meta:'',media:'./assets/75fe3098431d2b4b967731855e73e198.webp',alt:'Financial Audit podcast cover artwork'},
+  podcast:{who:'The Blogpost',creator:'Jordan Pace',episodeTitle:'The Blogpost podcast ep1',heading:'',body:'',meta:'',media:'/assets/founder-home/demo-podcast-art.webp',alt:'The Blogpost podcast cover artwork'},
   blog:{who:'The Creator Ledger',heading:'The cheapest way to turn your streams into short videos',body:'Sample excerpt. The sentence or two where the post mentions Clipzy goes here.',meta:'Alex Morgan  Oct 2, 2026',media:'',alt:''},
-  course:{who:'Taylor Brooks',heading:'Personal Finance Fundamentals',body:'',meta:'',media:'./assets/course-thumbnail.webp',alt:'Course thumbnail showing a presenter beside savings and financial growth artwork'}
+  course:{who:'Taylor Brooks',heading:'Personal Finance Fundamentals',body:'',meta:'',media:'/assets/founder-home/demo-course-cover.webp',alt:'Course cover artwork'}
  };
  function read(){
   let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{}

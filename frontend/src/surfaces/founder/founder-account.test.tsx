@@ -164,7 +164,7 @@ describe('the list', () => {
     expect(rows[0]!.querySelector('.home-fb-backer__avatar')!.textContent).toBe('JM');
     expect(rows[1]!.querySelector('img')!.getAttribute('src')).toBe('/x/alan.webp');
     expect(rows[2]!.querySelector('img')!.getAttribute('src')).toBe('/assets/avatar.webp');
-    expect(rows[3]!.querySelector('img')!.getAttribute('src')).toBe('/assets/cash-hand.webp');
+    expect(rows[3]!.querySelector('img')!.getAttribute('src')).toBe('/assets/dollar-sticker.webp');
   });
 
   it('reads what is new as it opens, and keeps the dots for that look at it', () => {

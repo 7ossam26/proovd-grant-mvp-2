@@ -278,7 +278,7 @@ export function RaisedLinks({ onLink }: { onLink: (section: (typeof MONEY_QUICK_
           data-tilt={PHOTO_TILT[link.id]}
           style={{ '--tilt': `${PHOTO_TILT[link.id]}deg` } as CSSProperties}
         >
-          {(link.id === 'creator' || !bestPost || bestPost.still) && <img src={link.id === 'creator' ? best?.image ?? `${ART}/creator-night.webp` : bestPost?.still ?? `${ART}/post-consulting.webp`} alt="" style={link.id === 'post' ? stillLook(bestPost?.stillX, bestPost?.still) : undefined} />}
+          {(link.id === 'creator' || !bestPost || bestPost.still) && <img src={link.id === 'creator' ? best?.image ?? `${ART}/creator-sofia.webp` : bestPost?.still ?? `${ART}/demo-post-consulting.webp`} alt="" style={link.id === 'post' ? stillLook(bestPost?.stillX, bestPost?.still) : undefined} />}
         </span>}
     </button>)}
   </div>;

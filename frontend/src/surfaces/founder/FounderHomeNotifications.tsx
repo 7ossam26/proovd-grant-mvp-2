@@ -6,7 +6,7 @@ import {
   founderNotificationWhen,
   type FounderNotificationView,
 } from '@proovd/shared';
-import { liveGsap } from './FounderHomeScreens.js';
+import { ClipSticker } from '../founder-flow/ClipSticker.js';
 import { HomePanel, usePanelClose } from './FounderHomePanel.js';
 import type { HomePage } from './FounderHomeMenu.js';
 import { useHomeAccount, type HomeAccount } from './home-account.js';
@@ -24,15 +24,23 @@ import { useHomeAccount, type HomeAccount } from './home-account.js';
 /** Opens one of the homepage's pages; given by the pages themselves, absent where there is one page. */
 export const HomePageNav = createContext<((page: HomePage) => void) | null>(null);
 
-/** The bell, drawn as the menu button is: dark green, round-cornered, with its foot filled as the menu's side is. */
+/*
+ * The bell is a sticker (2026-12-03, the owner's clip, cut off its black field and played 4x): a still of it at rest,
+ * and the clip of it swinging, packed colour over mask as the problem's sticker is (ClipSticker). It swings once as
+ * the page opens and once more each time something new arrives; it starts and ends at rest, as the still is.
+ */
+const BELL_CLIP = '/assets/notification-bell.mp4';
+const BELL_STILL = '/assets/notification-bell.webp';
+/** One half of the clip. */
+const BELL_W = 146;
+const BELL_H = 160;
+
+/** The bell at rest: what the list shows over the head's bell while it is open. */
 export function BellMark() {
-  return <svg viewBox="2.6 2.4 18.8 20.4" fill="none" aria-hidden="true">
-    <path d="M12 3.6c-3.3 0-5.9 2.6-5.9 5.9v3.4c0 .8-.3 1.6-.8 2.2l-.9 1.1c-.4.5 0 1.2.6 1.2h14c.6 0 1-.7.6-1.2l-.9-1.1c-.5-.6-.8-1.4-.8-2.2V9.5c0-3.3-2.6-5.9-5.9-5.9Z" stroke="#022E10" strokeWidth="1.8" strokeLinejoin="round" />
-    <path d="M9.3 19.7h5.4a2.7 2.7 0 0 1-5.4 0Z" fill="#022E10" />
-  </svg>;
+  return <img className="home__bell-still" src={BELL_STILL} alt="" aria-hidden="true" />;
 }
 
-/** The bell in the head. It rings once when something new arrives while the page is open. */
+/** The bell in the head. It swings once as the page opens, and once more when something new arrives while it is open. */
 export function HomeBell({ button, open, onOpen, count, className }: {
   button: RefObject<HTMLButtonElement | null>;
   open: boolean;
@@ -44,21 +52,13 @@ export function HomeBell({ button, open, onOpen, count, className }: {
   const account = useHomeAccount();
   const unread = count ?? account?.unread ?? 0;
   const before = useRef(unread);
+  // How many times it has swung again since the page opened: one more for each rise in what is new.
+  const [rings, setRings] = useState(0);
   useEffect(() => {
     const rose = unread > before.current;
     before.current = unread;
-    const gsap = liveGsap();
-    const mark = button.current?.querySelector('svg');
-    if (!rose || !gsap || !mark) return;
-    // A short ring from its top, settling back: the flow's mail sticker rings the same way.
-    const ring = gsap.timeline({ defaults: { ease: 'power2.out', transformOrigin: '50% 8%' } })
-      .to(mark, { rotation: -14, duration: 0.12 })
-      .to(mark, { rotation: 11, duration: 0.16 })
-      .to(mark, { rotation: -7, duration: 0.16 })
-      .to(mark, { rotation: 4, duration: 0.14 })
-      .to(mark, { rotation: 0, duration: 0.18 });
-    return () => ring.kill();
-  }, [unread, button]);
+    if (rose) setRings(count => count + 1);
+  }, [unread]);
   if (!account && count === undefined) return null;
   return <button
     type="button"
@@ -69,7 +69,7 @@ export function HomeBell({ button, open, onOpen, count, className }: {
     aria-expanded={open}
     onClick={onOpen}
   >
-    <BellMark />
+    <ClipSticker clip={BELL_CLIP} still={BELL_STILL} width={BELL_W} height={BELL_H} className="home__bell-mark" replay={rings} />
     {/* Keyed by the number, so each new one pops in as the menu's counts do. */}
     {unread > 0 && <span key={unread} className="home-menu__count home__bell-count" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}
   </button>;
@@ -96,7 +96,7 @@ function Face({ row, faces }: { row: FounderNotificationView; faces: HomeAccount
   if (group === 'affiliates' || group === 'posts') {
     return <img className="home-fb-backer__avatar home-news__face" src={faces[row.detail.associationId ?? ''] ?? '/assets/avatar.webp'} alt="" />;
   }
-  return <img className="home-fb-backer__avatar home-news__sticker" src={group === 'payouts' ? '/assets/cash-hand.webp' : '/assets/piggy.webp'} alt="" />;
+  return <img className="home-fb-backer__avatar home-news__sticker" src={group === 'payouts' ? '/assets/dollar-sticker.webp' : '/assets/piggy-mint.webp'} alt="" />;
 }
 
 function Rows({ rows, fresh }: { rows: readonly FounderNotificationView[]; fresh: ReadonlySet<string> }) {
@@ -106,7 +106,7 @@ function Rows({ rows, fresh }: { rows: readonly FounderNotificationView[]; fresh
   const now = new Date();
   if (rows.length === 0) {
     return <div className="home-news__none" data-panel-row>
-      <img src="/assets/mail.webp" alt="" />
+      <img src="/assets/envelope.webp" alt="" />
       <p>Nothing yet.</p>
       <p>When someone backs you, it shows up here.</p>
     </div>;

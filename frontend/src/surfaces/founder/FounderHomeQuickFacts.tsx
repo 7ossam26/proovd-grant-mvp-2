@@ -68,7 +68,7 @@ export function QuickFacts({ sectionRef }: { sectionRef: RefObject<HTMLElement |
       <Copy x={27.5} base={149} size={49.6}>Creator</Copy>
       <Copy x={27.5} base={327} size={21} weight={500} className={best ? 'home-quick__who' : ''}>{best?.handle ?? creator.handle}</Copy>
       <Copy x={27.5} base={415.2} size={91.2} weight={500} className="home-quick__count" countTo={creator.sales}>{formatMoney(creator.sales)}</Copy>
-      <span className={`home-quick__photo home-quick__photo--creator${best ? ' is-own' : ''}`} data-tilt="-13"><img src={best?.image ?? '/assets/founder-home/creator-night.webp'} alt="" /></span>
+      <span className={`home-quick__photo home-quick__photo--creator${best ? ' is-own' : ''}`} data-tilt="-13"><img src={best?.image ?? '/assets/founder-home/creator-sofia.webp'} alt="" /></span>
     </article>
 
     <article className="home-quick__card home-quick__card--post">
@@ -84,7 +84,7 @@ export function QuickFacts({ sectionRef }: { sectionRef: RefObject<HTMLElement |
       <Copy x={25.5} base={419.4} size={96.3} weight={500} className="home-quick__count" countTo={post.sales}>{formatMoney(post.sales)}</Copy>
       {/* A real post's own still, or a plain frame while it has none; the sample's picture only for the sample. */}
       <span className={`home-quick__photo home-quick__photo--post${bestPost ? ' is-own' : ''}${bestPost && !bestPost.still ? ' is-blank' : ''}`} data-tilt="-13.6">
-        {(!bestPost || bestPost.still) && <img src={bestPost?.still ?? '/assets/founder-home/post-consulting.webp'} alt="" style={stillLook(bestPost?.stillX, bestPost?.still)} />}
+        {(!bestPost || bestPost.still) && <img src={bestPost?.still ?? '/assets/founder-home/demo-post-consulting.webp'} alt="" style={stillLook(bestPost?.stillX, bestPost?.still)} />}
       </span>
     </article>
   </section>;

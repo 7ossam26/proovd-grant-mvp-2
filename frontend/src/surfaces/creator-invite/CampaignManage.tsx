@@ -1,8 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { PostFace, PostPreviewButton } from '../../components/PostContent.js';
 import { PostFilePicker, postFileProblem } from '../../components/PostFilePicker.js';
-import { LayoutCrop, pictureFramesOf, type LayoutCrops } from '../../components/PictureCrop.js';
-import { directPostType } from '@proovd/shared';
 import { AdminRequestError } from '../../features/admin/api.js';
 import { uploadAffiliatePost } from '../creator/api.js';
 import { supportMailto } from '../../features/public/states.js';
@@ -15,7 +13,6 @@ import { formatTick, type ArtCrop, type LeaderboardCreator } from '../founder/fo
 import { HomeKitProvider, useHomeKit } from '../founder/home-kit.js';
 import { CheckIcon, CopyIcon, LinkIcon, PostForm, PostWords } from './CampaignCard.js';
 import { useScrollToHash } from './scroll-to-hash.js';
-import { AFFILIATE_PLACES } from './PostPicturePicker.js';
 import { AskFounder } from './AskFounder.js';
 import { Kits, ScriptCards, useZipDownload } from './ProovdReady.js';
 import {
@@ -402,10 +399,6 @@ function Post({ invite, post, pitch, onChanged }: { invite: Invite; post: Campai
 function PostEdit({ invite, pitch, post, onCancel, onSaved }: { invite: Invite; pitch: Pitch; post: CampaignPost; onCancel: () => void; onSaved: () => void }) {
   const [caption, setCaption] = useState(post.caption ?? '');
   const [description, setDescription] = useState(post.description ?? '');
-  // A picture handed in as the post itself is framed here too (2026-12-01): as Live Posts draws it.
-  const picture = /^image\//.test(directPostType(post.url) ?? '') ? post.url : null;
-  // In each of the dashboard's two places (2026-12-02): Live Posts, and Active posts.
-  const [crops, setCrops] = useState<LayoutCrops>({ live: post.pictureCrop ?? null, tile: post.pictureCropTile ?? null });
   const [link, setLink] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -427,11 +420,8 @@ function PostEdit({ invite, pitch, post, onCancel, onSaved }: { invite: Invite; 
         await handInPost(invite, pitch, { url, platform, at: new Date().toISOString(), ...(caption.trim() ? { caption: caption.trim() } : {}), ...(description.trim() ? { description: description.trim() } : {}) });
         if (url !== post.url) await removePost(invite, pitch, postKey(post));
       } else {
-        const reframed = picture ? {
-          ...(JSON.stringify(crops.live) !== JSON.stringify(post.pictureCrop ?? null) ? { pictureCrop: crops.live } : {}),
-          ...(JSON.stringify(crops.tile) !== JSON.stringify(post.pictureCropTile ?? null) ? { pictureCropTile: crops.tile } : {}),
-        } : {};
-        await editPost(invite, pitch, postKey(post), { caption: caption.trim(), description: description.trim(), platform: post.platform, ...reframed });
+        // What they wrote about it; nothing is framed here since 2026-12-03 (the owner: "remove the crop editor").
+        await editPost(invite, pitch, postKey(post), { caption: caption.trim(), description: description.trim(), platform: post.platform });
       }
       onSaved();
     } catch (caught: unknown) {
@@ -443,10 +433,6 @@ function PostEdit({ invite, pitch, post, onCancel, onSaved }: { invite: Invite; 
   return <form className="ci-manage__post-edit ci-ccard__compose" onSubmit={event => void save(event)} noValidate aria-label="Edit your post" aria-busy={busy || undefined}>
     {/* A newsletter has no caption or description: its picture stands for it (2026-12-01). */}
     {post.platform !== 'newsletter' && <PostWords caption={caption} description={description} founder={pitch.founder} disabled={busy} onCaption={setCaption} onDescription={setDescription} />}
-    {picture && <div className="ci-picture">
-      <p className="ci-picture__label">How it shows</p>
-      <LayoutCrop src={picture} frames={pictureFramesOf(post.platform)} crops={crops} places={AFFILIATE_PLACES} label="Frame your picture" disabled={busy} onChange={(layout, crop) => setCrops(now => ({ ...now, [layout]: crop }))} />
-    </div>}
     <label className="ci-post-words__field">
       <span>Swap in a different post</span>
       <input type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} value={link} disabled={busy || !!file}

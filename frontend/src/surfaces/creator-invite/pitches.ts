@@ -181,7 +181,6 @@ export const goalAcross = (goal: NonNullable<Pitch['goal']>): string =>
 export const goalWords = (goal: NonNullable<Pitch['goal']>): string =>
   `${goal.backers.toLocaleString('en-US')} ${goal.backers === 1 ? 'backer' : 'backers'} in ${goal.days} ${goal.days === 1 ? 'day' : 'days'}`;
 
-const CLIPZY = '/assets/creator-invite/clipzy';
 /** Stand-in faces until founders have their own: the affiliates from the founder dash, by the names it gives them. */
 const DASH = '/assets/founder-home';
 
@@ -202,7 +201,8 @@ const clipzy: Pitch = {
   interview: null,
   media: {
     visuals: [],
-    audio: { src: CLIPZY + '/sample-interview.mp3', contentType: 'audio/mpeg' },
+    // No recording (2026-12-03, the owner removed the sample one): the interview is what the founder said, in words.
+    audio: null,
     transcript: "Why build this for streamers? After a stream, you can spend the rest of the evening trimming a clip and lining up captions. I wanted to be able to pick a moment on my phone, see it as a vertical video, and share it while people still remember the stream.",
   },
   shots: [],
@@ -235,7 +235,7 @@ const reelup: Pitch = {
   id: 'reelup',
   product: 'Reelup',
   founder: 'Angela',
-  founderPhoto: `${DASH}/creator-portrait.webp`,
+  founderPhoto: `${DASH}/creator-angela.webp`,
   tagline: renamed(clipzy.tagline, 'Reelup'),
   solution: renamed(clipzy.solution, 'Reelup'),
   story: renamed(clipzy.story, 'Reelup'),
@@ -278,7 +278,7 @@ const loopcap: Pitch = {
   id: 'loopcap',
   product: 'Loopcap',
   founder: 'Charles',
-  founderPhoto: `${DASH}/creator-night.webp`,
+  founderPhoto: `${DASH}/creator-marc.webp`,
   problem: clipzy.problem,
   solution: renamed(clipzy.solution, 'Loopcap'),
   shots: [],

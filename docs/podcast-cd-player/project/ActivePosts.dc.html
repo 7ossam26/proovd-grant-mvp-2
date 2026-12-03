@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Active posts podcast card</title>
+<script src="./support.js"></script>
+<script src="/_blob/a40a7d737a5e7c5b1c963a27a8ae3bf3"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#fafafa}
+a{color:#141210}a:hover{color:#41ed98}
+/* The wide podcast tile in Active posts, in the sidebar's own units (325 x 176.8). Its ground is a smooth gradient in the disc's own hue: light under a dark disc, dark under a bright one. */
+.widget{--g-glow:236, 245, 235;--g-top:221, 230, 221;--g-mid:211, 220, 211;--g-bot:196, 205, 196;--g-side:216, 225, 216;position:relative;flex:none;width:calc(325*var(--p));height:calc(176.8*var(--p));border-radius:calc(24*var(--p));background:radial-gradient(52% 95% at 80% 46%,rgba(var(--g-glow),.85),rgba(var(--g-glow),0) 100%),radial-gradient(55% 80% at 8% 20%,rgba(var(--g-side),.55),rgba(var(--g-side),0) 100%),linear-gradient(90deg,rgb(var(--g-bot)) 0%,rgb(var(--g-mid)) 45%,rgb(var(--g-top)) 100%);box-shadow:inset 0 0 0 max(1px,calc(.4*var(--p))) var(--edge);transform-origin:40% 50%}
+.widget *{box-sizing:border-box}
+.widget::before{content:'';position:absolute;inset:0;border-radius:inherit;background:url(/_blob/510b42006eea4cd342d73dbeb6eb11ed) 0 0/110px 110px;mix-blend-mode:soft-light;opacity:.12;pointer-events:none}
+.on-dark{--ink:#ffffff;--ink-2:rgba(255,255,255,.62);--ink-3:rgba(255,255,255,.5);--wave:rgba(255,255,255,.46);--wave-on:rgba(255,255,255,.92);--track:rgba(255,255,255,.22);--fill:rgba(255,255,255,.92);--edge:rgba(255,255,255,.07)}
+.on-light{--ink:#141210;--ink-2:rgba(20,18,16,.56);--ink-3:rgba(20,18,16,.46);--wave:rgba(20,18,16,.36);--wave-on:rgba(20,18,16,.78);--track:rgba(20,18,16,.16);--fill:rgba(20,18,16,.78);--edge:rgba(20,30,20,.07)}
+.hit{position:absolute;inset:0;z-index:3;display:block;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:inherit;background:transparent;cursor:pointer;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;outline:none}
+.hit:focus-visible{outline:2px solid #41ed98;outline-offset:3px}
+/* The disc comes out of the tile's right edge, its centre on that edge, as the reference's does from the top. */
+.cd-clip{position:absolute;inset:0;z-index:1;pointer-events:none;clip-path:inset(0 round calc(24*var(--p)))}
+
+.cd{--dd:172;--cx:321.6;--cy:88.4;position:absolute;left:calc((var(--cx) - var(--dd)/2)*var(--p));top:calc((var(--cy) - var(--dd)/2)*var(--p));width:calc(var(--dd)*var(--p));height:calc(var(--dd)*var(--p));border-radius:50%}
+.cd__layer{position:absolute;inset:0;display:block;border-radius:50%}
+.cd__body{background:radial-gradient(circle closest-side,transparent 0,transparent 12.5%,rgba(255,255,255,.9) 12.65%,rgba(255,255,255,.55) 13.25%,rgba(255,255,255,0) 13.4%);box-shadow:0 calc(var(--dd)*.045*var(--p)) calc(var(--dd)*.13*var(--p)) rgba(0,0,0,.34),0 calc(var(--dd)*.01*var(--p)) calc(var(--dd)*.025*var(--p)) rgba(0,0,0,.24)}
+.cd__silver{background:conic-gradient(from 0deg,#d7dbe0,#f7f8f9 36deg,#b4bac2 92deg,#eef0f2 132deg,#a6adb6 184deg,#e8eaed 232deg,#b1b7bf 284deg,#f4f5f7 322deg,#d7dbe0);-webkit-mask-image:radial-gradient(circle closest-side,transparent 13.35%,#000 13.5%,#000 16.95%,transparent 17.1%);mask-image:radial-gradient(circle closest-side,transparent 13.35%,#000 13.5%,#000 16.95%,transparent 17.1%)}
+.cd__clear{background:radial-gradient(circle closest-side,rgba(226,230,244,0) 17%,rgba(226,230,244,.34) 17.15%,rgba(210,214,232,.2) 20.5%,rgba(226,230,244,.3) 25%,rgba(226,230,244,0) 25.15%)}
+.cd__spin,.cd__ticks{will-change:transform}
+.cd__print{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;border-radius:50%;object-fit:cover;filter:saturate(.92) contrast(.98);-webkit-user-drag:none;user-select:none;-webkit-mask-image:radial-gradient(circle closest-side,transparent 25.7%,#000 25.85%,#000 98.4%,transparent 98.55%);mask-image:radial-gradient(circle closest-side,transparent 25.7%,#000 25.85%,#000 98.4%,transparent 98.55%)}
+.cd__band{background:conic-gradient(from 0deg,rgba(66,52,72,.56) 0deg,rgba(150,170,205,.42) 40deg,rgba(228,232,238,.5) 78deg,rgba(214,198,138,.52) 125deg,rgba(204,178,92,.6) 170deg,rgba(192,158,80,.58) 210deg,rgba(146,108,70,.54) 245deg,rgba(84,58,60,.56) 285deg,rgba(66,52,72,.56) 360deg);-webkit-mask-image:radial-gradient(circle closest-side,transparent 25.7%,#000 25.8%,#000 29.3%,transparent 29.4%);mask-image:radial-gradient(circle closest-side,transparent 25.7%,#000 25.8%,#000 29.3%,transparent 29.4%)}
+.cd__ticks{background:repeating-conic-gradient(rgba(255,246,214,.2) 0deg 2.2deg,rgba(38,24,4,.2) 2.2deg 3.6deg);-webkit-mask-image:radial-gradient(circle closest-side,transparent 25.9%,#000 26%,#000 29.2%,transparent 29.3%);mask-image:radial-gradient(circle closest-side,transparent 25.9%,#000 26%,#000 29.2%,transparent 29.3%)}
+/* Light on the disc stays where the lamp is while the print turns under it. The lamp sits up and to the left of the tile. */
+.cd__fin{-webkit-mask-image:radial-gradient(circle closest-side,transparent 25.7%,#000 25.85%,#000 98.45%,transparent 98.6%);mask-image:radial-gradient(circle closest-side,transparent 25.7%,#000 25.85%,#000 98.45%,transparent 98.6%)}
+.cd__metal{background:conic-gradient(from 0deg,#e6e9ec 0deg,#fbfbfc 28deg,#cdd2d8 70deg,#f6f7f8 112deg,#c2c8cf 152deg,#edf0f2 188deg,#cbd0d6 224deg,#fbfbfc 248deg,#c6cbd2 292deg,#f1f3f5 330deg,#e6e9ec 360deg);mix-blend-mode:multiply;opacity:.9}
+.cd__spec{background:conic-gradient(from 0deg,rgba(255,255,255,0) 0deg,rgba(255,255,255,0) 174deg,rgba(150,205,255,.06) 184deg,rgba(255,255,255,.12) 194deg,rgba(255,255,255,.3) 206deg,rgba(255,255,255,.42) 212deg,rgba(255,255,255,.28) 218deg,rgba(255,255,255,.1) 230deg,rgba(255,196,156,.06) 240deg,rgba(255,255,255,0) 252deg,rgba(255,255,255,0) 278deg,rgba(150,205,255,.05) 288deg,rgba(255,255,255,.1) 298deg,rgba(255,255,255,.24) 309deg,rgba(255,255,255,.3) 313deg,rgba(255,255,255,.2) 318deg,rgba(255,255,255,.07) 328deg,rgba(255,196,156,.05) 336deg,rgba(255,255,255,0) 346deg,rgba(255,255,255,0) 360deg),linear-gradient(28deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.07) 46%,rgba(255,255,255,0) 60%);mix-blend-mode:screen}
+.cd__tracks{background:repeating-radial-gradient(circle at 50% 50%,rgba(255,255,255,.075) 0 .6px,rgba(255,255,255,0) .6px 1.5px);mix-blend-mode:screen;-webkit-mask-image:conic-gradient(from 0deg,transparent 180deg,#000 200deg,#000 214deg,transparent 236deg,transparent 290deg,rgba(0,0,0,.6) 306deg,rgba(0,0,0,.6) 318deg,transparent 336deg),radial-gradient(circle closest-side,transparent 25.7%,#000 25.85%,#000 98.45%,transparent 98.6%);-webkit-mask-composite:source-in;mask-image:conic-gradient(from 0deg,transparent 180deg,#000 200deg,#000 214deg,transparent 236deg,transparent 290deg,rgba(0,0,0,.6) 306deg,rgba(0,0,0,.6) 318deg,transparent 336deg),radial-gradient(circle closest-side,transparent 25.7%,#000 25.85%,#000 98.45%,transparent 98.6%);mask-composite:intersect}
+.cd__shade{background:conic-gradient(from 0deg,rgba(0,0,0,0) 230deg,rgba(0,0,0,.2) 262deg,rgba(0,0,0,0) 290deg,rgba(0,0,0,0) 350deg),radial-gradient(circle closest-side,rgba(0,0,0,0) 92%,rgba(0,0,0,.24) 98.4%);mix-blend-mode:multiply}
+.cd__rim{background:conic-gradient(from 0deg,rgba(255,255,255,.3) 0deg,rgba(255,255,255,.3) 160deg,rgba(255,255,255,.9) 208deg,rgba(255,255,255,.35) 254deg,rgba(255,255,255,.75) 312deg,rgba(255,255,255,.3) 350deg,rgba(255,255,255,.3) 360deg);-webkit-mask-image:radial-gradient(circle closest-side,transparent 98.45%,#000 98.6%,#000 99.75%,transparent 99.95%);mask-image:radial-gradient(circle closest-side,transparent 98.45%,#000 98.6%,#000 99.75%,transparent 99.95%)}
+.cd__gloss{background:conic-gradient(from 0deg,rgba(255,255,255,0) 180deg,rgba(255,255,255,.34) 210deg,rgba(255,255,255,0) 240deg,rgba(255,255,255,0) 288deg,rgba(255,255,255,.22) 312deg,rgba(255,255,255,0) 338deg);-webkit-mask-image:radial-gradient(circle closest-side,transparent 17.2%,#000 17.5%,#000 24.7%,transparent 25%);mask-image:radial-gradient(circle closest-side,transparent 17.2%,#000 17.5%,#000 24.7%,transparent 25%)}
+.cd__lines{background:radial-gradient(circle closest-side,rgba(0,0,0,0) 16.9%,rgba(0,0,0,.35) 17.05%,rgba(0,0,0,0) 17.2%,rgba(0,0,0,0) 24.95%,rgba(0,0,0,.45) 25.15%,rgba(0,0,0,.45) 25.7%,rgba(0,0,0,0) 25.85%)}
+
+/* Beside the disc: the reference's stack, set left. */
+.info{position:absolute;left:calc(24*var(--p));top:calc(33*var(--p));z-index:4;display:flex;flex-direction:column;align-items:flex-start;text-align:left;pointer-events:none;font-family:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-weight:400;color:var(--ink)}
+.wave{display:flex;align-items:center;gap:calc(2*var(--p));height:calc(13*var(--p))}
+.wave i{display:block;width:calc(1.3*var(--p));height:100%;border-radius:99px;background:var(--wave);transform:scaleY(var(--r));transition:background-color .5s ease}
+.is-playing .wave i{background:var(--wave-on)}
+.by{margin:calc(9*var(--p)) 0 0;font-size:calc(11.5*var(--p));line-height:1.2;color:var(--ink-2);white-space:nowrap}
+.title{margin:calc(5*var(--p)) 0 0;max-width:calc(180*var(--p));text-wrap:pretty;font-size:calc(12.5*var(--p));font-weight:400;line-height:calc(17*var(--p));color:var(--ink)}
+.seek{--sw:22;--pct:0%;position:relative;margin:calc(4*var(--p)) 0 0;width:calc(var(--sw)*var(--p));height:calc(16*var(--p));padding:0;background:transparent;cursor:pointer;pointer-events:auto;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;transition:width .55s cubic-bezier(.22,1,.36,1)}
+.seek:hover,.seek:active,.seek:focus-visible{--sw:110;--thumb:1}
+.seek:focus{outline:none}
+.seek:focus-visible{outline:2px solid #41ed98;outline-offset:3px;border-radius:4px}
+.seek::-webkit-slider-runnable-track{height:calc(1.5*var(--p));border-radius:99px;background:linear-gradient(90deg,var(--fill) 0,var(--fill) var(--pct),var(--track) var(--pct))}
+.seek::-moz-range-track{height:calc(1.5*var(--p));border-radius:99px;background:linear-gradient(90deg,var(--fill) 0,var(--fill) var(--pct),var(--track) var(--pct))}
+.seek::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:calc(7*var(--p));height:calc(7*var(--p));margin-top:calc(-2.75*var(--p));border:0;border-radius:50%;background:var(--ink);transform:scale(var(--thumb,0));transition:transform .4s cubic-bezier(.34,1.56,.64,1)}
+.seek::-moz-range-thumb{width:calc(7*var(--p));height:calc(7*var(--p));border:0;border-radius:50%;background:var(--ink);transform:scale(var(--thumb,0));transition:transform .4s cubic-bezier(.34,1.56,.64,1)}
+.time{margin:calc(2*var(--p)) 0 0;font-size:calc(12*var(--p));line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums}
+.time__now{color:var(--ink);font-weight:600}
+.time__total{color:var(--ink-3)}
+@media (prefers-reduced-motion:reduce){.seek,.seek::-webkit-slider-thumb,.wave i{transition:none}}
+</style>
+</helmet>
+<div style="width: 778px; height: 482px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: #fafafa; font-family: 'JetBrains Mono', ui-monospace, monospace; color: #141210">
+<div class="{{ tileClass }}" ref="{{ widgetRef }}" style="--p: 2px" role="group" aria-label="{{ title }}">
+<button type="button" class="hit" aria-label="{{ playLabel }}" onClick="{{ toggle }}" onPointerDown="{{ press }}" onPointerUp="{{ release }}" onPointerCancel="{{ release }}" onPointerEnter="{{ enter }}" onPointerLeave="{{ leave }}"></button>
+<div class="cd-clip" aria-hidden="true">
+<div class="cd" ref="{{ cdRef }}">
+<span class="cd__layer cd__body"></span>
+<span class="cd__layer cd__silver"></span>
+<span class="cd__layer cd__clear"></span>
+<span class="cd__layer cd__spin" ref="{{ spinRef }}"><sc-if value="{{ isDark }}" hint-placeholder-val="{{ true }}"><img class="cd__print" src="/_blob/907318e30febefb1b310be38b83f90ae" alt="" draggable="false"></sc-if><sc-if value="{{ isBright }}" hint-placeholder-val="{{ false }}"><img class="cd__print" src="/_blob/543cb6415d6c82a42c71d3488bdae6c4" alt="" draggable="false"></sc-if></span>
+<span class="cd__layer cd__fin cd__metal"></span>
+<span class="cd__layer cd__fin cd__shade"></span>
+<span class="cd__layer cd__fin cd__spec"></span>
+<span class="cd__layer cd__tracks"></span>
+<span class="cd__layer cd__band"></span>
+<span class="cd__layer cd__ticks" ref="{{ ticksRef }}"></span>
+<span class="cd__layer cd__lines"></span>
+<span class="cd__layer cd__gloss"></span>
+<span class="cd__layer cd__rim"></span>
+</div>
+</div>
+<div class="info">
+<span class="wave" ref="{{ waveRef }}" aria-hidden="true"><i style="--r: .34"></i><i style="--r: .6"></i><i style="--r: 1"></i><i style="--r: .66"></i><i style="--r: .88"></i><i style="--r: .52"></i><i style="--r: .3"></i></span>
+<p class="by">{{ by }}</p>
+<p class="title">{{ title }}</p>
+<input class="seek" ref="{{ seekRef }}" type="range" min="0" max="1476" step="1" value="{{ sec }}" onChange="{{ seek }}" aria-label="Where you are in the episode" aria-valuetext="{{ now }} of 24:36">
+<p class="time"><span class="time__now">{{ now }}</span><span class="time__total"> / 24:36</span></p>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"cover":{"editor":"enum","options":["Dark cover","Bright cover"],"default":"Dark cover","section":"Sample"},"rpm":{"editor":"range","default":10,"min":2,"max":33,"step":1,"unit":"rpm","section":"Motion"},"$preview":{"width":778,"height":482}}'>
+var LENGTH = 1476;
+var UNIT = 2;
+var OUT = { x: -18, y: 0 };
+var PEEK = { x: -6, y: 0 };
+var IDLE = 0.6;
+var REST = [0.34, 0.6, 1, 0.66, 0.88, 0.52, 0.3];
+/*
+ * Each cover's average brightness and the colour of its backdrop, as read from the art (the build reads them from
+ * each episode's art): a dark disc gets a light ground, a bright disc a dark one, both in the disc's own hue, and the
+ * words take whichever of black or white reads better on that ground.
+ */
+var COVERS = {
+  'Dark cover': { src: '/_blob/907318e30febefb1b310be38b83f90ae', by: 'Caleb Hammer', title: 'The Financial Audit podcast ep1', light: 0.147, tint: [23, 27, 23] },
+  'Bright cover': { src: '/_blob/543cb6415d6c82a42c71d3488bdae6c4', by: 'Numbers Nate', title: 'The Numbers Nate podcast ep1', light: 0.706, tint: [162, 240, 248] }
+};
+var GROUND_KEYS = ['glow', 'top', 'mid', 'bot', 'side'];
+function two(n) { return n < 10 ? '0' + n : String(n); }
+function toLinear(v) { v = v / 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+function toByte(v) { v = v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055; return Math.round(Math.max(0, Math.min(1, v)) * 255); }
+function oklch(rgb) {
+  var r = toLinear(rgb[0]), g = toLinear(rgb[1]), b = toLinear(rgb[2]);
+  var l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  var m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  var s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  var A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+  var B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+  return { L: 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, C: Math.sqrt(A * A + B * B), h: Math.atan2(B, A) };
+}
+function fromOklch(L, C, h) {
+  var A = C * Math.cos(h), B = C * Math.sin(h);
+  var l = L + 0.3963377774 * A + 0.2158037573 * B, m = L - 0.1055613458 * A - 0.0638541728 * B, s = L - 0.0894841775 * A - 1.2914855480 * B;
+  l = l * l * l; m = m * m * m; s = s * s * s;
+  return [toByte(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s), toByte(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s), toByte(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s)];
+}
+function luminance(rgb) { return 0.2126 * toLinear(rgb[0]) + 0.7152 * toLinear(rgb[1]) + 0.0722 * toLinear(rgb[2]); }
+function groundFor(cover) {
+  var t = oklch(cover.tint);
+  var darkDisc = cover.light < 0.2;
+  var C = darkDisc ? Math.min(Math.max(t.C * 1.6, 0.014), 0.03) : Math.min(Math.max(t.C * 0.6, 0.025), 0.05);
+  var L = darkDisc ? { glow: 0.96, top: 0.915, mid: 0.885, bot: 0.84, side: 0.9 } : { glow: 0.45, top: 0.36, mid: 0.3, bot: 0.235, side: 0.33 };
+  var out = {};
+  GROUND_KEYS.forEach(function (k) { out[k] = fromOklch(L[k], C, t.h); });
+  var y = luminance(out.mid);
+  out.tone = (1.05 / (y + 0.05)) >= ((y + 0.05) / 0.05) ? 'on-dark' : 'on-light';
+  return out;
+}
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { playing: false, sec: 0 };
+    this.widgetRef = React.createRef();
+    this.cdRef = React.createRef();
+    this.spinRef = React.createRef();
+    this.ticksRef = React.createRef();
+    this.waveRef = React.createRef();
+    this.seekRef = React.createRef();
+    this.m = { speed: 0 };
+    this.angle = 0;
+    this.drawn = null;
+    this.elapsed = 0;
+    this.on = false;
+    this.hovering = false;
+    this.grounds = {};
+    this.toggle = this.toggle.bind(this);
+    this.press = this.press.bind(this);
+    this.release = this.release.bind(this);
+    this.enter = this.enter.bind(this);
+    this.leave = this.leave.bind(this);
+    this.seek = this.seek.bind(this);
+    this.tick = this.tick.bind(this);
+  }
+
+  cover() { return COVERS[this.props.cover] || COVERS['Dark cover']; }
+
+  ground() {
+    var name = COVERS[this.props.cover] ? this.props.cover : 'Dark cover';
+    if (!this.grounds[name]) this.grounds[name] = groundFor(COVERS[name]);
+    return this.grounds[name];
+  }
+
+  /* The ground's five colours go on the widget as custom properties its gradient reads. */
+  paint() {
+    var el = this.widgetRef.current;
+    if (!el) return;
+    var ground = this.ground();
+    GROUND_KEYS.forEach(function (k) { el.style.setProperty('--g-' + k, ground[k].join(', ')); });
+  }
+
+  componentDidMount() {
+    this.paint();
+    this.g = window.gsap || null;
+    this.still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (this.g) {
+      this.g.ticker.add(this.tick);
+      if (!this.still) this.g.to(this.m, { speed: this.speedFor(false), duration: 2.2, ease: 'power1.inOut' });
+    } else {
+      var self = this;
+      var last = performance.now();
+      if (!this.still) this.m.speed = this.speedFor(false);
+      var loop = function (t) { self.tick(t / 1000, t - last); last = t; self.raf = requestAnimationFrame(loop); };
+      this.raf = requestAnimationFrame(loop);
+    }
+    this.rest(false);
+  }
+
+  componentWillUnmount() {
+    if (this.g) {
+      this.g.ticker.remove(this.tick);
+      this.g.killTweensOf([this.m, this.cdRef.current, this.widgetRef.current].concat(this.bars()));
+    }
+    if (this.raf) cancelAnimationFrame(this.raf);
+  }
+
+  componentDidUpdate(prev) {
+    if (prev.cover !== this.props.cover) this.paint();
+    if (prev.rpm !== this.props.rpm && this.g && !this.still) {
+      this.g.to(this.m, { speed: this.speedFor(this.on), duration: 0.8, ease: 'power2.inOut', overwrite: 'auto' });
+    }
+  }
+
+  /* Degrees a second: it always turns slowly, and a little faster while the episode plays. */
+  speedFor(playing) {
+    var rpm = Number(this.props.rpm) || 10;
+    return rpm * 6 * (playing ? 1 : IDLE);
+  }
+
+  bars() {
+    var el = this.waveRef.current;
+    return el ? Array.prototype.slice.call(el.children) : [];
+  }
+
+  tick(time, deltaMs) {
+    var dt = Math.min(deltaMs || 16, 100) / 1000;
+    if (this.m.speed) this.angle = (this.angle + this.m.speed * dt) % 360;
+    var spin = this.spinRef.current;
+    var ticks = this.ticksRef.current;
+    if (spin && this.angle !== this.drawn) {
+      var turned = 'rotate(' + this.angle.toFixed(3) + 'deg)';
+      spin.style.transform = turned;
+      if (ticks) ticks.style.transform = turned;
+      this.drawn = this.angle;
+    }
+    if (this.on) {
+      this.elapsed = Math.min(LENGTH, this.elapsed + dt);
+      var s = Math.floor(this.elapsed);
+      if (s !== this.state.sec) this.setState({ sec: s });
+      if (this.elapsed >= LENGTH) this.pause();
+    }
+    var seek = this.seekRef.current;
+    if (seek) seek.style.setProperty('--pct', (this.elapsed / LENGTH * 100).toFixed(3) + '%');
+  }
+
+  toggle() {
+    if (this.on) this.pause(); else this.play();
+  }
+
+  play() {
+    if (this.elapsed >= LENGTH - 0.5) this.elapsed = 0;
+    this.on = true;
+    this.setState({ playing: true, sec: Math.floor(this.elapsed) });
+    var g = this.g;
+    if (!g) { this.m.speed = this.still ? 0 : this.speedFor(true); return; }
+    if (!this.still) {
+      g.to(this.m, { speed: this.speedFor(true), duration: 1.4, ease: 'power2.inOut', overwrite: 'auto' });
+      g.to(this.cdRef.current, { x: OUT.x * UNIT, y: OUT.y * UNIT, duration: 1.1, ease: 'back.out(1.5)', overwrite: 'auto' });
+    }
+    this.dance();
+  }
+
+  pause() {
+    this.on = false;
+    this.setState({ playing: false });
+    var g = this.g;
+    if (!g) { this.m.speed = this.still ? 0 : this.speedFor(false); return; }
+    if (!this.still) g.to(this.m, { speed: this.speedFor(false), duration: 1.6, ease: 'power2.out', overwrite: 'auto' });
+    var back = this.hovering ? PEEK : { x: 0, y: 0 };
+    g.to(this.cdRef.current, { x: back.x * UNIT, y: back.y * UNIT, duration: 1.1, ease: 'power3.inOut', delay: 0.2, overwrite: 'auto' });
+    this.rest(true);
+  }
+
+  dance() {
+    var g = this.g;
+    var self = this;
+    if (!g || this.still) return;
+    this.bars().forEach(function (bar, i) {
+      var step = function () {
+        if (!self.on) return;
+        g.to(bar, { scaleY: 0.16 + Math.random() * 0.84, duration: 0.12 + Math.random() * 0.22, ease: 'sine.inOut', onComplete: step });
+      };
+      g.killTweensOf(bar);
+      g.delayedCall(i * 0.05, step);
+    });
+  }
+
+  rest(animate) {
+    var g = this.g;
+    this.bars().forEach(function (bar, i) {
+      if (!g) { bar.style.transform = 'scaleY(' + REST[i] + ')'; return; }
+      g.killTweensOf(bar);
+      if (animate) g.to(bar, { scaleY: REST[i], duration: 0.8, ease: 'back.out(2.4)', delay: i * 0.04 });
+      else g.set(bar, { scaleY: REST[i] });
+    });
+  }
+
+  press(e) {
+    if (!this.g || (e && e.button > 0)) return;
+    this.g.to(this.widgetRef.current, { scale: 0.985, duration: 0.18, ease: 'power2.out', overwrite: 'auto' });
+  }
+
+  release() {
+    if (!this.g) return;
+    this.g.to(this.widgetRef.current, { scale: 1, duration: 0.8, ease: 'back.out(2.6)', overwrite: 'auto' });
+  }
+
+  enter(e) {
+    if (!this.g || this.still || !e || e.pointerType !== 'mouse') return;
+    this.hovering = true;
+    if (this.on) return;
+    this.g.to(this.cdRef.current, { x: PEEK.x * UNIT, y: PEEK.y * UNIT, duration: 0.9, ease: 'back.out(2)', overwrite: 'auto' });
+  }
+
+  leave() {
+    this.release();
+    if (!this.hovering) return;
+    this.hovering = false;
+    if (this.on || !this.g) return;
+    this.g.to(this.cdRef.current, { x: 0, y: 0, duration: 0.8, ease: 'power3.out', overwrite: 'auto' });
+  }
+
+  seek(e) {
+    var v = Number(e.target.value) || 0;
+    this.elapsed = v;
+    this.setState({ sec: v });
+  }
+
+  renderVals() {
+    var s = this.state || {};
+    var sec = s.sec || 0;
+    var now = two(Math.floor(sec / 60)) + ':' + two(sec % 60);
+    var cover = this.cover();
+    var ground = this.ground();
+    return {
+      isDark: cover === COVERS['Dark cover'],
+      isBright: cover === COVERS['Bright cover'],
+      by: cover.by,
+      title: cover.title,
+      widgetRef: this.widgetRef,
+      cdRef: this.cdRef,
+      spinRef: this.spinRef,
+      ticksRef: this.ticksRef,
+      waveRef: this.waveRef,
+      seekRef: this.seekRef,
+      toggle: this.toggle,
+      press: this.press,
+      release: this.release,
+      enter: this.enter,
+      leave: this.leave,
+      seek: this.seek,
+      sec: sec,
+      now: now,
+      tileClass: 'widget ' + ground.tone + (s.playing ? ' is-playing' : ''),
+      playLabel: (s.playing ? 'Pause ' : 'Play ') + cover.title
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -20,7 +20,7 @@ import { invitePath, useInvite, type Invite } from './invite.js';
  *    rather than jumping there.
  */
 
-const SKY = '/assets/creator-invite/sky.webp';
+const SKY = '/assets/payment-welcome/sky.webp';
 /** How long each line stands, once all of it is in, before it gives way. */
 const HOLD_HELLO = 1.1;
 const HOLD_SETUP = 1.5;

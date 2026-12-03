@@ -5,6 +5,7 @@ import type { MoneyTask } from './founder-home-data.js';
 import { HomePageNav } from './FounderHomeNotifications.js';
 import { openShopAt } from './FounderHomeShop.js';
 import { useHomeKit } from './home-kit.js';
+import { CheckMark } from '../../components/CheckMark.js';
 
 /*
  * Money Raised's third screen, under Progress: a short list of things the
@@ -35,13 +36,17 @@ function rememberDone(campaignId: string, done: ReadonlySet<string>) {
   }
 }
 
-/** The dashed ring the design draws, which closes up and fills green once the task is done. */
+/**
+ * The dashed ring the design draws while the task waits. Done, the ring goes and Proovd's check stands in its place,
+ * with no circle behind it (2026-12-03, the owner).
+ */
 function TaskCheck() {
-  return <svg viewBox="0 0 55 55" aria-hidden="true">
-    <circle className="home-tasks__fill" cx="27.5" cy="27.5" r="26.2" />
-    <circle className="home-tasks__ring" cx="27.5" cy="27.5" r="26.2" pathLength="16" />
-    <path className="home-tasks__tick" d="M16.5 28.5l7.2 7.2 15-15.6" pathLength="1" />
-  </svg>;
+  return <>
+    <svg viewBox="0 0 55 55" aria-hidden="true">
+      <circle className="home-tasks__ring" cx="27.5" cy="27.5" r="26.2" pathLength="16" />
+    </svg>
+    <CheckMark className="home-tasks__tick" tight />
+  </>;
 }
 
 /* The arrow nods inside its own box, so its turn when the list opens is left to the stylesheet. */

@@ -13,6 +13,7 @@ import { AffiliatesPanel } from './AffiliatesPanel.js';
 import { CampaignMatchesSection } from './CampaignMatches.js';
 import { channelLabel, percentFrom, type AdminMatch, type AffiliateCampaign, type AffiliateListRow, type AffiliateRecord, type CampaignMatches, type MatchPost, type PoolAffiliate } from './api.js';
 import type { FounderMatch } from '../../../surfaces/founder/api.js';
+import * as founderApi from '../../../surfaces/founder/api.js';
 
 // Capture the match sent to the founder preview.
 const founderView = vi.hoisted(() => ({ seen: [] as unknown[] }));
@@ -115,7 +116,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
-    const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : null;
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) as Record<string, unknown> : init?.body instanceof File ? { file: init.body.name } : null;
     requests.push({ url, method, body });
     const write = method !== 'GET';
     if (write && hold) await hold;
@@ -145,6 +146,18 @@ beforeEach(() => {
       const handed = post({ id: 's-admin', url: String(body['url']), channel: String(body['channel']), caption: (body['caption'] as string | undefined) ?? null, description: (body['description'] as string | undefined) ?? null });
       view = { ...view, matches: view.matches.map(row => (row.associationId === handedFor[1] ? { ...row, posts: [handed, ...row.posts] } : row)) };
       return respond(201, { post: handed });
+    }
+    // A post's new picture (2026-12-03): uploaded under the post's partnership, then put on the post.
+    const uploading = /^\/api\/admin\/post-submissions\/([^/]+)\/upload$/.exec(url);
+    if (uploading && method === 'POST' && body) {
+      return respond(200, { src: `/api/post-media/a-1/${String(body['hash'])}.${String(body['ext'])}`, url: '/storage/incoming/post', requiredHeaders: { 'content-type': 'image/png' } });
+    }
+    if (url === '/storage/incoming/post' && method === 'PUT') return respond(201, {});
+    const pictured = /^\/api\/admin\/post-submissions\/([^/]+)\/media$/.exec(url);
+    if (pictured && method === 'PUT') {
+      const still = `/api/admin/post-submissions/${pictured[1]}/still?v=000000000001`;
+      view = { ...view, matches: view.matches.map(row => ({ ...row, posts: row.posts.map(one => (one.id === pictured[1] ? { ...one, still, stillCrop: null, stillCropTile: null } : one)) })) };
+      return respond(200, { post: post({ id: pictured[1]! }) });
     }
     // What a post says, changed by Admin (2026-12-02).
     const worded = /^\/api\/admin\/post-submissions\/([^/]+)\/words$/.exec(url);
@@ -388,6 +401,34 @@ describe('the affiliates set for a Founder', () => {
     expect(within(list).queryByRole('button', { name: /^Move / })).toBeNull();
   });
 
+  it('replaces the picture a post is drawn by from its row, and draws the new one (2026-12-03)', async () => {
+    // The owner: "admin should be able to edit these and replace the image itself".
+    view = { matches: [match({ state: 'matched', founderDecision: 'accept', affiliateDecision: 'accept', posts: [post({ url: 'https://club.example.com/posts/1', channel: 'community' })] })], pool: [] };
+    const user = userEvent.setup();
+    renderBlock();
+    // jsdom's files can't be read for their checksum; the browser's can.
+    const checksum = vi.spyOn(founderApi, 'fileChecksum').mockResolvedValue('b'.repeat(64));
+    const list = await screen.findByRole('region', { name: 'Affiliates set for Mohab' });
+    const choose = within(list).getByLabelText('New picture for Community post') as HTMLInputElement;
+    expect(choose.accept).toBe('image/png,image/jpeg,image/webp,image/gif');
+    const picture = new File([new Uint8Array([137, 80, 78, 71, 1, 2, 3])], 'flyer.png', { type: 'image/png' });
+    await user.upload(choose, picture);
+    expect(await screen.findByText('Maya’s Community post has its new picture.')).toBeTruthy();
+    const [asked, sent, put] = writes();
+    expect(asked).toEqual(['POST', '/api/admin/post-submissions/s-1/upload', { hash: 'b'.repeat(64), ext: 'png', size: 7 }]);
+    expect(sent).toEqual(['PUT', '/storage/incoming/post', { file: 'flyer.png' }]);
+    expect(put).toEqual(['PUT', '/api/admin/post-submissions/s-1/media', { src: `/api/post-media/a-1/${'b'.repeat(64)}.png` }]);
+    // Read again, the row's picture is the new one.
+    await waitFor(() => expect(within(list).getByRole('group', { name: 'Community post as the Founder’s dashboard shows it' }).querySelector('img')?.getAttribute('src')).toBe('/api/admin/post-submissions/s-1/still?v=000000000001'));
+
+    // Only a picture: anything else is said, and nothing is sent.
+    const before = writes().length;
+    await userEvent.setup({ applyAccept: false }).upload(choose, new File(['notes'], 'notes.txt', { type: 'text/plain' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('That file can’t be used — Choose a picture: a PNG, JPEG, WebP or GIF. — Nothing has changed.');
+    expect(writes()).toHaveLength(before);
+    checksum.mockRestore();
+  });
+
   it('hands a post in for an affiliate, and changes what a post says, from the Founder’s page (2026-12-02)', async () => {
     // The owner: "you should be able to edit this from the admin dash also you should also be able to post for an
     // affiliate from the admin dash".
@@ -519,7 +560,7 @@ describe('the affiliates set for a Founder', () => {
     expect(await within(posts).findByText('Accepted')).toBeTruthy();
     expect(writes()).toEqual([['POST', '/api/admin/post-submissions/s-1/decide', { outcome: 'accept' }]]);
     // Decided, there is nothing more to answer: an accepted post can only be removed.
-    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['See it on the dashboard', 'Add a caption and description', 'Remove post']);
+    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['See it on the dashboard', 'Add a caption and description', 'Replace picture', 'Remove post']);
     expect(screen.queryByText('Open a post to check it, then accept it or ask for a change.')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('Maya’s TikTok post is accepted.');
     const sim = screen.getByRole('group', { name: 'Dashboard sim' });
@@ -559,7 +600,7 @@ describe('the affiliates set for a Founder', () => {
     expect(writes()).toEqual([
       ['POST', '/api/admin/post-submissions/s-1/decide', { outcome: 'ask_for_change', detail: 'Say it is a paid partnership in the first line.' }],
     ]);
-    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['See it on the dashboard', 'Add a caption and description']);
+    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['See it on the dashboard', 'Add a caption and description', 'Replace picture']);
     expect(within(posts).queryByRole('textbox')).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('Maya was asked to change their TikTok post.');
     // Nothing was accepted, so no sim starts.
@@ -604,7 +645,7 @@ describe('the affiliates set for a Founder', () => {
     const rows = within(posts).getAllByRole('listitem');
     expect(rows.map(item => item.querySelector('[data-status]')?.textContent)).toEqual(['Accepted', 'Needs a correction', 'Rejected', 'Removed']);
     // The accepted one can be removed; one sent back, rejected or removed already only reads.
-    expect(rows.map(item => within(item).queryAllByRole('button').map(button => button.textContent))).toEqual([['See it on the dashboard', 'Add a caption and description', 'Remove post'], ['See it on the dashboard', 'Add a caption and description'], ['See it on the dashboard', 'Add a caption and description'], ['See it on the dashboard']]);
+    expect(rows.map(item => within(item).queryAllByRole('button').map(button => button.textContent))).toEqual([['See it on the dashboard', 'Add a caption and description', 'Replace picture', 'Remove post'], ['See it on the dashboard', 'Add a caption and description', 'Replace picture'], ['See it on the dashboard', 'Add a caption and description', 'Replace picture'], ['See it on the dashboard']]);
     expect(screen.queryByText('Open a post to check it, then accept it or ask for a change.')).toBeNull();
     // Each still opens where it went up.
     expect(within(posts).getAllByRole('link', { name: 'TikTok post (opens in a new tab)' })).toHaveLength(4);
@@ -1300,8 +1341,8 @@ describe('the Affiliates tab', () => {
     const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
     // The one accepted can only be removed; the one not checked yet carries its two answers.
     expect(within(posts).getAllByRole('listitem').map(item => item.textContent?.replace(/\s+/g, ' ').replace(/Handed in .*? ago|Handed in .*?(?=Accept|Add a caption)/, 'Handed in when'))).toEqual([
-      'Instagram post (opens in a new tab)See it on the dashboardHanded in whenAcceptedAdd a caption and descriptionRemove post',
-      'TikTok post (opens in a new tab)See it on the dashboardHanded in whenAdd a caption and descriptionAcceptAsk for a change',
+      'Instagram post (opens in a new tab)See it on the dashboardHanded in whenAcceptedAdd a caption and descriptionReplace pictureRemove post',
+      'TikTok post (opens in a new tab)See it on the dashboardHanded in whenAdd a caption and descriptionReplace pictureAcceptAsk for a change',
     ]);
     expect(within(posts).getByRole('link', { name: 'TikTok post (opens in a new tab)' }).getAttribute('href')).toBe('https://www.tiktok.com/@mayaspeaks/video/1');
     // Where nobody has accepted both ways yet, it says when posts can come in.
@@ -1393,7 +1434,7 @@ describe('the Affiliates tab', () => {
     expect(writes()).toEqual([
       ['POST', '/api/admin/post-submissions/s-1/decide', { outcome: 'ask_for_change', detail: 'Show the product in the first five seconds.' }],
     ]);
-    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['See it on the dashboard', 'Add a caption and description']);
+    expect(within(posts).getAllByRole('button').map(button => button.textContent)).toEqual(['See it on the dashboard', 'Add a caption and description', 'Replace picture']);
     expect((await screen.findByRole('status')).textContent).toBe('Maya was asked to change their TikTok post for Mohab.');
     expect(screen.getByText('The dashboard sim starts at Day 1 when a post is accepted.')).toBeTruthy();
   });

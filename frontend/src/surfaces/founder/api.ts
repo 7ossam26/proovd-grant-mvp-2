@@ -792,6 +792,11 @@ export interface FounderMatch {
    * them by. Optional for older replies.
    */
   showcase?: AffiliateShowcase;
+  /**
+   * The icons of their links, kept on their record when Admin added them (2026-12-03): each link's address to its icon.
+   * A link not in it shows its platform's own mark; nothing is fetched from their sites. Optional for older replies.
+   */
+  siteIcons?: Record<string, string>;
 }
 
 export const fetchMatches = (campaignId: string): Promise<{ matches: FounderMatch[] }> =>
@@ -1470,6 +1475,8 @@ export interface CreatorPostView {
   episode?: EpisodeView;
   /** The video from its page an accepted community post is shown by (2026-12-02). */
   chosenVideo?: ChosenVideoView;
+  /** A community post's own icon, on a community the dashboard has no mark for (2026-12-03). */
+  siteIcon?: string;
 }
 
 export interface PostArticleSummary {

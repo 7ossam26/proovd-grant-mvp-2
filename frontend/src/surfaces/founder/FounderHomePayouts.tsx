@@ -364,7 +364,7 @@ function PayoutsAllSet({ onDone }: { onDone: () => void }) {
     <img className="home-paid__logo" src="/assets/proovd-logo.svg" alt="Proovd" />
     <a className="home-paid__help" href="/support" onClick={event => event.stopPropagation()}>Help</a>
     <h1 className="home-paid__title">You’re all set to get paid!</h1>
-    <img className="home-paid__piggy" src="/assets/piggy.webp" alt="" />
+    <img className="home-paid__piggy" src="/assets/piggy-mint.webp" alt="" />
     <button type="button" className="home-paid__continue" onClick={finish}>Continue to Payouts</button>
   </div>;
 }

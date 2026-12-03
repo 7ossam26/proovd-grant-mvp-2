@@ -68,7 +68,7 @@
 .home-pay__withdrawal-amount { justify-self:end; color:#000; font-size:calc(27 * var(--p)); font-weight:600; font-variant-numeric:tabular-nums; }
 .home-pay__status { justify-self:end; display:inline-flex; align-items:center; gap:calc(10 * var(--p)); height:calc(44 * var(--p)); padding:0 calc(18 * var(--p)); border-radius:999px; font-size:calc(20 * var(--p)); font-weight:600; line-height:1; white-space:nowrap; }
 .home-pay__status.is-paid { background:#eff2f1; color:#5d6762; }
-.home-pay__status.is-paid svg { width:calc(14 * var(--p)); height:calc(14 * var(--p)); fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.home-pay__status.is-paid svg { flex:none; width:calc(20 * var(--p)); height:calc(20 * var(--p)); }
 .home-pay__status.is-moving { background:#d3fcc3; color:#013e17; }
 /* On its way: the dot breathes. */
 .home-pay__dot { width:calc(10 * var(--p)); height:calc(10 * var(--p)); border-radius:50%; background:#1fb873; animation:home-pay-blink 1.6s ease-in-out infinite; }
@@ -190,7 +190,7 @@ a.home-setup__stripe { text-decoration:none; }
   .home-pay__withdrawal-bank { grid-area:bank; font-size:12px; }
   .home-pay__withdrawal-amount { grid-area:amount; font-size:14px; }
   .home-pay__status { grid-area:status; gap:6px; height:24px; padding:0 10px; font-size:11px; }
-  .home-pay__status.is-paid svg { width:10px; height:10px; }
+  .home-pay__status.is-paid svg { width:14px; height:14px; }
   .home-pay__dot { width:7px; height:7px; }
   .home-pay .home-copy,
   .home-pay__title,

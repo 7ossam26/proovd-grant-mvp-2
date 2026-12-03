@@ -14,6 +14,7 @@ import { PanelShell } from './PanelShell.js';
 import { Directory } from './founders/Directory.js';
 import { PostsWaiting } from './founders/PostsWaiting.js';
 import type { AdminMatch, CampaignMatches, MatchPost } from './affiliates/api.js';
+import * as founderApi from '../../surfaces/founder/api.js';
 
 type SeenRequest = { url: string; method: string; body: Record<string, unknown> | null };
 let requests: SeenRequest[] = [];
@@ -80,12 +81,26 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
-    const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
+    const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : init?.body instanceof File ? { file: init.body.name } : null;
     requests.push({ url, method, body });
 
     if (url === '/api/admin/post-submissions/awaiting' && method === 'GET') return respond(200, { total, campaigns: {} });
     if (url === '/api/admin/founders' && method === 'GET') return respond(200, { founders });
     if (url === `/api/admin/campaigns/${CAMPAIGN}/matches` && method === 'GET') return respond(200, view);
+    // What a post says, and its picture, changed by Admin while it waits (2026-12-03).
+    const worded = /^\/api\/admin\/post-submissions\/([^/]+)\/words$/.exec(url);
+    if (worded && method === 'PATCH' && body) {
+      const words = { caption: (body['caption'] as string) || null, description: (body['description'] as string) || null };
+      view = { ...view, matches: view.matches.map((row) => ({ ...row, posts: row.posts.map((one) => (one.id === worded[1] ? { ...one, ...words } : one)) })) };
+      return respond(200, { post: { ...post({ id: worded[1]! }), ...words } });
+    }
+    const uploading = /^\/api\/admin\/post-submissions\/([^/]+)\/upload$/.exec(url);
+    if (uploading && method === 'POST' && body) {
+      return respond(200, { src: `/api/post-media/a-1/${String(body['hash'])}.png`, url: '/storage/incoming/post', requiredHeaders: {} });
+    }
+    if (url === '/storage/incoming/post' && method === 'PUT') return respond(201, {});
+    const pictured = /^\/api\/admin\/post-submissions\/([^/]+)\/media$/.exec(url);
+    if (pictured && method === 'PUT') return respond(200, { post: post({ id: pictured[1]! }) });
     const decided = /^\/api\/admin\/post-submissions\/([^/]+)\/decide$/.exec(url);
     if (decided && method === 'POST') {
       const status = body?.['outcome'] === 'accept' ? 'passed' : 'correction_needed';
@@ -210,6 +225,35 @@ describe('the posts to check on a Founder’s page', () => {
     await screen.findByRole('link', { name: /^Founders\W+1 post waiting for you to check$/ });
     await user.click(await screen.findByRole('button', { name: 'Accept' }));
     await waitFor(() => expect(screen.getByRole('link', { name: 'Founders' }).querySelector('.count-dot')).toBeNull());
+  });
+
+  it('changes what a waiting post says, and replaces its picture, from there (2026-12-03)', async () => {
+    // The owner: "admin should be able to edit these and replace the image itself".
+    const user = userEvent.setup();
+    // jsdom's files can't be read for their checksum; the browser's can.
+    vi.spyOn(founderApi, 'fileChecksum').mockResolvedValue('c'.repeat(64));
+    view = { matches: [match({ posts: [post({ caption: 'This caption is my caption for this post', description: 'This is my description' })] })], pool: [] };
+    render(<PostsWaiting campaignId={CAMPAIGN} founderName="Dana" />);
+    const block = await screen.findByRole('region', { name: 'Posts to check for Dana' });
+
+    await user.click(within(block).getByRole('button', { name: 'Edit caption and description' }));
+    const words = within(block).getByRole('form', { name: 'What TikTok post says' });
+    await user.clear(within(words).getByRole('textbox', { name: 'Caption' }));
+    await user.type(within(words).getByRole('textbox', { name: 'Caption' }), 'A better caption');
+    await user.click(within(words).getByRole('button', { name: 'Save' }));
+    expect(await within(block).findByRole('status')).toHaveTextContent('What Maya’s TikTok post says is saved.');
+    expect(await within(block).findByText('A better caption')).toBeInTheDocument();
+
+    await user.upload(within(block).getByLabelText('New picture for TikTok post'), new File([new Uint8Array([1, 2, 3])], 'cover.png', { type: 'image/png' }));
+    expect(await within(block).findByText('Maya’s TikTok post has its new picture.')).toBeInTheDocument();
+    expect(writes().map(([method, url]) => `${method} ${url}`)).toEqual([
+      'PATCH /api/admin/post-submissions/s-1/words',
+      'POST /api/admin/post-submissions/s-1/upload',
+      'PUT /storage/incoming/post',
+      'PUT /api/admin/post-submissions/s-1/media',
+    ]);
+    // Still waiting: its two answers are where they were.
+    expect(within(block).getByRole('button', { name: 'Accept' })).toBeInTheDocument();
   });
 
   it('shows what the affiliate wrote about a post handed in as a file, which has no link to read it by', async () => {

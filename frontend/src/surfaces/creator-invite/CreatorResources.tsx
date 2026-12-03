@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, ty
 import { createPortal } from 'react-dom';
 import { SupportBookReader, type BookOrigin, type SupportBook } from '../founder-flow/SupportBookReader.js';
 import '../founder-flow/support-bookshelf.css';
-import { CreatorPhoto, inviteGsap } from './InviteChrome.js';
+import { CreatorPhoto, inviteGsap, type GsapTimeline } from './InviteChrome.js';
 import { onScreen } from './card-reveal.js';
 import { Blank, CREATOR_GUIDES, GuideWords, guidesCsv, type CreatorGuide } from './creator-guides.js';
 import { slugOf } from './campaign-manage-data.js';
@@ -10,6 +10,7 @@ import { saveFile } from './zip.js';
 import type { Invite } from './invite.js';
 import { useScrollToHash } from './scroll-to-hash.js';
 import './creator-resources.css';
+import { CheckMark } from '../../components/CheckMark.js';
 
 /**
  * Resources: Proovd's own help for selling, the same for every campaign.
@@ -20,7 +21,13 @@ import './creator-resources.css';
  */
 export function CreatorResources({ invite }: { invite: Invite }) {
   const root = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => (root.current ? arrive(root.current) : undefined), []);
+  useLayoutEffect(() => {
+    const page = root.current;
+    if (!page) return undefined;
+    const intro = arrive(page);
+    const rest = unfold(page);
+    return () => { intro?.(); rest?.(); };
+  }, []);
   // A task on Money made opens the answers for the comments (`#asks`).
   useScrollToHash();
   return <div className="ci-resources" ref={root}>
@@ -49,16 +56,16 @@ const BEATS: readonly { title: string; line: string; say: ReactNode; sticker: st
     title: 'Introduce your partner',
     line: 'Start with the founder, not the app. Say who they are, why you said yes to working with them, and how you’re working together. Only say what’s true: if you’ve talked with them, say so; if what won you over was their pitch, say what in it did.',
     say: <>I’m partnering with <Blank>the founder</Blank> on <Blank>the app</Blank>. I said yes because <Blank>what won you over</Blank>.</>,
-    sticker: '/assets/sticker-problem.webp',
-    tall: 236,
+    sticker: '/assets/beat-partner.webp',
+    tall: 190,
     tilt: '-7deg',
   },
   {
     title: 'Show what they’re building',
     line: 'Show their demo or mockups, and say what problem it fixes, in your viewers’ words.',
     say: <>If you’ve ever <Blank>lost a night to editing</Blank>, this is for you. Here’s what it’ll do.</>,
-    sticker: '/assets/founder-home/post-course-sticker.webp',
-    tall: 220,
+    sticker: '/assets/beat-building.webp',
+    tall: 190,
     tilt: '5deg',
   },
   {
@@ -72,15 +79,15 @@ const BEATS: readonly { title: string; line: string; say: ReactNode; sticker: st
     line: 'It’s the first thing viewers wonder, so tell them before they ask. Use your campaign’s goal for the number.',
     // The $3 holds their spot until the app is out, and the rest is paid once it works (2026-11-29, the owner's words).
     say: <>You pay nothing today, and nothing at all unless <Blank>300</Blank> people pre-order. Then it’s $3 to hold your spot until the app is out. Once it’s out and fully working, you pay the rest, unless you cancel.</>,
-    sticker: '/assets/piggy.webp',
-    tall: 168,
+    sticker: '/assets/beat-costs.webp',
+    tall: 186,
     tilt: '-5deg',
   },
   {
     title: 'Make it easy',
     line: 'Say where your link is and when pre-orders close. Your link is how they reserve, and how your reservations count.',
     say: <>Link’s in my bio. Pre-orders close <Blank>the close date</Blank>.</>,
-    sticker: '/assets/pie-cursor.webp',
+    sticker: '/assets/beat-easy.webp',
     tall: 200,
     tilt: '7deg',
   },
@@ -249,7 +256,7 @@ function Library() {
  * The guides on a shelf, covers out. One lifts as it's pointed at; pressed,
  * it flies off the shelf into the founder flow's reader and opens, and flies
  * back when it's closed. On a phone it opens as one page. Each downloads as a
- * CSV from under it. Resources has it under the library's title; a founder's
+ * CSV from under it, its button saying just Download. Resources has it under the library's title; a founder's
  * pitch and application have it in what Proovd made ready (2026-11-30). The
  * reader is drawn on the page itself, so a frame it sits in can't hold it.
  */
@@ -281,11 +288,11 @@ export function GuideShelf() {
           aria-label={saved === guide.id ? `${guide.title} downloaded` : `Download ${guide.title} as CSV`}
           onClick={() => download(guide.id, [guide], `proovd-${slugOf(guide.title)}.csv`)}
         >
-          {saved === guide.id ? <CheckIcon /> : <DownloadIcon />}<span aria-hidden="true">{saved === guide.id ? 'Downloaded' : <><span className="ci-book__csv-verb">Download </span>CSV</>}</span>
+          {/* Just "Download" under each book (owner, 2026-12-03); what it gives is still a CSV, as a screen reader hears. */}
+          {saved === guide.id ? <CheckIcon /> : <DownloadIcon />}<span aria-hidden="true">{saved === guide.id ? 'Downloaded' : 'Download'}</span>
         </button>
       </li>)}
     </ul>
-    <Tones />
     {reading && createPortal(<SupportBookReader
       className="ci-guide-reader"
       book={reading.book}
@@ -305,57 +312,30 @@ function DownloadIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg>;
 }
 function CheckIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
+  return <CheckMark />;
 }
 
-/** A guide's cover, drawn as the founder flow's support books are, at whatever size it's given. */
+/**
+ * A guide's cover, drawn as the founder flow's support books are, at whatever size it's given. Its stickers are black
+ * and white, laid on with plus-lighter (owner, 2026-12-03): their black adds nothing, so the drawing is the cover's own
+ * colour, and their white stays white (creator-resources.css).
+ */
 function GuideCover({ guide }: { guide: CreatorGuide }) {
-  const { sticker } = guide;
   return <div className="ci-cover" style={{ '--cover': guide.color } as CSSProperties} aria-hidden="true">
     <div className="ci-cover__words">
       <span className="ci-cover__author">Seif Shahin</span>
       <span className="ci-cover__title">{guide.title}</span>
       <span className="ci-cover__kind">Proovd Creator Guide</span>
     </div>
-    <img
+    {guide.stickers.map((sticker, index) => <img
+      key={index}
       className="ci-cover__sticker"
       src={sticker.src}
       alt=""
-      style={{ left: sticker.left, bottom: sticker.bottom, width: sticker.width, rotate: sticker.turn, filter: `url(#ci-tone-${guide.id})` }}
-    />
+      style={{ left: sticker.left, bottom: sticker.bottom, width: sticker.width, rotate: sticker.turn }}
+    />)}
   </div>;
 }
-
-/**
- * Each cover's sticker in that cover's colour, as on the founder flow's books:
- * the flocked green made grey, its drawing turned the cover's colour and the
- * sticker itself kept white.
- */
-function Tones() {
-  return <svg className="ci-tones" aria-hidden="true" focusable="false">
-    <defs>{CREATOR_GUIDES.map(guide => {
-      const [r, g, b] = [1, 3, 5].map(at => (parseInt(guide.color.slice(at, at + 2), 16) / 255).toFixed(3));
-      return <filter key={guide.id} id={`ci-tone-${guide.id}`} colorInterpolationFilters="sRGB">
-        <feColorMatrix type="matrix" values=".2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 0 0 0 1 0" />
-        <feComponentTransfer>
-          <feFuncR type="linear" slope={TONE_SLOPE} intercept={TONE_INTERCEPT} />
-          <feFuncG type="linear" slope={TONE_SLOPE} intercept={TONE_INTERCEPT} />
-          <feFuncB type="linear" slope={TONE_SLOPE} intercept={TONE_INTERCEPT} />
-        </feComponentTransfer>
-        <feComponentTransfer>
-          <feFuncR type="table" tableValues={`${r} 1`} />
-          <feFuncG type="table" tableValues={`${g} 1`} />
-          <feFuncB type="table" tableValues={`${b} 1`} />
-        </feComponentTransfer>
-      </filter>;
-    })}</defs>
-  </svg>;
-}
-/* Grey up to the drawing's lightest green is the cover's colour; from there to the sticker's white it fades to white. */
-const TONE_FROM = 0.8;
-const TONE_TO = 0.95;
-const TONE_SLOPE = 1 / (TONE_TO - TONE_FROM);
-const TONE_INTERCEPT = -TONE_FROM / (TONE_TO - TONE_FROM);
 
 /* ── Arriving ───────────────────────────────────────────────────────────── */
 
@@ -384,4 +364,93 @@ function arrive(page: HTMLElement): (() => void) | undefined {
   if (beats.length) intro.fromTo(beats, { y: 70, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.9, stagger: 0.07 }, 0.36);
   if (stickers.length) intro.fromTo(stickers, { scale: 1.5, rotation: -14, autoAlpha: 0 }, { scale: 1, rotation: 0, autoAlpha: 1, duration: 0.55, ease: 'back.out(1.8)', stagger: 0.07 }, 0.52);
   return () => { intro.kill(); finish(); };
+}
+
+/**
+ * The rest of the page comes in as it comes into view, once each (2026-12-03, the owner: "animate everything on this
+ * page in smooth and in a way that has personality but is not tacky"), each part in a way of its own: a step's card
+ * rises and its sticker lands on it, as the ones at the top do; a section's title and the line under it rise; a
+ * question arrives as a thread does, the viewer's comment from the left, its heart popping, then the Creator's reply
+ * from the right a beat later; the library's books drop onto their shelf one after another, rocking as they land, and
+ * their Downloads come up under them. What is on screen as the page opens comes in just after the title.
+ */
+function unfold(page: HTMLElement): (() => void) | undefined {
+  const gsap = inviteGsap();
+  if (!gsap || typeof IntersectionObserver === 'undefined') return undefined;
+  type Scene = { hidden: Element[]; moved: Element[]; play: (timeline: GsapTimeline) => void };
+  const scenes = new Map<Element, Scene>();
+  const all = (root: ParentNode, selector: string) => Array.from(root.querySelectorAll(selector));
+  const present = (...items: (Element | null)[]) => items.filter((item): item is Element => item !== null);
+
+  for (const beat of all(page, '.ci-beat')) {
+    // The ones on screen now arrive with the title (`arrive`).
+    if (onScreen(beat)) continue;
+    const sticker = beat.querySelector('.ci-beat__sticker');
+    scenes.set(beat, { hidden: [beat], moved: present(beat, sticker), play: timeline => {
+      timeline.fromTo(beat, { y: 70, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.9, ease: 'expo.out' }, 0);
+      if (sticker) timeline.fromTo(sticker, { scale: 1.5, rotation: -14, autoAlpha: 0 }, { scale: 1, rotation: 0, autoAlpha: 1, duration: 0.55, ease: 'back.out(1.8)' }, 0.16);
+    } });
+  }
+  for (const head of all(page, '.ci-resources__head')) {
+    const parts = Array.from(head.children);
+    scenes.set(head, { hidden: parts, moved: parts, play: timeline => {
+      timeline.fromTo(parts, { y: 28, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.8, ease: 'expo.out', stagger: 0.08 }, 0);
+    } });
+  }
+  for (const ask of all(page, '.ci-ask')) {
+    const comment = ask.querySelector('.ci-ask__comment');
+    const heart = ask.querySelector('.ci-ask__likes');
+    const reply = ask.querySelector('.ci-ask__reply');
+    scenes.set(ask, { hidden: [ask], moved: present(ask, comment, heart, reply), play: timeline => {
+      timeline.fromTo(ask, { y: 46, scale: 0.97, autoAlpha: 0 }, { y: 0, scale: 1, autoAlpha: 1, duration: 0.9, ease: 'expo.out' }, 0);
+      if (comment) timeline.fromTo(comment, { x: -26, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: 0.7, ease: 'expo.out' }, 0.12);
+      if (heart) timeline.fromTo(heart, { scale: 0.4, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.6, ease: 'back.out(3)' }, 0.42);
+      if (reply) timeline.fromTo(reply, { x: 26, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: 0.75, ease: 'expo.out' }, 0.55);
+    } });
+  }
+  const note = page.querySelector('.ci-asks__note');
+  if (note) scenes.set(note, { hidden: [note], moved: [note], play: timeline => {
+    timeline.fromTo(note, { y: 18, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.7, ease: 'expo.out' }, 0);
+  } });
+  for (const shelf of all(page, '.ci-shelf')) {
+    const books = all(shelf, '.ci-book__lift');
+    const downloads = all(shelf, '.ci-book__csv');
+    const moved = [...books, ...downloads];
+    scenes.set(shelf, { hidden: moved, moved, play: timeline => {
+      books.forEach((book, index) => timeline.fromTo(
+        book,
+        { y: -64, rotation: index % 2 ? 5 : -5, transformOrigin: '50% 100%', autoAlpha: 0 },
+        { y: 0, rotation: 0, autoAlpha: 1, duration: 0.85, ease: 'back.out(1.5)' },
+        index * 0.09,
+      ));
+      timeline.fromTo(downloads, { y: 10, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.5, ease: 'power3.out', stagger: 0.06 }, 0.45);
+    } });
+  }
+  if (!scenes.size) return undefined;
+
+  const everything = [...new Set([...scenes.values()].flatMap(scene => [...scene.hidden, ...scene.moved]))];
+  gsap.set([...scenes.values()].flatMap(scene => scene.hidden), { autoAlpha: 0 });
+  const running: GsapTimeline[] = [];
+  let first = true;
+  const observer = new IntersectionObserver(entries => {
+    // Several coming into view together follow one another; the first lot waits for the title.
+    let order = 0;
+    for (const entry of entries) {
+      const scene = entry.isIntersecting ? scenes.get(entry.target) : undefined;
+      if (!scene) continue;
+      observer.unobserve(entry.target);
+      scenes.delete(entry.target);
+      const timeline = gsap.timeline({ delay: (first ? 0.35 : 0) + order * 0.1, onComplete: () => gsap.set(scene.moved, { clearProps: 'transform,transformOrigin,opacity,visibility' }) });
+      scene.play(timeline);
+      running.push(timeline);
+      order += 1;
+    }
+    first = false;
+  }, { threshold: 0.12, rootMargin: '0px 0px -5% 0px' });
+  for (const target of scenes.keys()) observer.observe(target);
+  return () => {
+    observer.disconnect();
+    running.forEach(timeline => timeline.kill());
+    gsap.set(everything, { clearProps: 'transform,transformOrigin,opacity,visibility' });
+  };
 }

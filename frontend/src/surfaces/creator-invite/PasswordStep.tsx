@@ -66,7 +66,7 @@ function PasswordFields({ invite }: { invite: Invite }) {
   // entrance stops once a field is used, and a tap on the other field moves the caret without scrolling.
   const stopArrival = useRef<() => void>(() => {});
   useLayoutEffect(() => {
-    stopArrival.current = stageRelayIn(root.current, 1, ['art', 'content']);
+    stopArrival.current = stageRelayIn(root.current, 1, ['art', 'head', 'body', 'hint']);
     return () => stopArrival.current();
   }, []);
 
@@ -105,10 +105,14 @@ function PasswordFields({ invite }: { invite: Invite }) {
     <KeyboardHost>
     <div className="ff-draft-pw" ref={root}>
       <div className="ff-draft-pw__layout">
+        {/* The picture beside the form: desktop only (draft-password.css). */}
         <div className="ff-draft-pw__placeholder" data-stage-anim="art" aria-hidden="true" />
-        <section className="ff-draft-pw__content" data-kb-group data-kb-fit data-stage-anim="content" data-strong={strong || undefined} aria-labelledby="ci-password-heading">
-          <h1 id="ci-password-heading">Don’t lose your progress!</h1>
-          <p className="ff-draft-pw__intro">Set a password to access your last save point and later on your dashboard</p>
+        <section className="ff-draft-pw__content" data-kb-group data-kb-fit data-strong={strong || undefined} aria-labelledby="ci-password-heading">
+          {/* The heading and the line under it arrive as one: on phones the line has a CSS fade of its own. */}
+          <div data-stage-anim="head">
+            <h1 id="ci-password-heading">Don’t lose your progress!</h1>
+            <p className="ff-draft-pw__intro">Set a password to access your last save point and later on your dashboard</p>
+          </div>
           <form
             onFocus={() => stopArrival.current()}
             onPointerDown={event => {
@@ -130,7 +134,7 @@ function PasswordFields({ invite }: { invite: Invite }) {
             setConfirmation('');
             leave(root.current, invitePath('match', invite.token));
           }}>
-            <div className="ff-draft-pw__fields">
+            <div className="ff-draft-pw__fields" data-stage-anim="body">
               <div className="ff-draft-pw__field">
                 <div className="ff-draft-pw__label-row">
                   <label htmlFor="ci-new-password">New Password</label>
@@ -162,7 +166,7 @@ function PasswordFields({ invite }: { invite: Invite }) {
             {madeAs && <p className="ff-draft-pw__error" role="alert">
               Your account is made, but signing you in didn’t go through. <Link to={`/signin?next=${encodeURIComponent(invitePath('match', ACCOUNT_TOKEN))}`}>Sign in</Link> with {madeAs} and the password you just set.
             </p>}
-            <div className="ff-draft-pw__completion">
+            <div className="ff-draft-pw__completion" data-stage-anim="hint">
               {strong ? <button className="ff-draft-pw__continue" type="submit" disabled={!ready || !!madeAs}>{continuing ? (invite.sample ? 'Continuing…' : 'Making your account…') : 'Continue'}</button> : requirementList()}
             </div>
           </form>

@@ -38,6 +38,8 @@ export interface PreviewPost {
   episode?: EpisodeView | null | undefined;
   /** The video from its page a community's post is shown by (2026-12-02). */
   chosenVideo?: ChosenVideoView | null | undefined;
+  /** A community post's own icon (2026-12-03). */
+  siteIcon?: string | null | undefined;
 }
 
 /** Who handed it in, as Admin's lists hold them. */
@@ -69,6 +71,7 @@ export function DashboardPreview({ post, maker, note, onClose }: {
     xPost: post.xPost ?? null,
     episode: post.episode ?? null,
     chosenVideo: post.chosenVideo ?? null,
+    siteIcon: post.siteIcon ?? null,
   }, { place: 0, handle: maker.handle?.trim() || maker.name, platform: maker.platform, photo: maker.photo });
   const format = formatOf(real);
   const tile = realTileParts(real, format);

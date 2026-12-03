@@ -601,7 +601,6 @@ describe('Founder invitation email uses the compact approved copy and one primar
       senderEmail: 'ada@proovd.co',
       expectedSetupTime: 'two hours',
       draftUrl: 'https://app.proovd.co/draft/abc',
-      artUrl: 'https://app.proovd.co/assets/email-invite-email.png',
       logoUrl: 'https://app.proovd.co/assets/proovd-logo.png',
       reference: 'campaign-1',
       supportEmail: 'support@proovd.co',

@@ -3,10 +3,12 @@ import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
 import { compressionAssets } from './compression/build.mjs';
 import { derivedPictures } from './derived-pictures/plugin.mjs';
+import { campaignHeroCards } from './campaign-hero/plugin.mjs';
 
 export default defineConfig({
   // derivedPictures: the avatars' round and square versions, drawn from their cut-outs (derived-pictures/).
-  plugins: [react(), compressionAssets(), derivedPictures()],
+  // campaignHeroCards: the campaign page's hero previews as the dashboard's cards, bundled for the page (campaign-hero/).
+  plugins: [react(), compressionAssets(), derivedPictures(), campaignHeroCards()],
 
   // frontend/public/ is served verbatim — GSAP vendor files, proovd.css, and
   // proovd-motion.js must not be bundled or transformed (DNA §6.7).

@@ -1,7 +1,7 @@
 (() => {
  'use strict';
  const variants=window.ClipzyFundingVariants||[],key=window.ProovdCampaignScope.key('funding-variant');
- const sample=Object.freeze({count:412,goal:500,days:8,percent:82.4,avatars:['/assets/founder-home/charles-post-2.webp','/assets/founder-home/post-consulting-face.webp']});
+ const sample=Object.freeze({count:412,goal:500,days:8,percent:82.4,avatars:['/assets/founder-home/creator-bubblebudget.webp','/assets/founder-home/post-consulting-face.webp']});
  // A Founder's campaign shows its own threshold and its real backer count —
  // "Be the first" at zero, never a sample number (§30) — and a deadline only
  // once a close date exists.

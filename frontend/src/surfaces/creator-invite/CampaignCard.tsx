@@ -13,11 +13,12 @@ import { FounderFace } from './PitchStep.js';
 import { AdminRequestError } from '../../features/admin/api.js';
 import { POST_CAPTION_MAX, POST_CHANNEL_NAMES, POST_DESCRIPTION_MAX, POST_PLATFORMS, startingPlatform, canHandInPosts, earnedFrom, handInPost, platformOfLink, statusWord, writesAbout, type Pitch, type PostPlatform } from './pitches.js';
 import { tourNote } from '../tour/tour.js';
-import { NO_CROPS, pictureFramesOf, type LayoutCrops } from '../../components/PictureCrop.js';
-import { FilePictureCrop, PagePicturePicker, isPictureChoice, isPictureFile, type PictureChoice } from './PostPicturePicker.js';
-import type { ThumbnailCrop } from '@proovd/shared';
+import { PagePicturePicker, isPictureChoice, type PictureChoice } from './PostPicturePicker.js';
+import { FilePreview } from '../../components/PostContent.js';
+import { POST_FILE_TYPES, postFileExtension, type ThumbnailCrop } from '@proovd/shared';
 import { revealBelow } from './reveal-below.js';
 import './campaign-card.css';
+import { CheckMark } from '../../components/CheckMark.js';
 
 /*
  * A campaign on Management, everything the Creator needs from the outside:
@@ -302,10 +303,8 @@ export function PostForm({ pitch, initial, opened = false, allowUpload = false, 
   onHandIn: (post: { url: string; platform: PostPlatform; at: string; caption?: string; description?: string; picture?: string | null; pictureCrop?: ThumbnailCrop; pictureCropTile?: ThumbnailCrop; video?: PageVideo }) => void | Promise<void>;
 }) {
   const [file, setFile] = useState<File | null>(null);
-  // A newsletter's picture, as they choose it from its page (2026-12-01), and how a picture is framed.
+  // A newsletter's picture, as they choose it from its page (2026-12-01). Nothing is framed here since 2026-12-03.
   const [pictureChoice, setPictureChoice] = useState<PictureChoice | null>(null);
-  // How its picture is framed in each of the dashboard's two places (2026-12-02): Live Posts, and Active posts.
-  const [crops, setCrops] = useState<LayoutCrops>(NO_CROPS);
   const [caption, setCaption] = useState('');
   const [description, setDescription] = useState('');
   const [platform, setPlatform] = useState(initial);
@@ -388,7 +387,10 @@ export function PostForm({ pitch, initial, opened = false, allowUpload = false, 
   // newsletters but they make you choose a pic or video on the page and put captions on them or videos no caption").
   const community = platform === 'community';
   const pagePicture = allowUpload && (platform === 'newsletter' || community) && !file && platformOfLink(link.trim()) !== null;
-  const filePicture = isPictureFile(file);
+  // An uploaded picture or video is shown whole beside what they write about it (2026-12-03, the owner: "remove the
+  // crop editor, just show the user their image or video and the caption description fields beside it").
+  const fileExtension = file ? postFileExtension(file.name) : null;
+  const fileMedia = !!file && !postFileProblem(file) && !!fileExtension && /^(image|video)\//.test(POST_FILE_TYPES[fileExtension]);
   const showsPreview = !file && !!platformOfLink(link.trim()) && platform !== 'newsletter';
   const reading = (showsPreview && readingPreview) || (pagePicture && readingPictures);
   // A file, as soon as it is chosen; a link whose preview needs no reading (a player, a file), as soon as it shows.
@@ -423,9 +425,7 @@ export function PostForm({ pitch, initial, opened = false, allowUpload = false, 
         : community && !pictureChoice ? undefined
         : null;
       const video = pagePicture && pictureChoice?.kind === 'video' ? pictureChoice.video : undefined;
-      const pictured = filePicture || (pagePicture && isPictureChoice(pictureChoice));
-      const framed = pictured ? { ...(crops.live ? { pictureCrop: crops.live } : {}), ...(crops.tile ? { pictureCropTile: crops.tile } : {}) } : {};
-      await onHandIn({ url, platform, at: new Date().toISOString(), ...words, ...(picture !== undefined ? { picture } : {}), ...framed, ...(video ? { video } : {}) });
+      await onHandIn({ url, platform, at: new Date().toISOString(), ...words, ...(picture !== undefined ? { picture } : {}), ...(video ? { video } : {}) });
     } catch (caught: unknown) {
       const detail = caught instanceof AdminRequestError ? caught.detail : null;
       setProblem([detail?.whatHappened, detail?.next].filter(Boolean).join(' ') || (caught instanceof Error ? caught.message : 'Your post was not handed in. Try again.'));
@@ -435,9 +435,9 @@ export function PostForm({ pitch, initial, opened = false, allowUpload = false, 
     }
   };
 
-  // Where there is a picture to choose or frame, Submit waits under it, the card's width (2026-12-02, the owner: "put it
-  // middle down under the crop editor and make it the width of the thing"), so it is pressed once the picture is seen.
-  const pictureSection = filePicture || pagePicture;
+  // Where there is a picture to choose, or a file's picture or video to see, Submit waits under it at its width (2026-12-02,
+  // the owner: "put it middle down under the crop editor and make it the width of the thing").
+  const pictureSection = fileMedia || pagePicture;
   const submit = (wide: boolean) => <button type="submit" className={`ci-ccard__send${wide ? ' ci-ccard__send--wide' : ''}`} disabled={sending || reading}>
     {sending ? 'Submitting…' : wide ? 'Submit post' : 'Submit'}{wide ? null : <span className="sr-only"> post</span>}
   </button>;
@@ -486,23 +486,24 @@ export function PostForm({ pitch, initial, opened = false, allowUpload = false, 
       />
       {actions}
     </div>
-    {allowUpload && <PostFilePicker file={file} preview={!filePicture} disabled={sending} onChange={next => { setFile(next); setCrops(NO_CROPS); setProblem(next && postFileProblem(next)); }} />}
-    {/* What they write about it comes before its picture's framing and Submit (2026-12-02, the owner: "move this above the
-        submit button and crop editor"). */}
-    {writesAbout(platform, !!file) && <PostWords caption={caption} description={description} founder={pitch.founder} disabled={sending} onCaption={setCaption} onDescription={setDescription} />}
-    {filePicture && <FilePictureCrop file={file} frames={pictureFramesOf(platform)} crops={crops} disabled={sending} onCrops={setCrops} footer={submit(true)} />}
+    {allowUpload && <PostFilePicker file={file} preview={!fileMedia} disabled={sending} onChange={next => { setFile(next); setProblem(next && postFileProblem(next)); }} />}
+    {/* Their picture or video on the left, what they write about it on the right, Submit under both (2026-12-03). */}
+    {fileMedia && file ? <section className="ci-post-media" aria-label="Your post">
+      <div className="ci-post-media__file"><FilePreview key={file.name + file.lastModified} file={file} /></div>
+      {writesAbout(platform, true) ? <PostWords caption={caption} description={description} founder={pitch.founder} disabled={sending} onCaption={setCaption} onDescription={setDescription} /> : null}
+      <div className="ci-post-media__foot">{submit(true)}</div>
+    </section>
+      // What they write about any other post comes before Submit (2026-12-02, the owner: "move this above the submit button").
+      : writesAbout(platform, !!file) && <PostWords caption={caption} description={description} founder={pitch.founder} disabled={sending} onCaption={setCaption} onDescription={setDescription} />}
     {pagePicture && <PagePicturePicker
       associationId={pitch.id}
       link={link.trim()}
       founder={pitch.founder}
       choice={pictureChoice}
-      crops={crops}
       disabled={sending}
-      onChoice={choice => { setPictureChoice(choice); if (choice?.kind === 'upload') reveal('.ci-picture__framing'); }}
-      onCrops={setCrops}
+      onChoice={setPictureChoice}
       onReading={onPicturesReading}
       community={community}
-      {...(community ? { frames: pictureFramesOf('community') } : {})}
       caption={community ? <label className="ci-post-words__field">
         <span>Caption</span>
         <input type="text" maxLength={POST_CAPTION_MAX} value={caption} disabled={sending} placeholder="What the picture says, in a line" onChange={event => setCaption(event.target.value)} />
@@ -562,8 +563,9 @@ export const revealCampaigns = (list: HTMLElement) => revealCards(list, '.ci-cca
 export function CopyIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5" /><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2" /></svg>;
 }
+/** Proovd's check (components/CheckMark.tsx), in the colour of what it sits in. */
 export function CheckIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
+  return <CheckMark />;
 }
 function PlusIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;

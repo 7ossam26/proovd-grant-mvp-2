@@ -1,4 +1,6 @@
-.ff-payment-welcome { position:fixed; inset:0; z-index:50; overflow:hidden; background:#5aaff9 url('/assets/creator-invite/sky.webp') center/100% 100% no-repeat; font-family:'Satoshi',sans-serif; color:#001708; }
+.ff-payment-welcome { position:fixed; inset:0; z-index:50; overflow:hidden; background:#5aaff9 url('/assets/payment-welcome/sky.webp') center/100% 100% no-repeat; font-family:'Satoshi',sans-serif; color:#001708; }
+/* Its own sky (2026-12-03): the one above on desktop, and a tall one for phones held upright, clouds in its corners. */
+@media (max-width:600px) { .ff-payment-welcome { background-image:url('/assets/payment-welcome/sky-phone.webp'); } }
 .ff-payment-welcome__stage { position:absolute; left:50%; top:50%; width:2048px; height:1268px; transform:translate(-50%,-50%) scale(var(--welcome-scale,1)); }
 .ff-payment-welcome__receipt { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; gap:.28em; color:#fafafa; font-size:128px; font-weight:700; white-space:nowrap; letter-spacing:0; animation:payment-receipt-leave .5s 1.6s cubic-bezier(.55,0,.8,.2) forwards; }
 .ff-payment-welcome__word { display:inline-block; transform-origin:50% 100%; animation:payment-word .52s calc(.08s + var(--i) * .075s) cubic-bezier(.34,1.56,.64,1) backwards; }

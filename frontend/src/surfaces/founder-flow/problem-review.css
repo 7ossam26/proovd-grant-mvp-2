@@ -49,6 +49,8 @@
   vertical-align: -2.1cqw;
   margin: 0 1.25cqw;
 }
+/* The talking sticker's clip is only read from (ClipSticker); the canvas is what shows. */
+.ff-prob--reference .ff-prob__clip { position: absolute; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
 /* Phones put the sticker after the last word instead; that copy is hidden
    here, and the phone block swaps which one shows. */
 .ff-prob--reference .ff-prob__end-sticker { display: none; }

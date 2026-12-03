@@ -2,19 +2,18 @@
  * A post's picture, as its affiliate chooses it as they hand it in (2026-12-01, the owner: "when its a newsletter I
  * want it to not have a caption or description instead I want you to scrape for all pics on that wesbite and let the
  * affiliate choose a pic or if for some reaosn you can't read any pic off for them to upload if they don't then use the
- * placeholder also add the pic cropping editor to the affiliate and admin side of all pics uploaded").
+ * placeholder also add the pic cropping editor to the affiliate and admin side of all pics uploaded"). Since 2026-12-03
+ * the affiliate frames nothing (the owner: "remove the crop editor"): Admin still can.
  *
  * For a newsletter's link: the pictures on its page, read through Proovd, the page's own chosen one first and picked
  * to begin with; then one of their own to upload, and no picture at all, which is the dashboard's typewriter. A page
- * with none to read starts on no picture, with the upload beside it. Whatever is picked can be framed as Live Posts
- * draws it (`PictureCrop`). A file handed in as the post itself, when it is a picture, is framed the same way.
+ * with none to read starts on no picture, with the upload beside it.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { ThumbnailCrop } from '@proovd/shared';
-import { LayoutCrop, NO_CROPS, type LayoutCrops, type PictureFrame, type PictureLayout } from '../../components/PictureCrop.js';
 import { fetchPagePictures, pagePictureSrc, type PageVideo } from '../creator/api.js';
 import { WRITTEN_NO_PICTURE } from '../founder/founder-home-data.js';
 import './post-picture.css';
+import { CheckMark } from '../../components/CheckMark.js';
 
 /**
  * What a post is shown with: one of its page's pictures, one they upload, or none (a newsletter's placeholder); or, for
@@ -46,7 +45,7 @@ function useFileAddress(file: File | null): string | null {
   return address && address.file === file ? address.url : null;
 }
 
-export function PagePicturePicker({ associationId, link, founder, choice, crops, disabled, onChoice, onCrops, onReading, footer, community = false, frames = { live: 'strip', tile: 'side' }, caption }: {
+export function PagePicturePicker({ associationId, link, founder, choice, disabled, onChoice, onReading, footer, community = false, caption }: {
   associationId: string;
   /**
    * A community's page (2026-12-02, the owner: "make you choose a pic or video on the page and put captions on them or
@@ -54,26 +53,18 @@ export function PagePicturePicker({ associationId, link, founder, choice, crops,
    * picture". A picture chosen is captioned (`caption`, under its framing); a video is not.
    */
   community?: boolean;
-  /** The frames its picture is framed in, as the dashboard draws this kind of post. */
-  frames?: Record<PictureLayout, PictureFrame>;
   caption?: ReactNode;
   /** The newsletter's link, as typed: read once it is a whole web address and has rested. */
   link: string;
   founder: string | null;
   choice: PictureChoice | null;
-  /** How it is framed in each of the dashboard's two places (2026-12-02). */
-  crops: LayoutCrops;
   disabled: boolean;
   onChoice: (choice: PictureChoice) => void;
-  onCrops: (crops: LayoutCrops) => void;
   /** Told while the page's pictures are being read, and when they are in (2026-12-02): Submit waits for them. */
   onReading?: (reading: boolean) => void;
   /** What closes the card: the way to hand the post in (2026-12-02). */
   footer?: ReactNode;
 }) {
-  const latestCrops = useRef(crops);
-  latestCrops.current = crops;
-  const reframe = (layout: PictureLayout, crop: ThumbnailCrop | null) => onCrops({ ...latestCrops.current, [layout]: crop });
   const [pictures, setPictures] = useState<string[] | null>(null);
   const [videos, setVideos] = useState<PageVideo[]>([]);
   const [broken, setBroken] = useState<ReadonlySet<string>>(() => new Set());
@@ -116,19 +107,14 @@ export function PagePicturePicker({ associationId, link, founder, choice, crops,
     // A community's page with no picture starts on its first video; one with neither waits for an upload.
     const first: PictureChoice | null = shown[0] ? { kind: 'page', url: shown[0] } : community ? (videos[0] ? { kind: 'video', video: videos[0] } : null) : { kind: 'none' };
     if (first) onChoice(first);
-    onCrops(NO_CROPS);
     // Only what can be picked changes this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pictures, broken]);
 
-  const pick = (next: PictureChoice) => {
-    onChoice(next);
-    onCrops(NO_CROPS);
-  };
-  const chosenSrc = choice?.kind === 'page' ? pagePictureSrc(associationId, choice.url) : choice?.kind === 'upload' ? uploadAddress : null;
+  const pick = (next: PictureChoice) => onChoice(next);
 
   // As the dashboard's own sections are (2026-12-02, the owner: "make this entire section feel like proovd"): a white
-  // card, its name and what to do, the way to the post itself at its right, then the choices and the framing.
+  // card, its name and what to do, the way to the post itself at its right, then the choices.
   return <section className="ci-picture ci-picture--card" aria-label="Its picture">
     <div className="ci-picture__head">
       <div className="ci-picture__words">
@@ -217,53 +203,20 @@ export function PagePicturePicker({ associationId, link, founder, choice, crops,
         if (isPictureFile(file)) pick({ kind: 'upload', file });
       }}
     />
-    {chosenSrc ? <div className="ci-picture__framing">
-      <p className="ci-picture__sublabel">How it shows on {founder ? `${founder}’s` : 'the founder’s'} dashboard</p>
-      <LayoutCrop key={chosenSrc} src={chosenSrc} frames={frames} crops={crops} places={AFFILIATE_PLACES} label="Frame its picture" disabled={disabled} onChange={reframe} />
-    </div> : null}
     {/* A picture is captioned; a video is not (2026-12-02). */}
     {caption && isPictureChoice(choice) ? <div className="ci-picture__caption">{caption}</div> : null}
     {footer ? <div className="ci-picture__foot">{footer}</div> : null}
   </section>;
 }
 
-/**
- * What an affiliate frames their picture for: Active posts alone (2026-12-02, the owner: "make the affiliate see only
- * active posts"). Admin frames Live Posts' too.
- */
-export const AFFILIATE_PLACES = ['tile'] as const;
-
 /** As many of a page's pictures as are offered: its own chosen one first, then the rest as they come on the page. */
 const MOST_SHOWN = 12;
 
-/** The mint tick on the chosen picture's corner. */
+/** Proovd's check on the chosen picture's corner: mint, edged in white so it reads on any picture, no circle behind it. */
 function Tick() {
-  return <span className="ci-picture__tick" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.6 8.4 6.6 11.2 12.4 4.8" /></svg></span>;
+  return <span className="ci-picture__tick" aria-hidden="true"><CheckMark tight /></span>;
 }
 
 function OutMark() {
   return <svg className="ci-picture__out" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.8 2.8H4.2a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2V9.2M9.6 2.2h4.2v4.2M13.6 2.4 7.6 8.4" /></svg>;
-}
-
-/** A picture handed in as the post itself, framed as Live Posts draws it. */
-export function FilePictureCrop({ file, frames, crops, disabled, onCrops, footer }: {
-  file: File;
-  frames: Record<PictureLayout, PictureFrame>;
-  crops: LayoutCrops;
-  disabled: boolean;
-  onCrops: (crops: LayoutCrops) => void;
-  footer?: ReactNode;
-}) {
-  const address = useFileAddress(file);
-  const latestCrops = useRef(crops);
-  latestCrops.current = crops;
-  if (!address) return null;
-  return <section className="ci-picture ci-picture--card" aria-label="How it shows">
-    <div className="ci-picture__words">
-      <p className="ci-picture__label">How it shows</p>
-      <p className="ci-picture__note">Frame your picture as the founder’s dashboard will show it.</p>
-    </div>
-    <LayoutCrop key={address} src={address} frames={frames} crops={crops} places={AFFILIATE_PLACES} label="Frame your picture" disabled={disabled} onChange={(layout, crop) => onCrops({ ...latestCrops.current, [layout]: crop })} />
-    {footer ? <div className="ci-picture__foot">{footer}</div> : null}
-  </section>;
 }

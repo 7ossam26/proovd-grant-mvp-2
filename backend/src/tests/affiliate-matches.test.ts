@@ -268,6 +268,8 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
         state: 'waiting',
         // Nothing to show yet: Admin has set no videos, pictures or numbers for them.
         showcase: { videos: [], posts: [], messages: [], pictures: [], captions: [], stats: [], channels: [] },
+        // Their links' icons, kept with them (2026-12-03): a YouTube channel draws its own mark and keeps none.
+        siteIcons: {},
         // Nothing asked, nothing happened, nothing sold yet.
         requests: [],
         history: [],
@@ -1021,6 +1023,76 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
     expect((await words({ caption: 'x'.repeat(221) }).expect(400)).body.error).toBe('invalid_value');
     await request(h.app).patch(`/api/admin/post-submissions/${postId}/words`).set('cookie', affiliate.cookie).send({ caption: 'mine' }).expect(403);
     await request(h.app).patch('/api/admin/post-submissions/00000000-0000-4000-8000-000000000000/words').set('cookie', admin.cookie).send({ caption: 'x' }).expect(404);
+  });
+
+  it('lets Admin replace the picture a post is drawn by, keeping what it was handed in as (2026-12-03)', async () => {
+    // The owner: "admin should be able to edit these and replace the image itself".
+    const { campaignId, founderCookie } = await founderCampaign();
+    const creator = await addAffiliate('picture-swap');
+    const set = await setMatch(campaignId, creator.prospectId, 35).expect(201);
+    const id = set.body.matches[0].associationId as string;
+    const affiliate = await onboard(creator.prospectId, creator.email);
+    const path = '/api/creator/matches/' + id;
+    await request(h.app).post(path + '/decision').set('cookie', affiliate.cookie).send({ decision: 'accept' }).expect(200);
+    await request(h.app).post('/api/founder/campaigns/' + campaignId + '/matches/' + id + '/decision').set('cookie', founderCookie).send({ decision: 'accept' }).expect(200);
+    /** Admin uploads a file for a post and puts it on the post. */
+    const replaceWith = async (postId: string, bytes: Buffer, ext: string, status: number) => {
+      const hash = createHash('sha256').update(bytes).digest('hex');
+      const grant = await request(h.app).post(`/api/admin/post-submissions/${postId}/upload`).set('cookie', admin.cookie).send({ hash, size: bytes.length, ext }).expect(200);
+      expect(grant.body.src).toBe(`/api/post-media/${id}/${hash}.${ext}`);
+      await request(h.app).put(grant.body.url).set(grant.body.requiredHeaders).send(bytes).expect(201);
+      return request(h.app).put(`/api/admin/post-submissions/${postId}/media`).set('cookie', admin.cookie).send({ src: grant.body.src }).expect(status);
+    };
+    const adminPost = async (postId: string) =>
+      ((await request(h.app).get(matchesOf(campaignId)).set('cookie', admin.cookie).expect(200)).body.matches[0].posts as { id: string; url: string; still: string | null; stillCrop: unknown }[]).find((post) => post.id === postId)!;
+
+    // A post handed in as a file: the new picture is what is drawn, the file they handed in stays theirs, and any
+    // framing of the picture before goes.
+    const first = png(102);
+    const firstHash = createHash('sha256').update(first).digest('hex');
+    const grant = await request(h.app).post(path + '/post-upload').set('cookie', affiliate.cookie).send({ hash: firstHash, size: first.length, ext: 'png' }).expect(200);
+    await request(h.app).put(grant.body.url).set(grant.body.requiredHeaders).send(first).expect(201);
+    const filePost = (await request(h.app).post(path + '/posts').set('cookie', affiliate.cookie).send({ url: grant.body.src, channel: 'community', caption: 'The flyer' }).expect(201)).body.post.id as string;
+    await request(h.app).put(`/api/admin/post-submissions/${filePost}/still-crop`).set('cookie', admin.cookie).send({ crop: { fit: 'cover', x: 20, y: 50, zoom: 150 } }).expect(200);
+    const second = png(200);
+    const swapped = await replaceWith(filePost, second, 'png', 200);
+    expect(swapped.body.post).toMatchObject({ id: filePost, url: grant.body.src, caption: 'The flyer', status: 'submitted', stillCrop: null });
+    expect((await request(h.app).get(grant.body.src).set('cookie', admin.cookie).expect(200)).body).toEqual(first);
+    const fileDrawn = await adminPost(filePost);
+    expect(fileDrawn.still).toMatch(new RegExp(`^/api/admin/post-submissions/${filePost}/still\\?v=[0-9a-f]{12}$`));
+    expect((await request(h.app).get(fileDrawn.still!).set('cookie', admin.cookie).expect(200)).headers['content-type']).toBe('image/webp');
+    // Only a picture.
+    expect((await replaceWith(filePost, Buffer.from('A note, not a picture.'), 'txt', 400)).body.error).toBe('invalid_value');
+
+    // A post handed in as a link keeps its link, and is drawn by the new picture, held as a still is.
+    const linkPost = (await request(h.app).post(`/api/admin/campaigns/${campaignId}/matches/${id}/posts`).set('cookie', admin.cookie)
+      .send({ url: 'https://example.com/club/flyer-night', channel: 'community' }).expect(201)).body.post.id as string;
+    await replaceWith(linkPost, png(30, 8), 'png', 200);
+    const drawn = await adminPost(linkPost);
+    expect(drawn.url).toBe('https://example.com/club/flyer-night');
+    expect(drawn.still).toMatch(new RegExp(`^/api/admin/post-submissions/${linkPost}/still\\?v=[0-9a-f]{12}$`));
+    const held = await request(h.app).get(drawn.still!).set('cookie', admin.cookie).expect(200);
+    expect(held.headers['content-type']).toBe('image/webp');
+    // Replaced again, it is at an address of its own, so a browser holding the one before asks for the new one.
+    await replaceWith(linkPost, png(240, 8), 'png', 200);
+    const again = await adminPost(linkPost);
+    expect(again.still).not.toBe(drawn.still);
+    // Only a picture for a link.
+    expect((await replaceWith(linkPost, Buffer.from('A note, not a picture.'), 'txt', 400)).body.error).toBe('invalid_value');
+
+    // Accepted, the Founder's dashboard draws the new picture.
+    await request(h.app).post(`/api/admin/post-submissions/${linkPost}/decide`).set('cookie', admin.cookie).send({ outcome: 'accept' }).expect(200);
+    const theirs = (await request(h.app).get(`/api/founder/campaigns/${campaignId}/home/posts`).set('cookie', founderCookie).expect(200)).body.posts
+      .find((post: { submissionId: string }) => post.submissionId === linkPost) as { still: string };
+    expect(theirs.still).toMatch(new RegExp(`^/api/founder/campaigns/${campaignId}/home/posts/${linkPost}/still\\?v=${again.still!.split('?v=')[1]}$`));
+    expect((await request(h.app).get(theirs.still).set('cookie', founderCookie).expect(200)).headers['content-type']).toBe('image/webp');
+
+    // A file of another partnership's is not this post's; and none of it is the affiliate's or the Founder's to do.
+    const elsewhere = `/api/post-media/${randomUUID()}/${'a'.repeat(64)}.png`;
+    expect((await request(h.app).put(`/api/admin/post-submissions/${linkPost}/media`).set('cookie', admin.cookie).send({ src: elsewhere }).expect(400)).body.error).toBe('invalid_value');
+    await request(h.app).post(`/api/admin/post-submissions/${linkPost}/upload`).set('cookie', affiliate.cookie).send({ hash: 'a'.repeat(64), size: 10, ext: 'png' }).expect(403);
+    await request(h.app).put(`/api/admin/post-submissions/${linkPost}/media`).set('cookie', founderCookie).send({ src: elsewhere }).expect(403);
+    await request(h.app).post('/api/admin/post-submissions/00000000-0000-4000-8000-000000000000/upload').set('cookie', admin.cookie).send({ hash: 'a'.repeat(64), size: 10, ext: 'png' }).expect(404);
   });
 
   it('lets an affiliate write about a post, change what they wrote and take it back, and shows the Founder the words (2026-11-30)', async () => {

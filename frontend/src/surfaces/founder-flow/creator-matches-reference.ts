@@ -33,6 +33,11 @@ export interface CreatorMatch {
    * portrait flips to, and the numbers a Founder weighs them by.
    */
   showcase?: AffiliateShowcase;
+  /**
+   * The icons of their links, kept on their record when Admin added them (2026-12-03): each link's address to its icon.
+   * A link not in it shows its platform's own mark; nothing is fetched from their sites. Absent: Admin's own view, which reads them live.
+   */
+  siteIcons?: Record<string, string>;
 }
 
 const asset = (name: string) => `/assets/creator-matches/${name}.png`;

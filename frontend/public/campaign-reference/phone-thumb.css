@@ -26,10 +26,10 @@
      room for the first lines of the headline: it stops at the window's height less what stands around it, keeps its
      own proportions (so every kind of card in it scales as one), and stands centred when that makes it narrower. */
   html body #campaign-page #hero {
-    --phone-media-height:clamp(260px,calc(100svh - 300px),calc(min(352px,100vw - 40px) * .97 * 466 / 351.62));
+    --phone-media-height:clamp(260px,calc(100svh - 300px),calc(min(352px,100vw - 40px) * .97 * 556.5 / 376));
     padding:28px 0 56px;
   }
-  html body #campaign-page #hero #hero-carousel { box-sizing:border-box; max-width:calc(var(--phone-media-height) * 351.62 / 466); padding-bottom:32px; }
+  html body #campaign-page #hero #hero-carousel { box-sizing:border-box; max-width:calc(var(--phone-media-height) * 376 / 556.5); padding-bottom:32px; }
   html body #campaign-page #hero #hero-media { --hero-media-height:var(--phone-media-height); }
   /* The slide dots were a 32px strip of 19px buttons with no room between them. The strip is 44px tall now, its
      buttons as wide as the picture's width allows, and it stands centred under the picture. Swiping the picture

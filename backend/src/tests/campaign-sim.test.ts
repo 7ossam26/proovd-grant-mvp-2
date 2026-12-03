@@ -865,6 +865,8 @@ async function eventually<T>(read: () => Promise<T>, done: (value: T) => boolean
   return read();
 }
 const stillRoute = (campaignId: string, submissionId: string) => `/api/founder/campaigns/${campaignId}/home/posts/${submissionId}/still`;
+/** A held still's address as a list gives it: with which picture it is, so a replaced one is asked for again (2026-12-03). */
+const listedStill = (route: string) => expect.stringMatching(new RegExp('^' + route + '\\?v=[0-9a-f]{12}$'));
 
 describe('an accepted post keeps its still', () => {
   it('reads it from the platform as it is handed in, and tells the Founder where it loads from once it is accepted', async () => {
@@ -885,7 +887,7 @@ describe('an accepted post keeps its still', () => {
 
     // The Founder's list says where it loads from, never the picture itself.
     const listed = (await founderPosts(campaignId, founderCookie).expect(200)).body.posts[0];
-    expect(listed.still).toBe(stillRoute(campaignId, post));
+    expect(listed.still).toEqual(listedStill(stillRoute(campaignId, post)));
     const picture = await request(h.app).get(listed.still).set('cookie', founderCookie).expect(200);
     expect(picture.headers['content-type']).toBe('image/png');
     expect(picture.headers['x-content-type-options']).toBe('nosniff');
@@ -923,7 +925,7 @@ describe('an accepted post keeps its still', () => {
     await h.db.update(creatorPostSubmissions).set({ stillCheckedAt: new Date(Date.now() - POST_STILL_ASK_AGAIN_MS - 1000) }).where(eq(creatorPostSubmissions.id, post));
     expect((await founderPosts(campaignId, founderCookie).expect(200)).body.posts[0].still).toBeNull();
     await eventually(() => storedPost(post), (stored) => stored.still !== null);
-    expect((await founderPosts(campaignId, founderCookie).expect(200)).body.posts[0].still).toBe(stillRoute(campaignId, post));
+    expect((await founderPosts(campaignId, founderCookie).expect(200)).body.posts[0].still).toEqual(listedStill(stillRoute(campaignId, post)));
   });
 
   it('keeps a blog post’s writing, says so in the list, and gives the Founder its words to read', async () => {
@@ -1166,8 +1168,8 @@ describe('Admin moves an accepted post’s picture', () => {
 
     // Admin's rows say where it loads from, never the picture itself.
     const [forCampaign, onRecord] = await adminPost(campaignId, affiliate.prospectId, held);
-    expect(forCampaign.still).toBe(adminStillRoute(held));
-    expect(onRecord.still).toBe(adminStillRoute(held));
+    expect(forCampaign.still).toEqual(listedStill(adminStillRoute(held)));
+    expect(onRecord.still).toEqual(listedStill(adminStillRoute(held)));
     expect(JSON.stringify((await adminMatches(campaignId).expect(200)).body)).not.toContain('base64');
 
     const picture = await request(h.app).get(adminStillRoute(held)).set('cookie', admin.cookie).expect(200);
@@ -1177,7 +1179,7 @@ describe('Admin moves an accepted post’s picture', () => {
     expect(Buffer.compare(picture.body as Buffer, STILL)).toBe(0);
     // A held picture is moved like any other.
     expect((await slide(held, { position: 80 }).expect(200)).body).toEqual({ stillX: 80 });
-    expect(await founderPost(campaignId, founderCookie, held)).toMatchObject({ still: stillRoute(campaignId, held), stillX: 80 });
+    expect(await founderPost(campaignId, founderCookie, held)).toMatchObject({ still: listedStill(stillRoute(campaignId, held)), stillX: 80 });
 
     // Admin only; YouTube's is not one Proovd holds; and a post that is not there has none.
     expect((await request(h.app).get(adminStillRoute(held))).status).toBe(401);

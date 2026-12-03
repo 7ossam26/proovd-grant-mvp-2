@@ -52,6 +52,7 @@ import {
   orderCampaignMatches,
   removePost,
   editPostWords,
+  replacePostPicture,
   handInPostFor,
   setCampaignMatch,
   setSimDay,
@@ -521,6 +522,7 @@ export function CampaignMatchesSection({ campaignId, founderName: givenName, onC
                 }
                 onMoveStill={keepPostStill}
                 onEditWords={(post, words) => settle(() => editPostWords(post.id, words), `What ${who}’s ${postName(post)} says is saved.`)}
+                onReplacePicture={(post, file) => settle(() => replacePostPicture(post.id, file), `${who}’s ${postName(post)} has its new picture.`)}
               />
               {/* A post handed in for them, where their partnership is on (2026-12-02). */}
               {match.state === 'matched' && campaignId ? (

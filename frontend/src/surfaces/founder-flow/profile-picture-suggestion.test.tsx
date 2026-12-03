@@ -60,8 +60,11 @@ describe("the profile picture step offers Admin's picture", () => {
     const user = userEvent.setup();
     const router = renderStep();
     await screen.findByRole('radio', { name: 'The picture Proovd chose for you' });
-    expect(choices().slice(0, 3)).toEqual(['Upload your own photo', 'The picture Proovd chose for you', 'Avatar 1']);
+    // Then the avatars, a guy and a woman in turn: Avatar 2 is the first guy.
+    expect(choices().slice(0, 3)).toEqual(['Upload your own photo', 'The picture Proovd chose for you', 'Avatar 2']);
     expect(choices()).toHaveLength(14);
+    // Guy, woman, guy, woman… (02 03 04 05 06 are the guys); the women left over close the row.
+    expect(choices().slice(2)).toEqual([2, 1, 3, 7, 4, 8, 5, 9, 6, 10, 11, 12].map(n => `Avatar ${n}`));
 
     await user.click(screen.getByRole('radio', { name: 'The picture Proovd chose for you' }));
     await user.click(screen.getByRole('button', { name: 'Confirm' }));

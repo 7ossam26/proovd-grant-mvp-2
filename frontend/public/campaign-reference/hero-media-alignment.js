@@ -31,7 +31,7 @@
       return height+number('marginTop')+number('marginBottom');
     }
     intrinsicMediaHeight() {
-      if(!['blog','discord'].includes(this.media.dataset.kind))return 0;
+      return 0; // Every slide is the dashboard's card now, one shape for all (2026-12-03): none is measured by its content.
       const card=[...this.media.querySelector('.cp-content').children].find(node=>getComputedStyle(node).display!=='none');
       if(!card)return 0;
       // Read the article's natural height, independent of the previous frame.
@@ -50,8 +50,8 @@
       const width=parseFloat(getComputedStyle(this.carousel).width)||this.carousel.clientWidth;
       const controls=this.outerHeight(this.controls);
       const natural=[...this.action.children].reduce((height,child)=>height+this.outerHeight(child),0);
-      // One frame for every slide: the video's proportions, never a card's own content height.
-      const total=Math.max(width*466/351.62+controls,natural);
+      // One frame for every slide: the dashboard card's proportions (376 x 556.5), never a card's own content height.
+      const total=Math.max(width*556.5/376+controls,natural);
       const values=[total,Math.max(0,total-controls),total];
       this.properties.forEach((name,index)=>{
         const value=values[index].toFixed(3)+'px';

@@ -21,7 +21,7 @@ import { invitePath, useInvite, type Invite } from './invite.js';
 import { decisionFor, pitchesFor } from './pitches.js';
 import '../founder-flow/match-sequence.css';
 
-const STICKER = '/assets/match-sticker.png';
+const STICKER = '/assets/match-sticker.webp';
 const CUPID = '/assets/match-cupid.webp';
 
 export function MatchStep() {

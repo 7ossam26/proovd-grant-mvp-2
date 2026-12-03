@@ -1,8 +1,8 @@
-.support-shelf { --shelf-height:12svh; --cover-height:min(27.3svh,17.72vw,363px); --cover-width:calc(var(--cover-height) * .66593); --rise:21svh; position:fixed; z-index:8; right:2.8vw; bottom:1.9svh; width:var(--cover-width); height:var(--shelf-height); pointer-events:none; }
+.support-shelf { --shelf-height:12svh; --cover-height:min(27.3svh,17.72vw,363px); --cover-width:calc(var(--cover-height) * var(--books-aspect, .66593)); --rise:21svh; position:fixed; z-index:8; right:2.8vw; bottom:1.9svh; width:var(--cover-width); height:var(--shelf-height); pointer-events:none; }
 .support-shelf[data-first] { --rise:10svh; }
 .support-shelf__bar { position:absolute; bottom:-3px; left:18%; right:0; height:3px; border-radius:99px; background:#e2e2e2; }
 .support-shelf__anchor,.support-shelf__cover-hit { position:absolute; bottom:var(--rise); left:0; width:100%; height:var(--cover-height); }
-.support-shelf__book { position:absolute; bottom:0; left:50%; width:calc(var(--shelf-height) * .66593); height:var(--shelf-height); margin-left:calc(var(--shelf-height) * -.332965); transform-origin:50% 100%; pointer-events:none; }
+.support-shelf__book { position:absolute; bottom:0; left:50%; width:calc(var(--shelf-height) * var(--books-aspect, .66593)); height:var(--shelf-height); margin-left:calc(var(--shelf-height) * var(--books-aspect, .66593) * -.5); transform-origin:50% 100%; pointer-events:none; }
 .support-shelf__perspective { position:absolute; inset:0; perspective:calc(var(--shelf-height) * 1.732); transition:transform .2s cubic-bezier(.2,0,0,1); }
 .support-shelf__book[data-hot] .support-shelf__perspective { transform:translateY(-4.5%); }
 .support-shelf__book[data-floating] .support-shelf__perspective { animation:support-book-float 2.5s ease-in-out infinite; }
@@ -12,7 +12,7 @@
 .support-shelf__front,.support-shelf__spine { position:absolute; top:0; height:100%; overflow:hidden; background:var(--book-color); backface-visibility:hidden; -webkit-backface-visibility:hidden; }
 .support-shelf__front { left:0; width:100%; border-radius:0 1px 1px 0; }
 .support-shelf__front img { display:block; width:100%; height:100%; }
-.support-shelf__spine { color:white; border-radius:1px; }
+.support-shelf__spine { color:var(--book-ink, white); border-radius:1px; }
 .support-shelf__spine span,.support-shelf__spine small { position:absolute; left:50%; transform:translateX(-50%); writing-mode:vertical-rl; white-space:nowrap; font-family:'Satoshi',sans-serif; line-height:1; }
 .support-shelf__spine span { top:6.67%; font-size:calc(var(--shelf-height) * .031); font-weight:800; }
 .support-shelf__spine small { bottom:6.67%; font-size:calc(var(--shelf-height) * .012); font-weight:600; }
@@ -25,7 +25,7 @@
 @media(max-width:1100px) {
   .support-shelf,.support-shelf[data-first] { --shelf-height:80px; --cover-height:170px; --rise:112px; position:relative; right:auto; bottom:auto; width:140px; margin:100px 24px 24px auto; transition:margin-top .6s cubic-bezier(.3,0,.05,1); }
   .support-shelf[data-book-phase='returning'],.support-shelf[data-book-phase='shelved'] { margin-top:-80px; }
-  .support-shelf__anchor,.support-shelf__cover-hit { width:calc(var(--cover-height) * .66593); left:calc(50% - var(--cover-height) * .332965); }
+  .support-shelf__anchor,.support-shelf__cover-hit { width:calc(var(--cover-height) * var(--books-aspect, .66593)); left:calc(50% - var(--cover-height) * var(--books-aspect, .66593) / 2); }
   .support-shelf__spine-hit { min-width:14px; }
 }
 /* A very dark room around the open book (2026-11-30, the owner). */
@@ -39,7 +39,7 @@
 .support-reader__case-front,.support-reader__case-spine { position:absolute; top:0; height:100%; background:var(--book-color); backface-visibility:hidden; overflow:hidden; }
 .support-reader__case-front { width:100%; }
 .support-reader__case-front img,.support-reader__side--front img { display:block; width:100%; height:100%; }
-.support-reader__case-spine span { position:absolute; top:6.67%; left:50%; transform:translateX(-50%); color:white; writing-mode:vertical-rl; font-size:calc(var(--page-width) * .046); font-weight:800; white-space:nowrap; }
+.support-reader__case-spine span { position:absolute; top:6.67%; left:50%; transform:translateX(-50%); color:var(--book-ink, white); writing-mode:vertical-rl; font-size:calc(var(--page-width) * .046); font-weight:800; white-space:nowrap; }
 .support-reader__spread { position:absolute; inset:0; visibility:hidden; perspective:calc(var(--page-width) * 3); perspective-origin:0 50%; transform:translateX(-50%); }
 .support-reader__board,.support-reader__side { position:absolute; inset:0; background:var(--book-color); border-radius:0 3px 3px 0; }
 .support-reader__leaf { position:absolute; inset:0; transform-origin:0 50%; transform-style:preserve-3d; }
@@ -105,7 +105,7 @@
   .ff > .support-shelf { --book-rest:cover; }
   .ff > .support-shelf .support-shelf__anchor,.ff > .support-shelf .support-shelf__cover-hit {
     position:fixed; left:50%; top:50%; right:auto; bottom:auto;
-    height:min(44svh,360px); width:calc(min(44svh,360px) * .66593);
+    height:min(44svh,360px); width:calc(min(44svh,360px) * var(--books-aspect, .66593));
     transform:translate(-50%,-50%);
   }
   .ff > .support-shelf .support-shelf__cover-hit span { display:none; }
@@ -158,3 +158,8 @@
 @media(prefers-reduced-motion:reduce) {
   .ff[data-flow-page] .support-shelf[data-guide-docked] [data-floating] .support-shelf__perspective { animation:none; }
 }
+
+/* The flow's guides (positioning, visuals, branding, color, story, threshold) have covers with their pages
+   showing down the right edge (2026-12-03), a little wider than the old covers: 583 x 836. The shelf takes
+   their shape there; the FAQ and rewards guides size their own. */
+.ff:is([data-flow-page='positioning'],[data-flow-page='visuals'],[data-flow-page='branding'],[data-flow-page='color'],[data-flow-page='story'],[data-flow-page='threshold']) .support-shelf { --books-aspect:.6974; --guide-aspect:.6974; }

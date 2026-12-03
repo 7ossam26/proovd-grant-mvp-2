@@ -36,7 +36,7 @@ import { Recap, SkipRecap, addRecap, stillRecap, type Gsap, type PreviewRecap } 
 import './founder-preview.css';
 
 /** The invitation's sky: clear through the middle, where everything goes, with its clouds at the corners. */
-const SKY = '/assets/creator-invite/sky.webp';
+const SKY = '/assets/payment-welcome/sky.webp';
 /**
  * The cranking sticker, looping. It is the landing page's crank-load.mp4, which sits on that page's near-black
  * field and has no transparency of its own (a sticker's dark ink cannot be told from a dark field by colour).

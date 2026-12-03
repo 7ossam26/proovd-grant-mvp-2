@@ -3,6 +3,7 @@ import { CommunityScreen } from '../founder-flow/CommunityStep.js';
 import { FaqScreen, type FaqStore } from '../founder-flow/FaqsStep.js';
 import { PlansEditor, highlightPlan } from '../founder-flow/PlansEditor.js';
 import type { FaqView } from './api.js';
+import { CheckMark } from '../../components/CheckMark.js';
 
 /*
  * Manage Shop's own page, behind the editor's Pricing, FAQs & more button: the invite
@@ -113,7 +114,7 @@ export function ShopEditPage({ campaignId, section, pending, onSection, onDone, 
     <header className="home-shop-bar">
       <div className="home-shop-bar__state">
         <span className={`home-shop-bar__saved${pending ? ' is-saved' : ''}`} role="status">
-          {pending && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>}
+          {pending && <CheckMark />}
           {pending ? 'Saved' : 'No changes yet'}
         </span>
         {pending && <ApprovalChip />}

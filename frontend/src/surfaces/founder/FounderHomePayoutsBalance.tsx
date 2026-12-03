@@ -7,6 +7,7 @@ import {
   withdrawalDay,
   type PayoutBalance,
 } from './founder-payouts-data.js';
+import { CheckMark } from '../../components/CheckMark.js';
 
 /*
  * Payouts' first screen: how much is the founder's. What they're projected to
@@ -60,7 +61,7 @@ function ArrowUpRight() {
 
 function Status({ status }: { status: 'in-transit' | 'paid' }) {
   return status === 'paid'
-    ? <span className="home-pay__status is-paid"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="m3 7.4 2.6 2.6L11 4.6" /></svg>Paid</span>
+    ? <span className="home-pay__status is-paid"><CheckMark />Paid</span>
     : <span className="home-pay__status is-moving"><span className="home-pay__dot" aria-hidden="true" />In transit</span>;
 }
 

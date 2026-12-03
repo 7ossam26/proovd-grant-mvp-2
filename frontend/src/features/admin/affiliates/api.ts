@@ -11,8 +11,8 @@ import type { ThumbnailCrop } from '@proovd/shared';
  * changes and removes matches and never answers for either side.
  */
 
-import { AFFILIATE_SUBTYPE_DEFINITIONS, CREATOR_CHANNEL_TILES, SHOWCASE_LIMITS, type AffiliateShowcase, type CardStatKey, type PostBlock, type ShowcaseMessage, type ShowcasePlatform, type ShowcaseStat, type ShowcaseVideo } from '@proovd/shared';
-import { call } from '../api.js';
+import { AFFILIATE_SUBTYPE_DEFINITIONS, CREATOR_CHANNEL_TILES, POST_FILE_LIMIT, POST_FILE_TYPES, SHOWCASE_LIMITS, postFileExtension, type AffiliateShowcase, type CardStatKey, type PostBlock, type ShowcaseMessage, type ShowcasePlatform, type ShowcaseStat, type ShowcaseVideo } from '@proovd/shared';
+import { AdminRequestError, call } from '../api.js';
 import { announcePostsChanged } from '../postsAwaiting.js';
 import { photoFromDataUrl, showcasePictureDataUrl, youtubeCoverFile } from '../photo.js';
 import { isBandedStill, thumbnailSources } from '../../../lib/postStill.js';
@@ -56,6 +56,8 @@ export interface MatchPost {
   episode?: EpisodeView;
   /** The video from its page a community's post is shown by (2026-12-02); its poster is its still. */
   chosenVideo?: ChosenVideoView;
+  /** A community post's own icon, on a community the dashboard has no mark for (2026-12-03). */
+  siteIcon?: string;
   /** How its picture is framed on a dashboard (2026-12-01): set by its affiliate and by Admin. Null is its middle. */
   stillCrop?: ThumbnailCrop | null;
   /** How it is framed in Active posts (2026-12-02); `stillCrop` is Live Posts'. */
@@ -173,6 +175,31 @@ export const removePost = (submissionId: string): Promise<{ post: MatchPost; sim
 /** Changes what is written about a post, its caption and description, as its affiliate can (2026-12-02). */
 export const editPostWords = (submissionId: string, words: { caption: string; description: string }): Promise<{ post: MatchPost }> =>
   call(`/api/admin/post-submissions/${enc(submissionId)}/words`, { method: 'PATCH', body: JSON.stringify(words) });
+
+/**
+ * Replaces a post's picture with one Admin chose (2026-12-03, the owner: "replace the image itself"): it is uploaded as
+ * an affiliate's post file is, under the post's own partnership, then put on the post. Every card of the post draws it;
+ * what the post was handed in as stays as it was.
+ */
+export async function replacePostPicture(submissionId: string, file: File): Promise<{ post: MatchPost }> {
+  const extension = postFileExtension(file.name);
+  if (!extension || !POST_FILE_TYPES[extension].startsWith('image/')) {
+    throw new AdminRequestError({ error: 'invalid_value', status: 400, title: 'That file can’t be used', whatHappened: 'Choose a picture: a PNG, JPEG, WebP or GIF.', next: 'Nothing has changed.' });
+  }
+  if (file.size > POST_FILE_LIMIT) {
+    throw new AdminRequestError({ error: 'invalid_value', status: 400, title: 'That file is too big', whatHappened: 'A post’s file can be up to 25 MB.', next: 'Nothing has changed. Choose a smaller one.' });
+  }
+  const { fileChecksum } = await import('../../../surfaces/founder/api.js');
+  const grant = await call<{ src: string; url: string; requiredHeaders: Record<string, string> }>(
+    `/api/admin/post-submissions/${enc(submissionId)}/upload`,
+    { method: 'POST', body: JSON.stringify({ hash: await fileChecksum(file), ext: extension, size: file.size }) },
+  );
+  const sent = await fetch(grant.url, { method: 'PUT', headers: grant.requiredHeaders, body: file, credentials: 'omit' }).catch(() => null);
+  if (!sent?.ok) {
+    throw new AdminRequestError({ error: 'upload_failed', status: sent?.status ?? 0, title: 'The file did not finish uploading', whatHappened: 'Nothing has changed.', next: 'Try again.' });
+  }
+  return call(`/api/admin/post-submissions/${enc(submissionId)}/media`, { method: 'PUT', body: JSON.stringify({ src: grant.src }) });
+}
 
 /** Hands a post in for an affiliate whose partnership with this Founder is on, as they would (2026-12-02). */
 export const handInPostFor = (campaignId: string, associationId: string, post: { url: string; channel: string; caption?: string; description?: string }): Promise<{ post: MatchPost }> =>

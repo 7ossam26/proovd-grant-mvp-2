@@ -35,7 +35,7 @@ const SUGGESTIONS: readonly { question: string; answer: string }[] = [
 ];
 /** At least this many questions with answers before the page moves on (2026-11-30). */
 const MIN_FAQS = 3;
-const FAQ_BOOK: SupportBook = { page: 'faqs', file: 'faqs', cover: '/assets/faq-guide.png', title: 'Predicting questions', color: '#ff0c61' };
+const FAQ_BOOK: SupportBook = { page: 'faqs', file: 'faqs', cover: '/assets/faq-guide.webp', title: 'Predicting questions', color: '#ff0c61' };
 /**
  * Phones: the question list scrolls on its own above the keyboard, so the card
  * being typed in is scrolled into it whole (or, when it is taller than the

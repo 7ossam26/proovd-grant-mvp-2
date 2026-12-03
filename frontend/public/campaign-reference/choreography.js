@@ -378,7 +378,8 @@
         var rest = Math.max(0, Math.round(content - aperture.offsetHeight)) + 'px';
         if (story.style.getPropertyValue('--story-rest') !== rest) story.style.setProperty('--story-rest', rest);
         var height = stage.offsetHeight;
-        var pin = height <= innerHeight * 1.08 && innerHeight >= 420 ? 'on' : 'off';
+        // Held only while there is a frame to open: with no video of the Founder's own there is none (2026-12-03).
+        var pin = aperture.offsetHeight > 0 && height <= innerHeight * 1.08 && innerHeight >= 420 ? 'on' : 'off';
         if (story.dataset.pin !== pin) story.dataset.pin = pin;
         if (story.style.getPropertyValue('--story-stage-height') !== height + 'px') story.style.setProperty('--story-stage-height', height + 'px');
       };
@@ -391,6 +392,8 @@
         if ('ResizeObserver' in window) {
           var words = new ResizeObserver(function () { size(); self.requestScrub(); });
           Array.prototype.forEach.call(stage.children, function (el) { if (!el.contains(aperture)) words.observe(el); });
+          // And the stage itself, which changes height when the frame comes or goes with a video.
+          words.observe(stage);
           this.storyWords = words;
         }
       }

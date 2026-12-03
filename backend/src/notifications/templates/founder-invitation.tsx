@@ -71,8 +71,6 @@ export interface InvitationVariables {
   supportEmail: string;
   /** Absolute, deployment-specific URL of the email-safe Proovd wordmark. */
   logoUrl: string;
-  /** Retained in the shared compose input; the compact Founder template omits header art. */
-  artUrl: string;
 }
 
 type Resolved = {

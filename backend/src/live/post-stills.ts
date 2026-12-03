@@ -55,6 +55,7 @@
  */
 
 import { and, eq, inArray, isNull, lt, ne, notLike, or, sql } from 'drizzle-orm';
+import sharp from 'sharp';
 import type { Database } from '../db/client.js';
 import type { AuditWriter } from '../auth/audit.js';
 import { creatorPostSubmissions } from '../db/schema/launch.js';
@@ -163,6 +164,23 @@ export async function holdPagePicture(address: string, web: WebGet = webGet): Pr
   if (!picture.ok || picture.type === 'image/gif') return null;
   const held = `data:${picture.type};base64,${picture.bytes.toString('base64')}`;
   return held.length <= POST_STILL_MAX ? held : null;
+}
+
+/**
+ * A picture Admin put on a post (2026-12-03), held as a still is: turned the right way up, no wider than any dashboard
+ * draws it, as a WebP. A smaller one where that is still too big to hold; null where it cannot be read as a picture.
+ */
+export async function heldStillOf(bytes: Buffer): Promise<string | null> {
+  for (const [width, quality] of [[1600, 84], [1100, 76], [800, 70]] as const) {
+    try {
+      const webp = await sharp(bytes, { animated: false }).rotate().resize({ width, withoutEnlargement: true }).webp({ quality }).toBuffer();
+      const held = `data:image/webp;base64,${webp.toString('base64')}`;
+      if (held.length <= POST_STILL_MAX) return held;
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 /** The picture a page on the web shows itself by, held as a data URL; null where it has none Proovd can hold. */
@@ -514,8 +532,17 @@ export async function readKeptArticle(db: Database, input: { campaignId: string;
 export function postStillAddress(campaignId: string, submissionId: string, still: string | null | undefined): string | null {
   if (!still) return null;
   if (!still.startsWith('data:')) return still;
-  return `/api/founder/campaigns/${encodeURIComponent(campaignId)}/home/posts/${encodeURIComponent(submissionId)}/still`;
+  return `/api/founder/campaigns/${encodeURIComponent(campaignId)}/home/posts/${encodeURIComponent(submissionId)}/still${stillVersion(still)}`;
 }
+
+/**
+ * Which held picture a list's mark stands for (`stillForList`), as its address's query: a browser keeps a still for a
+ * day, so one Admin replaced (2026-12-03) is asked for again at an address of its own. Nothing for a picture itself.
+ */
+const stillVersion = (still: string): string => {
+  const mark = /^data:([0-9a-f]{12})$/.exec(still);
+  return mark ? `?v=${mark[1]}` : '';
+};
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HELD = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/;
@@ -539,13 +566,13 @@ export async function readKeptStill(db: Database, input: { campaignId: string; s
  * A post's still as a list needs it: its address on its platform, or only the mark that Proovd holds the picture.
  * Never the picture itself, which a list has no use for and which can be most of a megabyte.
  */
-export const stillForList = sql<string | null>`case when ${creatorPostSubmissions.still} like 'data:%' then 'data:' else ${creatorPostSubmissions.still} end`;
+export const stillForList = sql<string | null>`case when ${creatorPostSubmissions.still} like 'data:%' then 'data:' || left(md5(${creatorPostSubmissions.still}), 12) else ${creatorPostSubmissions.still} end`;
 
 /** Where Admin's panel loads a post's still from: its platform's own address, or Admin's own route for one Proovd holds. */
 export function adminPostStillAddress(submissionId: string, still: string | null | undefined): string | null {
   if (!still) return null;
   if (!still.startsWith('data:')) return still;
-  return `/api/admin/post-submissions/${encodeURIComponent(submissionId)}/still`;
+  return `/api/admin/post-submissions/${encodeURIComponent(submissionId)}/still${stillVersion(still)}`;
 }
 
 /**

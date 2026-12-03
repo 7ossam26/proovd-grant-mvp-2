@@ -53,6 +53,7 @@ import {
   PREPARING_NOTICE,
   DECLINE_NOTICE,
   NEVER_ASKS_NOTICE,
+  FILLED_IN_LINE,
   renderAffiliateInvitation,
 } from '../notifications/templates/affiliate-invitation.js';
 import { BACKEND_NOTIFICATION_EVENTS } from '../notifications/events.js';
@@ -473,33 +474,23 @@ describe('§8 — the private campaign-specific invitation', () => {
     expect(view.campaignId).toBe(founder.body.campaignId);
   });
 
-  it('holds Send closed while any field is unwritten', async () => {
+  it('no longer holds Send for a field the compact email does not print', async () => {
+    // Like the Founder invitation, the email prints no Admin-written field, so a
+    // blank one leaves nothing unresolved. The gate still holds for what the
+    // email does print — the product-name test above covers that.
     const { associationId } = await recruit();
-    await compose(associationId, { whyRecruited: null });
+    await compose(associationId, { whyRecruited: null, reviewedPresence: null });
 
     const preview = await request(h.app)
       .get(`/api/admin/affiliates/${associationId}/preview`)
       .set('cookie', admin.cookie)
       .expect(200);
 
-    expect(preview.body.blocked).toBe(true);
-    expect(preview.body.unresolved).toContain('[WHY THIS CREATOR WAS RECRUITED]');
-
-    // §1.1: a disabled button is not authorization. The route re-decides.
-    const send = await request(h.app)
-      .post(`/api/admin/affiliates/${associationId}/send`)
-      .set('cookie', admin.cookie)
-      .send({})
-      .expect(400);
-
-    expect(send.body.unresolved).toContain('[WHY THIS CREATOR WAS RECRUITED]');
-    expect(h.sentEmails.messages.map((m) => m.to)).not.toContain(
-      (await request(h.app).get(`/api/admin/affiliates/${associationId}`).set('cookie', admin.cookie))
-        .body.prospect.email,
-    );
+    expect(preview.body.unresolved).toEqual([]);
+    expect(preview.body.blocked).toBe(false);
   });
 
-  it('names §8’s seven required contents in the delivered email', async () => {
+  it('uses the compact copy that matches the Founder invitation', async () => {
     const { associationId } = await recruit();
     await compose(associationId);
 
@@ -513,14 +504,26 @@ describe('§8 — the private campaign-specific invitation', () => {
     const message = h.sentEmails.messages[before]!;
     const text = message.text;
 
-    expect(text).toContain(RECRUITMENT.publicHandle); // 1. who, and the product
-    expect(text).toContain(COMPLETE_COMPOSE.whyRecruited); // 2. why this Creator
-    expect(text).toContain(COMPLETE_COMPOSE.reviewedPresence); // 3. what was reviewed
-    expect(text).toContain('one campaign'); // 4. this campaign only
-    expect(text).toContain(PREPARING_NOTICE); // 5. may still be preparing
-    expect(text).toContain(DECLINE_NOTICE); // 6. declining is free
-    expect(text).toMatch(/creator-invitation\/[A-Za-z0-9_-]+/); // 7. one action
-    expect(text).toContain('support@proovd.co'); // + support route
+    // The Founder invitation's copy, with its own filled-in line.
+    expect(message.subject).toMatch(/^Your Proovd invitation for /);
+    expect(text.startsWith(`${RECRUITMENT.publicHandle}, your `)).toBe(true);
+    expect(text).toContain(' invite is ready.');
+    expect(text).toContain(FILLED_IN_LINE);
+    expect(text).toMatch(/creator-invitation\/[A-Za-z0-9_-]+/);
+    expect(text).toContain(
+      'If you need a new link or a hand with anything, just reply or email support@proovd.co.',
+    );
+    expect(text).toContain('Reference:');
+    // Nothing Admin writes is printed, and the long sections are gone.
+    expect(text).not.toContain(COMPLETE_COMPOSE.whyRecruited);
+    expect(text).not.toContain(COMPLETE_COMPOSE.reviewedPresence);
+    expect(text).not.toContain(PREPARING_NOTICE);
+    expect(text).not.toContain(DECLINE_NOTICE);
+    expect(text).not.toContain('WHY WE CAME TO YOU');
+    expect(text).not.toContain('one campaign');
+    expect(text).not.toContain(NEVER_ASKS_NOTICE);
+    expect(text).not.toContain('Ada Admin');
+    expect(message.replyTo).toBe('ada@proovd.co');
   });
 
   it('never asks for bank, tax, password, or identity details (§8)', async () => {
@@ -533,19 +536,25 @@ describe('§8 — the private campaign-specific invitation', () => {
       senderName: 'Ada',
       senderEmail: 'ada@proovd.co',
       claimUrl: 'https://app.proovd.co/creator-invitation/abc',
-      artUrl: 'https://app.proovd.co/assets/email-invite-email.png',
       reference: 'ref',
       supportEmail: 'support@proovd.co',
     });
 
-    expect(rendered.text).toContain(NEVER_ASKS_NOTICE);
-    expect(rendered.text).toContain(PREPARING_NOTICE);
-    expect(rendered.text).toContain(DECLINE_NOTICE);
-    expect(rendered.subject).toBe('Proovd invitation: promote Waitlist');
+    expect(rendered.text).toContain('Sam, your Waitlist invite is ready.');
+    expect(rendered.text).toContain(
+      "We put it together from your public profile, so most of it is filled in. Read it over, fix anything we got wrong, and it's yours.",
+    );
+    expect(rendered.subject).toBe('Your Proovd invitation for Waitlist');
     expect([...rendered.html.matchAll(/<a\b[^>]*>/gi)]).toHaveLength(1);
     expect(rendered.html).toContain('href="https://app.proovd.co/creator-invitation/abc"');
-    expect(rendered.html).toContain('src="https://app.proovd.co/assets/email-invite-email.png"');
+    // The Founder invitation's layout: centred, image-free, white-on-green button
+    // that survives Gmail's dark mode.
+    expect(rendered.html).not.toContain('<img');
+    expect(rendered.html).toContain('align="center"');
     expect(rendered.html).toContain('background-color:#41ED98');
+    expect(rendered.html).toContain('color:#FFFFFF');
+    expect(rendered.html).toContain('u + .proovd-email .gmail-blend-screen');
+    expect(rendered.text).toContain('Reference: ref');
     expect(rendered.unresolved).toEqual([]);
     for (const part of [rendered.subject, rendered.html, rendered.text]) {
       expect(part).not.toMatch(/routing number|account number|social security|\bSSN\b|W-9 form below/i);
@@ -564,7 +573,9 @@ describe('§8 — the private campaign-specific invitation', () => {
       expect(part).not.toMatch(/\baffiliate\b/i);
       expect(part).not.toMatch(/pre-build|pre_build|pre-launch|pre_launch|tranche|reservation/i);
     }
-    expect(preview.body.text).toMatch(/Creator/);
+    // The compact copy speaks to the person by name and never names their role,
+    // so there is no role word to check for — only words that must never appear.
+    expect(preview.body.text).toContain(' invite is ready.');
   });
 
   it('moves the association prospect → invited exactly once across a resend', async () => {

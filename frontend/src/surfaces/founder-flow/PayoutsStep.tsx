@@ -73,7 +73,7 @@ const PAYOUT_ASSETS = {
     '../../../../docs/design-refrence/Proovd-Founder-Flow-v2/assets/kyc-ssn.svg',
     import.meta.url,
   ).href,
-  piggy: '/assets/piggy.webp',
+  piggy: '/assets/piggy-mint.webp',
 };
 
 interface PayoutGsap {

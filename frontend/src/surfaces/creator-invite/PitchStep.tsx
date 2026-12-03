@@ -5,6 +5,7 @@ import { homePath } from './creator-home-data.js';
 import { invitePath, useInvite, type Invite } from './invite.js';
 import { EFFORT_FILL, goalAcross, goalWords, pitchesFor, progressAt, stagesOf, type Pitch, type PitchStage } from './pitches.js';
 import { ExpandImageIcon, ShowcaseImageViewer } from '../founder-flow/ShowcaseImageViewer.js';
+import { ANSWER_STICKERS, ClipSticker } from '../founder-flow/ClipSticker.js';
 import { ProovdReady } from './ProovdReady.js';
 import { PitchPricing } from './PitchPricing.js';
 import './pitch.css';
@@ -183,7 +184,7 @@ function Beat({ stage, invite, pitch, index, count }: { stage: PitchStage; invit
 
   if (stage === 'problem' || stage === 'solution') return <Card
     heading={stage === 'problem' ? 'The Problem' : `What ${pitch.product} does`}
-    sticker={stage === 'problem' ? '/assets/sticker-problem.webp' : '/assets/sticker-solution.webp'}
+    sticker={stage}
   >{stage === 'problem' ? pitch.problem : pitch.solution}</Card>;
 
   if (stage === 'cake') return <div className="ci-pitch__cake">
@@ -214,7 +215,7 @@ function Beat({ stage, invite, pitch, index, count }: { stage: PitchStage; invit
    */
   if (stage === 'ready') return <div className="ci-pitch__ready">
     <h1 data-pitch-in>Ready for you from Proovd</h1>
-    <p className="ci-pitch__ready-lead" data-pitch-in>Scripts, hooks and guides for {pitch.product}. Take them now, or find them on its page and in Resources once you accept.</p>
+    <p className="ci-pitch__ready-lead" data-pitch-in>Hooks, a social media kit and guides for {pitch.product}. Take them now, or find them on its page and in Resources once you accept.</p>
     <div data-pitch-in><ProovdReady invite={invite} pitch={pitch} compact /></div>
   </div>;
 
@@ -297,9 +298,9 @@ export function FounderPieces({ pitch }: { pitch: Pitch }) {
   </>;
 }
 
-/** A target: the goal line's mark. */
+/** The goal line's mark: the target sticker from the goal book's cover (owner, 2026-12-03). */
 function GoalMark() {
-  return <svg className="ci-pitch__goal-mark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.4" /></svg>;
+  return <img className="ci-pitch__goal-mark" src="/assets/goal-target.webp" alt="" aria-hidden="true" />;
 }
 
 /** Every picture and video the founder gave, in their order: the page's own, else the shots. */
@@ -449,15 +450,19 @@ function ShotVideo({ visual }: { visual: Visual }) {
  * heading, frame and hint stay centred as one group while the frame grows
  * (`--card-grow` on the frame).
  */
-function Card({ heading, sticker, children }: { heading: string; sticker: string; children: ReactNode }) {
+function Card({ heading, sticker, children }: { heading: string; sticker: keyof typeof ANSWER_STICKERS; children: ReactNode }) {
   return <div className="ci-pitch__answer">
     <h1 data-pitch-in>{heading}</h1>
     <WordsFrame sticker={sticker}>{children}</WordsFrame>
   </div>;
 }
 
-/** The dark-green frame with its white sheet, its words growing it a little and then scrolling: the problem's, the solution's, the founder's story. */
-function WordsFrame({ sticker, children }: { sticker?: string; children: ReactNode }) {
+/**
+ * The dark-green frame with its white sheet, its words growing it a little and then scrolling: the problem's, the
+ * solution's, the founder's story. The problem's and the solution's carry the founder flow's moving stickers
+ * (2026-12-03), which play once as they pop in.
+ */
+function WordsFrame({ sticker, children }: { sticker?: keyof typeof ANSWER_STICKERS; children: ReactNode }) {
   const words = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLSpanElement>(null);
   const thumb = useRef<HTMLSpanElement>(null);
@@ -496,7 +501,9 @@ function WordsFrame({ sticker, children }: { sticker?: string; children: ReactNo
   return <div className={`ci-pitch__card${sticker ? '' : ' is-plain'}`} data-pitch-in data-pitch-card data-more-below={moreBelow || undefined}>
     <div className="ci-pitch__words" ref={words} onScroll={measure}><p>{children}</p></div>
     <span className="ci-pitch__rail" ref={rail} aria-hidden="true" hidden><span ref={thumb} /></span>
-    {sticker && <img className="ci-pitch__sticker" src={sticker} alt="" data-pitch-pop />}
+    {sticker && <span className="ci-pitch__sticker" data-pitch-pop>
+      <ClipSticker key={sticker} className="ci-pitch__sticker-clip" {...ANSWER_STICKERS[sticker]} />
+    </span>}
   </div>;
 }
 

@@ -331,11 +331,11 @@ describe('the founder pitches', () => {
     await user.click(screen.getByRole('button', { name: 'Show the next part of Benchkit’s pitch' }));
     expect(await screen.findByRole('heading', { name: 'Your piece of the cake...' })).toBeTruthy();
     expect(screen.getByText('30%')).toBeTruthy();
-    // What Proovd made ready for it (2026-11-30): the campaign page's script and kit cards, and the creator library.
+    // What Proovd made ready for it (2026-11-30): the campaign page's kit cards, and the creator library.
     await user.click(screen.getByRole('button', { name: 'Show the next part of Benchkit’s pitch' }));
     expect(await screen.findByRole('heading', { name: 'Ready for you from Proovd' })).toBeTruthy();
-    // On one screen (2026-12-01): each script's buttons say just Copy and Download, and in full to a screen reader.
-    expect(screen.getAllByRole('button', { name: /^Copy\s*, the \d+ second script$/ })).toHaveLength(3);
+    // The scripts aren't on this screen since 2026-12-03 (owner): they're on the campaign's page and in the application.
+    expect(screen.queryByRole('button', { name: /second script$/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Download the hooks' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open Edit your first cut' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Show the next part of Benchkit’s pitch' }));
@@ -804,7 +804,7 @@ describe('a campaign’s own page', () => {
     expect(posts.children[0]!.textContent).toContain('Awaiting approval');
   });
 
-  it('hands a newsletter in with a picture chosen from its page, framed, and no caption or description (2026-12-01)', async () => {
+  it('hands a newsletter in with a picture chosen from its page, and no caption or description (2026-12-01)', async () => {
     // The owner: "when its a newsletter I want it to not have a caption or description instead I want you to scrape
     // for all pics on that wesbite and let the affiliate choose a pic".
     const user = userEvent.setup();
@@ -818,21 +818,16 @@ describe('a campaign’s own page', () => {
     const options = within(choices).getAllByRole('radio');
     expect(options.map(option => option.getAttribute('aria-label') ?? option.textContent)).toEqual(['Picture 1 from the page', 'Picture 2 from the page', 'Upload a picture', 'No picture']);
     expect(options[0]!.querySelector('img')?.getAttribute('src')).toBe(`/api/creator/matches/assoc-1/page-picture?url=${encodeURIComponent(pagePictures[0]!)}`);
-    expect(options[0]!.getAttribute('aria-checked')).toBe('true');
+    await waitFor(() => expect(options[0]!.getAttribute('aria-checked')).toBe('true'));
     // A newsletter has no caption or description: its picture stands for it.
     expect(screen.queryByRole('textbox', { name: 'Caption' })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Description' })).toBeNull();
 
-    // Another picked, and framed as Active posts draws it, in its tall strip: the affiliate frames that place alone
-    // (2026-12-02, the owner: "make the affiliate see only active posts"), with no Live Posts to switch to.
+    // Another picked. Nothing to frame: the affiliate never frames a picture (2026-12-03, the owner: "remove the crop editor").
     await user.click(options[1]!);
     expect(options[1]!.getAttribute('aria-checked')).toBe('true');
-    const tile = screen.getByRole('group', { name: 'Frame its picture for Active posts' });
-    expect(tile.querySelector('.picture-crop__frame--side img')?.getAttribute('src')).toBe(`/api/creator/matches/assoc-1/page-picture?url=${encodeURIComponent(pagePictures[1]!)}`);
-    expect(screen.queryByRole('button', { name: 'Live Posts' })).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Where it shows' })).toBeNull();
-    fireEvent.change(within(tile).getByRole('slider', { name: 'Zoom' }), { target: { value: '140' } });
-    fireEvent.change(within(tile).getByRole('slider', { name: 'Move left or right' }), { target: { value: '70' } });
+    expect(screen.queryByRole('group', { name: /^Frame its picture/ })).toBeNull();
+    expect(screen.queryByRole('slider', { name: 'Zoom' })).toBeNull();
     // Submit waits under the picture, the card's width, and not in the bar above it (2026-12-02).
     const card = screen.getByRole('region', { name: 'Its picture' });
     expect(within(card).getByRole('button', { name: 'Submit post' }).classList.contains('ci-ccard__send--wide')).toBe(true);
@@ -840,7 +835,7 @@ describe('a campaign’s own page', () => {
     await user.click(await submitReady(within(card)));
     expect(await screen.findByText(/post is in/)).toBeTruthy();
     expect(requests.filter(request => request.method === 'POST' && request.url.endsWith('/posts')).map(request => request.body)).toEqual([
-      { url: 'https://letters.example.com/issue-12', channel: 'newsletter', picture: pagePictures[1], pictureCropTile: { fit: 'cover', x: 70, y: 50, zoom: 140 } },
+      { url: 'https://letters.example.com/issue-12', channel: 'newsletter', picture: pagePictures[1] },
     ]);
   });
 
@@ -861,7 +856,7 @@ describe('a campaign’s own page', () => {
     expect(screen.queryByRole('textbox', { name: 'Description' })).toBeNull();
     expect(document.querySelector('.submitted-post')).toBeNull();
     // A picture is captioned.
-    expect(options[0]!.getAttribute('aria-checked')).toBe('true');
+    await waitFor(() => expect(options[0]!.getAttribute('aria-checked')).toBe('true'));
     const card = screen.getByRole('region', { name: 'Its picture' });
     await user.type(within(card).getByRole('textbox', { name: 'Caption' }), 'Demo night at the lab');
     // A video is not, and has nothing to frame.
@@ -1137,8 +1132,9 @@ describe('a campaign’s figures', () => {
       expect(board.map(creator => creator.sold)).toEqual([...board.map(creator => creator.sold)].sort((a, b) => b - a));
     }
     expect(standingLine(campaignBoard(sample, clipzy), clipzy)).toMatch(/^You’re 5th of 9 creators\. 3 more sales and you pass @/);
-    // Stackd's stand-in founder wears @bubblebudget's picture, so they aren't on its board.
-    expect(campaignBoard(sample, SAMPLE_RUNNING[0]!)!.some(creator => creator.id === 'bubble')).toBe(false);
+    // A stand-in founder who wears one of the creators' pictures keeps that creator off their own board.
+    const bubble = campaignBoard(sample, SAMPLE_RUNNING[0]!)!.find(creator => creator.id === 'bubble')!;
+    expect(campaignBoard(sample, { ...SAMPLE_RUNNING[0]!, founderPhoto: bubble.image })!.some(creator => creator.id === 'bubble')).toBe(false);
     expect(campaignBoard(sample, { ...clipzy, running: { ...clipzy.running!, rank: null } })).toBeNull();
   });
 

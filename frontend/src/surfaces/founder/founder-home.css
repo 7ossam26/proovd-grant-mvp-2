@@ -80,8 +80,8 @@
 .home-menu__close:hover,
 .home-menu__close:focus-visible,
 /* The bell and the Founder's picture are head buttons too, and answer the same way (founder-account.css). */
-.home__bell:hover svg,
-.home__bell:focus-visible svg,
+.home__bell:hover .home__bell-mark,
+.home__bell:focus-visible .home__bell-mark,
 .home__me:hover .home__avatar,
 .home__me:focus-visible .home__avatar,
 .home-panel__close:hover,
@@ -434,6 +434,20 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
 .home-post__band { display:flex; align-items:center; justify-content:space-between; gap:calc(13.5 * var(--p)); height:calc(60 * var(--p)); padding:0 calc(14 * var(--p)) 0 calc(12 * var(--p)); background:#5966f2; }
 .home-post__band img { width:calc(36 * var(--p)); height:calc(36 * var(--p)); border-radius:50%; }
 .home-post__band svg { width:calc(35 * var(--p)); height:calc(35 * var(--p)); fill:#fff; }
+/* The same communities' colours on Active posts' card (2026-12-03): its edge and its band. */
+.home-post--community-reddit { box-shadow:0 0 0 max(.5px, calc(1 * var(--u))) #ff4500; }
+.home-post--community-facebook { box-shadow:0 0 0 max(.5px, calc(1 * var(--u))) #1877f2; }
+.home-post--community-twitch { box-shadow:0 0 0 max(.5px, calc(1 * var(--u))) #9146ff; }
+.home-post--community-kick { box-shadow:0 0 0 max(.5px, calc(1 * var(--u))) #53fc18; }
+.home-post--community-other { box-shadow:0 0 0 max(.5px, calc(1 * var(--u))) #000; }
+.home-post--community-reddit .home-post__band { background:#ff4500; }
+.home-post--community-facebook .home-post__band { background:#1877f2; }
+.home-post--community-twitch .home-post__band { background:#9146ff; }
+.home-post--community-kick .home-post__band { background:#53fc18; }
+.home-post--community-other .home-post__band { background:#000; }
+.home-post__band .home-post__community-logo { flex:none; width:calc(35 * var(--p)); height:calc(35 * var(--p)); background:#fff; -webkit-mask:var(--mark) center / contain no-repeat; mask:var(--mark) center / contain no-repeat; }
+.home-post--community-kick .home-post__community-logo { background:#000; }
+.home-post__band img.home-post__community-icon { flex:none; width:calc(36 * var(--p)); height:calc(36 * var(--p)); padding:calc(4 * var(--p)); box-sizing:border-box; border-radius:calc(9 * var(--p)); background:#fff; object-fit:contain; }
 .home-post__quote {
   display:block;
   margin:calc(14 * var(--p)) calc(8 * var(--p)) 0 calc(13 * var(--p));
@@ -1220,6 +1234,18 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
 .home-live__media { position:absolute; left:0; top:0; width:100%; height:calc(556.5 * var(--p)); border-radius:calc(24 * var(--p)); background:#fafafa; color:#000; overflow:hidden; }
 .home-live__media--outlined { box-shadow:inset 0 0 0 max(1px, calc(1 * var(--p))) #41ed98; }
 .home-live__media--discord { background:#5966f2; color:#012d10; }
+/*
+ * Each community a message's card knows in its own colour and logo (2026-12-03, FounderHomeCards `communityOf`); any
+ * other on black with its own icon on a white tile, so a dark favicon still shows.
+ */
+.home-live__media--community-reddit { background:#ff4500; }
+.home-live__media--community-facebook { background:#1877f2; }
+.home-live__media--community-twitch { background:#9146ff; }
+.home-live__media--community-kick { background:#53fc18; }
+.home-live__media--community-other { background:#000; }
+.home-live__discord-logo.home-live__community-logo { left:calc(156 * var(--p)); top:calc(39 * var(--p)); width:calc(64 * var(--p)); height:calc(64 * var(--p)); background:#fff; -webkit-mask:var(--mark) center / contain no-repeat; mask:var(--mark) center / contain no-repeat; }
+.home-live__media--community-kick .home-live__community-logo { background:#000; }
+.home-live__discord-logo.home-live__community-icon { left:calc(159 * var(--p)); top:calc(42 * var(--p)); width:calc(58 * var(--p)); height:calc(58 * var(--p)); padding:calc(7 * var(--p)); box-sizing:border-box; border-radius:calc(15 * var(--p)); background:#fff; object-fit:contain; }
 .home-live__crop { position:absolute; left:calc(var(--ix) * var(--p)); top:calc(var(--iy) * var(--p)); display:block; width:calc(var(--iw) * var(--p)); height:auto; max-width:none; }
 .home-live__crop--mirrored { transform:scaleX(-1); }
 /* A picture the design gave no crop for (a real campaign's own post, drawn with its own still): it fills the
@@ -1283,6 +1309,12 @@ iframe.home-posts__playable { background:#000; cursor:auto; }
 .home-live__mark,
 .home-live__icon { position:absolute; left:calc(var(--mx) * var(--p)); top:calc(var(--my) * var(--p)); width:calc(var(--mw) * var(--p)); height:calc(var(--mh) * var(--p)); max-width:none; }
 .home-live__mark--discord { fill:#5966f2; }
+/* Under the card, on the page's white: each community's logo in its colour (Kick's green darkened to read on white). */
+.home-live__mark--community { background:#000; -webkit-mask:var(--mark) center / contain no-repeat; mask:var(--mark) center / contain no-repeat; }
+.home-live__mark--community.is-reddit { background:#ff4500; }
+.home-live__mark--community.is-facebook { background:#1877f2; }
+.home-live__mark--community.is-twitch { background:#9146ff; }
+.home-live__mark--community.is-kick { background:#1fb80e; }
 .home-live__icon { padding:0; border:0; background:none; color:#000; cursor:pointer; }
 .home-live__icon svg { display:block; width:100%; height:100%; fill:none; stroke:currentColor; stroke-width:2.1; stroke-linecap:round; stroke-linejoin:round; }
 .home-live__icon--star svg { stroke-width:1.25; }
@@ -1664,7 +1696,7 @@ iframe.home-posts__playable { background:#000; cursor:auto; }
   line-height:1;
   animation:home-gifted-in .35s cubic-bezier(.22, 1, .36, 1) both;
 }
-.home-extras__gifted svg { flex:none; width:calc(30 * var(--p)); height:calc(30 * var(--p)); fill:none; stroke:currentColor; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
+.home-extras__gifted svg { flex:none; width:calc(34 * var(--p)); height:calc(34 * var(--p)); }
 .home-extras__undo { margin-left:auto; padding:calc(6 * var(--p)) 0; border:0; background:none; color:#fafafa; cursor:pointer; font-size:calc(24 * var(--p)); font-weight:500; text-decoration:underline; text-underline-offset:calc(5 * var(--p)); }
 .home-extras__confirm button:focus-visible, .home-extras__undo:focus-visible { outline:2px solid #fafafa; outline-offset:3px; }
 @keyframes home-gifted-in { from { opacity:0; transform:scale(.98); } }
@@ -2137,7 +2169,7 @@ iframe.home-posts__playable { background:#000; cursor:auto; }
   .home-perf__bar,
   .home__toggle img,
   .home-menu__close,
-  .home__bell svg,
+  .home__bell .home__bell-mark,
   .home__me .home__avatar,
   .home-panel__close,
   .home__bell-count,
@@ -2351,6 +2383,8 @@ iframe.home-posts__playable { background:#000; cursor:auto; }
 }
 /* The button itself is the reveal's to move; the hover swell is on what it holds. */
 .home-tasks__check svg { display:block; width:100%; height:100%; overflow:visible; transition:scale .3s cubic-bezier(.34, 1.56, .64, 1); }
+/* Done: the ring shrinks away and the check pops into its place, mint edged in the dash's dark green (2026-12-03). */
+.home-tasks__check .home-tasks__tick { --check:#41ed98; --check-edge:#012d10; position:absolute; left:4%; top:12%; width:92%; height:auto; opacity:0; scale:.3; transition:opacity .2s ease .12s, scale .45s cubic-bezier(.34, 1.56, .64, 1) .12s; }
 /* Eight dashes, one centred on each compass point and between. Done, they close up into a solid ring. */
 .home-tasks__ring {
   fill:none;
@@ -2360,16 +2394,13 @@ iframe.home-posts__playable { background:#000; cursor:auto; }
   stroke-dashoffset:.5;
   transform-box:fill-box;
   transform-origin:center;
-  transition:stroke-dasharray .45s cubic-bezier(.65, 0, .35, 1), stroke .3s ease;
+  transition:stroke-dasharray .45s cubic-bezier(.65, 0, .35, 1), stroke .3s ease, opacity .25s ease, scale .3s ease;
 }
-.home-tasks__fill { fill:#41ed98; transform:scale(0); transform-box:fill-box; transform-origin:center; transition:transform .4s cubic-bezier(.34, 1.56, .64, 1) .1s; }
-.home-tasks__tick { fill:none; stroke:#012d10; stroke-width:3.4; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1; stroke-dashoffset:1; transition:stroke-dashoffset .3s cubic-bezier(.65, 0, .35, 1) .28s; }
 .home-tasks__row:not(.is-done) .home-tasks__check:hover svg { scale:1.08; }
 .home-tasks__row:not(.is-done) .home-tasks__check:hover .home-tasks__ring { animation:home-ring-spin 4s linear infinite; }
 @keyframes home-ring-spin { to { rotate:360deg; } }
-.is-done .home-tasks__ring { stroke:#41ed98; stroke-dasharray:16 0; }
-.is-done .home-tasks__fill { transform:scale(1); }
-.is-done .home-tasks__tick { stroke-dashoffset:0; }
+.is-done .home-tasks__ring { opacity:0; scale:.6; }
+.is-done .home-tasks__check .home-tasks__tick { opacity:1; scale:1; }
 .home-tasks__label {
   position:absolute;
   left:calc(423.5 * var(--p));
@@ -2445,8 +2476,7 @@ button.home-tasks__go { padding:0; border:0; background:none; font-family:inheri
 @media (prefers-reduced-motion: reduce) {
   .home-tasks__check svg,
   .home-tasks__ring,
-  .home-tasks__fill,
-  .home-tasks__tick,
+  .home-tasks__check .home-tasks__tick,
   .home-tasks__label,
   .home-tasks__label::after,
   .home-tasks__go,

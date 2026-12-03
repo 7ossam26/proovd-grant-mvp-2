@@ -1402,7 +1402,7 @@ function runProblemReviewIntro(root: HTMLElement | null): () => void {
   // The headline renders two stickers and CSS shows one (desktop: before the
   // last word; phone: after it). Animate whichever is on screen.
   const sticker = head
-    ? (Array.from(head.querySelectorAll<HTMLElement>('img')).find((img) => img.offsetParent !== null) ?? null)
+    ? (Array.from(head.querySelectorAll<HTMLElement>('.ff-prob__sticker')).find((img) => img.offsetParent !== null) ?? null)
     : null;
   const words = head ? Array.from(head.querySelectorAll<HTMLElement>('[data-prob-word]')) : [];
   const ink = words.map(word => word.querySelector<HTMLElement>('[data-prob-ink]')).filter((el): el is HTMLElement => !!el);

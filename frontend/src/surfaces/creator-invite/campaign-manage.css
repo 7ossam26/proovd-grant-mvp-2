@@ -229,7 +229,8 @@
 .ci-manage__kit--hooks { --kit-bg:#fdf3df; --kit-ink:#d9731a; --kit-title:#5a2e00; --kit-line:#6e5a45; --kit-hover:#f29233; }
 .ci-manage__kit-icon { flex:none; display:grid; place-items:center; width:calc(112 * var(--p)); height:calc(112 * var(--p)); border-radius:calc(28 * var(--p)); background:#fff; }
 :is(.ci-manage, .ci-ready) .ci-manage__kit-icon > svg { width:calc(58 * var(--p)); height:calc(58 * var(--p)); stroke-width:1.8; }
-:is(.ci-manage, .ci-ready) .ci-manage__kit-icon > .ci-manage__hook { width:calc(62 * var(--p)); height:calc(62 * var(--p)); stroke-width:2.2; }
+/* The hook is the owner's drawing (2026-12-03), its lines only (hook-icon.webp), filled with the card's ink as the other marks are drawn in it. */
+:is(.ci-manage, .ci-ready) .ci-manage__kit-icon > .ci-manage__hook { display:block; height:calc(62 * var(--p)); aspect-ratio:172 / 240; background:currentColor; -webkit-mask:url('/assets/hook-icon.webp') center / contain no-repeat; mask:url('/assets/hook-icon.webp') center / contain no-repeat; }
 .ci-manage__kit-words { flex:1; min-width:0; }
 :is(.ci-manage, .ci-ready) .ci-manage__kit-words h3 { color:var(--kit-title); font-size:calc(40 * var(--p)); font-weight:500; line-height:1.15; }
 :is(.ci-manage, .ci-ready) .ci-manage__kit-words p { margin-top:calc(8 * var(--p)); color:var(--kit-line); font-size:calc(23 * var(--p)); font-weight:500; line-height:1.45; }
@@ -453,6 +454,7 @@
   .ci-manage__kit { gap:14px; padding:14px 16px 14px 14px; border-radius:22px; }
   .ci-manage__kit-icon { width:56px; height:56px; border-radius:16px; }
   :is(.ci-manage, .ci-ready) .ci-manage__kit-icon > svg { width:30px; height:30px; }
+  :is(.ci-manage, .ci-ready) .ci-manage__kit-icon > .ci-manage__hook { height:32px; }
   :is(.ci-manage, .ci-ready) .ci-manage__kit-words h3 { font-size:19px; }
   :is(.ci-manage, .ci-ready) .ci-manage__kit-words p { margin-top:2px; font-size:13px; }
   .ci-manage__kit-get { width:44px; height:44px; }

@@ -1,0 +1,33 @@
+/*
+ * What the dashboard's cards take from the page round them (`.home` in founder-home.css, `.sr-only` in proovd.css),
+ * given to them on the campaign page, which has neither: Proovd's Satoshi, the dashboard's ink, its box sizing, and
+ * the words that are only for screen readers kept off the screen. The page's own font and colours stay its own.
+ */
+@font-face {
+  font-family: 'Satoshi';
+  src: url('/fonts/Satoshi-Variable.woff2') format('woff2');
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Satoshi';
+  src: url('/fonts/Satoshi-VariableItalic.woff2') format('woff2');
+  font-weight: 300 900;
+  font-style: italic;
+  font-display: swap;
+}
+.hero-live { color: #012d10; font-family: 'Satoshi', sans-serif; }
+.hero-live * { box-sizing: border-box; }
+.hero-live button { font-family: inherit; }
+.hero-live .sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}

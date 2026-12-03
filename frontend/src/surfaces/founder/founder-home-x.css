@@ -5,14 +5,16 @@
  * X's own type, the system's sans, and in the dashboard's units (--p). No shadow.
  */
 
+/* Sized up a clear step on 2026-12-02 (the owner: "why is the text so small in the twitter one"): a post of words
+   alone in the written cards' title size, its head, time and row to match. Active posts' tile keeps its own sizes. */
 /* ── Live Posts' card, and the post viewer ─────────────────────────────────── */
 .home-x {
   position:absolute;
   inset:0;
   display:flex;
   flex-direction:column;
-  gap:calc(12 * var(--p));
-  padding:calc(18 * var(--p)) calc(18 * var(--p)) calc(4 * var(--p));
+  gap:calc(14 * var(--p));
+  padding:calc(22 * var(--p)) calc(22 * var(--p)) calc(6 * var(--p));
   background:#000;
   color:#e7e9ea;
   font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -20,33 +22,33 @@
   overflow:hidden;
 }
 
-.home-x__top { flex:none; display:flex; align-items:flex-start; justify-content:space-between; gap:calc(10 * var(--p)); min-width:0; }
-.home-x__logo { flex:none; width:calc(22 * var(--p)); height:calc(22 * var(--p)); margin-top:calc(2 * var(--p)); fill:#e7e9ea; }
+.home-x__top { flex:none; display:flex; align-items:flex-start; justify-content:space-between; gap:calc(12 * var(--p)); min-width:0; }
+.home-x__logo { flex:none; width:calc(26 * var(--p)); height:calc(26 * var(--p)); margin-top:calc(4 * var(--p)); fill:#e7e9ea; }
 
-.home-x__head { flex:0 1 auto; display:flex; align-items:center; gap:calc(10 * var(--p)); min-width:0; }
-.home-x .home-x__face { flex:none; display:block; width:calc(44 * var(--p)); height:calc(44 * var(--p)); max-width:none; border-radius:50%; object-fit:cover; background:#16181c; }
-.home-x__who { display:flex; flex-direction:column; gap:calc(1 * var(--p)); min-width:0; }
-.home-x__name { display:flex; align-items:center; gap:calc(3 * var(--p)); min-width:0; color:#e7e9ea; font-size:calc(17 * var(--p)); font-weight:700; line-height:1.25; }
+.home-x__head { flex:0 1 auto; display:flex; align-items:center; gap:calc(12 * var(--p)); min-width:0; }
+.home-x .home-x__face { flex:none; display:block; width:calc(50 * var(--p)); height:calc(50 * var(--p)); max-width:none; border-radius:50%; object-fit:cover; background:#16181c; }
+.home-x__who { display:flex; flex-direction:column; gap:calc(2 * var(--p)); min-width:0; }
+.home-x__name { display:flex; align-items:center; gap:calc(4 * var(--p)); min-width:0; color:#e7e9ea; font-size:calc(19 * var(--p)); font-weight:700; line-height:1.25; }
 .home-x__name-text { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.home-x__check { flex:none; width:calc(18 * var(--p)); height:calc(18 * var(--p)); fill:#1d9bf0; }
-.home-x__handle { min-width:0; overflow:hidden; color:#71767b; font-size:calc(15.5 * var(--p)); line-height:1.25; text-overflow:ellipsis; white-space:nowrap; }
+.home-x__check { flex:none; width:calc(19 * var(--p)); height:calc(19 * var(--p)); fill:#1d9bf0; }
+.home-x__handle { min-width:0; overflow:hidden; color:#71767b; font-size:calc(17 * var(--p)); line-height:1.25; text-overflow:ellipsis; white-space:nowrap; }
 .home-x__handle b { color:#1d9bf0; font-weight:700; }
 
-.home-x__text { --lines:10; flex:0 1 auto; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:var(--lines); line-clamp:var(--lines); min-height:0; overflow:hidden; font-size:calc(18 * var(--p)); line-height:calc(25 * var(--p)); white-space:pre-line; overflow-wrap:anywhere; }
+.home-x__text { --lines:10; flex:0 1 auto; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:var(--lines); line-clamp:var(--lines); min-height:0; overflow:hidden; font-size:calc(24 * var(--p)); line-height:calc(33 * var(--p)); white-space:pre-line; overflow-wrap:anywhere; }
 .home-x__link { color:#1d9bf0; }
 .home-x[data-has-media] > .home-x__text,
 .home-x[data-has-quote] > .home-x__text { --lines:4; }
 .home-x[data-has-media][data-has-quote] > .home-x__text { --lines:2; }
 /* A post of words alone has the card to itself: its words larger, its time and X's row at the card's foot. */
-.home-x:not([data-has-media]):not([data-has-quote]) > .home-x__text { --lines:11; font-size:calc(23 * var(--p)); line-height:calc(32 * var(--p)); }
+.home-x:not([data-has-media]):not([data-has-quote]) > .home-x__text { --lines:7; font-size:calc(34 * var(--p)); line-height:calc(46 * var(--p)); }
 /* Opened big, its words have more room before its attachment or the post it quotes. */
 .home-x[data-open] > .home-x__text { --lines:14; }
 .home-x[data-open][data-has-media] > .home-x__text,
-.home-x[data-open][data-has-quote] > .home-x__text { --lines:7; }
-.home-x[data-open][data-has-media][data-has-quote] > .home-x__text { --lines:4; }
+.home-x[data-open][data-has-quote] > .home-x__text { --lines:6; }
+.home-x[data-open][data-has-media][data-has-quote] > .home-x__text { --lines:2; }
 
 /* Its attachments in X's rounded, grey-ringed frame: one fills it; two side by side; three or four in a grid. */
-.home-x__media { position:relative; flex:1 1 0; display:grid; gap:2px; min-height:calc(110 * var(--p)); border:max(1px, calc(1 * var(--p))) solid #2f3336; border-radius:calc(16 * var(--p)); background:#16181c; overflow:hidden; }
+.home-x__media { position:relative; flex:1 1 0; display:grid; gap:2px; min-height:calc(110 * var(--p)); border:max(1px, calc(1 * var(--p))) solid #2f3336; border-radius:calc(18 * var(--p)); background:#16181c; overflow:hidden; }
 .home-x__media[data-count='2'] { grid-template-columns:1fr 1fr; }
 .home-x__media[data-count='3'],
 .home-x__media[data-count='4'] { grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; }
@@ -61,24 +63,26 @@
 .home-x__play svg { width:56%; height:56%; margin-left:8%; fill:#fff; }
 
 /* The post it quotes, in X's grey-ringed frame: who and when on one line, their words, their attachments. */
-.home-x__quote { flex:1 1 0; display:flex; flex-direction:column; gap:calc(7 * var(--p)); min-height:calc(120 * var(--p)); padding:calc(11 * var(--p)) calc(12 * var(--p)) calc(12 * var(--p)); border:max(1px, calc(1 * var(--p))) solid #2f3336; border-radius:calc(16 * var(--p)); overflow:hidden; }
+.home-x__quote { flex:1 1 0; display:flex; flex-direction:column; gap:calc(8 * var(--p)); min-height:calc(120 * var(--p)); padding:calc(13 * var(--p)) calc(14 * var(--p)) calc(14 * var(--p)); border:max(1px, calc(1 * var(--p))) solid #2f3336; border-radius:calc(18 * var(--p)); overflow:hidden; }
 .home-x__head.is-quoted { gap:calc(6 * var(--p)); }
-.home-x .home-x__head.is-quoted .home-x__face { width:calc(22 * var(--p)); height:calc(22 * var(--p)); }
+.home-x .home-x__head.is-quoted .home-x__face { width:calc(28 * var(--p)); height:calc(28 * var(--p)); }
 .home-x__head.is-quoted .home-x__who { flex-direction:row; align-items:center; gap:calc(4 * var(--p)); }
-.home-x__head.is-quoted .home-x__name { flex:0 1 auto; font-size:calc(15.5 * var(--p)); }
-.home-x__head.is-quoted .home-x__check { width:calc(16 * var(--p)); height:calc(16 * var(--p)); }
-.home-x__head.is-quoted .home-x__handle { flex:0 1 auto; font-size:calc(15 * var(--p)); }
-.home-x__quote > .home-x__text { --lines:3; flex:none; font-size:calc(16 * var(--p)); line-height:calc(22 * var(--p)); }
+.home-x__head.is-quoted .home-x__name { flex:0 1 auto; font-size:calc(19 * var(--p)); }
+.home-x__head.is-quoted .home-x__check { width:calc(19 * var(--p)); height:calc(19 * var(--p)); }
+.home-x__head.is-quoted .home-x__handle { flex:0 1 auto; font-size:calc(18 * var(--p)); }
+.home-x__quote > .home-x__text { --lines:3; flex:none; font-size:calc(20 * var(--p)); line-height:calc(27 * var(--p)); }
 /* As X runs a quoted post's attachment to its frame's edges, under its words. */
-.home-x__quote > .home-x__media { min-height:calc(70 * var(--p)); margin:calc(2 * var(--p)) calc(-12 * var(--p)) calc(-12 * var(--p)); border:0; border-top:max(1px, calc(1 * var(--p))) solid #2f3336; border-radius:0; }
+.home-x__quote > .home-x__media { min-height:calc(70 * var(--p)); margin:calc(2 * var(--p)) calc(-14 * var(--p)) calc(-14 * var(--p)); border:0; border-top:max(1px, calc(1 * var(--p))) solid #2f3336; border-radius:0; }
 .home-x__quote > .home-x__media .home-x__play { width:calc(40 * var(--p)); height:calc(40 * var(--p)); }
+/* A post with a picture of its own shows that one: the post it quotes keeps its words, with no room left for its own picture. */
+.home-x[data-has-media] .home-x__quote > .home-x__media { display:none; }
 
 /* When it went out and how many saw it, then X's row under a rule. */
-.home-x__time { flex:none; margin-top:auto; color:#71767b; font-size:calc(15 * var(--p)); line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.home-x__time { flex:none; margin-top:auto; color:#71767b; font-size:calc(19 * var(--p)); line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .home-x__time b { color:#e7e9ea; font-weight:700; }
-.home-x__actions { flex:none; display:flex; align-items:center; justify-content:space-between; gap:calc(6 * var(--p)); margin-top:calc(-2 * var(--p)); padding:calc(10 * var(--p)) calc(4 * var(--p)) calc(12 * var(--p)); border-top:max(1px, calc(1 * var(--p))) solid #2f3336; color:#71767b; }
-.home-x__action { display:inline-flex; align-items:center; gap:calc(5 * var(--p)); min-width:0; font-size:calc(14 * var(--p)); line-height:1; }
-.home-x__action-icon { flex:none; width:calc(20 * var(--p)); height:calc(20 * var(--p)); fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
+.home-x__actions { flex:none; display:flex; align-items:center; justify-content:space-between; gap:calc(6 * var(--p)); margin-top:calc(-2 * var(--p)); padding:calc(12 * var(--p)) calc(4 * var(--p)) calc(14 * var(--p)); border-top:max(1px, calc(1 * var(--p))) solid #2f3336; color:#71767b; }
+.home-x__action { display:inline-flex; align-items:center; gap:calc(6 * var(--p)); min-width:0; font-size:calc(18 * var(--p)); line-height:1; }
+.home-x__action-icon { flex:none; width:calc(25 * var(--p)); height:calc(25 * var(--p)); fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
 
 /* ── Active posts' wide tile ──────────────────────────────────────────────── */
 /* X's black in the tile, in X's grey ring instead of the dashboard's mint; selected, it takes its colour as any does. */

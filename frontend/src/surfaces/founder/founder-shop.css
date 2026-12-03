@@ -38,7 +38,7 @@ html.tour-head .home--shop { top:var(--tour-head, 0px); contain:layout; }
 .home-shop-bar { position:fixed; inset:0 0 auto; z-index:30; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:16px; height:var(--shop-bar); padding:0 28px 0 84px; border-bottom:1px solid #d9e4dc; background:#fafafa; color:#013f17; }
 .home-shop-bar__state { display:flex; align-items:center; gap:12px; min-width:0; }
 .home-shop-bar__saved { display:inline-flex; align-items:center; gap:8px; color:#43634e; font-size:15px; font-weight:500; white-space:nowrap; }
-.home-shop-bar__saved svg { width:18px; height:18px; fill:none; stroke:#13864c; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+.home-shop-bar__saved svg { --check:#13864c; flex:none; width:22px; height:22px; }
 /* Updates not approved yet: the same chip the editor shows. */
 .home-shop-approval { display:inline-flex; align-items:center; flex:none; height:30px; padding:0 12px; border:0; border-radius:8px; background:hsl(65 100% 81%); color:#013f17; font-size:13px; font-weight:700; white-space:nowrap; }
 .home-shop-bar__tabs { display:flex; gap:4px; padding:4px; border-radius:14px; background:#eef3ef; }
@@ -76,7 +76,10 @@ html.tour-head .home--shop { top:var(--tour-head, 0px); contain:layout; }
 .home-shop-update__form > input:focus,
 .home-shop-update__form > textarea:focus { border-color:#013f17; outline:none; box-shadow:0 0 0 3px rgb(65 237 152 / 35%); }
 .home-shop-update__email { display:flex; align-items:center; gap:10px; color:#43634e; font-size:16px; cursor:pointer; }
-.home-shop-update__email input { width:18px; height:18px; accent-color:#013f17; }
+/* A box of our own, ticked with Proovd's check (2026-12-03): the browser's own tick is not it. */
+.home-shop-update__email input { flex:none; appearance:none; -webkit-appearance:none; display:inline-grid; place-content:center; width:18px; height:18px; margin:0; border:1.5px solid #013f17; border-radius:5px; background:#fff no-repeat center / 76% auto; cursor:pointer; transition:background-color .15s ease; }
+.home-shop-update__email input:checked { background-color:#013f17; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 190 160'%3E%3Cpath fill='%23fcfcfc' d='M155.493 0L189.528 34.035L64.034 159.69L0 93.8679L27.5931 68.4195L64.034 102.159L155.493 0Z'/%3E%3C/svg%3E"); }
+.home-shop-update__email input:focus-visible { outline:2px solid #41ed98; outline-offset:2px; }
 .home-shop-update__error { margin:0; color:#b42318; font-size:15px; font-weight:600; }
 .home-shop-update__send,
 .home-shop-update__next { height:72px; border:0; border-radius:18px; background:#41ed98; color:#fafafa; cursor:pointer; font:700 22px 'Satoshi', sans-serif; transition:background-color .2s ease, translate .3s cubic-bezier(.34, 1.56, .64, 1); }

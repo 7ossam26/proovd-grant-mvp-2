@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { createPortal } from 'react-dom';
+import { ANSWER_STICKERS, ClipSticker } from './ClipSticker.js';
 import { MobileAnswerEditor } from './MobileAnswerEditor.js';
 import { usePhoneLayout } from './usePhoneLayout.js';
 import { founderFlowPath } from '@proovd/shared';
@@ -77,6 +78,13 @@ const EMPTY_ANSWER: Record<AnswerField, string> = {
 
 /** The read headline before the sticker, word by word for the entrance. */
 const HEAD_WORDS = ['This', 'is', 'how', 'we', 'understood', 'your'];
+
+/** The headline's stickers (ClipSticker's ANSWER_STICKERS): the affiliate's pitch shows the same two. */
+const HEAD_STICKER: Record<AnswerField, (typeof ANSWER_STICKERS)[AnswerField]> = ANSWER_STICKERS;
+
+function HeadSticker({ field, className }: { field: AnswerField; className: string }) {
+  return <ClipSticker className={className} {...HEAD_STICKER[field]} />;
+}
 
 export function ProblemConfirm() {
   return <ConfirmAnswer config={CONFIG.problem} />;
@@ -355,13 +363,7 @@ function PaperScreen({
                   <span className="ff-prob__word" data-prob-word="lead"><span data-prob-ink="">{word}</span></span>{' '}
                 </span>
               ))}
-              <img
-                className="ff-prob__sticker ff-prob__sticker--mid"
-                src={`/assets/sticker-${config.field}.webp`}
-                width={config.field === 'problem' ? 1728 : 862}
-                height={config.field === 'problem' ? 2092 : 1086}
-                alt=""
-              />
+              <HeadSticker field={config.field} className="ff-prob__sticker ff-prob__sticker--mid" />
               {' '}
               {/* The last word and the phone sticker never part: an image is a
                   line break opportunity, and a sticker alone on a line reads as
@@ -370,13 +372,7 @@ function PaperScreen({
                 <span className="ff-prob__word" data-prob-word="last"><span data-prob-ink="">{config.word}</span></span>
                 <span className="ff-prob__end-sticker">
                   {' '}
-                  <img
-                    className="ff-prob__sticker"
-                    src={`/assets/sticker-${config.field}.webp`}
-                    width={config.field === 'problem' ? 1728 : 862}
-                    height={config.field === 'problem' ? 2092 : 1086}
-                    alt=""
-                  />
+                  <HeadSticker field={config.field} className="ff-prob__sticker" />
                 </span>
               </span>
             </h1>

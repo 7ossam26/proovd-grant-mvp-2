@@ -41,8 +41,8 @@
 .ci-picture__choice:focus-visible { outline:max(3px, calc(5 * var(--p))) solid #013f17; outline-offset:max(2px, calc(4 * var(--p))); }
 .ci-picture__choice:disabled { cursor:default; opacity:.6; }
 /* The chosen one's tick, in the corner, as a mint disc. */
-.ci-picture__tick { position:absolute; top:max(6px, calc(10 * var(--p))); right:max(6px, calc(10 * var(--p))); display:grid; place-items:center; width:max(20px, calc(32 * var(--p))); height:max(20px, calc(32 * var(--p))); border-radius:50%; background:#41ed98; opacity:0; transform:scale(.6); transition:opacity .2s ease, transform .3s cubic-bezier(.34, 1.56, .64, 1); }
-.ci-picture__tick svg { width:62%; height:62%; fill:none; stroke:#012d10; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.ci-picture__tick { position:absolute; top:max(6px, calc(10 * var(--p))); right:max(6px, calc(10 * var(--p))); display:grid; place-items:center; width:max(20px, calc(32 * var(--p))); height:max(20px, calc(32 * var(--p))); border-radius:0; background:none; opacity:0; transform:scale(.6); transition:opacity .2s ease, transform .3s cubic-bezier(.34, 1.56, .64, 1); }
+.ci-picture__tick svg { --check:#41ed98; --check-edge:#fcfcfc; width:100%; height:auto; filter:drop-shadow(0 1px 2px rgb(1 45 16 / 35%)); }
 .ci-picture__choice[aria-checked='true'] .ci-picture__tick { opacity:1; transform:scale(1); }
 .ci-picture__upload { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:max(4px, calc(8 * var(--p))); height:100%; border:max(1.5px, calc(2 * var(--p))) dashed #41ed98; border-radius:inherit; background:#f3fcf7; font-size:max(13px, calc(20 * var(--p))); font-weight:600; }
 .ci-picture__upload svg { width:max(18px, calc(28 * var(--p))); height:max(18px, calc(28 * var(--p))); fill:currentColor; }

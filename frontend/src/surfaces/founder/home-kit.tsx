@@ -17,7 +17,9 @@ import {
   moneyMadeAt,
   moneyProgressAt,
   moneyRaisedAt,
+  samplePosts,
   type CreatorDetail,
+  type HomePostId,
   type HomeListSource,
   type LeaderboardCreator,
   type Metric,
@@ -211,7 +213,7 @@ export const FOUNDER_KIT: HomeKit = {
     withdrawHref: campaignId => founderDashboardPath(campaignId, 'payouts'),
     shares: MONEY_MADE.shares,
     founderFace: initialPicture('Mohab'),
-    creatorFaces: [`${ART}/creator-portrait.webp`, `${ART}/creator-night.webp`, `${ART}/creator-spikes.webp`],
+    creatorFaces: [`${ART}/creator-angela.webp`, `${ART}/creator-sofia.webp`, `${ART}/creator-financeblog.webp`],
     progress: MONEY_PROGRESS,
     progressShown: MONEY_PROGRESS_SHOWN,
     progressLabel: 'Raised',
@@ -263,6 +265,11 @@ export function useLeaderboard(): { creators: readonly LeaderboardCreator[]; det
 }
 /** A real campaign's accepted posts, where the homepage shows only what is real; null where it shows the sample's. */
 export const useRealPosts = (): readonly RealPost[] | null => useContext(HomeKitContext).real?.posts ?? null;
+/** The sample's posts as the dashboard holds a real one (2026-12-02), with the Founder's own affiliates' names where the kit has them (`samplePosts`). */
+export function useSamplePosts(): Readonly<Record<HomePostId, RealPost>> {
+  const own = useOwnCreators();
+  return useMemo(() => samplePosts(own), [own]);
+}
 
 /** The day the homepage's sim is on, or undefined where it shows the sample as drawn. */
 export const useHomeDay = (): number | undefined => useContext(HomeKitContext).day;

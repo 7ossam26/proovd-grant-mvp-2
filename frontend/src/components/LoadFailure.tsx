@@ -40,7 +40,7 @@ export function LoadFailure({ state, whatHappened, next, owner = 'Proovd', nextU
   const ownAction = action !== undefined && action !== null && action !== NO_ACTION && action !== false;
   return (
     <section className="load-failure" aria-labelledby={headId}>
-      <img className="load-failure__art" src="/assets/sticker-problem.webp" alt="" />
+      <img className="load-failure__art" src="/assets/sticker-problem-talking.webp" alt="" />
       <h2 className="load-failure__title" id={headId}>
         {state}
       </h2>

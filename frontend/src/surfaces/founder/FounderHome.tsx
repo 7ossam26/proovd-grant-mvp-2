@@ -9,7 +9,7 @@ import { PITCH_DEMO } from '../founder-flow/referenceWalkthrough.js';
 import { answerCreatorRequest, fetchBuild, fetchCreatorPosts, fetchFounderDetails, fetchMatches, fetchWorkspace, giftMatchBonus, listCampaigns, postArticlePath, type CreatorPostView, type CreatorRequestView, type FounderMatch, type MatchHistoryItem } from './api.js';
 import { anyProductFeedback } from './founder-feedback-data.js';
 import { BACKERS_ASK_AGAIN_MS, realFeedbackKit, useCampaignBackers } from './real-backers.js';
-import { FOUNDER_KIT, HomeGiftsProvider, HomeKitProvider, kitOnDay, useHomeDay, useHomeKit, useOwnCreators, useRealPosts, type HomeKit } from './home-kit.js';
+import { FOUNDER_KIT, HomeGiftsProvider, HomeKitProvider, kitOnDay, useHomeDay, useHomeKit, useOwnCreators, useRealPosts, useSamplePosts, type HomeKit } from './home-kit.js';
 import { HomeAccountProvider, useFounderAccount, useSampleAccount } from './home-account.js';
 import { HomePageNav } from './FounderHomeNotifications.js';
 import { PreviewMoment } from './FounderPreviewMoment.js';
@@ -26,7 +26,7 @@ import { FounderHomeMenu, HOME_PAGES, type HomePage } from './FounderHomeMenu.js
 import { FounderMoneyScreen, type ReachSection } from './FounderHomeMoney.js';
 import { FounderPayoutsScreen } from './FounderHomePayouts.js';
 import { DEMO_PAGE_SCOPE, FounderShopScreen } from './FounderHomeShop.js';
-import { DiscordMark, LivePosts, PlayTriangle, buildLiveReveal, realStageItem, sampleFace } from './FounderHomeLivePosts.js';
+import { LivePosts, buildLiveReveal, realStageItem, sampleStageItem } from './FounderHomeLivePosts.js';
 import { realTileParts } from './FounderHomeCards.js';
 import { QuickFacts, buildQuickFactsReveal } from './FounderHomeQuickFacts.js';
 import { watchScreens } from './FounderHomeScreens.js';
@@ -81,10 +81,7 @@ import { LaptopAdvice, onPhone } from '../tour/LaptopAdvice.js';
 import { beginPractice, clearKept, tourNote } from '../tour/tour.js';
 import { FOUNDER_DEMO, founderPracticePath, founderPreview } from '../tour/tours.js';
 import './founder-home.css';
-import { SAMPLE_CLUB_ABOUT, SAMPLE_EPISODE, SAMPLE_WRITTEN, SAMPLE_X_THREAD, formatOf, type ChosenVideoView, type EpisodeView, type XPostView } from './founder-home-data.js';
-import { XFace, XTile } from './FounderHomeX.js';
-import { WrittenTile } from './FounderHomeWritten.js';
-import { DiscTile } from './FounderHomeDisc.js';
+import { HOME_POST_IDS, SAMPLE_EPISODE, SAMPLE_WRITTEN, formatOf, type ChosenVideoView, type EpisodeView, type XPostView } from './founder-home-data.js';
 import { PostStage, type StageItem } from './FounderHomeStage.js';
 import { PageRail } from './FounderHomePageRail.js';
 import { initialPicture } from '../../lib/initialPicture.js';
@@ -166,12 +163,14 @@ const acceptedOf = (posts: readonly CreatorPostView[], campaignId: string): Acce
     episode: post.episode ?? null,
     // The video from its page a community's post is shown by (2026-12-02).
     chosenVideo: post.chosenVideo ?? null,
+    // A community post's own icon (2026-12-03).
+    siteIcon: post.siteIcon ?? null,
   }));
 /**
  * What an open page compares to tell whether its posts have changed: which they are, which have their still or
  * their writing, and where each still has been slid to. So a picture Proovd moves shows without a reload.
  */
-const postsMark = (posts: readonly AcceptedPost[]): string => posts.map(post => `${post.id}:${post.still ?? ''}:${post.stillX ?? ''}:${JSON.stringify(post.stillCrop ?? null)}:${JSON.stringify(post.stillCropTile ?? null)}:${post.article?.title ?? ''}:${post.caption ?? ''}:${post.description ?? ''}:${post.xPost ? 'x' : ''}:${post.episode ? 'e' : ''}:${post.chosenVideo?.url ?? ''}`).join();
+const postsMark = (posts: readonly AcceptedPost[]): string => posts.map(post => `${post.id}:${post.still ?? ''}:${post.stillX ?? ''}:${JSON.stringify(post.stillCrop ?? null)}:${JSON.stringify(post.stillCropTile ?? null)}:${post.article?.title ?? ''}:${post.caption ?? ''}:${post.description ?? ''}:${post.xPost ? 'x' : ''}:${post.episode ? 'e' : ''}:${post.chosenVideo?.url ?? ''}:${post.siteIcon ? 'i' : ''}`).join();
 
 /** Each affiliate's picture by their match, for the notifications that are about them. */
 const facesOf = (matches: readonly FounderMatch[]): Record<string, string> =>
@@ -415,7 +414,7 @@ export function byPerformance<T extends Pick<FounderMatch, 'performance'> & Part
     .map(entry => entry.match);
 }
 /** One of a campaign's posts that Proovd has accepted. */
-export interface AcceptedPost { id: string; associationId: string; handle: string | null; channel: string | null; url: string; still: string | null; stillX?: number | null; stillCrop?: ThumbnailCrop | null; stillCropTile?: ThumbnailCrop | null; article?: RealArticle | null; caption?: string | null; description?: string | null; at?: string | null; xPost?: XPostView | null; episode?: EpisodeView | null; chosenVideo?: ChosenVideoView | null }
+export interface AcceptedPost { id: string; associationId: string; handle: string | null; channel: string | null; url: string; still: string | null; stillX?: number | null; stillCrop?: ThumbnailCrop | null; stillCropTile?: ThumbnailCrop | null; article?: RealArticle | null; caption?: string | null; description?: string | null; at?: string | null; xPost?: XPostView | null; episode?: EpisodeView | null; chosenVideo?: ChosenVideoView | null; siteIcon?: string | null }
 
 /**
  * One post as a homepage draws it (`RealPost`), from what Proovd holds of it and of who made it: by the channel it
@@ -448,6 +447,7 @@ export function realPostOf(post: AcceptedPost, maker: { place: number | null; ha
     xPost: post.xPost ?? null,
     episode: post.episode ?? null,
     chosenVideo: post.chosenVideo ?? null,
+    siteIcon: post.siteIcon ?? null,
     photo: maker.photo ?? null,
   };
 }
@@ -514,39 +514,28 @@ export function realKit(kit: HomeKit, creators: readonly HomeAffiliate[], accept
 }
 
 /**
- * The sample homepage as this Founder's own: their picture, their name on the money, and their affiliates
- * wherever it shows creators (2026-11-19, the user: "during the demo you should use affiliates that the user
- * has"). Theirs take the first places and the sample's keep the rest, so every list stays as full as it is
- * drawn (their choice: "Theirs first, then samples"). A Founder with nobody yet sees the sample as it stands.
+ * The sample homepage as this Founder's own: their picture and their name on the money. Its creators are always the
+ * sample's (2026-12-03, the owner: "I want in the demo the ones I gave you hardcoded"), in every list, post and face,
+ * whatever affiliates the Founder has; from 2026-11-19 until then their own took the first places ("Theirs first,
+ * then samples"). Their real homepage shows their real affiliates (`realKit`).
  */
 export function previewKit(cast: PreviewCast): HomeKit {
-  const own = ownCreators(cast);
-  const listed = own.length > 0
-    ? HOME_CREATORS.map((sample, place) => {
-      const theirs = own[place];
-      return theirs ? { ...sample, name: theirs.handle, image: theirs.image } : sample;
-    })
-    : null;
-  const faces = [...new Set(cast.creators.map(creator => creator.photo).filter((photo): photo is string => !!photo))];
   const whose = cast.firstName ?? cast.company;
   return {
     ...FOUNDER_KIT,
     avatar: cast.avatar ?? initialPicture(whose),
-    ...(own.length > 0 ? { own } : {}),
     // It opens on what a Founder asks first: who is selling.
-    reach: { view: 'creators', metric: 'sales', ...(listed ? { creators: listed } : {}) },
+    reach: { view: 'creators', metric: 'sales' },
     money: {
       ...FOUNDER_KIT.money,
       founderFace: cast.avatar ?? initialPicture(whose),
-      // Their affiliates' faces first, and the sample's after them where they have fewer than the three it shows.
-      ...(faces.length > 0 ? { creatorFaces: [...new Set([...faces, ...FOUNDER_KIT.money.creatorFaces])].slice(0, 3) } : {}),
       shares: whose ? FOUNDER_KIT.money.shares.map(share => (share.id === 'founder' ? { ...share, label: whose } : share)) : FOUNDER_KIT.money.shares,
     },
     // What backers say cannot be theirs yet, and the page's own example is about somebody else's product: so
-    // answers true of any product, with their affiliates and their own FAQ in them, said of their company.
+    // answers true of any product, with the sample's creators and their own FAQ in them, said of their company.
     ...(cast.reference ? {} : {
       feedback: {
-        content: anyProductFeedback({ creators: cast.creators.map(creator => creator.handle).filter((handle): handle is string => !!handle), faqs: cast.faqs }),
+        content: anyProductFeedback({ creators: LEADERBOARD.map(creator => creator.handle), faqs: cast.faqs }),
         ...(cast.company ? { company: cast.company } : {}),
         label: 'Example answers',
         // The user's point (2026-11-18): the page should say that this is a demo, and not as detailed or as personal
@@ -739,17 +728,19 @@ const WAITING_PAGES: Record<'money' | 'feedback', { lead: string; line: string; 
     lead: 'Your money is',
     line: 'once a post is approved and your first backer comes in, the money you’ve raised will show here',
     groups: [
-      { word: 'Warming up', tone: 'mint', photos: [sticker('piggy'), sticker('cash-hand')] },
-      { word: 'On its way', tone: 'sun', photos: [sticker('cash-hand'), sticker('piggy')] },
+      // The owner's own stickers for each word (2026-12-03), here only: elsewhere the green piggy and the cash stay.
+      { word: 'Warming up', tone: 'mint', photos: [sticker('piggy-mint'), sticker('dollar-sticker')] },
+      { word: 'On its way', tone: 'sun', photos: [sticker('atm-sticker'), sticker('money-bag')] },
     ],
   },
-  // Before anybody has reserved (2026-11-29): what the backers are doing, as Reach says what the creators are.
+  // Before anybody has reserved (2026-11-29): what the backers are doing, as Reach says what the creators are. Of
+  // what they think since 2026-12-03 (owner), with the owner's own stickers for each word.
   feedback: {
-    lead: 'Your backers are',
+    lead: 'Your backers’ thoughts are',
     line: 'once someone reserves on your campaign page, they’ll show here with what they told you',
     groups: [
-      { word: 'On their way', tone: 'sky', photos: [sticker('mail'), sticker('match-cupid')] },
-      { word: 'Finding you', tone: 'mint', photos: [sticker('pie-cursor'), sticker('mail')] },
+      { word: 'On their way', tone: 'sky', photos: [sticker('mail-bubble'), sticker('growth-chart')] },
+      { word: 'Finding you', tone: 'mint', photos: [sticker('magnifier'), sticker('exclaim-bubble')] },
     ],
   },
 };
@@ -1340,26 +1331,33 @@ export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0
   const [staged, setStaged] = useState<StageItem | null>(null);
   const sampleTile = (id: HomePostId) => ({ id, color: HOME_POSTS[id].color, pressed: selected.has(id), onToggle: () => toggleSelected(id), onOpen: () => openSample(id) });
   const owner = (id: HomePostId, sample: string) => postOwner(own, id)?.handle ?? sample;
+  // The sample's posts as the dashboard holds a real one (2026-12-02): every card, and the viewer, is the real one's.
+  const samples = useSamplePosts();
   const SAMPLE_NAMES: Record<HomePostId, () => string> = {
     wallet: () => `${owner('wallet', '@Alans')}’s TikTok`,
     consulting: () => `${owner('consulting', '@Markovitch')}’s TikTok`,
     discord: () => `${owner('discord', '@Theanine')}’s Discord message`,
     club: () => 'NYU Finance Club’s first meeting',
-    blog: () => 'The blog feature',
+    blog: () => `${owner('blog', '@Chen')}’s video`,
     course: () => `${SAMPLE_WRITTEN.course.from}’s course`,
     thread: () => `${owner('thread', '@Ksenia')}’s thread`,
     article: () => SAMPLE_WRITTEN.article.title,
     podcast: () => SAMPLE_EPISODE.title,
   };
-  const openSample = (id: HomePostId) => {
-    const name = SAMPLE_NAMES[id]();
-    if (id === 'thread') {
-      // An X post opens as X draws one (2026-12-02), as a real one does.
-      setStaged({ name, frame: 'card', face: <XFace x={SAMPLE_X_THREAD} playing /> });
-      return;
-    }
-    const found = sampleFace(id);
-    if (found) setStaged({ name, frame: 'card', face: found.face, look: found.look, ...(id === 'club' ? { by: SAMPLE_CLUB_ABOUT.by, about: { description: SAMPLE_CLUB_ABOUT.description } } : {}) });
+  // Opened, a sample post is what a real one of its kind opens as (an X post as X draws it, a club's with what it
+  // wrote beside it), with nowhere to go from it.
+  const openSample = (id: HomePostId) => setStaged({ ...sampleStageItem(samples[id]), name: SAMPLE_NAMES[id]() });
+  // Each sample tile's name, and what its label says once it is selected.
+  const SAMPLE_TILES: Record<HomePostId, { label: string; view: React.ReactNode }> = {
+    wallet: { label: 'Wallet video', view: <>View {whose('wallet', '@Alans', 7)}’s Tiktok</> },
+    consulting: { label: 'Consulting checklist video', view: <>View {whose('consulting', <span className="home-post__view-fade">@Markov</span>, 7)}’s Tiktok</> },
+    discord: { label: 'Discord announcement', view: <>View {whose('discord', 'Theanine', 14)}’s Message</> },
+    club: { label: 'NYU Finance Club first meeting', view: 'View NYU Finance Club’s Post' },
+    blog: { label: `${owner('blog', '@Chen')}’s YouTube video`, view: <>View {whose('blog', '@Chen', 14)}’s Video</> },
+    course: { label: 'Intermediate Financial Accounting course', view: 'View NYIM’s Course' },
+    thread: { label: `${postOwner(own, 'thread')?.handle ?? 'Ksenia Moskalenko'}’s thread`, view: <>View {whose('thread', '@Ksenia', 14)}’s Thread</> },
+    article: { label: 'What You Need to Know About the Fed article', view: 'View the Article' },
+    podcast: { label: 'The Blogpost podcast', view: 'View the Podcast' },
   };
   const openReal = (post: RealPost) => setStaged(realStageItem(post));
   // A handle too long for the label under a tile fades out, as the sample's own long one does.
@@ -1395,43 +1393,12 @@ export function FounderHomeScreen({ campaignId, shopName, onPage, enterAfter = 0
             return <PostTile key={post.id} {...tile} shape={parts.shape} look={parts.look} view={<>View {fitted(post.handle, parts.room)}’s {post.kind}</>}>{parts.content}</PostTile>;
           })}
         </div>}
+        {/* The sample's posts, each drawn as a real post of its kind is (2026-12-02, `samplePosts`, `realTileParts`). */}
         {postsView === 'posts' && !realPosts && <div className="home__list" onScroll={onPostsScroll}>
-          <PostTile {...sampleTile('wallet')} shape="tall" label="Wallet video" view={<>View {whose('wallet', '@Alans', 7)}’s Tiktok</>}>
-            <img src="/assets/founder-home/post-wallet.webp" alt="" />
-            <PlayTriangle />
-          </PostTile>
-          <PostTile {...sampleTile('consulting')} shape="tall" label="Consulting checklist video" view={<>View {whose('consulting', <span className="home-post__view-fade">@Markov</span>, 7)}’s Tiktok</>}>
-            <img src="/assets/founder-home/post-consulting.webp" alt="" />
-            <PlayTriangle />
-          </PostTile>
-          <PostTile {...sampleTile('discord')} shape="full" look="home-post--discord" label="Discord announcement" view={<>View {whose('discord', 'Theanine', 14)}’s Message</>}>
-            <span className="home-post__band">
-              <img src="/assets/founder-home/discord-avatar.webp" alt="" />
-              <DiscordMark />
-            </span>
-            <span className="home-post__quote">“@all new finance tool just released and ya’ll have an exclusive disc…”</span>
-          </PostTile>
-          <PostTile {...sampleTile('club')} shape="full" look="home-post--club" label="NYU Finance Club first meeting" view="View NYU Finance Club’s Post">
-            <img src="/assets/founder-home/post-club.webp" alt="" />
-            <span className="home-post__shade" />
-            <span className="home-post__title">The NYU<br />Fincance Club’s<br />1st meeting</span>
-          </PostTile>
-          <PostTile {...sampleTile('blog')} shape="wide" label="Blog feature" view="View the Blog Feature">
-            <img src="/assets/founder-home/post-blog.webp" alt="" />
-            <PlayTriangle />
-          </PostTile>
-          <PostTile {...sampleTile('course')} shape="full" look="home-post--written is-course" label="Intermediate Financial Accounting course" view="View NYIM’s Course">
-            <WrittenTile post={SAMPLE_WRITTEN.course} course />
-          </PostTile>
-          <PostTile {...sampleTile('thread')} shape="full" look="home-post--x" label={`${postOwner(own, 'thread')?.handle ?? 'Ksenia Moskalenko'}’s thread`} view={<>View {whose('thread', '@Ksenia', 14)}’s Thread</>}>
-            <XTile x={SAMPLE_X_THREAD} />
-          </PostTile>
-          <PostTile {...sampleTile('article')} shape="full" look="home-post--written" label="What You Need to Know About the Fed article" view="View the Article">
-            <WrittenTile post={SAMPLE_WRITTEN.article} />
-          </PostTile>
-          <PostTile {...sampleTile('podcast')} shape="full" look="home-post--disc" label="Financial Audit podcast" view="View the Podcast">
-            <DiscTile episode={SAMPLE_EPISODE} />
-          </PostTile>
+          {HOME_POST_IDS.map(id => {
+            const parts = realTileParts(samples[id], formatOf(samples[id]));
+            return <PostTile key={id} {...sampleTile(id)} shape={parts.shape} look={parts.look} label={SAMPLE_TILES[id].label} view={SAMPLE_TILES[id].view}>{parts.content}</PostTile>;
+          })}
         </div>}
         <span key={postsView} className="home__rail" aria-hidden="true"><span className="home__thumb" ref={thumb} /></span>
         {selected.size > 0 && <div className={`home__list-actions home__list-actions--${postsView}`}>

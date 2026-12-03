@@ -129,7 +129,7 @@ const short = (id: string) => () => `https://youtube.com/shorts/${id}`;
 const SAMPLE_POSTS: Record<string, readonly SamplePost[]> = {
   clipzy: [
     {
-      path: tiktok('7434915520816409862'), platform: 'tiktok', at: '2026-11-06T18:20:00Z', thumb: `${STILLS}/charles-post-1.webp`, views: 18_400, clicks: 236,
+      path: tiktok('7434915520816409862'), platform: 'tiktok', at: '2026-11-06T18:20:00Z', thumb: `${STILLS}/creator-elana.webp`, views: 18_400, clicks: 236,
       notes: [{ text: 'The before-and-after at the start is perfect. Could you pin your link in the first comment? A few people asked where to get it.', at: '2026-11-07T09:10:00Z' }],
     },
     {
@@ -139,21 +139,21 @@ const SAMPLE_POSTS: Record<string, readonly SamplePost[]> = {
   ],
   stackd: [
     {
-      path: tiktok('7434620847731853590'), platform: 'tiktok', at: '2026-11-07T19:40:00Z', thumb: `${STILLS}/post-wallet.webp`, views: 52_000, clicks: 610,
+      path: tiktok('7434620847731853590'), platform: 'tiktok', at: '2026-11-07T19:40:00Z', thumb: `${STILLS}/demo-post-wallet.webp`, views: 52_000, clicks: 610,
       notes: [{ text: 'Best round-up reveal anyone’s done. Mind if we share it on our page?', at: '2026-11-08T08:15:00Z' }],
     },
     {
-      path: reel('DBp7Lw9sQ1a'), platform: 'instagram', at: '2026-11-02T17:00:00Z', thumb: `${STILLS}/charles-post-2.webp`, views: 31_000, clicks: 420,
+      path: reel('DBp7Lw9sQ1a'), platform: 'instagram', at: '2026-11-02T17:00:00Z', thumb: `${STILLS}/demo-post-club.webp`, views: 31_000, clicks: 420,
       notes: [{ text: 'Great numbers. Saying “a dollar a week” in the first few seconds could get you even more clicks.', at: '2026-11-03T10:45:00Z' }],
     },
-    { path: tiktok('7432318406557125910'), platform: 'tiktok', at: '2026-10-30T20:10:00Z', thumb: `${STILLS}/charles-post-4.webp`, views: 14_000, clicks: 210, notes: [] },
+    { path: tiktok('7432318406557125910'), platform: 'tiktok', at: '2026-10-30T20:10:00Z', thumb: `${STILLS}/creator-financeblog.webp`, views: 14_000, clicks: 210, notes: [] },
   ],
   notely: [
     {
-      path: tiktok('7434981277361015062'), platform: 'tiktok', at: '2026-11-08T15:30:00Z', thumb: `${STILLS}/post-consulting.webp`, views: 26_000, clicks: 400,
+      path: tiktok('7434981277361015062'), platform: 'tiktok', at: '2026-11-08T15:30:00Z', thumb: `${STILLS}/demo-post-consulting.webp`, views: 26_000, clicks: 400,
       notes: [{ text: 'The exam week angle is spot on. More of these, please!', at: '2026-11-09T09:00:00Z' }],
     },
-    { path: short('k3Zp9QvX2mE'), platform: 'youtube', at: '2026-11-06T13:00:00Z', thumb: `${STILLS}/charles-post-5.webp`, views: 11_000, clicks: 215, notes: [] },
+    { path: short('k3Zp9QvX2mE'), platform: 'youtube', at: '2026-11-06T13:00:00Z', thumb: `${STILLS}/demo-post-youtube.webp`, views: 11_000, clicks: 215, notes: [] },
   ],
 };
 

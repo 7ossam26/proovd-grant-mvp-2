@@ -3,7 +3,8 @@ import { Dialog } from 'radix-ui';
 import { helpTopic } from './HelpDrawer.js';
 import { usePhoneLayout, CHECKOUT_PHONE } from './usePhoneLayout.js';
 
-export interface SupportBook { page:string; file:string; cover?:string; title:string; color:string; keepSpread?:boolean }
+/** `ink` is the colour of the words on its spine, white unless the cover is light. */
+export interface SupportBook { page:string; file:string; cover?:string; title:string; color:string; ink?:string; keepSpread?:boolean }
 export interface BookOrigin { x:number; y:number; height:number; spine:boolean }
 /** A book's own two pages, for one that isn't a founder help topic. */
 export interface BookPages { left:ReactNode; right:ReactNode }
@@ -137,7 +138,7 @@ export function SupportBookReader({book,origin,param,onClose,returnTarget,return
       {/* The content box covers the screen (Radix gives it pointer events), so a click
           beside the book lands on it rather than "outside": anything but the book
           itself closes it, as the X does. */}
-      <Dialog.Content ref={setElement} className={className ? `support-reader ${className}` : 'support-reader'} data-single={single || undefined} style={{'--book-color':book.color} as CSSProperties} aria-describedby={single ? undefined : 'support-reader-description'} onCloseAutoFocus={event=>{event.preventDefault();returnTarget()?.focus();}}
+      <Dialog.Content ref={setElement} className={className ? `support-reader ${className}` : 'support-reader'} data-single={single || undefined} style={{'--book-color':book.color,'--book-ink':book.ink} as CSSProperties} aria-describedby={single ? undefined : 'support-reader-description'} onCloseAutoFocus={event=>{event.preventDefault();returnTarget()?.focus();}}
         onClick={event=>{if(!(event.target as Element).closest(BOOK_PARTS))close.current();}}>
         <button className="support-reader__close" type="button" aria-label="Close book" onClick={()=>close.current()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m6 6 12 12M18 6 6 18" /></svg></button>
         <button className="support-reader__download" type="button" aria-label="Download this guide" title="Download this guide" onClick={()=>setSaving(true)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19h14" /></svg></button>

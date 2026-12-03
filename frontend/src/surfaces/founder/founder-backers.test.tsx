@@ -228,7 +228,7 @@ describe('a real campaign’s Backers page', () => {
       const refresh = vi.fn();
       render(<HomeKitProvider value={kitOf({ view: NOBODY, refresh })}><FounderHomePages campaignId="c-real" shopName="Rivera Labs’s Shop" waiting={null} /></HomeKitProvider>);
       expect(screen.queryByRole('region', { name: 'Backers' })).toBeNull();
-      expect(document.body.textContent).toContain('Your backers are');
+      expect(document.body.textContent).toContain('Your backers’ thoughts are');
       expect(document.body.textContent).toContain('once someone reserves on your campaign page');
       // It keeps asking, so the first backer shows without a reload.
       const before = refresh.mock.calls.length;

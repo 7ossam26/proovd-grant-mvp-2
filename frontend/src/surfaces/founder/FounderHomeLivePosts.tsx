@@ -5,19 +5,18 @@ import { FounderHomeFilter, type FilterRow } from './FounderHomeFilter.js';
 import { Copy, liveGsap, type Timeline } from './FounderHomeScreens.js';
 import { PostReader } from '../../components/PostReader.js';
 import { fetchPostArticle, type PostArticle } from './api.js';
-import { SAMPLE_EPISODE, SAMPLE_WRITTEN, formatOf, formatTick, livePostAt, livePostResult, postOwner, siteOf, stillLook, type PostFormat, type Range, type RealArticle, type RealPost } from './founder-home-data.js';
+import { formatOf, formatTick, livePostAt, livePostResult, siteOf, type HomePostId, type PostFormat, type Range, type RealArticle, type RealPost } from './founder-home-data.js';
 import { WrittenFace } from './FounderHomeWritten.js';
 import { DiscCard } from './FounderHomeDisc.js';
 import { XFace, xPostOf } from './FounderHomeX.js';
 import { PostStage, type StageItem } from './FounderHomeStage.js';
-import { ClubFace, DISCORD_FIT, DiscordMark, MessageFace, PlayTriangle, aboutOf, episodeOf, pictureStyle, playerAddress, videoFileOf, writtenOf } from './FounderHomeCards.js';
+import { COMMUNITY_NAMES, ClubFace, DISCORD_FIT, DiscordMark, MessageFace, PlayTriangle, aboutOf, communityLook, communityOf, episodeOf, pictureStyle, playerAddress, videoFileOf, writtenOf } from './FounderHomeCards.js';
 import type { ThumbnailCrop } from '@proovd/shared';
 
 // Drawn here first, and still imported from here by the matches screen and the homepage.
 export { DiscordMark, PlayTriangle, playerAddress } from './FounderHomeCards.js';
-import { useHomeDay, useOwnCreators, useRealPosts } from './home-kit.js';
+import { useHomeDay, useOwnCreators, useRealPosts, useSamplePosts } from './home-kit.js';
 
-const ASSETS = '/assets/founder-home';
 const POSTS_PER_ROW = 4;
 const CARD_LEFT = [60, 555, 1051, 1546];
 /** Where the first row sits under the filters: lower once more rows follow it, as the design draws them. */
@@ -45,10 +44,6 @@ function YouTubeMark() {
   return <svg className="home-live__mark" style={iconBox(7, 690, 24.5, 18)} viewBox="0 3.5 24 17" preserveAspectRatio="none" aria-hidden="true"><path fill="#fafafa" d="M8 7h9v10H8z" /><path fill="#f00" d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" /></svg>;
 }
 
-function Photo({ src, width, height, x = 0, y = 0, mirrored = false }: { src: string; width: number; height?: number; x?: number; y?: number; mirrored?: boolean }) {
-  return <img className={`home-live__crop${mirrored ? ' home-live__crop--mirrored' : ''}`} src={src} alt="" style={{ '--iw': width, '--ix': x, '--iy': y, height: height && `calc(${height} * var(--p))` } as CSSProperties} />;
-}
-
 /**
  * A picture of any shape filling the card's media: one the design gave no crop for (a real campaign's own post).
  * `x` is where Proovd slid it to, left or right, so the card keeps the person in a wide picture (`stillLook`).
@@ -70,15 +65,6 @@ export function PodcastControls() {
   </svg>;
 }
 
-function Video(props: { src: string; width: number; height?: number; x?: number; y?: number }) {
-  return <>
-    <Photo {...props} />
-    <PlayTriangle />
-  </>;
-}
-
-const DISCORD_QUOTE = ['“@all new finance tool', 'just released and ya’ll', 'have an exclusive', 'discount”'];
-
 interface LivePost {
   id: string;
   label: string;
@@ -86,7 +72,6 @@ interface LivePost {
   platformX: number;
   creator: string;
   mark?: ReactNode;
-  outlined?: boolean;
   media: ReactNode;
   /** Which of the design's posts its figures are, where it is not one of them (a real campaign's own post). */
   figures?: string;
@@ -219,7 +204,7 @@ export function realFace(post: RealPost, format: PostFormat = formatOf(post)): {
   const label = `${post.handle}’s ${post.kind}`;
   switch (format) {
     case 'club': return { look: '', media: <ClubFace title={post.caption?.trim() || null} picture={post.still} pictureX={post.stillX} crop={post.stillCrop} video={videoFileOf(post)} /> };
-    case 'message': return { look: 'home-live__media--discord', media: <MessageFace post={post} /> };
+    case 'message': return { look: `home-live__media--discord home-live__media--${communityLook(post)}`, media: <MessageFace post={post} /> };
     case 'course':
     case 'article': return { look: 'home-live__media--outlined', media: <WrittenFace post={writtenOf(post)} /> };
     // Its own play button plays the episode itself (2026-12-02, the owner: "make sure this isn't the player that plays").
@@ -233,7 +218,7 @@ export function realFace(post: RealPost, format: PostFormat = formatOf(post)): {
         {post.caption && (post.still
           ? <><span className="home-live__shade" /><span className="home-live__caption home-live__on-photo">{post.caption}</span></>
           : <span className="home-live__caption">{post.caption}</span>)}
-        {post.url && post.video && <PlayTriangle />}
+        {post.video && <PlayTriangle />}
       </>,
     };
   }
@@ -287,6 +272,10 @@ export function realStageItem(post: RealPost, format: PostFormat = formatOf(post
     const wide = address.platform === 'youtube' && !/\/shorts\//.test(post.url);
     return { ...base, frame: wide ? 'video' : 'card', face: <iframe src={playerAddress(address.embed, address.platform)} title={name} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /> };
   }
+  // A YouTube video with no player to put here (the sample's) still opens wide, on its still, as its tile is.
+  if (format === 'wide-video' && post.still) {
+    return { ...base, frame: 'video', face: <img className="home-stage__still" src={post.still} alt="" /> };
+  }
   return { ...base, frame: 'card', face: post.still ? <img className="home-live__crop home-live__crop--cover" src={post.still} alt="" style={pictureStyle(post.still, post.stillCrop, post.stillX)} /> : <PostFace url={post.url} label={name} /> };
 }
 
@@ -306,14 +295,21 @@ export function StageOpener({ item, label, className, children }: { item: () => 
  */
 function realLivePost(post: RealPost, place: number): LivePost {
   const marks: Partial<Record<string, { mark: ReactNode; x: number }>> = { TikTok: { mark: <TikTokMark />, x: 32 }, YouTube: { mark: <YouTubeMark />, x: 36 } };
-  const marked = marks[post.where];
+  // A message that went out on Discord says so under its card with Discord's mark, as the sample's always did (2026-12-02);
+  // Reddit, Facebook, Twitch and Kick with theirs (2026-12-03).
+  const community = communityOf(post.url);
+  const marked = community === 'discord'
+    ? { mark: <DiscordMark className="home-live__mark home-live__mark--discord" style={iconBox(4, 691, 26, 17)} {...DISCORD_FIT} />, x: 34 }
+    : community
+      ? { mark: <span className={`home-live__mark home-live__mark--community is-${community}`} style={{ ...iconBox(5, 689.5, 21, 21), '--mark': `url(/assets/community/${community}.svg)` } as CSSProperties} aria-hidden="true" />, x: 32 }
+      : marks[post.where];
   const format = formatOf(post);
   const face = realFace(post, format);
   const written = format === 'course' || format === 'article';
   return {
     id: post.id,
     label: `${post.handle}’s ${post.kind}`,
-    platform: post.where,
+    platform: community ? COMMUNITY_NAMES[community] : post.where,
     platformX: marked?.x ?? 3,
     creator: post.handle,
     ...(marked ? { mark: marked.mark } : {}),
@@ -328,102 +324,41 @@ function realLivePost(post: RealPost, place: number): LivePost {
   };
 }
 
-const LIVE_POSTS: readonly LivePost[] = [
-  {
-    id: 'consulting',
-    label: 'Consulting checklist video',
-    platform: 'TikTok',
-    platformX: 32,
-    creator: '@Markovitch',
-    mark: <TikTokMark />,
-    media: <Video src={`${ASSETS}/post-consulting.webp`} width={376} y={-59} />,
-  },
-  {
-    id: 'wallet',
-    label: 'Wallet video',
-    platform: 'TikTok',
-    platformX: 32,
-    creator: '@Alans',
-    mark: <TikTokMark />,
-    media: <Video src={`${ASSETS}/post-wallet.webp`} width={376} y={-59} />,
-  },
-  {
-    id: 'youtube',
-    label: 'Finance explainer video',
-    platform: 'Youtube',
-    platformX: 36,
-    creator: '@Chen',
-    mark: <YouTubeMark />,
-    media: <Video src={`${ASSETS}/post-blog.webp`} width={996} height={558.5} x={-310} y={-2} />,
-  },
-  {
-    id: 'discord',
-    label: 'Discord announcement',
-    platform: 'Discord',
-    platformX: 34,
-    creator: '@Theanine',
-    mark: <DiscordMark className="home-live__mark home-live__mark--discord" style={iconBox(4, 691, 26, 17)} {...DISCORD_FIT} />,
-    media: <>
-      <DiscordMark className="home-live__discord-logo" {...DISCORD_FIT} />
-      <span className="home-live__discord-panel" />
-      <img className="home-live__discord-avatar" src={`${ASSETS}/discord-avatar.webp`} alt="" />
-      {DISCORD_QUOTE.map((line, index) => <Copy key={line} x={34} base={311 + index * 41.35} size={30.3} weight={400}>{line}</Copy>)}
-    </>,
-  },
-  {
-    id: 'course',
-    label: 'Intermediate Financial Accounting course',
-    platform: 'Course',
-    platformX: 3,
-    creator: 'NYIM Training',
-    outlined: true,
-    media: <WrittenFace post={SAMPLE_WRITTEN.course} />,
-  },
-  {
-    id: 'podcast',
-    label: 'Financial Audit podcast',
-    platform: 'Podcast',
-    platformX: 3,
-    creator: 'Financial Audit',
-    // The episode as a CD that plays (2026-12-01, the owner's mockup rounds).
-    media: <DiscCard episode={SAMPLE_EPISODE} label={SAMPLE_EPISODE.title} />,
-  },
-  {
-    id: 'blogpost',
-    label: 'What You Need to Know About the Fed article',
-    platform: 'Blogpost',
-    platformX: 3,
-    creator: '@Ksenia',
-    outlined: true,
-    media: <WrittenFace post={SAMPLE_WRITTEN.article} />,
-  },
-  {
-    id: 'club',
-    label: 'NYU Finance Club first meeting',
-    platform: 'Student Club',
-    platformX: 3,
-    creator: 'NYU Finance Club',
-    media: <>
-      <Photo src={`${ASSETS}/post-club.webp`} width={473.5} x={-49.25} />
-      <span className="home-live__shade" />
-      <Copy x={20} base={60.5} size={44.5} className="home-live__on-photo">The NYU</Copy>
-      <Copy x={20} base={119.5} size={44.5} className="home-live__on-photo">Fincance Club’s</Copy>
-      <Copy x={19} base={178.5} size={44.5} className="home-live__on-photo">1st meeting</Copy>
-    </>,
-  },
+/**
+ * The sample's posts in Live Posts (2026-12-02, the owner: "the content in the demo dashboard like the posts have an
+ * outdated format take from the actual dashboard"): each is a real post's card for its kind (`realLivePost`), Ksenia's
+ * post on X among them, as the real dashboard shows every post. Their figures are the design's, by these ids. They
+ * go nowhere: pressed, each opens big in the post viewer, and the link under it has no address.
+ */
+const LIVE_SAMPLES: readonly { id: string; post: HomePostId; label: string }[] = [
+  { id: 'consulting', post: 'consulting', label: 'Consulting checklist video' },
+  { id: 'wallet', post: 'wallet', label: 'Wallet video' },
+  { id: 'youtube', post: 'blog', label: 'Finance explainer video' },
+  { id: 'discord', post: 'discord', label: 'Discord announcement' },
+  { id: 'course', post: 'course', label: 'Intermediate Financial Accounting course' },
+  { id: 'podcast', post: 'podcast', label: 'The Blogpost podcast' },
+  { id: 'blogpost', post: 'article', label: 'What You Need to Know About the Fed article' },
+  { id: 'club', post: 'club', label: 'NYU Finance Club first meeting' },
+  { id: 'thread', post: 'thread', label: 'Ksenia’s post on X' },
 ];
 
-const figuresOf = (post: LivePost) => post.figures ?? post.id;
-
-/** Which of Live Posts' sample cards each of Active posts' sample posts is. */
-const LIVE_CARD_OF: Partial<Record<string, string>> = { wallet: 'wallet', consulting: 'consulting', discord: 'discord', club: 'club', blog: 'youtube', course: 'course', article: 'blogpost', podcast: 'podcast' };
-const lookOf = (post: Pick<LivePost, 'id' | 'outlined' | 'look'>) => post.look ?? `${post.outlined ? 'home-live__media--outlined' : ''}${post.id === 'discord' ? ' home-live__media--discord' : ''}`.trim();
-
-/** One of the sample's posts as its Live Posts card draws it, to show it big (the post viewer, 2026-12-01). */
-export function sampleFace(id: string): { face: ReactNode; look: string } | null {
-  const card = LIVE_POSTS.find(post => post.id === LIVE_CARD_OF[id]);
-  return card ? { face: card.media, look: lookOf(card) } : null;
+/** A sample post opened big: what a real one of its kind opens as, with nowhere to go from it. */
+export function sampleStageItem(post: RealPost): StageItem {
+  return { ...realStageItem(post), where: null, url: null };
 }
+
+function sampleLivePosts(samples: Readonly<Record<HomePostId, RealPost>>): readonly LivePost[] {
+  return LIVE_SAMPLES.map(({ id, post, label }) => {
+    const sample = samples[post];
+    // Everything a real post's card is but where it goes: no player, reader or address of its own.
+    const { href: _href, play: _play, read: _read, ...card } = realLivePost(sample, 0);
+    // An episode's CD is its own play button, as a real one's is; anything else opens big.
+    return { ...card, id, label, figures: id, ...(formatOf(sample) === 'podcast' ? {} : { stage: () => sampleStageItem(sample) }) };
+  });
+}
+
+const figuresOf = (post: LivePost) => post.figures ?? post.id;
+const lookOf = (post: Pick<LivePost, 'look'>) => post.look ?? '';
 
 const statColumns = (range: Range, id: string, day: number | undefined) => {
   const { views, clicks, ctr } = livePostResult(id, range, day);
@@ -527,10 +462,9 @@ export function LivePosts({ sectionRef, listRef, onRows }: {
   const own = useOwnCreators();
   // A real campaign's own homepage shows its accepted posts and none of the sample's (home-kit, `real`).
   const real = useRealPosts();
-  const posts = useMemo(() => (real ? real.map(realLivePost) : own.length === 0 ? LIVE_POSTS : LIVE_POSTS.map(post => {
-    const who = postOwner(own, post.id);
-    return who ? { ...post, creator: who.handle } : post;
-  })), [own, real]);
+  // The sample's are drawn as real posts of their kind are, with the Founder's own affiliates' names (`samplePosts`).
+  const samples = useSamplePosts();
+  const posts = useMemo(() => (real ? real.map(realLivePost) : sampleLivePosts(samples)), [real, samples]);
   const wanted = useMemo(() => postsFor(posts, range, platform, creator, lowestFirst), [posts, range, platform, creator, lowestFirst]);
   const [shown, setShown] = useState(wanted);
 

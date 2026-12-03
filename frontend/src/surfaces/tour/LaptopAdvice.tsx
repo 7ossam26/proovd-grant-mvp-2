@@ -112,7 +112,7 @@ export function LaptopAdvice({ about, campaignId, onContinue }: {
 
   return createPortal(<div ref={root} data-laptop-advice={about}>
     <Card
-      art="/assets/sticker-idea.webp"
+      art="/assets/laptop-sticker.webp"
       kicker={WORDS[about].kicker}
       title={WORDS[about].title}
       body={<>{delivery === 'idle' || delivery === 'sending' ? WORDS[about].body : null}

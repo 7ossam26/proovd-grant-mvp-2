@@ -54,7 +54,6 @@ import {
   type AffiliateInvitationVariables,
   type RenderedAffiliateInvitation,
 } from '../notifications/templates/affiliate-invitation.js';
-import { invitationArtUrl } from '../notifications/templates/email-art.js';
 import { campaignAffiliateAssociations } from '../db/schema/domain.js';
 import { affiliateProspects, affiliateInvitationSends } from '../db/schema/affiliates.js';
 import { campaignDrafts, founderProspects } from '../db/schema/invitations.js';
@@ -281,7 +280,6 @@ function variablesFor(
     supportEmail,
     // Not composed and not overridable — a per-deployment address, resolved the
     // same way for a preview, the preflight render, and the real send.
-    artUrl: invitationArtUrl(appBaseUrl),
   };
 }
 

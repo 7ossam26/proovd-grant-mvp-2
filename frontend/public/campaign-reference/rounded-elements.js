@@ -4,7 +4,8 @@
   'use strict';
   const candidates=new Set(),pending=new Set();
   let frame=0;
-  const allowed=node=>node instanceof HTMLElement && !node.closest('.cp-media-ghost') && (node.closest('#campaign-page')||node.matches('.cp-perks-button')) && !node.classList.contains('corner-focus-wrap');
+  /* The hero's cards (hero-cards.js) are the dashboard's and draw their own corners: their layers are left as they are. */
+  const allowed=node=>node instanceof HTMLElement && !node.closest('.cp-media-ghost') && !node.closest('.hero-live') && (node.closest('#campaign-page')||node.matches('.cp-perks-button')) && !node.classList.contains('corner-focus-wrap');
   const queue=node=>{if(allowed(node)){pending.add(node);if(!frame)frame=requestAnimationFrame(flush);}};
   const resize=new ResizeObserver(entries=>entries.forEach(entry=>queue(entry.target)));
   const cssNumber=(value,size)=>value.includes('%')?(parseFloat(value)||0)*size/100:parseFloat(value)||0;

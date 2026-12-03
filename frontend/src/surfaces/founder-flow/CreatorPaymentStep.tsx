@@ -30,7 +30,7 @@ const PAYMENT_MODELS = [
   {
     stance: 'open' as const,
     title: 'Open to an optional fixed Creator payment',
-    art: '/assets/cash-hand.webp',
+    art: '/assets/dollar-sticker.webp',
     body: 'A Creator may propose a fixed payment alongside a lower agreed percentage. Nothing is agreed on this screen.',
   },
 ] as const;

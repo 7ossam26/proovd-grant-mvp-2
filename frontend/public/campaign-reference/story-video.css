@@ -54,6 +54,8 @@ html.cz-armed #story[data-pin=on] .story-stage { position:sticky; top:min(0px,ca
    --natural-h and data-natural-shape on the figure). A video's size is never on file, so a Founder's video was
    always drawn as 16 by 9 with the video small inside it; now a phone video stands tall and a square one is square. */
 #story .story-video-media { position:absolute; inset:0; }
+/* No video of the Founder's own: no frame (2026-12-03, the sample video is gone); the heading and the words stand alone. */
+#story .story-video[data-empty=true] { display:none; }
 #story .story-video-media video { display:block; width:100%; height:100%; object-fit:contain; background:transparent; }
 #story .story-video-media video:focus-visible { outline:none; }
 

@@ -54,7 +54,7 @@ function takeMatchChannels(campaignId: string): Promise<MatchFace[]> {
 /** A face's stand-in where there is no picture: the first letter of their handle. */
 const initialOf = (face: MatchFace) => (Array.from((face.handle ?? '').replace(/^@/, '').trim())[0] ?? '').toUpperCase();
 
-const STICKER='/assets/match-sticker.png';
+const STICKER='/assets/match-sticker.webp';
 const CUPID='/assets/match-cupid.webp';
 let artworkPreload:Promise<void>|null=null;
 export function preloadMatchArtwork():Promise<void> {

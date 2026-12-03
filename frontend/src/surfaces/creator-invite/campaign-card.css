@@ -186,6 +186,22 @@
   .ci-ccard__pending { padding:12px 16px; border-radius:14px; font-size:14px; }
   .ci-ccard__pending--note { margin-top:-4px; padding:0 4px; font-size:13px; }
 }
+/*
+ * A picture or video handed in as a file (2026-12-03, the owner: "remove the crop editor, just show the user their image
+ * or video and the caption description fields beside it"): the file whole on the left, at its own shape, the two fields
+ * on the right, and Submit under both at their width. A phone stacks them.
+ */
+.ci-post-media { display:grid; grid-template-columns:minmax(0, 5fr) minmax(0, 7fr); gap:calc(36 * var(--p)); align-items:start; margin-top:calc(8 * var(--p)); }
+.ci-post-media__file { min-width:0; }
+.ci-post-media__file .submitted-post { justify-items:start; }
+.ci-post-media__file .submitted-post :is(img, video) { width:auto; max-width:100%; height:auto; max-height:min(62vh, calc(640 * var(--p))); border-radius:calc(26 * var(--p)); background:#e9eeeb; }
+.ci-post-media > .ci-post-words { margin-top:0; }
+.ci-post-media__foot { grid-column:1 / -1; }
+@media (max-width:900px) {
+  .ci-post-media { grid-template-columns:minmax(0, 1fr); gap:14px; margin-top:4px; }
+  .ci-post-media__file .submitted-post { justify-items:center; }
+  .ci-post-media__file .submitted-post :is(img, video) { max-height:52vh; border-radius:16px; }
+}
 /* What the Creator writes about a post that isn't a link (2026-11-30): two white fields like the bar, a quiet note under them. */
 .ci-post-words { display:grid; gap:calc(12 * var(--p)); margin-top:calc(4 * var(--p)); }
 .ci-post-words__field { display:grid; gap:calc(8 * var(--p)); }

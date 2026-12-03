@@ -88,7 +88,11 @@ export function CampaignReadyScreen({ firstName, company, onBegin, waiting = fal
   }, []);
 
   return <div className="campaign-ready" ref={root} data-page-stage>
-    <img className="campaign-ready__sky" src="/assets/campaign-ready-sky.webp" alt="" />
+    {/* Its sky (2026-12-03): a tall one for phones held upright, clouds in its corners, as the setup welcome's. */}
+    <picture>
+      <source media="(max-width: 600px)" srcSet="/assets/campaign-ready-sky-phone.webp" />
+      <img className="campaign-ready__sky" src="/assets/campaign-ready-sky.webp" alt="" />
+    </picture>
     <div className="campaign-ready__stage">
       <article className="campaign-ready__card">
         <h1>

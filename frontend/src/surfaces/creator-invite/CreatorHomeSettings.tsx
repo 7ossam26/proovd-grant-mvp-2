@@ -6,6 +6,7 @@ import type { HeadPanel } from '../founder/home-kit.js';
 import { audienceWord, forgetAccount, type InviteDetails, type InviteProfile } from './invite.js';
 // The fields are the invite flow's own, as the Founder's settings use them (FounderHomeSettings).
 import '../founder-flow/details.css';
+import { CheckMark } from '../../components/CheckMark.js';
 
 /*
  * The Creator's settings, behind their picture in the head (2026-11-20; the
@@ -171,7 +172,7 @@ export function CreatorHomeSettings({ open, onClosed, anchor, picture, profile, 
       </button>
       {signOut.error && <p role="alert">{signOut.error}</p>}
       <span className={`home-shop-bar__saved${saved === 'saved' ? ' is-saved' : ''}`} role="status">
-        {saved === 'saved' && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>}
+        {saved === 'saved' && <CheckMark />}
         {saved === 'saved' ? 'Saved' : saved === 'saving' ? 'Saving…' : sample ? 'Example details' : ''}
       </span>
     </div>

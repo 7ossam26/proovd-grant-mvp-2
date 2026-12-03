@@ -66,6 +66,7 @@ import {
   removeCampaignMatch,
   removePost,
   editPostWords,
+  replacePostPicture,
   setAffiliatePhoto,
   setAffiliateShowcase,
   setStatOrder,
@@ -1004,6 +1005,7 @@ function AffiliateWorkspace({ prospectId, onBack }: { prospectId: string; onBack
                         }
                         onMoveStill={keepPostStill}
                         onEditWords={(post, words) => settle(() => editPostWords(post.id, words), `What ${first}’s ${postName(post)} for ${founder} says is saved.`)}
+                        onReplacePicture={(post, file) => settle(() => replacePostPicture(post.id, file), `${first}’s ${postName(post)} for ${founder} has its new picture.`)}
                         sim={{
                           // One day for the whole campaign: it starts at Day 1 with the first post accepted.
                           day: row.simDay ?? null,

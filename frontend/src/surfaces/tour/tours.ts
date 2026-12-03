@@ -9,8 +9,9 @@
 
 import type { TourFacts, TourPlan } from './tour.js';
 
-const IDEA = '/assets/sticker-idea.webp';
-const LIT = '/assets/sticker-solution.webp';
+// The practice run's opening card: the laptop sticker, as on the phone's desktop popups (owner, 2026-12-03).
+const START = '/assets/laptop-sticker.webp';
+const LIT = '/assets/sticker-solution-burst.webp';
 
 const BACK_TO_REACH = 'Open the menu and choose Reach to carry on.';
 
@@ -208,7 +209,7 @@ export const FOUNDER_TOUR: TourPlan = {
   task: 'Find which creator is selling the most',
   skip: 'Skip to my dashboard',
   intro: {
-    art: IDEA,
+    art: START,
     title: 'A quick practice run',
     body: 'Your dashboard answers one question better than anything else: who is actually selling for you. Find out in three clicks, on sample numbers. Your own are one click away whenever you like.',
     start: 'Start practice',
@@ -269,7 +270,7 @@ export const CREATOR_TOUR: TourPlan = {
   task: 'Share your link and hand in your first post',
   skip: 'Skip to my homepage',
   intro: {
-    art: IDEA,
+    art: START,
     title: 'A quick practice run',
     body: 'Two things earn you money here: sharing your link, and handing in what you post. Try both on a sample campaign. Nothing you press is real.',
     start: 'Start practice',

@@ -983,10 +983,10 @@ describe('founder home screen', () => {
     expect(container.querySelector('.home-post')).toBeNull();
     expect(container.querySelector('.home-legend')).toBeNull();
 
-    const creator = screen.getByRole('button', { name: 'Financial Audit' });
+    const creator = screen.getByRole('button', { name: 'The Blogpost' });
     fireEvent.click(creator);
     expect(creator.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('list', { name: 'Selected creators' }).textContent).toContain('Financial Audit');
+    expect(screen.getByRole('list', { name: 'Selected creators' }).textContent).toContain('The Blogpost');
     expect(chart().getAttribute('aria-label')).toContain('2.84M');
 
     pickView('Creators', 'Active posts');
@@ -1017,11 +1017,51 @@ describe('founder home screen', () => {
   it('lists every live post with its stats and where it ran', () => {
     renderHome();
     const posts = within(screen.getByRole('region', { name: 'Live posts' })).getAllByRole('article');
-    const platforms = ['TikTok', 'TikTok', 'Youtube', 'Discord', 'Course', 'Podcast', 'Blogpost', 'Student Club'];
+    const platforms = ['TikTok', 'TikTok', 'YouTube', 'Discord', 'Course', 'Podcast', 'Blogpost', 'Student Club', 'X'];
     expect(posts).toHaveLength(platforms.length);
     posts.forEach((post, index) => {
       for (const text of ['260K', 'Views', '21K', 'Clicks', '18%', 'CTR', platforms[index]!]) expect(post.textContent).toContain(text);
     });
+  });
+
+  // 2026-12-02, the owner: "the content in the demo dashboard like the posts have an outdated format take from the
+  // actual dashboard". The sample's posts are drawn by the real dashboard's cards for their kinds.
+  it('draws the sample’s posts as the real dashboard draws each kind, and opens them big with nowhere to go', () => {
+    renderHome();
+    const live = screen.getByRole('region', { name: 'Live posts' });
+    const card = (name: string) => within(live).getByRole('article', { name });
+    expect(card('Ksenia’s post on X').querySelector('.home-x')).not.toBeNull();
+    expect(card('The Blogpost podcast').querySelector('.home-disc')).not.toBeNull();
+    expect(card('Intermediate Financial Accounting course').querySelector('.home-live__written-title')?.textContent).toBe('Course: Intermediate Financial Accounting');
+    expect(card('NYU Finance Club first meeting').querySelector('.home-live__club-title')?.textContent).toBe('The NYU Finance Club’s 1st meeting');
+    // The Discord message is its words alone, with no picture under them (the owner, 2026-12-02).
+    expect(card('Discord announcement').querySelector('.home-live__message')?.textContent).toContain('@all new finance tool');
+    expect(card('Discord announcement').querySelector('.home-live__message-under')).toBeNull();
+    expect(card('Discord announcement').textContent).toContain('Discord');
+    expect(card('Wallet video').querySelector('.home-live__play')).not.toBeNull();
+    // Its link has nowhere to go.
+    expect(within(card('Wallet video')).queryByRole('link')).toBeNull();
+
+    // Pressed, a sample post opens big, with what its club wrote beside it and no way out to anywhere.
+    fireEvent.click(within(card('NYU Finance Club first meeting')).getByRole('button', { name: 'View NYU Finance Club first meeting' }));
+    const stage = screen.getByRole('dialog', { name: 'NYU Finance Club’s Post' });
+    expect(stage.querySelector('.home-live__club-title')).not.toBeNull();
+    expect(stage.textContent).toContain('We put the app on the big screen');
+    expect(within(stage).queryByRole('link')).toBeNull();
+  });
+
+  it('draws the sample’s Active posts as the real dashboard draws each kind', () => {
+    const { container } = renderHome();
+    const tile = (id: string) => container.querySelector(`.home-post[data-post="${id}"]`)!;
+    expect(tile('thread').className).toContain('home-post--x');
+    expect(tile('thread').querySelector('.home-x--tile')).not.toBeNull();
+    expect(tile('discord').querySelector('.home-post__band')).not.toBeNull();
+    expect(tile('club').querySelector('.home-post__title--flow')?.textContent).toBe('The NYU Finance Club’s 1st meeting');
+    expect(tile('podcast').querySelector('.home-disc--tile')).not.toBeNull();
+    expect(tile('course').className).toContain('home-post--written');
+    // Chen's video is YouTube's wide card, and called what it is.
+    expect(tile('blog').className).toContain('home-post--wide');
+    expect(tile('blog').getAttribute('aria-label')).toBe('@Chen’s YouTube video');
   });
 
   describe('live posts controls', () => {
@@ -1030,7 +1070,7 @@ describe('founder home screen', () => {
       fireEvent.keyDown(screen.getByRole('button', { name: from }), { key: 'Enter' });
       fireEvent.click(screen.getByRole('menuitemradio', { name: to }));
     };
-    const allPosts = ['Consulting checklist video', 'Wallet video', 'Finance explainer video', 'Discord announcement', 'Intermediate Financial Accounting course', 'Financial Audit podcast', 'What You Need to Know About the Fed article', 'NYU Finance Club first meeting'];
+    const allPosts = ['Consulting checklist video', 'Wallet video', 'Finance explainer video', 'Discord announcement', 'Intermediate Financial Accounting course', 'The Blogpost podcast', 'What You Need to Know About the Fed article', 'NYU Finance Club first meeting', 'Ksenia’s post on X'];
 
     it('shows the design’s order to begin with', () => {
       renderHome();
@@ -1083,7 +1123,7 @@ describe('founder home screen', () => {
       renderHome();
       const places = within(screen.getByRole('list', { name: 'Top sellers' })).getAllByRole('listitem');
       expect(places.map(place => place.getAttribute('aria-label'))).toEqual([
-        '1. @that-boy-charles, 62 sold',
+        '1. @sofiasaves, 62 sold',
         '2. @angela_yang, 50 sold',
         '3. @thefinanceblog, 32 sold',
       ]);
@@ -1093,7 +1133,7 @@ describe('founder home screen', () => {
     it('opens on the top four with the design’s figures', () => {
       renderHome();
       expect(screen.getByRole('tab', { name: 'Top 4' }).getAttribute('aria-selected')).toBe('true');
-      expect(handles()).toEqual(['@that-boy-charles', '@angela_yang', '@thefinanceblog', '@elanabudgets']);
+      expect(handles()).toEqual(['@sofiasaves', '@angela_yang', '@thefinanceblog', '@elanabudgets']);
       const first = board().querySelector('.home-board__row')!;
       for (const text of ['Youtuber', 'Sold 62', 'CTR 18%', 'Views 225K', 'Clicks 185']) expect(first.textContent).toContain(text);
     });
@@ -1102,10 +1142,10 @@ describe('founder home screen', () => {
       renderHome();
       fireEvent.click(screen.getByRole('tab', { name: 'All' }));
       expect(handles()).toHaveLength(8);
-      expect(handles()[0]).toBe('@that-boy-charles');
+      expect(handles()[0]).toBe('@sofiasaves');
       fireEvent.click(screen.getByRole('tab', { name: 'lowest performance' }));
       expect(handles()[0]).toBe('@numbers.nate');
-      expect(handles().at(-1)).toBe('@that-boy-charles');
+      expect(handles().at(-1)).toBe('@sofiasaves');
       fireEvent.click(screen.getByRole('tab', { name: 'hot' }));
       expect(handles()[0]).toBe('@thefinanceblog');
       expect(handles()).not.toContain('@numbers.nate');
@@ -1179,7 +1219,7 @@ describe('founder home screen', () => {
     it('narrows the list from the search box', () => {
       renderHome();
       fireEvent.change(within(manage()).getByRole('searchbox', { name: 'Search creators' }), { target: { value: 'podcast' } });
-      expect(cards().map(card => card.textContent)).toEqual(['Podcast host@angela_yang', 'Podcast Host@elanabudgets', 'Podcast host@financialaudit']);
+      expect(cards().map(card => card.textContent)).toEqual(['Podcast host@angela_yang', 'Podcast Host@elanabudgets', 'Podcast host@theblogpost']);
       fireEvent.change(within(manage()).getByRole('searchbox', { name: 'Search creators' }), { target: { value: 'zzz' } });
       expect(cards()).toHaveLength(0);
       expect(manage().textContent).toContain('No creators match “zzz”');
@@ -1263,7 +1303,7 @@ describe('founder home screen', () => {
 
       fireEvent.click(cards().find(card => card.textContent?.includes('@thefinanceblog'))!);
       expect(slider().getAttribute('aria-valuetext')).toBe('4%');
-      fireEvent.click(cards().find(card => card.textContent?.includes('@that-boy-charles'))!);
+      fireEvent.click(cards().find(card => card.textContent?.includes('@sofiasaves'))!);
       expect(slider().getAttribute('aria-valuetext')).toBe('10%');
     });
 
@@ -1293,7 +1333,7 @@ describe('founder home screen', () => {
       // Kept for this creator, not the next one.
       fireEvent.click(cards().find(card => card.textContent?.includes('@angela_yang'))!);
       expect(within(manage()).getByRole('button', { name: 'Gift Bonus' })).toBeTruthy();
-      fireEvent.click(cards().find(card => card.textContent?.includes('@that-boy-charles'))!);
+      fireEvent.click(cards().find(card => card.textContent?.includes('@sofiasaves'))!);
       fireEvent.click(within(manage()).getByRole('button', { name: 'Undo' }));
       expect(within(manage()).getByRole('button', { name: 'Gift Bonus' })).toBeTruthy();
       expect(manage().textContent).toContain('Creator cut is currently 30%');

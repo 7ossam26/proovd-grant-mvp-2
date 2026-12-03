@@ -30,7 +30,9 @@
   background:none;
   cursor:pointer;
 }
-.home__bell svg { display:block; width:100%; height:100%; overflow:visible; }
+/* The bell sticker (FounderHomeNotifications): a quarter bigger than the button, about its middle (owner, 2026-12-03),
+   so the head keeps its place. Moved by translate: the hover's pop is a scale, and the two add up. */
+.home__bell .home__bell-mark { display:block; width:125%; height:125%; max-width:none; translate:-10% -10%; object-fit:contain; }
 /* What is new, counted in the menu's own blue circle, a little smaller, on the bell's shoulder. */
 .home__bell .home__bell-count {
   --p:calc(var(--u) * 2.5 * .74);
@@ -103,6 +105,8 @@
 .home-panel__close svg { overflow:visible; }
 /* Clipped to its circle: a picture left to overflow is not rounded at all. */
 .home-panel__close img { border-radius:50%; object-fit:cover; overflow:hidden; }
+/* The bell sticker is not a picture of someone: whole, and as big as the head's bell under it. */
+.home-panel__close img.home__bell-still { width:125%; height:125%; max-width:none; translate:-10% -10%; border-radius:0; object-fit:contain; overflow:visible; }
 .home-panel__body {
   flex:1;
   min-height:0;

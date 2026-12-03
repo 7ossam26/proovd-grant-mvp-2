@@ -51,6 +51,7 @@ window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
   }
   componentDidMount() {
     this.tellDrawn();
+    this.drawHeroCard();
     // The Founder's own content (founder-content.js). It can arrive after the
     // first paint, so the page re-renders with it and the scenes it adds (one
     // card per product visual, one per plan or FAQ) join the entrance motion.
@@ -130,6 +131,7 @@ window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
   }
   componentDidUpdate(prevProps, prevState) {
     this.tellDrawn();
+    this.drawHeroCard();
     if (prevState && prevState.page !== this.state.page) {
       this.founderInterview?.setContent?.(this.interviewOf());
       requestAnimationFrame(() => {
@@ -141,6 +143,13 @@ window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
     if (this.state.slide !== this.heroFillSlide) this.restartHeroFill();
     else this.ensureHeroFill();
     if (!this.state.hPlaying) this.heroFill?.pause();
+  }
+  /* The slide on show as the Founder dashboard's Live now card for its kind (2026-12-03, hero-cards.js). The hidden
+     <x-dc> template keeps a copy of every id, so the card goes in the rendered page's own box. */
+  drawHeroCard() {
+    const box = [...document.querySelectorAll('#hero-live-card')].find(node => !node.closest('x-dc'));
+    const slide = this.heroSlides()[this.state.slide];
+    if (box && slide && window.ProovdHeroCards) window.ProovdHeroCards.render(box, slide, this.state.slide);
   }
   heroFillTarget() {
     return document.querySelector('#hero-media .cp-dot[aria-current="true"] .cp-dot-fill');
@@ -242,15 +251,15 @@ window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
   }
   heroSlides() {
     return [
-      { kind: 'tiktok', tab: 'TikTok', caption: 'Maya Chen’s video', link: '#', source: 'TikTok', who: '@mayaplays', media: '/assets/founder-home/charles-post-2.webp', mw: 690, mh: 1021, alt: 'Creator video 1', heading: '', body: '', meta: '' },
+      { kind: 'tiktok', tab: 'TikTok', caption: 'Maya Chen’s video', link: '#', source: 'TikTok', who: '@mayaplays', media: '/assets/founder-home/demo-post-wallet.webp', mw: 787, mh: 1400, alt: 'Creator video 1', heading: '', body: '', meta: '' },
       { kind: 'tiktok', tab: 'TikTok', caption: 'Jordan Ellis’s video', link: '#', source: 'TikTok', who: '@jordanlive', media: '/assets/creator-matches/david-portrait.webp', mw: 690, mh: 1021, alt: 'Creator video 2', heading: '', body: '', meta: '' },
-      { kind: 'youtube', tab: 'YouTube', caption: 'Stream Notes’ video', link: '#', source: 'YouTube', who: 'Stream Notes', handle: '@streamnotes', likes: '2.3K likes', comments: '396', comment: 'Sample comment. A viewer’s real comment about Clipzy goes here, cut off after about two lines.', channelAvatar: '/assets/founder-home/post-blog.webp', media: '/assets/founder-home/post-blog.webp', mw: 1624, mh: 912, alt: 'YouTube video', heading: 'How I turn one stream into a week of Shorts', body: '', meta: '48K views  3 days ago' },
-      { kind: 'podcast', tab: 'Podcast', caption: 'Financial Audit clip', link: '#', source: 'Podcast', who: 'Financial Audit', creator: 'Caleb Hammer', episodeTitle: "Financial Audit's Most Toxic Wife", media: './assets/75fe3098431d2b4b967731855e73e198.webp', mw: 756, mh: 732, alt: 'Financial Audit podcast cover artwork', heading: '', body: '', meta: '' },
-      { kind: 'club', tab: 'Club', caption: 'NYU Finance Club', link: '#', source: 'In person', who: 'NYU Finance Club', media: '/assets/founder-home/post-club.webp', mw: 752, mh: 884, alt: 'NYU Finance Club members at their first meeting', overlay: 'The NYU Finance Club’s 1st meeting', heading: '', body: '', meta: 'Sep 18, 2026' },
-      { kind: 'tweet', tab: 'Post', caption: 'Ksenia’s post', link: '#', source: 'Post on X', who: 'Ksenia Moskalenko', media: '/assets/founder-home/post-thread-header.webp', mw: 824, mh: 199, alt: 'Ksenia Moskalenko, @kseniam0s', heading: '', body: 'Sample post. Ksenia’s real post about Clipzy goes here, word for word, at about this length.', meta: '9:41 AM  Oct 14, 2026  12.4K Views' },
+      { kind: 'youtube', tab: 'YouTube', caption: 'Stream Notes’ video', link: '#', source: 'YouTube', who: 'Stream Notes', handle: '@streamnotes', likes: '2.3K likes', comments: '396', comment: 'Sample comment. A viewer’s real comment about Clipzy goes here, cut off after about two lines.', channelAvatar: '/assets/founder-home/demo-post-youtube.webp', media: '/assets/founder-home/demo-post-youtube.webp', mw: 1400, mh: 792, alt: 'YouTube video', heading: 'How I turn one stream into a week of Shorts', body: '', meta: '48K views  3 days ago' },
+      { kind: 'podcast', tab: 'Podcast', caption: 'The Blogpost clip', link: '#', source: 'Podcast', who: 'The Blogpost', creator: 'Jordan Pace', episodeTitle: 'The Blogpost podcast ep1', media: '/assets/founder-home/demo-podcast-art.webp', mw: 1024, mh: 1024, alt: 'The Blogpost podcast cover artwork', heading: '', body: '', meta: '' },
+      { kind: 'club', tab: 'Club', caption: 'NYU Finance Club', link: '#', source: 'In person', who: 'NYU Finance Club', media: '/assets/founder-home/demo-post-club.webp', mw: 1400, mh: 792, alt: 'NYU Finance Club members at their first meeting', overlay: 'The NYU Finance Club’s 1st meeting', heading: '', body: '', meta: 'Sep 18, 2026' },
+      { kind: 'tweet', tab: 'Post', caption: 'Ksenia’s post', link: '#', source: 'Post on X', who: 'Ksenia Moskalenko', media: '/assets/founder-home/x-thread-header.webp', mw: 824, mh: 199, alt: 'Ksenia Moskalenko, @kseniam0s', heading: '', body: 'Sample post. Ksenia’s real post about Clipzy goes here, word for word, at about this length.', meta: '9:41 AM  Oct 14, 2026  12.4K Views' },
       { kind: 'blog', tab: 'Blog', caption: 'The Creator Ledger', link: '#', source: 'Blog', who: 'The Creator Ledger', heading: 'The cheapest way to turn your streams into short videos', body: 'Sample excerpt. The sentence or two where the post mentions Clipzy goes here.', meta: 'Alex Morgan  Oct 2, 2026' },
       this.heroCommunity(),
-      { kind: 'course', tab: 'Course', caption: 'Personal Finance Fundamentals', link: '#', source: 'Course', who: 'Taylor Brooks', media: './assets/course-thumbnail.webp', mw: 480, mh: 270, alt: 'Course thumbnail showing a presenter beside savings and financial growth artwork', heading: 'Personal Finance Fundamentals', body: '', meta: '' }
+      { kind: 'course', tab: 'Course', caption: 'Personal Finance Fundamentals', link: '#', source: 'Course', who: 'Taylor Brooks', media: '/assets/founder-home/demo-course-cover.webp', mw: 1400, mh: 961, alt: 'Course cover artwork', heading: 'Personal Finance Fundamentals', body: '', meta: '' }
     ];
   }
   /*
@@ -272,7 +281,7 @@ window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
   heroCommunity() {
     const page = this.state.page && typeof this.state.page === 'object' ? this.state.page : null;
     const C = window.ProovdCommunities;
-    const card = { kind: 'discord', link: '#', who: 'nightowl', avatar: '/assets/founder-home/discord-avatar.webp', heading: '', meta: '' };
+    const card = { kind: 'discord', link: '#', who: 'nightowl', avatar: '/assets/founder-home/demo-avatar.webp', heading: '', meta: '' };
     if (!page || !C) {
       const discord = C && C.byId('discord');
       return Object.assign(card, { tab: 'Discord', caption: 'Clip Lab on Discord', source: 'Discord', body: 'Sample message. The member’s real message about Clipzy goes here.', community: 'Clip Lab', place: 'general', hash: true, composer: 'Message #general', icon: discord ? discord.icon : '', iconLabel: 'Discord logo' });
@@ -297,7 +306,9 @@ window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
     const hS = hList[i];
     const hCur = Object.assign({}, hS, {
       isTiktok: hS.kind === 'tiktok', isYoutube: hS.kind === 'youtube', isPodcast: hS.kind === 'podcast', isClub: hS.kind === 'club', isTweet: hS.kind === 'tweet',
-      isBlog: hS.kind === 'blog', isDiscord: hS.kind === 'discord', isCourse: hS.kind === 'course', hasOverlay: !!hS.overlay
+      isBlog: hS.kind === 'blog', isDiscord: hS.kind === 'discord', isCourse: hS.kind === 'course', hasOverlay: !!hS.overlay,
+      // The frame's kind for the page's styles: YouTube's own card (2026-12-03), every other slide the dashboard's card.
+      frameKind: hS.kind === 'youtube' ? 'youtube' : 'card'
     });
     const saved = this.updatesOf();
     /* A saved day (`YYYY-MM-DD`) as the inbox writes it: "10 Oct" in the list, "Saturday, October 10, 2026" when open. */
@@ -581,15 +592,18 @@ window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
       productCount: String(productTiles.length),
       productLabel: brand + (page ? ' product visuals' : ' product screenshots'),
       storyText: page ? (has(page.story) ? page.story.trim() : 'Story not written yet.') : 'Your stream keeps moving. Clipzy helps you revisit the moments, pick your favorites, and make them ready for a vertical feed.',
-      // Without the Founder's own video a sample vertical one plays (2026-11-17), marked as placeholder content.
+      // Without the Founder's own video the story has no frame at all, its words alone (2026-12-03: the owner took
+      // the sample video away). The frame stays in the page, hidden, so the motion set up before the content arrives
+      // still has it when a video comes (choreography.js).
+      storyHasVideo: Boolean(storyVideo),
       storyVideoPlaceholder: storyVideo ? 'false' : 'true',
       storyVideoRatio: storySize[0] + ' / ' + storySize[1],
       // The same shape as two numbers, which the frame is sized from (story-video.css).
       storyVideoWidth: storySize[0], storyVideoHeight: storySize[1],
       storyVideoShape: storySize[1] > storySize[0] ? 'tall' : 'wide',
       // A moment in, so the frame shows a picture before it plays (the URL's own fragment, never sent to the server).
-      storyVideoSrc: storyVideo ? (storyVideo.src.includes('#') ? storyVideo.src : storyVideo.src + '#t=0.1') : './assets/story-placeholder.mp4#t=0.1',
-      storyVideoLabel: storyVideo ? (has(storyVideo.alt) ? storyVideo.alt : brand + ' video') : 'Sample video',
+      storyVideoSrc: storyVideo ? (storyVideo.src.includes('#') ? storyVideo.src : storyVideo.src + '#t=0.1') : '',
+      storyVideoLabel: storyVideo ? (has(storyVideo.alt) ? storyVideo.alt : brand + ' video') : '',
       storyPlayLabel: 'Play the ' + brand + ' video',
       playStoryVideo: (e) => {
         const frame = e.currentTarget.closest('.story-aperture');

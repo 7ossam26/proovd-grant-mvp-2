@@ -145,7 +145,7 @@ html.is-grabbing * { cursor:grabbing !important; }
 .home-fb-question__check { position:absolute; left:calc(26 * var(--p)); top:calc(459 * var(--p)); width:calc(371 * var(--p)); height:calc(40 * var(--p)); cursor:pointer; }
 .home-fb-question__check input { position:absolute; opacity:0; pointer-events:none; }
 .home-fb-question__box { position:absolute; left:0; top:0; display:grid; place-items:center; width:calc(24 * var(--p)); height:calc(24 * var(--p)); border:calc(1.5 * var(--p)) solid #111; border-radius:calc(5 * var(--p)); background:#fff; transition:background-color .2s ease; }
-.home-fb-question__box svg { width:calc(14 * var(--p)); height:calc(14 * var(--p)); fill:none; stroke:#fff; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; opacity:0; transition:opacity .2s ease; }
+.home-fb-question__box svg { --check:#fff; width:calc(20 * var(--p)); height:calc(20 * var(--p)); opacity:0; transition:opacity .2s ease; }
 .home-fb-question__check input:checked + .home-fb-question__box { background:#111; }
 .home-fb-question__check input:checked + .home-fb-question__box svg { opacity:1; }
 .home-fb-question__check input:focus-visible + .home-fb-question__box { box-shadow:0 0 0 2px #41ed98; }
@@ -160,7 +160,7 @@ html.is-grabbing * { cursor:grabbing !important; }
 .home-fb-question.is-answered .home-fb-question__problem { bottom:auto; top:calc(462 * var(--p)); text-align:center; }
 .home-fb-question__cancel { position:absolute; left:50%; top:calc((616.5 - .881 * 18) * var(--p)); padding:0; border:0; background:none; color:var(--ink); font-family:inherit; font-size:calc(18 * var(--p)); font-weight:500; line-height:1; text-decoration:underline; text-underline-offset:calc(4 * var(--p)); cursor:pointer; translate:-50% 0; }
 .home-fb-question__answered { position:absolute; left:calc(35 * var(--p)); top:calc(270 * var(--p)); display:flex; align-items:center; gap:calc(8 * var(--p)); margin:0; color:#1fb873; font-size:calc(17 * var(--p)); font-weight:600; }
-.home-fb-question__answered svg { width:calc(16 * var(--p)); height:calc(16 * var(--p)); fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.home-fb-question__answered svg { flex:none; width:calc(22 * var(--p)); height:calc(22 * var(--p)); }
 .home-fb-question__answer { position:absolute; left:calc(35 * var(--p)); top:calc(300 * var(--p)); width:calc(360 * var(--p)); margin:0; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; color:#3d4641; font-size:calc(19 * var(--p)); line-height:calc(27 * var(--p)); }
 
 /* ── The backers table ── */

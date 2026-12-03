@@ -37,6 +37,14 @@
         "127.0.0.1"
       ],
       "port": 5180
+    },
+    {
+      "name": "asset-studio",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tools/asset-studio/server.mjs"
+      ],
+      "port": 5190
     }
   ]
 }

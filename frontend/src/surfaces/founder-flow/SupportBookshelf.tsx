@@ -11,7 +11,7 @@ const BOOKS = [
   { page:'branding', file:'logos', title:"AI logos that don't suck", color:'#8915fe' },
   { page:'color', file:'colors', title:'What brand colors mean', color:'#fd175b' },
   { page:'story', file:'story', title:'How to tell your story', color:'#05d786' },
-  { page:'threshold', file:'threshold', cover:'/assets/order-threshold-guide.png', title:'How to set your order threshold', color:'#143feb' },
+  { page:'threshold', file:'threshold', cover:'/assets/order-threshold-guide.webp', title:'How to set your order threshold', color:'#3bb7fd' },
 ] as const;
 
 export function SupportBookshelf({pageId,param}:{pageId:string;param:string}) {
@@ -108,7 +108,7 @@ function Shelf({books,current,count,param}:{books:readonly SupportBook[];current
     <div className="support-shelf__anchor" data-cover-anchor />
     <div className="support-shelf__bar" />
     {books.slice(0,count).map((book,index) => <div key={book.page}>
-      <div className="support-shelf__book" data-support-book data-hot={hot===index || undefined} data-floating={current===index && phase==='featured' || undefined} data-reading={reader?.index===index || undefined} style={{'--book-color':book.color,opacity:current === index ? 0 : 1} as CSSProperties} aria-hidden="true">
+      <div className="support-shelf__book" data-support-book data-hot={hot===index || undefined} data-floating={current===index && phase==='featured' || undefined} data-reading={reader?.index===index || undefined} style={{'--book-color':book.color,'--book-ink':book.ink,opacity:current === index ? 0 : 1} as CSSProperties} aria-hidden="true">
         <div className="support-shelf__perspective"><div className="support-shelf__box" data-book-box>
           <div className="support-shelf__front" data-book-front><img src={'cover' in book ? book.cover : `/assets/support-books/${book.file}.webp`} alt="" decoding="sync" /></div>
           <div className="support-shelf__spine" data-book-spine><span>{book.title}</span><small>Seif Shahin</small></div>

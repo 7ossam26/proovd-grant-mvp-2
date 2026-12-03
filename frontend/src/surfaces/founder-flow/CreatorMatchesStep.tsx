@@ -120,6 +120,7 @@ export function matchCreator(match: FounderMatch, index: number): CreatorMatch {
     audienceWord: AUDIENCE_WORDS[match.platform ?? ''] ?? 'Followers',
     ...(match.handle || match.profileUrl ? { profile: { platform: match.platform, handle: match.handle ? (match.handle.startsWith('@') ? match.handle : `@${match.handle}`) : 'Affiliate', url: match.profileUrl ?? null } } : {}),
     ...(match.showcase && hasShowcase(match.showcase) ? { showcase: match.showcase } : {}),
+    ...(match.siteIcons ? { siteIcons: match.siteIcons } : {}),
   };
 }
 
@@ -249,7 +250,7 @@ function slideFace(slide: Slide, creator: CreatorMatch, { playing, onPlay, onRea
       <img className="creator-matches__course-image" src={slide.cover} alt="Course cover" draggable="false" />
       <span className="creator-matches__course-caption">
         {slide.title && <small>Course</small>}
-        <span className="creator-matches__course-name">{slide.url && <span className="affiliate-site-mark"><ChannelLogo platform="course" url={slide.url} /></span>}<strong>{slide.title || 'Course'}</strong></span>
+        <span className="creator-matches__course-name">{slide.url && <span className="affiliate-site-mark"><ChannelLogo platform="course" url={slide.url} icon={keptIcon(creator, slide.url)} /></span>}<strong>{slide.title || 'Course'}</strong></span>
       </span>
     </>;
     inside = slide.url && /^https?:\/\//i.test(slide.url)
@@ -571,6 +572,13 @@ export function useMatchMetrics(creator: CreatorMatch) {
     .filter(row => cardStatVisible(creator.showcase?.reach, row.key));
 }
 
+/**
+ * A link's icon as kept on their record (2026-12-03): the icon, null where none is kept (their platform's own mark is
+ * drawn, nothing fetched), or undefined where this view has no kept icons at all (Admin's, which reads them live).
+ */
+const keptIcon = (creator: CreatorMatch, url: string): string | null | undefined =>
+  creator.siteIcons ? creator.siteIcons[url] ?? null : undefined;
+
 /** Where they are found: each channel's own mark and nothing more, opening their profile there (owner, 2026-11-19). */
 export function ChannelMarks({ creator }: { creator: CreatorMatch }) {
   const channels: { key: string; platform: string | null; kind?: 'course' | 'community'; url: string | null; label: string }[] = creator.profile
@@ -585,7 +593,7 @@ export function ChannelMarks({ creator }: { creator: CreatorMatch }) {
       <img src={social.platform === 'instagram' ? '/assets/social-instagram.svg' : '/assets/community/tiktok.svg'} className={social.platform === 'tiktok' ? 'creator-matches__tiktok' : undefined} alt="" />
     </a>)}
     {channels.map(channel => channel.url
-      ? <a key={channel.key} href={channel.url} target="_blank" rel="noopener noreferrer" aria-label={`${channel.label}, opens in a new tab`}><ChannelLogo platform={channel.platform} url={channel.url} kind={channel.kind} /></a>
+      ? <a key={channel.key} href={channel.url} target="_blank" rel="noopener noreferrer" aria-label={`${channel.label}, opens in a new tab`}><ChannelLogo platform={channel.platform} url={channel.url} kind={channel.kind} icon={keptIcon(creator, channel.url)} /></a>
       : <span key={channel.key} role="img" aria-label={channel.label}><ChannelLogo platform={channel.platform} /></span>)}
   </div>;
 }

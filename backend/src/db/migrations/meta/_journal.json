@@ -869,6 +869,20 @@
       "when": 1794268800043,
       "tag": "0123_post_chosen_video",
       "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1794268800044,
+      "tag": "0124_affiliate_site_icons",
+      "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1794268800045,
+      "tag": "0125_post_site_icons",
+      "breakpoints": true
     }
   ]
 }

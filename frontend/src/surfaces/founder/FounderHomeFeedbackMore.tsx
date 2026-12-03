@@ -8,6 +8,7 @@ import {
   type BackerQuestion,
 } from './founder-feedback-data.js';
 import { headingName, useFeedback } from './home-kit.js';
+import { CheckMark } from '../../components/CheckMark.js';
 
 /*
  * Backers Feedback, after the Sentiment Overview: what backers recommend, who
@@ -380,7 +381,7 @@ function QuestionCard({ question, index, answer, open, onOpen, onClose, onPublis
       <textarea ref={field} className="home-fb-question__field" value={text} onChange={event => setText(event.target.value)} placeholder="Write your answer…" aria-label={`Your answer to ${question.question}`} />
       <label className="home-fb-question__check">
         <input type="checkbox" checked={inUpdate} onChange={event => setInUpdate(event.target.checked)} />
-        <span className="home-fb-question__box" aria-hidden="true"><svg viewBox="0 0 14 14"><path d="m3 7.2 2.6 2.6L11 4.4" /></svg></span>
+        <span className="home-fb-question__box" aria-hidden="true"><CheckMark /></span>
         <span className="home-fb-question__also">{real ? 'Also post it as an update' : 'Also add to next update'}</span>
         <span className="home-fb-question__emailed">{real ? `To your ${backers.toLocaleString('en-US')} ${backers === 1 ? 'backer' : 'backers'}` : `Emailed to all ${backers.toLocaleString('en-US')} backers`}</span>
       </label>
@@ -390,7 +391,7 @@ function QuestionCard({ question, index, answer, open, onOpen, onClose, onPublis
     </form>;
   } else if (answer) {
     body = <>
-      <p className="home-fb-question__answered"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="m3 7.2 2.6 2.6L11 4.4" /></svg>{answer.inUpdate ? (real ? 'In your FAQ, and posted to your backers' : 'In the FAQ and the next update') : (real ? 'In your FAQ' : 'In the FAQ')}</p>
+      <p className="home-fb-question__answered"><CheckMark />{answer.inUpdate ? (real ? 'In your FAQ, and posted to your backers' : 'In the FAQ and the next update') : (real ? 'In your FAQ' : 'In the FAQ')}</p>
       <p className="home-fb-question__answer">{answer.text}</p>
       <button type="button" className="home-fb-question__button is-quiet" onClick={onOpen}>Edit answer</button>
       {/* Saved without its update: said where the Discord link sits, under the button. */}

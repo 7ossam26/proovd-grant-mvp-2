@@ -126,7 +126,7 @@ function Rows({ rows, fresh, pitches, onPage }: { rows: readonly CreatorNotifica
   const now = new Date();
   if (rows.length === 0) {
     return <div className="home-news__none" data-panel-row>
-      <img src="/assets/mail.webp" alt="" />
+      <img src="/assets/envelope.webp" alt="" />
       <p>Nothing yet.</p>
       <p>New pitches, and news about your posts, show up here.</p>
     </div>;
@@ -151,5 +151,5 @@ function Rows({ rows, fresh, pitches, onPage }: { rows: readonly CreatorNotifica
 
 /** Whose campaign a row is about: the founder's picture, or the piggy bank where there is none. */
 function Face({ pitch }: { pitch: Pitch | undefined }): ReactNode {
-  return <img className="home-fb-backer__avatar home-news__face" src={pitch?.founderPhoto ?? pitch?.logo ?? '/assets/piggy.webp'} alt="" />;
+  return <img className="home-fb-backer__avatar home-news__face" src={pitch?.founderPhoto ?? pitch?.logo ?? '/assets/piggy-mint.webp'} alt="" />;
 }

@@ -50,7 +50,50 @@ export function playerAddress(embed: string, platform: string): string {
 /** A post handed in as a video file: it is drawn from the file itself, as a picture is. */
 export const videoFileOf = (post: Pick<RealPost, 'url'>): string | null => (directPostType(post.url)?.startsWith('video/') ? post.url : null);
 
-const isDiscord = (url: string): boolean => /(^|\.)discord(app)?\.(com|gg)$/.test(siteOf(url));
+/**
+ * The communities a message's card knows by its address (2026-12-03, the owner: "make sure the algorithm can recognize
+ * if its reddit or facebook or twitch or kick and use their logos and their colors"): each is drawn in its own logo on
+ * its own colour. Any other is drawn on black with its own icon (`siteIcon`), or a speech bubble where none is kept.
+ * The backend keeps icons for the same five as not needing one (`affiliates/post-icons-kept.ts`).
+ */
+export type CommunityKind = 'discord' | 'reddit' | 'facebook' | 'twitch' | 'kick';
+const COMMUNITY_SITES: readonly (readonly [CommunityKind, RegExp])[] = [
+  ['discord', /(^|\.)(discord\.(com|gg)|discordapp\.com)$/],
+  ['reddit', /(^|\.)(reddit\.com|redd\.it)$/],
+  ['facebook', /(^|\.)(facebook\.com|fb\.com|fb\.me|fb\.gg)$/],
+  ['twitch', /(^|\.)twitch\.tv$/],
+  ['kick', /(^|\.)kick\.com$/],
+];
+/** How each is named under its card. */
+export const COMMUNITY_NAMES: Record<CommunityKind, string> = { discord: 'Discord', reddit: 'Reddit', facebook: 'Facebook', twitch: 'Twitch', kick: 'Kick' };
+
+/** Which community a link is, of the five a card knows; null for any other. */
+export function communityOf(url: string): CommunityKind | null {
+  const site = siteOf(url).toLowerCase().replace(/^www\./, '');
+  return COMMUNITY_SITES.find(([, pattern]) => pattern.test(site))?.[0] ?? null;
+}
+export const isDiscord = (url: string): boolean => communityOf(url) === 'discord';
+/** The class a message's card wears for its community's colour: one of the five, or `other` (black). */
+export const communityLook = (post: Pick<RealPost, 'url'>): string => `community-${communityOf(post.url) ?? 'other'}`;
+const logoFile = (kind: CommunityKind): CSSProperties => ({ '--mark': `url(/assets/community/${kind}.svg)` }) as CSSProperties;
+
+/** The community's mark at the top of Live Posts' card. */
+function FaceMark({ post }: { post: RealPost }) {
+  const kind = communityOf(post.url);
+  if (kind === 'discord') return <DiscordMark className="home-live__discord-logo" {...DISCORD_FIT} />;
+  if (kind) return <span className="home-live__discord-logo home-live__community-logo" style={logoFile(kind)} aria-hidden="true" />;
+  if (post.siteIcon) return <img className="home-live__discord-logo home-live__community-icon" src={post.siteIcon} alt="" />;
+  return <MessageMark className="home-live__discord-logo" />;
+}
+
+/** The community's mark at the right of Active posts' band. */
+function BandMark({ post }: { post: RealPost }) {
+  const kind = communityOf(post.url);
+  if (kind === 'discord') return <DiscordMark />;
+  if (kind) return <span className="home-post__community-logo" style={logoFile(kind)} aria-hidden="true" />;
+  if (post.siteIcon) return <img className="home-post__community-icon" src={post.siteIcon} alt="" />;
+  return <MessageMark />;
+}
 
 /**
  * How a post's picture sits in a frame that cuts it: by its framing where its affiliate or Admin set one (2026-12-01),
@@ -91,6 +134,8 @@ export function episodeOf(post: RealPost): DiscEpisode {
     by: episode?.show || post.handle,
     seconds: episode?.seconds ?? null,
     audio: episode?.audio ?? null,
+    // The sample's ground is known already; a real episode's is read from its art.
+    ...(episode?.light !== undefined && episode.tint ? { light: episode.light, tint: episode.tint } : {}),
   };
 }
 
@@ -155,19 +200,19 @@ export function ClubTile({ title, picture, crop, video }: { title: string | null
 
 /**
  * A community's post as Live Posts draws the sample's Discord announcement: the app's mark on its colour, then the
- * message on a white panel beside the sender's picture. Discord's own mark only where the link is Discord's; a
- * speech bubble anywhere else. With no words, the picture they handed in fills the panel.
+ * message on a white panel beside the sender's picture. Discord, Reddit, Facebook, Twitch and Kick each in their own
+ * logo and colour; any other on black with its own icon, or a speech bubble where none is kept (2026-12-03). With no
+ * words, the picture they handed in fills the panel.
  */
 export function MessageFace({ post }: { post: RealPost }) {
   const quote = quoteOf(post);
-  const Mark = isDiscord(post.url) ? DiscordMark : MessageMark;
   const video = post.chosenVideo ?? null;
   // A picture or video chosen from a community's page (2026-12-02, the owner: "make you choose a pic or video on the
   // page and put captions on them or videos no caption"): a video's still with the play mark; a picture under its
   // caption, beside who sent it.
   if (video || (post.still && quote)) {
     return <>
-      <Mark className="home-live__discord-logo" {...(Mark === DiscordMark ? DISCORD_FIT : {})} />
+      <FaceMark post={post} />
       <span className="home-live__discord-panel" />
       {video
         ? <>
@@ -184,7 +229,7 @@ export function MessageFace({ post }: { post: RealPost }) {
     </>;
   }
   return <>
-    <Mark className="home-live__discord-logo" {...(Mark === DiscordMark ? DISCORD_FIT : {})} />
+    <FaceMark post={post} />
     <span className="home-live__discord-panel" />
     {quote || !post.still
       ? <>
@@ -206,7 +251,7 @@ export function MessageTile({ post }: { post: RealPost }) {
     return <>
       <span className="home-post__band">
         <img src={post.photo || initialPicture(post.handle)} alt="" />
-        {isDiscord(post.url) ? <DiscordMark /> : <MessageMark />}
+        <BandMark post={post} />
       </span>
       {picture ? <img className="home-post__message-picture" src={picture} alt="" style={!video && post.stillCropTile ? cropStyle(post.stillCropTile) : undefined} /> : <span className="home-post__message-picture home-live__message-dark" />}
       {video ? <PlayTriangle /> : <span className="home-post__message-caption">{quote}</span>}
@@ -215,7 +260,7 @@ export function MessageTile({ post }: { post: RealPost }) {
   return <>
     <span className="home-post__band">
       <img src={post.photo || initialPicture(post.handle)} alt="" />
-      {isDiscord(post.url) ? <DiscordMark /> : <MessageMark />}
+      <BandMark post={post} />
     </span>
     {quote || !post.still
       ? <span className="home-post__quote">{`“${quote ?? fallbackTitle(post)}”`}</span>
@@ -236,7 +281,7 @@ export function realTileParts(post: RealPost, format: PostFormat): { shape: Tile
   const still = post.still ? <img src={post.still} alt="" style={pictureStyle(post.still, post.stillCropTile, post.stillX)} /> : <span className="home-post__blank">{siteOf(post.url)}</span>;
   switch (format) {
     case 'club': return { shape: 'full', look: 'home-post--club', room: 14, content: <ClubTile title={post.caption?.trim() || null} picture={post.still} crop={post.stillCropTile} video={videoFileOf(post)} /> };
-    case 'message': return { shape: 'full', look: 'home-post--discord', room: 14, content: <MessageTile post={post} /> };
+    case 'message': return { shape: 'full', look: `home-post--discord home-post--${communityLook(post)}`, room: 14, content: <MessageTile post={post} /> };
     case 'course': return { shape: 'full', look: 'home-post--written is-course', room: 14, content: <WrittenTile post={writtenOf(post)} course /> };
     case 'article': return { shape: 'full', look: 'home-post--written', room: 14, content: <WrittenTile post={writtenOf(post)} /> };
     case 'podcast': return { shape: 'full', look: 'home-post--disc', room: 14, content: <DiscTile episode={episodeOf(post)} /> };

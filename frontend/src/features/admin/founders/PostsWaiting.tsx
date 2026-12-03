@@ -17,9 +17,9 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { AffiliateFace, MatchPosts, postName, type DecidePost } from '../affiliates/AffiliateParts.js';
+import { AffiliateFace, MatchPosts, postName, type DecidePost, type EditPostWords, type ReplacePostPicture } from '../affiliates/AffiliateParts.js';
 import { refusal } from '../affiliates/CampaignMatches.js';
-import { channelLabel, decidePost, fetchCampaignMatches, type AdminMatch, type CampaignMatches } from '../affiliates/api.js';
+import { channelLabel, decidePost, editPostWords, fetchCampaignMatches, replacePostPicture, type AdminMatch, type CampaignMatches } from '../affiliates/api.js';
 import { keepPostStill } from '../affiliates/CampaignMatches.js';
 import { onPostsChanged } from '../postsAwaiting.js';
 
@@ -63,6 +63,33 @@ export function PostsWaiting({ campaignId, founderName: givenName }: Props) {
   const waiting = waitingOf(view);
   const count = waiting.reduce((total, row) => total + row.posts.length, 0);
   if (count === 0 && !said && !problem) return null;
+
+  /**
+   * A change to a post that leaves it waiting (2026-12-03, the owner: "admin should be able to edit these and replace
+   * the image itself"): what it says, or its picture. Saved, the list is read again; refused, the server's words.
+   */
+  const change = async (work: () => Promise<unknown>, done: string): Promise<boolean> => {
+    if (busy) return false;
+    setBusy(true);
+    setSaid(null);
+    setProblem(null);
+    try {
+      await work();
+      setSaid(done);
+      load();
+      return true;
+    } catch (caught: unknown) {
+      setProblem(refusal(caught));
+      load();
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const editFor = (who: string): EditPostWords => (post, words) =>
+    change(() => editPostWords(post.id, words), `What ${who}’s ${postName(post)} says is saved.`);
+  const replaceFor = (who: string): ReplacePostPicture => (post, file) =>
+    change(() => replacePostPicture(post.id, file), `${who}’s ${postName(post)} has its new picture.`);
 
   const decideFor =
     (who: string): DecidePost =>
@@ -124,7 +151,7 @@ export function PostsWaiting({ campaignId, founderName: givenName }: Props) {
                     <h3>{name}</h3>
                     <p>{context || 'No channel or niche recorded'}</p>
                   </div>
-                  <MatchPosts posts={posts} who={who} maker={{ name, handle: match.handle, platform: match.platform, photo: match.photo }} state={match.state} busy={busy} onDecide={decideFor(who)} onMoveStill={keepPostStill} />
+                  <MatchPosts posts={posts} who={who} maker={{ name, handle: match.handle, platform: match.platform, photo: match.photo }} state={match.state} busy={busy} onDecide={decideFor(who)} onMoveStill={keepPostStill} onEditWords={editFor(who)} onReplacePicture={replaceFor(who)} />
                 </article>
               );
             })}

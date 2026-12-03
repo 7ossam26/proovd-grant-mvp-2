@@ -36,6 +36,8 @@
 .home-stage__frame--video { flex:none; width:min(calc(100vw - 32px), 960px, calc((100dvh - 190px) * 16 / 9)); aspect-ratio:16 / 9; overflow:hidden; border-radius:20px; background:#000; }
 .home-stage--video .home-stage__below { width:min(calc(100vw - 32px), 960px, calc((100dvh - 190px) * 16 / 9)); }
 .home-stage__frame--video iframe { display:block; width:100%; height:100%; border:0; }
+/* A wide video with no player to put here (the sample's): its still, filling the frame. */
+.home-stage__frame--video .home-stage__still { display:block; width:100%; height:100%; max-width:none; object-fit:cover; }
 /* Active posts' wide card, for a post that only has that one. */
 .home-stage--wide { --p:min(calc((100vw - 32px) / 325), 2.2px); --u:calc(var(--p) * .4); }
 .home-stage__frame--wide { position:relative; flex:none; width:calc(325 * var(--p)); height:calc(176.8 * var(--p)); }

@@ -118,6 +118,15 @@ export type RemovePost = (post: MatchPost) => Promise<boolean>;
 export type EditPostWords = (post: MatchPost, words: { caption: string; description: string }) => Promise<boolean>;
 
 /**
+ * Replaces a post's picture with a file Admin chose (2026-12-03, the owner: "admin should be able to edit these and
+ * replace the image itself"). Resolves to true once it went through; the screen says what happened.
+ */
+export type ReplacePostPicture = (post: MatchPost, file: File) => Promise<boolean>;
+
+/** What a post's new picture can be. */
+const PICTURE_TYPES = 'image/png,image/jpeg,image/webp,image/gif';
+
+/**
  * Keeps how a post's picture is framed on a dashboard (2026-12-01), null for its middle. Resolves to null once it is
  * kept, or to the server's refusal in words. Either is said beside the picture, quietly, and not in the screen's own
  * line: it is sent each time a change is let go.
@@ -242,7 +251,7 @@ function dashboardNote(post: MatchPost): string | null {
  * sends anything. An accepted one that has a picture shows it as the dashboard frames it, to slide left or right,
  * when the screen passes a way to keep that. Any other post only reads.
  */
-function PostRow({ post, who, maker, busy, onDecide, onRemove, onMoveStill, onEditWords }: {
+function PostRow({ post, who, maker, busy, onDecide, onRemove, onMoveStill, onEditWords, onReplacePicture }: {
   post: MatchPost;
   who: string;
   maker: PostMaker | undefined;
@@ -251,7 +260,23 @@ function PostRow({ post, who, maker, busy, onDecide, onRemove, onMoveStill, onEd
   onRemove: RemovePost | undefined;
   onMoveStill: MovePostStill | undefined;
   onEditWords?: EditPostWords | undefined;
+  onReplacePicture?: ReplacePostPicture | undefined;
 }) {
+  // Its picture replaced (2026-12-03): one chosen goes up at once, and the button says so until it is on the post. It
+  // is what every card of the post draws; a video keeps playing, with it as its cover.
+  const pictureInput = useRef<HTMLInputElement>(null);
+  const [replacing, setReplacing] = useState(false);
+  const replace = async (file: File | undefined) => {
+    if (!file || !onReplacePicture || busy || replacing) return;
+    setReplacing(true);
+    try {
+      await onReplacePicture(post, file);
+    } finally {
+      setReplacing(false);
+    }
+  };
+  // A post on X draws what is attached to it on X, so it has no picture of Proovd's to replace.
+  const canReplace = onReplacePicture !== undefined && post.status !== 'removed' && !isXPost(post);
   // What is written about it, changed where it is read (2026-12-02).
   const [editingWords, setEditingWords] = useState(false);
   const [captionDraft, setCaptionDraft] = useState('');
@@ -342,11 +367,28 @@ function PostRow({ post, who, maker, busy, onDecide, onRemove, onMoveStill, onEd
           {post.description?.trim() ? <p><span>Description</span>{post.description}</p> : null}
         </div>
       ) : null}
-      {onEditWords && post.status !== 'removed' && !editingWords ? (
+      {(onEditWords && post.status !== 'removed' && !editingWords) || (canReplace && !editingWords) ? (
         <span className="inline-actions">
-          <button type="button" disabled={busy} aria-describedby={linkId} onClick={startWords}>
-            {post.caption?.trim() || post.description?.trim() ? 'Edit caption and description' : 'Add a caption and description'}
-          </button>
+          {onEditWords && post.status !== 'removed' ? (
+            <button type="button" disabled={busy || replacing} aria-describedby={linkId} onClick={startWords}>
+              {post.caption?.trim() || post.description?.trim() ? 'Edit caption and description' : 'Add a caption and description'}
+            </button>
+          ) : null}
+          {canReplace ? (
+            <>
+              <button type="button" disabled={busy || replacing} aria-describedby={linkId} onClick={() => pictureInput.current?.click()}>
+                {replacing ? 'Uploading…' : 'Replace picture'}
+              </button>
+              <input
+                ref={pictureInput}
+                type="file"
+                hidden
+                accept={PICTURE_TYPES}
+                aria-label={`New picture for ${postName(post)}`}
+                onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void replace(file); }}
+              />
+            </>
+          ) : null}
         </span>
       ) : null}
       {onEditWords && editingWords ? (
@@ -602,7 +644,7 @@ export function SimDay({ day, label = 'Dashboard sim', busy = false, onMove }: {
  * it, to slide left or right. Without them the posts are only listed. With `sim`, that Founder's dashboard sim day
  * is drawn under the posts.
  */
-export function MatchPosts({ posts, who, maker, state, busy = false, onDecide, onRemove, onMoveStill, onEditWords, sim }: {
+export function MatchPosts({ posts, who, maker, state, busy = false, onDecide, onRemove, onMoveStill, onEditWords, onReplacePicture, sim }: {
   posts: readonly MatchPost[];
   who: string;
   /** Who handed them in: with it, each post can be seen as its Founder's dashboard will draw it. */
@@ -615,6 +657,8 @@ export function MatchPosts({ posts, who, maker, state, busy = false, onDecide, o
   onMoveStill?: MovePostStill | undefined;
   /** Changes what is written about a post (2026-12-02); without it, what is written only reads. */
   onEditWords?: EditPostWords | undefined;
+  /** Replaces a post's picture with a file Admin chose (2026-12-03); without it, the picture stays as it was handed in. */
+  onReplacePicture?: ReplacePostPicture | undefined;
   sim?: { day: number | null; label?: string; onMove?: MoveSimDay | undefined } | undefined;
 }) {
   const toCheck = onDecide !== undefined && posts.some((post) => post.status === 'submitted');
@@ -632,7 +676,7 @@ export function MatchPosts({ posts, who, maker, state, busy = false, onDecide, o
           {toCheck ? <p>Open a post to check it, then accept it or ask for a change.</p> : null}
           <ul aria-label={`${who}’s posts`}>
             {posts.map((post) => (
-              <PostRow key={post.id} post={post} who={who} maker={maker} busy={busy} onDecide={onDecide} onRemove={onRemove} onMoveStill={onMoveStill} onEditWords={onEditWords} />
+              <PostRow key={post.id} post={post} who={who} maker={maker} busy={busy} onDecide={onDecide} onRemove={onRemove} onMoveStill={onMoveStill} onEditWords={onEditWords} onReplacePicture={onReplacePicture} />
             ))}
           </ul>
         </>

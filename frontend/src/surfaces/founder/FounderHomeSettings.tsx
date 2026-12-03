@@ -7,6 +7,7 @@ import { useHomeAccount } from './home-account.js';
 import type { FounderDetailsPatch } from './api.js';
 // The fields are the invite flow's own: the birthdate field, and the wheels it opens.
 import '../founder-flow/details.css';
+import { CheckMark } from '../../components/CheckMark.js';
 // The checkbox and the "Saved" tick are Manage Shop's (founder-shop.css). That sheet comes with the homepage itself
 // (FounderHomeShop); it is not imported again here, which would move it ahead of the others.
 
@@ -208,7 +209,7 @@ export function HomeSettings({ open, onClosed, anchor, picture }: {
     <div className="home-panel__foot" data-panel-row>
       <button type="button" className="home-set__link" onClick={account.signOut}>Sign out</button>
       <span className={`home-shop-bar__saved${saved === 'saved' ? ' is-saved' : ''}`} role="status">
-        {saved === 'saved' && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>}
+        {saved === 'saved' && <CheckMark />}
         {saved === 'saved' ? 'Saved' : saved === 'saving' ? 'Saving…' : account.sample ? 'Example details' : ''}
       </span>
     </div>

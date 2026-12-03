@@ -412,3 +412,6 @@ html.tour-on .ci-home__body::after { content:''; flex:none; height:96px; }
   .tour-bar__drawer[data-open='true'] { transition:none; }
   .tour-bar__tip-mark svg { animation:none; }
 }
+
+/* The phone's desktop popups (LaptopAdvice, 2026-12-03, the owner): the laptop sticker, and the button's words in Proovd white. */
+[data-laptop-advice] .tour-card__go { color:#fafafa; }

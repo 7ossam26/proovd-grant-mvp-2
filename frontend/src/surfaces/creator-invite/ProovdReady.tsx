@@ -19,12 +19,15 @@ import './proovd-ready.css';
 export function ProovdReady({ invite, pitch, compact = false }: {
   invite: Invite;
   pitch: Pitch;
-  /** The pitch's own beat, on one screen (2026-12-01): the cards smaller, their buttons side by side with short words. */
+  /**
+   * The pitch's own beat, on one screen (2026-12-01). Since 2026-12-03 (owner) without the scripts, which wait on the
+   * campaign's page and in the application, and the kits and the library larger in the room they leave.
+   */
   compact?: boolean;
 }) {
   const library = useId();
   return <div className={`ci-ready${compact ? ' ci-ready--compact' : ''}`}>
-    <ScriptCards invite={invite} pitch={pitch} compact={compact} />
+    {!compact && <ScriptCards invite={invite} pitch={pitch} />}
     <Kits invite={invite} pitch={pitch} />
     <h3 className="ci-manage__subtitle" id={library}>The creator library</h3>
     <div className="ci-ready__shelf" role="group" aria-labelledby={library}><GuideShelf /></div>
@@ -135,8 +138,9 @@ export function Kits({ invite, pitch }: { invite: Invite; pitch: Pitch }) {
 function DownloadIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg>;
 }
+/** The owner's hook (2026-12-03): its drawing, filled with the card's own ink (campaign-manage.css). */
 function HookIcon() {
-  return <svg className="ci-manage__hook" viewBox="3.5 1 16 21.5" aria-hidden="true"><path d="M16 2.2v2.6" /><circle cx="16" cy="7" r="2.2" /><path d="M16 9.2v6.3a5 5 0 0 1-10 0v-4.2l3.2 3.1" /></svg>;
+  return <span className="ci-manage__hook" aria-hidden="true" />;
 }
 function InstagramIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17" cy="7" r=".6" /></svg>;

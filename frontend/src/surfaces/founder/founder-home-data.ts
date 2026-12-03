@@ -108,11 +108,13 @@ export const HOME_POSTS: Record<HomePostId, { color: string; name: string }> = {
   consulting: { color: ORANGE, name: '@Markovitch’s Tiktok' },
   discord: { color: BLUE, name: '@Theanine’s Discord Message' },
   club: { color: YELLOW, name: 'NYU Finance Club' },
-  blog: { color: PURPLE, name: 'Blog Feature' },
+  // Chen's YouTube video (2026-12-02): it was called "Blog Feature", though it was always drawn as a video, and a
+  // blog's post is a written card.
+  blog: { color: PURPLE, name: '@Chen’s Video' },
   course: { color: GREEN, name: 'NYIM’s Course' },
   thread: { color: MAGENTA, name: '@Ksenia’s Thread' },
   article: { color: CYAN, name: 'Fed Article' },
-  podcast: { color: INDIGO, name: 'Financial Audit' },
+  podcast: { color: INDIGO, name: 'The Blogpost' },
 };
 
 /**
@@ -125,8 +127,8 @@ export interface WrittenPost { from: string | null; title: string; date: string 
 export const WRITTEN_NO_PICTURE = '/assets/founder-home/post-article-typewriter.webp';
 /** The sample's two, as the owner drew them; the pictures are only the demo's (they are any post's own picture). */
 export const SAMPLE_WRITTEN: Readonly<Record<'course' | 'article', WrittenPost>> = {
-  course: { from: 'NYIM Training', title: 'Course: Intermediate Financial Accounting', date: 'Jun 23, 2026', picture: '/assets/founder-home/post-course-cover.webp' },
-  article: { from: 'Federal Reserve Bank of St. Louis blog', title: 'What you need to know about the FED', date: 'Jun 23, 2026', picture: '/assets/founder-home/post-article-cover.webp' },
+  course: { from: 'NYIM Training', title: 'Course: Intermediate Financial Accounting', date: 'Jun 23, 2026', picture: '/assets/founder-home/demo-course-cover.webp' },
+  article: { from: 'Federal Reserve Bank of St. Louis blog', title: 'What you need to know about the FED', date: 'Jun 23, 2026', picture: '/assets/founder-home/demo-article-cover.webp' },
 };
 
 /**
@@ -153,8 +155,13 @@ export interface DiscEpisode {
 /** A video a community's post is shown by, chosen from its page (2026-12-02): YouTube's, Vimeo's, or a file. */
 export interface ChosenVideoView { url: string; poster: string | null; platform: 'youtube' | 'vimeo' | 'file' }
 
-export interface EpisodeView { title: string; show: string | null; seconds: number | null; audio: string | null; art: string | null; releasedAt: string | null }
-export const SAMPLE_EPISODE: DiscEpisode = { art: '/assets/founder-home/creator-audit.webp', title: 'The Financial Audit podcast ep1', by: 'Caleb Hammer', seconds: 1476, light: 0.147, tint: [23, 27, 23] };
+export interface EpisodeView {
+  title: string; show: string | null; seconds: number | null; audio: string | null; art: string | null; releasedAt: string | null;
+  /** How bright its art is and its backdrop's colour, where they are known already (the sample's); a real one's are read from its art. */
+  light?: number; tint?: readonly [number, number, number];
+}
+/** The demo's episode (2026-12-03, the owner's placeholder art "for the podcast cd and come up with a name"); its ground is read from its art. */
+export const SAMPLE_EPISODE: DiscEpisode = { art: '/assets/founder-home/demo-podcast-art.webp', title: 'The Blogpost podcast ep1', by: 'Jordan Pace', seconds: 1476 };
 
 /**
  * What the sample's student club wrote about its post, as a club does when it hands one in (2026-12-01, the owner:
@@ -211,12 +218,12 @@ export interface HomeListSource extends HomeSource {
 
 /** The design names and colours three creators; the other three use the primaries, two with placeholder names. */
 export const HOME_CREATORS: readonly HomeListSource[] = [
-  { id: 'night', color: YELLOW, name: '@Alan', image: '/assets/founder-home/creator-night.webp' },
-  { id: 'portrait', color: PURPLE, name: '@Chen', image: '/assets/founder-home/creator-portrait.webp' },
-  { id: 'bubble', color: PINK, name: 'Creator 3', image: '/assets/founder-home/creator-bubble.webp', share: 0.5 },
-  { id: 'locs', color: GREEN, name: '@Marc', image: '/assets/founder-home/creator-locs.webp' },
-  { id: 'audit', color: ORANGE, name: 'Financial Audit', image: '/assets/founder-home/creator-audit.webp', share: 0.3 },
-  { id: 'glasses', color: BLUE, name: 'Creator 6', image: '/assets/founder-home/creator-glasses.webp', share: 0.2 },
+  { id: 'night', color: YELLOW, name: '@Alan', image: '/assets/founder-home/creator-sofia.webp' },
+  { id: 'portrait', color: PURPLE, name: '@Chen', image: '/assets/founder-home/creator-angela.webp' },
+  { id: 'bubble', color: PINK, name: 'Creator 3', image: '/assets/founder-home/creator-bubblebudget.webp', share: 0.5 },
+  { id: 'locs', color: GREEN, name: '@Marc', image: '/assets/founder-home/creator-marc.webp' },
+  { id: 'audit', color: ORANGE, name: 'The Blogpost', image: '/assets/founder-home/demo-podcast-art.webp', share: 0.3 },
+  { id: 'glasses', color: BLUE, name: 'Creator 6', image: '/assets/founder-home/creator-nate.webp', share: 0.2 },
 ];
 
 export interface HomeChannel extends HomeListSource {
@@ -226,7 +233,7 @@ export interface HomeChannel extends HomeListSource {
 
 export const HOME_CHANNELS: readonly HomeChannel[] = [
   { id: 'social', color: PINK, name: 'Social Media', label: 'Social Media Posts', image: '/assets/founder-home/channel-social.webp' },
-  { id: 'blogs', color: ORANGE, name: 'Blogs', label: 'Blogs', image: '/assets/founder-home/channel-blogs.png' },
+  { id: 'blogs', color: ORANGE, name: 'Blogs', label: 'Blogs', image: '/assets/founder-home/channel-blogs.webp' },
   { id: 'promoters', color: BLUE, name: 'Student Promoters', label: 'Student Promoters', image: '/assets/founder-home/channel-promoters.webp' },
   { id: 'podcasts', color: YELLOW, name: 'Podcasts', label: 'Podcasts', image: '/assets/founder-home/channel-podcasts.webp', share: 0.4 },
   { id: 'communities', color: PURPLE, name: 'Communities', label: 'Communities', image: '/assets/founder-home/channel-communities.webp', share: 0.35 },
@@ -534,7 +541,11 @@ export const LIVE_POST_RESULTS: Record<string, Record<Range, LivePostResult>> = 
   podcast: liveResults([538_000, 37_000, 14], [1_120_000, 79_000, 15]),
   blogpost: liveResults([352_000, 26_000, 13], [810_000, 57_000, 14]),
   club: liveResults([226_000, 24_000, 23], [540_000, 61_000, 25]),
+  // Ksenia's post on X, which joined Live Posts on 2026-12-02 (the real dashboard shows every post there).
+  thread: liveResults([468_000, 41_000, 18], [1_040_000, 92_000, 20]),
 };
+/** The design's own eight, whose figures a real campaign's posts take by place (`livePostAt`); unchanged by the thread's. */
+const DESIGN_LIVE_POSTS: readonly string[] = ['consulting', 'wallet', 'youtube', 'discord', 'course', 'podcast', 'blogpost', 'club'];
 
 /** A live post's figures for a range: the design's, or what that range had brought on a sim's day. */
 export function livePostResult(id: string, range: Range, day?: SimDay): LivePostResult {
@@ -544,7 +555,7 @@ export function livePostResult(id: string, range: Range, day?: SimDay): LivePost
 }
 
 /** The design's live posts by what the week brought them, most first: whose figures a campaign's own posts take, in their order. */
-const LIVE_BY_REACH: readonly string[] = Object.keys(LIVE_POST_RESULTS).sort((a, b) => LIVE_POST_RESULTS[b]!.week.views - LIVE_POST_RESULTS[a]!.week.views);
+const LIVE_BY_REACH: readonly string[] = [...DESIGN_LIVE_POSTS].sort((a, b) => LIVE_POST_RESULTS[b]!.week.views - LIVE_POST_RESULTS[a]!.week.views);
 /** Which of the design's live posts a campaign's own post in a place takes its figures from. */
 export const livePostAt = (place: number): string => LIVE_BY_REACH[place % LIVE_BY_REACH.length]!;
 
@@ -571,16 +582,18 @@ export interface LeaderboardCreator {
 
 const ART = '/assets/founder-home';
 
-/** The first four are the design's; the rest only appear under All and lowest performance. */
+/**
+ * The first four are the design's; the rest only appear under All and lowest performance. Their pictures are the
+ * owner's placeholders of 2026-12-03, and the best seller is Sofia (she was @that-boy-charles).
+ */
 export const LEADERBOARD: readonly LeaderboardCreator[] = [
-  { id: 'charles', handle: '@that-boy-charles', role: 'Youtuber', image: `${ART}/creator-night.webp`, sold: 62, ctr: 18, views: 225_000, clicks: 185, recent: 9 },
-  { id: 'angela', handle: '@angela_yang', role: 'Podcast host', image: `${ART}/creator-portrait.webp`, sold: 50, ctr: 0.1, views: 150_000, clicks: 150, recent: 4 },
+  { id: 'charles', handle: '@sofiasaves', role: 'Youtuber', image: `${ART}/creator-sofia.webp`, sold: 62, ctr: 18, views: 225_000, clicks: 185, recent: 9 },
+  { id: 'angela', handle: '@angela_yang', role: 'Podcast host', image: `${ART}/creator-angela.webp`, sold: 50, ctr: 0.1, views: 150_000, clicks: 150, recent: 4 },
   {
     id: 'financeblog',
     handle: '@thefinanceblog',
     role: 'Blog post host',
-    image: `${ART}/creator-spikes.webp`,
-    crop: { row: { width: 1.052, left: -0.026, top: -0.166 }, podium: { width: 1.071, left: -0.036, top: -0.187 }, card: { width: 1.058, left: -0.031, top: -0.181 } },
+    image: `${ART}/creator-financeblog.webp`,
     sold: 32,
     ctr: 0.1,
     views: 100_000,
@@ -591,18 +604,17 @@ export const LEADERBOARD: readonly LeaderboardCreator[] = [
     id: 'elana',
     handle: '@elanabudgets',
     role: 'Podcast Host',
-    image: `${ART}/creator-hoops.webp`,
-    crop: { row: { width: 1.054, left: 0.021, top: -0.134 }, podium: { width: 1.054, left: -0.027, top: -0.134 }, card: { width: 1.066, left: 0.014, top: -0.146 } },
+    image: `${ART}/creator-elana.webp`,
     sold: 18,
     ctr: 0.1,
     views: 60_000,
     clicks: 60,
     recent: 7,
   },
-  { id: 'marc', handle: '@marcsmoneymoves', role: 'Tiktoker', image: `${ART}/creator-locs.webp`, sold: 14, ctr: 0.1, views: 48_000, clicks: 52, recent: 6 },
-  { id: 'audit', handle: '@financialaudit', role: 'Podcast host', image: `${ART}/creator-audit.webp`, sold: 11, ctr: 0.1, views: 41_000, clicks: 39, recent: 1 },
-  { id: 'bubble', handle: '@bubblebudget', role: 'Tiktoker', image: `${ART}/creator-bubble.webp`, sold: 7, ctr: 0.1, views: 30_000, clicks: 24, recent: 5 },
-  { id: 'nate', handle: '@numbers.nate', role: 'Blog post host', image: `${ART}/creator-glasses.webp`, sold: 4, ctr: 0.1, views: 18_000, clicks: 15, recent: 0 },
+  { id: 'marc', handle: '@marcsmoneymoves', role: 'Tiktoker', image: `${ART}/creator-marc.webp`, sold: 14, ctr: 0.1, views: 48_000, clicks: 52, recent: 6 },
+  { id: 'audit', handle: '@theblogpost', role: 'Podcast host', image: `${ART}/demo-podcast-art.webp`, sold: 11, ctr: 0.1, views: 41_000, clicks: 39, recent: 1 },
+  { id: 'bubble', handle: '@bubblebudget', role: 'Tiktoker', image: `${ART}/creator-bubblebudget.webp`, sold: 7, ctr: 0.1, views: 30_000, clicks: 24, recent: 5 },
+  { id: 'nate', handle: '@numbers.nate', role: 'Blog post host', image: `${ART}/creator-nate.webp`, sold: 4, ctr: 0.1, views: 18_000, clicks: 15, recent: 0 },
 ];
 
 /**
@@ -722,7 +734,7 @@ export interface XPostView extends XPostQuote { quote: XPostQuote | null; stats?
  * ui"): Ksenia's thread, its words and her picture as the design's header shows them, with figures of the demo's own.
  */
 export const SAMPLE_X_THREAD: XPostView = {
-  author: { name: 'Ksenia Moskalenko', handle: 'kseniam0s', photo: '/assets/founder-home/post-thread-avatar.webp', verified: true },
+  author: { name: 'Ksenia Moskalenko', handle: 'kseniam0s', photo: '/assets/founder-home/demo-avatar.webp', verified: true },
   text: 'One tool helped me stick to my budget this month, so I deleted all other finance apps',
   media: [],
   postedAt: '2026-06-23T16:42:00.000Z',
@@ -775,6 +787,73 @@ export interface RealPost {
   episode?: EpisodeView | null;
   /** The video from its page a community's post is shown by (2026-12-02); its poster is its still. */
   chosenVideo?: ChosenVideoView | null;
+  /**
+   * A community's own icon, for a message on a community no card knows (2026-12-03): the favicon of its link, or the
+   * one kept with its affiliate. Its card is drawn on black with it (`FounderHomeCards`).
+   */
+  siteIcon?: string | null;
+}
+
+/*
+ * ── The sample's posts, held as a real one is (2026-12-02) ─────────────────
+ *
+ * The owner: "the content in the demo dashboard like the posts have an outdated format take from the actual
+ * dashboard and fix the demo one". So the sample's posts are kept in the shape Proovd keeps an affiliate's
+ * (`RealPost`) and drawn by the same cards (`formatOf`, FounderHomeCards): a TikTok is its still with the play mark,
+ * Chen's video YouTube's wide one, the Discord message a community's, the club its picture under its title, the
+ * course and the Fed article the written cards, Ksenia's post X's, the episode the CD. None of them is anywhere:
+ * they go nowhere when opened, and their figures stay the design's.
+ */
+
+/** When the sample's course and article went up: the date their cards give ("Jun 23, 2026"). */
+const SAMPLE_WRITTEN_AT = '2026-06-23T12:00:00.000Z';
+/** What the sample's Discord message says, as the design wrote it. */
+export const SAMPLE_DISCORD_QUOTE = '@all new finance tool just released and ya’ll have an exclusive discount';
+/** A Discord address, so the message wears Discord's mark (`isDiscord`); the sample's link is never followed. */
+const SAMPLE_DISCORD = 'https://discord.gg/';
+
+/** Whose each sample post is in Live Posts' ids, where a Founder's own affiliate can take its place (`postOwner`). */
+const SAMPLE_OWNER_ID: Partial<Record<HomePostId, string>> = { article: 'blogpost' };
+
+/**
+ * The sample's posts as the dashboard draws a real one, by Active posts' ids. In a Founder's preview the ones that
+ * are one person's are their own affiliates' by name (`postOwner`); the artwork stays the sample's. The Discord
+ * message is its words alone, with no picture under them (2026-12-02, the owner: "why is there a pic in the discord
+ * message thing that shouldn't happen", of the Founder's product picture shown there for an hour that day).
+ */
+export function samplePosts(own: readonly OwnCreator[]): Readonly<Record<HomePostId, RealPost>> {
+  const handle = (id: HomePostId, sample: string) => postOwner(own, SAMPLE_OWNER_ID[id] ?? id)?.handle ?? sample;
+  const base = { place: null, url: '', mark: null, video: false } as const;
+  const written = (id: 'course' | 'article') => ({
+    title: SAMPLE_WRITTEN[id].title,
+    site: SAMPLE_WRITTEN[id].from,
+    publishedAt: SAMPLE_WRITTEN_AT,
+    minutes: 0,
+    // Nowhere to read it from: opened, it is its card.
+    from: '',
+  });
+  return {
+    wallet: { ...base, id: 'wallet', handle: handle('wallet', '@Alans'), still: `${ART}/demo-post-wallet.webp`, where: 'TikTok', kind: 'Tiktok', video: true, mark: 'tiktok', channel: 'social' },
+    consulting: { ...base, id: 'consulting', handle: handle('consulting', '@Markovitch'), still: `${ART}/demo-post-consulting.webp`, where: 'TikTok', kind: 'Tiktok', video: true, mark: 'tiktok', channel: 'social' },
+    discord: { ...base, id: 'discord', handle: handle('discord', '@Theanine'), still: null, where: 'Discord', kind: 'Message', channel: 'communities', url: SAMPLE_DISCORD, photo: `${ART}/demo-avatar.webp`, caption: SAMPLE_DISCORD_QUOTE },
+    club: { ...base, id: 'club', handle: SAMPLE_CLUB_ABOUT.by, still: `${ART}/demo-post-club.webp`, where: 'Student Club', kind: 'Post', channel: 'promoters', caption: 'The NYU Finance Club’s 1st meeting', description: SAMPLE_CLUB_ABOUT.description },
+    blog: { ...base, id: 'blog', handle: handle('blog', '@Chen'), still: `${ART}/demo-post-youtube.webp`, where: 'YouTube', kind: 'Video', video: true, mark: 'youtube', channel: 'social' },
+    course: { ...base, id: 'course', handle: SAMPLE_WRITTEN.course.from ?? 'NYIM Training', still: SAMPLE_WRITTEN.course.picture, where: 'Course', kind: 'Course', channel: 'courses', article: written('course') },
+    thread: { ...base, id: 'thread', handle: handle('thread', '@Ksenia'), still: null, where: 'X', kind: 'Thread', channel: 'social', xPost: SAMPLE_X_THREAD },
+    article: { ...base, id: 'article', handle: handle('article', '@Ksenia'), still: SAMPLE_WRITTEN.article.picture, where: 'Blogpost', kind: 'Article', mark: 'blog', channel: 'blogs', article: written('article') },
+    podcast: {
+      ...base,
+      id: 'podcast',
+      // The show is whose it is; its host is who its CD names (`by`).
+      handle: 'The Blogpost',
+      still: SAMPLE_EPISODE.art,
+      where: 'Podcast',
+      kind: 'Episode',
+      mark: 'podcast',
+      channel: 'podcasts',
+      episode: { title: SAMPLE_EPISODE.title, show: SAMPLE_EPISODE.by, seconds: SAMPLE_EPISODE.seconds, audio: null, art: SAMPLE_EPISODE.art, releasedAt: null, ...(SAMPLE_EPISODE.light !== undefined && SAMPLE_EPISODE.tint ? { light: SAMPLE_EPISODE.light, tint: SAMPLE_EPISODE.tint } : {}) },
+    },
+  };
 }
 
 /** The sample's figures for a place by sales; past the last place the design gives, a little less each time. */
@@ -865,7 +944,7 @@ export const CREATOR_DETAILS: Record<string, CreatorDetail> = {
   financeblog: { name: 'The Finance Blog', platform: 'blog', cut: 30, daysPromoting: 5, earned: 2_500, postsLive: 2, pronoun: 'they’re', bonus: 4 },
   elana: { name: 'Elana', platform: 'podcast', cut: 30, daysPromoting: 5, earned: 1_410, postsLive: 1, pronoun: 'they’re', bonus: 6 },
   marc: { name: 'Marc', platform: 'tiktok', cut: 30, daysPromoting: 4, earned: 1_095, postsLive: 2, pronoun: 'they’re', bonus: 4 },
-  audit: { name: 'Financial Audit', platform: 'podcast', cut: 30, daysPromoting: 4, earned: 860, postsLive: 1, pronoun: 'they’re', bonus: 3 },
+  audit: { name: 'The Blogpost', platform: 'podcast', cut: 30, daysPromoting: 4, earned: 860, postsLive: 1, pronoun: 'they’re', bonus: 3 },
   bubble: { name: 'Bubble Budget', platform: 'tiktok', cut: 30, daysPromoting: 3, earned: 550, postsLive: 1, pronoun: 'they’re', bonus: 3 },
   nate: { name: 'Nate', platform: 'blog', cut: 30, daysPromoting: 2, earned: 315, postsLive: 1, pronoun: 'they’re', bonus: 3 },
 };
@@ -919,7 +998,7 @@ function detailAt(detail: CreatorDetail, day: SimDay): CreatorDetail {
  * them, so they stay the sample's. Live Posts calls Ksenia's by another id.
  */
 const PERSON_POSTS: readonly string[] = ['wallet', 'consulting', 'discord', 'thread', 'youtube'];
-const SAME_PERSON: Record<string, string> = { blogpost: 'thread' };
+const SAME_PERSON: Record<string, string> = { blogpost: 'thread', blog: 'youtube' };
 
 /** Whose a sample post is in a Founder's preview: one of their own, or nobody's (it keeps the sample's name). */
 export function postOwner(own: readonly OwnCreator[], post: string): OwnCreator | undefined {
@@ -928,7 +1007,7 @@ export function postOwner(own: readonly OwnCreator[], post: string): OwnCreator 
 }
 
 /** What Reach's chart calls a post that is one of the Founder's own affiliates', in the sample's own words for it. */
-const POST_KIND: Partial<Record<HomePostId, string>> = { wallet: 'Tiktok', consulting: 'Tiktok', discord: 'Discord Message', thread: 'Thread' };
+const POST_KIND: Partial<Record<HomePostId, string>> = { wallet: 'Tiktok', consulting: 'Tiktok', discord: 'Discord Message', thread: 'Thread', blog: 'Video' };
 export function postName(own: readonly OwnCreator[], post: HomePostId): string {
   const who = postOwner(own, post);
   const kind = POST_KIND[post];

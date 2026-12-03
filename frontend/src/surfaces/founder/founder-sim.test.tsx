@@ -222,7 +222,7 @@ describe('the Founder’s homepage on a day of the sim', () => {
     expect(document.querySelector('.home-manage__cut')?.textContent).toBe('Creator cut is currently 30%');
     // Nothing of the sample's creators or posts is anywhere on the page.
     const page = document.body.textContent ?? '';
-    for (const sample of ['@that-boy-charles', '@angela_yang', '@Alan', 'Markov', 'NYU', 'Theanine', 'Financial Audit']) expect(page).not.toContain(sample);
+    for (const sample of ['@sofiasaves', '@angela_yang', '@Alan', 'Markov', 'NYU', 'Theanine', 'Financial Audit', 'The Blogpost']) expect(page).not.toContain(sample);
   });
 
   it('draws a post with no still to show as a plain frame, never with its creator’s picture', async () => {

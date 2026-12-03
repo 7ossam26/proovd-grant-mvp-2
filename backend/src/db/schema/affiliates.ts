@@ -123,6 +123,8 @@ export const affiliateProspects = pgTable(
         network, or owned-distribution reference." One field: which of those it
         is, is what `subtype` already says. */
     channelReference: text('channel_reference'),
+    /** The icons of their links, kept once (2026-12-03, migration 0124): each link's address to a data URL, or null. */
+    siteIcons: jsonb('site_icons'),
     audienceNiche: text('audience_niche'),
     /** §8: why THIS campaign fits THIS channel. */
     campaignFit: text('campaign_fit'),

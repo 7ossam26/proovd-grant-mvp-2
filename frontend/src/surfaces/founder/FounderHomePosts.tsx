@@ -32,10 +32,11 @@ export interface CreatorPost {
 }
 
 const ART = '/assets/founder-home';
-const DRAWN_POST_COUNT = 6;
-const DRAWN_POSTS: readonly CreatorPost[] = Array.from({ length: DRAWN_POST_COUNT }, (_, index) => ({
+/** The top creator's posts as the design draws them: the demo's own stills (2026-12-03, the owner: no old pictures). */
+const DRAWN_STILLS = ['demo-post-wallet', 'demo-post-consulting', 'demo-post-youtube', 'demo-post-club', 'creator-elana', 'creator-financeblog'] as const;
+const DRAWN_POSTS: readonly CreatorPost[] = DRAWN_STILLS.map((still, index) => ({
   id: `post-${index + 1}`,
-  image: `${ART}/charles-post-${index + 1}.webp`,
+  image: `${ART}/${still}.webp`,
   video: true,
   views: 260_000,
   clicks: 21_000,

@@ -87,7 +87,7 @@ export function SupportPage() {
   return (
     <StateScreen
       help={false}
-      artwork={{ src: '/assets/mail.webp', alt: 'A hand-drawn envelope with a letter in it' }}
+      artwork={{ src: '/assets/envelope.webp', alt: 'A hand-drawn envelope with a letter in it' }}
       title={<>Need a hand&hellip;</>}
       description={<>Tell us what happened and a person will write back</>}
     >

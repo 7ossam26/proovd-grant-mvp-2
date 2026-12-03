@@ -62,7 +62,7 @@
 import { formalPitchAssetCampaign } from './decisions.js';
 import { pitchMedia } from './pitch-media.js';
 import type { ObjectStorage } from '../storage/object-storage.js';
-import { validPostUpload } from '../live/post-media.js';
+import { readPostUpload, validPostUpload } from '../live/post-media.js';
 import { postUploadRef } from '../live/post-file-types.js';
 import { randomBytes } from 'node:crypto';
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
@@ -92,7 +92,8 @@ import { removeAcceptedPost, verifyPost } from '../launch/post-verification.js';
 import { keptXPost, xPostAddress, type KeptXPost } from './x-post.js';
 import { keptEpisode, type KeptEpisode } from './podcast-episode.js';
 import { MOST_PAGE_VIDEOS, pageVideoOf, type PageVideo } from './page-videos.js';
-import { adminPostStillAddress, articleSummary, holdPagePicture, isStillPosition, pictureCropOf, readPageMedia, setPostStillCrop, setPostStillPosition, stillForList, type ArticleSummary, type PictureCrop, type PictureLayout } from '../live/post-stills.js';
+import { askForPostIcons, postIconOf } from './post-icons-kept.js';
+import { adminPostStillAddress, articleSummary, heldStillOf, holdPagePicture, isStillPosition, pictureCropOf, readPageMedia, setPostStillCrop, setPostStillPosition, stillForList, type ArticleSummary, type PictureCrop, type PictureLayout } from '../live/post-stills.js';
 import type { WebGet } from './public-web.js';
 import { recordAdminOffer, withdrawAdminOffer, type PanelActor } from '../founders/panel/service.js';
 import { assignProspectToCampaign } from './workspace/mutations.js';
@@ -103,6 +104,7 @@ import { directoryAudience } from './audience.js';
 import { correctOwnProfileField } from './creator-settings.js';
 import { EMPTY_SHOWCASE, type AffiliateShowcase } from './showcase-shape.js';
 import { readShowcase, readShowcases, readSitePicture } from './showcase.js';
+import { keepSiteIcons, readSiteIcons, wantsSiteIcon, type SiteIcons } from './site-icons-kept.js';
 import { tellFounder } from '../founder-notifications/feed.js';
 
 type Executor = Pick<Database, 'select' | 'insert' | 'update' | 'delete'>;
@@ -237,6 +239,33 @@ function profileAddress(platform: string | null, handle: string | null): string 
   return null;
 }
 
+/** The links an affiliate's card draws with their site's own icon: their channel, their other platforms, their course. */
+function iconLinksOf(who: AffiliateFacts | undefined, showcase: AffiliateShowcase): string[] {
+  const own = who ? (who.channelLink ?? profileAddress(who.platform, who.handle)) : null;
+  return [own, ...showcase.channels.map((channel) => channel.url), showcase.course?.url ?? null].filter(wantsSiteIcon);
+}
+
+/** Of the icons kept for an affiliate, the ones their card draws. */
+function iconsOn(links: readonly string[], kept: SiteIcons | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const link of links) {
+    const icon = kept?.[link];
+    if (typeof icon === 'string') out[link] = icon;
+  }
+  return out;
+}
+
+/**
+ * Fetches and keeps the icons of an affiliate's links that have none kept yet (2026-12-03, migration 0124): after
+ * Admin adds them or saves what they show, and the first time a Founder sees one added before. `readIcon` reads a
+ * site's icon (`siteIconReader`).
+ */
+export async function keepAffiliateSiteIcons(db: Database, prospectId: string, readIcon: (url: string) => Promise<string | null>): Promise<void> {
+  if (!isId(prospectId)) return;
+  const [facts, showcases] = await Promise.all([affiliateFacts(db, [prospectId]), readShowcases(db, [prospectId])]);
+  await keepSiteIcons(db, prospectId, iconLinksOf(facts.get(prospectId), showcases.get(prospectId) ?? EMPTY_SHOWCASE), readIcon);
+}
+
 /**
  * What is on file for each affiliate. Their own corrections (the signup
  * profile) come before what Proovd recorded when recruiting them.
@@ -357,6 +386,8 @@ export interface AdminMatchPost extends MatchPost {
   episode?: KeptEpisode;
   /** The video a community's post is shown by, chosen from its page (2026-12-02); absent for any other post. */
   chosenVideo?: PageVideo;
+  /** A community post's own icon, on a community the dashboard has no mark for (2026-12-03): absent until it is kept. */
+  siteIcon?: string;
 }
 
 /** An accepted post Admin took off afterwards: it is listed with that state and counts nowhere. */
@@ -390,6 +421,7 @@ async function postsOf(db: Executor, associationIds: readonly string[]): Promise
       xPost: creatorPostSubmissions.xPost,
       episode: creatorPostSubmissions.episode,
       chosenVideo: creatorPostSubmissions.chosenVideo,
+      siteIcon: creatorPostSubmissions.siteIcon,
     })
     .from(creatorPostSubmissions)
     .where(inArray(creatorPostSubmissions.associationId, [...new Set(associationIds)]))
@@ -420,9 +452,12 @@ async function postsOf(db: Executor, associationIds: readonly string[]): Promise
       ...(() => { const xPost = row.withdrawnAt ? null : keptXPost(row.xPost); return xPost ? { xPost } : {}; })(),
       ...(() => { const episode = row.withdrawnAt ? null : keptEpisode(row.episode); return episode ? { episode } : {}; })(),
       ...(() => { const chosenVideo = row.withdrawnAt ? null : pageVideoOf(row.chosenVideo); return chosenVideo ? { chosenVideo } : {}; })(),
+      ...(() => { const siteIcon = postIconOf(row.siteIcon); return siteIcon ? { siteIcon } : {}; })(),
     });
     out.set(row.associationId, list);
   }
+  // Their own icons, for community posts that have not been looked for yet (2026-12-03): kept in the background.
+  askForPostIcons(rows);
   return out;
 }
 
@@ -1322,6 +1357,11 @@ export interface FounderMatch {
    * the numbers to weigh them by. As public as their handle.
    */
   showcase: AffiliateShowcase;
+  /**
+   * The icons of their links, kept once on their record (2026-12-03, migration 0124): each link's address to its icon.
+   * A link not in it is drawn with its platform's own mark; the page never fetches a site's icon itself.
+   */
+  siteIcons: Record<string, string>;
   /** What they have asked of this Founder, newest first (2026-11-29). */
   requests: RequestView[];
   /** What has happened between them, oldest first (2026-11-29). */
@@ -1366,7 +1406,7 @@ async function extrasOf(db: Executor, rows: readonly MatchRow[]): Promise<Map<st
   }]));
 }
 
-function founderMatch(row: MatchRow, who: AffiliateFacts | undefined, showcase: AffiliateShowcase = EMPTY_SHOWCASE, bonus: number | null = null, extras: MatchExtras = NO_EXTRAS): FounderMatch {
+function founderMatch(row: MatchRow, who: AffiliateFacts | undefined, showcase: AffiliateShowcase = EMPTY_SHOWCASE, bonus: number | null = null, extras: MatchExtras = NO_EXTRAS, icons: Record<string, string> = {}): FounderMatch {
   return {
     associationId: row.associationId,
     handle: who?.handle ?? null,
@@ -1382,17 +1422,29 @@ function founderMatch(row: MatchRow, who: AffiliateFacts | undefined, showcase: 
     affiliateDecision: row.affiliateDecision,
     state: stateOf(row),
     showcase,
+    siteIcons: icons,
     ...extras,
   };
 }
 
-/** The affiliates Admin set for this campaign, as its Founder may see them. The caller checks the campaign is theirs. */
-export async function listFounderMatches(db: Database, campaignId: string): Promise<FounderMatch[]> {
+/**
+ * The affiliates Admin set for this campaign, as its Founder may see them. The caller checks the campaign is theirs.
+ * `keepIcons` is told of each affiliate with a link whose icon was never fetched (one added before icons were kept),
+ * to fetch and keep it once for the next time.
+ */
+export async function listFounderMatches(db: Database, campaignId: string, keepIcons?: (prospectId: string) => void): Promise<FounderMatch[]> {
   if (!isId(campaignId)) return [];
   const rows = await matchRows(db, eq(campaignAffiliateAssociations.campaignId, campaignId));
   const ids = rows.map((row) => row.prospectId);
-  const [facts, showcases, bonuses, extras] = await Promise.all([affiliateFacts(db, ids), readShowcases(db, ids), giftedBonuses(db, rows.map((row) => row.associationId)), extrasOf(db, rows)]);
-  return rows.map((row) => founderMatch(row, facts.get(row.prospectId), showcases.get(row.prospectId), bonuses.get(row.associationId) ?? null, extras.get(row.associationId)));
+  const [facts, showcases, bonuses, extras, icons] = await Promise.all([affiliateFacts(db, ids), readShowcases(db, ids), giftedBonuses(db, rows.map((row) => row.associationId)), extrasOf(db, rows), readSiteIcons(db, ids)]);
+  return rows.map((row) => {
+    const who = facts.get(row.prospectId);
+    const showcase = showcases.get(row.prospectId);
+    const links = iconLinksOf(who, showcase ?? EMPTY_SHOWCASE);
+    const kept = icons.get(row.prospectId);
+    if (keepIcons && links.some((link) => !kept || !(link in kept))) keepIcons(row.prospectId);
+    return founderMatch(row, who, showcase, bonuses.get(row.associationId) ?? null, extras.get(row.associationId), iconsOn(links, kept));
+  });
 }
 
 export async function founderSeesProspect(db: Database, userId: string, prospectId: string): Promise<boolean> {
@@ -1421,8 +1473,11 @@ export async function recordFounderDecision(
   const [after] = await matchRows(db, eq(campaignAffiliateAssociations.id, input.associationId));
   // The answer comes back as the list gives the match, with what they have to show: the screen puts it in the
   // profile's place, and one sent back without it would empty the card and the numbers until a reload.
-  const [facts, showcases, bonuses, extras] = await Promise.all([affiliateFacts(db, [match.prospectId]), readShowcases(db, [match.prospectId]), giftedBonuses(db, [match.associationId]), extrasOf(db, [after ?? match])]);
-  return { ok: true, match: founderMatch(after ?? match, facts.get(match.prospectId), showcases.get(match.prospectId), bonuses.get(match.associationId) ?? null, extras.get(match.associationId)) };
+  const [facts, showcases, bonuses, extras, icons] = await Promise.all([affiliateFacts(db, [match.prospectId]), readShowcases(db, [match.prospectId]), giftedBonuses(db, [match.associationId]), extrasOf(db, [after ?? match]), readSiteIcons(db, [match.prospectId])]);
+  const who = facts.get(match.prospectId);
+  const showcase = showcases.get(match.prospectId);
+  const links = iconLinksOf(who, showcase ?? EMPTY_SHOWCASE);
+  return { ok: true, match: founderMatch(after ?? match, who, showcase, bonuses.get(match.associationId) ?? null, extras.get(match.associationId), iconsOn(links, icons.get(match.prospectId))) };
 }
 
 /**
@@ -2513,6 +2568,58 @@ export async function adminEditPostWords(
     internalReason: 'Admin changed what is written about a post: its caption and description. The post itself and Proovd’s check of it are unchanged.',
     priorValue: { submissionId: row.id, caption: row.caption, description: row.description },
     newValue: { submissionId: row.id, caption: words.caption, description: words.description },
+    actorId: input.actor.replace(/^admin:/, '') || null,
+  });
+  return { ok: true, post: postOf(saved ?? row) };
+}
+
+/** The partnership a post that is still drawn somewhere belongs to: for Admin's upload of a new file for it. */
+export async function postAssociationOf(db: Database, submissionId: string): Promise<string | null> {
+  if (!isId(submissionId)) return null;
+  const [row] = await db.select({ associationId: creatorPostSubmissions.associationId, status: creatorPostSubmissions.status })
+    .from(creatorPostSubmissions).where(eq(creatorPostSubmissions.id, submissionId)).limit(1);
+  return row && row.status !== REMOVED ? row.associationId : null;
+}
+
+/**
+ * Admin replaces a post's picture (2026-12-03, the owner: "admin should be able to edit these and replace the image
+ * itself"), with a picture Admin uploaded for it (`src`, one of its partnership's post files). It is the picture every
+ * card of the post draws, held as a still is, as a picture its affiliate chose would be. What the post was handed in
+ * as never changes (§17: the database refuses it), so a file stays the file they handed in and a link its link; a
+ * video still plays, with the new picture as its cover. Any framing of the picture before goes. Its check and what is
+ * written about it stay as they are. Not a post that was removed. In the audit trail with what it was.
+ */
+export async function adminReplacePostMedia(
+  db: Database,
+  deps: { audit: AuditWriter },
+  storage: ObjectStorage | undefined,
+  input: { submissionId: string; src: unknown; actor: string },
+): Promise<{ ok: true; post: MatchPost } | MatchRefusal> {
+  const NO_POST = () => refuse('not_found', 'There is no post at that address.', 'Reload the affiliate to see the posts they handed in. Nothing has changed.');
+  if (!isId(input.submissionId)) return NO_POST();
+  const [row] = await db.select().from(creatorPostSubmissions).where(eq(creatorPostSubmissions.id, input.submissionId)).limit(1);
+  if (!row) return NO_POST();
+  if (row.status === REMOVED) return refuse('not_changeable', 'This post was removed, so its picture can’t be changed.', 'Nothing has changed.');
+  const ref = postUploadRef(input.src);
+  if (!ref || !await validPostUpload(storage, row.associationId, input.src)) {
+    return refuse('invalid_value', 'The file could not be verified. Choose the original file and try again.', 'Nothing has changed.');
+  }
+  if (!ref.type.startsWith('image/')) return refuse('invalid_value', 'Choose a picture for this post: a PNG, JPEG, WebP or GIF.', 'Nothing has changed.');
+  const bytes = storage ? await readPostUpload(storage, ref) : null;
+  const held = bytes ? await heldStillOf(bytes) : null;
+  if (!held) return refuse('unreadable', 'That picture could not be read.', 'Nothing has changed. Choose another picture.');
+  const [saved] = await db.update(creatorPostSubmissions)
+    .set({ still: held, stillChosen: true, stillX: null, stillCrop: null, stillCropTile: null, updatedAt: new Date() })
+    .where(eq(creatorPostSubmissions.id, row.id))
+    .returning();
+  await deps.audit({
+    action: 'creator_post.picture_replaced_by_admin',
+    targetType: 'campaign_affiliate_association',
+    targetId: row.associationId,
+    internalReason: 'Admin replaced the picture a post is drawn by. What it was handed in as, what is written about it and Proovd’s check of it are unchanged.',
+    // The picture itself is not copied into the trail: whether one was held before, and the file the new one came from.
+    priorValue: { submissionId: row.id, hadStill: row.still !== null, stillChosen: row.stillChosen },
+    newValue: { submissionId: row.id, stillFrom: input.src },
     actorId: input.actor.replace(/^admin:/, '') || null,
   });
   return { ok: true, post: postOf(saved ?? row) };

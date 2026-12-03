@@ -56,7 +56,7 @@ describe('the homepage with nothing to count yet', () => {
     expect(await screen.findByRole('heading', { name: 'Your money is Warming up' })).toBeTruthy();
     expect(screen.getByText('once a post is approved and your first backer comes in, the money you’ve raised will show here')).toBeTruthy();
     // Joined to Proovd's own stickers, never to pictures of backers nobody has yet.
-    expect([...document.querySelectorAll('.home-wait__photo')].map(photo => [photo.getAttribute('src'), photo.hasAttribute('data-sticker')])).toEqual([['/assets/piggy.webp', true], ['/assets/cash-hand.webp', true]]);
+    expect([...document.querySelectorAll('.home-wait__photo')].map(photo => [photo.getAttribute('src'), photo.hasAttribute('data-sticker')])).toEqual([['/assets/piggy-mint.webp', true], ['/assets/dollar-sticker.webp', true]]);
   });
 
   it('opens the dashboard once Proovd has approved an affiliate’s post', async () => {

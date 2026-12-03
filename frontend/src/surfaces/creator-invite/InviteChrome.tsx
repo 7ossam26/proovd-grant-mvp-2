@@ -122,7 +122,7 @@ export function CreatorPhoto({ invite, className }: { invite: Invite; className?
 /** The platform's mark, beside its name. */
 /** The blue calendar sticker beside Schedule Meeting: on a founder's application, and on a campaign's own page. */
 export function CalendarMark({ className }: { className: string }) {
-  return <img className={className} src="/assets/creator-invite/calendar.png" alt="" />;
+  return <img className={className} src="/assets/creator-invite/calendar.webp" alt="" />;
 }
 
 export function PlatformIcon({ platform }: { platform: string | null }) {

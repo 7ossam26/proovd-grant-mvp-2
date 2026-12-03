@@ -44,7 +44,10 @@
 .ci-pitch__rail { position:absolute; top:2.4cqw; bottom:8.2cqw; right:1.35cqw; width:6px; border-radius:99px; background:#eef2f0; pointer-events:none; }
 .ci-pitch__rail[hidden] { display:none; }
 .ci-pitch__rail > span { position:absolute; top:2px; left:1.5px; width:3px; height:min(60px, 24%); border-radius:99px; background:#012d10; }
-.ci-pitch__sticker { position:absolute; right:1.8cqw; bottom:2.2cqw; width:4cqw; height:auto; }
+/* The founder flow's moving stickers (ClipSticker), as tall as the old problem picture was at this width, so the
+   problem's and the solution's stand the same height in the corner. */
+.ci-pitch__sticker { position:absolute; right:1.8cqw; bottom:2.2cqw; display:block; height:calc(4cqw * 2092 / 1728); }
+.ci-pitch__sticker-clip { display:block; width:auto; height:100%; }
 /* While the frame grows, the heading and it rise by half of that and the hint drops by the other half. */
 @media (min-width:901px) {
   .ci-pitch__answer { translate:0 calc(var(--card-grow, 0px) / -2); }
@@ -60,10 +63,10 @@
 .ci-pitch__terms p { max-width:31.5cqw; font-size:2.3cqw; font-weight:400; line-height:1.41; }
 .ci-pitch__terms .ci-pitch__bonus { margin-top:1.4cqw; font-size:1.7cqw; }
 /* The goal (2026-11-29): a mint chip under the share, its number counting up. */
-.ci-pitch__stage .ci-pitch__goal { position:absolute; left:50%; top:42.6cqw; translate:-50% 0; display:inline-flex; align-items:center; gap:.9cqw; padding:.85cqw 1.9cqw .85cqw 1.3cqw; border-radius:999px; background:#e3fbe9; color:#013f17; font-size:1.75cqw; font-weight:400; line-height:1.2; white-space:nowrap; }
+/* The goal: a line of its own under the share, no pill round it, led by the goal book's target sticker (owner, 2026-12-03). */
+.ci-pitch__stage .ci-pitch__goal { position:absolute; left:50%; top:42.6cqw; translate:-50% 0; display:inline-flex; align-items:center; gap:1cqw; padding:0; color:#013f17; font-size:1.75cqw; font-weight:400; line-height:1.2; white-space:nowrap; }
 .ci-pitch__goal b { font-weight:600; font-variant-numeric:tabular-nums; }
-.ci-pitch__goal-mark { flex:none; width:1.9cqw; height:1.9cqw; fill:none; stroke:#41ed98; stroke-width:2.2; }
-.ci-pitch__goal-mark circle:last-child { fill:#41ed98; stroke:none; }
+.ci-pitch__goal-mark { flex:none; width:auto; height:2.9cqw; }
 @media (min-width:901px) { .ci-pitch[data-stage='cake'] .ci-pitch__hint { top:50.6cqw; } }
 
 /* The head start */
@@ -164,7 +167,8 @@
 .ci-app__panel { grid-column:3; align-self:start; position:sticky; top:max(32px, 7svh); }
 .ci-app__earn { font-size:max(24px, 2.6vw); font-weight:500; line-height:1.2; letter-spacing:-.01em; }
 /* The campaign's goal, under what they earn: the pitch's mint chip (2026-11-29). */
-.ci-app .ci-app__goal { display:inline-flex; align-items:baseline; gap:.7vw; margin-top:max(12px, 1.3vw); padding:max(7px, .6vw) max(14px, 1.3vw); border-radius:999px; background:#e3fbe9; color:#013f17; font-size:max(15px, 1.3vw); font-weight:500; line-height:1.25; }
+.ci-app .ci-app__goal { display:inline-flex; align-items:center; gap:.7vw; margin-top:max(12px, 1.3vw); padding:0; color:#013f17; font-size:max(15px, 1.3vw); font-weight:500; line-height:1.25; }
+.ci-app__goal-mark { flex:none; width:auto; height:max(26px, 2.1vw); margin-right:.2vw; }
 .ci-app__goal span { color:#2e7a4c; font-weight:400; }
 .ci-app__effort { margin-top:min(2.6vw, 3.4svh); }
 .ci-app__effort p, .ci-app__talk > p, .ci-app__ask { font-size:max(15px, 1.4vw); font-weight:400; line-height:1.3; }
@@ -214,7 +218,7 @@
   .ci-pitch__card[data-more-below] .ci-pitch__words { -webkit-mask-image:linear-gradient(to bottom, #000 calc(100% - 28px), transparent); mask-image:linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
   .ci-pitch__card p { font-size:18px; }
   .ci-pitch__rail { top:26px; bottom:110px; right:16px; }
-  .ci-pitch__sticker { width:58px; right:26px; bottom:24px; }
+  .ci-pitch__sticker { height:70px; right:26px; bottom:24px; }
   .ci-pitch__share { flex-wrap:wrap; justify-content:center; gap:12px; }
   .ci-pitch__share img { width:110px; }
   .ci-pitch__share strong { margin:0; font-size:72px; }
@@ -398,8 +402,8 @@
   .ci-pitch__stage .ci-kit__voice p, .ci-pitch__stage .ci-kit__voice:has(p:nth-child(4)) p { padding:7px 16px; font-size:16px; }
   .ci-kit-page__shots { position:static; width:100%; }
   .ci-kit__strip { justify-content:flex-start; gap:12px; height:148px; padding:10px 8px; }
-  .ci-pitch__stage .ci-pitch__goal { position:static; translate:none; gap:8px; padding:9px 18px 9px 12px; font-size:16px; white-space:normal; }
-  .ci-pitch__goal-mark { width:18px; height:18px; }
+  .ci-pitch__stage .ci-pitch__goal { position:static; translate:none; gap:10px; padding:0; font-size:16px; white-space:normal; }
+  .ci-pitch__goal-mark { width:auto; height:28px; }
   .ci-kit__strip .ci-kit__open img, .ci-kit__strip video { border-radius:8px; }
   .ci-kit__piece .ci-kit__tools { right:6px; bottom:6px; gap:6px; }
   .ci-kit-page__story { flex-direction:column; align-items:stretch; gap:16px; width:100%; }
@@ -440,10 +444,12 @@
 
 /*
  * The cards, compact (ProovdReady `compact`): Management's and Resources' own parts in their reference pixels (--p),
- * that unit taken from the window's height as well, so scripts, kits and the library all stand on the one screen.
- * A script's two buttons sit side by side with their short words; the library's books are smaller.
+ * that unit taken from the window's height as well, so the kits and the library stand on the one screen. Since
+ * 2026-12-03 (owner) the scripts are gone from here and the two rows left are larger: wider, and from more of the
+ * height, which they now share with nothing else. The stage keeps them in the middle of the window.
  */
-.ci-pitch__ready .ci-ready--compact { --p:min(calc(min(940px, 100vw - 48px) / 1340), calc(100svh * .52 / 936)); width:calc(1340 * var(--p)); margin:clamp(22px, 4.2svh, 46px) auto 0; }
+.ci-pitch__ready .ci-ready--compact { --p:min(calc(min(1240px, 100vw - 96px) / 1340), calc(100svh * .56 / 600)); width:calc(1340 * var(--p)); margin:clamp(22px, 4.2svh, 46px) auto 0; }
+.ci-pitch__ready .ci-ready--compact > .ci-manage__kits:first-child { margin-top:0; }
 .ci-pitch__ready .ci-ready--compact .ci-manage__subtitle { font-size:calc(32 * var(--p)); }
 .ci-pitch__ready .ci-ready--compact > .ci-manage__subtitle:not(:first-child) { margin-top:calc(46 * var(--p)); }
 .ci-pitch__ready .ci-ready--compact .ci-manage__scripts { gap:calc(30 * var(--p)); margin-top:calc(20 * var(--p)); }
@@ -459,6 +465,7 @@
 .ci-pitch__ready .ci-ready--compact .ci-manage__kit-get::after { border-radius:calc(32 * var(--p)); }
 .ci-pitch__ready .ci-ready--compact .ci-manage__kit-icon { width:calc(84 * var(--p)); height:calc(84 * var(--p)); border-radius:calc(22 * var(--p)); }
 .ci-pitch__ready .ci-ready--compact .ci-manage__kit-icon > svg { width:calc(44 * var(--p)); height:calc(44 * var(--p)); }
+.ci-pitch__ready .ci-ready--compact .ci-manage__kit-icon > .ci-manage__hook { height:calc(48 * var(--p)); }
 .ci-pitch__ready .ci-ready--compact .ci-manage__kit-words h3 { font-size:calc(32 * var(--p)); }
 .ci-pitch__ready .ci-ready--compact .ci-manage__kit-words p { margin-top:calc(4 * var(--p)); font-size:max(11px, calc(20 * var(--p))); }
 .ci-pitch__ready .ci-ready--compact .ci-manage__kit-get { width:calc(72 * var(--p)); height:calc(72 * var(--p)); }
@@ -520,8 +527,8 @@
 /*
  * The library's books as wide as the cards over them here too (2026-12-02, the owner: "add space between these books so
  * they're the same width as the things above them"): six to the column, the room shared between them and the shelf's
- * line under every gap, where they had run off its right edge to be scrolled to. The column is narrow, so under each
- * book is its download mark and "CSV", which fit side by side.
+ * line under every gap, where they had run off its right edge to be scrolled to. Under each book, its download mark
+ * and "Download" (2026-12-03: no "CSV").
  */
 @media (min-width:901px) {
   .ci-app__ready .ci-ready .ci-shelf { display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:calc(40 * var(--p)); padding-inline:calc(24 * var(--p)); overflow:visible; }
@@ -529,7 +536,6 @@
   .ci-app__ready .ci-ready .ci-book__face::after { left:-20%; right:-20%; }
   .ci-app__ready .ci-ready .ci-book:first-child .ci-book__face::after { left:calc(-24 * var(--p)); }
   .ci-app__ready .ci-ready .ci-book:last-child .ci-book__face::after { right:calc(-24 * var(--p)); }
-  .ci-app__ready .ci-ready .ci-book__csv-verb { display:none; }
 }
 /* X and YouTube are one-colour marks: drawn a little smaller inside the same square as the others. */
 .ci-app__socials > a.ci-app__mark { display:grid; place-items:center; }
@@ -543,6 +549,8 @@
   .ci-app__ready .ci-ready { --p:calc((100vw - 40px) / 1340); }
   /* A phone: the same beats on its one screen, from the top, everything at a thumb's sizes. */
   .ci-pitch:is([data-stage='ready'], [data-stage='pricing']) .ci-pitch__stage { justify-content:flex-start; padding:78px 16px 60px; }
+  /* Without the scripts (2026-12-03) the ready beat has room: in the middle of the screen, its parts larger. */
+  .ci-pitch[data-stage='ready'] .ci-pitch__stage { justify-content:safe center; overflow-y:auto; }
   .ci-pitch__stage :is(.ci-pitch__ready, .ci-pitch__pricing) h1 { font-size:24px; }
   .ci-pitch__stage .ci-pitch__ready-lead { margin-top:clamp(6px, 1.1svh, 12px); font-size:14px; }
   .ci-pitch__pricing-plans { margin-top:16px; }
@@ -559,19 +567,21 @@
   .ci-pitch__ready .ci-ready--compact :is(.ci-manage__script-copy, .ci-manage__script-get) > svg { width:18px; height:18px; }
   /* The buttons say what they do by their marks here, and in full to a screen reader. */
   .ci-pitch__ready .ci-ready--compact .ci-manage__script-word { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
-  .ci-pitch__ready .ci-ready--compact .ci-manage__kits { grid-template-columns:minmax(0, 1fr); gap:8px; margin-top:12px; }
-  .ci-pitch__ready .ci-ready--compact .ci-manage__kit { gap:10px; padding:8px 10px; border-radius:16px; }
-  .ci-pitch__ready .ci-ready--compact .ci-manage__kit-get::after { border-radius:16px; }
-  .ci-pitch__ready .ci-ready--compact .ci-manage__kit-icon { width:38px; height:38px; border-radius:11px; }
-  .ci-pitch__ready .ci-ready--compact .ci-manage__kit-icon > svg { width:20px; height:20px; }
-  .ci-pitch__ready .ci-ready--compact .ci-manage__kit-words h3 { font-size:15px; }
-  .ci-pitch__ready .ci-ready--compact .ci-manage__kit-words p { margin-top:1px; overflow:hidden; font-size:12px; white-space:nowrap; text-overflow:ellipsis; }
-  .ci-pitch__ready .ci-ready--compact .ci-manage__kit-get { width:34px; height:34px; }
-  .ci-pitch__ready .ci-ready--compact .ci-manage__kit-get > svg { width:16px; height:16px; }
+  .ci-pitch__ready .ci-ready--compact .ci-manage__kits { grid-template-columns:minmax(0, 1fr); gap:10px; margin-top:12px; }
+  .ci-pitch__ready .ci-ready--compact .ci-manage__kit { gap:12px; padding:12px 14px; border-radius:18px; }
+  .ci-pitch__ready .ci-ready--compact .ci-manage__kit-get::after { border-radius:18px; }
+  .ci-pitch__ready .ci-ready--compact .ci-manage__kit-icon { width:46px; height:46px; border-radius:13px; }
+  .ci-pitch__ready .ci-ready--compact .ci-manage__kit-icon > svg { width:24px; height:24px; }
+  .ci-pitch__ready .ci-ready--compact .ci-manage__kit-icon > .ci-manage__hook { height:27px; }
+  .ci-pitch__ready .ci-ready--compact .ci-manage__kit-words h3 { font-size:17px; }
+  .ci-pitch__ready .ci-ready--compact .ci-manage__kit-words p { margin-top:2px; overflow:hidden; font-size:13px; white-space:nowrap; text-overflow:ellipsis; }
+  .ci-pitch__ready .ci-ready--compact .ci-manage__kit-get { width:40px; height:40px; }
+  .ci-pitch__ready .ci-ready--compact .ci-manage__kit-get > svg { width:18px; height:18px; }
+  .ci-pitch__ready .ci-ready--compact > .ci-manage__subtitle:not(:first-child) { margin-top:22px; font-size:17px; }
   .ci-pitch__ready .ci-ready--compact.ci-ready .ci-ready__shelf { margin:0 -16px; }
-  .ci-pitch__ready .ci-ready--compact.ci-ready .ci-shelf { gap:16px; margin:2px 0 0; padding:14px 16px 4px; }
-  .ci-pitch__ready .ci-ready--compact.ci-ready .ci-book { width:76px; }
-  /* Under a book this narrow, the download is its mark alone; its name is still said in full (aria-label). */
-  .ci-pitch__ready .ci-ready--compact .ci-book__csv { margin-top:8px; padding:6px; font-size:0; }
-  .ci-pitch__ready .ci-ready--compact .ci-book__csv svg { width:16px; height:16px; }
+  .ci-pitch__ready .ci-ready--compact.ci-ready .ci-shelf { gap:16px; margin:4px 0 0; padding:16px 16px 4px; }
+  .ci-pitch__ready .ci-ready--compact.ci-ready .ci-book { width:100px; }
+  /* Under each book its mark and "Download", side by side; the name is said in full to a screen reader (aria-label). */
+  .ci-pitch__ready .ci-ready--compact .ci-book__csv { gap:5px; min-height:36px; margin-top:8px; padding:0 8px 0 6px; font-size:12px; }
+  .ci-pitch__ready .ci-ready--compact .ci-book__csv svg { width:15px; height:15px; }
 }

@@ -156,7 +156,7 @@ describe('the Founder’s preview', () => {
     expect(within(opening).getByRole('heading', { name: 'While you were gone...' })).toBeTruthy();
     for (const said of ['Clicks Wed 23', '270K', 'Revenue Wed 23', '$2400', 'Views Wed 23', '650K']) expect(opening.textContent).toContain(said);
     expect(within(opening).getByRole('heading', { name: 'Best Performing Affiliate' })).toBeTruthy();
-    for (const said of ['@that-boy-charles', 'Youtuber', '280K views', '60K Clicks', '$560 in revenue']) expect(opening.textContent).toContain(said);
+    for (const said of ['@sofiasaves', 'Youtuber', '280K views', '60K Clicks', '$560 in revenue']) expect(opening.textContent).toContain(said);
     // Still nothing behind it, and a click that is not on its way past moves nothing on.
     fireEvent.click(opening);
     expect(practiceState().plan).toBeNull();
@@ -215,7 +215,7 @@ describe('the Founder’s preview', () => {
       clicks: { label: 'Clicks', value: 270, suffix: 'K' },
       revenue: { label: 'Revenue', prefix: '$', value: 2400 },
       views: { label: 'Views', value: 650, suffix: 'K' },
-      best: { handle: '@that-boy-charles', role: 'Youtuber', photo: '/assets/founder-home/creator-night.webp', views: '280K views', clicks: '60K Clicks', revenue: '$560 in revenue' },
+      best: { handle: '@sofiasaves', role: 'Youtuber', photo: '/assets/founder-home/creator-sofia.webp', views: '280K views', clicks: '60K Clicks', revenue: '$560 in revenue' },
     });
 
     // A Founder with affiliates of their own still sees the sample's there: made-up views, clicks and money are
@@ -226,12 +226,12 @@ describe('the Founder’s preview', () => {
     const opening = await screen.findByRole('region', { name: OPENING });
     onPast(opening);
     expect(opening.getAttribute('data-phase')).toBe('recap');
-    expect(opening.textContent).toContain('@that-boy-charles');
+    expect(opening.textContent).toContain('@sofiasaves');
     expect(opening.textContent).not.toContain('@maya');
     expect(opening.querySelector('img[src="data:image/png;base64,AAAA"]')).toBeNull();
   });
 
-  it('is the Founder’s own: their shop, their picture and their creators, in the opening and on the page', async () => {
+  it('is the Founder’s own shop and picture, with the sample’s creators, in the opening and on the page', async () => {
     vi.mocked(fetchWorkspace).mockResolvedValue({ workspace: { businessName: 'Lumen' } } as never);
     vi.mocked(fetchFounderDetails).mockResolvedValue({ details: { name: 'Aya Noor', avatar: 'preset:03' } } as never);
     vi.mocked(fetchMatches).mockResolvedValue({ matches: [match('@maya'), match('@left', 'ended'), match('@jonas', 'waiting')] });
@@ -242,22 +242,22 @@ describe('the Founder’s preview', () => {
     expect(opening.textContent).toContain('This demo shows how Lumen could look in two weeks and helps you get comfortable using Proovd.');
     onPast(opening);
     // The recap's best performer is the sample's, never one of theirs (the user, 2026-11-20).
-    expect(opening.textContent).toContain('@that-boy-charles');
+    expect(opening.textContent).toContain('@sofiasaves');
     expect(opening.textContent).not.toContain('@maya');
     skipRecap();
 
-    // The page is theirs: the shop's name, and their creators still at work in place of the sample's.
+    // The page is theirs by its shop's name; its creators are the sample's, never their own (2026-12-03, the
+    // owner: "I want in the demo the ones I gave you hardcoded").
     expect(await screen.findByText('Lumen’s Shop')).toBeTruthy();
-    expect(await said()).toBe('These are your creators. Pick one to see what they’ve sold.');
-    // Theirs first, and the sample's own in the places they have nobody for, so the list is as full as it is drawn.
-    expect(listed()).toEqual(['@maya', '@jonas', 'Creator 3', '@Marc', 'Financial Audit', 'Creator 6']);
+    expect(await said()).toBe('Pick a creator to see what they’ve sold.');
+    expect(listed()).toEqual(['@Alan', '@Chen', 'Creator 3', '@Marc', 'The Blogpost', 'Creator 6']);
 
-    fireEvent.click(screen.getByRole('button', { name: '@maya' }));
+    fireEvent.click(screen.getByRole('button', { name: '@Alan' }));
     await step('Step 2 of 7');
     expect(await said()).toBe('Now add another to compare them.');
-    // The chart names their slice as the list names them.
-    expect(within(screen.getByRole('list', { name: 'Selected creators' })).getByText('@maya')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '@jonas' }));
+    // The chart names its slice as the list names it.
+    expect(within(screen.getByRole('list', { name: 'Selected creators' })).getByText('@Alan')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '@Chen' }));
     // Third, the way through the page: the tab that names the screen they are on. Its menu open, the ring is on the
     // next screen not yet seen; the step goes on until they have been through them all, by the menu or by scrolling.
     await throughViews();
@@ -279,7 +279,7 @@ describe('the Founder’s preview', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/campaigns/c-1/home'));
   }, 15000);
 
-  it('puts the Founder’s own affiliates in the first places of every section, and the sample’s after them', async () => {
+  it('shows the sample’s creators in every section, whatever affiliates the Founder has (2026-12-03)', async () => {
     vi.mocked(fetchWorkspace).mockResolvedValue({ workspace: { businessName: 'Lumen' } } as never);
     vi.mocked(fetchMatches).mockResolvedValue({ matches: [
       { ...match('@maya'), photo: PHOTO, platform: 'youtube' },
@@ -289,87 +289,29 @@ describe('the Founder’s preview', () => {
     await start();
     await step('Step 1 of 7');
 
-    // Reach: theirs, then the sample's own. The two the first hint rings are both theirs, so it calls them that.
-    expect(listed()).toEqual(['@maya', '@jonas', '@lin', '@Marc', 'Financial Audit', 'Creator 6']);
-    expect(await said()).toBe('These are your creators. Pick one to see what they’ve sold.');
+    // Reach, Quick Facts, Live Posts, the leaderboard and Creator Management: the sample's, as it stands.
+    expect(listed()).toEqual(['@Alan', '@Chen', 'Creator 3', '@Marc', 'The Blogpost', 'Creator 6']);
+    expect(await said()).toBe('Pick a creator to see what they’ve sold.');
+    expect(facts().textContent).toContain('@Chandler_Posts');
+    expect(facts().querySelector('.home-quick__photo--post img')?.getAttribute('src')).toBe('/assets/founder-home/demo-post-consulting.webp');
+    expect(liveCreators()).toEqual(['All creators', '@Markovitch', '@Alans', '@Chen', '@Theanine', 'NYIM Training', 'The Blogpost', '@Ksenia', 'NYU Finance Club']);
+    expect(podium()).toEqual(['1. @sofiasaves, 62 sold', '2. @angela_yang, 50 sold', '3. @thefinanceblog, 32 sold']);
+    expect(boardHandles()).toEqual(['@sofiasaves', '@angela_yang', '@thefinanceblog', '@elanabudgets']);
+    expect(boardRows().map(row => row.querySelector('.home-board__avatar img')?.getAttribute('src'))).toEqual([
+      '/assets/founder-home/creator-sofia.webp', '/assets/founder-home/creator-angela.webp', '/assets/founder-home/creator-financeblog.webp', '/assets/founder-home/creator-elana.webp',
+    ]);
+    // The sample's pictures are photos (2026-12-03), so none is cut the way an illustration was.
+    expect(boardRows()[3]!.querySelector('.home-board__avatar')?.className).not.toContain('is-art');
+    expect(manageHandles()).toEqual(['@sofiasaves', '@angela_yang', '@thefinanceblog', '@elanabudgets', '@marcsmoneymoves', '@theblogpost', '@bubblebudget', '@numbers.nate']);
 
-    // Quick Facts: the best seller is their first, by their own picture; the best post is their second’s.
-    expect(facts().textContent).toContain('@maya');
-    expect(facts().textContent).toContain('Go to @jonas’s Post');
-    expect(facts().textContent).not.toMatch(/Chandler|Marks Post/);
-    expect(facts().querySelector('.home-quick__photo--creator img')?.getAttribute('src')).toBe(PHOTO);
-    // A post’s artwork stays the sample’s.
-    expect(facts().querySelector('.home-quick__photo--post img')?.getAttribute('src')).toBe('/assets/founder-home/post-consulting.webp');
-
-    // Live Posts: the posts that are one person’s are theirs, and they come first among who can be picked.
-    expect(liveCreators()).toEqual(['All creators', '@maya', '@jonas', '@lin', '@Chen', 'NYIM Training', 'Financial Audit', '@Ksenia', 'NYU Finance Club']);
-
-    // The leaderboard and its podium: the three best sellers are theirs, on the sample’s numbers, each by what
-    // they are and their own picture (the plain one where Proovd has none).
-    expect(podium()).toEqual(['1. @maya, 62 sold', '2. @jonas, 50 sold', '3. @lin, 32 sold']);
-    expect(boardHandles()).toEqual(['@maya', '@jonas', '@lin', '@elanabudgets']);
-    expect(boardRows().map(row => row.querySelector('.home-board__role')?.textContent)).toEqual(['Youtuber', 'Podcaster', 'Instagrammer', 'Podcast Host']);
-    expect(boardRows().map(row => row.querySelector('.home-board__avatar img')?.getAttribute('src'))).toEqual([PHOTO, '/assets/avatar.webp', '/assets/avatar.webp', '/assets/founder-home/creator-hoops.webp']);
-    for (const text of ['Sold 62', 'CTR 18%', 'Views 225K', 'Clicks 185']) expect(boardRows()[0]!.textContent).toContain(text);
-    // The sample’s third is an illustration cut to fit its circle: their picture in its place is not cut that way.
-    expect(boardRows()[2]!.querySelector('.home-board__avatar')?.className).not.toContain('is-art');
-    expect(boardRows()[3]!.querySelector('.home-board__avatar')?.className).toContain('is-art');
-
-    // Creator Management: the same people best seller first, each under their own handle.
-    expect(manageHandles()).toEqual(['@maya', '@jonas', '@lin', '@elanabudgets', '@marcsmoneymoves', '@financialaudit', '@bubblebudget', '@numbers.nate']);
-    expect(manage().textContent).toContain('Money @maya Made');
-    expect(manage().textContent).toMatch(/@maya Has been promoting \S+ for 6 days now, they’re ranked 1st among all other creators\./);
-    expect(manage().textContent).not.toContain('Charles');
-    expect(manage().querySelector('.home-manage__platform')).not.toBeNull();
-    // Their posts are their own, not the ones the design draws of the sample’s creator.
-    fireEvent.click(within(manage()).getByRole('tab', { name: 'Posts' }));
-    const posts = within(manage()).getByRole('list', { name: '@maya’s posts' });
-    expect([...posts.querySelectorAll('img')].map(image => image.getAttribute('src'))).toEqual([PHOTO, PHOTO, PHOTO]);
-    expect(within(posts).getAllByRole('article')[0]!.getAttribute('aria-label')).toBe('YouTube post 1');
-    // Somewhere the design draws no mark for: what they are in words, and no mark.
-    fireEvent.click(manageCards()[2]!);
-    expect(manage().querySelector('.home-manage__role-text')?.textContent).toBe('Instagrammer');
-    expect(manage().querySelector('.home-manage__platform')).toBeNull();
-    expect(within(manage()).getByRole('list', { name: '@lin’s posts' })).toBeTruthy();
-
-    // Reach’s posts: the ones that are one person’s are named as theirs, on the card and in the chart.
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Creators' }), { key: 'Enter' });
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Active posts' }));
-    const active = document.querySelector('.home__posts')!.textContent!;
-    for (const caption of ['View @maya’s Tiktok', 'View @jonas’s Tiktok', 'View @lin’s Message', 'View @Ksenia’s Thread', 'View NYU Finance Club’s Post']) expect(active).toContain(caption);
-    fireEvent.click(screen.getByRole('button', { name: 'Wallet video' }));
-    expect(within(screen.getByRole('list', { name: 'Selected posts' })).getByText('@maya’s Tiktok')).toBeTruthy();
-
-    // Money Raised: their faces first, the sample’s after; and its links are about the same people.
+    // Money Raised: the sample's faces.
     openPage('Money Raised');
     await waitFor(() => expect(document.querySelectorAll('.home-money__faces img')).toHaveLength(3));
-    expect([...document.querySelectorAll('.home-money__faces img')].map(face => face.getAttribute('src'))).toEqual([PHOTO, '/assets/founder-home/creator-portrait.webp', '/assets/founder-home/creator-night.webp']);
-    expect(document.querySelector('.home-raised__link--creator')?.getAttribute('aria-label')).toContain(': @maya. Open it in Reach');
-    expect(document.querySelector('.home-raised__link--creator img')?.getAttribute('src')).toBe(PHOTO);
-    expect(document.querySelector('.home-raised__link--post')?.getAttribute('aria-label')).toContain(': @jonas’s Post. Open it in Reach');
-  }, 15000);
+    expect([...document.querySelectorAll('.home-money__faces img')].map(face => face.getAttribute('src'))).toEqual(FOUNDER_KIT.money.creatorFaces);
 
-  it('gives a Founder’s one affiliate first place everywhere, beside the sample’s', async () => {
-    vi.mocked(fetchMatches).mockResolvedValue({ matches: [match('@solo')] });
-    await start();
-    await step('Step 1 of 7');
-    expect(listed()).toEqual(['@solo', '@Chen', 'Creator 3', '@Marc', 'Financial Audit', 'Creator 6']);
-    // One of theirs beside one of the sample’s is not "your creators".
-    expect(await said()).toBe('Pick a creator to see what they’ve sold.');
-    expect(podium()).toEqual(['1. @solo, 62 sold', '2. @angela_yang, 50 sold', '3. @thefinanceblog, 32 sold']);
-    expect(boardHandles()).toEqual(['@solo', '@angela_yang', '@thefinanceblog', '@elanabudgets']);
-    expect(boardRows()[0]!.querySelector('.home-board__role')?.textContent).toBe('TikToker');
-    expect(manageHandles().slice(0, 2)).toEqual(['@solo', '@angela_yang']);
-    expect(manage().textContent).toContain('Money @solo Made');
-    // The best seller is theirs; the best post is still the sample’s, which they have nobody for.
-    expect(facts().textContent).toContain('@solo');
-    expect(facts().textContent).toContain('Go to Marks Post');
-    expect(liveCreators()).toEqual(['All creators', '@solo', '@Markovitch', '@Chen', '@Theanine', 'NYIM Training', 'Financial Audit', '@Ksenia', 'NYU Finance Club']);
-    // With the sample’s beside them there is still somebody to compare them with.
-    fireEvent.click(screen.getByRole('button', { name: '@solo' }));
-    await step('Step 2 of 7');
-    fireEvent.click(screen.getByRole('button', { name: '@Chen' }));
-    await step('Step 3 of 7');
+    // None of their own anywhere: not a handle, not a picture.
+    for (const theirs of ['@maya', '@jonas', '@lin']) expect(document.body.textContent).not.toContain(theirs);
+    expect([...document.querySelectorAll('img')].some(image => image.getAttribute('src') === PHOTO)).toBe(false);
   }, 15000);
 
   it('leaves the sample as it stands for a Founder with no affiliates at work', async () => {
@@ -377,31 +319,26 @@ describe('the Founder’s preview', () => {
     vi.mocked(fetchMatches).mockResolvedValue({ matches: [match('@left', 'ended')] });
     await start();
     await step('Step 1 of 7');
-    expect(listed()).toEqual(['@Alan', '@Chen', 'Creator 3', '@Marc', 'Financial Audit', 'Creator 6']);
+    expect(listed()).toEqual(['@Alan', '@Chen', 'Creator 3', '@Marc', 'The Blogpost', 'Creator 6']);
     expect(await said()).toBe('Pick a creator to see what they’ve sold.');
-    expect(podium()).toEqual(['1. @that-boy-charles, 62 sold', '2. @angela_yang, 50 sold', '3. @thefinanceblog, 32 sold']);
-    expect(boardHandles()).toEqual(['@that-boy-charles', '@angela_yang', '@thefinanceblog', '@elanabudgets']);
-    expect(manageHandles()[0]).toBe('@that-boy-charles');
+    expect(podium()).toEqual(['1. @sofiasaves, 62 sold', '2. @angela_yang, 50 sold', '3. @thefinanceblog, 32 sold']);
+    expect(boardHandles()).toEqual(['@sofiasaves', '@angela_yang', '@thefinanceblog', '@elanabudgets']);
+    expect(manageHandles()[0]).toBe('@sofiasaves');
     expect(manage().textContent).toContain('Money Charles Made');
     expect(facts().textContent).toContain('@Chandler_Posts');
     expect(facts().textContent).toContain('Go to Marks Post');
-    expect(liveCreators()).toEqual(['All creators', '@Markovitch', '@Alans', '@Chen', '@Theanine', 'NYIM Training', 'Financial Audit', '@Ksenia', 'NYU Finance Club']);
+    expect(liveCreators()).toEqual(['All creators', '@Markovitch', '@Alans', '@Chen', '@Theanine', 'NYIM Training', 'The Blogpost', '@Ksenia', 'NYU Finance Club']);
   }, 15000);
 
-  it('takes no more of a Founder’s affiliates than the sample has places for', () => {
+  it('keeps the sample’s creators in its kit, however many affiliates the Founder has', () => {
     const nobody = { firstName: null, company: null, avatar: null, faqs: [] };
     const many = Array.from({ length: 12 }, (_, index) => ({ handle: `@a${index + 1}`, photo: index < 2 ? `${PHOTO}${index}` : null, platform: 'tiktok' }));
-    const kit = previewKit({ ...nobody, creators: many });
-    // Eight on the leaderboard, six in Reach's list, three faces on the money: theirs as far as they go.
-    expect(kit.own?.map(creator => creator.handle)).toEqual(['@a1', '@a2', '@a3', '@a4', '@a5', '@a6', '@a7', '@a8']);
-    expect(kit.own?.[0]).toEqual({ handle: '@a1', image: `${PHOTO}0`, role: 'TikToker', where: 'TikTok', mark: 'tiktok', channel: 'social' });
-    expect(kit.reach?.creators?.map(creator => creator.name)).toEqual(['@a1', '@a2', '@a3', '@a4', '@a5', '@a6']);
-    expect(kit.money.creatorFaces).toEqual([`${PHOTO}0`, `${PHOTO}1`, '/assets/founder-home/creator-portrait.webp']);
-    // Nobody of their own: the sample's, as it stands.
-    const none = previewKit({ ...nobody, creators: [] });
-    expect(none.own).toBeUndefined();
-    expect(none.reach?.creators).toBeUndefined();
-    expect(none.money.creatorFaces).toEqual(FOUNDER_KIT.money.creatorFaces);
+    for (const creators of [many, []]) {
+      const kit = previewKit({ ...nobody, creators });
+      expect(kit.own).toBeUndefined();
+      expect(kit.reach?.creators).toBeUndefined();
+      expect(kit.money.creatorFaces).toEqual(FOUNDER_KIT.money.creatorFaces);
+    }
   });
 
   it('asks for seven things, the last the money page, hands the page over, and leaves for the Founder’s own homepage', async () => {
@@ -467,7 +404,7 @@ describe('the Founder’s preview', () => {
     expect(Object.keys(window.sessionStorage).some(key => key.includes(':c-1:'))).toBe(false);
   }, 15000);
 
-  it('shows backers’ answers that fit any product, with the Founder’s own name, affiliates and FAQ in them', async () => {
+  it('shows backers’ answers that fit any product, with the Founder’s own name and FAQ, and the sample’s creators', async () => {
     vi.mocked(fetchWorkspace).mockResolvedValue({ workspace: { businessName: 'Lumen' } } as never);
     vi.mocked(fetchMatches).mockResolvedValue({ matches: [match('@maya'), match('@jonas', 'waiting')] });
     vi.mocked(fetchBuild).mockResolvedValue({ faqs: [{ id: 'f1', question: 'Does it work with Slack?', answer: 'Yes, from the first day.' }] } as never);
@@ -496,12 +433,13 @@ describe('the Founder’s preview', () => {
     // It is software: nothing is shipped or ordered. And nothing is beside the product: no dates, prices or refunds.
     expect(said).not.toMatch(/\bship|\border\b|deliver|warranty|gift/i);
     expect(said).not.toMatch(/refund|launch|price|discount|update/i);
-    // And where Proovd knows something of them, it is theirs: their company by name, an affiliate as who a backer
-    // came through and as a reason to back, and their own FAQ as a question asked and already answered.
+    // Where Proovd knows something of them, it is theirs: their company by name, and their own FAQ as a question
+    // asked and already answered. Who a backer came through is one of the sample's creators (2026-12-03).
     expect(said).toContain('Reasons To Back Lumen');
     expect(said).toContain('LUMEN’S BACKERS ARE ASKING...');
-    expect(said).toContain('via @maya');
-    expect(said).toContain('@maya showed it working');
+    expect(said).toContain('via @sofiasaves');
+    expect(said).toContain('@sofiasaves showed it working');
+    expect(said).not.toContain('@maya');
     expect(said).toContain('“Does it work with Slack?”');
     expect(said).toContain('Yes, from the first day.');
     expect(said).toContain('In the FAQ');
@@ -620,6 +558,21 @@ describe('the Founder’s preview', () => {
     openPage('Manage Shop');
     expect((await shop()).getAttribute('src')).toBe('/campaign-reference/editor.html?campaign=reference&host=home');
     expect(vi.mocked(fetchPageContent)).not.toHaveBeenCalled();
+  });
+
+  // 2026-12-02, the owner: "why is there a pic in the discord message thing that shouldn't happen". The sample's
+  // Discord message is its words alone, even for a Founder whose page has a product picture.
+  it('keeps the sample’s Discord message to its words, with no picture under it', async () => {
+    const OWN = '2f68e1bb-8e63-4163-89ae-042d5df4d4c9';
+    vi.mocked(fetchPageContent).mockResolvedValue({ approved: true, content: { name: 'Lumen', visuals: [
+      { id: 'v1', src: '/api/own-shot.webp', kind: 'image', width: 1200, height: 900 },
+    ] } } as never);
+    await start(`/campaigns/${OWN}/home/practice`);
+    const discord = within(screen.getByRole('region', { name: 'Live posts' })).getByRole('article', { name: 'Discord announcement' });
+    expect(discord.querySelector('.home-live__message')?.textContent).toContain('@all new finance tool');
+    expect(discord.querySelector('.home-live__discord-avatar')).not.toBeNull();
+    expect(discord.querySelector('.home-live__message-under, .home-live__message-picture')).toBeNull();
+    expect(document.querySelector('.home-post[data-post="discord"] .home-post__message-picture')).toBeNull();
   });
 
   it('opens from the offer, and is not offered again once done', async () => {

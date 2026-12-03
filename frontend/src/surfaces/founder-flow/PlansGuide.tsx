@@ -5,7 +5,7 @@ import { SingleSupportBook } from './SupportBookshelf.js';
 import { CHECKOUT_PHONE, usePhoneLayout } from './usePhoneLayout.js';
 import './plans-guide.css';
 
-const book = { page: 'rewards', file: 'plans', cover: '/assets/plans-guide.png', title: 'Features that sell more', color: '#8915fe', keepSpread: true };
+const book = { page: 'rewards', file: 'plans', cover: '/assets/plans-guide.webp', title: 'Features that sell more', color: '#f0ff83', ink: '#040404', keepSpread: true };
 
 /** `onSettled`: the page behind can be seen — the guide is closing, or the book read from it has closed. */
 export function PlansGuide({ campaignId, onSettled }: { campaignId: string; onSettled?: () => void }) {
@@ -100,7 +100,7 @@ export function PlansGuide({ campaignId, onSettled }: { campaignId: string; onSe
               <span id="plans-guide-description">we recommend taking a minute to read our guide for higher conversion</span>
               <span className="plans-guide__hint">{phone ? '(tap to read)' : '(click to read)'}</span>
             </span>
-            <img ref={art} src="/assets/plans-guide.png" alt="Features that sell more" />
+            <img ref={art} src="/assets/plans-guide.webp" alt="Features that sell more" />
           </button>
         </Dialog.Content>
       </Dialog.Portal>

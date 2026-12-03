@@ -23,11 +23,21 @@ function SiteIcon({ url, fallback }: { url: string; fallback: ReactNode }) {
     : <>{fallback}</>;
 }
 
+/** A site's icon as kept with the affiliate (2026-12-03): drawn as it is, never fetched; a broken one gives way to the mark. */
+function KeptIcon({ icon, fallback }: { icon: string; fallback: ReactNode }) {
+  const [broken, setBroken] = useState<string | null>(null);
+  return broken === icon ? <>{fallback}</> : <img alt="" src={icon} onError={() => setBroken(icon)} />;
+}
+
 /** The marks drawn from a community's own file, in its own colour. */
 const BRAND_MARKS: Record<string, string> = { x: '#000', facebook: '#1877f2', twitch: '#9742ff', kick: '#1fb80e', reddit: '#ff4500', discord: '#5966f2' };
 
-/** Each channel's own mark, where it has one; a web link's globe for the rest (2026-11-17). */
-export function ChannelLogo({ platform, url, kind }: { platform: string | null; url?: string | null; kind?: 'course' | 'community' }) {
+/**
+ * Each channel's own mark, where it has one; a web link's globe for the rest (2026-11-17). A site's own icon is the
+ * one kept with the affiliate when `icon` is given (2026-12-03: null where none is kept, which draws the mark), and is
+ * read from the site only where it is not (Admin adding a link, Admin's own view).
+ */
+export function ChannelLogo({ platform, url, kind, icon }: { platform: string | null; url?: string | null; kind?: 'course' | 'community'; icon?: string | null }) {
   const course = kind === 'course' || platform === 'course' || platform === 'course_instructor';
   const community = kind === 'community' || platform === 'community' || platform === 'community_owner';
   const podcast = platform === 'podcast' || platform === 'podcast_host';
@@ -37,7 +47,9 @@ export function ChannelLogo({ platform, url, kind }: { platform: string | null; 
   if (url && (course || community || platform === 'website' || platform === 'newsletter' || platform === 'newsletter_blog_operator' || (platform && BRAND_MARKS[platform]))) {
     const known = community ? channelPlatformOf(url) : null;
     const fallback = known && known !== 'website' ? known : course ? 'course' : community ? 'community' : platform;
-    return <SiteIcon url={url} fallback={<ChannelLogo platform={fallback} />} />;
+    const mark = <ChannelLogo platform={fallback} />;
+    if (icon !== undefined) return icon ? <KeptIcon icon={icon} fallback={mark} /> : mark;
+    return <SiteIcon url={url} fallback={mark} />;
   }
   if (course) return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v6q6 5 12 0v-6M22 9v7" /></svg>;
   if (community) return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="9" cy="8" r="3" /><path d="M2 20v-2a7 7 0 0 1 14 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 4 5" /></svg>;

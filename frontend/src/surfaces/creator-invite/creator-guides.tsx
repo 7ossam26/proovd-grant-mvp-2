@@ -15,12 +15,17 @@ import { Fragment, type ReactNode } from 'react';
  * first; an idea campaign that misses its goal charges no one; backers cancel
  * free until the close date; the founder is the seller.
  */
+export interface GuideSticker { src: string; left: string; bottom: string; width: string; turn: string }
+
 export interface CreatorGuide {
   id: string;
   title: string;
   color: string;
-  /** The flocked sticker at the foot of the cover, drawn in the cover's colour, and where it sits on it. */
-  sticker: { src: string; left: string; bottom: string; width: string; turn: string };
+  /**
+   * The stickers at the foot of the cover, drawn in the cover's colour, and where each sits on it (one on most; the
+   * emails' two). Since 2026-12-03 the owner's black stickers, placed as on their picture of the shelf.
+   */
+  stickers: readonly GuideSticker[];
   /** Each page's words, in reading order. */
   left: readonly GuideBlock[];
   right: readonly GuideBlock[];
@@ -46,7 +51,7 @@ export const CREATOR_GUIDES: readonly CreatorGuide[] = [
     id: 'hooks',
     title: 'Hooks that stop the scroll',
     color: '#fc2415',
-    sticker: { src: '/assets/match-cupid.webp', left: '30%', bottom: '-13%', width: '76%', turn: '-6deg' },
+    stickers: [{ src: '/assets/guide-hook.webp', left: '31%', bottom: '-17%', width: '92%', turn: '0deg' }],
     left: [
       text('You get about three seconds before a thumb moves on. Spend them on your viewer: their problem, in their words.'),
       heading('Three rules'),
@@ -70,7 +75,7 @@ export const CREATOR_GUIDES: readonly CreatorGuide[] = [
     id: 'scripts',
     title: 'Scripts that sell',
     color: '#143feb',
-    sticker: { src: '/assets/sticker-product.webp', left: '30%', bottom: '-15%', width: '70%', turn: '5deg' },
+    stickers: [{ src: '/assets/guide-script.webp', left: '-5%', bottom: '-12%', width: '70%', turn: '16deg' }],
     left: [
       text('Every script that sells has the same four beats. The length changes; the order doesn’t.'),
       list('steps',
@@ -92,7 +97,10 @@ export const CREATOR_GUIDES: readonly CreatorGuide[] = [
     id: 'emails',
     title: 'Emails that get opened',
     color: '#8915fe',
-    sticker: { src: '/assets/mail.webp', left: '24%', bottom: '-9%', width: '66%', turn: '-8deg' },
+    stickers: [
+      { src: '/assets/guide-mail.webp', left: '5%', bottom: '0%', width: '49%', turn: '24deg' },
+      { src: '/assets/guide-mail.webp', left: '55%', bottom: '13%', width: '48%', turn: '-8deg' },
+    ],
     left: [
       text('Your list already trusts you. Write a note to one person, not an ad.'),
       heading('Subject lines'),
@@ -121,7 +129,7 @@ export const CREATOR_GUIDES: readonly CreatorGuide[] = [
     id: 'copy',
     title: 'Captions and copy',
     color: '#fd175b',
-    sticker: { src: '/assets/sticker-idea.webp', left: '20%', bottom: '-14%', width: '82%', turn: '6deg' },
+    stickers: [{ src: '/assets/guide-typewriter.webp', left: '12%', bottom: '-21%', width: '98%', turn: '0deg' }],
     left: [
       text('A caption has three jobs: repeat the hook, say what it is, and point at your link.'),
       heading('The shape'),
@@ -142,7 +150,7 @@ export const CREATOR_GUIDES: readonly CreatorGuide[] = [
     id: 'convert',
     title: 'Frame it so it sells',
     color: '#05d786',
-    sticker: { src: '/assets/cash-hand.webp', left: '27%', bottom: '-16%', width: '72%', turn: '-4deg' },
+    stickers: [{ src: '/assets/guide-heart-eyes.webp', left: '-4%', bottom: '-10%', width: '74%', turn: '0deg' }],
     left: [
       text('People back people. Frame every campaign as someone building something, and your viewers getting in first.'),
       list('bullets',
@@ -163,8 +171,9 @@ export const CREATOR_GUIDES: readonly CreatorGuide[] = [
     ],
   },
   {
-    id: 'editing', title: 'Edit your first cut', color: '#de762f',
-    sticker: { src: '/assets/sticker-product.webp', left: '28%', bottom: '-12%', width: '74%', turn: '4deg' },
+    // A brighter orange (owner, 2026-12-03), as bright as the other covers.
+    id: 'editing', title: 'Edit your first cut', color: '#ff7a1a',
+    stickers: [{ src: '/assets/guide-clapper.webp', left: '-1%', bottom: '1%', width: '112%', turn: '2deg' }],
     left: [
       heading('Build the sequence'),
       list('steps', ['Open on the result', 'Start on the finished clip or the clearest product shot. Say what viewers are looking at.'],

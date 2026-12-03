@@ -224,6 +224,11 @@ export interface AppConfig {
    * is read, so a test never reaches the network by handing in a blog post.
    */
   postStillWeb?: WebGet;
+  /**
+   * How an affiliate's links' icons are read to keep them with the affiliate (2026-12-03, migration 0124): a test's
+   * stand-in. Omitted, the guarded reader reads the sites, except under test, where none is read or kept.
+   */
+  siteIconWeb?: WebGet;
 }
 
 export interface ProovdApp {
@@ -743,6 +748,8 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
       ...(config.spotify ? { spotify: config.spotify } : {}),
       // An accepted post's still, for the Founder's homepage.
       postStills,
+      // An affiliate's links' icons, kept with them: a test's stand-in, none under test without one, the sites otherwise.
+      iconWeb: config.siteIconWeb ?? (config.nodeEnv === 'test' ? null : undefined),
       apify,
     }),
   );

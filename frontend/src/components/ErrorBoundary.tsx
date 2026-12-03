@@ -80,7 +80,7 @@ export class ErrorBoundary extends Component<Props, State> {
           </a>
         </header>
         <main className="state-screen__main">
-          <img className="state-screen__artwork" src="/assets/sticker-problem.webp" alt="A hand-drawn face shouting under a burst" />
+          <img className="state-screen__artwork" src="/assets/sticker-problem-talking.webp" alt="A hand-drawn face talking into a phone" />
           <div className="state-screen__copy">
             <h1 className="state-screen__title">Well, that broke&hellip;</h1>
             <p className="state-screen__description">

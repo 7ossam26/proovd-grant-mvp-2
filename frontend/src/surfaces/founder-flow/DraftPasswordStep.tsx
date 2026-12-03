@@ -47,7 +47,7 @@ function PasswordFields() {
   const confirmField = useRef<HTMLInputElement>(null);
   const stopArrival = useRef<() => void>(() => {});
   useLayoutEffect(() => {
-    stopArrival.current = stageRelayIn(root.current, direction.current, ['art', 'content']);
+    stopArrival.current = stageRelayIn(root.current, direction.current, ['art', 'head', 'body', 'hint']);
     return () => stopArrival.current();
   }, []);
   const requirementList = (className = '') => <ul className={`ff-draft-pw__requirements ${className}`.trim()} id="draft-password-requirements" aria-label="Password requirements">
@@ -60,10 +60,14 @@ function PasswordFields() {
   return (
     <div className="ff-draft-pw" ref={root}>
       <div className="ff-draft-pw__layout">
+        {/* The picture beside the form: desktop only (draft-password.css). */}
         <div className="ff-draft-pw__placeholder" data-stage-anim="art" aria-hidden="true" />
-        <section className="ff-draft-pw__content" data-kb-group data-kb-fit data-stage-anim="content" data-strong={strong || undefined} aria-labelledby="draft-password-heading">
-          <h1 id="draft-password-heading">Don’t lose your progress!</h1>
-          <p className="ff-draft-pw__intro">Set a password to access your last save point and later on your dashboard</p>
+        <section className="ff-draft-pw__content" data-kb-group data-kb-fit data-strong={strong || undefined} aria-labelledby="draft-password-heading">
+          {/* The heading and the line under it arrive as one: on phones the line has a CSS fade of its own. */}
+          <div data-stage-anim="head">
+            <h1 id="draft-password-heading">Don’t lose your progress!</h1>
+            <p className="ff-draft-pw__intro">Set a password to access your last save point and later on your dashboard</p>
+          </div>
           <form
             onPointerDown={event => {
               const target = event.target;
@@ -94,7 +98,7 @@ function PasswordFields() {
               setContinuing(false);
             }
           }}>
-          <div className="ff-draft-pw__fields">
+          <div className="ff-draft-pw__fields" data-stage-anim="body">
             <div className="ff-draft-pw__field">
               <div className="ff-draft-pw__label-row">
                 <label htmlFor="draft-new-password">New Password</label>
@@ -125,7 +129,7 @@ function PasswordFields() {
               {mismatch && <p className="ff-draft-pw__error" id="draft-password-mismatch" role="alert">Those passwords do not match.</p>}
             </div>
           </div>
-          <div className="ff-draft-pw__completion">
+          <div className="ff-draft-pw__completion" data-stage-anim="hint">
           {strong ? <button className="ff-draft-pw__continue" type="submit" disabled={!ready}>{continuing ? 'Continuing…' : 'Continue'}</button> : requirementList()}
           </div>
           {submitError && <p className="ff-draft-pw__error" role="alert">{submitError}</p>}
