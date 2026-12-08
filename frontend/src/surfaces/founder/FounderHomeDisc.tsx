@@ -211,12 +211,17 @@ function Wave({ wave }: { wave?: RefObject<HTMLSpanElement | null> }) {
 /** The card that is playing just now: starting one stops any other, as one radio plays at a time. */
 const NOW_PLAYING = 'proovd:disc-playing';
 
-export function DiscCard({ episode, label, href }: {
+/** Stops every disc on the page: the Founder's matches do when an answer moves the page on (2026-12-08). */
+export const stopDiscs = () => window.dispatchEvent(new CustomEvent(NOW_PLAYING, { detail: null }));
+
+export function DiscCard({ episode, label, href, onPlaying }: {
   episode: DiscEpisode;
   /** What its play button names: the episode. */
   label: string;
   /** A real episode whose sound was not found opens where it was posted. */
   href?: string | null;
+  /** Told when it starts and stops, for a page that waits while it plays (the matches' own slideshow). */
+  onPlaying?: (playing: boolean) => void;
 }) {
   const ground = useDiscGround(episode);
   const root = useRef<HTMLDivElement>(null);
@@ -233,6 +238,9 @@ export function DiscCard({ episode, label, href }: {
   const elapsed = useRef(0);
   const length = episode.seconds ?? heardLength;
   useDiscSpin(root, spin, ticks, playing);
+  const told = useRef(onPlaying);
+  told.current = onPlaying;
+  useEffect(() => { told.current?.(playing); }, [playing]);
 
   // A real episode's sound plays and stops with the card; starting it stops any other card's.
   useEffect(() => {

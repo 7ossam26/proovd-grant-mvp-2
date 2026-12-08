@@ -133,17 +133,23 @@ describe('app_settings mirrors the §6 register', () => {
 
   it('starts every setting at version 1 with a stated actor and reason', async () => {
     const { rows } = await h.pool.query<{
+      key: string;
       version: number;
       updated_by: string;
       update_reason: string;
-    }>('SELECT version, updated_by, update_reason FROM app_settings');
+    }>('SELECT key, version, updated_by, update_reason FROM app_settings');
 
     for (const row of rows) {
       expect(row.updated_by).toBeTruthy();
       expect(row.update_reason).toBeTruthy();
     }
+    // Migration 0126 moved these two once, to the 57 / 35 / 8 split (2026-12-04).
+    const moved = ['platform_fee_percent', 'affiliate_base_percent_standard'];
+    for (const key of moved) {
+      expect(rows.find((r) => r.key === key), key).toMatchObject({ version: 2, updated_by: 'system:migration' });
+    }
     // The bootstrap seed may have advanced admin_reauth_window_seconds.
-    expect(rows.filter((r) => r.version !== 1).length).toBeLessThanOrEqual(1);
+    expect(rows.filter((r) => r.version !== 1 && !moved.includes(r.key)).length).toBeLessThanOrEqual(1);
   });
 
   it('wrote a history row for every seeded setting', async () => {
@@ -160,7 +166,7 @@ describe('app_settings mirrors the §6 register', () => {
     );
 
     const platformFee = rows.find((r) => r.key === 'platform_fee_percent');
-    expect(platformFee?.parsed).toBe(5);
+    expect(platformFee?.parsed).toBe(8);
 
     const listingBase = rows.find((r) => r.key === 'listing_fee_base_cents');
     expect(listingBase?.parsed).toBe(3500n);
@@ -268,7 +274,7 @@ describe('a settings change is versioned, historied, and audited', () => {
 
     const result = await updateSetting(h.db, {
       key: 'platform_fee_percent',
-      value: '  5  ',
+      value: '  8  ',
       actor: 'user:test-admin',
       reason: 'no-op check',
     });
@@ -294,12 +300,12 @@ describe('a settings change is versioned, historied, and audited', () => {
   it('refuses an invalid value and changes nothing', async () => {
     const result = await updateSetting(h.db, {
       key: 'platform_fee_percent',
-      value: '5%',
+      value: '8%',
       actor: 'user:test-admin',
       reason: 'typo',
     });
     expect(result.ok).toBe(false);
-    expect(await readSettingValue(h.db, 'platform_fee_percent')).toBe(5);
+    expect(await readSettingValue(h.db, 'platform_fee_percent')).toBe(8);
   });
 
   it('enforces the "at least three months" floor §6 states in words', async () => {
@@ -404,6 +410,46 @@ describe('the settings table defends itself (§25.6, §29.6)', () => {
            VALUES ('invented_rule', '1', 'count', 'specified', 'x', 'y')`,
         ),
       ).rejects.toMatchObject({ code: '42501' });
+    });
+  });
+});
+
+/* ── The 57 / 35 / 8 split (migration 0126, 2026-12-04) ────────────────────── */
+
+describe('the campaign split moves to 57 / 35 / 8 only where the old default still stands', () => {
+  const migration = () =>
+    readFile(new URL('../db/migrations/0126_campaign_split_57_35_8.sql', import.meta.url), 'utf8');
+  const valueOf = async (client: PoolClient, key: string) =>
+    (await client.query<{ value: string; version: number }>(`SELECT value, version FROM app_settings WHERE key = $1`, [key])).rows[0]!;
+  const setTo = (client: PoolClient, key: string, value: string) =>
+    client.query(
+      `UPDATE app_settings SET value = $2, updated_by = 'system:test', update_reason = 'simulate a deployed value' WHERE key = $1`,
+      [key, value],
+    );
+
+  it('moves 5% to 8% and 30% to 35%, with the migration as the actor in the history', async () => {
+    await inRollback(async (client) => {
+      await setTo(client, 'platform_fee_percent', '5');
+      await setTo(client, 'affiliate_base_percent_standard', '30');
+      await client.query(await migration());
+      expect((await valueOf(client, 'platform_fee_percent')).value).toBe('8');
+      expect((await valueOf(client, 'affiliate_base_percent_standard')).value).toBe('35');
+      const history = await client.query<{ prior_value: string; new_value: string; changed_by: string }>(
+        `SELECT prior_value, new_value, changed_by FROM app_setting_versions
+          WHERE key = 'platform_fee_percent' ORDER BY version DESC LIMIT 1`,
+      );
+      expect(history.rows[0]).toEqual({ prior_value: '5', new_value: '8', changed_by: 'system:migration' });
+    });
+  });
+
+  it('leaves a percentage an Admin chose on purpose', async () => {
+    await inRollback(async (client) => {
+      await setTo(client, 'platform_fee_percent', '6');
+      await setTo(client, 'affiliate_base_percent_standard', '32');
+      const before = await valueOf(client, 'platform_fee_percent');
+      await client.query(await migration());
+      expect(await valueOf(client, 'platform_fee_percent')).toEqual(before);
+      expect((await valueOf(client, 'affiliate_base_percent_standard')).value).toBe('32');
     });
   });
 });

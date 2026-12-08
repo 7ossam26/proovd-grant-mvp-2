@@ -1,11 +1,14 @@
 /**
  * The checkout's two later charges and its v2 terms (2026-11-29, the owner's checkout remake).
  *
- * An Idea pre-order is shown, and agreed to, as: nothing today; $3 to hold the spot, only if the campaign's goal is
- * reached when pre-orders close (not refunded; it counts toward the price); and the rest only when the app is out
- * and working, unless the backer cancels. The page draws these words from the quote, the backer ticks "I understand
- * these two charges.", and the pre-order keeps exactly what was shown (the label, both charges, the terms and their
- * hash, in the backer's own time zone) beside the §19 consent it already stores.
+ * An Idea pre-order is shown, and agreed to, as: nothing today; a $3 fee to hold the spot, only if the campaign's
+ * goal is reached when pre-orders close (not refunded, and not part of the plan's price); and the plan's full price
+ * only when the app is out and working, unless the backer cancels. The page draws these words from the quote, the
+ * backer ticks "I understand these two charges.", and the pre-order keeps exactly what was shown (the label, both
+ * charges, the terms and their hash, in the backer's own time zone) beside the §19 consent it already stores.
+ *
+ * Version 2.1 (2026-12-04, the owner): the $3 is a fee that Proovd and the campaign's creators split, so it no longer
+ * counts toward the price. Version 2.0 had it count, and charged "the rest" later.
  *
  * Nothing here charges anything. The close batch still charges the authorized total at close; the two-charge server
  * model is a separate, owner-approved piece of work (checkout-v/final.md §12). On the local test server pre-orders
@@ -15,7 +18,7 @@
 import { createHash } from 'node:crypto';
 import { formatCents } from './restated.js';
 
-export const CHARGE_LATER_VERSION = '2.0' as const;
+export const CHARGE_LATER_VERSION = '2.1' as const;
 export const CHARGE_LATER_LABEL = 'I understand these two charges.';
 export const TERMS_TITLE = 'Pre-order terms';
 export const TERMS_ACTION_LABEL = 'Pre-order — $0 today';
@@ -108,10 +111,12 @@ export const shortMoney = (cents: bigint): string => {
 /** '$392.00'. */
 export const money = (cents: bigint): string => `$${formatCents(cents)}`;
 
-/** The two later charges: the hold, then the rest of the total. */
+/**
+ * The two later charges: the $3 fee that holds the spot, then the plan's whole total. The fee is on top of the
+ * price, not taken out of it (version 2.1); `restCents` keeps its name because the saved row's key is `rest`.
+ */
 export function splitCharges(totalCents: bigint): { holdCents: bigint; restCents: bigint } {
-  const holdCents = totalCents < HOLD_CENTS ? totalCents : HOLD_CENTS;
-  return { holdCents, restCents: totalCents - holdCents };
+  return { holdCents: HOLD_CENTS, restCents: totalCents };
 }
 
 export interface ChargeLaterFacts {
@@ -143,7 +148,7 @@ export function buildChargeLater(facts: ChargeLaterFacts, timeZone: string): Cha
       condition: n ? `only if ${goalCount(n)} people pre-order by ${times.closeLocal}.` : `only if enough people pre-order by ${times.closeLocal}.`,
       detail: [
         'Charged when pre-orders close.',
-        'It holds your spot and isn’t refundable.',
+        'It’s a fee to hold your spot, and isn’t refundable.',
         n ? `Fewer than ${goalCount(n)}, or you cancel before then?` : 'Not enough people, or you cancel before then?',
         'You pay nothing.',
       ],
@@ -152,7 +157,7 @@ export function buildChargeLater(facts: ChargeLaterFacts, timeZone: string): Cha
       key: 'rest',
       amount: shortMoney(restCents),
       condition: `only when ${facts.product} is out and working, unless you cancel.`,
-      detail: [`The rest of the ${shortMoney(total)}.`, 'We’ll email you first.', 'No release date yet.'],
+      detail: ['The price of your plan.', 'We’ll email you first.', 'No release date yet.'],
     },
   ];
   const text = [CHARGE_LATER_LABEL, ...rows.map((row) => [row.amount, row.condition, ...row.detail].join(' '))].join('\n');
@@ -183,18 +188,18 @@ export function buildTerms(facts: ChargeLaterFacts, timeZone: string): PreorderT
         (n
           ? `If at least ${goalCount(n)} people have an active pre-order, we charge ${hold} to hold your spot. `
           : `If enough people have an active pre-order, we charge ${hold} to hold your spot. `) +
-        `It counts toward the ${money(facts.subtotalCents)} and isn’t refunded. ` +
+        `It’s a fee on top of the plan’s price, and isn’t refunded. ` +
         (n
           ? `If fewer than ${goalCount(n)} do, you’re never charged and your card won’t be used for ${product}.`
           : `If not enough do, you’re never charged and your card won’t be used for ${product}.`),
     },
     {
       heading: `When ${product} is out and working.`,
-      text: `We email you how to get it and the date we’ll charge the rest. You’ll get several emails before that date. Then we charge the rest, ${money(restCents)}, unless you cancel first.`,
+      text: `We email you how to get it and the date we’ll charge for your plan. You’ll get several emails before that date. Then we charge for your plan, ${money(restCents)}, unless you cancel first.`,
     },
     {
       heading: 'Cancelling.',
-      text: `Cancel any time before a charge with the link in your emails. Before pre-orders close, it costs nothing. After that, cancelling stops the rest of the charge, and the ${hold} isn’t refunded.`,
+      text: `Cancel any time before a charge with the link in your emails. Before pre-orders close, it costs nothing. After that, cancelling stops the charge for your plan, and the ${hold} isn’t refunded.`,
     },
     {
       heading: `${product} is still being built.`,

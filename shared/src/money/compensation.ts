@@ -5,11 +5,11 @@
  * availability from campaign type × high-effort × fixed-payment accepted:
  *
  *   | Campaign              | Fixed payment | Base | Bid above base            |
- *   | Idea, standard        | Prohibited    | 30%  | No                        |
- *   | Idea, high effort     | Prohibited    | 30%  | Yes, total capped at 50%  |
- *   | Product, standard     | None          | 30%  | No                        |
+ *   | Idea, standard        | Prohibited    | 35%  | No                        |
+ *   | Idea, high effort     | Prohibited    | 35%  | Yes, total capped at 50%  |
+ *   | Product, standard     | None          | 35%  | No                        |
  *   | Product, standard     | Accepted      | 20%  | No                        |
- *   | Product, high effort  | None          | 30%  | Yes, total capped at 50%  |
+ *   | Product, high effort  | None          | 35%  | Yes, total capped at 50%  |
  *   | Product, high effort  | Accepted      | 20%  | Yes, total capped at 50%  |
  *
  * Naming (§3): `pre_build` = Idea Campaign, `pre_launch` = Product Campaign —

@@ -1,5 +1,5 @@
-import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AffiliateShowcase } from '@proovd/shared';
 import { CreatorMatchesScreen, matchCreator } from './CreatorMatchesStep.js';
@@ -303,7 +303,11 @@ describe('creator matches: their work and their numbers', () => {
     render(<CreatorMatchesScreen campaignId="real" creators={[creator]} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
     const card = screen.getByRole('link', { name: 'Open Design basics in a new tab' });
     expect(card).toHaveAttribute('href', course.url);
-    expect(within(card).getByAltText('Course cover')).toHaveAttribute('src', course.cover);
+    // The dashboard's course card (2026-12-08): whose it is, its title, and its cover across the foot.
+    expect(card.classList.contains('home-live__media--outlined')).toBe(true);
+    expect(card.querySelector('.home-live__written-from')?.textContent).toBe('@mayaspeaks');
+    expect(card.querySelector('.home-live__written-title')?.textContent).toBe('Design basics');
+    expect(card.querySelector('img.home-live__written-picture')).toHaveAttribute('src', course.cover);
     const expand = screen.getByRole('button', { name: 'View course cover full screen' });
     await user.click(expand);
     const viewer = screen.getByRole('dialog', { name: 'Design basics' });
@@ -313,7 +317,7 @@ describe('creator matches: their work and their numbers', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(expand).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Show picture 1' }));
-    expect(screen.queryByAltText('Course cover')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open Design basics in a new tab' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Show course' }));
     expect(screen.getByText('Design basics')).toBeVisible();
   });
@@ -394,6 +398,21 @@ describe('creator matches: their work and their numbers', () => {
     expect(within(dots).getByText('Video 2 of 3')).toBeTruthy();
     expect(showing()).toEqual([false, true, false, false]);
     await user.click(screen.getByRole('button', { name: 'Play TikTok video 2' }));
+    const tiktok = document.querySelector('iframe')!;
+    expect(tiktok.getAttribute('src')).toBe('https://www.tiktok.com/player/v1/7137423965982592302?autoplay=1&rel=0');
+    // TikTok refusing to play it here (2026-12-08: "Too many requests" puts up its own "Watch now" and a way to its app):
+    // its still comes back with a way to try again, and TikTok is the Founder's own choice.
+    const say = (data: object, source: Window | null) => act(() => { window.dispatchEvent(new MessageEvent('message', { data: { ...data, 'x-tiktok-player': true }, source })); });
+    // A page that is not this player, and a video that only would not start by itself, change nothing.
+    say({ type: 'onPlayerError', value: { errorCode: 2005, errorType: 'TOO_MANY_REQUESTS' } }, window);
+    say({ type: 'onPlayerError', value: { errorCode: 3002, errorType: 'AUTOPLAY_ERROR' } }, tiktok.contentWindow);
+    expect(document.querySelector('iframe')).toBe(tiktok);
+    say({ type: 'onPlayerError', value: { errorCode: 2005, errorType: 'TOO_MANY_REQUESTS' } }, tiktok.contentWindow);
+    expect(document.querySelector('iframe')).toBeNull();
+    const refused = screen.getByRole('group', { name: 'TikTok video 2' });
+    expect(within(refused).getByText('TikTok won’t play this video here right now.')).toBeTruthy();
+    expect(within(refused).getByRole('link', { name: 'Open on TikTok' })).toHaveAttribute('href', 'https://www.tiktok.com/@mayaspeaks/video/7137423965982592302');
+    await user.click(within(refused).getByRole('button', { name: 'Try again' }));
     expect(document.querySelector('iframe')?.getAttribute('src')).toBe('https://www.tiktok.com/player/v1/7137423965982592302?autoplay=1&rel=0');
 
     // One that can only be opened is a link, never a player. With no still of its own, its name is on the card.
@@ -403,12 +422,12 @@ describe('creator matches: their work and their numbers', () => {
     expect([open.getAttribute('href'), open.getAttribute('target'), open.getAttribute('rel')]).toEqual(['https://club.example.org/talks/42', '_blank', 'noopener noreferrer']);
     expect(open.textContent).toBe('A talk');
 
-    // A picture, in the same card; the arrow keys go round, back to the first video.
+    // A picture, in the same card, as the dashboard's club card; the arrow keys go round, back to the first video.
     await user.click(within(dots).getByRole('button', { name: 'Show picture 1' }));
-    expect(screen.getByRole('img', { name: '@mayaspeaks, picture 1' }).closest('.home-live__media')).toBeTruthy();
+    expect(screen.getByRole('group', { name: '@mayaspeaks, picture 1' }).classList.contains('home-live__media')).toBe(true);
     // What Admin wrote on it is across its top, as the dashboard's club card has its own.
     const written = screen.getByText('The club’s 1st meeting');
-    expect(written.classList.contains('home-live__on-photo')).toBe(true);
+    expect([written.classList.contains('home-live__club-title'), written.classList.contains('home-live__on-photo')]).toEqual([true, true]);
     expect(written.previousElementSibling?.classList.contains('home-live__shade')).toBe(true);
     expect(within(dots).getByText('Picture 1')).toBeTruthy();
     await user.keyboard('{ArrowRight}');
@@ -430,8 +449,16 @@ describe('creator matches: their work and their numbers', () => {
     expect(screen.getByLabelText('No photo available for @third').textContent).toBe('TH');
   });
 
-  it('draws an episode as the dashboard’s podcast card, and plays it in Spotify’s own player', async () => {
+  it('draws an episode as the dashboard’s CD, and plays its whole sound in the page', async () => {
     const user = userEvent.setup();
+    // What Proovd's server reads of the first episode: Spotify's words, and the whole sound from Apple's directory.
+    const read = { title: '#12 Budgeting on a student loan', show: 'Maya Speaks Money', seconds: 1476, audio: 'https://feeds.example/ep12.mp3', art: 'https://i.scdn.co/image/ep12', releasedAt: null };
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => (String(input).includes(encodeURIComponent('7ywcdUyAXA3dNFKU4xjFeY'))
+      ? new Response(JSON.stringify({ episode: read })) : new Response('{}', { status: 404 })));
+    vi.stubGlobal('fetch', fetcher);
+    const played = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve());
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    onTestFinished(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
     const podcast = {
       videos: [
         { url: 'https://open.spotify.com/episode/7ywcdUyAXA3dNFKU4xjFeY', platform: 'spotify' as const, title: '#12 Budgeting on a student loan', thumbnail: 'data:image/png;base64,AAAA' },
@@ -446,36 +473,45 @@ describe('creator matches: their work and their numbers', () => {
     render(<CreatorMatchesScreen campaignId="real" creators={[matchCreator(match({ platform: 'podcast', audience: '12K listeners', showcase: podcast }), 0)]} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
     const dots = screen.getByRole('group', { name: '@mayaspeaks’s work' });
     expect(within(dots).getAllByRole('button').map(dot => dot.getAttribute('aria-label'))).toEqual(['Show the one before', 'Show episode 1 of 2', 'Show episode 2 of 2', 'Show the next one']);
-    // It opens on the first episode: its art over the player's controls. Its title is not written under the dots.
+    // It opens on the first episode: the dashboard's CD, its art printed on the disc. Its title is not written under the dots.
     expect(within(dots).queryByText('#12 Budgeting on a student loan')).toBeNull();
     expect(within(dots).getByText('Episode 1 of 2').className).toBe('sr-only');
-    const card = screen.getByRole('button', { name: 'Play #12 Budgeting on a student loan' });
-    expect(card.classList.contains('home-live__media--outlined')).toBe(true);
-    expect(card.querySelector('.home-live__cover img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
-    expect(card.querySelector('svg.home-live__player')).toBeTruthy();
-    await user.click(card);
-    const player = screen.getByTitle('#12 Budgeting on a student loan');
-    expect(player.getAttribute('src')).toBe('https://open.spotify.com/embed/episode/7ywcdUyAXA3dNFKU4xjFeY');
-    // The player stands where the controls were, in the same card, under the same art.
-    const playing = player.closest('.home-live__media');
-    expect(playing?.querySelector('svg.home-live__player')).toBeNull();
-    expect(playing?.querySelector('.home-live__cover img')).toBeTruthy();
-    // One with no title of its own is named for what it is.
+    expect(fetcher).toHaveBeenCalledWith('/api/affiliate-channel/episode?url=' + encodeURIComponent(podcast.videos[0]!.url), expect.objectContaining({ credentials: 'same-origin' }));
+    await waitFor(() => expect(document.querySelector('.home-disc audio')?.getAttribute('src')).toBe(read.audio));
+    const play = screen.getByRole('button', { name: 'Play #12 Budgeting on a student loan' });
+    const disc = play.closest('.home-disc')!;
+    expect(disc.closest('.home-live__media')).toBeTruthy();
+    expect(disc.querySelector('img.home-disc__print')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
+    expect(disc.querySelector('.home-disc__by')?.textContent).toBe('Maya Speaks Money');
+    expect(disc.querySelector('.home-disc__total')?.textContent).toBe(' / 24:36');
+    // Pressed, it plays the whole episode itself, here: nothing of Spotify's is put in the page.
+    await user.click(play);
+    expect(played).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Pause #12 Budgeting on a student loan' })).toHaveAttribute('aria-pressed', 'true');
+    expect(document.querySelector('iframe')).toBeNull();
+    // One with no title of its own is named for what it is; one whose sound was not found opens where it was posted.
     await user.click(within(dots).getByRole('button', { name: 'Show episode 2 of 2' }));
-    expect(screen.getByRole('button', { name: 'Play Spotify episode 2' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Open Spotify episode 2 where it was posted, in a new tab' })).toHaveAttribute('href', podcast.videos[1]!.url);
     expect(within(dots).getByText('Episode 2 of 2')).toBeTruthy();
     // A podcast has listeners.
     expect(screen.getAllByRole('term').map(term => [term.textContent, term.nextElementSibling?.textContent])).toEqual([['Listeners', '12K'], ['Total followers', '—'], ['Total all-time views', '—'], ['Their share', '30%']]);
   });
 
-  it('plays an Apple Podcasts episode in Apple’s own player', async () => {
-    const user = userEvent.setup();
+  it('draws an Apple Podcasts episode as the CD too, its show under its title', async () => {
+    const read = { title: 'Marriage From Hell', show: 'Last Podcast on the Left', seconds: 3600, audio: 'https://feeds.example/marriage.mp3', art: null, releasedAt: null };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ episode: read }))));
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    onTestFinished(() => { vi.unstubAllGlobals(); });
     const apple = { videos: [{ url: 'https://podcasts.apple.com/us/podcast/id1691595080?i=1000802299699', platform: 'apple' as const, title: 'Marriage From Hell', thumbnail: null }], posts: [], messages: [], channels: [], pictures: [], stats: [] };
     render(<CreatorMatchesScreen campaignId="real" creators={[matchCreator(match({ platform: 'podcast', showcase: apple }), 0)]} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
     // One piece alone has no dots under it.
     expect(screen.queryByRole('group', { name: /’s work/ })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Play Marriage From Hell' }));
-    expect(screen.getByTitle('Marriage From Hell').getAttribute('src')).toBe('https://embed.podcasts.apple.com/us/podcast/id1691595080?i=1000802299699');
+    await waitFor(() => expect(document.querySelector('.home-disc audio')?.getAttribute('src')).toBe(read.audio));
+    const disc = screen.getByRole('button', { name: 'Play Marriage From Hell' }).closest('.home-disc')!;
+    expect([disc.querySelector('.home-disc__by')?.textContent, disc.querySelector('.home-disc__title')?.textContent]).toEqual(['Last Podcast on the Left', 'Marriage From Hell']);
+    // No art read or kept: the disc's own blank print, never Apple's player.
+    expect(disc.querySelector('.home-disc__print--none')).toBeTruthy();
+    expect(document.querySelector('iframe')).toBeNull();
   });
 
   it('draws a post as the dashboard’s post card, and opens it whole to read', async () => {
@@ -489,11 +525,11 @@ describe('creator matches: their work and their numbers', () => {
     render(<CreatorMatchesScreen campaignId="real" creators={[matchCreator(match({ platform: 'newsletter', showcase: writer }), 0)]} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
     const dots = screen.getByRole('group', { name: '@mayaspeaks’s work' });
     expect(within(dots).getAllByRole('button').map(dot => dot.getAttribute('aria-label'))).toEqual(['Show the one before', 'Show post 1 of 2', 'Show post 2 of 2', 'Show the next one']);
-    // Its title and its date as the dashboard's post card sets them, lines standing for its text, and a way to read it whole.
+    // The dashboard's written card (2026-12-08): the blog it is from, its title, its date, and its own picture across the foot.
     const card = screen.getByRole('button', { name: 'Read Budgeting on a student loan' });
     expect(card.classList.contains('home-live__media--outlined')).toBe(true);
-    expect(card.textContent).toBe('Budgeting on a student loanNov 1, 2026Read the post · 1 min');
-    expect(card.querySelectorAll('.home-live__line')).toHaveLength(3);
+    expect(card.textContent).toBe('Maya SpeaksBudgeting on a student loanNov 1, 2026');
+    expect(card.querySelector('img.home-live__written-picture')).toHaveAttribute('src', 'data:image/png;base64,AAAA');
     await user.click(card);
     const reader = screen.getByRole('dialog', { name: 'Budgeting on a student loan' });
     expect(within(reader).getByText('Maya Speaks · Nov 1, 2026 · 1 min read')).toBeTruthy();
@@ -505,8 +541,9 @@ describe('creator matches: their work and their numbers', () => {
     expect(within(reader).getByRole('link', { name: 'Open it on their blog' }).getAttribute('href')).toBe('https://mayaspeaks.example/budgeting');
     await user.click(within(reader).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    // A post kept only in part says where the rest is.
+    // A post kept only in part says where the rest is. One with no picture of its own has the dashboard's typewriter.
     await user.click(within(dots).getByRole('button', { name: 'Show post 2 of 2' }));
+    expect(screen.getByRole('button', { name: 'Read A long one' }).querySelector('img.home-live__written-picture.is-none')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Read A long one' }));
     expect(within(screen.getByRole('dialog', { name: 'A long one' })).getByRole('link', { name: 'Read the rest on their blog' })).toBeTruthy();
   });
@@ -527,16 +564,26 @@ describe('creator matches: their work and their numbers', () => {
     render(<CreatorMatchesScreen campaignId="real" creators={[matchCreator(match({ showcase: community, profileUrl: 'https://www.youtube.com/@mayaspeaks' }), 0)]} demo={false} onDecide={vi.fn()} onFinalize={vi.fn()} />);
     const dots = screen.getByRole('group', { name: '@mayaspeaks’s work' });
     expect(within(dots).getAllByRole('button').map(dot => dot.getAttribute('aria-label'))).toEqual(['Show the one before', 'Show message 1 of 2', 'Show message 2 of 2', 'Show the next one']);
-    // A pasted message: the community's mark on its colour, their picture there, the name it was posted under, its words.
-    const first = screen.getByRole('group', { name: 'Message on Discord' });
-    expect(first.classList.contains('home-live__media--discord')).toBe(true);
-    expect(first.textContent).toBe('@maya“New finance tool just released.\nYou all get a discount.”');
+    // A pasted message, as the dashboard's message card (2026-12-08): Discord's mark on Discord's colour, their picture
+    // there and its words. Pressed, it opens big in the dashboard's post viewer.
+    const first = screen.getByRole('button', { name: 'Open the message on Discord' });
+    expect(['home-live__media--discord', 'home-live__media--community-discord'].every(look => first.classList.contains(look))).toBe(true);
+    expect(first.textContent).toBe('“New finance tool just released.\nYou all get a discount.”');
     expect(first.querySelector('img.home-live__discord-avatar')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
-    expect(first.querySelector('.creator-matches__community-mark')).toBeTruthy();
-    // A post on X opens where it is.
+    expect(first.querySelector('svg.home-live__discord-logo')).toBeTruthy();
+    await user.click(first);
+    expect(within(screen.getByRole('dialog', { name: '@maya’s message on Discord' })).getByText(/New finance tool/)).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // A post on X is X's own dark post; opened, the way to it on X is under it.
     await user.click(within(dots).getByRole('button', { name: 'Show message 2 of 2' }));
-    const post = screen.getByRole('link', { name: '@jack post on X, opens in a new tab' });
-    expect([post.getAttribute('href'), post.getAttribute('target'), post.getAttribute('rel')]).toEqual(['https://x.com/jack/status/20', '_blank', 'noopener noreferrer']);
+    const post = screen.getByRole('button', { name: 'Open @jack’s post on X' });
+    expect(post.querySelector('.home-x .home-x__text')?.textContent).toBe('just setting up my twttr');
+    await user.click(post);
+    const opened = within(screen.getByRole('dialog', { name: '@jack’s post on X' })).getByRole('link', { name: 'Open on X' });
+    expect([opened.getAttribute('href'), opened.getAttribute('target')]).toEqual(['https://x.com/jack/status/20', '_blank']);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     // Under their name: a mark for their own channel and one for each other platform, with nothing written beside them.
     const own = screen.getByRole('link', { name: '@mayaspeaks on YouTube, opens in a new tab' });

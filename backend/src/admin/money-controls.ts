@@ -1,7 +1,7 @@
 /**
  * §26.6 money controls.
  *
- * "Admin sees and reconciles: captured subtotal, tax, total; Proovd 5%; Founder
+ * "Admin sees and reconciles: captured subtotal, tax, total; Proovd 8%; Founder
  * share and Stripe fee; Creator provisional maximum, earned percentage/bonus,
  * unearned return; fixed allocation funding/return/payment; Transfer, payout,
  * reversal, failure; W-9 and Founder single/first/remaining-payment status;
@@ -14,7 +14,7 @@
  *
  * ── Not yet populated is not zero (§1.4) ────────────────────────────────────
  * The single most important decision here. Every ledger column defaults to 0, so
- * a naïve read produces "Proovd's 5%: US$0.00" for a campaign whose close batch
+ * a naïve read produces "Proovd's 8%: US$0.00" for a campaign whose close batch
  * has simply not run — which is indistinguishable from a campaign that captured
  * nothing, and one of those is a fact while the other is an absence. So each
  * line carries a `populated` flag derived from whether the phase that fills it
@@ -25,7 +25,7 @@
  * ── Nothing here computes the waterfall ─────────────────────────────────────
  * §24.3 permits exactly one implementation, in `shared/money`, and both the
  * checkout preview and the close batch call it. A reconciliation view that
- * recomputed the 5% would be a second implementation whose whole job is to agree
+ * recomputed the 8% would be a second implementation whose whole job is to agree
  * with the first — so this reads the stored result and *compares* the parts,
  * which is what reconciling actually means.
  */
@@ -310,7 +310,7 @@ export async function readMoneyControls(
     // §24.4: the provisional amount resolves exactly once into earned plus
     // returned. Null while nothing is provisional — there is nothing to balance.
     provisionalReconciles: provisional > 0n ? resolved === provisional : null,
-    // §24.3: the 5% is taken from the pre-tax subtotal. Reported as a comparison
+    // §24.3: the 8% is taken from the pre-tax subtotal. Reported as a comparison
     // against what the reservations actually carry, never recomputed here.
     taxExcludedFromFees: captureRun
       ? campaign.salesTaxCapturedCents === BigInt(taxCheck?.taxCents ?? '0') &&

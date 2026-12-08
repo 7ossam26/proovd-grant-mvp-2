@@ -234,7 +234,7 @@ const workspace: WorkspaceState = {
     locked: false,
     separateStreamNote:
       'This is the one-off fee for listing your campaign, paid to Proovd. It is separate from the ' +
-      '5% Proovd keeps from what your campaign actually collects — that is charged later, only on ' +
+      '8% Proovd keeps from what your campaign actually collects — that is charged later, only on ' +
       'money you receive, and it is not part of this total.',
   },
   highEffort: {
@@ -822,7 +822,7 @@ const founderPayments: FounderPaymentStatusView = {
   eligibleShare: {
     exact: true,
     amountCents: '418080',
-    note: 'Captured pre-tax subtotal, less Proovd’s 5% and the finalized Creator compensation.',
+    note: 'Captured pre-tax subtotal, less Proovd’s 8% and the finalized Creator compensation.',
     basis: {
       rewardSubtotalCapturedCents: '528000',
       proovdFeeCents: '26400',

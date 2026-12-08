@@ -343,11 +343,11 @@ describe('drift — the close registers and kernels match the shared originals',
 
   it('the §24.3 capture ledger agrees with the one shared waterfall', () => {
     for (const subtotal of [1n, 99n, 2_500n, 4_001n, 1_000_000n]) {
-      for (const percent of [0, 20, 25, 50]) {
+      for (const percent of [0, 20, 25, 35, 50]) {
         const shared = computeWaterfall({ rewardSubtotalCents: subtotal, affiliatePercent: percent });
         const backend = captureLedger({
           rewardSubtotalCents: subtotal,
-          platformFeePercent: 5,
+          platformFeePercent: 8,
           provisionalAffiliatePercent: percent,
         });
         expect(backend.proovdFeeCents).toBe(shared.proovdFeeCents);

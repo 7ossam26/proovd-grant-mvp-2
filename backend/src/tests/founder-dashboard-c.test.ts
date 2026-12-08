@@ -262,7 +262,7 @@ describe('C1 — the roster payload, and what bounds a revision', () => {
     // surface renders them and decides nothing — a second copy of the matrix in
     // the browser would be a second answer to what the base is.
     expect(res.body.roster.terms).toMatchObject({
-      basePercent: 30,
+      basePercent: 35,
       ceilingPercent: 50,
       bidAllowed: true,
       fixedPaymentAllowed: true,

@@ -372,12 +372,12 @@ describe('§32.7 — the direct charge model, proved over one campaign', () => {
     expect(build!.entity).toBe(seeded.entity);
   });
 
-  it('reconciles the 5% and the provisional Creator amount against the pre-tax subtotal', async () => {
+  it('reconciles the 8% and the provisional Creator amount against the pre-tax subtotal', async () => {
     const row = await reservationRow(reservationId);
     // §24.3: sales tax is excluded from the platform fee and every Creator
     // percentage. The identity is over the SUBTOTAL, and the tax rides beside
     // it — a fee computed on the total is the classic version of this bug.
-    expect(row.proovdFeeCents).toBe((row.rewardSubtotalCents * 5n) / 100n);
+    expect(row.proovdFeeCents).toBe((row.rewardSubtotalCents * 8n) / 100n);
     // Unattributed, so nothing was provisioned for a Creator.
     expect(row.affiliateProvisionalCents).toBe(0n);
     expect(

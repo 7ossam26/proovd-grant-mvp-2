@@ -140,11 +140,11 @@ export function HowPaymentsWork() {
             items={[
               {
                 value: 'platform-fee',
-                head: 'The 5% campaign fee — paid by the founder',
+                head: 'The 8% campaign fee — paid by the founder',
                 body: (
                   <>
                     <p>
-                      Proovd takes 5% of the reward subtotal on each successful
+                      Proovd takes 8% of the reward subtotal on each successful
                       campaign charge. Sales tax is excluded from that
                       calculation. It comes out of what the founder receives; it
                       is not added to what you pay.

@@ -10,7 +10,7 @@
  * the picture beside its controls where there is room, a pill to choose how it fills its frame, and sliders on a pale
  * track that fills in mint, under their names.
  */
-import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { DEFAULT_THUMBNAIL_CROP, MAX_THUMBNAIL_ZOOM, type ThumbnailCrop } from '@proovd/shared';
 import { cropStyle } from './ShowcaseThumbnail.js';
 import './picture-crop.css';
@@ -21,7 +21,12 @@ import './picture-crop.css';
  * the foot of a written card. Active posts: a written card's tall strip at its right, a club's or a wide video's whole
  * wide card, or a video's tall card.
  */
-export const PICTURE_FRAMES = { card: 376 / 556.5, strip: 376 / 259.5, side: 121.55 / 176.8, wide: 325 / 176.8, tall: 379.83 / 681.19 } as const;
+export const PICTURE_FRAMES = {
+  card: 376 / 556.5, strip: 376 / 259.5, side: 121.55 / 176.8, wide: 325 / 176.8, tall: 379.83 / 681.19,
+  // A community's message (2026-12-04): Live Posts' picture panel, or the room under its words where it has some; and
+  // Active posts' room under its coloured band.
+  panel: 356 / 412.5, under: 356 / 285, band: 325 / 116.8,
+} as const;
 export type PictureFrame = keyof typeof PICTURE_FRAMES;
 /** The two places a dashboard draws a post's picture. */
 export type PictureLayout = 'live' | 'tile';
@@ -30,13 +35,16 @@ export const NO_CROPS: LayoutCrops = { live: null, tile: null };
 
 const WRITTEN = ['newsletter', 'course', 'newsletter_blog_operator', 'course_instructor'];
 const CLUBS = ['student', 'student_affiliate'];
+const COMMUNITIES = ['community', 'community_owner'];
 
 /**
  * The frames a post's picture is drawn in, in Live Posts and in Active posts, by the channel it went out on, or what
  * its affiliate is where it did not say: the cards FounderHomeCards draws each kind of post with.
  */
-export function pictureFramesOf(channel: string | null | undefined, kind?: string | null, url?: string | null): Record<PictureLayout, PictureFrame> {
+export function pictureFramesOf(channel: string | null | undefined, kind?: string | null, url?: string | null, words = false): Record<PictureLayout, PictureFrame> {
   const said = !channel || channel === 'other' ? kind ?? '' : channel;
+  // A community's message: its picture under its words where it has some (`words`), or filling its panel.
+  if (COMMUNITIES.includes(said)) return { live: words ? 'under' : 'panel', tile: 'band' };
   if (WRITTEN.includes(said)) return { live: 'strip', tile: 'side' };
   if (CLUBS.includes(said)) return { live: 'card', tile: 'wide' };
   const youtube = /(^|\.)(youtube\.com|youtu\.be)$/.test((() => { try { return new URL(url ?? '').hostname; } catch { return ''; } })());
@@ -89,6 +97,14 @@ export function LayoutCrop({ src, frames, crops, places = ['live', 'tile'], labe
   </div>;
 }
 
+/** The colour first offered around a picture shown whole: white, until another is chosen. */
+const FIRST_COLOUR = '#ffffff';
+
+/** A picture shown whole, with what is around it: a colour, the blurred copy, or the frame's own colour (null). */
+const aroundWith = (crop: ThumbnailCrop, backdrop: string | null): ThumbnailCrop => ({
+  fit: 'contain', x: crop.x, y: crop.y, zoom: crop.zoom, ...(backdrop ? { backdrop } : {}),
+});
+
 const SLIDERS = [
   { key: 'zoom', name: 'Zoom', min: 100, max: MAX_THUMBNAIL_ZOOM, said: (value: number) => `${(value / 100).toFixed(value % 100 === 0 ? 0 : 1)}×` },
   { key: 'x', name: 'Move left or right', min: 0, max: 100, said: (value: number) => (value < 45 ? 'Left' : value > 55 ? 'Right' : 'Middle') },
@@ -119,6 +135,29 @@ export function PictureCrop({ src, crop, frame, label = 'Frame the picture', dis
     onChange(next);
   };
   const settle = () => onSettle?.(latest.current);
+  // The picture's own shape, once it has loaded: where it already fits the frame one way, moving it that way needs a
+  // zoom (2026-12-04, the owner: "up and down doesn't move").
+  const [shape, setShape] = useState<number | null>(null);
+  const room = (key: 'x' | 'y'): boolean => {
+    if (shape === null || now.zoom > 100) return true;
+    const frameShape = PICTURE_FRAMES[frame];
+    return key === 'x' ? shape > frameShape * 1.002 : shape < frameShape / 1.002;
+  };
+  // The colour around a picture shown whole follows the picker as it moves, and is kept once the picker is closed.
+  const colourInput = useRef<HTMLInputElement>(null);
+  const settleRef = useRef(settle);
+  settleRef.current = settle;
+  const blurred = !fill && now.backdrop === 'blur';
+  const coloured = !fill && !!now.backdrop && now.backdrop !== 'blur';
+  const lastColour = useRef(coloured ? now.backdrop! : FIRST_COLOUR);
+  if (coloured) lastColour.current = now.backdrop!;
+  useEffect(() => {
+    const input = colourInput.current;
+    if (!input) return;
+    const kept = () => settleRef.current();
+    input.addEventListener('change', kept);
+    return () => input.removeEventListener('change', kept);
+  }, [coloured]);
 
   function start(event: PointerEvent<HTMLDivElement>) {
     const box = event.currentTarget;
@@ -154,7 +193,10 @@ export function PictureCrop({ src, crop, frame, label = 'Frame the picture', dis
         onPointerUp={end}
         onLostPointerCapture={end}
       >
-        <img src={src} alt="" draggable={false} style={cropStyle(now)} onError={onBroken} />
+        {/* The blurred copy while Proovd is making the one it keeps: the picture itself, blurred here. */}
+        {blurred && !now.blur ? <img className="picture-crop__backdrop" src={src} alt="" aria-hidden="true" draggable={false} /> : null}
+        <img className="picture-crop__picture" src={src} alt="" draggable={false} style={cropStyle(now)} onError={onBroken}
+          onLoad={event => { const { naturalWidth, naturalHeight } = event.currentTarget; if (naturalWidth && naturalHeight) setShape(naturalWidth / naturalHeight); }} />
       </div>
       <div className="picture-crop__controls">
         <div className="picture-crop__fit">
@@ -168,8 +210,10 @@ export function PictureCrop({ src, crop, frame, label = 'Frame the picture', dis
           <p className="picture-crop__hint">Drag the picture to move it, or use the sliders.</p>
           {SLIDERS.map(({ key, name, min, max, said }) => {
             const value = now[key];
-            return <label key={key} className="picture-crop__slider">
-              <span className="picture-crop__slider-head"><span>{name}</span><span className="picture-crop__value" aria-hidden="true">{said(value)}</span></span>
+            // Fitting the frame that way already, it rests until the picture is zoomed in, and says so.
+            const still = key !== 'zoom' && !room(key);
+            return <label key={key} className="picture-crop__slider" data-still={still || undefined}>
+              <span className="picture-crop__slider-head"><span>{name}</span><span className="picture-crop__value" aria-hidden="true">{still ? 'Zoom in to move it' : said(value)}</span></span>
               <input
                 className="picture-crop__range"
                 type="range"
@@ -177,8 +221,8 @@ export function PictureCrop({ src, crop, frame, label = 'Frame the picture', dis
                 max={max}
                 step={1}
                 value={value}
-                disabled={disabled}
-                aria-valuetext={key === 'zoom' ? `${value}%` : `${said(value)}, ${value}%`}
+                disabled={disabled || still}
+                aria-valuetext={key === 'zoom' ? `${value}%` : still ? 'It fits the frame this way: zoom in to move it' : `${said(value)}, ${value}%`}
                 style={{ '--fill': `${((value - min) / (max - min)) * 100}%` } as CSSProperties}
                 onChange={event => change({ ...now, [key]: Number(event.target.value) })}
                 onPointerUp={settle}
@@ -186,7 +230,32 @@ export function PictureCrop({ src, crop, frame, label = 'Frame the picture', dis
               />
             </label>;
           })}
-        </> : <p className="picture-crop__hint">The whole picture shows, with the frame's colour around it.</p>}
+        </> : <>
+          {/* What is around it (2026-12-04): a soft blurred copy of the picture, or a colour of Admin's choosing. */}
+          <div className="picture-crop__around">
+            <span className="picture-crop__around-name">Around the picture</span>
+            <div className="picture-crop__around-row">
+              <div className="picture-crop__modes" role="group" aria-label="Around the picture">
+                <button type="button" aria-pressed={blurred} disabled={disabled} onClick={() => { change(aroundWith(now, blurred ? null : 'blur')); settle(); }}>Blurred picture</button>
+                <button type="button" aria-pressed={coloured} disabled={disabled} onClick={() => { change(aroundWith(now, coloured ? null : lastColour.current)); settle(); }}>Colour</button>
+              </div>
+              {coloured ? <label className="picture-crop__colour">
+                <input
+                  ref={colourInput}
+                  type="color"
+                  value={now.backdrop}
+                  disabled={disabled}
+                  aria-label="Colour around the picture"
+                  onChange={event => change(aroundWith(now, event.target.value.toLowerCase()))}
+                />
+                <span aria-hidden="true">{now.backdrop!.toUpperCase()}</span>
+              </label> : null}
+            </div>
+          </div>
+          <p className="picture-crop__hint">{blurred
+            ? 'A soft, blurred copy of the picture fills the frame around it.'
+            : coloured ? 'The colour you choose fills the frame around the picture.' : 'The whole picture shows, with the frame\'s colour around it.'}</p>
+        </>}
       </div>
     </div>
   </div>;

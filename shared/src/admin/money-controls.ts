@@ -8,7 +8,7 @@
  * answers it, and says plainly which phase populates it — and the surface
  * renders a line with no data yet as **not yet populated**, never as a zero.
  *
- * A zero is a claim. "Proovd's 5% on this campaign is US$0.00" is true of a
+ * A zero is a claim. "Proovd's 8% on this campaign is US$0.00" is true of a
  * campaign that captured nothing and equally true of a campaign whose close
  * batch has not run, and those are not the same fact. §1.4 forbids implying an
  * answer the system does not have, which is the same reason §31.7 refuses to
@@ -93,7 +93,7 @@ export const MONEY_CONTROL_LINES: readonly MoneyControlLine[] = [
   },
   {
     key: 'proovd_fee',
-    label: "Proovd's 5%",
+    label: "Proovd's 8%",
     specRef: '§26.6, §24.3',
     ledgerColumns: ['proovd_fee_cents'],
     populatedBy: 'phase_18',

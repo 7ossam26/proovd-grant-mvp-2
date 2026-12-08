@@ -31,7 +31,7 @@
  *     outcomes are Admin's and stay Admin's.
  */
 
-import { and, desc, eq, inArray, ne } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
 import type { AuditWriter } from '../auth/audit.js';
 import { campaigns, campaignAffiliateAssociations } from '../db/schema/domain.js';
@@ -42,7 +42,7 @@ import { articleSummary, pictureCropOf, postStillAddress, stillForList, type Art
 import { keptXPost, xPostAddress, type KeptXPost } from '../affiliates/x-post.js';
 import { keptEpisode, type KeptEpisode } from '../affiliates/podcast-episode.js';
 import { pageVideoOf, type PageVideo } from '../affiliates/page-videos.js';
-import { askForPostIcons, postIconOf } from '../affiliates/post-icons-kept.js';
+import { askForPostIcons, postIconFor } from '../affiliates/post-icons-kept.js';
 import {
   founderPostAcknowledgements,
   type FounderPostAcknowledgement,
@@ -149,6 +149,10 @@ export async function listCreatorPosts(
       episode: creatorPostSubmissions.episode,
       chosenVideo: creatorPostSubmissions.chosenVideo,
       siteIcon: creatorPostSubmissions.siteIcon,
+      // Who made it, for a community post's icon where its own link gave none (2026-12-04).
+      makerKind: sql<string | null>`${affiliateProspects.subtype}::text`,
+      makerLink: affiliateProspects.channelReference,
+      makerIcons: affiliateProspects.siteIcons,
     })
     .from(creatorPostSubmissions)
     .innerJoin(
@@ -182,7 +186,7 @@ export async function listCreatorPosts(
     );
   const acknowledged = new Map(acks.map((a) => [a.submissionId, a.acknowledgedAt.toISOString()]));
   // Community posts' own icons not looked for yet (2026-12-03), kept in the background for the next look.
-  askForPostIcons(rows.map((row) => ({ id: row.submissionId, url: row.postUrl, channel: row.channel, siteIcon: row.siteIcon })));
+  askForPostIcons(rows.map((row) => ({ id: row.submissionId, url: row.postUrl, channel: row.channel, siteIcon: row.siteIcon, makerKind: row.makerKind })));
 
   return rows.map((row) => ({
     submissionId: row.submissionId,
@@ -207,7 +211,10 @@ export async function listCreatorPosts(
     ...(() => { const xPost = row.status === 'passed' ? keptXPost(row.xPost) : null; return xPost ? { xPost } : {}; })(),
     ...(() => { const episode = row.status === 'passed' ? keptEpisode(row.episode) : null; return episode ? { episode } : {}; })(),
     ...(() => { const chosenVideo = row.status === 'passed' ? pageVideoOf(row.chosenVideo) : null; return chosenVideo ? { chosenVideo } : {}; })(),
-    ...(() => { const siteIcon = postIconOf(row.siteIcon); return siteIcon ? { siteIcon } : {}; })(),
+    ...(() => {
+      const siteIcon = postIconFor({ url: row.postUrl, channel: row.channel, siteIcon: row.siteIcon }, { kind: row.makerKind, link: row.makerLink, siteIcons: row.makerIcons });
+      return siteIcon ? { siteIcon } : {};
+    })(),
   }));
 }
 

@@ -496,7 +496,9 @@ body:has(.tour-bar.is-here) .home__head-note { display:none; }
 .home-post--discord .home-live__play { fill:rgb(255 255 255 / 88%); }
 .home-post__message-caption { position:absolute; left:0; right:0; bottom:0; padding:calc(22 * var(--p)) calc(14 * var(--p)) calc(10 * var(--p)); background:linear-gradient(0deg, rgb(0 20 7 / 78%), rgb(0 20 7 / 0%)); color:#fafafa; font-size:calc(17 * var(--p)); font-weight:600; line-height:calc(22 * var(--p)); text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 /* A real community's message with no words of its own: the picture they handed in under the band. */
-.home-post .home-post__message-picture { position:absolute; left:0; right:0; top:calc(60 * var(--p)); bottom:0; width:100%; height:auto; object-fit:cover; }
+/* Exactly the room under the band (2026-12-04): sized by its own shape it hung past the card's foot, and how Admin
+   framed it for Active posts did nothing. */
+.home-post .home-post__message-picture { position:absolute; left:0; right:0; top:calc(60 * var(--p)); bottom:0; width:100%; height:calc(100% - 60 * var(--p)); max-width:none; object-fit:cover; }
 /* A video in Active posts carries Live Posts' play mark, at the card's own size. */
 .home-post .home-live__play { left:50%; top:50%; width:calc(30 * var(--p)); height:calc(33.5 * var(--p)); transform:translate(-50%, -50%); transition:scale .3s cubic-bezier(.34, 1.56, .64, 1); }
 .home-post:hover .home-live__play { scale:1.12; }

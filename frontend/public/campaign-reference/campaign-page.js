@@ -316,7 +316,7 @@ window.__dcUpdate('Main', 'js', class CampaignPage extends window.DCLogic {
     const list = saved ? saved.map((item) => ({ title: item.title || '', short: day(item.date, 'short'), long: day(item.date, 'long'), lead: item.lead || '', body: item.body || '' })) : [
       { title: 'A closer look at the editor', short: '10 Oct', long: 'Saturday, October 10, 2026', lead: 'The screenshots show vertical framing, trimming, and editable captions.', body: 'Have a look through the gallery to see each part of the workflow.' },
       { title: 'Your clips. Your call.', short: '8 Oct', long: 'Thursday, October 8, 2026', lead: 'Choose what to keep from your own Twitch channel.', body: 'Download a keeper, shape the frame, and finish the captions before you export.' },
-      { title: 'Start small. Follow the build.', short: '7 Oct', long: 'Wednesday, October 7, 2026', lead: 'Reserve now, with the $3 fee charged only if the campaign reaches its goal.', body: 'The balance comes later, after the promised release is real and usable and you confirm the payment.' }
+      { title: 'Start small. Follow the build.', short: '7 Oct', long: 'Wednesday, October 7, 2026', lead: 'Reserve now, with the $3 fee charged only if the campaign reaches its goal.', body: 'The plan’s price comes later, after the promised release is real and usable and you confirm the payment.' }
     ];
     const u = Math.min(this.state.update, Math.max(0, list.length - 1));
     const updates = list.map((item, n) => ({

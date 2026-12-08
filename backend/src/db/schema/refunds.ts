@@ -60,7 +60,7 @@ export const refundCauseAllocations = pgTable(
     caseKind: text('case_kind').notNull(),
     /** One of the five §24.8 causes (CHECK-pinned in 0032). */
     cause: text('cause').notNull(),
-    /** What happens to Proovd's 5% on this case (§24.8). */
+    /** What happens to Proovd's 8% on this case (§24.8). */
     proovdFeeTreatment: text('proovd_fee_treatment').notNull(),
     /** How the attributed Creator's money is treated (§24.8, §22.1). */
     affiliateTreatment: text('affiliate_treatment').notNull(),

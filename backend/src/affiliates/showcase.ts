@@ -535,11 +535,11 @@ const BROWSER = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (K
 const WAIT_MS = 8000;
 
 /** A fetch that gives up, and never throws: null is "it did not answer". */
-async function reach(fetcher: PublicFetch, url: string, headers: Record<string, string> | null = {}) {
+async function reach(fetcher: PublicFetch, url: string, headers: Record<string, string> | null = {}, waitMs = WAIT_MS) {
   try {
     const response = await Promise.race([
       fetcher(url, headers === null ? {} : { headers: { 'user-agent': BROWSER, 'accept-language': 'en', ...headers } }),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), WAIT_MS)),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), waitMs)),
     ]);
     return response && response.ok ? response : null;
   } catch {
@@ -1177,11 +1177,15 @@ export async function findAppleShow(name: string, latest: string | null, fetcher
  * whole episode's sound to play from the card. A Spotify link is read from Spotify's embed of it, and its sound found
  * by the same title among its show's episodes in Apple's directory; an Apple link from Apple alone. Null where the
  * link is not an episode's or nothing could be read; an episode whose sound is not found keeps the rest.
+ *
+ * `waitMs` is how long each answer is waited for. Apple's directory can take longer than the usual eight seconds to
+ * begin a show's list of 200 episodes (seen 2026-12-08); the Founder's matches, which ask for one while a Founder looks,
+ * wait longer.
  */
-export async function readKeptEpisode(raw: unknown, fetcher: PublicFetch = defaultFetch): Promise<KeptEpisode | null> {
+export async function readKeptEpisode(raw: unknown, fetcher: PublicFetch = defaultFetch, waitMs = WAIT_MS): Promise<KeptEpisode | null> {
   if (typeof raw !== 'string') return null;
   const lookup = async (showId: string): Promise<unknown> => {
-    const response = await reach(fetcher, `${APPLE_DIRECTORY}/lookup?id=${showId}&media=podcast&entity=podcastEpisode&limit=${MOST_EPISODES}`);
+    const response = await reach(fetcher, `${APPLE_DIRECTORY}/lookup?id=${showId}&media=podcast&entity=podcastEpisode&limit=${MOST_EPISODES}`, {}, waitMs);
     try {
       return response ? (JSON.parse(await response.text()) as unknown) : null;
     } catch {
@@ -1195,12 +1199,12 @@ export async function readKeptEpisode(raw: unknown, fetcher: PublicFetch = defau
   }
   const id = spotifyEpisodeId(raw);
   if (!id) return null;
-  const page = await reach(fetcher, `https://open.spotify.com/embed/episode/${id}`);
+  const page = await reach(fetcher, `https://open.spotify.com/embed/episode/${id}`, {}, waitMs);
   const said = page ? readSpotifyEpisode(await page.text().catch(() => '')) : null;
   if (!said) return null;
   let found: KeptEpisode | null = null;
   if (said.show) {
-    const search = await reach(fetcher, `${APPLE_DIRECTORY}/search?media=podcast&entity=podcast&limit=10&term=${encodeURIComponent(said.show.slice(0, 120))}`);
+    const search = await reach(fetcher, `${APPLE_DIRECTORY}/search?media=podcast&entity=podcast&limit=10&term=${encodeURIComponent(said.show.slice(0, 120))}`, {}, waitMs);
     let results: unknown[] = [];
     try {
       const json: unknown = search ? JSON.parse(await search.text()) : null;

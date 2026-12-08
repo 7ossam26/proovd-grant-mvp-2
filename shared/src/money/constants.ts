@@ -35,11 +35,25 @@ export const LISTING_FEE_MAX_DISCOUNT_CENTS = 1000n;
 /** §6: Minimum listing fee: US$25. */
 export const LISTING_FEE_MIN_CENTS = 2500n;
 
-/** §6: Platform fee: 5% of captured pre-tax reward subtotal. */
-export const PLATFORM_FEE_PERCENT = 5;
+/**
+ * §6: Platform fee: 8% of captured pre-tax reward subtotal. The owner set the campaign split to 57 / 35 / 8 (Founder /
+ * Creators / Proovd) on 2026-12-04; it was 5% before.
+ */
+export const PLATFORM_FEE_PERCENT = 8;
 
-/** §6: Base Affiliate percentage: 30%. */
-export const AFFILIATE_BASE_PERCENT_STANDARD = 30;
+/** §6: Base Affiliate percentage: 35% (30% before 2026-12-04). */
+export const AFFILIATE_BASE_PERCENT_STANDARD = 35;
+
+/**
+ * §6: the buyer's reservation fee (2026-12-04, the owner): US$3, charged only when an Idea Campaign reaches its goal,
+ * on top of the plan's price and never refunded. US$1 goes to Proovd for processing and US$2 to the Creator whose
+ * link brought the buyer in; with no Creator behind the buyer, Proovd keeps the whole US$3. The Founder gets none of
+ * it. Nothing charges or splits it yet: the close batch still charges the plan's whole total
+ * at close, and the backend's checkout restates the US$3 as `HOLD_CENTS`.
+ */
+export const RESERVATION_FEE_CENTS = 300n;
+export const RESERVATION_FEE_PROOVD_CENTS = 100n;
+export const RESERVATION_FEE_CREATOR_CENTS = 200n;
 
 /**
  * §6: 20% when an accepted Product-Campaign fixed Creator payment exists.

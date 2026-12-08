@@ -1,5 +1,5 @@
 /**
- * §33.8.1 — the Proovd 5% and every Creator percentage exclude tax; the Idea
+ * §33.8.1 — the Proovd 8% and every Creator percentage exclude tax; the Idea
  * threshold and the campaign cap use pre-tax figures (§24.3).
  *
  * The exclusion is structural: `computeWaterfall` has no tax parameter, so
@@ -18,22 +18,22 @@ import { MoneyRuleError } from './errors.js';
 
 describe('money waterfall (§24.3, §33.8.1)', () => {
   it('computes the §24.3 waterfall on the pre-tax subtotal', () => {
-    // $100.00 reward, 30% attributed Creator.
-    const w = computeWaterfall({ rewardSubtotalCents: 10_000n, affiliatePercent: 30 });
-    expect(w.proovdFeeCents).toBe(500n); // 5% × $100
-    expect(w.affiliateCompensationCents).toBe(3_000n); // 30% × $100
-    expect(w.founderGrossShareCents).toBe(6_500n);
+    // $100.00 reward, 35% attributed Creator (the 57 / 35 / 8 split).
+    const w = computeWaterfall({ rewardSubtotalCents: 10_000n, affiliatePercent: 35 });
+    expect(w.proovdFeeCents).toBe(800n); // 8% × $100
+    expect(w.affiliateCompensationCents).toBe(3_500n); // 35% × $100
+    expect(w.founderGrossShareCents).toBe(5_700n);
   });
 
-  it('excludes sales tax from the 5% and the Creator percentage — structurally', () => {
+  it('excludes sales tax from the 8% and the Creator percentage — structurally', () => {
     const subtotal = 10_000n;
     // Identical subtotal under three different tax regimes: the waterfall
     // cannot see tax, so every figure must be identical.
     for (const taxCents of [0n, 825n, 999_999n]) {
-      const w = computeWaterfall({ rewardSubtotalCents: subtotal, affiliatePercent: 30 });
-      expect(w.proovdFeeCents).toBe(500n);
-      expect(w.affiliateCompensationCents).toBe(3_000n);
-      expect(w.founderGrossShareCents).toBe(6_500n);
+      const w = computeWaterfall({ rewardSubtotalCents: subtotal, affiliatePercent: 35 });
+      expect(w.proovdFeeCents).toBe(800n);
+      expect(w.affiliateCompensationCents).toBe(3_500n);
+      expect(w.founderGrossShareCents).toBe(5_700n);
       // Tax appears only in the charge amount.
       expect(computeTotalCaptured(subtotal, taxCents)).toBe(subtotal + taxCents);
     }
@@ -42,7 +42,7 @@ describe('money waterfall (§24.3, §33.8.1)', () => {
   it('sums exactly: fee + compensation + founder gross = subtotal, no lost cent', () => {
     // Odd subtotals where floor rounding matters.
     for (const subtotal of [1n, 33n, 99n, 101n, 12_345n, 9_999_999n]) {
-      for (const pct of [0, 20, 30, 50]) {
+      for (const pct of [0, 20, 30, 35, 50]) {
         const w = computeWaterfall({ rewardSubtotalCents: subtotal, affiliatePercent: pct });
         expect(w.proovdFeeCents + w.affiliateCompensationCents + w.founderGrossShareCents).toBe(
           subtotal,
@@ -54,7 +54,7 @@ describe('money waterfall (§24.3, §33.8.1)', () => {
   it('pays 0 Creator compensation on an unattributed charge', () => {
     const w = computeWaterfall({ rewardSubtotalCents: 10_000n, affiliatePercent: 0 });
     expect(w.affiliateCompensationCents).toBe(0n);
-    expect(w.founderGrossShareCents).toBe(9_500n);
+    expect(w.founderGrossShareCents).toBe(9_200n);
   });
 
   it('rejects a percentage above the 50% ceiling and non-bigint amounts', () => {

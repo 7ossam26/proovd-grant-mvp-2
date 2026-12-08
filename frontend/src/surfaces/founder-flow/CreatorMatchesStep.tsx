@@ -40,18 +40,20 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { flushSync } from 'react-dom';
 import { useParams } from 'react-router';
 import { Dialog } from 'radix-ui';
-import { CHANNEL_PLATFORMS, COMMUNITY_NAMES, SHOWCASE_LIMITS, cardStatVisible, type CardStatKey, channelPlatformOf, compactAudience, hasShowcase, readVideoAddress, readingMinutes, type ChannelPlatform, type ShowcaseChannel, type ShowcaseCommunity, type ShowcasePost } from '@proovd/shared';
+import { CHANNEL_PLATFORMS, COMMUNITY_NAMES, SHOWCASE_LIMITS, cardStatVisible, type CardStatKey, channelPlatformOf, compactAudience, hasShowcase, readVideoAddress, readingMinutes, type ChannelPlatform, type ShowcaseChannel, type ShowcasePost } from '@proovd/shared';
 import { showcaseSlides, slideKey, type ShowcaseSlide as Slide } from '../../lib/showcaseOrder.js';
-import { cropStyle, ShowcaseThumbnail } from '../../components/ShowcaseThumbnail.js';
+import { ShowcaseThumbnail } from '../../components/ShowcaseThumbnail.js';
 import { useChannelTotalRows } from '../../components/ChannelTotals.js';
 import { ExpandImageIcon, ShowcaseImageViewer } from './ShowcaseImageViewer.js';
-import { XPostCard } from './XPostCard.js';
+import { CARD, CourseFace, EpisodeCard, MessageCardFace, PictureFace, PostFace, TikTokPlayer, XPostButton, messageLook, messageStage, postDate, tikTokPlayer } from './MatchFaces.js';
 import { ChannelLogo } from '../../components/ChannelLogo.js';
 import { PostBody } from '../../components/PostBody.js';
 import { motionLive } from '../../components/anim.js';
 import { decideMatch, fetchMatches, requestMeeting, type FounderMatch } from '../founder/api.js';
 import { OpenIcon } from '../founder/FounderHomeHead.js';
-import { PlayTriangle, PodcastControls, playerAddress } from '../founder/FounderHomeLivePosts.js';
+import { PlayTriangle, playerAddress } from '../founder/FounderHomeLivePosts.js';
+import { stopDiscs } from '../founder/FounderHomeDisc.js';
+import { PostStage, type StageItem } from '../founder/FounderHomeStage.js';
 import { spotifyListenerLabel } from '../../lib/spotifyAudience.js';
 import { isTotalFollowers, manualAudience, namesAudience } from '../../lib/audienceStats.js';
 import { FlowPage, useFlowNav } from './FlowPage.js';
@@ -68,20 +70,6 @@ import './creator-matches-summary.css';
 
 /** How many of Admin's numbers the column holds, beside the audience and the share: as many as Admin can record. */
 const MOST_STATS = SHOWCASE_LIMITS.stats;
-
-/** Each community's own colour, as its message card is drawn on, and the colour its mark takes there. */
-const COMMUNITY_TONES: Record<ShowcaseCommunity, { ground: string; mark: string }> = {
-  // Discord's is the dashboard's own message card's.
-  discord: { ground: '#5966f2', mark: '#fff' },
-  reddit: { ground: '#ff4500', mark: '#fff' },
-  twitch: { ground: '#9742ff', mark: '#fff' },
-  youtube: { ground: '#ff0015', mark: '#fff' },
-  tiktok: { ground: '#000', mark: '#fff' },
-  kick: { ground: '#53fc18', mark: '#000' },
-  instagram: { ground: '#df2c70', mark: '#fff' },
-  facebook: { ground: '#1877f2', mark: '#fff' },
-  x: { ground: '#000', mark: '#fff' },
-};
 
 /** Another platform they are on: what it is called, and what its audience is. */
 const PLATFORM_WORDS_OF: Record<ChannelPlatform, { name: string; audience: string }> = {
@@ -207,13 +195,6 @@ export function metricRows(creator: CreatorMatch): MetricRow[] {
 
 /* ── Their work, as the dashboard's Live Posts cards ──────────────────────── */
 
-/** `2026-06-23T15:00:00Z` → `Jun 23, 2026`, as the dashboard's post card dates one. */
-const postDate = (value: string | null): string | null => {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-};
-
 const PLATFORM_WORDS: Record<string, string> = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram', spotify: 'Spotify', apple: 'Apple Podcasts' };
 /** A podcast's piece of work is an episode, heard, where the rest are videos, watched. */
 const isHeard = (platform: string): boolean => platform === 'spotify' || platform === 'apple';
@@ -223,8 +204,6 @@ const pieceWord = (platform: string): string => (isHeard(platform) ? 'Episode' :
 const SMALL_PHOTO = 240;
 /** How long a piece shows before the next one does, where they play by themselves: the campaign page's own six and a half seconds. */
 const PIECE_MS = 6500;
-/** Where the lines standing for a post's text sit on its card, as the dashboard's post card draws them. */
-const POST_LINES = [385.5, 420.5, 456.5];
 
 /** What one piece is called among theirs: `Video 2 of 7`, `Post 1`, `Course`. */
 function slideLabel(item: Slide, slides: readonly Slide[]): string {
@@ -239,113 +218,86 @@ function slideLabel(item: Slide, slides: readonly Slide[]): string {
  * What one piece of their work draws as: the dashboard's Live Posts card for its kind, and the shape its frame takes.
  * The desktop's one-at-a-time frame and the phone's row of them both draw each piece with this.
  */
-function slideFace(slide: Slide, creator: CreatorMatch, { playing, onPlay, onRead, onPlaying }: {
+function slideFace(slide: Slide, creator: CreatorMatch, { playing, onPlay, onRead, onPlaying, onStage }: {
   playing: boolean; onPlay: () => void; onRead: (post: ShowcasePost) => void; onPlaying: (playing: boolean) => void;
+  /** Opens a piece big, in the dashboard's post viewer. */
+  onStage: (item: StageItem) => void;
 }): { inside: ReactNode; shape: string } {
   let inside: ReactNode;
   let shape: string = slide.kind;
+  // Each is the dashboard's own card for its kind (2026-12-08, the owner: "I want the new formats like the dashboard ones").
   if (slide.kind === 'course') {
-    const card = 'creator-matches__card home-live__media';
-    const face = <>
-      <img className="creator-matches__course-image" src={slide.cover} alt="Course cover" draggable="false" />
-      <span className="creator-matches__course-caption">
-        {slide.title && <small>Course</small>}
-        <span className="creator-matches__course-name">{slide.url && <span className="affiliate-site-mark"><ChannelLogo platform="course" url={slide.url} icon={keptIcon(creator, slide.url)} /></span>}<strong>{slide.title || 'Course'}</strong></span>
-      </span>
-    </>;
+    // The dashboard's course card: whose it is, its title, and its cover across the foot. Pressed, it opens the course.
+    const card = `${CARD} home-live__media--outlined`;
+    const face = <CourseFace title={slide.title} cover={slide.cover} by={creator.name} />;
     inside = slide.url && /^https?:\/\//i.test(slide.url)
       ? <a key="course" className={card} href={slide.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${slide.title || 'course'} in a new tab`}>{face}</a>
-      : <div key="course" className={card}>{face}</div>;
+      : <div key="course" className={card} role="group" aria-label={slide.title || 'Course'}>{face}</div>;
   } else if (slide.kind === 'picture') {
-    inside = <div key={slide.src.slice(-48)} className="creator-matches__card home-live__media">
-      <img className="creator-matches__fill" src={slide.src} style={cropStyle(slide.crop)} alt={`${creator.name}, picture ${slide.number}`} draggable="false" />
-      {/* Words written on it, as the dashboard's club card has: white, across a shade at its top. */}
-      {slide.caption ? <>
-        <span className="home-live__shade" />
-        <span className="creator-matches__on-ground home-live__on-photo">{slide.caption}</span>
-      </> : null}
+    // The dashboard's club card: the picture filling the card, and what Admin wrote on it across its top.
+    inside = <div key={slide.src.slice(-48)} className={CARD} role="group" aria-label={`${creator.name}, picture ${slide.number}`}>
+      <PictureFace src={slide.src} caption={slide.caption} crop={slide.crop} />
     </div>;
   } else if (slide.kind === 'message' && slide.message.community === 'x') {
-    inside = <XPostCard key={slideKey(slide)} message={slide.message} fallbackAuthor={creator.handle} onPlaying={onPlaying} />;
+    // X's own dark post, as the dashboard draws one. Pressed, it opens big, its videos playing there.
+    inside = <XPostButton key={slideKey(slide)} message={slide.message} by={creator.name} onOpen={onStage} />;
   } else if (slide.kind === 'message') {
-    // The dashboard's message card: the community's mark on its own colour, then, on the page under it, their
-    // picture there, the name it was posted under and its words. One with an address of its own opens there.
+    // The dashboard's message card: the community's mark on its own colour, and the message beside who sent it.
     const { message } = slide;
-    const where = COMMUNITY_NAMES[message.community];
-    const tone = COMMUNITY_TONES[message.community];
-    const face = <>
-      <span className="creator-matches__community-mark" style={{ '--mark': `url(/assets/community/${message.community}.svg)` } as CSSProperties} aria-hidden="true" />
-      <span className="home-live__discord-panel" />
-      {message.photo ? <img className="home-live__discord-avatar" src={message.photo} alt="" draggable="false" /> : null}
-      {message.username ? <span className="creator-matches__message-name" data-alone={!message.photo || undefined}>{message.username}</span> : null}
-      <span className="creator-matches__message-text" data-long={message.text.length > 150 || undefined} data-first={(!message.photo && !message.username) || undefined}>“{message.text}”</span>
-    </>;
-    const card = 'creator-matches__card home-live__media home-live__media--discord';
-    const look = { '--community': tone.ground, '--on-community': tone.mark } as CSSProperties;
-    inside = message.url
-      ? <a key={`${message.community}:${message.text.slice(0, 48)}`} className={card} data-kind="message" style={look} href={message.url} target="_blank" rel="noopener noreferrer" aria-label={`${message.username ?? 'Their'} post on ${where}, opens in a new tab`}>{face}</a>
-      : <div key={`${message.community}:${message.text.slice(0, 48)}`} className={card} data-kind="message" style={look} role="group" aria-label={`Message on ${where}`}>{face}</div>;
+    const { look, style, own } = messageLook(message);
+    inside = <button key={slideKey(slide)} type="button" className={`${CARD} ${look}`} data-kind="message" data-own-mark={own || undefined} style={style}
+      aria-label={`Open the message on ${COMMUNITY_NAMES[message.community]}`} onClick={() => onStage(messageStage(message, creator.name))}>
+      <MessageCardFace message={message} by={creator.name} />
+    </button>;
   } else if (slide.kind === 'post') {
-    // The dashboard's post card: its title large, its date, and lines standing for its text. Pressed, it opens whole to read.
+    // The dashboard's written card: where it is from, its title, its date and its picture. Pressed, it opens whole to read.
     const { post } = slide;
-    const date = postDate(post.publishedAt);
-    inside = <button key={post.url} type="button" className="creator-matches__card home-live__media home-live__media--outlined" aria-label={`Read ${post.title}`} onClick={() => onRead(post)}>
-      <span className="creator-matches__post-head">
-        <span className="creator-matches__post-title">{post.title}</span>
-        {date ? <span className="creator-matches__post-date">{date}</span> : null}
-      </span>
-      {post.cover ? <img className="creator-matches__article-cover" src={post.cover} alt="" /> : POST_LINES.map(top => <span key={top} className="home-live__line" style={{ '--ly': top } as CSSProperties} />)}
-      <span className="creator-matches__post-read">{post.body.length ? `Read the post · ${readingMinutes(post.body)} min` : "View article"}</span>
+    inside = <button key={post.url} type="button" className={`${CARD} home-live__media--outlined`} aria-label={`Read ${post.title}`} onClick={() => onRead(post)}>
+      <PostFace post={post} by={creator.name} />
     </button>;
   } else {
     const { video } = slide;
     const address = readVideoAddress(video.url);
     const name = video.title ?? `${PLATFORM_WORDS[video.platform] ?? ''} ${pieceWord(video.platform).toLowerCase()} ${slide.number}`.trim();
+    if (isHeard(video.platform)) {
+      // The dashboard's CD: it plays the whole episode itself, in the page (2026-12-08).
+      shape = 'episode';
+      inside = <EpisodeCard key={video.url} video={video} name={name} by={creator.name} onPlaying={onPlaying} />;
+      return { inside, shape };
+    }
     const native = address?.native || video.url.startsWith('data:video/mp4;base64,');
+    // TikTok's player plays a post of pictures too, one after another, so it is played here rather than sent to TikTok.
+    const embed = address?.embed ?? (address?.platform === 'tiktok' && address.id ? tikTokPlayer(address.id) : null);
+    // The dashboard's video card: the still edge to edge under the play mark. Played, its platform's own player fills the card.
+    const face = video.thumbnail
+      ? <ShowcaseThumbnail key={video.thumbnail} video={video} />
+      // One with no still of its own is named on the card's dark ground, as a photo's title is set on its shade.
+      : <span className="creator-matches__on-ground home-live__on-photo">{name}</span>;
+    const platform = address?.platform ?? video.platform;
     const player = playing && native
       ? <video className="creator-matches__player" src={video.url} controls playsInline autoPlay preload="metadata" aria-label={name} />
-      : playing && address?.embed
+      : playing && embed && platform === 'tiktok'
+      ? <TikTokPlayer src={playerAddress(embed, 'tiktok')} title={name} url={video.url} still={face} />
+      : playing && embed
       ? <iframe
           className="creator-matches__player"
-          data-platform={video.platform}
-          src={playerAddress(address.embed, video.platform)}
+          data-platform={platform}
+          src={playerAddress(embed, platform)}
           title={name}
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
         />
       : null;
-    if (isHeard(video.platform)) {
-      // The dashboard's podcast card: the episode's art over the player's controls. Played, its platform's own player stands in their place.
-      shape = 'episode';
-      const face = <>
-        <span className="home-live__cover">
-          {video.thumbnail ? <ShowcaseThumbnail key={video.thumbnail} video={video} /> : <span className="creator-matches__blank"><ChannelLogo platform={video.platform} /></span>}
-        </span>
-        {player ?? <PodcastControls />}
-      </>;
-      const card = 'creator-matches__card home-live__media home-live__media--outlined';
-      inside = player
-        ? <div key={video.url} className={card} data-kind="episode" data-platform={video.platform} data-playing="true">{face}</div>
-        : address?.embed
-          ? <button key={video.url} type="button" className={card} data-kind="episode" data-platform={video.platform} aria-label={`Play ${name}`} onClick={onPlay}>{face}</button>
-          : <a key={video.url} className={card} data-kind="episode" data-platform={video.platform} href={video.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${name}, in a new tab`}>{face}</a>;
-    } else {
-      // The dashboard's video card: the still edge to edge under the play mark. Played, its platform's own player fills the card.
-      const face = video.thumbnail
-        ? <ShowcaseThumbnail key={video.thumbnail} video={video} />
-        // One with no still of its own is named on the card's dark ground, as a photo's title is set on its shade.
-        : <span className="creator-matches__on-ground home-live__on-photo">{name}</span>;
-      const card = 'creator-matches__card home-live__media';
-      inside = player
-        ? <div key={video.url} className={card} data-kind="video" data-playing="true">{player}</div>
-        : address?.embed || native
-          ? <button key={video.url} type="button" className={card} data-kind="video" aria-label={`Play ${name}`} onClick={onPlay}>{face}<PlayTriangle /></button>
-          : <a key={video.url} className={card} data-kind="video" href={video.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${name}, in a new tab`}>
-              {face}
-              <span className="creator-matches__open-mark" aria-hidden="true"><OpenIcon /></span>
-            </a>;
-    }
+    const card = CARD;
+    inside = player
+      ? <div key={video.url} className={card} data-kind="video" data-playing="true">{player}</div>
+      : embed || native
+        ? <button key={video.url} type="button" className={card} data-kind="video" aria-label={`Play ${name}`} onClick={onPlay}>{face}<PlayTriangle /></button>
+        : <a key={video.url} className={card} data-kind="video" href={video.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${name}, in a new tab`}>
+            {face}
+            <span className="creator-matches__open-mark" aria-hidden="true"><OpenIcon /></span>
+          </a>;
   }
   return { inside, shape };
 }
@@ -410,7 +362,8 @@ function PostReader({ creator, reading, onClose }: { creator: CreatorMatch; read
   says so to every player on the page, and each takes its video down: a platform's player only stops by leaving.
 */
 const HUSH = 'proovd:creator-media-hush';
-const hushMedia = () => window.dispatchEvent(new Event(HUSH));
+// An episode's CD plays its own sound, so it is stopped as the dashboard stops one.
+const hushMedia = () => { window.dispatchEvent(new Event(HUSH)); stopDiscs(); };
 function useHush(stop: () => void) {
   useEffect(() => {
     window.addEventListener(HUSH, stop);
@@ -425,6 +378,8 @@ function ProfileMedia({ creator, startPaused }: { creator: CreatorMatch; startPa
   useHush(useCallback(() => setPlaying(false), []));
   // A post being read, whole, over the page.
   const [reading, setReading] = useState<ShowcasePost | null>(null);
+  // A piece opened big in the dashboard's post viewer: a post on X, a community's message.
+  const [staged, setStaged] = useState<StageItem | null>(null);
   const [expanded, setExpanded] = useState(false);
   const expandButton = useRef<HTMLButtonElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -440,6 +395,7 @@ function ProfileMedia({ creator, startPaused }: { creator: CreatorMatch; startPa
     if (kept < 0) {
       setPlaying(false);
       setReading(null);
+      setStaged(null);
       setExpanded(false);
     }
     came.current = 0;
@@ -474,7 +430,7 @@ function ProfileMedia({ creator, startPaused }: { creator: CreatorMatch; startPa
   const [auto, setAuto] = useState(!startPaused);
   const canPlay = slides.length > 1 && motionLive();
   const holding = useRef({ auto, playing, reading: reading !== null });
-  holding.current = { auto, playing, reading: reading !== null || expanded };
+  holding.current = { auto, playing, reading: reading !== null || expanded || staged !== null };
   useEffect(() => {
     const target = pill.current?.querySelector<HTMLElement>('[aria-current="true"] .creator-matches__dot-fill');
     if (!canPlay || !target || typeof target.animate !== 'function') return;
@@ -506,7 +462,7 @@ function ProfileMedia({ creator, startPaused }: { creator: CreatorMatch; startPa
   // Nothing of theirs to show yet: their own picture stands in the card, in the same shape.
   if (!slide) return <div className="creator-matches__portrait" data-slide="photo"><PortraitCard creator={creator} /></div>;
 
-  const { inside, shape } = slideFace(slide, creator, { playing, onPlay: () => setPlaying(true), onRead: setReading, onPlaying: setPlaying });
+  const { inside, shape } = slideFace(slide, creator, { playing, onPlay: () => setPlaying(true), onRead: setReading, onPlaying: setPlaying, onStage: setStaged });
 
   return <>
     <div className="creator-matches__portrait" ref={frame} data-slide={shape}>
@@ -559,6 +515,7 @@ function ProfileMedia({ creator, startPaused }: { creator: CreatorMatch; startPa
     </div>}
     {/* A post, whole, to read and scroll through without leaving the page. */}
     <PostReader creator={creator} reading={reading} onClose={() => setReading(null)} />
+    <PostStage item={staged} onClose={() => setStaged(null)} />
   </>;
 }
 
@@ -663,6 +620,7 @@ function PhoneShelf({ creator }: { creator: CreatorMatch }) {
   const [playing, setPlaying] = useState<number | null>(null);
   useHush(useCallback(() => setPlaying(null), []));
   const [reading, setReading] = useState<ShowcasePost | null>(null);
+  const [staged, setStaged] = useState<StageItem | null>(null);
   const [expanded, setExpanded] = useState<number | null>(null);
   const expandButton = useRef<HTMLButtonElement | null>(null);
   const slots = useRef<(HTMLLIElement | null)[]>([]);
@@ -676,6 +634,7 @@ function PhoneShelf({ creator }: { creator: CreatorMatch }) {
           onPlay: () => setPlaying(k),
           onRead: setReading,
           onPlaying: on => setPlaying(now => (on ? k : now === k ? null : now)),
+          onStage: setStaged,
         });
         return <li key={slideKey(slide)} className="cmp__slot" data-slide={shape} aria-label={slideLabel(slide, slides)} ref={node => { slots.current[k] = node; }}>
           {inside}
@@ -692,6 +651,7 @@ function PhoneShelf({ creator }: { creator: CreatorMatch }) {
       description={open.kind === 'picture' ? open.caption : open.description ?? ''}
       trigger={expandButton} origin={slots.current[expanded]?.querySelector('img') ?? null} onClose={() => setExpanded(null)} />}
     <PostReader creator={creator} reading={reading} onClose={() => setReading(null)} />
+    <PostStage item={staged} onClose={() => setStaged(null)} />
   </>;
 }
 

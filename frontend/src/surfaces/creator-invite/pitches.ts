@@ -14,11 +14,17 @@ import { billingFromSaved } from '../founder-flow/billing.js';
 import type { PreviewPlan } from '../founder-flow/PlansPreview.js';
 import { creatorDetailsWith, leaderboardWith, moneyProgressAt } from '../founder/founder-home-data.js';
 import { tourNote } from '../tour/tour.js';
-import type { ThumbnailCrop } from '@proovd/shared';
+import { RESERVATION_FEE_CREATOR_CENTS, type ThumbnailCrop } from '@proovd/shared';
 import type { Invite } from './invite.js';
 
 /** Every affiliate makes the same share of each sale through their link. */
 export const CREATOR_SHARE = 35;
+
+/**
+ * And the same dollars on each reservation through their link: their $2 of the buyer's $3 fee (2026-12-04, the
+ * owner: "$1 to proovd for processing and $2 to the affiliate that brought in the user").
+ */
+export const CREATOR_RESERVATION_BONUS = Number(RESERVATION_FEE_CREATOR_CENTS) / 100;
 
 export type Effort = 'Easy' | 'Medium' | 'Hard';
 export const EFFORT_FILL: Record<Effort, number> = { Easy: 0.19, Medium: 0.5, Hard: 0.82 };
@@ -42,7 +48,10 @@ export interface Pitch {
   bonus?: number;
   /** What they asked the Founder from this campaign's page, newest first, with each answer (2026-11-29). */
   requests?: readonly CreatorRequest[];
-  /** Dollars on every reservation, when the campaign pays one. */
+  /**
+   * Dollars on every reservation through their link: `CREATOR_RESERVATION_BONUS` on every sample. A real pitch keeps
+   * null until the server pays the $2 (nothing charges the buyer's $3 yet), so no real creator is promised it early.
+   */
   reservationBonus: number | null;
   effort: Effort | null;
   /** Sample cover art; playable interviews come from the recording in media. */
@@ -196,7 +205,7 @@ const clipzy: Pitch = {
   competition: 'Streamers can use clipping tools or general video editors to turn their Twitch clips into social content. Clipzy focuses on a simple workflow for creating captioned vertical videos with less manual editing.',
   commission: CREATOR_SHARE,
   goal: { backers: 150, days: 14, creators: 4 },
-  reservationBonus: 2,
+  reservationBonus: CREATOR_RESERVATION_BONUS,
   effort: 'Easy',
   interview: null,
   media: {
@@ -257,7 +266,7 @@ const hypecut: Pitch = {
   competition: null,
   commission: CREATOR_SHARE,
   goal: { backers: 120, days: 14, creators: 2 },
-  reservationBonus: null,
+  reservationBonus: CREATOR_RESERVATION_BONUS,
   effort: null,
   interview: null,
   shots: clipzy.shots,
@@ -299,7 +308,7 @@ export const SAMPLE_PITCHES: readonly Pitch[] = [
     competition: null,
     commission: CREATOR_SHARE,
     goal: { backers: 200, days: 14, creators: 6 },
-    reservationBonus: null,
+    reservationBonus: CREATOR_RESERVATION_BONUS,
     effort: 'Medium',
     interview: null,
     shots: [],
@@ -321,7 +330,7 @@ export const SAMPLE_PITCHES: readonly Pitch[] = [
     competition: null,
     commission: CREATOR_SHARE,
     goal: { backers: 250, days: 14, creators: 3 },
-    reservationBonus: 1,
+    reservationBonus: CREATOR_RESERVATION_BONUS,
     effort: 'Easy',
     interview: null,
     shots: [],
@@ -367,7 +376,7 @@ export const SAMPLE_RUNNING: readonly Pitch[] = [
     competition: null,
     commission: CREATOR_SHARE,
     goal: { backers: 180, days: 14, creators: 5 },
-    reservationBonus: 1,
+    reservationBonus: CREATOR_RESERVATION_BONUS,
     effort: 'Easy',
     interview: null,
     shots: [],
@@ -390,7 +399,7 @@ export const SAMPLE_RUNNING: readonly Pitch[] = [
     competition: null,
     commission: CREATOR_SHARE,
     goal: { backers: 100, days: 14, creators: 3 },
-    reservationBonus: null,
+    reservationBonus: CREATOR_RESERVATION_BONUS,
     effort: 'Medium',
     interview: null,
     shots: [],

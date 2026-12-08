@@ -71,12 +71,12 @@ export const REFUND_TIMING_SENTENCE =
   'Your bank typically shows the refund within 5–10 business days. We cannot promise an exact date — that timing belongs to your bank.';
 
 /**
- * §13/§33.3.5: the separate 5% explanation, on the receipt as on the
+ * §13/§33.3.5: the separate 8% explanation, on the receipt as on the
  * pre-payment surface. Restated from `shared/src/checkout/consent.ts`
- * (`SEPARATE_FIVE_PERCENT_NOTE`) and drift-tested by the suite.
+ * (`SEPARATE_PLATFORM_FEE_NOTE`) and drift-tested by the suite.
  */
-export const SEPARATE_FIVE_PERCENT_NOTE =
-  'Separately from this listing fee, Proovd retains 5% of the captured campaign reward ' +
+export const SEPARATE_PLATFORM_FEE_NOTE =
+  'Separately from this listing fee, Proovd retains 8% of the captured campaign reward ' +
   'subtotal if your campaign succeeds. That percentage is unchanged by anything on this page.';
 
 /**
@@ -180,8 +180,8 @@ function ReceiptEmail({ v }: { v: ListingReceiptVariables }) {
           </Section>
 
           <Section style={section}>
-            <Text style={label}>The 5% is a separate stream</Text>
-            <Text style={text}>{SEPARATE_FIVE_PERCENT_NOTE}</Text>
+            <Text style={label}>The 8% is a separate stream</Text>
+            <Text style={text}>{SEPARATE_PLATFORM_FEE_NOTE}</Text>
           </Section>
 
           <Section style={section}>
@@ -237,8 +237,8 @@ function receiptText(v: ListingReceiptVariables): string {
     'THE REFUND PROMISE YOU ACCEPTED',
     LISTING_REFUND_PROMISE,
     '',
-    'THE 5% IS A SEPARATE STREAM',
-    SEPARATE_FIVE_PERCENT_NOTE,
+    'THE 8% IS A SEPARATE STREAM',
+    SEPARATE_PLATFORM_FEE_NOTE,
     '',
     'THE DEADLINE THAT JUST STARTED',
     `Creators now see the formal opportunity for ${named(v.productName, 'productName')}. If no`,

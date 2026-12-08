@@ -236,7 +236,8 @@ export function MessageFace({ post }: { post: RealPost }) {
           <img className="home-live__discord-avatar" src={post.photo || initialPicture(post.handle)} alt="" />
           <span className="home-live__message">{`“${quote ?? fallbackTitle(post)}”`}</span>
         </>
-      : <img className="home-live__message-picture" src={post.still} alt="" style={post.stillCrop ? cropStyle({ ...post.stillCrop, zoom: 100 }) : undefined} />}
+      // Framed as Admin framed it for Live Posts, zoom and all (2026-12-04: its zoom was dropped here).
+      : <img className="home-live__message-picture" src={post.still} alt="" style={post.stillCrop ? cropStyle(post.stillCrop) : undefined} />}
   </>;
 }
 
@@ -264,7 +265,8 @@ export function MessageTile({ post }: { post: RealPost }) {
     </span>
     {quote || !post.still
       ? <span className="home-post__quote">{`“${quote ?? fallbackTitle(post)}”`}</span>
-      : <img className="home-post__message-picture" src={post.still} alt="" />}
+      // Framed as Admin framed it for Active posts (2026-12-04: it was drawn unframed here).
+      : <img className="home-post__message-picture" src={post.still} alt="" style={post.stillCropTile ? cropStyle(post.stillCropTile) : undefined} />}
   </>;
 }
 

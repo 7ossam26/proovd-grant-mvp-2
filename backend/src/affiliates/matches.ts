@@ -92,8 +92,8 @@ import { removeAcceptedPost, verifyPost } from '../launch/post-verification.js';
 import { keptXPost, xPostAddress, type KeptXPost } from './x-post.js';
 import { keptEpisode, type KeptEpisode } from './podcast-episode.js';
 import { MOST_PAGE_VIDEOS, pageVideoOf, type PageVideo } from './page-videos.js';
-import { askForPostIcons, postIconOf } from './post-icons-kept.js';
-import { adminPostStillAddress, articleSummary, heldStillOf, holdPagePicture, isStillPosition, pictureCropOf, readPageMedia, setPostStillCrop, setPostStillPosition, stillForList, type ArticleSummary, type PictureCrop, type PictureLayout } from '../live/post-stills.js';
+import { askForPostIcons, postIconFor } from './post-icons-kept.js';
+import { adminPostStillAddress, articleSummary, heldStillOf, holdPagePicture, softBlurOf, isStillPosition, pictureCropOf, readPageMedia, setPostStillCrop, setPostStillPosition, stillForList, type ArticleSummary, type PictureCrop, type PictureLayout } from '../live/post-stills.js';
 import type { WebGet } from './public-web.js';
 import { recordAdminOffer, withdrawAdminOffer, type PanelActor } from '../founders/panel/service.js';
 import { assignProspectToCampaign } from './workspace/mutations.js';
@@ -422,8 +422,14 @@ async function postsOf(db: Executor, associationIds: readonly string[]): Promise
       episode: creatorPostSubmissions.episode,
       chosenVideo: creatorPostSubmissions.chosenVideo,
       siteIcon: creatorPostSubmissions.siteIcon,
+      // Who made it, for a community post's icon where its own link gave none (2026-12-04).
+      makerKind: sql<string | null>`${affiliateProspects.subtype}::text`,
+      makerLink: affiliateProspects.channelReference,
+      makerIcons: affiliateProspects.siteIcons,
     })
     .from(creatorPostSubmissions)
+    .leftJoin(campaignAffiliateAssociations, eq(campaignAffiliateAssociations.id, creatorPostSubmissions.associationId))
+    .leftJoin(affiliateProspects, eq(affiliateProspects.id, campaignAffiliateAssociations.prospectId))
     .where(inArray(creatorPostSubmissions.associationId, [...new Set(associationIds)]))
     .orderBy(desc(creatorPostSubmissions.submittedAt), desc(creatorPostSubmissions.id));
   for (const row of rows) {
@@ -452,7 +458,10 @@ async function postsOf(db: Executor, associationIds: readonly string[]): Promise
       ...(() => { const xPost = row.withdrawnAt ? null : keptXPost(row.xPost); return xPost ? { xPost } : {}; })(),
       ...(() => { const episode = row.withdrawnAt ? null : keptEpisode(row.episode); return episode ? { episode } : {}; })(),
       ...(() => { const chosenVideo = row.withdrawnAt ? null : pageVideoOf(row.chosenVideo); return chosenVideo ? { chosenVideo } : {}; })(),
-      ...(() => { const siteIcon = postIconOf(row.siteIcon); return siteIcon ? { siteIcon } : {}; })(),
+      ...(() => {
+        const siteIcon = postIconFor(row, { kind: row.makerKind, link: row.makerLink, siteIcons: row.makerIcons });
+        return siteIcon ? { siteIcon } : {};
+      })(),
     });
     out.set(row.associationId, list);
   }
@@ -2381,10 +2390,39 @@ async function chosenPicture(value: unknown, associationId: string, storage: Obj
   return (await holdPagePicture(value, web)) ?? false;
 }
 
-/** How a picture is framed, as it was sent: none (undefined or null), one (read), or false where it is not one. */
+/**
+ * How a picture is framed, as it was sent: none (undefined or null), one (read), or false where it is not one. A
+ * blurred copy is Proovd's to make (`cropMatchPostStill`), never one sent: it is left off.
+ */
 function framingOf(value: unknown): PictureCrop | null | undefined | false {
   if (value === undefined || value === null) return value;
-  return pictureCropOf(value) ?? false;
+  const crop = pictureCropOf(value);
+  if (!crop) return false;
+  const { blur: _sent, ...framed } = crop;
+  return framed.backdrop === 'blur' ? { fit: framed.fit, x: framed.x, y: framed.y, zoom: framed.zoom } : framed;
+}
+
+/**
+ * The picture a post is drawn by, as it is held (2026-12-04): its still, held here or uploaded or at its platform's
+ * address, else the picture it was handed in as. Null where it has none, or it cannot be read.
+ */
+async function postPictureBytes(db: Database, submissionId: string, storage: ObjectStorage | undefined, web: WebGet | undefined): Promise<Buffer | null> {
+  if (!isId(submissionId)) return null;
+  const [row] = await db.select({ still: creatorPostSubmissions.still, postUrl: creatorPostSubmissions.postUrl })
+    .from(creatorPostSubmissions).where(eq(creatorPostSubmissions.id, submissionId)).limit(1);
+  if (!row) return null;
+  const upload = async (value: string): Promise<Buffer | null> => {
+    const ref = postUploadRef(value);
+    return ref?.type.startsWith('image/') && storage ? await readPostUpload(storage, ref) : null;
+  };
+  const held = /^data:image\/[a-z+]+;base64,([A-Za-z0-9+/=]+)$/.exec(row.still ?? '');
+  if (held) return Buffer.from(held[1]!, 'base64');
+  if (row.still?.startsWith('/api/post-media/')) return upload(row.still);
+  if (row.still && isWebAddress(row.still)) {
+    const picture = await readSitePicture(row.still, web).catch(() => null);
+    return picture?.ok ? picture.bytes : null;
+  }
+  return row.postUrl.startsWith('/api/post-media/') ? upload(row.postUrl) : null;
 }
 
 /**
@@ -2815,14 +2853,26 @@ export async function cropMatchPostStill(
   db: Database,
   deps: { audit: AuditWriter },
   input: { submissionId: string; crop: unknown; actor: string; layout?: unknown },
+  storage?: ObjectStorage,
+  web?: WebGet,
 ): Promise<{ ok: true; layout: PictureLayout; crop: PictureCrop | null } | MatchRefusal> {
   if (input.layout !== undefined && input.layout !== 'live' && input.layout !== 'tile') {
     return refuse('invalid_value', 'Say which of the dashboard’s two places the framing is for: live or tile.', 'Nothing has changed.');
   }
   const layout: PictureLayout = input.layout === 'tile' ? 'tile' : 'live';
-  const crop = input.crop === null ? null : pictureCropOf(input.crop);
-  if (input.crop !== null && !crop) {
+  const read = input.crop === null ? null : framingOf(input.crop);
+  if (input.crop !== null && !read) {
     return refuse('invalid_value', 'How the picture is framed could not be read.', 'Nothing has changed. Frame it again.');
+  }
+  let crop: PictureCrop | null = read || null;
+  // Shown whole on a soft blurred copy of itself (2026-12-04): Proovd makes the copy, from the picture it holds.
+  if (crop && crop.fit === 'contain' && pictureCropOf(input.crop)?.backdrop === 'blur') {
+    const bytes = await postPictureBytes(db, input.submissionId, storage, web);
+    const blur = bytes ? await softBlurOf(bytes) : null;
+    if (!blur) {
+      return refuse('unreadable', 'The picture could not be read to blur it.', 'Nothing has changed. Choose a colour around it instead, or try again.');
+    }
+    crop = { ...crop, backdrop: 'blur', blur };
   }
   const result = await setPostStillCrop(db, deps, { submissionId: input.submissionId, crop, actor: input.actor, layout });
   if (result.status === 'not_found') {

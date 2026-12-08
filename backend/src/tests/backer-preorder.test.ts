@@ -671,13 +671,13 @@ describe('checkout v2: the quote words the two later charges and the terms in th
       .post(`/api/campaign/${campaignId}/checkout/quote`)
       .send({ rewardSku: 'TIER-1', billing: { country: 'US', postalCode: '10001', state: 'NY' }, ...(timeZone ? { timeZone } : {}) });
 
-  it('returns the $3 hold, the rest, the close in the viewer’s zone and in UTC, the charge rows and the hashed terms', async () => {
+  it('returns the $3 fee, the plan’s whole total, the close in the viewer’s zone and in UTC, the charge rows and the hashed terms', async () => {
     const c = await seedLiveCampaign('v2quote', { type: 'pre_build', orderThreshold: 300, rewards: [{ sku: 'TIER-1', priceCents: 2_500n }] });
     const res = await quote(c.campaignId, 'America/New_York').expect(200);
     const q = res.body;
-    // 25.00 + 2.00 tax = 27.00: $3 to hold the spot, and the rest.
+    // 25.00 + 2.00 tax = 27.00: a $3 fee to hold the spot, on top of the $27 (terms 2.1).
     expect(q.holdAmount).toBe('3.00');
-    expect(q.restAmount).toBe('24.00');
+    expect(q.restAmount).toBe('27.00');
     expect(Number.isNaN(Date.parse(q.closeAt))).toBe(false);
     expect(q.closeAt).toMatch(/Z$/);
     expect(q.closeLocal).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} (AM|PM) E[SD]T$/);
@@ -685,29 +685,29 @@ describe('checkout v2: the quote words the two later charges and the terms in th
     expect(q.closeUtc).toMatch(/^[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} (AM|PM) UTC$/);
     expect(q.releaseMonth).toBeNull();
     expect(q.orderThreshold).toBe(300);
-    expect(q.chargeLater.version).toBe('2.0');
+    expect(q.chargeLater.version).toBe('2.1');
     expect(q.chargeLater.label).toBe('I understand these two charges.');
     expect(q.chargeLater.rows).toEqual([
       {
         key: 'hold',
         amount: '$3',
         condition: `only if 300 people pre-order by ${q.closeLocal}.`,
-        detail: ['Charged when pre-orders close.', 'It holds your spot and isn’t refundable.', 'Fewer than 300, or you cancel before then?', 'You pay nothing.'],
+        detail: ['Charged when pre-orders close.', 'It’s a fee to hold your spot, and isn’t refundable.', 'Fewer than 300, or you cancel before then?', 'You pay nothing.'],
       },
       {
         key: 'rest',
-        amount: '$24',
+        amount: '$27',
         condition: `only when Campaign v2quote is out and working, unless you cancel.`,
-        detail: ['The rest of the $27.', 'We’ll email you first.', 'No release date yet.'],
+        detail: ['The price of your plan.', 'We’ll email you first.', 'No release date yet.'],
       },
     ]);
     expect(q.chargeLater.text.split('\n')[0]).toBe('I understand these two charges.');
-    expect(q.terms).toMatchObject({ version: '2.0', title: 'Pre-order terms', actionLabel: 'Pre-order — $0 today' });
+    expect(q.terms).toMatchObject({ version: '2.1', title: 'Pre-order terms', actionLabel: 'Pre-order — $0 today' });
     expect(q.terms.hash).toMatch(/^[0-9a-f]{64}$/);
     expect(q.terms.paragraphs).toHaveLength(9);
     expect(q.terms.paragraphs[0]).toEqual({ heading: null, text: `You’re pre-ordering Campaign v2quote’s Reward TIER-1 plan from ${c.founderLegalName} for $27.00 (plan $25.00 + sales tax $2.00).` });
     expect(q.terms.paragraphs[2].text).toContain(`(${q.closeLocalLong} · `);
-    expect(q.terms.paragraphs[3].text).toContain('Then we charge the rest, $24.00, unless you cancel first.');
+    expect(q.terms.paragraphs[3].text).toContain('Then we charge for your plan, $27.00, unless you cancel first.');
     // The earlier flow's fields are all still there.
     expect(q.consentAppendix).toBe('A.3');
     expect(q).not.toHaveProperty('feeTermsText');
@@ -735,7 +735,7 @@ describe('checkout v2: the pre-order checks the tick and the terms, and keeps wh
   /** The new page's body: no optional consents (they move to the saved page), and the v2 fields. */
   const v2Body = (q: { terms: { hash: string } }, overrides: Record<string, unknown> = {}) => {
     const { founderMarketingConsent: _m, newsletterConsent: _n, ...rest } = validBody({ survey: undefined });
-    return { ...rest, chargeLaterAck: true, termsVersion: '2.0', termsHash: q.terms.hash, timeZone: ZONE, ...overrides };
+    return { ...rest, chargeLaterAck: true, termsVersion: '2.1', termsHash: q.terms.hash, timeZone: ZONE, ...overrides };
   };
 
   it('refuses without the tick, before any SetupIntent', async () => {
@@ -767,7 +767,7 @@ describe('checkout v2: the pre-order checks the tick and the terms, and keeps wh
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({
       holdAmount: '3.00',
-      restAmount: '24.00',
+      restAmount: '27.00',
       closeAt: q.closeAt,
       closeLocal: q.closeLocal,
       closeLocalLong: q.closeLocalLong,
@@ -778,7 +778,7 @@ describe('checkout v2: the pre-order checks the tick and the terms, and keeps wh
     });
     const [row] = await h.db.select().from(reservations).where(eq(reservations.id, res.body.reservationId));
     const kept = (row!.policyVersions as { chargeLater?: Record<string, unknown>; feeTerms?: unknown }).chargeLater!;
-    expect(kept).toMatchObject({ version: '2.0', text: q.chargeLater.text, termsHash: q.terms.hash, terms: q.terms.paragraphs, timeZone: ZONE });
+    expect(kept).toMatchObject({ version: '2.1', text: q.chargeLater.text, termsHash: q.terms.hash, terms: q.terms.paragraphs, timeZone: ZONE });
     expect(Number.isNaN(Date.parse(String(kept['acceptedAt'])))).toBe(false);
     expect((row!.policyVersions as { feeTerms?: unknown }).feeTerms).toBeUndefined();
     // The optional consents were not asked: both stay off.

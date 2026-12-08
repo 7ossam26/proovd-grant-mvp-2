@@ -1008,7 +1008,7 @@ export const DIRECT_ARCHITECTURE_CLAIMS = [
     key: 'amounts_reconcile',
     specRef: '§32.7, §24.3, §24.4',
     claim:
-      'The charge is exactly subtotal + tax, and the separate 5% and provisional Creator amounts reconcile against the pre-tax subtotal.',
+      'The charge is exactly subtotal + tax, and the separate 8% and provisional Creator amounts reconcile against the pre-tax subtotal.',
   },
   {
     key: 'failure_enters_retry',

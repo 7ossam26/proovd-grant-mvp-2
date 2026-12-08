@@ -21,11 +21,12 @@ export interface QuoteRequest {
 }
 
 /**
- * The two charges still to come on an Idea campaign (2026-11-29, the checkout remake): $3 if the goal is reached,
- * the rest once the app is out and working. Worded by the server, which keeps what was shown with the pre-order.
+ * The two charges still to come on an Idea campaign (2026-11-29, the checkout remake): a $3 fee if the goal is reached,
+ * then the plan's full price once the app is out and working (the $3 is on top of it since version 2.1). Worded by
+ * the server, which keeps what was shown with the pre-order.
  */
 export interface ChargeLater {
-  version: '2.0';
+  version: '2.1';
   /** "I understand these two charges." */
   label: string;
   rows: Array<{ key: 'hold' | 'rest'; amount: string; condition: string; detail: string[] }>;
@@ -33,9 +34,9 @@ export interface ChargeLater {
   text: string;
 }
 
-/** The full pre-order terms, one tap away from the button (version 2.0). */
+/** The full pre-order terms, one tap away from the button (version 2.1). */
 export interface PreorderTerms {
-  version: '2.0';
+  version: '2.1';
   title: string;
   actionLabel: string;
   paragraphs: Array<{ heading: string | null; text: string }>;
@@ -89,7 +90,7 @@ export interface PreorderRequest {
   /** They ticked "I understand these two charges." (`Quote.chargeLater`). */
   chargeLaterAck?: boolean;
   /** The terms they were shown, so the server keeps those and refuses if they changed. */
-  termsVersion?: '2.0';
+  termsVersion?: '2.1';
   termsHash?: string;
   timeZone?: string;
   /** Asked on the saved page instead now; omitted is no (2026-11-29). */

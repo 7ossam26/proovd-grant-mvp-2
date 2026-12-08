@@ -6,7 +6,7 @@
  *
  *  `readFounderWorkspace`  what the Founder is working on, plus the itemised
  *                          fee §12 requires and the §24.6 explanation that the
- *                          5% campaign fee is a different stream.
+ *                          8% campaign fee is a different stream.
  *  `readAdminWorkspace`    §12's Admin list — every item, its evidence, the
  *                          discount line, the high-effort inputs, the fee
  *                          preview, interview state, invalidation history, and
@@ -81,7 +81,7 @@ export interface FeeView {
   /** True once Phase 11 has charged this calculation. */
   locked: boolean;
   /**
-   * §24.6: the listing fee is its own stream. §12: "The 5% campaign fee is
+   * §24.6: the listing fee is its own stream. §12: "The 8% campaign fee is
    * separate and unchanged." The surface renders this beside the total so the
    * two are never read as one charge — the sentence is here rather than in the
    * component because it is a commercial statement, not copy.
@@ -98,7 +98,7 @@ export interface FeeView {
  */
 export const SEPARATE_STREAM_NOTE =
   'This is the one-off fee for listing your campaign, paid to Proovd. It is separate from the ' +
-  '5% Proovd keeps from what your campaign actually collects — that is charged later, only on ' +
+  '8% Proovd keeps from what your campaign actually collects — that is charged later, only on ' +
   'money you receive, and it is not part of this total.';
 
 export interface HighEffortView {

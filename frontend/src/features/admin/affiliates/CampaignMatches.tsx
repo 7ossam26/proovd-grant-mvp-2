@@ -34,7 +34,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { AdminRequestError } from '../api.js';
-import { onPostsChanged } from '../postsAwaiting.js';
+import { announcePostsChanged, onPostsChanged } from '../postsAwaiting.js';
 import { AddAffiliateDialog } from './AddAffiliateDialog.js';
 import { AffiliateFace, HandInForAffiliate, MatchPosts, SimDay, postName, type MovePostStill } from './AffiliateParts.js';
 import { useDragOrder } from './useDragOrder.js';
@@ -80,7 +80,12 @@ export const refusal = (caught: unknown): string => {
  * or the server's refusal in words: the picture's own row says which, so the screen's line and its list stay as
  * they are while the slider is moved again and again.
  */
-export const keepPostStill: MovePostStill = (post, crop, layout) => cropPostStill(post.id, crop, layout).then(() => null, refusal);
+export const keepPostStill: MovePostStill = (post, crop, layout) => cropPostStill(post.id, crop, layout).then((saved) => {
+  // A blurred copy is made by Proovd as the framing is kept (2026-12-04): the lists read again to have it, so every
+  // look at the post draws it.
+  if ((saved.stillCrop ?? saved.stillCropTile)?.blur) announcePostsChanged();
+  return null;
+}, refusal);
 
 /** How a link's expiry reads beside it. */
 function expiryLine(expiresAt: string | null): string {

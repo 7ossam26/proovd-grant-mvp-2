@@ -328,7 +328,7 @@ const MAX_UPDATE_BODY = 4000;
 const SAMPLE_UPDATES: readonly Update[] = [
   { title: 'A closer look at the editor', date: '2026-10-10', lead: 'The screenshots show vertical framing, trimming, and editable captions.', body: 'Have a look through the gallery to see each part of the workflow.' },
   { title: 'Your clips. Your call.', date: '2026-10-08', lead: 'Choose what to keep from your own Twitch channel.', body: 'Download a keeper, shape the frame, and finish the captions before you export.' },
-  { title: 'Start small. Follow the build.', date: '2026-10-07', lead: 'Reserve now, with the $3 fee charged only if the campaign reaches its goal.', body: 'The balance comes later, after the promised release is real and usable and you confirm the payment.' },
+  { title: 'Start small. Follow the build.', date: '2026-10-07', lead: 'Reserve now, with the $3 fee charged only if the campaign reaches its goal.', body: 'The plan’s price comes later, after the promised release is real and usable and you confirm the payment.' },
 ];
 
 /** Today, as the date field writes it (`YYYY-MM-DD`, local). */

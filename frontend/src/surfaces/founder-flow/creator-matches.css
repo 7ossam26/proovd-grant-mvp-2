@@ -175,15 +175,9 @@
 .creator-matches__expand svg { width:19px; height:19px; }
 .creator-matches .creator-matches__expand:hover { background:rgb(0 0 0 / 74%); }
 .creator-matches .creator-matches__expand:focus-visible { outline:3px solid #38e995; outline-offset:2px; }
-.creator-matches__portrait[data-slide='course'] .creator-matches__expand { bottom:calc(25% + 8px); }
-.creator-matches__course-image { display:block; width:100%; height:75%; object-fit:contain; background:#f4f6f4; }
-.creator-matches__course-caption { display:grid; align-content:center; gap:calc(6 * var(--p)); height:25%; padding:0 calc(20 * var(--p)); }
-.creator-matches__course-caption small { font-size:calc(18 * var(--p)); }
-.creator-matches__course-name { display:flex; align-items:center; gap:calc(9 * var(--p)); }
+/* A site's own mark beside its name (Admin's Add affiliate list draws one too). */
 .affiliate-site-mark { display:inline-grid; place-items:center; flex:none; width:1.2em; height:1.2em; }
 .affiliate-site-mark img, .affiliate-site-mark svg { display:block; width:100%; height:100%; object-fit:contain; }
-/* Satoshi's own box is 1.25em (ascent 1.01em, descent .24em): at 1.1 the clamp cut the descenders off (owner, 2026-11-30), so a little over it. */
-.creator-matches__course-caption strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; font-size:calc(29 * var(--p)); line-height:1.3; }
 
 /* A video: the dashboard's play mark on its still. Played, its platform's own player fills the card. */
 .creator-matches .creator-matches__card[data-kind='video'] { background:#012d10; }
@@ -196,55 +190,32 @@
 .creator-matches__on-ground { position:absolute; left:calc(20 * var(--p)); right:calc(20 * var(--p)); top:calc(14 * var(--p)); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; font-size:calc(44.5 * var(--p)); font-weight:700; line-height:calc(59 * var(--p)); overflow-wrap:break-word; }
 /* One that can only be opened: the open mark where the play mark would be, as faint as it. */
 
-/* An episode: the dashboard's podcast card. Played, its platform's own player stands where the controls were, as
-   tall as that player draws itself (Spotify's 152 px, Apple's 175 px). */
-.creator-matches__blank { position:absolute; inset:0; display:grid; place-items:center; }
-.creator-matches__blank img,
-.creator-matches__blank svg { width:calc(88 * var(--p)); height:calc(88 * var(--p)); max-width:none; }
-.creator-matches__card[data-kind='episode'] .creator-matches__player { inset:auto calc(8 * var(--p)) calc(8 * var(--p)); width:calc(100% - 16 * var(--p)); height:152px; border-radius:12px; }
-.creator-matches__card[data-kind='episode'] .creator-matches__player[data-platform='apple'] { height:175px; }
-/* Its art ends where the player starts, so the player covers none of it. */
-.creator-matches__card[data-kind='episode'][data-playing] .home-live__cover { height:auto; bottom:calc(152px + 16 * var(--p)); }
-.creator-matches__card[data-kind='episode'][data-playing][data-platform='apple'] .home-live__cover { bottom:calc(175px + 16 * var(--p)); }
-
-/* A post: the dashboard's post card, with the post's own title and date where the sample's are, set in the same type
-   on the same lines, and a way to read it whole where the fourth line of text would be, in the page's link style. */
-.creator-matches__post-head { position:absolute; left:calc(24 * var(--p)); right:calc(24 * var(--p)); top:calc(28.7 * var(--p)); display:flex; flex-direction:column; align-items:flex-start; }
-.creator-matches__post-title { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; font-size:calc(44 * var(--p)); font-weight:500; line-height:calc(60 * var(--p)); overflow-wrap:break-word; }
-.creator-matches__post-date { margin-top:calc(57.8 * var(--p)); font-size:calc(24.4 * var(--p)); font-weight:500; line-height:1; white-space:nowrap; }
-.creator-matches__post-read { position:absolute; left:calc(24 * var(--p)); top:calc(485.6 * var(--p)); color:#013f17; font-size:calc(22 * var(--p)); font-weight:700; line-height:1; white-space:nowrap; text-decoration:underline; text-decoration-color:#34eb98; text-decoration-thickness:max(2px, calc(3 * var(--p))); text-underline-offset:calc(7 * var(--p)); transition:text-decoration-color .2s ease; }
-.creator-matches__card:hover .creator-matches__post-read,
-.creator-matches__card:focus-visible .creator-matches__post-read { text-decoration-color:#013f17; }
-
-/* A community message: the dashboard's message card (`.home-live__media--discord` and its panel and avatar), on the
-   community's own colour under its own mark. Their name there sits beside their picture, and the message's words
-   are set as the card's are: the same type on the same lines, smaller for a long one, and no more than fit. */
+/* A blog post, a course, an episode, a post on X, a message (2026-12-08, the owner: "the new formats like the
+   dashboard ones"): each is drawn by the dashboard's own card for its kind (founder-home.css, founder-home-disc.css,
+   founder-home-x.css). Only the ground the matches' card paints for itself is set here, so none shows at its corners. */
+.creator-matches .creator-matches__card[data-kind='x'] { background:#000; }
+.creator-matches .creator-matches__card[data-kind='episode'] { background:#d3dcd3; }
+/* A message: its community's colour, as the dashboard's look for it paints it. */
 .creator-matches .creator-matches__card[data-kind='message'] { background:var(--community, #5966f2); color:#012d10; }
-.creator-matches__community-mark { position:absolute; left:calc(144 * var(--p)); top:calc(43 * var(--p)); width:calc(88 * var(--p)); height:calc(59 * var(--p)); background:var(--on-community, #fff); -webkit-mask:var(--mark) center / contain no-repeat; mask:var(--mark) center / contain no-repeat; }
-.creator-matches .creator-matches__x-post { box-sizing:border-box; display:flex; flex-direction:column; padding:6cqw; border:1px solid #303438; border-radius:5cqw; color-scheme:dark; background:#0b0d0f; color:#f2f3f4; }
-.creator-matches__x-byline { display:flex; align-items:center; gap:3cqw; }
-.creator-matches__x-byline img:first-child, .creator-matches__x-initial { width:12cqw; height:12cqw; flex:none; border-radius:50%; object-fit:cover; }
-.creator-matches__x-initial { display:grid; place-items:center; background:#303438; color:#f2f3f4; font-size:5cqw; font-weight:700; }
-.creator-matches__x-byline strong { min-width:0; overflow:hidden; text-overflow:ellipsis; font-size:5cqw; }
-.creator-matches__x-byline img:last-child { width:6cqw; height:6cqw; margin-left:auto; filter:brightness(0) invert(1); }
-.creator-matches__x-body { display:flex; flex-direction:column; flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; margin-block:4cqw; }
-.creator-matches__x-body p { margin:auto 0; font-size:clamp(14px,7cqw,32px); line-height:1.32; letter-spacing:-.015em; white-space:pre-line; overflow-wrap:anywhere; }
-.creator-matches__x-body:has(+ .creator-matches__x-media) p { margin:0; }
-.creator-matches__x-media { display:grid; grid-auto-rows:minmax(0,1fr); flex:1; min-height:0; gap:2px; margin-block:3cqw; overflow:hidden; border-radius:3cqw; background:#050607; }
-.creator-matches__x-body + .creator-matches__x-media { flex:0 1 43%; margin-top:0; }
-.creator-matches__x-media:not([data-count="1"]) { grid-template-columns:repeat(2,minmax(0,1fr)); }
-.creator-matches__x-media[data-count="3"] > :first-child { grid-row:span 2; }
-.creator-matches__x-media a { display:block; min-width:0; min-height:0; }
-.creator-matches__x-media :is(img,video) { display:block; width:100%; height:100%; min-height:0; object-fit:contain; }
-.creator-matches a.creator-matches__x-link { display:flex; align-items:center; gap:4px; flex:none; min-height:26px; border-top:1px solid #303438; color:#aeb9c1; text-decoration:none; font-size:clamp(10px,3.4cqw,12px); line-height:1.2; font-weight:500; }
-.creator-matches__x-link span { font-size:.85em; }
-.creator-matches a.creator-matches__x-link:hover { color:#fff; text-decoration:underline; }
-.creator-matches__message-name { position:absolute; left:calc(123 * var(--p)); right:calc(34 * var(--p)); top:calc(197 * var(--p)); overflow:hidden; font-size:calc(26 * var(--p)); font-weight:700; line-height:1.1; text-overflow:ellipsis; white-space:nowrap; }
-.creator-matches__message-name[data-alone] { left:calc(34 * var(--p)); top:calc(190 * var(--p)); }
-.creator-matches__message-text { position:absolute; left:calc(34 * var(--p)); right:calc(34 * var(--p)); top:calc(278.8 * var(--p)); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:6; overflow:hidden; font-size:calc(30.3 * var(--p)); font-weight:400; line-height:calc(41.35 * var(--p)); white-space:pre-line; overflow-wrap:break-word; }
-.creator-matches__message-text[data-long] { font-size:calc(24 * var(--p)); line-height:calc(33 * var(--p)); -webkit-line-clamp:7; }
-.creator-matches__message-name[data-alone] ~ .creator-matches__message-text { top:calc(240 * var(--p)); }
-.creator-matches__message-text[data-first] { top:calc(176 * var(--p)); -webkit-line-clamp:8; }
+/* YouTube's, TikTok's and Instagram's own mark, where the dashboard's card has none of theirs: in the place and size
+   the dashboard draws Reddit's, Twitch's and the rest, in place of its plain speech bubble. */
+.creator-matches__card[data-own-mark] .home-live__discord-logo { display:none; }
+.creator-matches__community-mark { position:absolute; left:calc(156 * var(--p)); top:calc(39 * var(--p)); width:calc(64 * var(--p)); height:calc(64 * var(--p)); background:var(--on-community, #fff); -webkit-mask:var(--mark) center / contain no-repeat; mask:var(--mark) center / contain no-repeat; }
+
+/* TikTok refused to play it here (2026-12-08): its still again, darkened, with a plain line saying so and two ways on,
+   in place of TikTok's own "Watch now" screen and its push to the app. */
+.creator-matches__refused { position:absolute; inset:0; display:block; overflow:hidden; background:#012d10; }
+.creator-matches__refused-shade { position:absolute; inset:0; background:rgb(0 0 0 / 58%); }
+.creator-matches__refused-note { position:absolute; left:calc(28 * var(--p)); right:calc(28 * var(--p)); bottom:calc(36 * var(--p)); display:flex; flex-direction:column; gap:calc(22 * var(--p)); color:#fff; text-align:left; }
+.creator-matches__refused-note strong { font-size:max(15px, calc(30 * var(--p))); font-weight:700; line-height:1.25; text-wrap:balance; }
+.creator-matches__refused-ways { display:flex; flex-wrap:wrap; gap:calc(12 * var(--p)); }
+.creator-matches__refused-ways :is(button, a) {
+  display:inline-flex; align-items:center; min-height:40px; padding:0 max(14px, calc(22 * var(--p))); border:0; border-radius:999px;
+  font:inherit; font-size:max(13px, calc(20 * var(--p))); font-weight:700; line-height:1; text-decoration:none; cursor:pointer;
+}
+.creator-matches__refused-ways button { background:#fff; color:#012d10; box-shadow:0 0 0 2px #41ed98; }
+.creator-matches__refused-ways a { background:rgb(255 255 255 / 16%); color:#fff; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
+.creator-matches__refused-ways :is(button, a):focus-visible { outline:3px solid #41ed98; outline-offset:2px; }
 
 /* Nothing of theirs to show yet: their own picture stands in the card. A small one (TikTok gives one 100 px
    across) is drawn round on the pale ground, not stretched, and no picture at all is their initials. */
@@ -349,4 +320,3 @@
 @container creator-matches (max-width:760px) {
   .creator-matches__portrait { position:relative; inset:auto; }
 }
-.creator-matches__article-cover { position:absolute; left:5%; width:90%; top:51%; height:35%; object-fit:cover; }

@@ -280,7 +280,7 @@ function CardStatDemo() {
           <Stat variant="white" brandValue value={<span ref={numRef}>{initial}</span>} sub="backers so far" />
         </Card>
         <Stat variant="mint" value="US$48,200" sub="reserved" />
-        <Stat variant="dark" value="5%" sub="Proovd fee" />
+        <Stat variant="dark" value="8%" sub="Proovd fee" />
         <Stat variant="white" value="12 days" sub="until close" />
       </GridAuto>
       <div className="gx-row">

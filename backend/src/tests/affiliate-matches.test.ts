@@ -1054,6 +1054,10 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
     await request(h.app).put(grant.body.url).set(grant.body.requiredHeaders).send(first).expect(201);
     const filePost = (await request(h.app).post(path + '/posts').set('cookie', affiliate.cookie).send({ url: grant.body.src, channel: 'community', caption: 'The flyer' }).expect(201)).body.post.id as string;
     await request(h.app).put(`/api/admin/post-submissions/${filePost}/still-crop`).set('cookie', admin.cookie).send({ crop: { fit: 'cover', x: 20, y: 50, zoom: 150 } }).expect(200);
+    // Shown whole on a soft blurred copy of itself (2026-12-04): Proovd makes it from the file they handed in.
+    const fromFile = (await request(h.app).put(`/api/admin/post-submissions/${filePost}/still-crop`).set('cookie', admin.cookie)
+      .send({ crop: { fit: 'contain', x: 50, y: 50, zoom: 100, backdrop: 'blur' }, layout: 'tile' }).expect(200)).body.stillCropTile;
+    expect(fromFile).toMatchObject({ fit: 'contain', backdrop: 'blur', blur: expect.stringMatching(/^data:image\/webp;base64,/) });
     const second = png(200);
     const swapped = await replaceWith(filePost, second, 'png', 200);
     expect(swapped.body.post).toMatchObject({ id: filePost, url: grant.body.src, caption: 'The flyer', status: 'submitted', stillCrop: null });
@@ -1080,10 +1084,30 @@ describe('Admin sets affiliates for a Founder before payment, and both sides ans
     // Only a picture for a link.
     expect((await replaceWith(linkPost, Buffer.from('A note, not a picture.'), 'txt', 400)).body.error).toBe('invalid_value');
 
-    // Accepted, the Founder's dashboard draws the new picture.
+    // Shown whole, with a colour around it or a soft blurred copy of itself that Proovd makes (2026-12-04, the owner:
+    // "for show it whole I wanna decide the background color or make me be able to choose a gradient soft smooth
+    // blurred version of the pic").
+    const framePath = `/api/admin/post-submissions/${linkPost}/still-crop`;
+    const frame = (crop: Record<string, unknown>) => request(h.app).put(framePath).set('cookie', admin.cookie).send({ crop });
+    const whole = { fit: 'contain', x: 50, y: 50, zoom: 100 };
+    expect((await frame({ ...whole, backdrop: '#FF7A1A' }).expect(200)).body).toEqual({ stillCrop: { ...whole, backdrop: '#ff7a1a' } });
+    expect((await frame({ ...whole, backdrop: 'red' }).expect(400)).body.error).toBe('invalid_value');
+    const sent = 'data:image/webp;base64,AAAA';
+    const blurred = (await frame({ ...whole, backdrop: 'blur', blur: sent }).expect(200)).body.stillCrop as { blur: string };
+    expect(blurred).toMatchObject({ ...whole, backdrop: 'blur', blur: expect.stringMatching(/^data:image\/webp;base64,/) });
+    expect(blurred.blur).not.toBe(sent);
+    expect(blurred.blur.length).toBeLessThan(16_000);
+    // A copy sent with a colour is not Proovd's, and is left off; filling the frame leaves nothing around it.
+    expect((await frame({ ...whole, backdrop: '#000000', blur: blurred.blur }).expect(200)).body).toEqual({ stillCrop: { ...whole, backdrop: '#000000' } });
+    expect((await frame({ fit: 'cover', x: 50, y: 50, zoom: 100, backdrop: '#000000' }).expect(200)).body).toEqual({ stillCrop: { fit: 'cover', x: 50, y: 50, zoom: 100 } });
+    const keptFrame = (await frame({ ...whole, backdrop: 'blur' }).expect(200)).body.stillCrop;
+    expect((await adminPost(linkPost)).stillCrop).toEqual(keptFrame);
+
+    // Accepted, the Founder's dashboard draws the new picture, framed as it was kept.
     await request(h.app).post(`/api/admin/post-submissions/${linkPost}/decide`).set('cookie', admin.cookie).send({ outcome: 'accept' }).expect(200);
     const theirs = (await request(h.app).get(`/api/founder/campaigns/${campaignId}/home/posts`).set('cookie', founderCookie).expect(200)).body.posts
-      .find((post: { submissionId: string }) => post.submissionId === linkPost) as { still: string };
+      .find((post: { submissionId: string }) => post.submissionId === linkPost) as { still: string; stillCrop: unknown };
+    expect(theirs.stillCrop).toEqual(keptFrame);
     expect(theirs.still).toMatch(new RegExp(`^/api/founder/campaigns/${campaignId}/home/posts/${linkPost}/still\\?v=${again.still!.split('?v=')[1]}$`));
     expect((await request(h.app).get(theirs.still).set('cookie', founderCookie).expect(200)).headers['content-type']).toBe('image/webp');
 

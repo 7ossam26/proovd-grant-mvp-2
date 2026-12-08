@@ -101,7 +101,7 @@ export const POLICY_DOCUMENTS: readonly PolicyDocument[] = [
       'Proovd’s role as the software platform, and the Founder’s role as the seller and merchant of record on every campaign transaction.',
       'Both campaign models — an Idea Campaign, which charges only if it reaches its order threshold, and a Product Campaign, which charges every active pre-order on its close date.',
       'The Founder listing fee, and when Proovd refunds it.',
-      'Proovd’s 5% campaign fee.',
+      'Proovd’s 8% campaign fee.',
       'Creators: who they are, how they are recruited for one campaign, and how they are compensated.',
       'Saving a card now and the single later charge it authorizes.',
       'How support and disputes are allocated between the Founder and Proovd.',

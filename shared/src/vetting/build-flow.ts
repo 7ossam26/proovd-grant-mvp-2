@@ -158,7 +158,7 @@ export const BUILD_STEPS_ARE_NOT_THE_WHOLE_BUILD =
  * instrument with an invented floor. §14.4 fixes no minimum at all.
  */
 export const ORDER_THRESHOLD_IS_A_COUNT =
-  'This is a number of pre-orders, not an amount of money. If your campaign reaches it, the cards are charged; if it does not, nobody is charged at all.';
+  'This is a number of pre-orders, not an amount of money. If your campaign reaches it, each backer pays $3 to hold their spot; if it does not, nobody is charged at all.';
 
 /* ── Launch-preparation lifecycle states ──────────────────────────────────── */
 

@@ -115,7 +115,7 @@ import {
   PAY_SHEET_NOTHING_CHARGED_YET,
   PAY_SHEET_TOTAL_HEAD,
   PENDING_PROPOSAL_NOTE,
-  SEPARATE_FIVE_PERCENT_NOTE,
+  SEPARATE_PLATFORM_FEE_NOTE,
   formatUsd,
   payoutDiscountLine,
   payoutSavedLine,
@@ -937,10 +937,10 @@ function AddressStep({
 
         {fee ? <FeeLines fee={fee} /> : null}
       {atTheFloor ? <p className="ff-fee__sheet-fine">{LISTING_FEE_AT_THE_FLOOR}</p> : null}
-      {/* §24.6 / §12: the 5% is a separate stream, said separately — and said
+      {/* §24.6 / §12: the 8% is a separate stream, said separately — and said
           here rather than only on the quote, because a Founder who stops at
           this step would otherwise never be told. */}
-      <p className="ff-fee__sheet-fine">{SEPARATE_FIVE_PERCENT_NOTE}</p>
+      <p className="ff-fee__sheet-fine">{SEPARATE_PLATFORM_FEE_NOTE}</p>
 
       <div className="ff-fee__fields">
         <label className="ff-fee__label" htmlFor="ff-fee-postal">
@@ -1055,7 +1055,7 @@ function QuoteStep({
         <p className="ff-fee__consent-body">{consent.body}</p>
       </div>
 
-      <p className="ff-fee__sheet-fine">{SEPARATE_FIVE_PERCENT_NOTE}</p>
+      <p className="ff-fee__sheet-fine">{SEPARATE_PLATFORM_FEE_NOTE}</p>
       {/* §13: "A pending proposal is not acceptance…" — in the surface, not
           only inside the consent text. */}
       <p className="ff-fee__sheet-fine">{PENDING_PROPOSAL_NOTE}</p>

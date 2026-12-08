@@ -43,6 +43,13 @@ export interface ThumbnailCrop {
   x: number;
   y: number;
   zoom: number;
+  /**
+   * Shown whole, what fills the frame around the picture (2026-12-04): a colour (`#rrggbb`), or `blur` for a soft
+   * blurred copy of the picture (`blur`). None: the frame's own colour. A post's picture only.
+   */
+  backdrop?: string;
+  /** The soft blurred copy Proovd makes of the picture when `backdrop` is `blur`: small, drawn to fill the frame. */
+  blur?: string;
 }
 
 export const DEFAULT_THUMBNAIL_CROP: ThumbnailCrop = { fit: 'cover', x: 50, y: 50, zoom: 100 };

@@ -226,11 +226,16 @@ describe('AffiliatePreview', () => {
       { community: 'x', text: 'A first look', username: '@maya', photo: null, url: 'https://x.com/maya/status/123' },
       { community: 'facebook', text: 'Next meetup', username: 'Maya', photo: null, url: null },
     ] } })} />);
-    const post = within(screen.getByRole('group', { name: 'Post on X' }));
-    expect(post.getByText('@maya')).toBeTruthy();
-    expect(post.getByRole('link')).toHaveAttribute('href', 'https://x.com/maya/status/123');
+    // X's own dark post, as the dashboard draws one; opened, the way to it on X is under it.
+    const post = screen.getByRole('button', { name: 'Open @maya’s post on X' });
+    expect(post.querySelector('.home-x__name-text')?.textContent).toBe('@maya');
+    await user.click(post);
+    expect(within(screen.getByRole('dialog', { name: '@maya’s post on X' })).getByRole('link', { name: 'Open on X' })).toHaveAttribute('href', 'https://x.com/maya/status/123');
+    await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Show the next one' }));
-    expect(within(screen.getByRole('group', { name: 'Message on Facebook' })).getByText(/Next meetup/)).toBeTruthy();
+    const facebook = screen.getByRole('button', { name: 'Open the message on Facebook' });
+    expect(facebook.classList.contains('home-live__media--community-facebook')).toBe(true);
+    expect(within(facebook).getByText(/Next meetup/)).toBeTruthy();
   });
 
   it('loads attachments for an older X post, preserves its edited text, and shows the next post’s own media', async () => {
@@ -248,20 +253,28 @@ describe('AffiliatePreview', () => {
         { community: 'x', text: 'My edited caption', username: '@maya', photo: null, url },
         { community: 'x', text: 'Another post', username: '@maya', photo: null, url: 'https://x.com/maya/status/456', media: [] },
       ] } })} />);
-      const post = within(screen.getByRole('group', { name: 'Post on X' }));
+      const card = screen.getByRole('button', { name: 'Open @maya’s post on X' });
+      const post = within(card);
+      // On the card: the photo, and the video's still under X's play mark, as the dashboard's card draws them.
       expect(await post.findByAltText('The stage')).toHaveAttribute('src', media[0]!.url);
-      const video = post.getByLabelText('Video 2 from @maya');
-      expect(video).toHaveAttribute('src', media[1]!.url);
+      expect(card.querySelector(`img[src="${media[1]!.poster}"] + .home-x__play`)).toBeTruthy();
+      expect(post.getByText('My edited caption')).toBeVisible();
+      expect(card.querySelector('.home-x__face')).toHaveAttribute('src', 'https://pbs.twimg.com/profile_images/maya.jpg');
+      // Opened big, its videos play there with their controls, and the GIF loops.
+      await user.click(card);
+      const opened = screen.getByRole('dialog', { name: '@maya’s post on X' });
+      const video = opened.querySelector(`video[src="${media[1]!.url}"]`);
       expect(video).toHaveAttribute('poster', media[1]!.poster);
       expect(video).toHaveAttribute('controls');
-      expect(post.getByLabelText('GIF 3 from @maya')).toHaveAttribute('loop');
-      expect(post.getByText('My edited caption')).toBeVisible();
-      expect(post.getByAltText('')).toHaveAttribute('src', 'https://pbs.twimg.com/profile_images/maya.jpg');
+      expect(opened.querySelector(`video[src="${media[2]!.url}"]`)).toHaveAttribute('loop');
+      await user.keyboard('{Escape}');
       await user.click(screen.getByRole('button', { name: 'Show the next one' }));
       expect(screen.queryByAltText('The stage')).toBeNull();
       expect(screen.getByText('Another post')).toBeVisible();
-      expect(fetcher.mock.calls.filter(([path]) => String(path).includes('/x-post?'))).toEqual([
-        ['/api/affiliate-channel/x-post?url=' + encodeURIComponent(url), expect.objectContaining({ credentials: 'same-origin' })],
+      // Each post is read from X once, for who posted it, when, and its counts, as the dashboard's card shows them.
+      expect(fetcher.mock.calls.filter(([path]) => String(path).includes('/x-post?')).map(([path]) => path)).toEqual([
+        '/api/affiliate-channel/x-post?url=' + encodeURIComponent(url),
+        '/api/affiliate-channel/x-post?url=' + encodeURIComponent('https://x.com/maya/status/456'),
       ]);
     } finally { vi.unstubAllGlobals(); }
   });
@@ -319,9 +332,9 @@ describe('AffiliatePreview', () => {
       .toEqual(['Show the one before', 'Show video 1 of 2', 'Show video 2 of 2', 'Show message 1', 'Show picture 1', 'Show the next one']);
     expect(screen.getByRole('button', { name: 'Play How I budget' }).classList.contains('home-live__media')).toBe(true);
     await user.click(within(dots).getByRole('button', { name: 'Show message 1' }));
-    expect(screen.getByRole('group', { name: 'Message on Discord' }).textContent).toBe('@maya“New finance tool just released.”');
+    expect(screen.getByRole('button', { name: 'Open the message on Discord' }).textContent).toBe('“New finance tool just released.”');
     await user.click(within(dots).getByRole('button', { name: 'Show the next one' }));
-    expect(screen.getByRole('img', { name: '@mayaspeaks, picture 1' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: '@mayaspeaks, picture 1' })).toBeTruthy();
     expect(screen.getByText('The club’s 1st meeting')).toBeTruthy();
     // A video still plays in place.
     await user.click(within(dots).getByRole('button', { name: 'Show video 1 of 2' }));
@@ -375,7 +388,7 @@ describe('AffiliatePreview', () => {
     expect(showing()).toEqual([false, false, true, false]);
     view.rerender(<AffiliatePreview match={match({ showcase: { ...showcase, messages: [{ ...showcase.messages[0]!, text: 'New finance tool, out today.' }], captions: ['Our first meeting'] } })} />);
     expect(showing()).toEqual([false, false, true, false]);
-    expect(screen.getByRole('group', { name: 'Message on Discord' }).textContent).toBe('@maya“New finance tool, out today.”');
+    expect(screen.getByRole('button', { name: 'Open the message on Discord' }).textContent).toBe('“New finance tool, out today.”');
 
     // A video that is playing goes on playing while something else is typed.
     await user.click(screen.getByRole('button', { name: 'Show video 1 of 2' }));

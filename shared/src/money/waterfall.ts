@@ -3,7 +3,7 @@
  * preview and the close batch call this module. Never write a second one.
  *
  * ── Structural tax exclusion ────────────────────────────────────────────────
- * Sales tax is excluded from the Proovd 5%, every Creator percentage, the Idea
+ * Sales tax is excluded from the Proovd 8%, every Creator percentage, the Idea
  * threshold, and the campaign cap (§24.3). That exclusion is structural here:
  * `computeWaterfall` takes only the pre-tax reward subtotal and has no tax
  * parameter at all, so including tax is impossible rather than discouraged.
@@ -28,7 +28,7 @@ export interface CaptureWaterfall {
 
 /**
  * §24.3:
- *   proovd_fee               = 5% × captured reward_subtotal
+ *   proovd_fee               = 8% × captured reward_subtotal (PLATFORM_FEE_PERCENT; 5% before 2026-12-04)
  *   affiliate_compensation   = locked earned % × captured validly attributed reward_subtotal
  *   founder_gross_share      = reward_subtotal − proovd_fee − affiliate_compensation
  *

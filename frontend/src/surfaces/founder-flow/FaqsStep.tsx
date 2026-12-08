@@ -25,7 +25,8 @@ const EDITABLE_STATUSES = ['affiliate_response_and_build', 'changes_required'];
 /*
  * The suggested questions, each with an answer drafted for the Founder to edit (2026-11-30, the owner: "make the ones
  * on the left prefill the answer too"). The answers keep to how a preorder works on Proovd: nothing charged today, a
- * $3 reservation fee only if enough people reserve, and the rest only once the product is out.
+ * $3 reservation fee only if enough people reserve (on top of the plan, not part of it), and the plan only once the
+ * product is out.
  */
 const SUGGESTIONS: readonly { question: string; answer: string }[] = [
   { question: 'When will I get access?', answer: 'As soon as it’s ready. Everyone who preorders gets in first, and we’ll email you the day it opens.' },

@@ -199,7 +199,25 @@ async function readPagePicture(postUrl: string, web: WebGet): Promise<string | n
  * `ThumbnailCrop`, restated here: the backend never imports `@proovd/shared`). `cover` fills the frame, from `x` and
  * `y` across and down the picture (0 to 100), at `zoom` percent (100 to 300); `contain` shows it whole.
  */
-export interface PictureCrop { fit: 'cover' | 'contain'; x: number; y: number; zoom: number }
+export interface PictureCrop {
+  fit: 'cover' | 'contain';
+  x: number;
+  y: number;
+  zoom: number;
+  /**
+   * Shown whole, what fills the frame around the picture (2026-12-04, the owner: "for show it whole I wanna decide the
+   * background color or make me be able to choose a gradient soft smooth blurred version of the pic"): a colour
+   * (`#rrggbb`), or `blur` for a soft blurred copy of the picture (`blur`). None: the frame's own colour.
+   */
+  backdrop?: string;
+  /** The soft blurred copy, made by Proovd from the picture when `backdrop` is `blur` (`softBlurOf`): small, drawn to fill the frame. */
+  blur?: string;
+}
+
+const BACKDROP_COLOUR = /^#[0-9a-f]{6}$/;
+const BLUR_PICTURE = /^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/;
+/** The most a blurred copy can be, as a data URL: it is kept with the framing, and every list of posts carries it. */
+export const MOST_BLUR_PICTURE = 16_000;
 export const MOST_PICTURE_ZOOM = 300;
 
 const wholeIn = (value: unknown, low: number, high: number): value is number =>
@@ -210,7 +228,40 @@ export function pictureCropOf(value: unknown): PictureCrop | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const crop = value as Record<string, unknown>;
   if ((crop['fit'] !== 'cover' && crop['fit'] !== 'contain') || !wholeIn(crop['x'], 0, 100) || !wholeIn(crop['y'], 0, 100) || !wholeIn(crop['zoom'], 100, MOST_PICTURE_ZOOM)) return null;
-  return { fit: crop['fit'], x: crop['x'], y: crop['y'], zoom: crop['zoom'] };
+  // What is around a picture shown whole (2026-12-04): a colour, or its blurred copy. One that is not either is refused.
+  const said = crop['backdrop'];
+  const backdrop = typeof said === 'string' ? said.toLowerCase() : said;
+  if (backdrop !== undefined && backdrop !== null && backdrop !== 'blur' && !(typeof backdrop === 'string' && BACKDROP_COLOUR.test(backdrop))) return null;
+  const around = crop['fit'] === 'contain' && typeof backdrop === 'string' ? backdrop : null;
+  const blur = around === 'blur' && typeof crop['blur'] === 'string' && crop['blur'].length <= MOST_BLUR_PICTURE && BLUR_PICTURE.test(crop['blur']) ? crop['blur'] : null;
+  return { fit: crop['fit'], x: crop['x'], y: crop['y'], zoom: crop['zoom'], ...(around ? { backdrop: around } : {}), ...(blur ? { blur } : {}) };
+}
+
+/**
+ * A soft blurred copy of a picture (2026-12-04), for a frame to show around the picture shown whole: made small and
+ * blurred here, so a card drawing it big draws it smooth, and small enough to keep with the framing. Null where the
+ * picture cannot be read.
+ */
+export async function softBlurOf(bytes: Buffer): Promise<string | null> {
+  // Big enough that a card draws it at little more than its own size, so it looks like the picture itself blurred
+  // (2026-12-04, the owner: "the blur is like very low quality": a small copy stretched over a card showed its
+  // squares). A smaller one where a busy picture's copy is too big to keep.
+  for (const [size, sigma, quality] of [[360, 12, 80], [240, 8, 76]] as const) {
+    try {
+      const copy = await sharp(bytes, { animated: false })
+        .rotate()
+        .resize(size, size, { fit: 'inside' })
+        .blur(sigma)
+        .modulate({ saturation: 1.15 })
+        .webp({ quality })
+        .toBuffer();
+      const blur = `data:image/webp;base64,${copy.toString('base64')}`;
+      if (blur.length <= MOST_BLUR_PICTURE) return blur;
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 /** The two places a dashboard draws a post's picture (2026-12-02): Live Posts' card, and Active posts' smaller frame. */
@@ -223,7 +274,7 @@ export type CropStillOutcome =
   | { status: 'no_picture' };
 
 const sameCrop = (a: PictureCrop | null, b: PictureCrop | null): boolean =>
-  a === b || (!!a && !!b && a.fit === b.fit && a.x === b.x && a.y === b.y && a.zoom === b.zoom);
+  a === b || (!!a && !!b && a.fit === b.fit && a.x === b.x && a.y === b.y && a.zoom === b.zoom && a.backdrop === b.backdrop && a.blur === b.blur);
 
 /**
  * Admin frames a post's picture (2026-12-01, the owner: "add the pic cropping editor to the affiliate and admin side

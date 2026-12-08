@@ -77,8 +77,9 @@ const BEATS: readonly { title: string; line: string; say: ReactNode; sticker: st
      */
     title: 'Say what it costs',
     line: 'It’s the first thing viewers wonder, so tell them before they ask. Use your campaign’s goal for the number.',
-    // The $3 holds their spot until the app is out, and the rest is paid once it works (2026-11-29, the owner's words).
-    say: <>You pay nothing today, and nothing at all unless <Blank>300</Blank> people pre-order. Then it’s $3 to hold your spot until the app is out. Once it’s out and fully working, you pay the rest, unless you cancel.</>,
+    // The $3 holds their spot until the app is out, and the plan is paid once it works (2026-11-29, the owner's words).
+    // Since 2026-12-04 the $3 is a fee on top of the plan, not part of it, so "you pay the rest" became "for your plan".
+    say: <>You pay nothing today, and nothing at all unless <Blank>300</Blank> people pre-order. Then it’s $3 to hold your spot until the app is out. Once it’s out and fully working, you pay for your plan, unless you cancel.</>,
     sticker: '/assets/beat-costs.webp',
     tall: 186,
     tilt: '-5deg',
@@ -146,7 +147,7 @@ const ASKS: readonly { face: string; who: string; when: string; likes: number; a
     when: '2h',
     likes: 214,
     ask: 'wait do i pay now??',
-    answer: 'Nope, your card’s just saved. If it hits its goal it’s a $3 reservation fee, and the rest only once the app is built. If it doesn’t hit its goal, you pay nothing.',
+    answer: 'Nope, your card’s just saved. If it hits its goal it’s a $3 reservation fee, and your plan only once the app is built. If it doesn’t hit its goal, you pay nothing.',
   },
   {
     face: '/assets/creator-matches/avatar-2.png',
@@ -212,7 +213,7 @@ function Asks({ invite }: { invite: Invite }) {
         </div>
       </li>)}
     </ul>
-    <p className="ci-asks__note">Not sure? Send them to the pre-order page. The $3 fee, when the rest is charged, and the close date are all there before anyone reserves.</p>
+    <p className="ci-asks__note">Not sure? Send them to the pre-order page. The $3 fee, when the plan is charged, and the close date are all there before anyone reserves.</p>
   </section>;
 }
 

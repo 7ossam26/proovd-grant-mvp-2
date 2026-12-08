@@ -70,7 +70,7 @@ export function PaymentWelcome({ businessName, onContinue }: { businessName?: st
           {/* A span per word, so on phones the headline can rise in a word at a time (payment-welcome.css). */}
           <h1>{`Time to setup ${businessName ? businessName + '’s' : 'your'} pre-order page for launch`.split(' ').map((word, i) =>
             <Fragment key={i}>{i > 0 && ' '}<span className="ff-payment-welcome__title-word" style={{ '--i': i } as CSSProperties}>{word}</span></Fragment>)}</h1>
-          <p>This is where 80% fo the campaign happens, but don’t worry we’ve set a bunch<br className="ff-payment-welcome__break" /> of guides to help you convert</p>
+          <p>This is where 80% of the campaign happens, but don’t worry we’ve set a bunch<br className="ff-payment-welcome__break" /> of guides to help you convert</p>
           <p className="ff-payment-welcome__contact">you can always email me for help: &nbsp;<a href="mailto:seif@proovd.co">seif@proovd.co</a></p>
           <button className="ff-payment-welcome__continue" aria-label="Continue to campaign setup" onClick={onContinue}>
             <span className="ff-payment-welcome__continue-text">SETUP →</span>

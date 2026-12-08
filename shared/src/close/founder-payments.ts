@@ -7,7 +7,7 @@
  * arrangement as `earnings.ts` (19a) and `deriveCreatorReadiness` (§16).
  *
  * ── The eligible share READS 19a's finalized amounts ────────────────────────
- * §22.3: eligible Founder share = captured pre-tax reward subtotal − Proovd 5%
+ * §22.3: eligible Founder share = captured pre-tax reward subtotal − Proovd 8%
  * − Creator percentage compensation − applicable cause-based adjustments −
  * Stripe fees allocated to the Founder under the approved configuration. The
  * Creator compensation term is the §22.1 FINALIZED earned total (commission +

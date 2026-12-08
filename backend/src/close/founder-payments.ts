@@ -14,7 +14,7 @@
  * changing. Nothing here is a §3.2 account — Proovd never has the money.
  *
  * ── The eligible share is read, never recomputed (§22.3) ────────────────────
- * eligible share = captured pre-tax subtotal − Proovd 5% − FINALIZED Creator
+ * eligible share = captured pre-tax subtotal − Proovd 8% − FINALIZED Creator
  * percentage compensation − cause-based adjustments − Stripe fees allocated to
  * the Founder. Every term is a stored ledger column: the subtotal, fee, and
  * Stripe-fee aggregates were written at capture (18a), the Creator
@@ -1049,7 +1049,7 @@ export async function createFounderPayment(
     targetId: input.campaignId,
     internalReason:
       `§22.3 ${input.kind} recorded eligible: ${percent}% of the eligible share ${share} = ${amountCents} ` +
-      `(share = captured pre-tax subtotal − 5% − finalized Creator compensation − adjustments − allocated Stripe fees; tax separate). ` +
+      `(share = captured pre-tax subtotal − 8% − finalized Creator compensation − adjustments − allocated Stripe fees; tax separate). ` +
       `W-9 verified (${w9.id}); due ${dueAt.toISOString()}${releasedEarly ? '; created through the §22.3 early evidence-gated path' : ''}` +
       `${input.approvedBy ? `; approved by ${input.approvedBy.trim()}` : ''}.`,
     newValue: { paymentId: inserted.id, kind: input.kind },

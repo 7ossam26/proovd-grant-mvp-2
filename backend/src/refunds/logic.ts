@@ -46,7 +46,7 @@ export const REFUND_CAUSES: readonly RefundCause[] = [
     specRef: '§24.8',
     allocation:
       'The Founder bears the refund. Finalized and transferred valid Affiliate earnings remain; ' +
-      'unfinalized earnings on the refunded transaction may cancel. Proovd keeps its 5% unless it ' +
+      'unfinalized earnings on the refunded transaction may cancel. Proovd keeps its 8% unless it ' +
       'elects otherwise, or Stripe or law requires a return.',
     permittedAffiliateTreatments: ['not_attributed', 'earnings_remain', 'cancel_unfinalized'],
     requiresMandate: false,

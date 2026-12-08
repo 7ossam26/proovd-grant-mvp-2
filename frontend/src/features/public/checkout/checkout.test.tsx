@@ -244,20 +244,20 @@ describe('§33.5.12 — the success state leads with not-charged and matches the
 const IDEA_FACTS: CheckoutFormFacts = { ...FACTS, model: 'idea' };
 
 const CHARGES: NonNullable<Quote['chargeLater']> = {
-  version: '2.0',
+  version: '2.1',
   label: 'I understand these two charges.',
   rows: [
     {
       key: 'hold',
       amount: '$3',
       condition: 'only if 200 people pre-order by Tue, Mar 3, 12:00 PM EST.',
-      detail: ['Charged when pre-orders close.', 'It holds your spot and isn’t refundable.', 'Fewer than 200, or you cancel before then?', 'You pay nothing.'],
+      detail: ['Charged when pre-orders close.', 'It’s a fee to hold your spot, and isn’t refundable.', 'Fewer than 200, or you cancel before then?', 'You pay nothing.'],
     },
     {
       key: 'rest',
-      amount: '$24',
+      amount: '$27',
       condition: 'only when The Focus Timer is out and working, unless you cancel.',
-      detail: ['The rest of the $27.', 'We’ll email you first.', 'No release date yet.'],
+      detail: ['The price of your plan.', 'We’ll email you first.', 'No release date yet.'],
     },
   ],
   text: 'I understand these two charges.',
@@ -269,7 +269,7 @@ const IDEA_QUOTE: Quote = {
   sharingDisclosure: 'Dana Rivera gets your email and pre-order details right away, to give you access and help you. It’s not for marketing.',
   orderThreshold: 200,
   holdAmount: '3.00',
-  restAmount: '24.00',
+  restAmount: '27.00',
   closeAt: '2026-03-03T17:00:00.000Z',
   closeLocal: 'Tue, Mar 3, 12:00 PM EST',
   closeLocalLong: 'Tue, Mar 3, 2026, 12:00 PM EST',
@@ -277,7 +277,7 @@ const IDEA_QUOTE: Quote = {
   releaseMonth: null,
   chargeLater: CHARGES,
   terms: {
-    version: '2.0',
+    version: '2.1',
     title: 'Pre-order terms',
     actionLabel: 'Pre-order — $0 today',
     paragraphs: [
@@ -291,7 +291,7 @@ const IDEA_QUOTE: Quote = {
 const IDEA_SUCCESS: PreorderSuccess = {
   ...SUCCESS,
   holdAmount: '3.00',
-  restAmount: '24.00',
+  restAmount: '27.00',
   closeLocal: 'Tue, Mar 3, 12:00 PM EST',
   closeLocalLong: 'Tue, Mar 3, 2026, 12:00 PM EST',
   closeUtc: 'Mar 3, 2026, 5:00 PM UTC',
@@ -362,7 +362,7 @@ describe('the remade review step (2026-11-29, the owner: “walls of text and 4 
     await user.click(button);
     expect(submitFn).toHaveBeenCalledOnce();
     const sent = submitFn.mock.calls[0]![1];
-    expect(sent).toMatchObject({ chargeLaterAck: true, termsVersion: '2.0', termsHash: 'terms-hash-1', ageConfirmed: true, operationalSharingAck: true });
+    expect(sent).toMatchObject({ chargeLaterAck: true, termsVersion: '2.1', termsHash: 'terms-hash-1', ageConfirmed: true, operationalSharingAck: true });
     // The optional asks are on the saved page now: nothing about them is sent from here.
     expect('founderMarketingConsent' in sent).toBe(false);
     expect('newsletterConsent' in sent).toBe(false);
@@ -397,7 +397,7 @@ describe('the remade review step (2026-11-29, the owner: “walls of text and 4 
     expect(headline).toHaveFocus();
     expect(screen.getByText(/a link to check or cancel/)).toHaveTextContent('We emailed backer@example.com a link to check or cancel.');
     expect(screen.getByText(/today\. Your card is saved\./)).toBeInTheDocument();
-    expect(screen.getByText('the rest, only when The Focus Timer is out and working, unless you cancel.')).toBeInTheDocument();
+    expect(screen.getByText('for your plan, only when The Focus Timer is out and working, unless you cancel.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Review or cancel pre-order' })).toHaveAttribute('href', '/backer/rawtoken123');
     // No table of the record and no second way back in the body: Details holds the record.
     expect(document.querySelector('.co-rows')).toBeNull();

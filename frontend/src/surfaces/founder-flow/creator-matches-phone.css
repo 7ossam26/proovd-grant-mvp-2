@@ -56,7 +56,6 @@
 .creator-matches--phone .cmp__shelf::-webkit-scrollbar { display:none; }
 .creator-matches--phone .cmp__shelf::after { content:''; flex:0 0 10px; }
 .creator-matches--phone .cmp__slot { position:relative; flex:none; height:100%; aspect-ratio:376 / 556.5; container-type:inline-size; scroll-snap-align:start; }
-.creator-matches--phone .cmp__slot[data-slide='course'] .creator-matches__expand { bottom:calc(25% + 8px); }
 /* A thin stroke round every card that has no outline of its own (2026-11-27, the owner): a picture or still set to fit
    whole, wider than the card, then still shows the card's own shape, so every piece in the row reads as one size. */
 .creator-matches--phone .cmp__slot:not(:has(.home-live__media--outlined))::after { content:''; position:absolute; inset:0; z-index:1; border-radius:calc(24 * 100cqw / 376); box-shadow:inset 0 0 0 1px rgb(0 20 7 / 14%); pointer-events:none; }

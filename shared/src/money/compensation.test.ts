@@ -15,19 +15,19 @@ import {
 import { MoneyRuleError } from './errors.js';
 
 describe('compensation matrix (§14.3, §33.2.7)', () => {
-  it('Idea, standard: fixed prohibited, base 30%, no bid', () => {
+  it('Idea, standard: fixed prohibited, base 35%, no bid', () => {
     const cell = resolveCompensation('pre_build', false, false);
-    expect(cell).toEqual({ basePercent: 30, bidAllowed: false, fixedPaymentAllowed: false });
+    expect(cell).toEqual({ basePercent: 35, bidAllowed: false, fixedPaymentAllowed: false });
   });
 
-  it('Idea, high effort: fixed prohibited, base 30%, bid allowed capped at 50%', () => {
+  it('Idea, high effort: fixed prohibited, base 35%, bid allowed capped at 50%', () => {
     const cell = resolveCompensation('pre_build', true, false);
-    expect(cell).toEqual({ basePercent: 30, bidAllowed: true, fixedPaymentAllowed: false });
+    expect(cell).toEqual({ basePercent: 35, bidAllowed: true, fixedPaymentAllowed: false });
   });
 
-  it('Product, standard, no fixed: base 30%, no bid', () => {
+  it('Product, standard, no fixed: base 35%, no bid', () => {
     const cell = resolveCompensation('pre_launch', false, false);
-    expect(cell).toEqual({ basePercent: 30, bidAllowed: false, fixedPaymentAllowed: true });
+    expect(cell).toEqual({ basePercent: 35, bidAllowed: false, fixedPaymentAllowed: true });
   });
 
   it('Product, standard, fixed accepted: base 20%, no bid', () => {
@@ -35,9 +35,9 @@ describe('compensation matrix (§14.3, §33.2.7)', () => {
     expect(cell).toEqual({ basePercent: 20, bidAllowed: false, fixedPaymentAllowed: true });
   });
 
-  it('Product, high effort, no fixed: base 30%, bid allowed capped at 50%', () => {
+  it('Product, high effort, no fixed: base 35%, bid allowed capped at 50%', () => {
     const cell = resolveCompensation('pre_launch', true, false);
-    expect(cell).toEqual({ basePercent: 30, bidAllowed: true, fixedPaymentAllowed: true });
+    expect(cell).toEqual({ basePercent: 35, bidAllowed: true, fixedPaymentAllowed: true });
   });
 
   it('Product, high effort, fixed accepted: base 20%, bid allowed capped at 50%', () => {
@@ -59,9 +59,9 @@ describe('proposal rejection (§14.3, §33.2.8)', () => {
   it('a standard campaign rejects a bid above base', () => {
     for (const type of ['pre_build', 'pre_launch'] as const) {
       const standard = resolveCompensation(type, false, false);
-      expect(() => validateProposal(standard, { bidPercent: 31 })).toThrow(MoneyRuleError);
+      expect(() => validateProposal(standard, { bidPercent: 36 })).toThrow(MoneyRuleError);
       // At base is not "above base" — nothing to reject.
-      expect(() => validateProposal(standard, { bidPercent: 30 })).not.toThrow();
+      expect(() => validateProposal(standard, { bidPercent: 35 })).not.toThrow();
     }
   });
 

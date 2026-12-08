@@ -60,13 +60,13 @@ export const PENDING_PROPOSAL_NOTE =
   'A pending proposal is not acceptance and does not pause or extend the 72-hour deadline.';
 
 /**
- * §13: "Separate explanation that Proovd later retains 5% of captured campaign
+ * §13: "Separate explanation that Proovd later retains 8% of captured campaign
  * reward subtotal." Separate from the fee lines and from the consent, because
- * §24.6 makes the listing fee its own stream and §12 says the 5% is "separate
+ * §24.6 makes the listing fee its own stream and §12 says the 8% is "separate
  * and unchanged".
  */
-export const SEPARATE_FIVE_PERCENT_NOTE =
-  'Separately from this listing fee, Proovd retains 5% of the captured campaign reward ' +
+export const SEPARATE_PLATFORM_FEE_NOTE =
+  'Separately from this listing fee, Proovd retains 8% of the captured campaign reward ' +
   'subtotal if your campaign succeeds. That percentage is unchanged by anything on this page.';
 
 export interface ResolvedListingConsent {

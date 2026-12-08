@@ -98,7 +98,8 @@ import { channelMetricsReader } from '../affiliates/channel-metrics.js';
 import { tikTokFeedReader } from '../affiliates/tiktok-feed.js';
 import { tikTokImports } from '../affiliates/tiktok-imports.js';
 import { readVideoAddress, SHOWCASE_LIMITS } from '../affiliates/showcase-shape.js';
-import { PASTED_PICTURE_MAX, lookupChannel, readChannelAddress, readPicture, readSitePicture, readXPost, resolveVideo, setAffiliateShowcase, setStatOrder, setStatVisibility, type PublicFetch } from '../affiliates/showcase.js';
+import { PASTED_PICTURE_MAX, lookupChannel, readChannelAddress, readKeptEpisode, readKeptXPost, readPicture, readSitePicture, readXPost, resolveVideo, setAffiliateShowcase, setStatOrder, setStatVisibility, type PublicFetch } from '../affiliates/showcase.js';
+import type { KeptEpisode } from '../affiliates/podcast-episode.js';
 import { webGet, type WebGet } from '../affiliates/public-web.js';
 import { siteIconReader } from '../affiliates/site-icon.js';
 import { askForPostIcons, keepPostIcon, setPostIconKeeper } from '../affiliates/post-icons-kept.js';
@@ -584,7 +585,7 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
       crop: bodyOf(req)['crop'] ?? null,
       actor: `admin:${req.authUser?.id ?? ''}`,
       layout: bodyOf(req)['layout'],
-    });
+    }, storage, publicWeb);
     if (!result.ok) {
       sendRefusal(res, result, result.code === 'not_found' ? 'Post not found' : 'The picture was not framed');
       return;
@@ -798,12 +799,50 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
   });
 
   // Older X posts already have their edited text saved. Their visible card only needs the missing media.
+  // The post as X hands it over (2026-12-08) comes too: the Founder's matches draw it as the dashboard draws a post on
+  // X, with who posted it, when, the post it quotes and its counts. Null where it could not be read.
   router.get('/api/affiliate-channel/x-post', requireRole(auth, 'admin', 'founder'), async (req, res) => {
-    const result = await readXPost(req.query['url'], publicFetch);
-    if (!result.ok) { sendRefusal(res, result, 'That post could not be read'); return; }
-    const { media, photo } = result.message;
-    res.setHeader('Cache-Control', 'private, max-age=' + (media ? 3600 : 60));
-    res.json({ media, photo });
+    const [result, post] = await Promise.all([readXPost(req.query['url'], publicFetch), readKeptXPost(req.query['url'], publicFetch)]);
+    // Either reading is enough: the post as X handed it over carries its attachments and who posted it too.
+    if (!result.ok && !post) { sendRefusal(res, result, 'That post could not be read'); return; }
+    const media = result.ok ? result.message.media : post?.media;
+    const photo = result.ok ? result.message.photo : post?.author.photo ?? null;
+    res.setHeader('Cache-Control', 'private, max-age=' + (media && post ? 3600 : 60));
+    res.json({ media, photo, post });
+  });
+
+  /*
+   * A podcast episode Admin chose for an affiliate's work (2026-12-08): its title, show, length, art and its whole
+   * sound, so the Founder's matches play it on the dashboard's CD card instead of sending them to Apple or Spotify.
+   * Read once an hour at most for each address, as every Founder looking at the same affiliate asks for the same one;
+   * one that could not be read is tried again after five minutes. Apple's directory can be slow to begin its answer,
+   * so each answer is waited for longer than the usual eight seconds, and a Founder's episodes start being read as
+   * their matches are listed, before they reach that affiliate (`readEpisodesOf`).
+   */
+  const episodes = new Map<string, { until: number; read: Promise<KeptEpisode | null> }>();
+  const EPISODE_WAIT_MS = 25_000;
+  const episodeFor = (url: string): Promise<KeptEpisode | null> => {
+    const held = episodes.get(url);
+    if (held && Date.now() < held.until) return held.read;
+    const read = readKeptEpisode(url, publicFetch, EPISODE_WAIT_MS).catch(() => null);
+    if (episodes.size >= 500) episodes.delete(episodes.keys().next().value!);
+    const entry = { until: Date.now() + 60 * 60 * 1000, read };
+    episodes.set(url, entry);
+    void read.then((episode) => { if (!episode) entry.until = Date.now() + 5 * 60 * 1000; });
+    return read;
+  };
+  const readEpisodesOf = (matches: readonly { showcase?: { videos?: readonly { url: string; platform: string }[] } | null }[]) => {
+    for (const match of matches) for (const video of match.showcase?.videos ?? []) if (video.platform === 'apple' || video.platform === 'spotify') void episodeFor(video.url);
+  };
+  router.get('/api/affiliate-channel/episode', requireRole(auth, 'admin', 'founder'), async (req, res) => {
+    const url = typeof req.query['url'] === 'string' ? req.query['url'].trim().slice(0, SHOWCASE_LIMITS.url) : '';
+    const episode = await episodeFor(url);
+    if (!episode) {
+      sendRefusal(res, { ok: false, code: 'not_found', message: 'That episode could not be read.', next: 'Open it where it was posted.' });
+      return;
+    }
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.json({ episode });
   });
 
   /** One video read from its address: its plain address, title and still, where its platform gives them. */
@@ -905,7 +944,10 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
       return;
     }
     res.setHeader('Cache-Control', 'private, no-store');
-    res.json({ matches: await listFounderMatches(db, campaignId, keepIcons) });
+    const matches = await listFounderMatches(db, campaignId, keepIcons);
+    res.json({ matches });
+    // Their episodes start being read now, so each CD has its sound by the time the Founder reaches it.
+    readEpisodesOf(matches);
   });
 
   router.post('/api/founder/campaigns/:campaignId/matches/:associationId/decision', founder, json, async (req, res) => {

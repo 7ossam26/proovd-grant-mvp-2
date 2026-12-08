@@ -139,7 +139,7 @@ export async function applyCaptureSuccess(
 
   const provisionalPct = await provisionalPercentFor(deps.db, existing.attributionAssociationId);
   const feeSetting = await readSettingValue(deps.db, 'platform_fee_percent');
-  const platformFeePercent = typeof feeSetting === 'number' ? feeSetting : 5;
+  const platformFeePercent = typeof feeSetting === 'number' ? feeSetting : 8;
 
   const result = await deps.db.transaction(async (tx): Promise<ApplySuccessResult> => {
     const [row] = await tx

@@ -138,7 +138,7 @@ export async function notifyFundingRequested(
       },
     ],
     paragraphs: [
-      // §24.7: its own stream. A Founder who thinks this is the 5% or a
+      // §24.7: its own stream. A Founder who thinks this is the 8% or a
       // commission will not understand why they are being asked twice.
       'This is the fixed payment you and this Creator agreed. It is separate from the campaign charges and from any commission — no percentage applies to it, and no sales tax is added.',
       'You will pay it to Proovd now; it reaches the Creator after their work is verified.',

@@ -3,7 +3,7 @@
  *
  * The owner: the old review step and saved page were "walls of text and 4 check marks … this will absolutely kill
  * conversion rates". The remake (approved from a mockup) says the money in three lines: nothing today, $3 only if the
- * goal is reached, the rest only when the app is out and working, unless they cancel. The full terms are one tap
+ * goal is reached, the plan only when the app is out and working, unless they cancel. The full terms are one tap
  * away, in this sheet; the saved page repeats the three lines with today's checked off, gives the one way to check or
  * cancel, and keeps the record under Details. The two optional asks (the founder's updates, Proovd's monthly email)
  * live here now, each its own, nothing chosen until tapped, each with Undo.
@@ -227,7 +227,7 @@ export function SavedState({
               <li className="co-next__row">
                 <span className="co-next__mark" aria-hidden="true"><span className="co-next__dot" /></span>
                 <span className="co-next__amt">{rest.amount}</span>
-                <span className="co-next__text">the rest, {rest.condition}</span>
+                <span className="co-next__text">for your plan, {rest.condition}</span>
               </li>
             ) : null}
           </ol>

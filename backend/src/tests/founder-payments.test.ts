@@ -471,7 +471,7 @@ describe('§33.8.9 / §33.8.10 — the W-9 block and the Idea single payment', (
   let campaignId: string;
   let founderEmail: string;
   let creator: { associationId: string; trackingLinkId: string };
-  /** §22.3: subtotal − 5% − finalized Creator compensation − adjustments −
+  /** §22.3: subtotal − 8% − finalized Creator compensation − adjustments −
       allocated Stripe fees. Read from the capture ledger, never invented:
       the memory gateway reports a real per-charge fee, and the formula must
       subtract exactly what the ledger recorded (§24.5). */
@@ -496,7 +496,7 @@ describe('§33.8.9 / §33.8.10 — the W-9 block and the Idea single payment', (
     EXPECTED_SHARE =
       c.rewardSubtotalCapturedCents - c.proovdFeeCents - 1_000n - c.stripeFeeCents;
     expect(c.rewardSubtotalCapturedCents).toBe(7_500n);
-    expect(c.proovdFeeCents).toBe(375n);
+    expect(c.proovdFeeCents).toBe(600n);
   }, 120_000);
 
   it('requests the W-9 immediately after close, exactly once', async () => {

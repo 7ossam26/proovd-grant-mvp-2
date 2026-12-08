@@ -66,6 +66,8 @@ const post = (over: Partial<MatchPost> = {}): MatchPost => ({
 });
 
 const CAMPAIGN = 'c0000000-0000-4000-8000-000000000001';
+/** The soft blurred copy of a picture the server makes for one shown whole on it. */
+const BLUR_COPY = 'data:image/webp;base64,QkxVUg==';
 
 const match = (over: Partial<AdminMatch> = {}): AdminMatch => ({
   associationId: 'a-1', prospectId: 'p-1', name: 'Maya Lin', handle: '@mayaspeaks', platform: 'youtube',
@@ -209,7 +211,9 @@ beforeEach(() => {
     // How a post's picture is framed on a dashboard (2026-12-01): kept on the post, wherever it is listed.
     const framed = /^\/api\/admin\/post-submissions\/([^/]+)\/still-crop$/.exec(url);
     if (framed && method === 'PUT' && body) {
-      const crop = (body['crop'] ?? null) as MatchPost['stillCrop'];
+      // Shown whole on its blurred copy, which the server makes as it keeps the framing (2026-12-04).
+      const sent = (body['crop'] ?? null) as MatchPost['stillCrop'];
+      const crop = sent?.backdrop === 'blur' ? { ...sent, blur: BLUR_COPY } : sent;
       // Live Posts' framing, or Active posts' with `layout: 'tile'` (2026-12-02).
       const field = body['layout'] === 'tile' ? 'stillCropTile' : 'stillCrop';
       const moved = (one: MatchPost): MatchPost => (one.id === framed[1] ? { ...one, [field]: crop } : one);
@@ -741,7 +745,7 @@ describe('the affiliates set for a Founder', () => {
   /** Let go, which is also what a step from the keyboard ends with: then it is sent. */
   const letGo = (slider: HTMLElement) => fireEvent.keyUp(slider, { key: 'ArrowRight' });
   const cover = (over: Partial<{ x: number; y: number; zoom: number }> = {}) => ({ fit: 'cover', x: 50, y: 50, zoom: 100, ...over });
-  const frameOf = (picture: HTMLElement) => picture.querySelector('.picture-crop__frame img') as HTMLImageElement;
+  const frameOf = (picture: HTMLElement) => picture.querySelector('.picture-crop__frame .picture-crop__picture') as HTMLImageElement;
 
   it('frames a post’s picture as the dashboard draws it, and keeps it each time a change is let go (2026-12-01)', async () => {
     const user = userEvent.setup();
@@ -792,10 +796,39 @@ describe('the affiliates set for a Founder', () => {
     expect(writes()[2]).toEqual(['PUT', CROP, { crop: { fit: 'contain', x: 30, y: 50, zoom: 180 } }]);
     expect(within(picture).queryByRole('slider')).toBeNull();
     await waitFor(() => expect(within(picture).getByRole('status').textContent).toBe('Saved'));
-    await user.click(within(picture).getByRole('button', { name: 'Reset' }));
+
+    // Around it (2026-12-04, the owner: "for show it whole I wanna decide the background color or make me be able to
+    // choose a gradient soft smooth blurred version of the pic"): the frame's own colour until one is chosen.
+    const around = within(picture).getByRole('group', { name: 'Around the picture' });
+    expect(within(around).getAllByRole('button').map(button => [button.textContent, button.getAttribute('aria-pressed')])).toEqual([['Blurred picture', 'false'], ['Colour', 'false']]);
+    expect(within(picture).getByText('The whole picture shows, with the frame\'s colour around it.')).toBeTruthy();
+    // A colour: white first, drawn around the picture at once, and kept.
+    await user.click(within(around).getByRole('button', { name: 'Colour' }));
     await waitFor(() => expect(writes()).toHaveLength(4));
-    expect(writes()[3]).toEqual(['PUT', CROP, { crop: null }]);
-    expect([frame.style.objectPosition, frame.style.transform]).toEqual(['50% 50%', 'scale(1)']);
+    expect(writes()[3]).toEqual(['PUT', CROP, { crop: { fit: 'contain', x: 30, y: 50, zoom: 180, backdrop: '#ffffff' } }]);
+    expect(frame.style.backgroundColor).toBe('rgb(255, 255, 255)');
+    // Another from the picker: the frame follows it as it moves, and it is kept once the picker closes.
+    const colour = within(picture).getByLabelText('Colour around the picture') as HTMLInputElement;
+    fireEvent.input(colour, { target: { value: '#ff7a1a' } });
+    expect(frame.style.backgroundColor).toBe('rgb(255, 122, 26)');
+    expect(within(picture).getByText('#FF7A1A')).toBeTruthy();
+    fireEvent.change(colour, { target: { value: '#ff7a1a' } });
+    await waitFor(() => expect(writes()).toHaveLength(5));
+    expect(writes()[4]).toEqual(['PUT', CROP, { crop: { fit: 'contain', x: 30, y: 50, zoom: 180, backdrop: '#ff7a1a' } }]);
+    // The blurred picture: blurred here at once, then the copy the server made is what the frame draws, as the
+    // dashboard does.
+    await user.click(within(around).getByRole('button', { name: 'Blurred picture' }));
+    await waitFor(() => expect(writes()).toHaveLength(6));
+    expect(writes()[5]).toEqual(['PUT', CROP, { crop: { fit: 'contain', x: 30, y: 50, zoom: 180, backdrop: 'blur' } }]);
+    expect(within(picture).queryByLabelText('Colour around the picture')).toBeNull();
+    await waitFor(() => expect(frameOf(picture).style.backgroundImage).toBe(`url("${BLUR_COPY}")`));
+    expect(picture.querySelector('.picture-crop__backdrop')).toBeNull();
+    expect(within(picture).getByText('A soft, blurred copy of the picture fills the frame around it.')).toBeTruthy();
+
+    await user.click(within(picture).getByRole('button', { name: 'Reset' }));
+    await waitFor(() => expect(writes()).toHaveLength(7));
+    expect(writes()[6]).toEqual(['PUT', CROP, { crop: null }]);
+    expect([frameOf(picture).style.objectPosition, frameOf(picture).style.transform, frameOf(picture).style.backgroundImage]).toEqual(['50% 50%', 'scale(1)', '']);
     await waitFor(() => expect(within(picture).getByRole('button', { name: 'Reset' })).toBeDisabled());
   });
 
@@ -926,6 +959,33 @@ describe('the affiliates set for a Founder', () => {
     expect(club!.querySelector('.picture-crop__frame--wide')).toBeTruthy();
     await user.click(within(video!).getByRole('button', { name: 'Active posts' }));
     expect(video!.querySelector('.picture-crop__frame--tall')).toBeTruthy();
+  });
+
+  it('frames a community’s post in its message card’s own frames, and says when a way has no room (2026-12-04)', async () => {
+    // The owner: "the crop editor up and down doesn't move and in active posts doesn't show active posts preview".
+    const user = userEvent.setup();
+    view = { matches: [partnership({ simDay: 2, posts: [pictured({ id: 's-1', channel: 'community' }), pictured({ id: 's-2', channel: 'community', caption: 'Our meetup is tonight' })] })], pool: [] };
+    renderBlock();
+    const posts = await screen.findByRole('list', { name: 'Maya’s posts' });
+    const [bare, worded] = within(posts).getAllByRole('group', { name: /as the Founder’s dashboard shows it$/ });
+    // Live Posts: the picture panel, or the room under its words; Active posts: the room under its band.
+    expect(bare!.querySelector('.picture-crop__frame--panel')).toBeTruthy();
+    expect(worded!.querySelector('.picture-crop__frame--under')).toBeTruthy();
+    await user.click(within(bare!).getByRole('button', { name: 'Active posts' }));
+    expect(bare!.querySelector('.picture-crop__frame--band')).toBeTruthy();
+
+    // A wide picture already fits the band from side to side: moving it left or right waits for a zoom, and says so.
+    const picture = bare!.querySelector('.picture-crop__picture') as HTMLImageElement;
+    Object.defineProperties(picture, { naturalWidth: { value: 900 }, naturalHeight: { value: 900 } });
+    fireEvent.load(picture);
+    const across = within(bare!).getByRole('slider', { name: 'Move left or right' }) as HTMLInputElement;
+    const down = within(bare!).getByRole('slider', { name: 'Move up or down' }) as HTMLInputElement;
+    expect([across.disabled, down.disabled]).toEqual([true, false]);
+    expect(across.getAttribute('aria-valuetext')).toBe('It fits the frame this way: zoom in to move it');
+    expect(within(bare!).getByText('Zoom in to move it')).toBeTruthy();
+    // Zoomed in, it has room both ways.
+    fireEvent.change(within(bare!).getByRole('slider', { name: 'Zoom' }), { target: { value: '150' } });
+    expect([across.disabled, down.disabled]).toEqual([false, false]);
   });
 
   it('shows nothing to frame for a post with no picture, or one that is removed', async () => {

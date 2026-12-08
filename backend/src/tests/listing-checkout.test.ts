@@ -49,12 +49,12 @@ import { sweepListingDeadlines } from '../payments/listing-clocks.js';
 import { formatUsdCents } from '../payments/listing-notifications.js';
 import {
   LISTING_REFUND_PROMISE,
-  SEPARATE_FIVE_PERCENT_NOTE,
+  SEPARATE_PLATFORM_FEE_NOTE,
   OPTIONAL_ITEM_LABELS,
 } from '../notifications/templates/listing-fee.js';
 import {
   LISTING_FEE_CONSENT_TEMPLATE,
-  SEPARATE_FIVE_PERCENT_NOTE as SHARED_FIVE_PERCENT_NOTE,
+  SEPARATE_PLATFORM_FEE_NOTE as SHARED_PLATFORM_FEE_NOTE,
   OPTIONAL_ITEMS,
   formatUsd,
 } from '@proovd/shared';
@@ -441,7 +441,7 @@ describe('§33.3.5 — the session lines and the receipt', () => {
     expect(body).not.toContain('[TOTAL]');
   });
 
-  it('paying sends a receipt listing every line, the refund promise, the 5% note, and no promised date', async () => {
+  it('paying sends a receipt listing every line, the refund promise, the 8% note, and no promised date', async () => {
     const checkout = await openCheckout(j);
     const { res } = await completeSession(checkout.sessionId);
     expect(res.status).toBe(200);
@@ -467,7 +467,7 @@ describe('§33.3.5 — the session lines and the receipt', () => {
     }
     expect(receipt.text).toContain('THE REFUND PROMISE YOU ACCEPTED');
     expect(receipt.text).toContain('A pending proposal does');
-    expect(receipt.text).toContain(SEPARATE_FIVE_PERCENT_NOTE);
+    expect(receipt.text).toContain(SEPARATE_PLATFORM_FEE_NOTE);
     // §13: 5–10 business days is the only allowed shape — and only typical.
     expect(receipt.text).not.toMatch(/will (arrive|settle) on/i);
   });
@@ -476,7 +476,7 @@ describe('§33.3.5 — the session lines and the receipt', () => {
     expect(LISTING_REFUND_PROMISE).toBe(
       LISTING_FEE_CONSENT_TEMPLATE.split('\n\n')[1],
     );
-    expect(SEPARATE_FIVE_PERCENT_NOTE).toBe(SHARED_FIVE_PERCENT_NOTE);
+    expect(SEPARATE_PLATFORM_FEE_NOTE).toBe(SHARED_PLATFORM_FEE_NOTE);
     for (const item of OPTIONAL_ITEMS) {
       expect(OPTIONAL_ITEM_LABELS[item.key]).toBe(item.label);
     }

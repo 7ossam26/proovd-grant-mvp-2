@@ -106,7 +106,7 @@ const WORKSPACE_FEE = {
   calculatedAt: '2026-08-19T10:00:00.000Z',
   locked: false,
   separateStreamNote:
-    'This is the one-off fee for listing your campaign. Proovd separately retains 5% of ' +
+    'This is the one-off fee for listing your campaign. Proovd separately retains 8% of ' +
     'captured campaign rewards if your campaign succeeds; that is not part of this total.',
 };
 
@@ -267,7 +267,7 @@ describe('the pre-payment surface (§13, §33.3.5)', () => {
     // The refund promise — A.5's second paragraph, inside the consent.
     expect(page).toContain('Proovd will refund the entire amount charged at this Checkout');
     // §24.6: the 5% is a separate stream, said separately from the fee lines.
-    expect(page).toContain('Proovd retains 5% of the captured campaign reward');
+    expect(page).toContain('Proovd retains 8% of the captured campaign reward');
     // The brief: "State that plainly in the surface, not just in the consent."
     expect(page).toContain(
       'A pending proposal is not acceptance and does not pause or extend the 72-hour deadline.',

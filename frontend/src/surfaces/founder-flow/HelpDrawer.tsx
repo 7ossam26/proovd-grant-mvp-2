@@ -95,7 +95,7 @@ const HELP: Readonly<Record<string, HelpTopic>> = {
   },
   threshold: {
     title: 'Order threshold',
-    body: 'For an Idea Campaign, set the number of unique Backers with active pre-orders needed at close before saved cards can be charged.',
+    body: 'For an Idea Campaign, set the number of unique Backers with active pre-orders needed at close before each Backer’s $3 reservation fee is charged.',
   },
   faqs: {
     title: 'Campaign questions',

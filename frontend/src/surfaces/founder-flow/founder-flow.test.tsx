@@ -35,7 +35,7 @@ import {
   LISTING_FEE_CHECKOUT_CANCELED,
   LISTING_FEE_LOCKED_AFTER_PAYMENT,
   LISTING_FEE_NEWSLETTER_LABEL,
-  SEPARATE_FIVE_PERCENT_NOTE,
+  SEPARATE_PLATFORM_FEE_NOTE,
   founderAnswerLabel,
   founderFlowPath,
   resolveListingFeeConsent,
@@ -2884,16 +2884,16 @@ describe('the listing fee (20)', () => {
     expect(screen.getByText(/Worked out from your billing address/)).toBeInTheDocument();
   });
 
-  it('explains the separate 5% without conflating the two streams (§24.6)', async () => {
+  it('explains the separate 8% without conflating the two streams (§24.6)', async () => {
     stubMoney({ state: 'complete', listingFeeEligible: true });
     renderAt(at('fee'));
     await openPaySheet();
 
-    const note = screen.getByText(SEPARATE_FIVE_PERCENT_NOTE);
+    const note = screen.getByText(SEPARATE_PLATFORM_FEE_NOTE);
     const text = note.textContent?.toLowerCase() ?? '';
     // The three facts §24.6 needs, whatever the wording: which fee this is,
-    // that the 5% is a different one, and that the two never commingle.
-    expect(text).toContain('5%');
+    // that the 8% is a different one, and that the two never commingle.
+    expect(text).toContain('8%');
     expect(text).toContain('separately from this listing fee');
     expect(text).toContain('unchanged by anything on this page');
   });

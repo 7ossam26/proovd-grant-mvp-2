@@ -7,7 +7,20 @@ export function cropStyle(crop: ThumbnailCrop = DEFAULT_THUMBNAIL_CROP, extraSca
   const fit = crop.fit === 'contain';
   const position = fit ? '50% 50%' : `${crop.x}% ${crop.y}%`;
   return { objectFit: crop.fit, objectPosition: position, transformOrigin: position,
-    transform: `scale(${fit ? 1 : extraScale * crop.zoom / 100})` };
+    transform: `scale(${fit ? 1 : extraScale * crop.zoom / 100})`, ...(fit ? backdropStyle(crop) : {}) };
+}
+
+/**
+ * What fills the frame around a picture shown whole (2026-12-04, the owner: "for show it whole I wanna decide the
+ * background color or make me be able to choose a gradient soft smooth blurred version of the pic"): painted behind
+ * the picture on its own frame, so every card that draws a framed picture draws it. A colour, or the soft blurred copy
+ * Proovd made of the picture, stretched to fill; nothing, and the frame's own colour shows.
+ */
+export function backdropStyle(crop: Pick<ThumbnailCrop, 'backdrop' | 'blur'>): CSSProperties {
+  if (crop.backdrop === 'blur' && crop.blur && /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(crop.blur)) {
+    return { backgroundImage: `url("${crop.blur}")`, backgroundSize: 'cover', backgroundPosition: '50% 50%', backgroundRepeat: 'no-repeat' };
+  }
+  return crop.backdrop && /^#[0-9a-f]{6}$/i.test(crop.backdrop) ? { backgroundColor: crop.backdrop } : {};
 }
 
 export function GalleryPicture({ src, crop, alt }: { src: string; crop?: ThumbnailCrop | null; alt: string }) {

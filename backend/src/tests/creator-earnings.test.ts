@@ -631,14 +631,14 @@ describe('§33.8.1–§33.8.4 — finalization, reconciliation, and the one Tran
     expect(early.status).toBe('not_closed');
   });
 
-  it('captures with the 5% and the provisional percentage computed on the PRE-TAX subtotal (§33.8.1)', async () => {
+  it('captures with the 8% and the provisional percentage computed on the PRE-TAX subtotal (§33.8.1)', async () => {
     await closeCampaign(campaignId);
     const row = await reservationRow(r1);
     expect(row.status).toBe('captured');
     // Tax was charged (8% in this suite) and excluded from every percentage.
     expect(row.salesTaxCents).toBe(200n);
     expect(row.totalCapturedCents).toBe(2_700n);
-    expect(row.proovdFeeCents).toBe(125n); // 5% × 2,500 — not 5% × 2,700
+    expect(row.proovdFeeCents).toBe(200n); // 8% × 2,500 — not 8% × 2,700
     // §24.4: the provisional maximum — locked 20% + conditional bonus 10%,
     // bounded by maxCombined 45 and the §6 ceiling — on the pre-tax subtotal.
     expect(row.affiliateProvisionalCents).toBe(750n); // 30% × 2,500
@@ -693,8 +693,8 @@ describe('§33.8.1–§33.8.4 — finalization, reconciliation, and the one Tran
       camp.affiliateProvisionalCents,
     );
     // Provisional resolved to the Creator and the Founder — never to Proovd:
-    // the 5% is untouched by finalization (§24.4, §33.8.2).
-    expect(camp.proovdFeeCents).toBe(125n * 3n);
+    // the 8% is untouched by finalization (§24.4, §33.8.2).
+    expect(camp.proovdFeeCents).toBe(200n * 3n);
   });
 
   it('reconciles exactly once — a second finalization changes nothing (§33.8.2)', async () => {

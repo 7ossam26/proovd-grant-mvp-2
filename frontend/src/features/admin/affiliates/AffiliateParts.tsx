@@ -213,7 +213,7 @@ function PostPicture({ post, kind, src, busy, onMove }: { post: MatchPost; kind:
       <small>On the Founder’s dashboard</small>
       <LayoutCrop
         src={src}
-        frames={pictureFramesOf(post.channel, kind, post.url)}
+        frames={pictureFramesOf(post.channel, kind, post.url, !!(post.caption?.trim() || post.description?.trim()))}
         crops={crops}
         label="Frame the picture"
         disabled={busy}

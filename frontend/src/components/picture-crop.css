@@ -28,6 +28,7 @@
   .picture-crop__body { grid-template-columns:minmax(0, 1.25fr) minmax(220px, 1fr); column-gap:calc(var(--pc-gap) * 1.5); }
   .picture-crop--card .picture-crop__body { grid-template-columns:var(--pc-card) minmax(220px, 1fr); }
   .picture-crop--tall .picture-crop__body { grid-template-columns:var(--pc-card) minmax(220px, 1fr); }
+  .picture-crop--panel .picture-crop__body { grid-template-columns:var(--pc-card) minmax(220px, 1fr); }
   .picture-crop--side .picture-crop__body { grid-template-columns:calc(var(--pc-card) * .8) minmax(220px, 1fr); }
 }
 .picture-crop__frame { position:relative; width:100%; overflow:hidden; border-radius:var(--pc-radius); background:#eef0ef; box-shadow:inset 0 0 0 1px rgb(1 45 16 / 10%); touch-action:none; -webkit-user-select:none; user-select:none; }
@@ -36,9 +37,31 @@
 .picture-crop__frame--side { aspect-ratio:121.55 / 176.8; max-width:calc(var(--pc-card) * .8); }
 .picture-crop__frame--wide { aspect-ratio:325 / 176.8; }
 .picture-crop__frame--tall { aspect-ratio:379.83 / 681.19; max-width:var(--pc-card); }
+/* A community's message (2026-12-04): Live Posts' picture panel, the room under its words, Active posts' room under
+   its band. */
+.picture-crop__frame--panel { aspect-ratio:356 / 412.5; max-width:var(--pc-card); }
+.picture-crop__frame--under { aspect-ratio:356 / 285; }
+.picture-crop__frame--band { aspect-ratio:325 / 116.8; }
 .picture-crop__frame[data-draggable] { cursor:grab; }
 .picture-crop__frame[data-draggable]:active { cursor:grabbing; }
 .picture-crop__frame img { display:block; width:100%; height:100%; max-width:none; pointer-events:none; -webkit-user-drag:none; }
+.picture-crop__frame .picture-crop__picture { position:relative; }
+/* The blurred copy while Proovd makes the one it keeps: the picture, filling the frame, softened and a little larger
+   so its blurred edges stay outside the frame. */
+.picture-crop__frame .picture-crop__backdrop { position:absolute; inset:0; object-fit:cover; filter:blur(18px) saturate(1.15); transform:scale(1.2); }
+
+/* What is around a picture shown whole (2026-12-04): its name, then the same pill as how it fills the frame, and the
+   chosen colour as a round swatch with its code beside it. */
+.picture-crop__around { display:grid; gap:calc(var(--pc-gap) * .4); }
+.picture-crop__around-name { color:#012d10; font-size:var(--pc-text); font-weight:600; line-height:1.2; }
+.picture-crop__around-row { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+.picture-crop__colour { display:inline-flex; align-items:center; gap:10px; color:#4b5a51; font-size:var(--pc-small); font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:.02em; cursor:pointer; }
+.picture-crop__colour input { width:calc(var(--pc-button) * 2.4); height:calc(var(--pc-button) * 2.4); margin:0; padding:0; border:0; border-radius:50%; background:none; box-shadow:0 0 0 2px #fff, 0 0 0 4px #41ed98; cursor:pointer; -webkit-appearance:none; appearance:none; }
+.picture-crop__colour input::-webkit-color-swatch-wrapper { padding:0; }
+.picture-crop__colour input::-webkit-color-swatch { border:0; border-radius:50%; box-shadow:inset 0 0 0 1px rgb(1 45 16 / 14%); }
+.picture-crop__colour input::-moz-color-swatch { border:0; border-radius:50%; box-shadow:inset 0 0 0 1px rgb(1 45 16 / 14%); }
+.picture-crop__colour input:focus-visible { outline:2px solid #013f17; outline-offset:4px; }
+.picture-crop__colour input:disabled { opacity:.4; cursor:default; }
 
 .picture-crop__controls { display:grid; gap:calc(var(--pc-gap) * .8); min-width:0; }
 .picture-crop__fit { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
