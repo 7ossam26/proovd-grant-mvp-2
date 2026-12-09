@@ -60,3 +60,7 @@ backend/public/
 
 # Local uploads, shared by the Docker app and the dev server (compose.yaml).
 .development-storage/
+
+# The Stripe evidence log p0-pass.test.ts writes on every run. The repo's .md files were taken out of it on
+# 2026-12-09 (kept outside it), so the one a test run makes again stays out too.
+docs/evidence/stripe-test-matrix.md
