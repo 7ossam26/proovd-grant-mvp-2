@@ -160,11 +160,191 @@ use it, but restyle it to the dashboard look.
 
 ## 4. Pattern catalogue
 
-TODO: catalogue
+Each piece: how it looks, how it behaves, where to copy it from, and how to build it on a new screen. Sizes are
+design pixels with ≈ CSS px at 1600 wide in brackets. **Copy the look, not the `--p` construction.**
+
+### Header
+
+- **Looks:** A quiet row on the page's `--white`, no bar or border. Menu icon at the left; the shop's name
+  (400, `--darker`) with a mint gradient link under it; the bell and the Founder's circular picture at the
+  right. A page note, when there is one, is a pale mint pill (`#e9fdf3`) with a mint ring, centred.
+- **Behaves:** The menu icon, bell and picture pop on hover (`home-icon-pop`). The header stays pinned while
+  the page scrolls under it.
+- **Copy from:** `founder-home.css:59` (`.home__toggle`, `.home__shop`, `.home__avatar`), `.home__head-note`
+  at `founder-home.css:138`, the bell in `founder-account.css:21`; `FounderHomeHead.tsx`.
+- **In a new screen:** A flex row with `--gutter` sides; picture 74 design px (≈ 60) circle; no background.
+
+### Side menu sheet
+
+- **Looks:** A light `--white` sheet with a 1.6-design-px `--darker` inset edge and about 31 design px (≈ 25)
+  corners, over a black 82% overlay with a background blur. Section names large (39 [31], 500, `#000`); the
+  current one `--brand`, 700, with a soft mint halo behind its letters. Counts as blue pills beside a name.
+- **Behaves:** Opens from the menu icon (its close icon sits exactly over the icon). Hovered rows darken to
+  `--dark` and nudge right about 7 design px; the halo fades in under the pointer. Sections not built yet keep
+  the arrow cursor.
+- **Copy from:** `founder-home.css:1014` (`.home-menu__overlay`), `founder-home.css:1035` (`.home-menu`,
+  `.home-menu__item`, `.home-menu__count`); `FounderHomeMenu.tsx`. Notifications and settings use the same sheet
+  from the right (`founder-account.css:78`, `.home-panel`).
+- **In a new screen:** radix-ui Dialog with this styling; overlay `rgb(0 0 0 / 82%)` plus blur.
+
+### Tabs and panel
+
+- **Looks:** Tabs sit on top of a night-green (`#001407`) panel with 32 design px (≈ 26) corners, square where
+  the tabs meet it. Inactive tabs are pale grey shapes (`--grey-light`) with `--grey` underlined labels; the active
+  tab is a night-green shape joined to the panel, its label `--white`. A mint "add" link follows the last tab.
+- **Behaves:** The dark shape slides to the chosen tab. Right-click on a tab opens a small floating bar (pin,
+  close) that grows up out of the tab: pin turns mint, close turns red on hover. A pinned tab shows a small mint
+  pin that pops in.
+- **Copy from:** `founder-home.css:575` (`.home-tab`, `.home-tab__label`, `.home__panel`), `.home-tabbar` at
+  `founder-home.css:897`; `FounderHomeAddChart.tsx`.
+- **In a new screen:** Use these shapes and colours with normal layout; `Tabs` from the shared components only for
+  its keyboard behaviour, restyled.
+
+### Pills and filter menus
+
+- **Looks:** A pill is a small rounded box (10 design px ≈ 8 corners), 1px border, a chevron or icon at the left,
+  label 500. On the page: border `#cbcecd`, grey label at rest; when set, border `#77817e` and label `--darker`.
+  On a night-green panel: border `#34c27b`, label `--white`, chevron `--brand`. The open menu is a light sheet
+  with large corners and a `--darker` or `--brand` ring; each row has a mint check when chosen.
+- **Behaves:** The menu grows out of its pill and shrinks back into it; the pill hides while it is open. Rows get
+  no box: the highlighted row's label turns `--brand` (and in some menus nudges right).
+- **Copy from:** `.home-pill` at `founder-home.css:823`, `.home-live__filter` at `founder-home.css:1203`,
+  `.home-filter` at `founder-home.css:864`, `.home-filter__row` at `founder-home.css:962`;
+  `FounderHomeFilter.tsx`.
+- **In a new screen:** radix-ui DropdownMenu or Popover with this look.
+
+### Charts and tooltip
+
+- **Looks:** Charts sit on the night-green panel. Bars are rounded, glassy: a `--leaf` bar with a `--brand` core
+  and white inner glows. Stacked parts are drawn in each source's own colour with a dashed edge. The tooltip is a
+  small pale blue (`#dffafc`) card: date (400) over the value (500).
+- **Behaves:** Bars grow from the axis on entrance. Hovering one slice brings it fully forward and sets the rest
+  back. GSAP places the tooltip beside the hovered bar.
+- **Copy from:** `founder-home.css:658` (`.home-chart`, `.home-bar`, `.home-bar__fill`), `.home-tip` at
+  `founder-home.css:760`; `FounderHome.tsx`. Line charts: `.home-raised__card` at `founder-home.css:2497`.
+- **In a new screen:** Follow `frontend/src/surfaces/founder/founder-home.css` for colours and the glassy fill;
+  keep chart text `--white` / `--grey` on the panel.
+
+### Big figures
+
+- **Looks:** One very large number (78 [63], 500) with a short label, `--white` on the panel or `--darker` on the
+  page. In money figures the cents sit a hair apart from the dollars.
+- **Behaves:** Counts up from 0 on entrance when motion is on; without motion it shows the final number at once.
+- **Copy from:** `.home-stat` at `founder-home.css:792`.
+- **In a new screen:** At most one big figure per area; everything else steps down to the section 2 sizes.
+
+### Bento cards
+
+- **Looks:** Large rounded cards (45–55 design px ≈ 36–44 corners), each a pale fill with a strong text colour of
+  the same hue (yellow, peach and orange, blue, leaf and moss, pale blue and blue; section 2). No border, no
+  shadow.
+- **Behaves:** Static; links inside follow the normal hover rules.
+- **Copy from:** `founder-home.css:1110` (`.home-quick__card`, `.home-quick__card--campaign` and the others);
+  `FounderHomeQuickFacts.tsx`.
+- **In a new screen:** A grid of these for a summary page; on a phone they stack with 12px gaps.
+
+### Night-green card
+
+- **Looks:** `#001407` fill, 32 design px (≈ 26) corners, `--white` headings, `--grey` body text.
+- **Behaves:** Hosts a primary button at its foot.
+- **Copy from:** `.home-bonus-card` at `founder-home.css:1618`.
+- **In a new screen:** The one dark surface for an important action or chart. Do not use `--dark` (`#013f17`)
+  for it.
+
+### Buttons
+
+- **Looks:**
+  - *Primary:* `--brand` fill, `--white` label 700, 18–20 design px (≈ 14–16) corners, 70 design px (≈ 56)
+    tall, soft white inner glow. Full width of its card.
+  - *Secondary on dark:* transparent, 2-design-px border `rgb(250 250 250 / 32%)`, `--white` label 500.
+  - *Done:* pale mint (`rgb(65 237 152 / 12%)`) with a mint border, mint label and a check, Undo beside it.
+  - *Text link (tertiary):* bold `--darker` words, underlined; mint links darken to `#1fb873` on hover.
+- **Behaves:** A primary button that appears rises into place. Secondary's border brightens on hover. A
+  confirm step replaces the button in place (Cancel beside the named confirm).
+- **Copy from:** `.home-extras__book` at `founder-home.css:1774`, `.home-extras__gift` at
+  `founder-home.css:1640`, `.home-extras__cancel` at `founder-home.css:1668`, `.home-extras__gifted` at
+  `founder-home.css:1681`, `.home-set__link` at `founder-account.css:198`; `FounderHomeRelationship.tsx`.
+- **In a new screen:** Build these as described; do not use the shared `Button` look.
+
+### Choice cards
+
+- **Looks:** Light rounded cards (18–22 design px ≈ 14–18 corners) for picking one option (an app, a time).
+- **Behaves:** Hover fills `#f2f2f2`; the chosen one (`aria-pressed`) gets a 2-design-px `--brand` inset ring
+  on `#effcf5`.
+- **Copy from:** `.home-extras__app` at `founder-home.css:1752`.
+- **In a new screen:** Buttons with `aria-pressed`, styled this way.
+
+### Post cards
+
+- **Looks:** The post's own picture filling a rounded card; platform cards keep their platform's look (X, TikTok,
+  Discord, podcasts) in its own colours. Writing posts show their words with the picture across the foot.
+- **Behaves:** Selecting a card turns it into a coloured frame: the content insets and a label appears under it.
+  Video cards play in place; the play mark swells on hover.
+- **Copy from:** `.home-post` at `founder-home.css:311`, `.home-live__card` at `founder-home.css:1235`;
+  `FounderHomeCards.tsx`, `FounderHomeLivePosts.tsx`; podcast cards follow their own reference (section 1).
+- **In a new screen:** Reuse these components rather than drawing a new post card.
+
+### Tables and lists
+
+- **Looks:** On the page's white: header row in small 600 text in `#707070`, 1px `#ececec` rules between rows
+  and columns, a `#e8e8e8` line under the header; numbers right-aligned; soft text `#757575`. Lists (leaderboard, notifications)
+  use `#f2f2f2` dividers and circular pictures.
+- **Behaves:** Rows tint `#f3f6f4` on hover; pictures in a hovered row grow slightly. The header stays put while
+  rows scroll; scrollbars are drawn as a pale track with a rounded dark thumb and only show when needed.
+- **Copy from:** `.home-fb-table__grid` at `founder-feedback.css:190`, `.home-board__row` at
+  `founder-home.css:1425`; `FounderHomeBackersTable.tsx`, `FounderHomeLeaderboard.tsx`.
+- **In a new screen:** A real table element with these rules.
+
+### Progress
+
+- **Looks:** Money split bars: thin rounded segments, `--brand` for the Founder's share, `#d3fcc3` / `#e0f9ec`
+  for others. Tasks: a dashed ring (`#001407`) per task.
+- **Behaves:** Hovering a share brings it forward and dims the others. Finishing a task: the ring closes and
+  shrinks away, a mint check pops in, and a line strikes the label left to right.
+- **Copy from:** `.home-money__seg` at `founder-home.css:2273`, `.home-tasks__ring` at `founder-home.css:2391`;
+  `FounderHomeMoney.tsx`, `FounderHomeTasks.tsx`.
+- **In a new screen:** Same colours and the same finish moment.
+
+### Notifications
+
+- **Looks:** Rows in the right-hand sheet: a circular picture or a Proovd sticker, the name (500; 700 when new),
+  a two-line excerpt, the time in `#8c8c8c`, and a blue dot when new.
+- **Behaves:** A row turns white under the pointer; the list fades out at its foot.
+- **Copy from:** `founder-account.css:131` (`.home-news__row`, `.home-news__when`); `FounderHomeNotifications.tsx`.
+
+### Settings and forms
+
+- **Looks:** Label above the field (500, `--darker`). Fields 52px tall, 9px corners, `#d3d8d5` 1px border,
+  `--grey-lightest` fill, 16px text, placeholder `#65736b`. Checkboxes with their meaning beside them in
+  `#43634e`.
+- **Behaves:** On focus the border turns `--brand` and the fill a very pale mint, with no outline box.
+- **Copy from:** `.home-set` at `founder-account.css:193`, `.home-set__label` at `founder-account.css:211`,
+  `.ff-birthday__field` at `frontend/src/surfaces/founder-flow/details.css:65`; `FounderHomeSettings.tsx`.
+- **In a new screen:** This field for every text input; labels always visible, never placeholder-only.
+
+### Page scrollbar and docked section tab
+
+- **Looks:** The page's own scrollbar is a slim rounded `--darker` thumb at the right edge. A small light tab
+  docked at the bottom names the section in view (1px `--darker` border, 7 design px corners).
+- **Behaves:** The thumb darkens to `--dark` when hovered or held and hides when idle. The docked tab opens a
+  menu of sections that grows out of it.
+- **Copy from:** `.home__page-rail` at `founder-home.css:567`, `.home__dock-tab` at `founder-home.css:973`;
+  `FounderHomePageRail.tsx`.
 
 ## 5. States
 
-TODO: states
+- **Loading the whole page:** `SurfaceLoading`, with the subject in the reader's words, as
+  `FounderHome.tsx:277` does ("your homepage"). Never a blank page.
+- **Loading part of a page:** a centred Proovd sticker with one line in `#43634e`, over the area that is loading
+  (`.home-shop__loading`, `founder-shop.css:23`).
+- **Empty:** say so in words, never an empty table or chart. A Proovd sticker, a first line in `--darker` 500
+  saying what is missing, a second line in `#9ea8a3` saying when it will appear: "Nothing yet." / "When someone
+  backs you, it shows up here." (`.home-news__none` at `founder-account.css:186`,
+  `FounderHomeNotifications.tsx:110`). The dashboard does the same for a campaign with no backers yet
+  (`FounderHome.tsx:691`).
+- **Error:** one sentence saying what could not be done, then the way to try again, inline where the content
+  would be: "Your backers could not be read just now." with a Try again button (`FounderHomeBackersTable.tsx:283`).
+- **Demo or notice:** a pale mint pill centred in the header (`.home__head-note`).
 
 ## 6. Motion
 
