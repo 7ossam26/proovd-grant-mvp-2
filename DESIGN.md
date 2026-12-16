@@ -5,8 +5,17 @@ read from the code on 2026-12-16. If the code and this file ever disagree, the c
 
 ## 1. The rule
 
-**A screen that has its own current reference follows that reference. Every other screen follows the Founder
-Dashboard.**
+**A screen that has its own current reference follows that reference. Every other screen follows the newest
+design, the Founder Flow and the Founder Dashboard, chosen by what the screen does:**
+
+- **A step page** (it asks for one thing or walks the person forward one page at a time: a sign-up, a setup
+  step, a confirmation) **follows the Founder Flow** (section 4, Step pages).
+- **An overview screen** (it shows many things at once to read and manage: lists, figures, settings) **follows
+  the Founder Dashboard** (section 4, the rest of the catalogue).
+
+The two are one style: the same colours, Satoshi, rounded shapes, mint button and motion. A step page may use a
+dashboard piece (a choice card, a field) and an overview screen may open a step page; never mix their layouts
+on one screen.
 
 Current references, and the screens they govern:
 
@@ -34,8 +43,14 @@ Current references, and the screens they govern:
 (the page it frames). That is the August 2026 dashboard in the old style; it is what a real Founder sees outside
 development today, and it is not a model for anything new.
 
-When you are unsure how something should look or behave, find the closest piece of the dashboard and copy its
-look and behaviour (section 4 says where each piece is).
+**The Founder Flow** is the Founder's onboarding: one full page per step, from the invitation to going live. Its
+code is `frontend/src/surfaces/founder-flow/` (most pages are a file ending in Step.tsx, for example `EmailStep.tsx`, with its own CSS beside it), framed
+by `FlowPage.tsx`; the list of pages and their addresses (/draft/:token/…) is `FOUNDER_FLOW_PAGES` in
+`shared/src/vetting/flow.ts`. To see it, open a Founder invitation link in development.
+
+When you are unsure how something should look or behave, find the closest piece of the Founder Flow (for a step
+page) or of the dashboard (for anything else) and copy its look and behaviour (section 4 says where each piece
+is).
 
 Older design material is **not** a source. The August 2026 references were deleted on purpose; code comments
 still name some of them (for example docs/design-refrence/Proovd-Campaign-Page-v2.html): do not look for them
@@ -68,7 +83,8 @@ complete: every colour section 4 names is here.
 | `#013f17` | `--dark` | Body text; hovered menu items |
 | `#001407` | none | Night green: the big dark panels (chart panel `.home__panel`, bonus card `.home-bonus-card`), the active tab, dark menus |
 | `#000` | none | Side-menu section names (`.home-menu__item`); the `rgb(0 0 0 / 82%)` overlay behind sheets |
-| `#a2afa8` | `--grey` | Inactive tab labels; body text on night-green panels |
+| `#a2afa8` | `--grey` | Inactive tab labels; body text on night-green panels; a step page's Next button before it can be pressed |
+| `#34e58f` | none | A step page's Next button under the pointer |
 | `#9ea8a3` | none | Quiet secondary text: empty-list lines, roles under names |
 | `#8c8c8c` | none | Timestamps and small counts |
 | `#757575` | none | Soft table text and statuses |
@@ -117,7 +133,8 @@ a new pair.
 ### Type
 
 Satoshi only (self-hosted, declared in `frontend/public/proovd.css`). Weights in use: 400 (body), 500 (labels,
-menus, most UI text, the default), 600 (section titles), 700 (buttons, current items, emphasis). No italics in UI.
+menus, most UI text, the default), 600 (section titles), 700 (buttons, current items, emphasis). The Founder Flow
+adds 900 for its Next button label and its HELP link; nothing else is 900. No italics in UI.
 Letter spacing is normal; very large text tightens slightly (−0.01em).
 
 | Use | Dashboard size | ≈ px at 1600 wide | Weight |
@@ -134,7 +151,8 @@ Letter spacing is normal; very large text tightens slightly (−0.01em).
 | Timestamps | `.home-news__when`, 17 (never under 11px) | 14 | 400 |
 | Form field text | `.ff-birthday__field` | 16 | 400 |
 
-**New screens: type.** The dashboard's sizes, in rem, for normal layout. Where a `proovd.css` size token agrees,
+**New screens: type.** The dashboard's sizes, in rem, for normal layout; the "Step page" rows are the Founder
+Flow's. Where a `proovd.css` size token agrees,
 use it; where it disagrees, the dashboard wins.
 
 | Use | New screens | Weight | `proovd.css` token |
@@ -147,6 +165,9 @@ use it; where it disagrees, the dashboard wins.
 | Labels, tabs, pills | 1rem | 500 | none |
 | Small text (times, counts) | 0.875rem, never under 0.8125rem (13px) | 400 | none |
 | Form field text | 1rem (1.0625rem on phones) | 400 | none |
+| Step page headline | `--ff-display` (2–3.4rem), `--dark`, −0.02em; 26–36px on phones | 500 (700 for a page that announces, like the invitation) | set on `.ff`, the page `FlowPage` draws |
+| Line under a step headline | `--ff-lede` (1.0625–1.375rem) | 500 | set on `.ff` |
+| Step page Next button label | 1.375–1.75rem; 22–29px on phones | 900 | none |
 
 **New screens: spacing.** The dashboard's gaps translated to `proovd.css` spacing tokens. Values marked "derived"
 are the nearest token to what the dashboard draws.
@@ -213,6 +234,7 @@ and do not apply to new screens.**
 
 | Need | Use |
 |---|---|
+| A step page | A page inside `FlowPage`, built as section 4, Step pages |
 | Button | Dashboard button style (section 4, Buttons), not `Button` as it looks today |
 | Card or panel | Dashboard bento card or night-green panel (section 4) |
 | Menu, filter, dropdown | radix-ui DropdownMenu, styled as the dashboard's filter menu |
@@ -228,6 +250,35 @@ use it, but restyle it to the dashboard look.
 
 Each piece: how it looks, how it behaves, where to copy it from, and how to build it on a new screen. Sizes are
 design pixels with ≈ CSS px at 1600 wide in brackets. **Copy the look, not the `--p` construction.**
+
+### Step pages (from the Founder Flow)
+
+- **Looks:** The whole window is the page, on `--white`: no header bar, footer, progress bar or menu. The only
+  fixed furniture is the Proovd wordmark at the top left, a HELP link at the top right (mint, 900, capitals,
+  underlined), and, on pages you can go back from, a Back link at the bottom left (`--dark` 500, arrow first).
+  One column in the middle, in this order: the headline, sometimes one line under it, the one thing to answer or
+  look at (a field, choice cards, a picture), sometimes a small hint, then the Next button the width of the
+  column. On phones the headline is left-aligned.
+- **Next button:** `--brand` fill, `--white` label at 900, 14–20px corners, about 56–72px tall, the soft white
+  inner glow (`inset 0 3px 10px rgb(255 255 255 / 65%)`); `#34e58f` under the pointer; `#a2afa8` until the
+  page's answer is good enough, so the person can see it is not ready yet.
+- **How much is said:** one task per page. The headline is one short sentence that asks or tells ("To save your
+  progress verify your email:"). At most one line under it ("Choose the password you will use when you come
+  back. We never store it in plain text."). One control, one button. Anything longer (why we ask, what happens
+  next, the rules) goes in the Help drawer, never on the page.
+- **Behaves:** The parts arrive one after another: the headline unveils from below, the line under it and the
+  hint slide in, pictures and cards grow with a small overshoot, the button springs up last. Going Back plays
+  the same entrance from the other side. Leaving fades the page before the next one comes in. Enter submits a
+  page whose only control is one line of text. HELP opens the Help drawer: this page's notes first, then the
+  Founder handbook.
+- **Copy from:** `FlowPage.tsx` (the page frame, entrance and exit), the `.ff` rules at `frontend/public/proovd.css:3702`
+  (page and type tokens), `EmailStep.tsx` with `email-verification.css` (a clean one-field page),
+  `flow-heading.css` (phone headline), `flow-back.css` (Back link), `HelpDrawer.tsx`; the entrance is `relayIn`
+  and `playStage` in `frontend/src/components/anim.ts:456`.
+- **In a new screen:** Render it inside `FlowPage` and mark its parts with `data-anim` (`head`, `sub`, `field`,
+  `note`, `cta`, in that order): `FlowPage` runs the entrance for you. Lay the column out with flex and `rem`,
+  centred, about 40rem wide at most; do not copy the existing pages' `cqw` or fixed-stage sizes. Phone layout
+  under 600px, the Flow's own switch (`usePhoneLayout.ts`).
 
 ### Header
 
@@ -458,6 +509,8 @@ Behaviours to keep:
 - Hovering a list or menu row nudges its label about 7px to the right.
 - A new item pops in from small (`scale(.3–.4)`) with overshoot; a finished task's ring closes and a check pops in.
 - A primary button that appears rises 14 design px into place while fading in.
+- A step page's parts arrive one after another, headline first and button last, and Back plays it from the
+  other side (section 4, Step pages). `FlowPage` does this; do not write a second entrance for a step page.
 
 ## 7. Phone
 
@@ -473,7 +526,8 @@ one column.
   size and swipes sideways inside its own frame, fading at the edge. A long list runs down the page; it is not
   boxed into a small scrolling area.
 
-New screens switch layout at 900px the same way. Separately, `proovd.css` halves border widths at 600px and
+New overview screens switch layout at 900px the same way; step pages switch at 600px, as the Founder Flow
+does. Separately, `proovd.css` halves border widths at 600px and
 `anim.ts` treats 600px as "phone" for motion; keep both as they are. Touch targets are at least 44px (`--touch`).
 
 ## 8. Interaction and accessibility
@@ -490,13 +544,18 @@ New screens switch layout at 900px the same way. Separately, `proovd.css` halves
 - **Ask once, in place.** An action that gives something away or ends something asks in the button's own place
   (Cancel beside the confirm button, which names exactly what happens), then shows that it is done with Undo
   beside it. No separate confirmation pop-up.
-- **Disabled** controls turn pale (`#c3cbc7`) and stop moving on hover.
+- **Disabled** controls turn pale (`#c3cbc7`) and stop moving on hover. A step page's Next button turns
+  `#a2afa8` instead (section 4, Step pages).
 - **Counts** are white numbers in a `#0a84ff` pill; they pop in after their row.
 - Pictures of people are circles; Proovd's stickers are drawn whole, never cropped to a circle.
 - Every icon-only button has an accessible name.
 
 ## 9. UI wording
 
+- **Say little.** A step page has one headline sentence, at most one line under it, and one button; longer
+  explanation goes in the Help drawer (section 4, Step pages). An overview screen speaks in titles, labels and
+  figures; a card says one thing, and sentences appear only in empty, error and confirm states. When in doubt,
+  count the words on the closest Founder Flow page or dashboard piece and do not use more.
 - **Buttons, tabs, section and menu names: Title Case, two or three words, a verb for actions.** From the
   dashboard: "Export CSV", "Terminate Relationship", "Withdraw", "Live Posts", "Sentiment Overview", "Talk to your
   Creator", "Send for approval" (short phrases with a small word may keep it lower case).
@@ -514,7 +573,9 @@ New screens switch layout at 900px the same way. Separately, `proovd.css` halves
 - Any font other than Satoshi.
 - The old square style: `--radius` (2px) corners or the square `.btn` look on a new screen.
 - Dark mode, or a page background other than `--white`.
-- `--p` / `--u` units or absolute positioning copied from the dashboard into a new screen.
+- `--p` / `--u` units or absolute positioning copied from the dashboard into a new screen, or the Founder Flow's
+  `cqw` and fixed-stage sizes copied into a new step page.
+- A step page and an overview screen's layouts mixed on one screen.
 - Drop shadows for depth (the dashboard uses colour and inset edges instead).
 - A border on a highlighted menu row.
 - An empty table or blank area where there is no data yet (say so in words, section 5).
@@ -524,13 +585,16 @@ New screens switch layout at 900px the same way. Separately, `proovd.css` halves
 
 ## 11. Checking your work
 
-Before calling a screen done, open it next to the Founder Dashboard (or next to its own reference, section 1) at
-1600px wide and again at 375px wide, and compare:
+Before calling a screen done, open it next to its model (a Founder Flow page for a step page, the Founder
+Dashboard for an overview screen, or its own reference, section 1) at 1600px wide and again at 375px wide, and
+compare:
 
 1. Colours: every colour is in section 2 and in its listed role.
 2. Type: Satoshi, the weights and relative sizes in section 2.
 3. Shape: rounded as in section 2; no square buttons; no drop shadows.
 4. Spacing rhythm: as airy as the dashboard; nothing crammed against an edge.
 5. States: loading, empty and error each look like section 5.
-6. Motion: things grow from where they came from; reduced motion turns it all off.
-7. Phone: one column under 900px, 16px sides, nothing cut off, every target at least 44px.
+6. Motion: things grow from where they came from; a step page's parts arrive in order; reduced motion turns it
+   all off.
+7. Phone: one column under 900px (600px for a step page), 16px sides, nothing cut off, every target at least 44px.
+8. Words: no more than its model says on a page like it (section 9).
