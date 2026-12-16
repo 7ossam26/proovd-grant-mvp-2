@@ -302,8 +302,10 @@ describe('the Founder onboarding flow', () => {
 
   it('holds only the pages that exist', () => {
     // Password follows email verification; duplicate problem/solution confirms
-    // are retired. The later campaign setup sequence remains explicit.
-    expect(FOUNDER_FLOW_PAGES).toHaveLength(27);
+    // are retired. The later campaign setup sequence remains explicit, with the
+    // profile picture, the campaign reveal, the founders' note and the creator
+    // matches added in November 2026.
+    expect(FOUNDER_FLOW_PAGES).toHaveLength(31);
   });
 
   it('addresses a page by the parameter its own auth regime has', () => {
@@ -319,7 +321,13 @@ describe('the Founder onboarding flow', () => {
     const ids = FOUNDER_FLOW_PAGES.map(page => page.id);
     expect(ids).not.toContain('payouts');
     expect(ids).not.toContain('in-review');
-    expect(ids[founderFlowIndex('community') + 1]).toBe('live');
+    // Community leads to the campaign reveal and the founders' note, then the
+    // affiliates — still no payout or review screen between them.
+    expect(ids.slice(founderFlowIndex('community') + 1, founderFlowIndex('live') + 1)).toEqual([
+      'campaign-reveal',
+      'campaign-ready',
+      'live',
+    ]);
     expect(founderFlowPage('fee')?.stage).toBe(4);
     expect(founderFlowIndex('fee')).toBeGreaterThan(founderFlowIndex('last-look'));
   });

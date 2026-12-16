@@ -148,6 +148,7 @@ export const PRINCIPAL_FLOWS = [
       '/campaigns/:campaignId/setup/interview',
       '/campaigns/:campaignId/setup/story',
       '/campaigns/:campaignId/setup/socials',
+      '/campaigns/:campaignId/setup/profile-picture',
       '/campaigns/:campaignId/setup/review',
       // Screen 16, added 2026-08-21. On this flow rather than an entry of its
       // own: it is the same auth regime and the same sweep stub — a Founder
@@ -189,7 +190,10 @@ export const PRINCIPAL_FLOWS = [
       '/campaigns/:campaignId/setup/rewards',
       '/campaigns/:campaignId/setup/faqs',
       '/campaigns/:campaignId/setup/community',
+      '/campaigns/:campaignId/setup/campaign-reveal',
+      '/campaigns/:campaignId/setup/campaign-ready',
       '/campaigns/:campaignId/setup/live',
+      '/campaigns/:campaignId/setup/creator-matches',
       '/campaigns/:campaignId/setup/password',
     ],
     keyboardPathRequired: true,
