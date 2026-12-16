@@ -37,6 +37,21 @@ afterEach(() => cleanup());
  */
 afterEach(() => invalidateSession());
 
+/**
+ * jsdom's `localStorage`, put back where Node 25+ hides it (2026-12-16).
+ *
+ * Node 25 added its own Web Storage global: a getter on `globalThis` that reads
+ * `undefined` unless the process was given `--localstorage-file`. Vitest's jsdom
+ * environment does not overwrite a global that is already there, so on Node 25+
+ * every `localStorage.clear()` in a test threw "Cannot read properties of
+ * undefined" before the test began. Production and Docker run Node 20, where
+ * this block finds jsdom's storage in place and does nothing.
+ */
+if (typeof globalThis.localStorage === 'undefined') {
+  const dom = (globalThis as unknown as { jsdom?: { window: Window } }).jsdom;
+  if (dom) Object.defineProperty(globalThis, 'localStorage', { value: dom.window.localStorage, configurable: true, writable: true });
+}
+
 // jsdom is missing browser APIs that Radix and the components touch. None of
 // these carry behavior we assert — they exist so a render doesn't throw.
 if (!window.matchMedia) {
