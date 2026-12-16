@@ -18,13 +18,21 @@ Current references, and the screens they govern:
 | `docs/design-refrence/admin-affiliate-reference/` | Admin › Affiliates | `frontend/src/features/admin/affiliates/` |
 | `docs/campaign-template-fable/`, `docs/Proovd-Fable-prompt.txt`, `docs/Proovd-Fable-campaign-brief.pdf`, `docs/Proovd-campaign-template-map.pdf` | The public campaign page | `frontend/public/campaign-reference/`, `frontend/src/features/public/campaign/DesignedCampaignPage.tsx` |
 | `docs/podcast-cd-player/` | Podcast post cards in Live Posts and Active posts | `frontend/src/surfaces/founder/founder-home-disc.css`, `FounderHomeDisc.tsx` |
+| The Admin panel's own code (no reference file) | The Admin panel: its frame, top bar, tabs, and the Founders and Settings sections, plus any new Admin tab, so they match the panel they sit in | `frontend/src/features/admin/PanelShell.tsx`, `frontend/public/admin-founders.css` |
 
-**The Founder Dashboard** is the Founder's homepage (route campaigns/:campaignId/home). Its code:
+**The Founder Dashboard** is the designed Founder homepage: the `FounderHome` React screen. Its code:
 
 - Screens and logic: `frontend/src/surfaces/founder/FounderHome.tsx` and the FounderHome*.tsx files beside it.
 - Styles: `frontend/src/surfaces/founder/founder-home.css`, plus `founder-account.css` (bell, notifications,
   settings), `founder-home-stage.css`, `founder-home-disc.css`, `founder-home-x.css`, `founder-feedback.css`,
   `founder-payouts.css`, `founder-shop.css`.
+- To see it: run the dev server and open /campaigns/reference/home/practice signed in as a Founder (it runs on
+  sample data), or /campaigns/:campaignId/home in development. It shows only in development or in a build with
+  `VITE_PITCH_DEMO=true`, and never with a ?chapter= or ?entry= link (`FounderHome.tsx:94`).
+
+**Not the reference, despite the name:** `FounderDashboard.tsx` and `frontend/public/founder-dashboard-final.html`
+(the page it frames). That is the August 2026 dashboard in the old style; it is what a real Founder sees outside
+development today, and it is not a model for anything new.
 
 When you are unsure how something should look or behave, find the closest piece of the dashboard and copy its
 look and behaviour (section 4 says where each piece is).
@@ -39,15 +47,17 @@ rework and are wrong where they differ from this file.
 ### How to read the dashboard's numbers
 
 The dashboard is drawn from a 2000-pixel-wide design frame that scales with the window. In its CSS, a size like
-`calc(28 * var(--p))` means "28 design pixels". At a 1600-pixel-wide window one design pixel is 0.8 CSS pixels;
-the "≈ px" columns below use that. **New screens never use `--p` or `--u`** (see section 3).
+`calc(28 * var(--p))` means "28 design pixels". At a 1600 × 1000 window one design pixel is 0.8 CSS pixels; the
+"≈ px" columns below use that (a shorter window shrinks it a little, because the frame also fits the height). **New
+screens never use `--p` or `--u`** (see section 3); use the rem values in the "New screens" tables.
 
 ### Colour
 
 The page is always the off-white `--white` (`#FAFAFA`), light only (`color-scheme: only light`; there is no dark
 mode). Text is green-black, never pure grey on white for important words. Mint `--brand` is the one action colour.
 
-Use the token when one exists. A colour with no token may only be used in the role listed for it.
+Use the token when one exists. A colour with no token may only be used in the role listed for it. This table is
+complete: every colour section 4 names is here.
 
 | Colour | Token | Role in the dashboard |
 |---|---|---|
@@ -65,31 +75,44 @@ Use the token when one exists. A colour with no token may only be used in the ro
 | `#5f6d65` | none | Secondary text in settings |
 | `#43634e` | none | Helper text beside checkboxes; loading lines |
 | `#a5adaa` | none | Labels on money figures that are not yet reached |
-| `#e8e8e8` | none | Table rules |
+| `#707070` | none | Table header text |
+| `#e8e8e8` | none | The line under a table's header |
+| `#ececec` | none | Rules between table rows and columns |
+| `#f3f6f4` | none | Table row under the pointer |
 | `#f2f2f2` | none | List row dividers; hover fill on light choice cards |
 | `#eef0ef` | none | Blank picture placeholders |
-| `#f7f7f7` | `--grey-lightest` | Input field fill |
+| `#f7f7f7` | `--grey-lightest` | Light fills: input fields, choice cards, the leaderboard table, the payouts history card |
+| `#d3d8d5` | none | Input field border at rest |
+| `#65736b` | none | Placeholder text and field icons |
+| `#f0fff7` | none | Input field fill on hover and focus |
+| `#cbcecd` / `#77817e` | none | Filter pill border at rest / when set |
+| `#34c27b` | none | Pill border on a night-green panel |
+| `#effcf5` | none | Fill of a selected choice card |
+| `#e9fdf3` | none | The header's notice pill (`.home__head-note`) |
 | `#1fb873` | none | Hover colour of mint text links and the add-chart link |
 | `#42ed98` | none | Active column in the feedback charts (treat as `--brand`) |
-| `#e9ffe1` | `--mint` | Pale mint fills (bonus slider track, light sections) |
-| `#d2fbc2` | `--leaf` | Creator card in Quick Facts |
-| `#d3fcc3` | none | Creators' share in money splits |
-| `#e0f9ec` | none | Proovd's share in money splits; pale heart shapes in feedback |
+| `#e9ffe1` | `--mint` | Pale mint: the gifted-bonus bubble and its pointer, the band under the raised chart |
+| `#d2fbc2` | `--leaf` | Creator card in Quick Facts; chart bars |
+| `#003e19` / `#d4fbc3` | none | Creators' / Proovd's share in the money bar beside the raised figure (the Founder's is `--brand`) |
+| `#013e17` / `#d3fcc3` / `#e0f9ec` | none | Founder's / creators' / Proovd's part in the payouts split bar |
 | `#669370` | `--moss` | Text on the `--leaf` card |
 | `#f7ff9e` | `--accent-yellow` | Campaign card in Quick Facts |
 | `#fee7a6` / `#ff8d28` | none | Channel card in Quick Facts (fill / text); feedback highlights |
 | `#53afff` / `#defafc` | none / `--accent-blue` | Posts card in Quick Facts (fill / text) |
 | `#defafc` / `#0088ff` | `--accent-blue` / none | Post card in Quick Facts; feedback window bars |
-| `#dffafc` / `#61aefe` | none | Review cards (fill / text) |
+| `#dffafc` / `#61aefe` | none | Review cards (fill / text); `#dffafc` also fills the bar chart's tooltip |
 | `#a2f0f8` | none | Background behind illustrated avatars |
 | `#0a84ff` | none | Count badges (`.home-menu__count`) and the "new" dot |
-| `#ff2d55` / `#ffebef` | none | Destructive hover only (close/remove: red icon on pale red) |
+| `#ff2d55` | none | Destructive: the label and border of a destructive button; a close/remove icon on hover |
+| `#faeff1` | none | Fill of a destructive button ("Terminate Relationship") |
+| `#ffebef` | none | Fill behind a close/remove icon on hover |
 | `#c3cbc7` | none | Disabled icons |
-| `#00250d`, `#022d10`, `#013e17` | none | Near-duplicates of `--darker` / `--dark` in a few places; new code uses the tokens |
+| `#00250d`, `#022d10` | none | Near-duplicates of `--darker` in a few places; new code uses the token |
 | `#1d9bf0`, `#2f3336`, `#71767b`, `#e7e9ea`, `#16181c`, `#111`, `#9146ff`, `#5966f2`, `#1877f2`, `#ff4500`, `#53fc18`, `#635aff` | none | Other companies' colours (X, Twitch, Discord, Facebook, Reddit, Kick, Stripe), only inside that platform's own post card or logo |
 
-The pastel cards (yellow, peach, blue, leaf, pale blue) are the dashboard's "bento" colours: each pairs a pale
-fill with a stronger text colour of the same hue. Use these pairs only, never a new pair.
+The Quick Facts cards are the dashboard's "bento" colours, each a fill with its own text colour: yellow with black,
+peach with orange, strong blue with pale blue text, leaf with moss, pale blue with blue. Use these pairs only, never
+a new pair.
 
 ### Type
 
@@ -111,6 +134,33 @@ Letter spacing is normal; very large text tightens slightly (−0.01em).
 | Timestamps | `.home-news__when`, 17 (never under 11px) | 14 | 400 |
 | Form field text | `.ff-birthday__field` | 16 | 400 |
 
+**New screens: type.** The dashboard's sizes, in rem, for normal layout. Where a `proovd.css` size token agrees,
+use it; where it disagrees, the dashboard wins.
+
+| Use | New screens | Weight | `proovd.css` token |
+|---|---|---|---|
+| Big figure | `--fs-num` (2.5–4.5rem) | 500 | agrees |
+| Page or sheet title | 1.75–2rem | 500 | `--fs-h2` runs larger (up to 3.25rem): don't use it here |
+| Section title | 1.375rem | 600 | none |
+| Button label | 1.25–1.375rem | 700 | `--fs-btn` is 1rem: the dashboard wins |
+| Body | `--fs-body` (1.125rem), line height about 1.45 | 400 | agrees |
+| Labels, tabs, pills | 1rem | 500 | none |
+| Small text (times, counts) | 0.875rem, never under 0.8125rem (13px) | 400 | none |
+| Form field text | 1rem (1.0625rem on phones) | 400 | none |
+
+**New screens: spacing.** The dashboard's gaps translated to `proovd.css` spacing tokens. Values marked "derived"
+are the nearest token to what the dashboard draws.
+
+| Where | Token | From the dashboard |
+|---|---|---|
+| Padding inside a night-green panel or bento card | `--sp-32` | 36–40 design px (derived) |
+| Gap between cards in a grid | `--sp-12` | 13 design px; 12px on phones |
+| Gap between sections | `--sp-48` on desktop, `--sp-24` on phones | 24px on phones (desktop derived) |
+| Gap between form rows | `--sp-16`–`--sp-24` | `.home-set`: 14–22 design px |
+| Label to its field | `--sp-8` | `.home-set__field`: 6px |
+| Primary button height | 3.5rem | 70 design px |
+| Page sides | `--gutter`; 16px on phones | phone rules |
+
 ### Shape
 
 The dashboard is soft and rounded. **The `--radius: 2px` in `proovd.css` and the square `.btn` are the old style
@@ -125,14 +175,28 @@ and do not apply to new screens.**
 | Booking and choice cards | 18–22 design px (14–18) |
 | Primary and secondary buttons | 18–20 design px (14–16) |
 | Filter pills | 10 design px (8) |
-| Form fields | 9px (`.ff-birthday__field`) |
+| Form fields | 9px; 12px on phones (`.ff-birthday__field`) |
 
-- **Edges are inset shadows, not borders**, for thin outlines (`box-shadow: inset 0 0 0 1px …`), so they stay
-  sharp and never shift content.
-- **Almost no drop shadows.** The one in use is under the floating tab bar (`.home-tabbar`):
-  `0 10px 26px rgb(1 45 16 / 14%)` at design size.
+- **Edges:** sheets, menus and selected rings draw their thin outline as an inset shadow
+  (`box-shadow: inset 0 0 0 1px …`), so it stays sharp and never shifts content. Pills, fields, the docked tab
+  and secondary buttons use an ordinary 1–2px border.
+- **Few drop shadows**, only on things that float over the page: the tab bar (`.home-tabbar`,
+  `0 10px 26px rgb(1 45 16 / 14%)` at design size), the line chart's tooltip, and an expanded table over a dimmed
+  page. Cards and panels have none.
 - Primary buttons carry a soft inner glow: `inset 0 0 9px rgb(255 255 255 / 55%)` at design size.
 - Dashed edges are drawn (SVG or background), not CSS `dashed`, so the dash length is exact.
+
+### Icons and imagery
+
+- **Icons** are inline SVG line drawings: `fill: none`, `stroke: currentColor`, round caps and joins, stroke
+  width about 1.4–2.2 at their drawn size. The dashboard draws its own in its components; it does not use
+  `frontend/src/components/icons.tsx`.
+- **Stickers** are Proovd's illustrated pictures in `frontend/public/assets/`, for example `envelope.webp`
+  (empty notifications), `piggy-mint.webp`, `dollar-sticker.webp`, `notification-bell.webp` (the bell). They are
+  drawn whole, never cropped to a circle. The shared `Sticker` component is not one of them: it is the old
+  rectangle placeholder.
+- **Logo:** `proovd-logo.svg`, used on part-page loading screens.
+- **People** are circles. Illustrated avatars sit on `#a2f0f8`.
 
 ## 3. Building a new screen
 
@@ -142,8 +206,10 @@ and do not apply to new screens.**
   gutters (`--gutter`), max width (`--wrap`), reading width (`--measure`) and touch size (`--touch`, 44px).
 - **Menus and dialogs** use the radix-ui package the dashboard uses (its DropdownMenu, Popover and Dialog parts),
   styled to the dashboard's look.
-- **The shared components in `frontend/src/components/` carry the old look** (square buttons, 2px corners). The
-  dashboard does not use them. On a new screen:
+- **The styled shared components in `frontend/src/components/` carry the old look** (square buttons, 2px corners):
+  `Button`, `Card`, `Input`, `Tag`, `Sticker` and the like. The dashboard does not use them. It does reuse the
+  shared behaviour and content pieces (`CheckMark`, `PostReader`, `PostContent`, `ShowcaseThumbnail`, and
+  `motionLive` from `anim.ts`), and so may you. On a new screen:
 
 | Need | Use |
 |---|---|
@@ -179,8 +245,8 @@ design pixels with ≈ CSS px at 1600 wide in brackets. **Copy the look, not the
 - **Looks:** A light `--white` sheet with a 1.6-design-px `--darker` inset edge and about 31 design px (≈ 25)
   corners, over a black 82% overlay with a background blur. Section names large (39 [31], 500, `#000`); the
   current one `--brand`, 700, with a soft mint halo behind its letters. Counts as blue pills beside a name.
-- **Behaves:** Opens from the menu icon (its close icon sits exactly over the icon). Hovered rows darken to
-  `--dark` and nudge right about 7 design px; the halo fades in under the pointer. Sections not built yet keep
+- **Behaves:** Opens from the menu icon (its close icon sits exactly over the icon). Hovered rows turn
+  `--dark` (a greener green than the black at rest) and nudge right about 7 design px; the halo fades in under the pointer. Sections not built yet keep
   the arrow cursor.
 - **Copy from:** `founder-home.css:1014` (`.home-menu__overlay`), `founder-home.css:1035` (`.home-menu`,
   `.home-menu__item`, `.home-menu__count`); `FounderHomeMenu.tsx`. Notifications and settings use the same sheet
@@ -202,9 +268,9 @@ design pixels with ≈ CSS px at 1600 wide in brackets. **Copy the look, not the
 
 ### Pills and filter menus
 
-- **Looks:** A pill is a small rounded box (10 design px ≈ 8 corners), 1px border, a chevron or icon at the left,
-  label 500. On the page: border `#cbcecd`, grey label at rest; when set, border `#77817e` and label `--darker`.
-  On a night-green panel: border `#34c27b`, label `--white`, chevron `--brand`. The open menu is a light sheet
+- **Looks:** A pill is a small rounded box (10 design px ≈ 8 corners), 1px border, a chevron or icon at the left.
+  On the page: label 500, border `#cbcecd`, grey label at rest; when set, border `#77817e` and label `--darker`.
+  On a night-green panel: label 400 `--white`, border `#34c27b`, chevron `--brand`. The open menu is a light sheet
   with large corners and a `--darker` or `--brand` ring; each row has a mint check when chosen.
 - **Behaves:** The menu grows out of its pill and shrinks back into it; the pill hides while it is open. Rows get
   no box: the highlighted row's label turns `--brand` (and in some menus nudges right).
@@ -216,8 +282,9 @@ design pixels with ≈ CSS px at 1600 wide in brackets. **Copy the look, not the
 ### Charts and tooltip
 
 - **Looks:** Charts sit on the night-green panel. Bars are rounded, glassy: a `--leaf` bar with a `--brand` core
-  and white inner glows. Stacked parts are drawn in each source's own colour with a dashed edge. The tooltip is a
-  small pale blue (`#dffafc`) card: date (400) over the value (500).
+  and white inner glows. Stacked parts are drawn in each source's own colour with a dashed edge. The bar chart's
+  tooltip is a small pale blue (`#dffafc`) card: date (400) over the value (500). The line chart's tooltip is a
+  `--white` card with a soft drop shadow.
 - **Behaves:** Bars grow from the axis on entrance. Hovering one slice brings it fully forward and sets the rest
   back. GSAP places the tooltip beside the hovered bar.
 - **Copy from:** `founder-home.css:658` (`.home-chart`, `.home-bar`, `.home-bar__fill`), `.home-tip` at
@@ -235,9 +302,8 @@ design pixels with ≈ CSS px at 1600 wide in brackets. **Copy the look, not the
 
 ### Bento cards
 
-- **Looks:** Large rounded cards (45–55 design px ≈ 36–44 corners), each a pale fill with a strong text colour of
-  the same hue (yellow, peach and orange, blue, leaf and moss, pale blue and blue; section 2). No border, no
-  shadow.
+- **Looks:** Large rounded cards (45–55 design px ≈ 36–44 corners), each a fill with its own text colour (the
+  five pairs in section 2). No border, no shadow.
 - **Behaves:** Static; links inside follow the normal hover rules.
 - **Copy from:** `founder-home.css:1110` (`.home-quick__card`, `.home-quick__card--campaign` and the others);
   `FounderHomeQuickFacts.tsx`.
@@ -258,12 +324,15 @@ design pixels with ≈ CSS px at 1600 wide in brackets. **Copy the look, not the
     tall, soft white inner glow. Full width of its card.
   - *Secondary on dark:* transparent, 2-design-px border `rgb(250 250 250 / 32%)`, `--white` label 500.
   - *Done:* pale mint (`rgb(65 237 152 / 12%)`) with a mint border, mint label and a check, Undo beside it.
-  - *Text link (tertiary):* bold `--darker` words, underlined; mint links darken to `#1fb873` on hover.
+  - *Destructive:* `#faeff1` fill, 2-design-px `#ff2d55` border, `#ff2d55` label 700, 22 design px (≈ 18)
+    corners. Red at rest, so it is never mistaken for a safe action.
+  - *Text link (tertiary):* bold `--darker` words, underlined; mint links turn `#1fb873` on hover.
 - **Behaves:** A primary button that appears rises into place. Secondary's border brightens on hover. A
   confirm step replaces the button in place (Cancel beside the named confirm).
 - **Copy from:** `.home-extras__book` at `founder-home.css:1774`, `.home-extras__gift` at
   `founder-home.css:1640`, `.home-extras__cancel` at `founder-home.css:1668`, `.home-extras__gifted` at
-  `founder-home.css:1681`, `.home-set__link` at `founder-account.css:198`; `FounderHomeRelationship.tsx`.
+  `founder-home.css:1681`, `.home-extras__terminate` at `founder-home.css:1799`, `.home-set__link` at
+  `founder-account.css:198`; `FounderHomeRelationship.tsx`.
 - **In a new screen:** Build these as described; do not use the shared `Button` look.
 
 ### Choice cards
@@ -282,7 +351,9 @@ design pixels with ≈ CSS px at 1600 wide in brackets. **Copy the look, not the
   Video cards play in place; the play mark swells on hover.
 - **Copy from:** `.home-post` at `founder-home.css:311`, `.home-live__card` at `founder-home.css:1235`;
   `FounderHomeCards.tsx`, `FounderHomeLivePosts.tsx`; podcast cards follow their own reference (section 1).
-- **In a new screen:** Reuse these components rather than drawing a new post card.
+- **In a new screen:** Reuse these components rather than drawing a new post card. They are sized in `--p`
+  units, so host them in a wrapper that sets `--p` for that card alone, as the phone rules do
+  (`.home-live__card` in `founder-home.css:2650` onward). That is the only place `--p` belongs in a new screen.
 
 ### Tables and lists
 
@@ -297,12 +368,16 @@ design pixels with ≈ CSS px at 1600 wide in brackets. **Copy the look, not the
 
 ### Progress
 
-- **Looks:** Money split bars: thin rounded segments, `--brand` for the Founder's share, `#d3fcc3` / `#e0f9ec`
-  for others. Tasks: a dashed ring (`#001407`) per task.
-- **Behaves:** Hovering a share brings it forward and dims the others. Finishing a task: the ring closes and
-  shrinks away, a mint check pops in, and a line strikes the label left to right.
-- **Copy from:** `.home-money__seg` at `founder-home.css:2273`, `.home-tasks__ring` at `founder-home.css:2391`;
-  `FounderHomeMoney.tsx`, `FounderHomeTasks.tsx`.
+- **Looks:** Two money bars, each in its own colours (section 2):
+  - Beside the raised figure, a thin bar: Founder `--brand`, creators `#003e19`, Proovd `#d4fbc3`
+    (`.home-money__seg` at `founder-home.css:2273`).
+  - In Payouts, a tall split bar (83 design px tall, 16 design px corners): Founder `#013e17`, creators `#d3fcc3`, Proovd
+    `#e0f9ec`, each with its label inside (`.home-pay__part--founder` at `founder-payouts.css:36`).
+  - Tasks: a dashed ring (`#001407`) per task (`.home-tasks__ring` at `founder-home.css:2391`).
+- **Behaves:** The bar's parts grow in from the left one after another. Hovering a share brings it forward and
+  dims the others. Finishing a task: the ring closes and shrinks away, a mint check pops in, and a line strikes
+  the label left to right.
+- **Copy from:** the classes above; `FounderHomeMoney.tsx`, `FounderHomePayouts.tsx`, `FounderHomeTasks.tsx`.
 - **In a new screen:** Same colours and the same finish moment.
 
 ### Notifications
@@ -317,7 +392,8 @@ design pixels with ≈ CSS px at 1600 wide in brackets. **Copy the look, not the
 - **Looks:** Label above the field (500, `--darker`). Fields 52px tall, 9px corners, `#d3d8d5` 1px border,
   `--grey-lightest` fill, 16px text, placeholder `#65736b`. Checkboxes with their meaning beside them in
   `#43634e`.
-- **Behaves:** On focus the border turns `--brand` and the fill a very pale mint, with no outline box.
+- **Behaves:** On hover and on focus the border turns `--brand` and the fill `#f0fff7`, with no outline box. On
+  phones the field has 12px corners and 17px text, which phones do not zoom in on.
 - **Copy from:** `.home-set` at `founder-account.css:193`, `.home-set__label` at `founder-account.css:211`,
   `.ff-birthday__field` at `frontend/src/surfaces/founder-flow/details.css:65`; `FounderHomeSettings.tsx`.
 - **In a new screen:** This field for every text input; labels always visible, never placeholder-only.
@@ -326,7 +402,7 @@ design pixels with ≈ CSS px at 1600 wide in brackets. **Copy the look, not the
 
 - **Looks:** The page's own scrollbar is a slim rounded `--darker` thumb at the right edge. A small light tab
   docked at the bottom names the section in view (1px `--darker` border, 7 design px corners).
-- **Behaves:** The thumb darkens to `--dark` when hovered or held and hides when idle. The docked tab opens a
+- **Behaves:** The thumb turns `--dark` when hovered or held and hides when idle. The docked tab opens a
   menu of sections that grows out of it.
 - **Copy from:** `.home__page-rail` at `founder-home.css:567`, `.home__dock-tab` at `founder-home.css:973`;
   `FounderHomePageRail.tsx`.
@@ -335,9 +411,9 @@ design pixels with ≈ CSS px at 1600 wide in brackets. **Copy the look, not the
 
 - **Loading the whole page:** `SurfaceLoading`, with the subject in the reader's words, as
   `FounderHome.tsx:277` does ("your homepage"). Never a blank page.
-- **Loading part of a page:** a centred Proovd sticker with one line in `#43634e`, over the area that is loading
-  (`.home-shop__loading`, `founder-shop.css:23`).
-- **Empty:** say so in words, never an empty table or chart. A Proovd sticker, a first line in `--darker` 500
+- **Loading part of a page:** centred over the area that is loading: the Proovd logo, a heading (32px, 700,
+  `--dark`), and one line in `#43634e` (`.home-shop__loading` at `founder-shop.css:23`).
+- **Empty:** say so in words, never an empty table or chart. A Proovd sticker (section 2, Icons and imagery), a first line in `--darker` 500
   saying what is missing, a second line in `#9ea8a3` saying when it will appear: "Nothing yet." / "When someone
   backs you, it shows up here." (`.home-news__none` at `founder-account.css:186`,
   `FounderHomeNotifications.tsx:110`). The dashboard does the same for a campaign with no backers yet
@@ -361,8 +437,8 @@ GSAP (entrances, charts, page changes), as the dashboard calls it:
 
 | | Value |
 |---|---|
-| Ease | `expo.out` by default; `power3.out` / `power2.out` for smaller moves; `power3.inOut` for things that travel; `power2.in` for exits |
-| Duration | 0.5–0.8s (0.3s for small exits) |
+| Ease | `expo.out` by default; `power3.out` / `power2.out` for smaller moves; `power3.inOut` for things that travel; `power2.in` for exits; `back.out(1.2–3)` for things that pop in with an overshoot |
+| Duration | 0.5–0.8s (0.3s for small exits); number count-ups 1.1–1.4s |
 | Stagger | 0.05–0.08s between items in a list |
 
 CSS (hover, press, open, close):
@@ -388,10 +464,14 @@ Behaviours to keep:
 The dashboard switches to its phone layout at **900px** (`founder-home.css:2650`): the same parts, stacked in
 one column.
 
-- Page padding 16px on the sides, 72px at the bottom (room for the docked bar).
+- Page padding 16px on the sides; at the bottom 84px plus the phone's safe area, so nothing sits under the
+  docked bar or the phone's home bar.
 - Gaps: 12px between cards, 24px between sections, 8px between wrapped filter pills.
 - Each card scales to the phone's width from its own design width, so it keeps its proportions.
-- Rows of tabs scroll sideways with no visible scrollbar; long lists get a max height and scroll inside.
+- Everything pressed is at least 44px; nothing read is under 13px.
+- Rows of tabs, and rows of creators, scroll sideways with no visible scrollbar. A wide table keeps a readable
+  size and swipes sideways inside its own frame, fading at the edge. A long list runs down the page; it is not
+  boxed into a small scrolling area.
 
 New screens switch layout at 900px the same way. Separately, `proovd.css` halves border widths at 600px and
 `anim.ts` treats 600px as "phone" for motion; keep both as they are. Touch targets are at least 44px (`--touch`).
@@ -400,12 +480,13 @@ New screens switch layout at 900px the same way. Separately, `proovd.css` halves
 
 - **Focus ring:** 2px solid `--brand`, 2px offset (`.home :focus-visible`). On night-green panels: 2px
   `--white`, 3px offset.
-- **Menu rows never get a box.** The highlighted row is shown by its text: `--brand` in filter menus, darker and
-  nudged right in the side menu, with a soft mint halo behind the current section.
+- **Menu rows never get a box.** The highlighted row is shown by its text: `--brand` in filter menus, `--dark`
+  and nudged right in the side menu, with a soft mint halo behind the current section.
 - **Selected choices** (an app, a time) get a 2-design-px `--brand` inset ring on a very pale mint fill.
-- **Hover** answers with movement or colour, not with shadows: labels nudge, icons pop, mint links darken to
+- **Hover** answers with movement or colour, not with shadows: labels nudge, icons pop, mint links turn
   `#1fb873`.
-- **Destructive actions** are neutral at rest and only turn red (`#ff2d55` on `#ffebef`) on hover or focus.
+- **Destructive actions:** a destructive button is red at rest (`#ff2d55` on `#faeff1`, section 4 Buttons). A
+  small close or remove icon is neutral at rest and turns red (`#ff2d55` on `#ffebef`) only on hover or focus.
 - **Ask once, in place.** An action that gives something away or ends something asks in the button's own place
   (Cancel beside the confirm button, which names exactly what happens), then shows that it is done with Undo
   beside it. No separate confirmation pop-up.
@@ -424,8 +505,8 @@ New screens switch layout at 900px the same way. Separately, `proovd.css` halves
   "Straight to your own Stripe account."
 - **Errors say what failed and give the next step**: "Your backers could not be read just now." with "Try again".
 - **Confirm buttons name exactly what will happen** ("Gift Charles 5%", not "Confirm").
-- An exclamation mark only for a real finish moment; the dashboard has one ("You’re all set to get paid!").
-  Otherwise none, and no jargon.
+- An exclamation mark only for a real milestone; the dashboard has two ("You’re all set to get paid!", "First
+  post!"). Otherwise none, and no jargon.
 
 ## 10. Never
 

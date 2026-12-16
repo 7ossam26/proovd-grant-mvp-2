@@ -8,8 +8,12 @@ small.
 1. Read `DESIGN.md` at the repo root. It is the design guide, written from the code as it is now.
 2. Find which reference governs the screen you are touching (`DESIGN.md`, section 1):
    - **A screen with its own current reference follows that reference.**
-   - **Every other screen follows the Founder Dashboard** (`frontend/src/surfaces/founder/FounderHome.tsx`,
-     `frontend/src/surfaces/founder/founder-home.css`).
+   - **The Admin panel follows its own code** (`frontend/src/features/admin/PanelShell.tsx`,
+     `frontend/public/admin-founders.css`).
+   - **Every other screen follows the Founder Dashboard**: the designed `FounderHome` screen
+     (`frontend/src/surfaces/founder/FounderHome.tsx`, `frontend/src/surfaces/founder/founder-home.css`). Not
+     `FounderDashboard.tsx` or `frontend/public/founder-dashboard-final.html`: despite the name, those are the old
+     August 2026 dashboard.
 3. Find the closest existing piece in the dashboard (`DESIGN.md`, section 4) and copy its look and behaviour.
 
 ## Rules
@@ -18,7 +22,9 @@ small.
   when one exists (`--brand`, `--white`, `--darker`, `--dark`, …). No new colours.
 - Satoshi only. No new fonts.
 - The dashboard's rounded shapes. The square `.btn` and `--radius` (2px) corners are the old style: do not use them
-  on new screens, and do not use the shared `Button` look as it is today.
+  on new screens, and do not use the look of the shared `Button`, `Card`, `Input`, `Tag` or `Sticker` as they are
+  today.
+- Type and spacing for new screens: the rem and `--sp-*` tables in `DESIGN.md` section 2.
 - New screens use normal responsive layout. Never copy the dashboard's `--p` / `--u` units or absolute positions.
 - Menus and dialogs: the radix-ui package, styled as the dashboard's.
 - Gate every animation with `motionLive` (`frontend/src/components/anim.ts`) and give every CSS animation a
