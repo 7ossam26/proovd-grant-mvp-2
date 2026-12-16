@@ -121,7 +121,7 @@ async function invite(label: string): Promise<Invited> {
       legalName: 'Rowan Vale',
       preferredName: 'Rowan',
       email,
-      phone: '+1 555 0100',
+      phone: '+1 555 010 0100',
       productName: 'Waitlist',
       productUrl: 'https://waitlist.example',
       invitationSource: 'introduced by a mutual contact',
@@ -1113,7 +1113,7 @@ describe('§33.1.8 no SMS OTP path exists', () => {
     const { raw } = await invite('phone');
     const res = await request(h.app).get(`/api/draft/${raw}/claim`).expect(200);
 
-    expect(res.body.profile.fields.phone.value).toBe('+1 555 0100');
+    expect(res.body.profile.fields.phone.value).toBe('+1 555 010 0100');
     expect(res.body.profile.phoneVerified).toBe(false);
   });
 

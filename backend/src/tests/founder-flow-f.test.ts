@@ -397,7 +397,7 @@ async function claimedFounder(
       legalName: 'Rowan Vale',
       preferredName: 'Rowan',
       email,
-      phone: '+1 555 0100',
+      phone: '+1 555 010 0100',
       productName: 'Waitlist',
       productUrl: 'https://waitlist.example',
       invitationSource: 'introduced by a mutual contact',
