@@ -134,6 +134,14 @@ export function invitationSubject(variables: InvitationVariables): string {
   return `Your Proovd invitation for ${productName}`;
 }
 
+/*
+ * Email-client HTML attributes React's types leave out (`align` on a paragraph,
+ * `bgcolor` on a cell). Spread so they render exactly as literal attributes do,
+ * without a type error — the same pair the Affiliate template uses.
+ */
+const legacyCenter = { align: 'center' } as Record<string, string>;
+const legacyButtonFill = { bgcolor: '#41ED98' } as Record<string, string>;
+
 function InvitationEmail({ v }: { v: Resolved }) {
   return (
     <Html lang="en">
@@ -148,7 +156,7 @@ function InvitationEmail({ v }: { v: Resolved }) {
           role="presentation"
           width="100%"
           align="center"
-          border="0"
+          border={0}
           cellPadding="0"
           cellSpacing="0"
           style={outerTable}
@@ -160,7 +168,7 @@ function InvitationEmail({ v }: { v: Resolved }) {
                   role="presentation"
                   width="640"
                   align="center"
-                  border="0"
+                  border={0}
                   cellPadding="0"
                   cellSpacing="0"
                   style={container}
@@ -168,14 +176,14 @@ function InvitationEmail({ v }: { v: Resolved }) {
                   <tbody>
                     <tr>
                       <td className="mail-copy" align="center" style={copyCell}>
-                        <p className="mail-copy" align="center" style={copy}>
+                        <p className="mail-copy" {...legacyCenter} style={copy}>
                           {v.recipientName}, your {v.productName} invite is ready.
                         </p>
                       </td>
                     </tr>
                     <tr>
                       <td className="mail-copy" align="center" style={copyCell}>
-                        <p className="mail-copy" align="center" style={copy}>
+                        <p className="mail-copy" {...legacyCenter} style={copy}>
                           It came out of our call, so most of it is filled in. Read it over,
                           fix anything we got wrong, and it's yours.
                         </p>
@@ -186,7 +194,7 @@ function InvitationEmail({ v }: { v: Resolved }) {
                         <table
                           role="presentation"
                           align="center"
-                          border="0"
+                          border={0}
                           cellPadding="0"
                           cellSpacing="0"
                           style={buttonTable}
@@ -196,7 +204,7 @@ function InvitationEmail({ v }: { v: Resolved }) {
                               <td
                                 className="proovd-button-cell"
                                 align="center"
-                                bgcolor="#41ED98"
+                                {...legacyButtonFill}
                                 style={buttonCell}
                               >
                                 <a className="proovd-button" href={v.draftUrl} style={action}>
@@ -216,7 +224,7 @@ function InvitationEmail({ v }: { v: Resolved }) {
                     </tr>
                     <tr>
                       <td className="mail-copy" align="center" style={copyCell}>
-                        <p className="mail-copy" align="center" style={copy}>
+                        <p className="mail-copy" {...legacyCenter} style={copy}>
                           If you need a new link or a hand with anything, just reply or email{' '}
                           {v.supportEmail}.
                         </p>
@@ -224,7 +232,7 @@ function InvitationEmail({ v }: { v: Resolved }) {
                     </tr>
                     <tr>
                       <td className="mail-copy" align="center" style={copyCellLast}>
-                        <p className="mail-copy" align="center" style={copy}>
+                        <p className="mail-copy" {...legacyCenter} style={copy}>
                           Reference: {v.reference}
                         </p>
                       </td>

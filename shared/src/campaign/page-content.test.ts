@@ -219,6 +219,7 @@ describe('the rest of the page', () => {
             title: 'Early bird',
             priceCents: '4900',
             afterLaunchPriceCents: '6900',
+            billingPeriod: 'month',
             contents: 'Lifetime access\n• Priority support\n\n',
             fulfillmentCommitment: 'For the first hundred backers.',
           },
@@ -227,6 +228,7 @@ describe('the rest of the page', () => {
             title: 'Basic',
             priceCents: '1900',
             afterLaunchPriceCents: null,
+            billingPeriod: null,
             contents: 'Access',
             fulfillmentCommitment: 'Access',
           },
@@ -240,10 +242,11 @@ describe('the rest of the page', () => {
         title: 'Early bird',
         priceCents: '4900',
         afterLaunchPriceCents: '6900',
+        billingPeriod: 'month',
         features: ['Lifetime access', 'Priority support'],
         description: 'For the first hundred backers.',
       },
-      { id: 'r2', title: 'Basic', priceCents: '1900', afterLaunchPriceCents: null, features: ['Access'], description: null },
+      { id: 'r2', title: 'Basic', priceCents: '1900', afterLaunchPriceCents: null, billingPeriod: null, features: ['Access'], description: null },
     ]);
   });
 
