@@ -87,6 +87,7 @@ function MatchScreen({ invite }: { invite: Invite }) {
 
   return <main className="match-sequence ci-match" ref={root}>
     <InviteHeader />
+    <h1 className="sr-only">Your founder matches</h1>
     {/* The sticker and its two cupids are one group, as on the founder's. */}
     <div className="match-sequence__intro" data-match-intro>
       <div className="match-sequence__group">

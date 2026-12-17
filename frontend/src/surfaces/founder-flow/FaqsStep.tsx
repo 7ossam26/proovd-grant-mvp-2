@@ -31,7 +31,7 @@ const EDITABLE_STATUSES = ['affiliate_response_and_build', 'changes_required'];
 const SUGGESTIONS: readonly { question: string; answer: string }[] = [
   { question: 'When will I get access?', answer: 'As soon as it’s ready. Everyone who preorders gets in first, and we’ll email you the day it opens.' },
   { question: 'What if the order threshold isn’t reached?', answer: 'Then nothing goes ahead and you pay nothing. Your card is never charged.' },
-  { question: 'Can I cancel my reservation?', answer: 'Yes. Cancel before preorders close and you pay nothing. After that you can still cancel any time before the full charge; only the $3 reservation fee isn’t refunded.' },
+  { question: 'Can I cancel my pre-order?', answer: 'Yes. Cancel before preorders close and you pay nothing. After that you can still cancel any time before the full charge; only the $3 pre-order fee isn’t refunded.' },
   { question: 'What do I get for preordering?', answer: 'A lower price than after launch, early access, and updates from us while we build it.' },
 ];
 /** At least this many questions with answers before the page moves on (2026-11-30). */
@@ -294,7 +294,7 @@ export function FaqScreen({ campaignId, faqs, walkthrough, locked, store, onBack
             <span className="faqs-editor__rail" aria-hidden="true"><span className="faqs-editor__thumb" data-window-thumb /></span>
           </div> : <>{questions}{addQuestion}</>}
         </>}
-        <button type="button" ref={nextButton} className="faqs-editor__next" data-stage-anim="cta" disabled={busy}
+        <button type="button" ref={nextButton} className="faqs-editor__next" aria-label="Next — set up your community" data-stage-anim="cta" disabled={busy}
           data-short={!locked && cards.filter(card => card.t.trim() && card.b.trim()).length < MIN_FAQS ? '' : undefined}
           onClick={() => void goNext()}>Next</button>
         <div className="faqs-editor__status" aria-live="polite" data-error={error ? '' : undefined}>

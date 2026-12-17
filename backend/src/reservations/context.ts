@@ -103,7 +103,7 @@ export async function loadPreorderContext(
       closeAt: campaigns.campaignCloseAt,
     })
     .from(campaigns)
-    .where(eq(campaigns.id, campaignId))
+    .where(and(eq(campaigns.id, campaignId), eq(campaigns.rulesVersion, 'legacy')))
     .limit(1);
 
   if (!campaign || !campaign.type) return { ok: false, code: 'not_found' };

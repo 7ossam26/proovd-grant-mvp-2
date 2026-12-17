@@ -506,7 +506,7 @@ describe('§33.12.5 — the Admin boundary holds and a stale session fails safel
     // Admin reauthenticate for ordinary work teaches them to do it reflexively,
     // and a gate people clear without thinking is not a gate.
     interface Layer {
-      route?: { path?: string; methods?: Record<string, boolean> };
+      route?: { path?: string | string[]; methods?: Record<string, boolean> };
       name?: string;
       handle?: { stack?: Layer[] };
     }
@@ -516,7 +516,8 @@ describe('§33.12.5 — the Admin boundary holds and a stale session fails safel
       for (const layer of layers) {
         if (layer.route?.path) {
           for (const [method, on] of Object.entries(layer.route.methods ?? {})) {
-            if (on) routes.push({ method, path: layer.route.path });
+            const paths = Array.isArray(layer.route.path) ? layer.route.path : [layer.route.path];
+            if (on) for (const path of paths) routes.push({ method, path });
           }
         } else if (layer.handle?.stack) {
           walk(layer.handle.stack);

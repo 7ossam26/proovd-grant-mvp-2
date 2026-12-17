@@ -32,7 +32,7 @@ export interface PayoutStep {
 }
 
 export const PAYOUT_STEPS: readonly PayoutStep[] = [
-  { title: 'Goal met', detail: 'Your campaign closes and your 90 days start.' },
+  { title: 'Target met', detail: 'Your campaign closes and your 90 days start.' },
   { title: 'Build', detail: 'Up to 90 days to finish your product.' },
   { title: 'Check', detail: 'Proovd checks it against your delivery checklist.' },
   { title: 'Final notice', detail: 'Backers get one last chance to cancel.' },

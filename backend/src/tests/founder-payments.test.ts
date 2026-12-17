@@ -1182,10 +1182,10 @@ describe('the Day 3 sweep — captured_pending_w9, the block notice, and §27.6'
       ),
     ).toBe(1);
     expect(
-      emailsMatching((t) => t.includes(`Money decisions due — campaign ${campaignId}`)),
+      emailsMatching((t) => t.includes(`Money decisions due, campaign ${campaignId}`)),
     ).toBe(1);
     expect(
-      emailsMatching((t) => t.includes(`Deliverable verification due — campaign ${campaignId}`)),
+      emailsMatching((t) => t.includes(`Deliverable verification due, campaign ${campaignId}`)),
     ).toBe(1);
   });
 

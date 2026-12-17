@@ -277,6 +277,7 @@ export async function notifyCampaignApproved(
       // §1.4: approved is not live, and a Founder reading "approved" will assume
       // it is unless the message says otherwise.
       'Approved is not live yet. We keep an exact copy of what was approved — your build and the terms each Creator accepted — and that copy is what goes public on launch day.',
+      `Meet your affiliates at ${deps.context.appBaseUrl}/campaigns/${input.campaignId}/setup/live`,
     ],
     action: {
       label: 'Open your dashboard',

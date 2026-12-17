@@ -33,6 +33,9 @@ import {
 } from '@proovd/shared';
 import { appRoutes } from '../../routes.js';
 import { installQaServer, setQaSessionRoleForPath, unmatchedRequests } from './server.js';
+import { clearDraftLandingCache } from '../admin/api.js';
+import { clearDraftFlowCache } from '../../surfaces/draft/api.js';
+import { clearFounderWorkspaceCache } from '../../surfaces/founder/api.js';
 import { invalidateSession } from '../../lib/session.js';
 import { QA, QA_ROUTES } from './fixtures.js';
 
@@ -81,6 +84,13 @@ async function renderFlowRoute(path: string): Promise<RenderResult> {
     },
     { timeout: 4000 },
   );
+  if (path.endsWith('/setup/rewards')) {
+    const openGuide = document.querySelector<HTMLButtonElement>('.plans-guide__close');
+    if (openGuide) {
+      await userEvent.click(openGuide);
+      await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+    }
+  }
   return result;
 }
 
@@ -127,7 +137,7 @@ function ctaLabels(container: HTMLElement): string[] {
   return [
     ...container.querySelectorAll<HTMLElement>('a[href], button, [role="button"]'),
   ]
-    .map((element) => (element.textContent ?? '').replace(/\s+/g, ' ').trim())
+    .map((element) => accessibleName(element, container))
     .filter((label) => label.length > 0);
 }
 
@@ -157,6 +167,10 @@ const AUDIENCE_FOR_SCANNER: Record<FlowAudience, 'founder' | 'affiliate' | 'back
 };
 
 beforeEach(() => {
+  invalidateSession();
+  clearDraftFlowCache();
+  clearDraftLandingCache();
+  clearFounderWorkspaceCache();
   sessionStorage.clear();
   localStorage.clear();
   installQaServer(QA_ROUTES);
@@ -239,7 +253,7 @@ describe('§33.11.2 — labels, structure, and names survive', () => {
 
   it.each(FLOW_ROUTES)('$flow · $path has one h1 and skips no heading level', async ({ path }) => {
     const { container } = await renderFlowRoute(path);
-    const levels = [...container.querySelectorAll('h1, h2, h3, h4, h5, h6')].map((heading) =>
+    const levels = [...container.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter((el) => !el.closest('[aria-hidden="true"], [inert], [hidden]')).map((heading) =>
       Number(heading.tagName.slice(1)),
     );
     expect(levels.filter((level) => level === 1).length, `h1 count on ${path}`).toBe(1);

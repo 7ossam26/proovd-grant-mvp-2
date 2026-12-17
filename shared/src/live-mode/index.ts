@@ -185,6 +185,7 @@ export const LIVE_MODE_CONDITIONS: readonly LiveModeCondition[] = [
   },
   {
     key: 'samples_collect_nothing',
+    provedBy: ['frontend/src/features/public/public-site.test.tsx','frontend/src/features/qa/bundle.test.ts'],
     ordinal: 7,
     requirement:
       'Production exposes no static example campaign routes; campaign pages can collect card details only through the real reviewed checkout path.',
@@ -353,6 +354,21 @@ export const GATEWAY_OPERATIONS: readonly GatewayOperation[] = [
     method: 'confirmSetupIntent',
     disposition: 'blocked_while_closed',
     because: '"live SetupIntent" — named in §34\'s second list.',
+  },
+  {
+    method: 'inspectPilotCredit',
+    disposition: 'blocked_while_closed',
+    because: 'Confirming credit on a v10 transfer requires approval of the pilot provider.',
+  },
+  {
+    method: 'creditPilotFee',
+    disposition: 'blocked_while_closed',
+    because: 'V10 application fee corrections require approval of the pilot provider.',
+  },
+  {
+    method: 'chargePilotOrder',
+    disposition: 'blocked_while_closed',
+    because: 'A v10 direct PaymentIntent and its application fee require separate live approval.',
   },
   {
     method: 'createOffSessionPaymentIntent',

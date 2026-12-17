@@ -324,13 +324,13 @@ export function Directory({ onOpenFounder }: Props) {
           <div className="founder-select-head">
             <span className="founder-select" aria-hidden="true" />
             <div className="founder-table-head" role="row">
-              <span>Founder</span>
-              <span>Business</span>
-              <span>Campaign</span>
-              <span>Now</span>
-              <span>Status</span>
-              <span>Owner</span>
-              <span>Last active</span>
+              <span role="columnheader">Founder</span>
+              <span role="columnheader">Business</span>
+              <span role="columnheader">Campaign</span>
+              <span role="columnheader">Now</span>
+              <span role="columnheader">Status</span>
+              <span role="columnheader">Owner</span>
+              <span role="columnheader">Last active</span>
             </div>
           </div>
 
@@ -338,19 +338,19 @@ export function Directory({ onOpenFounder }: Props) {
             /* The server already answers §27.1's six questions in its own
                words; paraphrasing them here is how the two start disagreeing. */
             <div className="founder-table-row" role="row">
-              <span>
+              <span role="cell">
                 <strong>{error.detail.title}</strong>
                 <small>{error.detail.whatHappened ?? ''}</small>
               </span>
-              <span>{error.detail.next ?? ''}</span>
+              <span role="cell">{error.detail.next ?? ''}</span>
             </div>
           ) : rows === null ? (
             <div className="founder-table-row" role="row">
-              <span>Loading Founders…</span>
+              <span role="cell">Loading Founders…</span>
             </div>
           ) : visible.length === 0 ? (
             <div className="founder-table-row" role="row">
-              <span>
+              <span role="cell">
                 {rows.length === 0
                   ? 'No Founders yet. Create one to send the first invitation.'
                   : 'No Founder matches that search.'}

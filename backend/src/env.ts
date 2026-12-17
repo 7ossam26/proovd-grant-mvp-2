@@ -627,6 +627,12 @@ export function validateEnv(raw: Record<string, string | undefined> = process.en
     const messages = result.error.errors.map((e) => `  ${e.path.join('.')}: ${e.message}`);
     throw new Error(`Environment validation failed:\n${messages.join('\n')}`);
   }
+  if (result.data.SIMULATED_LISTING_PAYMENTS && (
+    result.data.NODE_ENV === 'production' || result.data.STRIPE_MODE !== 'test' ||
+    !['localhost', '127.0.0.1', '[::1]'].includes(new URL(result.data.APP_BASE_URL).hostname)
+  )) {
+    throw new Error('SIMULATED_LISTING_PAYMENTS requires a non-production, test-mode loopback app.');
+  }
   checkStripeCredentials(result.data);
   checkStripeMode(result.data);
   checkGoogleOAuth(result.data);

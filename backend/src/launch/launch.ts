@@ -80,7 +80,7 @@ export async function launchCampaign(
       const [campaign] = await tx
         .select({ id: campaigns.id, status: campaigns.status, campaignLiveAt: campaigns.campaignLiveAt })
         .from(campaigns)
-        .where(eq(campaigns.id, input.campaignId))
+        .where(and(eq(campaigns.id, input.campaignId), eq(campaigns.rulesVersion, 'legacy')))
         .for('update')
         .limit(1);
       if (!campaign) return { status: 'not_found' };
@@ -232,7 +232,7 @@ export async function sweepScheduledLaunches(
   const due = await db
     .select({ id: campaigns.id })
     .from(campaigns)
-    .where(and(eq(campaigns.status, 'creator_prep'), lte(campaigns.campaignLiveAt, now)));
+    .where(and(eq(campaigns.rulesVersion, 'legacy'), eq(campaigns.status, 'creator_prep'), lte(campaigns.campaignLiveAt, now)));
 
   const result: LaunchSweepResult = { launched: [], alreadyLive: [] };
   const launches: LaunchResult[] = [];

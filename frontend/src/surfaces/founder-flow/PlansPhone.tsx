@@ -406,7 +406,7 @@ export function PlansPhone({ campaignId, plans, busy, error, held, onPatch, onPa
 
   return <section className="plans-phone" ref={root} data-entrance={held && !entered.current ? 'held' : undefined} data-plan-count={count} data-preview={preview || undefined} onKeyDown={onKeyDown}>
     <FlowPageHeader as="header" className="plans-editor__header" inert={preview}><img src="/assets/proovd-logo.svg" alt="Proovd" /><HelpDrawer pageId="rewards" param={campaignId} trigger={<button type="button">HELP</button>} /></FlowPageHeader>
-    <FlowBackButton inert={preview} className="plans-editor__back" onClick={onBack}>Back</FlowBackButton>
+    <FlowBackButton inert={preview} className="plans-editor__back" aria-label="Back to your target" onClick={onBack}>Back</FlowBackButton>
     <div className="plans-phone__column" data-kb-group data-kb-viewport>
       <div className="plans-phone__head">
         {phone ? titleAndControls : <div className="plans-phone__title-row" data-stage-anim="sub">{titleAndControls}</div>}
@@ -497,7 +497,7 @@ export function PlansPhone({ campaignId, plans, busy, error, held, onPatch, onPa
       </div>
       {phone && planActions}
       {error && <p className="plans-phone__notice" role="alert">{error}</p>}
-      <button type="button" className="plans-phone__next" data-stage-anim="cta" inert={preview} disabled={busy} aria-disabled={!complete || undefined} onClick={() => (complete ? onNext() : goToMissing())}>{busy ? 'Saving…' : 'Next'}</button>
+      <button type="button" className="plans-phone__next" aria-label="Next — review your FAQs" data-stage-anim="cta" inert={preview} disabled={busy} aria-disabled={!complete || undefined} onClick={() => (complete ? onNext() : goToMissing())}>{busy ? 'Saving…' : 'Next'}</button>
     </div>
   </section>;
 }

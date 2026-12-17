@@ -130,7 +130,9 @@ export function HelpDrawer({
   pageId,
   param,
   trigger,
+  topicOverride,
 }: {
+  topicOverride?: HelpTopic | undefined;
   pageId: string;
   param: string;
   trigger: ReactElement;
@@ -139,7 +141,7 @@ export function HelpDrawer({
   const closing = useRef(false);
   const drawer = useRef<HTMLElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
-  const topic = HELP[pageId] ?? GENERAL_HELP;
+  const topic = topicOverride ?? HELP[pageId] ?? GENERAL_HELP;
 
   useLayoutEffect(() => {
     if (open) referenceDrawerOpen(drawer.current, scrim.current);

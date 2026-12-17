@@ -317,3 +317,57 @@ function PlatformIcon({ kind }: { kind: string }) {
     </svg>
   );
 }
+
+/** Same calendar and local clock as the interview. Only server-offered UTC instants are bookable. */
+export function DemoCalendar({ slots, service, busy, error, back, confirm, reload, reschedule }: {
+  slots:string[]; service:string; busy:boolean; error:string; back:()=>void;
+  confirm:(slot:string,service:string)=>void; reload:()=>void; reschedule:boolean;
+}) {
+  const phone = usePhoneLayout();
+  const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const [zone, setZone] = useState(local);
+  const [platform, setPlatform] = useState(service);
+  const [day, setDay] = useState<string|null>(null);
+  const [slot, setSlot] = useState<string|null>(null);
+  const zones = Array.from(new Set([local, ...Object.values(ZONES).flat()]));
+  const days = [...new Set(slots.map(value=>dateKey(new Date(value),zone)))];
+  const available = slots.filter(value=>dateKey(new Date(value),zone)===day);
+  const title = reschedule ? 'Reschedule product demo' : 'Book Product Demo';
+  const picker = <select aria-label="Demo time zone" value={zone} disabled={busy} onChange={e=>{
+    const next=e.target.value;
+    setZone(next);setDay(slot ? dateKey(new Date(slot),next) : null);
+  }}>{zones.map(id=><option key={id} value={id}>{id.replaceAll('_',' ')}</option>)}</select>;
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>stageRelayIn(root.current,1,['head','hint','cta']),[]);
+  return <div className="ff-interview" ref={root}>
+    <FlowPageHeader as="header" className="ff-interview__top">
+      <img src="/assets/proovd-logo.svg" alt="Proovd"/>
+      <HelpDrawer pageId="interview" param="" topicOverride={{title,body:"Start on the live site. Show the full address and run customer tasks chosen by the reviewer. A demo earns no interview discount."}} trigger={<button type="button" className="ff-interview__help">Help</button>} />
+    </FlowPageHeader>
+    <div className="ff-interview__content">
+      <h1 data-stage-anim="head">{title}</h1>
+      <div className="ff-interview__scheduler">
+        <div className="ff-interview__platforms" role="group" aria-label="Choose how to meet">
+          {PLATFORMS.map(p=><button key={p.id} type="button" title={p.label} aria-label={p.label} aria-pressed={platform===p.label} disabled={busy} onClick={()=>setPlatform(p.label)}><PlatformIcon kind={p.icon}/></button>)}
+        </div>
+        <div className="ff-interview__calendar" data-stage-anim="hint">
+          <div className="ff-interview__settings">
+            <span>30 min</span>
+            {phone ? <label className="ff-interview__picker"><span>{zoneName(zone)}</span>{picker}</label> : picker}
+          </div>
+          <div className="ff-interview__wheels">
+            <div className="ff-interview__selection" aria-hidden="true" />
+            <InterviewWheel label="Pick a date" options={days.map(value=>({value,label:dateLabel(value)}))} value={day} disabled={busy} onChange={value=>{setDay(value); if(value!==day)setSlot(null)}}/>
+            <InterviewWheel label="Pick a time" options={available.map(value=>({value,label:timeLabel(localMinutes(new Date(value),zone))}))} value={slot} disabled={!day||busy} onChange={setSlot}/>
+          </div>
+        </div>
+      </div>
+      <div className="ff-interview__status" role={error?'alert':'status'}>
+        {error || (!slots.length ? "No appointments are available." : !platform ? "Choose how to meet." : slot ? platform + " · " + new Date(slot).toLocaleString(undefined,{timeZone:zone,dateStyle:"medium",timeStyle:"short"}) : "Choose a date and time.")}
+        {(error || !slots.length) && <button type="button" onClick={reload}>Refresh times</button>}
+      </div>
+      <button type="button" className="ff-interview__next" disabled={busy || !slot || !platform} onClick={()=>slot && confirm(slot,platform)}>{busy?'Booking...':reschedule?'Confirm new time':'Book demo'}</button>
+    </div>
+    <FlowBackButton type="button" className="ff-interview__back" disabled={busy} onClick={back}>Back</FlowBackButton>
+  </div>;
+}

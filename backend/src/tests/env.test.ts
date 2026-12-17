@@ -27,6 +27,20 @@ const validBase = {
   ADMIN_REAUTH_WINDOW_SECONDS: '300',
 };
 
+it('keeps simulated listing payments off unless a local test server explicitly opts in', () => {
+  const local = { ...validBase, APP_BASE_URL: 'http://127.0.0.1:3000', SIMULATED_LISTING_PAYMENTS: 'true' };
+  expect(validateEnv(validBase).SIMULATED_LISTING_PAYMENTS).toBe(false);
+  expect(validateEnv(local).SIMULATED_LISTING_PAYMENTS).toBe(true);
+  expect(() => validateEnv({ ...local, NODE_ENV: 'production' })).toThrow(/SIMULATED_LISTING_PAYMENTS/);
+  expect(() => validateEnv({ ...local, APP_BASE_URL: validBase.APP_BASE_URL })).toThrow(/SIMULATED_LISTING_PAYMENTS/);
+  expect(() => validateEnv({
+    ...local,
+    STRIPE_MODE: 'live',
+    STRIPE_PLATFORM_SECRET_KEY: FAKE_LIVE_SK,
+    STRIPE_PLATFORM_PUBLISHABLE_KEY: FAKE_LIVE_PK,
+  })).toThrow(/SIMULATED_LISTING_PAYMENTS/);
+});
+
 it('permits email simulation only in a local testing environment', () => {
   const local = { ...validBase, APP_BASE_URL: 'http://localhost:3000', LOCAL_EMAIL_TESTING: 'true' };
   expect(validateEnv(local).LOCAL_EMAIL_TESTING).toBe(true);

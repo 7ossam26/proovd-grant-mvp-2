@@ -136,6 +136,7 @@ const VIEWPORT_LOCKED_PAGES = new Set<string>(
 );
 
 interface FlowPageProps {
+  pilotHelp?: {title:string;body:string};
   /** An id from `FOUNDER_FLOW_PAGES`. The help drawer marks it current. */
   pageId: string;
   /** The value for this page's own route parameter. */
@@ -158,7 +159,7 @@ interface FlowPageProps {
   children: ReactNode;
 }
 
-export function FlowPage({ pageId, param, meta, badge, children }: FlowPageProps) {
+export function FlowPage({ pageId, param, meta, badge, children, pilotHelp }: FlowPageProps) {
   const navigate = useNavigate();
   const stageRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -237,6 +238,7 @@ export function FlowPage({ pageId, param, meta, badge, children }: FlowPageProps
             <div className="ff__top-right">
               {meta ? <span className="ff__meta">{meta}</span> : null}
               <HelpDrawer
+                topicOverride={pilotHelp}
                 pageId={pageId}
                 param={param}
                 trigger={
@@ -269,7 +271,7 @@ export function FlowPage({ pageId, param, meta, badge, children }: FlowPageProps
             </div>
           ) : null}
         </div>
-        <SupportBookshelf pageId={pageId} param={param} />
+        {!pilotHelp && <SupportBookshelf pageId={pageId} param={param} />}
         </FlowMobileChrome>
       </main>
     </FlowNavContext.Provider>

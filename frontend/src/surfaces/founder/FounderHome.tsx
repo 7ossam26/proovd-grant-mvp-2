@@ -15,7 +15,7 @@ import { HomePageNav } from './FounderHomeNotifications.js';
 import { PreviewMoment } from './FounderPreviewMoment.js';
 import type { PreviewRecap } from './FounderPreviewRecap.js';
 import { HomeWaiting, type WaitingGroup, type WaitingTone } from './FounderHomeWaiting.js';
-import { FounderDashboard } from './FounderDashboard.js';
+import { AccountHome } from './AccountHome.js';
 import { AddChartMenu, ChartTabMenu, PinMark } from './FounderHomeAddChart.js';
 import { FounderHomeFilter, METRIC_ROWS, RANGE_ROWS, type FilterRow } from './FounderHomeFilter.js';
 import { Leaderboard, buildLeaderboardReveal } from './FounderHomeLeaderboard.js';
@@ -94,9 +94,11 @@ import { initialPicture } from '../../lib/initialPicture.js';
 export function FounderHome() {
   const { campaignId = '' } = useParams();
   const [searchParams] = useSearchParams();
-  const chapterDashboard = !PITCH_DEMO || searchParams.has('chapter') || searchParams.has('entry');
+  const signOut = useSignOut();
+  const chapter=searchParams.get('chapter')??searchParams.get('entry')??'';
+  if(!PITCH_DEMO)return <AccountHome key={campaignId+chapter} campaignId={campaignId} chapter={chapter} onSignOut={signOut}/>;
   return <>
-    {chapterDashboard ? <FounderDashboard /> : <FounderHomeLoader campaignId={campaignId} />}
+    <FounderHomeLoader campaignId={campaignId} />
     <LaptopAdvice campaignId={campaignId} about="dashboard" />
   </>;
 }
@@ -1518,7 +1520,8 @@ function liveGsap(): Gsap | null {
  * Creator's performance reads their own numbers; a picker the page passes
  * (which campaign) sits above the two menus.
  */
-export function PerformanceChart({ title, seriesOf, picker }: {
+export function PerformanceChart({ title, seriesOf, picker, includeViews = true }: {
+  includeViews?: boolean;
   title: string;
   seriesOf: (metric: Metric, range: Range) => HomeSeries;
   picker?: React.ReactNode;
@@ -1599,7 +1602,7 @@ export function PerformanceChart({ title, seriesOf, picker }: {
       <div className="home-stat">
         {picker}
         <div className="home-stat__filters">
-          <FounderHomeFilter kind="metric" label="Metric" value={metric} rows={METRIC_ROWS} onPick={setMetric} />
+          <FounderHomeFilter kind="metric" label="Metric" value={metric} rows={includeViews ? METRIC_ROWS : METRIC_ROWS.filter(row => row.value !== 'views')} onPick={setMetric} />
           <FounderHomeFilter kind="range" label="Time range" value={range} rows={RANGE_ROWS} onPick={setRange} />
         </div>
         <p className="home-stat__total" aria-hidden="true" />
@@ -1678,16 +1681,16 @@ function buildEntrance(root: HTMLElement, series: HomeSeries, shown: { value: nu
   const tl = gsap.timeline({ paused, delay: after, defaults: { ease: 'power3.out' } });
   // The chart and everything round it: on the same timeline, or (the demo, `holdChart`) on its own, held until released.
   const chart = holdChart ? gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } }) : tl;
-  tl.fromTo(headItems, { autoAlpha: 0, y: -14 }, { autoAlpha: 1, y: 0, duration: 0.7, stagger: 0.07 }, 0)
-    .fromTo(leftItems, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.6, stagger: 0.07 }, 0.05)
-    .fromTo(posts, { autoAlpha: 0, y: 26, scale: 0.94 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.8, stagger: 0.07, ease: 'expo.out' }, 0.14)
-    .fromTo(rail, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5 }, 0.6);
-  chart.fromTo(panel, { autoAlpha: 0, y: 34 }, { autoAlpha: 1, y: 0, duration: 0.95, ease: 'expo.out' }, 0.12)
-    .fromTo(tabShapes, { yPercent: 105 }, { yPercent: 0, duration: 0.7, stagger: 0.05, ease: 'expo.out' }, 0.42)
-    .fromTo(tabSlider, { yPercent: 105 }, { yPercent: 0, duration: 0.7, ease: 'expo.out' }, 0.42)
-    .fromTo(tabs, { yPercent: 105 }, { yPercent: 0, duration: 0.7, stagger: 0.05, ease: 'expo.out' }, 0.42)
-    .fromTo(addChart, { autoAlpha: 0, yPercent: 105 }, { autoAlpha: 1, yPercent: 0, duration: 0.7, ease: 'expo.out' }, 0.5)
-    .fromTo(axis, { scaleY: 0, transformOrigin: '50% 100%' }, { scaleY: 1, duration: 0.7, ease: 'power2.inOut' }, 0.5)
+  if (headItems.length) tl.fromTo(headItems, { autoAlpha: 0, y: -14 }, { autoAlpha: 1, y: 0, duration: 0.7, stagger: 0.07 }, 0);
+  if (leftItems.length) tl.fromTo(leftItems, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.6, stagger: 0.07 }, 0.05);
+  if (posts.length) tl.fromTo(posts, { autoAlpha: 0, y: 26, scale: 0.94 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.8, stagger: 0.07, ease: 'expo.out' }, 0.14);
+  if (rail.length) tl.fromTo(rail, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5 }, 0.6);
+  chart.fromTo(panel, { autoAlpha: 0, y: 34 }, { autoAlpha: 1, y: 0, duration: 0.95, ease: 'expo.out' }, 0.12);
+  if (tabShapes.length) chart.fromTo(tabShapes, { yPercent: 105 }, { yPercent: 0, duration: 0.7, stagger: 0.05, ease: 'expo.out' }, 0.42);
+  if (tabSlider.length) chart.fromTo(tabSlider, { yPercent: 105 }, { yPercent: 0, duration: 0.7, ease: 'expo.out' }, 0.42);
+  if (tabs.length) chart.fromTo(tabs, { yPercent: 105 }, { yPercent: 0, duration: 0.7, stagger: 0.05, ease: 'expo.out' }, 0.42);
+  if (addChart.length) chart.fromTo(addChart, { autoAlpha: 0, yPercent: 105 }, { autoAlpha: 1, yPercent: 0, duration: 0.7, ease: 'expo.out' }, 0.5);
+  chart.fromTo(axis, { scaleY: 0, transformOrigin: '50% 100%' }, { scaleY: 1, duration: 0.7, ease: 'power2.inOut' }, 0.5)
     .fromTo(base, { scaleX: 0, transformOrigin: '0% 50%' }, { scaleX: 1, duration: 0.8, ease: 'power2.inOut' }, 0.55)
     .fromTo(axisLabels, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5, stagger: 0.025 }, 0.72);
   targets.bars.forEach((bar, index) => {
@@ -1700,8 +1703,8 @@ function buildEntrance(root: HTMLElement, series: HomeSeries, shown: { value: nu
       ease: 'power2.out',
       onUpdate: () => { targets.number.textContent = formatTotal(count.value); shown.value = count.value; },
     }, 0.82)
-    .fromTo(statItems, { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.65, stagger: 0.08 }, 1)
-    .fromTo(dock, { yPercent: 110 }, { yPercent: 0, duration: 0.7, stagger: 0.08, ease: 'expo.out' }, 1.25);
+    .fromTo(statItems, { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.65, stagger: 0.08 }, 1);
+  if (dock.length) chart.fromTo(dock, { yPercent: 110 }, { yPercent: 0, duration: 0.7, stagger: 0.08, ease: 'expo.out' }, 1.25);
   // By now the page reads as arrived: a demo's first hint can come (the run waits on this, so it never arrives over a
   // page still coming in). With the chart held, that is once the creators have.
   tl.call(() => tourNote('landed', true), [], holdChart ? 0.95 : 1.35);

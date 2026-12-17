@@ -296,7 +296,7 @@ describe('payouts', () => {
 
     const when = within(screen.getByRole('region', { name: 'When you get paid' }));
     const steps = when.getAllByRole('listitem');
-    expect(steps.map(step => step.querySelector('.home-pay__step-title')?.textContent)).toEqual(['Goal met', 'Build', 'Check', 'Final notice', 'Charge', 'Payout']);
+    expect(steps.map(step => step.querySelector('.home-pay__step-title')?.textContent)).toEqual(['Target met', 'Build', 'Check', 'Final notice', 'Charge', 'Payout']);
     expect(steps[1]!.getAttribute('aria-current')).toBe('step');
     expect(within(steps[1]!).getByText('Now')).toBeTruthy();
     expect(steps.filter(step => step.className.includes('is-done'))).toHaveLength(2);
@@ -533,7 +533,7 @@ describe('money raised', () => {
     expect(screen.getByText('Money Made')).toBeTruthy();
   });
 
-  it('lights the progress bars to the share of the goal raised, the whole row past it', () => {
+  it('lights the progress bars to the share of the target raised, the whole row past it', () => {
     // The designs light 33 bars at 60% and 47 at 85%: the goal is the 55th.
     expect(litBars(60)).toBe(33);
     expect(litBars(85)).toBe(47);
@@ -552,8 +552,8 @@ describe('money raised', () => {
   it('shows each Progress state the address asks for, its bars lit to the share raised', () => {
     const before = window.location.href;
     const expected = [
-      { state: 'over', title: /^You’re Overperforming!/, note: 'With 1 day Left you’ve hit your goal', raised: '120%', daily: '$250', lit: PROGRESS_BARS },
-      { state: 'on-track', title: /^You’re on Track!/, note: 'With 3 days Left you’re likely to hit your goal', raised: '85%', daily: '$158', lit: 47 },
+      { state: 'over', title: /^You’re Overperforming!/, note: 'With 1 day Left you’ve hit your target', raised: '120%', daily: '$250', lit: PROGRESS_BARS },
+      { state: 'on-track', title: /^You’re on Track!/, note: 'With 3 days Left you’re likely to hit your target', raised: '85%', daily: '$158', lit: 47 },
       { state: 'under', title: /^You’re underperforming :\(/, note: '...But we can fix that look for tasks below', raised: '60%', daily: '$158', lit: 33 },
     ];
     try {
@@ -998,7 +998,7 @@ describe('founder home screen', () => {
     const { container } = renderHome();
     const section = screen.getByRole('region', { name: 'Quick facts' });
     expect(section.textContent).toContain('Campaign Progress');
-    expect(section.textContent).toContain('$3900 Made from $5000 goal');
+    expect(section.textContent).toContain('$3900 Made from $5000 target');
     expect(section.textContent).toContain('$950');
     expect(section.textContent).toContain('$3K');
     expect(section.textContent).toContain('$2.5K');

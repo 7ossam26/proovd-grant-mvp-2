@@ -123,17 +123,21 @@ export function ReachStep() {
   );
 }
 
-function ReachScreen({
+export function ReachScreen({
+  pilot,
   token,
   productName,
   viewsCount,
 }: {
   token: string;
   productName: string;
+  pilot?: { next: () => void; hint?: string };
   viewsCount: number | null;
 }) {
   const navigate = useNavigate();
   const root = useRef<HTMLDivElement>(null);
+  const current = useRef(pilot);
+  current.current = pilot;
   const figure = viewsCount === null ? '—' : viewsCount.toLocaleString('en-US');
   // Five digits or fewer is narrower than the reserved `5.4ch`, and the
   // right-aligned figure left that space between "of" and the number.
@@ -150,8 +154,9 @@ function ReachScreen({
       // When the headline has animated away there is nothing left to read, so
       // the step hands over at once. Without motion nothing left the screen,
       // so a brief reading beat stays.
-      (animatedOut) => setHoldMs(animatedOut ? 0 : 1500),
+      (animatedOut) => setHoldMs(animatedOut ? 0 : current.current ? 6000 : 1500),
       viewsCount ?? 0,
+      current.current ? 4 : 0,
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -160,7 +165,8 @@ function ReachScreen({
   useEffect(() => {
     if (holdMs === null) return;
     const timer = window.setTimeout(() => {
-      void navigate(founderFlowPath('email', token));
+      if (current.current) current.current.next();
+      else void navigate(founderFlowPath('email', token));
     }, holdMs);
     return () => window.clearTimeout(timer);
   }, [holdMs, navigate, token]);
@@ -197,10 +203,9 @@ function ReachScreen({
           words still stay put while the count runs, and nothing is left over
           beside the number once it lands. */}
       <h1 className="ff-reach__head" data-reach-head="1">
-        We can get {productName} in front
-        <br />
-        of{' '}
-        {short ? (
+        {pilot ? viewsCount ? 'We think we can get affiliates with ' : 'See how affiliates could share ' :
+          <>We can get {productName} in front<br />of{' '}</>}
+        {pilot && !viewsCount ? null : short ? (
           <span className="ff-reach__num ff-reach__num--short">
             <span className="ff-reach__num-size" aria-hidden="true">
               {figure}
@@ -214,7 +219,8 @@ function ReachScreen({
             {figure}
           </span>
         )}
-        &nbsp;new people
+        {pilot ? <>{viewsCount ? ' combined followers to share ' : ''}{productName}.
+          <small className="pilot-reach-note">{pilot.hint}</small></> : <>&nbsp;new people</>}
       </h1>
 
     </div>

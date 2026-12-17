@@ -50,6 +50,7 @@ export async function setup(): Promise<void> {
 
   execFileSync('npx', ['vite', 'build'], {
     cwd: FRONTEND,
+    env: { ...process.env, NODE_ENV: 'production', VITE_PITCH_DEMO: 'false' },
     stdio: 'pipe',
     shell: process.platform === 'win32',
   });

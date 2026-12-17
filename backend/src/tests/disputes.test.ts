@@ -643,7 +643,7 @@ describe('§33.9.6 dispute half — ingestion claws nothing back', () => {
 
     // The internal §24.11 notice for THIS dispute went out once.
     const notices = h.sentEmails.messages.filter((m) =>
-      m.subject?.includes(`Dispute opened — evidence due in 24 hours (${dp['id'] as string})`),
+      m.subject?.includes(`Dispute opened, evidence due in 24 hours (${dp['id'] as string})`),
     );
     expect(notices).toHaveLength(1);
 
@@ -656,7 +656,7 @@ describe('§33.9.6 dispute half — ingestion claws nothing back', () => {
     expect(rows).toHaveLength(1);
     expect(
       h.sentEmails.messages.filter((m) =>
-        m.subject?.includes(`Dispute opened — evidence due in 24 hours (${dp['id'] as string})`),
+        m.subject?.includes(`Dispute opened, evidence due in 24 hours (${dp['id'] as string})`),
       ),
     ).toHaveLength(1);
 

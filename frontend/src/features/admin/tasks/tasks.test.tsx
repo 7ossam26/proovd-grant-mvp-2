@@ -302,12 +302,12 @@ describe('§27.1 — the six questions in every state', () => {
     ]);
     const user = userEvent.setup();
     await renderAt('/admin/campaigns');
-    await openPanel(user);
+    const tasks = await openPanel(user);
 
-    expect(await screen.findByText('Your tasks could not be loaded')).toBeInTheDocument();
+    expect(await within(tasks).findByText('Your tasks could not be loaded')).toBeInTheDocument();
     expect(screen.getByText('The tasks read failed on the server.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Get help/i })).toBeInTheDocument();
+    expect(within(tasks).getByRole('link', { name: /Get help/i })).toBeInTheDocument();
   });
 
   it('no lists at all is a state with one action, not a blank', async () => {

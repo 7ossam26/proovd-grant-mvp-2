@@ -64,6 +64,7 @@ export interface CapturedEmail extends OutgoingEmail {
 export interface SentEmails {
   messages: CapturedEmail[];
   failNext: boolean;
+  beforeNextSend?: () => Promise<void>;
 }
 
 export interface Harness extends ProovdApp {
@@ -126,6 +127,9 @@ export async function startHarness(
     // provider.
     emailTransport: {
       async send(message) {
+        const pause = sentEmails.beforeNextSend;
+        delete sentEmails.beforeNextSend;
+        if (pause) await pause();
         if (sentEmails.failNext) {
           sentEmails.failNext = false;
           throw new Error('test transport refused the message');

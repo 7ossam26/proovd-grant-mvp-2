@@ -36,6 +36,7 @@
  * provenance, restore, and the failure directions.
  */
 
+import { legacySubmission } from './legacy-submission.js';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
@@ -192,8 +193,7 @@ async function completeVetting(
     .send({ competition: ANSWERS.competition })
     .expect(200);
 
-  const res = await request(h.app).post(`/api/draft/${raw}/vetting/submit`).send({}).expect(201);
-  return res.body;
+  return { ...await legacySubmission(h, invited.draftId, type) };
 }
 
 describe('Founder Flow authorization survives invite consumption', () => {
@@ -941,7 +941,9 @@ describe('§33.1.7 the campaign type locks at vetting', () => {
   it('submitting twice locks once', async () => {
     const invited = await invite('lock-twice');
     await completeVetting(invited, 'pre_build');
-    await request(h.app).post(`/api/draft/${invited.raw}/vetting/submit`).send({}).expect(422);
+    const duplicate = await request(h.app).post(`/api/draft/${invited.raw}/vetting/submit`).send({}).expect(201);
+    expect(duplicate.body.signedIn).toBe(true);
+    await request(h.app).post(`/api/draft/${invited.raw}/vetting/submit`).send({}).expect(401);
 
     const history = await h.db
       .select()
@@ -1120,7 +1122,7 @@ describe('§33.1.8 no SMS OTP path exists', () => {
   it('the claim profile has no column that could record a verified phone', async () => {
     const columns = await h.pool.query<{ column_name: string }>(
       `SELECT column_name FROM information_schema.columns
-        WHERE table_name = 'founder_claim_profiles' AND column_name LIKE '%verif%'`,
+        WHERE table_name = 'founder_claim_profiles' AND column_name LIKE '%verif%' AND column_name <> 'email_code_verified_at'`,
     );
     expect(columns.rows).toEqual([]);
   });

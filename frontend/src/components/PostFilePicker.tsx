@@ -22,7 +22,7 @@ export function PostFilePicker({ file, onChange, disabled, label = 'No link? Add
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   return <div className="post-file">
-    <input ref={input} className="post-file__input" type="file" accept={ACCEPT} disabled={disabled} tabIndex={-1} aria-hidden="true"
+    <input ref={input} className="post-file__input" aria-label="Choose a post file" type="file" accept={ACCEPT} disabled={disabled} tabIndex={-1} aria-hidden="true"
       onChange={event => { onChange(event.target.files?.[0] ?? null); event.target.value = ''; }} />
     {file
       ? <div className="post-file__card">

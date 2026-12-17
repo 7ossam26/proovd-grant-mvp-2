@@ -124,6 +124,9 @@ export function guardLiveMoneyGateway(
     if (typeof original !== 'function') continue;
 
     guarded[method] = async (...args: unknown[]) => {
+      if (method === 'creditPilotFee' || method === 'chargePilotOrder' || method === 'inspectPilotCredit') {
+        throw new LiveModeBlockedError('Pilot v10 requires separate live verification.',method,[]);
+      }
       const gate = await readLiveModeGate(deps.db, deps.environment);
       if (!gate.open) {
         throw new LiveModeBlockedError(LIVE_MODE_BLOCKED_MESSAGE, method, gate.blockingKeys);

@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Proovd visual review</title>
+<style>body{font: 18px Satoshi,sans-serif;margin:0;background:#fff}main{display:grid;grid-template-columns:1fr 1fr;gap:12px}figure{margin:0;text-align:center}img{width:100%;display:block;object-fit:contain}figcaption{padding:12px}section{max-width:100%;margin:auto}section.phone{max-width:762px}</style>
+<div id="cases"></div>
+<script>
+const sizes=[1600,375],areas=['home','offer','matrix','policies','reduced-home','reduced-offer'];
+for(const area of areas)for(const w of sizes) {
+ const id=area+'-'+w;
+ if(location.search&&location.search.slice(1)!==id)continue;
+ document.querySelector('#cases').insertAdjacentHTML('beforeend','<section class="'+(w===375?'phone':'desktop')+'"><main>'+['reference-',''].map(prefix=>'<figure><figcaption>'+(prefix?'Reference':'US pilot')+' · '+area+' · '+w+'px</figcaption><img alt="'+prefix+id+'" src="'+(id.startsWith("reduced-")?"reduced-"+prefix+id.slice(8):prefix+id)+'.png"></figure>').join('')+'</main></section>');
+}
+</script>
+
+<script>
+for (const motion of ["calm-", ""]) for(const step of ["invite","problem","solution","website","reach","email","code","password","positioning","check","demo","amendment","allowance","guide","connect","correction","plan","preview","profile","addition","request","stock","rate","quote","partner"]) for (const width of [1600,375]) {
+ const id="v02-"+motion+step+"-"+width;
+ if(location.search && location.search.slice(1)!==id)continue;
+ const figure=document.createElement("figure");
+ figure.className=width===375?"phone":"desktop";
+ if(width===375)figure.style.maxWidth="750px";
+ figure.style.margin="auto";
+ const label=document.createElement("figcaption");
+ label.textContent="Founder Flow reference (left) and pilot (right) · "+step+" · "+width+"px · "+(motion?"reduced":"motion enabled");
+ const img=new Image();img.loading="lazy";img.src=id+".png";img.alt=label.textContent;
+ figure.append(label,img);document.getElementById('cases').append(figure);
+}
+</script></html>

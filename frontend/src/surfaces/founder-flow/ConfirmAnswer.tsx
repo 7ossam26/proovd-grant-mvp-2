@@ -143,11 +143,18 @@ function ConfirmAnswer({ config }: { config: Config }) {
   );
 }
 
+type PilotSubmission = { busy: boolean; error: string; confirm: (answer: string) => void };
+export function PilotAnswer({ kind, initial, ...pilot }: PilotSubmission & { kind: AnswerField; initial: string }) {
+  return <PaperScreen config={CONFIG[kind]} initial={initial} token="" pilot={pilot} />;
+}
+
 function PaperScreen({
+  pilot,
   config,
   token,
   initial,
 }: {
+  pilot?: PilotSubmission;
   config: Config;
   token: string;
   initial: string;
@@ -287,7 +294,7 @@ function PaperScreen({
     // The refusal is about an empty box, so typing into it answers it. Leaving
     // it up while somebody writes would be the product arguing with them.
     if (alert && next.trim()) setAlert(null);
-    autosave.queue({ [config.field]: next } as VettingPatch);
+    if (!pilot) autosave.queue({ [config.field]: next } as VettingPatch);
   }
 
   async function next() {
@@ -319,6 +326,10 @@ function PaperScreen({
     // having reached the server, but the next page reads it back — and when
     // Positioning is the next page, it reads it back as `completeness`, which
     // is the whole point of the flush.
+    if (pilot) {
+      if (!pilot.busy) pilot.confirm(value);
+      return;
+    }
     await autosave.flush();
     leave(founderFlowPath(returnTo ?? config.nextPageId, token), 1);
   }
@@ -360,7 +371,7 @@ function PaperScreen({
                   heading still reads as one sentence. */}
               {HEAD_WORDS.map((word, i) => (
                 <span key={i}>
-                  <span className="ff-prob__word" data-prob-word="lead"><span data-prob-ink="">{word}</span></span>{' '}
+                  <span className="ff-prob__word" data-prob-word="lead"><span data-prob-ink="">{pilot && config.field === 'problem' && word === 'your' ? 'the' : word}</span></span>{' '}
                 </span>
               ))}
               <HeadSticker field={config.field} className="ff-prob__sticker ff-prob__sticker--mid" />
@@ -437,6 +448,7 @@ function PaperScreen({
             type="button"
             className="ff-prob__cta"
             data-prob-part="cta"
+            disabled={pilot?.busy}
             onClick={() => void next()}
             aria-hidden={editing || undefined}
             tabIndex={editing ? -1 : undefined}
@@ -450,9 +462,9 @@ function PaperScreen({
               The refusal replaces it rather than stacking beside it: they share
               one absolute slot, and it is its own element so mounting it is
               what announces it — swapping `role` on a live region does not. */}
-          {alert ? (
+          {alert || pilot?.error ? (
             <p className="ff-prob__save is-loud" role="alert" data-state="blocked">
-              {alert}
+              {alert || pilot?.error}
             </p>
           ) : (
             <p

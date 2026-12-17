@@ -1,0 +1,82 @@
+.account-head .home__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-16);
+  width: 100%;
+  margin-bottom: var(--sp-32);
+  position: static;
+}
+.account-head .home__toggle,
+.account-head .home__shop,
+.account-head .home__avatar {
+  position: static;
+}
+.account-head .home__toggle {
+  width: var(--touch);
+  height: var(--touch);
+  padding: var(--sp-4);
+  margin-right: auto;
+}
+.account-head .home__shop {
+  max-width: 60%;
+  min-width: 0;
+}
+.account-head .home__shop-link {
+  min-height: var(--touch);
+  margin: 0;
+}
+.account-head .home__avatar {
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: cover;
+}
+.account-head .home__shop-name,
+.account-head .home__shop-link {
+  font-size: 1rem;
+  line-height: 1.3;
+}
+.home.account-home {
+  display: block;
+  position: relative;
+  inset: auto;
+  min-height: 100dvh;
+  height: auto;
+  padding: var(--sp-32);
+  overflow: visible;
+}
+.account-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+  gap: var(--sp-24);
+}
+.account-cards section {
+  background: var(--white);
+  padding: var(--sp-24);
+  border-radius: 2rem;
+  overflow-wrap: anywhere;
+  color: var(--darker);
+}
+.account-cards :is(a, button) {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch);
+  font: inherit;
+  color: var(--dark);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.account-cards strong {
+  display: block;
+  font-size: 3rem;
+  font-weight: 500;
+}
+@media (max-width: 900px) {
+  .home.account-home {
+    padding: var(--sp-16);
+  }
+  .account-head .home__avatar {
+    width: var(--touch);
+    height: var(--touch);
+  }
+}

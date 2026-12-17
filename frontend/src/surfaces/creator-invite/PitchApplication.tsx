@@ -164,8 +164,8 @@ function Application({ invite, index }: { invite: Invite; index: number }) {
       <aside className="ci-app__panel" data-stage-anim="panel" aria-label="Your decision">
         {pitch.commission != null && <h2 className="ci-app__earn">Earn {pitch.commission}% Per Sale</h2>}
         {pitch.reservationBonus != null && <p>Plus ${pitch.reservationBonus} per reservation.</p>}
-        {/* No pill, led by the goal book's target sticker, as the pitch's goal line is (owner, 2026-12-03). */}
-        {pitch.goal && <p className="ci-app__goal"><img className="ci-app__goal-mark" src="/assets/goal-target.webp" alt="" aria-hidden="true" /><span>The goal</span>{goalWords(pitch.goal)}</p>}
+        {/* No pill, led by the target book's target sticker, as the pitch's target line is (owner, 2026-12-03). */}
+        {pitch.target && <p className="ci-app__goal"><img className="ci-app__goal-mark" src="/assets/target-sticker.webp" alt="" aria-hidden="true" /><span>The target</span>{goalWords(pitch.target)}</p>}
         {pitch.effort && <div className="ci-app__effort">
           <p>Campaign effort:</p>
           <div><b>{pitch.effort}</b><EffortBar effort={pitch.effort} /></div>

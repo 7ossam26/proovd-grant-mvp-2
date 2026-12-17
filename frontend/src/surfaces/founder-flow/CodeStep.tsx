@@ -68,17 +68,17 @@ export function CodeStep() {
   );
 }
 
-function CodeScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
+export function CodeScreen({ token, loaded, pilot }: { token: string; loaded?: ClaimView; pilot?: {email:string;error:string;verify:(code:string)=>Promise<boolean>;resend:()=>Promise<boolean>} }) {
   const { leave } = useFlowNav();
   const root = useRef<HTMLDivElement>(null);
   const boxes = useRef<Array<HTMLInputElement | null>>([]);
   const stopArrival = useRef<() => void>(() => {});
   const submitLock = useRef(false);
-  const localTesting = loaded.localEmailTesting === true || canSkipEmailForLocalTesting({
+  const localTesting = !pilot && (loaded?.localEmailTesting === true || canSkipEmailForLocalTesting({
     dev: import.meta.env.DEV,
     mode: import.meta.env.MODE,
     hostname: window.location.hostname,
-  });
+  }));
 
   const [digits, setDigits] = useState<string[]>(() => SLOTS.map(() => ''));
   const [busy, setBusy] = useState(false);
@@ -91,8 +91,8 @@ function CodeScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
   // synchronously, before a second event can start another request.
   const resendLock = useRef(false);
 
-  const address = loaded.profile.fields.email.value ?? 'your email address';
-  const already = loaded.profile.emailOwnership === 'code_verified';
+  const address = pilot?.email ?? loaded?.profile.fields.email.value ?? 'your email address';
+  const already = loaded?.profile.emailOwnership === 'code_verified';
 
   // Captured on the first render: `FlowPage` resets the pending direction in
   // its own layout effect, and a later re-render would read forward.
@@ -122,6 +122,10 @@ function CodeScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
       // after it: whichever finishes last is what the transition waits for.
       const beat = new Promise((resolve) => window.setTimeout(resolve, LAST_DIGIT_BEAT));
       try {
+        if (pilot) {
+          if (!await pilot.verify(code)) throw new Error("Verification failed");
+          return;
+        }
         if (localTesting) {
           // A local UI walkthrough only: no verified-email or session writes.
           if (code !== '000000') throw new Error('Incorrect local testing code');
@@ -143,7 +147,7 @@ function CodeScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
         setBusy(false);
       }
     },
-    [localTesting, leave, token],
+    [localTesting, leave, token, pilot],
   );
 
   function place(index: number, value: string) {
@@ -176,7 +180,9 @@ function CodeScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
     resendLock.current = true;
     setResending(true);
     try {
-      if (!localTesting) await requestEmailCode(token);
+      if (pilot) {
+        if (!await pilot.resend()) throw new Error("Resend failed");
+      } else if (!localTesting) await requestEmailCode(token);
       // Production cooldown starts after the provider accepts the request.
       setResent(true);
       setResendIn(EMAIL_CODE_RESEND_SECONDS);
@@ -302,12 +308,12 @@ function CodeScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
           {/* Two states the reference does not model. Both sit under the note,
               in the note's own type, so nothing about the composition it does
               draw is changed by either being absent. */}
-          {rejected ? (
+          {rejected || pilot?.error ? (
             <p className="ff-otp__alert" role="alert">
-              {EMAIL_CODE_REJECTION}
+              {pilot?.error || EMAIL_CODE_REJECTION}
             </p>
           ) : null}
-          {!rejected && (resent || localTesting) ? (
+          {!rejected && !pilot?.error && (resent || localTesting) ? (
             <p className="ff-otp__alert is-quiet" role="status">
               {localTesting ? 'Use 000000 to continue testing.' : 'A new code is on its way.'}
             </p>

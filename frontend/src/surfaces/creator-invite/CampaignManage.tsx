@@ -214,7 +214,7 @@ function raisedLine(pitch: Pitch): string {
   const run = pitch.running;
   if (!run) return `${pitch.product} hasn’t started raising yet. Its money shows up here once it does.`;
   const left = daysWord(Math.max(0, run.days - run.day));
-  return run.raised >= 100 ? `${pitch.product} is past its goal, with ${left} to go.` : `${pitch.product} has raised ${run.raised}% of its goal, with ${left} to go.`;
+  return run.raised >= 100 ? `${pitch.product} is past its target, with ${left} to go.` : `${pitch.product} has raised ${run.raised}% of its target, with ${left} to go.`;
 }
 
 /* ── How the page arrives ─────────────────────────────────────────────────── */

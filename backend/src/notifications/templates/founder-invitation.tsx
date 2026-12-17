@@ -21,6 +21,7 @@
  * `pre-build` / `pre-launch` / `tranche` — those never render to a Founder.
  */
 
+import { BrandEmailTheme } from './brand-email-theme.js';
 import {
   Body,
   Head,
@@ -146,9 +147,8 @@ function InvitationEmail({ v }: { v: Resolved }) {
   return (
     <Html lang="en">
       <Head>
-        <meta name="color-scheme" content="light dark" />
-        <meta name="supported-color-schemes" content="light dark" />
-        <style>{INVITATION_DARK_MODE_CSS}</style>
+        <BrandEmailTheme />
+        <style>{INVITATION_BUTTON_CSS}</style>
       </Head>
       <Body className="proovd-email mail-bg" style={body}>
         <table
@@ -361,23 +361,7 @@ const blendScreen = { display: 'block' };
 const blendDifference = { display: 'block' };
 const actionLabel = { color: '#FFFFFF' };
 
-const INVITATION_DARK_MODE_CSS = `
-  @media (prefers-color-scheme: dark) {
-    .mail-bg { background-color: #121813 !important; }
-    .mail-copy { color: #E8F0EA !important; }
-    .proovd-button-cell, .proovd-button {
-      background-color: #41ED98 !important;
-      background-image: linear-gradient(#41ED98, #41ED98) !important;
-    }
-    .proovd-button, .proovd-button-label { color: #FFFFFF !important; }
-  }
-  [data-ogsc] .mail-bg { background-color: #121813 !important; }
-  [data-ogsc] .mail-copy { color: #E8F0EA !important; }
-  [data-ogsc] .proovd-button-cell, [data-ogsc] .proovd-button {
-    background-color: #41ED98 !important;
-    background-image: linear-gradient(#41ED98, #41ED98) !important;
-  }
-  [data-ogsc] .proovd-button, [data-ogsc] .proovd-button-label { color: #FFFFFF !important; }
+const INVITATION_BUTTON_CSS = `
   u + .proovd-email .gmail-blend-screen { background: #000; mix-blend-mode: screen; }
   u + .proovd-email .gmail-blend-difference { background: #000; mix-blend-mode: difference; }
 `;

@@ -12,6 +12,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
+import { approvedApplication } from './approved-application.js';
 import Stripe from 'stripe';
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -156,6 +157,7 @@ async function journey(
     })
     .returning({ id: campaigns.id });
   const campaignId = campaign!.id;
+  await approvedApplication(h, campaignId);
 
   const [draft] = await h.db
     .insert(campaignDrafts)
@@ -496,7 +498,7 @@ describe('§33.2.6 — the three decisions', () => {
     const o = res.body.opportunity;
     expect(o.decisionsAvailable).toBe(true);
     expect(o.whyThisFitsYourAudience).toMatch(/your audience/i);
-    expect(o.compensation.basePercent).toBe(30);
+    expect(o.compensation.basePercent).toBe(35);
     expect(o.compensation.bidAllowed).toBe(true);
     expect(o.compensation.fixedPaymentAvailable).toBe(true);
     expect(o.responseDeadlineAt).not.toBeNull();
@@ -510,14 +512,14 @@ describe('§33.2.6 — the three decisions', () => {
     const c = j.creators[0]!;
 
     const res = await accept(c).expect(200);
-    expect(res.body.accepted.totalPercent).toBe(30);
+    expect(res.body.accepted.totalPercent).toBe(35);
 
     const row = await association(c.associationId);
     expect(row.status).toBe('accepted'); // §14.2: accepted, not active.
 
     const agreement = await agreementOf(c.associationId);
     expect(agreement!.source).toBe('standard_terms');
-    expect(agreement!.totalPercent).toBe(30);
+    expect(agreement!.totalPercent).toBe(35);
     expect(agreement!.fixedPaymentCents).toBeNull();
 
     const [link] = await h.db
@@ -546,7 +548,7 @@ describe('§33.2.6 — the three decisions', () => {
     expect(confirmations).toHaveLength(1);
     const message = confirmations[0]!;
     expect(message.text).toContain('US$100.00');
-    expect(message.text).toContain('US$30.00');
+    expect(message.text).toContain('US$35.00');
     expect(message.text).toContain(NO_FIXED_MONEY_AT_FIRST_POST);
     expect(message.text).toMatch(/inactive/i);
   });
@@ -628,7 +630,7 @@ describe('§33.2.7 — six compensation-matrix cells', () => {
         .set('cookie', c.cookie)
         .expect(200);
       const cell = res.body.opportunity.compensation;
-      expect(cell.basePercent).toBe(30);
+      expect(cell.basePercent).toBe(35);
       expect(cell.bidAllowed).toBe(config.bid);
       expect(cell.fixedPaymentAvailable).toBe(config.fixed);
       expect(cell.ceilingPercent).toBe(50);
@@ -727,7 +729,7 @@ describe('§33.2.9 / §33.2.10 — only exact bilateral acceptance locks, once',
     await propose(c, { bidTotalPercent: 40 }).expect(200);
     const [v1] = await versionsOf(c.associationId);
 
-    const res = await founderRespond(j, v1!.id, { action: 'revise', bidTotalPercent: 35 }).expect(
+    const res = await founderRespond(j, v1!.id, { action: 'revise', bidTotalPercent: 37 }).expect(
       200,
     );
     expect(res.body.response.outcome).toBe('revised');
@@ -752,7 +754,7 @@ describe('§33.2.9 / §33.2.10 — only exact bilateral acceptance locks, once',
 
     await propose(c, { bidTotalPercent: 40 }).expect(200);
     const [v1] = await versionsOf(c.associationId);
-    await founderRespond(j, v1!.id, { action: 'revise', bidTotalPercent: 35 }).expect(200);
+    await founderRespond(j, v1!.id, { action: 'revise', bidTotalPercent: 37 }).expect(200);
 
     // The Founder now answers the version they already superseded.
     const res = await founderRespond(j, v1!.id, { action: 'accept' }).expect(409);
@@ -779,7 +781,7 @@ describe('§33.2.9 / §33.2.10 — only exact bilateral acceptance locks, once',
     // The Founder accepts v1 while simultaneously revising it.
     const [acceptRes, counterRes] = await Promise.all([
       founderRespond(j, v1!.id, { action: 'accept' }),
-      founderRespond(j, v1!.id, { action: 'revise', bidTotalPercent: 35 }),
+      founderRespond(j, v1!.id, { action: 'revise', bidTotalPercent: 37 }),
     ]);
 
     const outcomes = [acceptRes.status, counterRes.status].sort();

@@ -1801,7 +1801,7 @@ export interface AffiliatePitch {
    * The campaign's goal (2026-11-29, the owner: "the affiliate should also know the goal in the pitch"): how many
    * backers it needs (its order threshold), and in how many days. Null while the Founder has set none.
    */
-  goal: { backers: number; days: number; creators: number } | null;
+  target: { backers: number; days: number; creators: number } | null;
   /**
    * The campaign's plans, as its page sells them (2026-12-01, the owner: "add the pricing as well live preview style
    * and include it in the recap"): the page's own reader's, so the pitch and the page never disagree on a price.
@@ -2128,7 +2128,7 @@ export async function readAffiliateMatches(
           ? { day: campaign.simDay, days: CAMPAIGN_RUN_DAYS, place: placeOf.get(row.associationId) ?? 0 }
           : null,
       posts: (posts.get(row.associationId) ?? []).filter((post) => !post.withdrawn).map(ownPost),
-      goal: content.orderThreshold
+      target: content.orderThreshold
         ? {
             backers: content.orderThreshold,
             days: live ? days : CAMPAIGN_RUN_DAYS,

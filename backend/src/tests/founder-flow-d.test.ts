@@ -20,6 +20,7 @@
  * `complete`, and `evaluateWorkspace` re-derives all five on every save.
  */
 
+import { legacySubmission } from './legacy-submission.js';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
@@ -139,8 +140,7 @@ describe('no route a Founder controls can set an item complete', () => {
   it('re-derives every item on every save', async () => {
     const { founder, campaignId } = await claimedFounder('derive');
 
-    // A story with words in it and no approval. §12: "an unapproved draft does
-    // not count", and the server says which part is missing.
+    // Text is enough for this legacy optional item. Track approval independently.
     await request(h.app)
       .patch(`/api/founder/campaigns/${campaignId}/workspace`)
       .set('cookie', founder)
@@ -152,8 +152,10 @@ describe('no route a Founder controls can set an item complete', () => {
       .set('cookie', founder)
       .expect(200);
     let story = read.body.workspace.items.find((i: { item: string }) => i.item === 'story');
-    expect(story.complete).toBe(false);
-    expect(story.rejections).toContain('not_approved');
+    expect(story.complete).toBe(true);
+    const evidence = async () => (await h.db.select().from(campaignOptionalItems)
+      .where(eq(campaignOptionalItems.campaignId, campaignId))).find(item=>item.item==='story')!.evidence as {approved:boolean};
+    expect(await evidence()).toMatchObject({written:true, approved:false});
 
     await request(h.app)
       .patch(`/api/founder/campaigns/${campaignId}/workspace`)
@@ -167,13 +169,10 @@ describe('no route a Founder controls can set an item complete', () => {
       .expect(200);
     story = read.body.workspace.items.find((i: { item: string }) => i.item === 'story');
     expect(story.complete).toBe(true);
-    // §12 makes the Founder's APPROVAL the completing act for Story, and the
-    // server records that as the decision's source. What matters is that it is
-    // the server's own vocabulary rather than an Admin override.
+    expect((await evidence()).approved).toBe(true);
     expect(story.decisionSource).toBe('founder_approval');
 
-    // …and editing it afterwards withdraws the approval, so what is published
-    // is always the version somebody approved.
+    // Edits revoke the previous approval. Clearing the text removes credit.
     await request(h.app)
       .patch(`/api/founder/campaigns/${campaignId}/workspace`)
       .set('cookie', founder)
@@ -185,7 +184,11 @@ describe('no route a Founder controls can set an item complete', () => {
       .set('cookie', founder)
       .expect(200);
     story = read.body.workspace.items.find((i: { item: string }) => i.item === 'story');
-    expect(story.complete).toBe(false);
+    expect(story.complete).toBe(true);
+    expect((await evidence()).approved).toBe(false);
+    await request(h.app).patch(`/api/founder/campaigns/${campaignId}/workspace`).set('cookie',founder).send({storyText:null}).expect(200);
+    const cleared=await request(h.app).get(`/api/founder/campaigns/${campaignId}/workspace`).set('cookie',founder).expect(200);
+    expect(cleared.body.workspace.items.find((i:{item:string})=>i.item==='story')).toMatchObject({complete:false,rejections:['nothing_supplied']});
   });
 
   it('moves the fee with the answers, from the settings rather than a constant', async () => {
@@ -461,7 +464,7 @@ async function claimedFounder(
       selectedType: 'pre_build',
     })
     .expect(200);
-  await request(h.app).post(`/api/draft/${raw}/vetting/submit`).send({}).expect(201);
+  await legacySubmission(h, created.body.draftId);
 
   await request(h.app)
     .patch(`/api/draft/${raw}/claim`)

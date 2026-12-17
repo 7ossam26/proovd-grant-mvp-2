@@ -118,7 +118,7 @@ const DESIGN_BACKERS: readonly Omit<Backer, 'id'>[] = [
 const FIRST = ['Olivia', 'Liam', 'Emma', 'Noah', 'Ava', 'Elijah', 'Sophia', 'Lucas', 'Mia', 'Mason', 'Isabella', 'Logan', 'Amelia', 'James', 'Harper', 'Aiden', 'Evelyn', 'Owen', 'Abigail', 'Caleb', 'Chloe', 'Ryan', 'Grace', 'Nathan', 'Zoe', 'Leo', 'Nora', 'Isaac', 'Layla', 'Hudson'];
 const LAST = ['Smith', 'Garcia', 'Lee', 'Patel', 'Nguyen', 'Brown', 'Davis', 'Wilson', 'Clark', 'Lewis', 'Walker', 'Hall', 'Young', 'King', 'Scott', 'Green', 'Baker', 'Adams', 'Nelson', 'Hill', 'Rivera', 'Campbell', 'Mitchell', 'Roberts', 'Turner', 'Phillips', 'Evans', 'Parker', 'Collins', 'Stewart'];
 const PROFESSIONS = ['Software engineer', 'Student', 'Designer', 'Nurse', 'Teacher', 'Shop owner', 'Product manager', 'Accountant', 'Photographer', 'Data analyst', 'Barista', 'Writer'];
-const REQUESTS = ['A weekly summary every Sunday', 'Shared budgets with my partner', 'Alerts before bills are due', 'Tag spending by project', 'One view of every account', 'Savings goals that move with me', 'Plain-language security page', 'A dark mode, please'];
+const REQUESTS = ['A weekly summary every Sunday', 'Shared budgets with my partner', 'Alerts before bills are due', 'Tag spending by project', 'One view of every account', 'Savings targets that move with me', 'Plain-language security page', 'A dark mode, please'];
 const QUESTIONS = ['“Does it work with my credit union?”', '“Can I share a budget with my partner?”', '“Is there a web version?”', '“How often does it sync?”', '“Will it support multiple currencies?”', '“Can I import my old spreadsheet?”'];
 const COMMENTS = ['Love the idea.', 'Take my money.', 'Keep it simple, please.', 'Been waiting for this.', 'Tell me when the beta opens.'];
 

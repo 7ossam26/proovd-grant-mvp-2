@@ -77,7 +77,7 @@ export interface Pitch {
    * backers it needs, in how many days. Absent while the founder has set none.
    * `creators`: how many other creators are going for it with them (2026-11-30).
    */
-  goal?: { backers: number; days: number; creators?: number };
+  target?: { backers: number; days: number; creators?: number };
   /**
    * The campaign's plans (2026-12-01, the owner: "add the pricing as well live preview style and include it in the
    * recap"), in the shape the Founder's own live preview draws them (`founder-flow/PlansPreview.tsx`). Absent while
@@ -177,18 +177,18 @@ export function pitchFromAccount(row: AccountPitch): Pitch {
     // Founder's and the affiliate's dashboards follow the sim).
     ...(row.sim ? { running: simRunning(row.sim) } : row.running ? { running: row.running } : {}),
     match: { decision: row.decision, founderDecision: row.founderDecision, state: row.state, link: row.link, posts: row.posts ?? [] },
-    ...(row.goal ? { goal: row.goal } : {}),
+    ...(row.target ? { target: row.target } : {}),
     ...(row.plans?.length ? { plans: plansFromAccount(row.plans) } : {}),
   };
 }
 
 /** Who the goal is across, as the pitch says it: "The goal across you and 4 creators"; with no one else on it yet, just "The goal". */
-export const goalAcross = (goal: NonNullable<Pitch['goal']>): string =>
-  goal.creators ? `The goal across you and ${goal.creators} ${goal.creators === 1 ? 'creator' : 'creators'}` : 'The goal';
+export const goalAcross = (target: NonNullable<Pitch['target']>): string =>
+  target.creators ? `The target across you and ${target.creators} ${target.creators === 1 ? 'creator' : 'creators'}` : 'The target';
 
 /** The goal as the pitch says it: "150 backers in 14 days". */
-export const goalWords = (goal: NonNullable<Pitch['goal']>): string =>
-  `${goal.backers.toLocaleString('en-US')} ${goal.backers === 1 ? 'backer' : 'backers'} in ${goal.days} ${goal.days === 1 ? 'day' : 'days'}`;
+export const goalWords = (target: NonNullable<Pitch['target']>): string =>
+  `${target.backers.toLocaleString('en-US')} ${target.backers === 1 ? 'backer' : 'backers'} in ${target.days} ${target.days === 1 ? 'day' : 'days'}`;
 
 /** Stand-in faces until founders have their own: the affiliates from the founder dash, by the names it gives them. */
 const DASH = '/assets/founder-home';
@@ -204,7 +204,7 @@ const clipzy: Pitch = {
   story: 'I’m building Clipzy to help streamers turn their Twitch clips into captioned vertical videos. The idea is simple: make it easier to share great moments beyond the stream. I want creators to spend less time editing and more time doing what they love.',
   competition: 'Streamers can use clipping tools or general video editors to turn their Twitch clips into social content. Clipzy focuses on a simple workflow for creating captioned vertical videos with less manual editing.',
   commission: CREATOR_SHARE,
-  goal: { backers: 150, days: 14, creators: 4 },
+  target: { backers: 150, days: 14, creators: 4 },
   reservationBonus: CREATOR_RESERVATION_BONUS,
   effort: 'Easy',
   interview: null,
@@ -265,7 +265,7 @@ const hypecut: Pitch = {
   story: null,
   competition: null,
   commission: CREATOR_SHARE,
-  goal: { backers: 120, days: 14, creators: 2 },
+  target: { backers: 120, days: 14, creators: 2 },
   reservationBonus: CREATOR_RESERVATION_BONUS,
   effort: null,
   interview: null,
@@ -307,7 +307,7 @@ export const SAMPLE_PITCHES: readonly Pitch[] = [
     story: null,
     competition: null,
     commission: CREATOR_SHARE,
-    goal: { backers: 200, days: 14, creators: 6 },
+    target: { backers: 200, days: 14, creators: 6 },
     reservationBonus: CREATOR_RESERVATION_BONUS,
     effort: 'Medium',
     interview: null,
@@ -329,7 +329,7 @@ export const SAMPLE_PITCHES: readonly Pitch[] = [
     story: 'I ran out of money every March at university. Budgetly is the app I wanted then: one number each week, and nothing to set up.',
     competition: null,
     commission: CREATOR_SHARE,
-    goal: { backers: 250, days: 14, creators: 3 },
+    target: { backers: 250, days: 14, creators: 3 },
     reservationBonus: CREATOR_RESERVATION_BONUS,
     effort: 'Easy',
     interview: null,
@@ -368,14 +368,14 @@ export const SAMPLE_RUNNING: readonly Pitch[] = [
     id: 'stackd',
     product: 'Stackd',
     founder: 'Leila',
-    founderPhoto: `${DASH}/creator-bubble.webp`,
+    founderPhoto: `${DASH}/creator-bubblebudget.webp`,
     tagline: 'Invest your spare change, straight from your student account.',
     problem: 'Students think investing needs money they don’t have, so they never start.',
     solution: 'Stackd rounds up every card payment and invests the change in a starter portfolio, from a dollar a week.',
     story: 'I started investing with $3 a week in my second year. Stackd is that habit, made automatic.',
     competition: null,
     commission: CREATOR_SHARE,
-    goal: { backers: 180, days: 14, creators: 5 },
+    target: { backers: 180, days: 14, creators: 5 },
     reservationBonus: CREATOR_RESERVATION_BONUS,
     effort: 'Easy',
     interview: null,
@@ -398,7 +398,7 @@ export const SAMPLE_RUNNING: readonly Pitch[] = [
     story: null,
     competition: null,
     commission: CREATOR_SHARE,
-    goal: { backers: 100, days: 14, creators: 3 },
+    target: { backers: 100, days: 14, creators: 3 },
     reservationBonus: CREATOR_RESERVATION_BONUS,
     effort: 'Medium',
     interview: null,

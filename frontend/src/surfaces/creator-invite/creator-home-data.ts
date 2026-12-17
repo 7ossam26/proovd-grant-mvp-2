@@ -69,9 +69,9 @@ function standingOf(picked: readonly Pitch[]): { state: ProgressState; progress:
     return {
       state,
       progress: {
-        over: { title: `${product} is Overperforming!`, note: `With ${left} left it’s past its goal`, raised, dailyIncome },
-        'on-track': { title: `${product} is on Track!`, note: `With ${left} left it’s likely to hit its goal`, raised, dailyIncome },
-        under: { title: `${product} is behind its goal`, note: '...a post from you can change that, see below', raised, dailyIncome },
+        over: { title: `${product} is Overperforming!`, note: `With ${left} left it’s past its target`, raised, dailyIncome },
+        'on-track': { title: `${product} is on Track!`, note: `With ${left} left it’s likely to hit its target`, raised, dailyIncome },
+        under: { title: `${product} is behind its target`, note: '...a post from you can change that, see below', raised, dailyIncome },
       },
     };
   }
@@ -79,8 +79,8 @@ function standingOf(picked: readonly Pitch[]): { state: ProgressState; progress:
   return {
     state,
     progress: {
-      over: { title: 'Your campaigns are Overperforming!', note: 'Together they’re past their goals', raised, dailyIncome },
-      'on-track': { title: 'Your campaigns are on Track!', note: behind ? `${behind.product} is behind, a post from you can change that` : 'They’re likely to hit their goals', raised, dailyIncome },
+      over: { title: 'Your campaigns are Overperforming!', note: 'Together they’re past their targets', raised, dailyIncome },
+      'on-track': { title: 'Your campaigns are on Track!', note: behind ? `${behind.product} is behind, a post from you can change that` : 'They’re likely to hit their targets', raised, dailyIncome },
       under: { title: 'Your campaigns are behind', note: '...a post from you can change that, see below', raised, dailyIncome },
     },
   };
@@ -211,7 +211,7 @@ export function creatorKit(invite: Invite, active: readonly Pitch[], campaign: s
       whenTitle: 'Once the product ships.',
       steps: [
         { title: 'Your sale', detail: 'A backer preorders through your link.' },
-        { title: 'Goal met', detail: 'The campaign closes and the founder builds.' },
+        { title: 'Target met', detail: 'The campaign closes and the founder builds.' },
         { title: 'Ships', detail: 'The product ships to every backer.' },
         { title: 'Check', detail: 'Proovd checks it reached them as promised.' },
         { title: 'Your cut', detail: 'Your share lands in your Stripe balance, usually in 2 business days.' },

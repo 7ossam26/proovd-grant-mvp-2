@@ -334,7 +334,8 @@ describe('what Session A deliberately did not build', () => {
   it('still has nowhere to record a verified phone', async () => {
     const { rows } = await h.pool.query(
       `SELECT column_name FROM information_schema.columns
-        WHERE table_name = 'founder_claim_profiles' AND column_name LIKE '%verif%'`,
+        WHERE table_name = 'founder_claim_profiles' AND column_name LIKE '%verif%'
+          AND column_name <> 'email_code_verified_at'`,
     );
     expect(rows).toHaveLength(0);
   });

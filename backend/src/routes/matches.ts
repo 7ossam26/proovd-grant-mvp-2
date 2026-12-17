@@ -272,7 +272,7 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
     res.setHeader('Cache-Control', 'private, no-store');
     res.json(account ? await insights.read(account, true) : { status: 'empty', snapshot: null });
   });
-  router.post('/api/admin/affiliate-channel/insights', admin, json, async (req, res) => {
+  router.post('/api/admin/affiliate-channel/insights', admin, fresh, json, async (req, res) => {
     const account = socialAccount(bodyOf(req)['url']);
     if (!account) { res.status(400).json({ title: 'Enter a public profile link.' }); return; }
     try { res.json(await insights.start(account)); }
@@ -749,13 +749,13 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
   router.get('/api/admin/affiliate-channel/tiktok-result/:handle', admin, async (req, res) => {
     res.set('Cache-Control', 'private, no-store').json(accountImports.latest(param(req, 'handle')));
   });
-  router.post('/api/admin/affiliate-channel/tiktok-history/:handle', admin, photoJson, async (req, res) => {
+  router.post('/api/admin/affiliate-channel/tiktok-history/:handle', admin, fresh, photoJson, async (req, res) => {
     const handle = param(req, 'handle').toLowerCase();
     if (!/^[\w.]{1,32}$/.test(handle)) { res.sendStatus(400); return; }
     res.set('Cache-Control', 'private, no-store').json({ saved: await rememberBrowserTikTokGrid(db, handle, req.body) });
   });
 
-  router.post('/api/admin/affiliate-channel/videos', admin, json, async (req, res) => {
+  router.post('/api/admin/affiliate-channel/videos', admin, fresh, json, async (req, res) => {
     const url = bodyOf(req)['url'];
     const channel = typeof url === 'string' && url.trim().length <= SHOWCASE_LIMITS.url ? readChannelAddress(url) : null;
     res.set('Cache-Control', 'private, no-store');
@@ -776,7 +776,7 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
    * blog's feed where that carries it, else from its own page. Its cover comes
    * back as an address, for Admin's browser to shrink. Nothing is stored.
    */
-  router.post('/api/admin/affiliate-channel/post', admin, json, async (req, res) => {
+  router.post('/api/admin/affiliate-channel/post', admin, fresh, json, async (req, res) => {
     const body = bodyOf(req);
     const result = await readPost(body['url'], body['feed'], publicWeb);
     if (!result.ok) {
@@ -788,7 +788,7 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
   });
 
   /** Read the public post and its attachments for the showcase editor. */
-  router.post('/api/admin/affiliate-channel/message', admin, json, async (req, res) => {
+  router.post('/api/admin/affiliate-channel/message', admin, fresh, json, async (req, res) => {
     const result = await readXPost(bodyOf(req)['url'], publicFetch);
     if (!result.ok) {
       sendRefusal(res, result, 'That post could not be read');
@@ -846,7 +846,7 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
   });
 
   /** One video read from its address: its plain address, title and still, where its platform gives them. */
-  router.post('/api/admin/affiliate-channel/video', admin, json, async (req, res) => {
+  router.post('/api/admin/affiliate-channel/video', admin, fresh, json, async (req, res) => {
     const result = await resolveVideo(bodyOf(req)['url'], publicFetch, PASTED_PICTURE_MAX);
     if (!result.ok) {
       sendRefusal(res, result, 'That video could not be read');
@@ -880,7 +880,7 @@ export function createMatchesRouter({ db, auth, audit, tokens, storage, appBaseU
    * which Admin copied in their browser. It comes back whole; the browser crops
    * and shrinks it as it does an uploaded one. Nothing is stored.
    */
-  router.post('/api/admin/affiliate-channel/picture', admin, json, async (req, res) => {
+  router.post('/api/admin/affiliate-channel/picture', admin, fresh, json, async (req, res) => {
     const result = await readPicture(bodyOf(req)['url'], publicFetch);
     if (!result.ok) {
       sendRefusal(res, result, 'That picture could not be read');

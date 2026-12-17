@@ -1,5 +1,6 @@
+# pg-boss requires Node 22.12 or later. Keep all stages on the same major.
 # ── Stage 1: Build frontend ───────────────────────────────────────────────────
-FROM node:20-alpine AS fe-build
+FROM node:22-alpine AS fe-build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -24,16 +25,14 @@ COPY docs/design-refrence/Proovd-Founder-Flow-v2/assets/stripe.svg \
 # surfaces as ~120 bogus errors about BigInt literals and downlevelIteration.
 COPY tsconfig.base.json ./
 
-# Temporary pitch build: the walkthrough collects no card details and calls no
-# payment provider. Its Pay action records a simulated paid campaign state so
-# the Founder flow and Admin workflow read the same persisted fact.
-ARG VITE_PITCH_DEMO=true
+# Keep demo pages out of the default image.
+ARG VITE_PITCH_DEMO=false
 ENV VITE_PITCH_DEMO=$VITE_PITCH_DEMO
 
 RUN npm run build --workspace=@proovd/frontend
 
 # ── Stage 2: Build backend ────────────────────────────────────────────────────
-FROM node:20-alpine AS be-build
+FROM node:22-alpine AS be-build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -48,10 +47,10 @@ COPY tsconfig.base.json ./
 RUN npm run build --workspace=@proovd/backend
 
 # ── Stage 3: Runtime ──────────────────────────────────────────────────────────
-FROM node:20-alpine AS runtime
+FROM node:22-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
-ENV SIMULATED_LISTING_PAYMENTS=true
+ENV SIMULATED_LISTING_PAYMENTS=false
 
 COPY package.json package-lock.json ./
 COPY shared/package.json ./shared/

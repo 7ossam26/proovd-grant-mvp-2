@@ -67,7 +67,7 @@ describe("the profile picture step offers Admin's picture", () => {
     expect(choices().slice(2)).toEqual([2, 1, 3, 7, 4, 8, 5, 9, 6, 10, 11, 12].map(n => `Avatar ${n}`));
 
     await user.click(screen.getByRole('radio', { name: 'The picture Proovd chose for you' }));
-    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm profile picture' }));
     await screen.findByText('Your details');
     expect(saved).toEqual([{ avatar: SUGGESTION }]);
     expect(router.state.location.pathname).toBe(`/campaigns/${CAMPAIGN}/setup/review`);

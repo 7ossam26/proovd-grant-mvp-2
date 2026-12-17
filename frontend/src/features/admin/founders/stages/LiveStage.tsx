@@ -350,7 +350,7 @@ export function LiveStage({ detail, panel, onSaved }: StageProps) {
 
   const reserved = usd(live.reservedBeforeTaxCents);
   const limit = usd(live.campaignLimitCents);
-  const goal = usd(live.goalCents);
+  const target = usd(live.goalCents);
 
   const close = () => {
     setSheet(null);
@@ -391,7 +391,7 @@ export function LiveStage({ detail, panel, onSaved }: StageProps) {
 
   const previewAsBacker = () =>
     view('Backer preview', [
-      `Goal: ${goal ?? 'not composed'}`,
+      `Target: ${target ?? 'not composed'}`,
       `Success rule: ${live.successRule ?? 'not composed'}`,
       `Refunds: ${live.refundsUrl ?? 'not recorded'}`,
       `Campaign closes: ${closes.day} · ${closes.time}`,
@@ -463,8 +463,8 @@ export function LiveStage({ detail, panel, onSaved }: StageProps) {
               {/* The reference divides these two in the browser. The ratio is
                   composed by the route instead — an amount or a percentage the
                   browser worked out is a second answer (§33.8.13). */}
-              <span>Founder goal</span>
-              <strong>{goal ?? 'Not composed'}</strong>
+              <span>Founder target</span>
+              <strong>{target ?? 'Not composed'}</strong>
               <small>{live.goalNote ?? 'Share reserved not composed'}</small>
             </article>
             <article>

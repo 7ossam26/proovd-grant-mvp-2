@@ -480,7 +480,7 @@ beforeAll(async () => {
       sla: null,
     },
     email: {
-      reward: emailText.includes(REWARD_TITLE) ? REWARD_TITLE : null,
+      reward: emailText.includes(REWARD_TITLE.replace(' — ', ', ')) ? REWARD_TITLE : null,
       amounts: amounts(
         emailText.match(/Reward subtotal: US\$([\d,]+\.\d{2})/)?.[1] ?? null,
         emailText.match(/Sales tax: US\$([\d,]+\.\d{2})/)?.[1] ?? null,

@@ -81,6 +81,7 @@ export async function sweepPrechargeReminders(
     .where(
       and(
         eq(reservations.status, 'reserved_active'),
+        eq(campaigns.rulesVersion, 'legacy'),
         eq(campaigns.status, 'live'),
         isNull(reservations.reminderSentAt),
         gt(campaigns.campaignCloseAt, now),

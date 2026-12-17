@@ -80,7 +80,7 @@ describe('Begin Tour in the pitch build', () => {
     // An answer to each one still waiting; the last brings up who you accepted and who you passed on, with Finalize.
     for (let step = 0; step < 6 && !screen.queryByRole('button', { name: 'Finalize' }); step++) {
       const accept = screen.queryByRole('button', { name: 'Accept' });
-      await user.click(accept ?? screen.getByRole('button', { name: 'Next' }));
+      await user.click(accept ?? screen.getByRole('button', { name: 'Next creator' }));
     }
     await user.click(await screen.findByRole('button', { name: 'Finalize' }, { timeout: 3000 }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/campaigns/reference/home/practice'));

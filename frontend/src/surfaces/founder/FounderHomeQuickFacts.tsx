@@ -23,8 +23,8 @@ const TICKS = Array.from({ length: TICK_COUNT }, (_, index) => {
 export function QuickFacts({ sectionRef }: { sectionRef: RefObject<HTMLElement | null> }) {
   // The facts as the design gives them, or as they stood on the day the campaign's sim is on (founder-home-data).
   const facts = quickFactsAt(useHomeDay());
-  const { raised, goal, percent, creator, post } = facts;
-  const filledTicks = Math.round((raised / goal) * (TICK_COUNT - 1));
+  const { raised, target, percent, creator, post } = facts;
+  const filledTicks = Math.round((raised / target) * (TICK_COUNT - 1));
   // In a Founder's preview the best seller is their own first affiliate, as the recap and the leaderboard have
   // it, and the best post is whoever's the consulting video is there (the card's picture is that post).
   const own = useOwnCreators();
@@ -40,8 +40,8 @@ export function QuickFacts({ sectionRef }: { sectionRef: RefObject<HTMLElement |
   return <section className="home-quick" ref={sectionRef} aria-label="Quick facts" data-percent={percent} data-posts={postsLive}>
     <article className="home-quick__card home-quick__card--campaign">
       <Copy base={161.1} size={79.1} center>Campaign Progress</Copy>
-      <Copy base={252} size={39.5} weight={500} center>{`$${raised} Made from $${goal} goal`}</Copy>
-      <svg className="home-quick__dial" viewBox="0 0 806.5 800.5" role="img" aria-label={`${percent}% of the goal raised`}>
+      <Copy base={252} size={39.5} weight={500} center>{`$${raised} Made from $${target} target`}</Copy>
+      <svg className="home-quick__dial" viewBox="0 0 806.5 800.5" role="img" aria-label={`${percent}% of the target raised`}>
         {TICKS.map(tick => <line key={tick.x1} className="home-quick__track" {...tick} />)}
         {TICKS.slice(0, filledTicks).map(tick => <line key={tick.x1} className="home-quick__fill" pathLength={1} {...tick} />)}
       </svg>

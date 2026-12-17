@@ -44,7 +44,7 @@
  */
 
 import { randomBytes } from 'node:crypto';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { Database } from '../db/client.js';
 import type { Auth } from '../auth/auth.js';
 import type { TokenService } from '../auth/token-service.js';
@@ -463,6 +463,8 @@ export interface CompleteClaimInput {
   googleUserId?: string;
   /** §10: the acceptances. Each arrives from its own unchecked control (§28.4). */
   acceptedPolicySlugs: readonly string[];
+  /** Internal handoff from submission. Never accepted from the claim endpoint. */
+  submissionOnly?: true;
   actor: string;
 }
 
@@ -625,6 +627,20 @@ export async function completeClaim(
     };
   }
 
+  // The explicit claim form and the submission-only handoff have distinct contracts.
+  const required = input.submissionOnly ? [] : [...FOUNDER_CLAIM_POLICY_SLUGS];
+  if (required.length) {
+    if (!input.password && !input.googleUserId)
+      return {ok:false,code:'credentials_missing',message:'Choose a password or sign in with Google.',next:'Your draft is saved.'};
+    if (!Object.values(profile.representations).every(Boolean))
+      return {ok:false,code:'representations_missing',message:'Confirm each eligibility statement.',next:'Review your account details.'};
+    const missing=required.filter(slug=>!input.acceptedPolicySlugs.includes(slug));
+    if(missing.length) return {ok:false,code:'consent_missing',missing,message:'Review and accept each required agreement.',next:'Your draft is saved.'};
+  }
+  const documents = required.length ? await db.select().from(policyVersions)
+    .where(and(inArray(policyVersions.slug,required),eq(policyVersions.status,'published'))) : [];
+  if (documents.length!==required.length || required.some(s=>!documents.some(d=>d.slug===s)))
+    return {ok:false,code:'policies_unpublished',message:'The required policies are unavailable.',next:'Please try again later.'};
   const email = profile.fields.email.value!.toLowerCase();
 
   const [draftRow] = await db
@@ -826,18 +842,10 @@ export async function completeClaim(
         .set({ status: 'claimed' })
         .where(eq(campaignDrafts.id, input.draftId));
 
-      /*
-        No `policy_consents` rows are written here any more (2026-08-20, and
-        the deviation is stated in full above).
-
-        The absence is the honest record: nobody was shown the agreements and
-        nobody accepted them, so a row saying otherwise would be a consent
-        record that is simply untrue — and consent records are the one kind of
-        row this product may later have to stand behind. §29.8's reacceptance
-        machinery is untouched and still works from `policy_consents`; when a
-        published version is put in front of a Founder and accepted, that is
-        what writes the row.
-      */
+      if (documents.length) await tx.insert(policyConsents).values(documents.map(d=>({
+        subjectType:'user' as const,subjectId:userId,policyVersionId:d.id,
+        slug:d.slug,version:d.version,acceptedVia:'founder_claim',acceptedAt:new Date(),
+      })));
 
       await tx.insert(auditEvents).values({
         actor: `user:${userId}`,
@@ -986,6 +994,7 @@ export async function claimAndSignIn(
     password: temporary,
     // Nothing was shown and nothing was accepted, and the empty list says so
     // rather than a caller quietly passing the slugs anyway.
+    submissionOnly:true,
     acceptedPolicySlugs: [],
     actor: input.actor,
   });

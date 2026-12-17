@@ -883,7 +883,9 @@ describe('§33.9.2 — every refund has the full lifecycle and a cause classific
     );
     expect(completed.length).toBeGreaterThan(0);
     const body = completed[completed.length - 1]!.text;
-    expect(body).toContain('Refund started — US$5.00');
+    // Outbound messages also obey the email-only em dash rule in notifications/send.
+    expect(body).toContain('Refund started, US$5.00');
+    expect(body).not.toContain('—');
     expect(body).toContain('Typical bank timing: 5–10 business days, typically');
     expect(body).toContain('Status: SUCCEEDED');
     expect(body).toContain(BACKEND_FALLBACK);
@@ -901,6 +903,7 @@ describe('§33.9.2 — every refund has the full lifecycle and a cause classific
     });
     const tx = page.transactions.find((t) => t.reservationId === reservationId)!;
     expect(tx.refunds.length).toBeGreaterThan(0);
+    expect(tx.refunds.some((r) => r.body.includes('Refund started — US$5.00'))).toBe(true);
     expect(tx.refunds[0]!.body).toContain('Refund started — US$');
     expect(tx.refunds[0]!.action).toBe('View pre-order or get help');
     expect(tx.statusLabel).toBe('Refunded');

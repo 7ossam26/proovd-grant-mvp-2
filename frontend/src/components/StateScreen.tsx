@@ -57,7 +57,12 @@ export function StateScreen({
         ) : null}
         <div className="state-screen__copy">
           <h1 className="state-screen__title">{title}</h1>
-          <p className="state-screen__description">{description}</p>
+          <p className="state-screen__description"><span className="sr-only">What happened. </span>{description}</p>
+          {help && <details className="state-screen__steps">
+            <summary>What happens next?</summary>
+            <p>Use Help to contact support. Proovd support is the owner of your request.</p>
+            <p>Next update by email when support replies.</p>
+          </details>}
           {action?.external ? (
             <a className="state-screen__action" href={action.href}>
               {action.label}

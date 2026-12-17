@@ -30,7 +30,7 @@ export function DraftPasswordStep() {
   return <FlowPage pageId="draft-password" param={token}><PasswordFields /></FlowPage>;
 }
 
-function PasswordFields() {
+export function PasswordFields({pilot}: {pilot?:{save:(password:string)=>Promise<void>;error:string;restart:()=>void}}) {
   const { leave, param } = useFlowNav();
   const root = useRef<HTMLDivElement>(null);
   const direction = useRef(flowDirection());
@@ -85,6 +85,7 @@ function PasswordFields() {
             setSubmitError(null);
             setNeedsSignIn(false);
             try {
+              if (pilot) return await pilot.save(password);
               await saveDraftPassword(param, password);
               setPassword('');
               setConfirmation('');
@@ -132,7 +133,8 @@ function PasswordFields() {
           <div className="ff-draft-pw__completion" data-stage-anim="hint">
           {strong ? <button className="ff-draft-pw__continue" type="submit" disabled={!ready}>{continuing ? 'Continuing…' : 'Continue'}</button> : requirementList()}
           </div>
-          {submitError && <p className="ff-draft-pw__error" role="alert">{submitError}</p>}
+          {(submitError || pilot?.error) && <p className="ff-draft-pw__error" role="alert">{submitError || pilot?.error}
+            {pilot && <> <button type="button" onClick={pilot.restart}>Check verification</button></>}</p>}
           {needsSignIn && <p><Link to={`/signin?next=${encodeURIComponent(founderFlowPath('draft-password', param))}`}>Sign in</Link> · <Link to="/reset-password">Reset your password</Link></p>}
           </form>
         </section>

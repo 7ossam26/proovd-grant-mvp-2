@@ -64,7 +64,7 @@ export async function sweepAutoLaunches(db: Database, deps: AutoLaunchDeps, now:
       campaignStatusHistory,
       and(eq(campaignStatusHistory.campaignId, campaigns.id), eq(campaignStatusHistory.toStatus, 'approved')),
     )
-    .where(and(inArray(campaigns.status, ['approved', 'creator_prep']), isNull(campaigns.campaignLiveAt)))
+    .where(and(eq(campaigns.rulesVersion, 'legacy'), inArray(campaigns.status, ['approved', 'creator_prep']), isNull(campaigns.campaignLiveAt)))
     .groupBy(campaigns.id)
     .having(lte(since, cutoff));
 
@@ -94,7 +94,7 @@ export async function bringLaunchForward(
     const [row] = await tx
       .select({ liveAt: campaigns.campaignLiveAt })
       .from(campaigns)
-      .where(and(eq(campaigns.id, input.campaignId), eq(campaigns.status, 'creator_prep'), gt(campaigns.campaignLiveAt, now)))
+      .where(and(eq(campaigns.id, input.campaignId), eq(campaigns.rulesVersion, 'legacy'), eq(campaigns.status, 'creator_prep'), gt(campaigns.campaignLiveAt, now)))
       .for('update')
       .limit(1);
     if (!row?.liveAt) return { broughtForwardFrom: null };

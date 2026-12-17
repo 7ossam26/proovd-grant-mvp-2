@@ -246,7 +246,7 @@ function toSnapshot(rows: WorkspaceRows): WorkspaceSnapshot {
       text: rows.workspace.storyText,
       approved: rows.workspace.storyApprovedAt !== null,
     },
-    interview: { status: rows.booking?.status ?? null },
+    interview: { status: rows.booking?.status ?? null, externalSource: rows.booking?.externalSource },
     invalidated: Object.fromEntries(
       rows.items.filter((i) => i.invalidatedAt !== null).map((i) => [i.item, true]),
     ) as WorkspaceSnapshot['invalidated'],

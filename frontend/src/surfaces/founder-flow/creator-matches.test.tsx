@@ -40,7 +40,7 @@ describe('creator matches: their channel', () => {
     // No address on file: the mark, with nothing to open.
     await user.click(screen.getByRole('button', { name: 'View @aff3' }));
     expect(screen.queryByRole('link', { name: /@aff3/ })).toBeNull();
-    expect(screen.getByLabelText('@aff3 on Student').tagName).toBe('SPAN');
+    expect(screen.getByLabelText('@aff3 on Student club').tagName).toBe('SPAN');
   });
 });
 
@@ -130,7 +130,7 @@ describe('creator matches', () => {
     expect(matchCreator(match({ decision: 'accept', affiliateDecision: 'accept' }), 0)).toMatchObject({ decision: 'accepted', theirAnswer: 'accept' });
     // A type Proovd recorded, with no handle or bio on file yet.
     expect(matchCreator(match({ handle: null, platform: 'podcast_host', bio: null, niche: null, audience: null }), 2))
-      .toMatchObject({ name: 'Affiliate 3', handle: 'Podcast host', followers: '—', audienceWord: 'Listeners', bio: 'This affiliate has not added a bio yet.' });
+      .toMatchObject({ name: 'Creator 3', handle: 'Podcast host', followers: '—', audienceWord: 'Listeners', bio: 'This creator has not added a bio yet.' });
     // The picture Admin set for them is their face on the card and in the row.
     const photo = 'data:image/webp;base64,UklGRhIAAABXRUJQVlA4IAYAAAAwAQCdASoBAAEAAkA0JaQAA3AA/vuUAAA=';
     expect(matchCreator(match({ photo }), 0)).toMatchObject({ avatar: photo, portrait: photo });
@@ -218,7 +218,7 @@ describe('creator matches', () => {
     await user.click(screen.getByRole('button', { name: 'Pass' }));
     expect(screen.getByText('2 / 6 Creators Accepted')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'View Creator 6' }));
-    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Next creator' })).toBeDisabled();
     // No Finalize (owner, 2026-11-27): with some still waiting, nothing closes the matches.
     expect(screen.queryByRole('button', { name: 'Finalize' })).toBeNull();
     expect(finalize).not.toHaveBeenCalled();
@@ -649,10 +649,10 @@ describe('creator matches: their work and their numbers', () => {
 
 describe('affiliate parade', () => {
   it('counts the affiliates Proovd actually set', () => {
-    expect(paradeLines(6)).toEqual(['You’re about to choose from', 'your 6 affiliates!']);
-    expect(paradeLines(2)[1]).toBe('your 2 affiliates!');
-    expect(paradeLines(1)).toEqual(['You’re about to meet', 'your affiliate!']);
+    expect(paradeLines(6)).toEqual(['You’re about to choose from', 'your 6 creators!']);
+    expect(paradeLines(2)[1]).toBe('your 2 creators!');
+    expect(paradeLines(1)).toEqual(['You’re about to meet', 'your creator!']);
     // Nobody set yet: no number is promised.
-    expect(paradeLines(0).join(' ')).toBe('Your affiliates are on their way!');
+    expect(paradeLines(0).join(' ')).toBe('Your creators are on their way!');
   });
 });

@@ -295,7 +295,7 @@ export async function beginCreatorPrep(
   const moved = await db
     .update(campaigns)
     .set({ status: 'creator_prep', updatedAt: new Date() })
-    .where(and(eq(campaigns.id, campaignId), eq(campaigns.status, 'approved')))
+    .where(and(eq(campaigns.id, campaignId), eq(campaigns.rulesVersion, 'legacy'), eq(campaigns.status, 'approved')))
     .returning({ id: campaigns.id });
   if (moved.length === 1) {
     await db.insert(campaignStatusHistory).values({
@@ -474,7 +474,7 @@ export async function scheduleCampaignLive(
   const [campaign] = await db
     .select({ id: campaigns.id, status: campaigns.status, liveAt: campaigns.campaignLiveAt })
     .from(campaigns)
-    .where(eq(campaigns.id, input.campaignId))
+    .where(and(eq(campaigns.id, input.campaignId), eq(campaigns.rulesVersion, 'legacy')))
     .limit(1);
   if (!campaign) return { ok: false, code: 'not_found', message: 'That campaign could not be found.' };
   if (campaign.liveAt) {

@@ -236,6 +236,9 @@ describe('§34 — every gateway operation has a decided disposition', () => {
         'createFundingCheckoutSession',
         'createListingCheckoutSession',
         'createOffSessionPaymentIntent',
+        'creditPilotFee',
+        'chargePilotOrder',
+        'inspectPilotCredit',
         'createTransfer',
       ].sort(),
     );

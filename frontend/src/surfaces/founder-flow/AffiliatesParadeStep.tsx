@@ -16,9 +16,9 @@ const SAMPLE_PEOPLE: readonly RevealPerson[] = [2, 4, 6, 1, 3, 5].map(n => ({ sr
 
 /** The headline says how many affiliates Proovd set for this campaign, never a number it did not count. */
 export function paradeLines(count: number): string[] {
-  if (count <= 0) return ['Your affiliates are', 'on their way!'];
-  if (count === 1) return ['You’re about to meet', 'your affiliate!'];
-  return ['You’re about to choose from', `your ${count} affiliates!`];
+  if (count <= 0) return ['Your creators are', 'on their way!'];
+  if (count === 1) return ['You’re about to meet', 'your creator!'];
+  return ['You’re about to choose from', `your ${count} creators!`];
 }
 
 /** The most pictures decoded ahead, as many as the reveal draws. */

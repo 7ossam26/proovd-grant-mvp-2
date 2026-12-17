@@ -48,7 +48,7 @@ describe('a running campaign’s own page', () => {
     expect(document.querySelector('.ci-manage__meta')?.textContent).toBe('Live, Day 13 of 30, Leila’s campaign');
     const rail = screen.getByRole('complementary', { name: 'Your link and partnership' });
     expect(screen.getAllByRole('heading', { level: 2 }).filter(heading => !rail.contains(heading)).map(heading => heading.textContent))
-      .toEqual(['Creator leaderboard', 'Your performance', 'Your posts', 'Content calendar', 'Total raised', 'Campaign assets']);
+      .toEqual(['Creator leaderboard', 'Your performance', 'Your posts', 'Content calendar', 'Total raised', 'Campaign assets', 'Ask Leila']);
 
     // First on Stackd's board, the Creator's own row marked.
     expect(screen.getByText(/^You’re 1st of 8 creators, 8 sales ahead of @/)).toBeTruthy();
@@ -58,7 +58,7 @@ describe('a running campaign’s own page', () => {
     expect(ranks.querySelector('[aria-current]')?.textContent).toBe('1@MayaspeaksYou58 sold');
     await user.click(screen.getByRole('button', { name: 'Show all 8' }));
     expect(ranks.children).toHaveLength(8);
-    expect(screen.getByText('Stackd has raised 85% of its goal, with 17 days to go.')).toBeTruthy();
+    expect(screen.getByText('Stackd has raised 85% of its target, with 17 days to go.')).toBeTruthy();
 
     // The posts behind the figures, newest first, with what Leila said about them.
     const posts = screen.getByRole('list', { name: 'Posts you’ve handed in' });

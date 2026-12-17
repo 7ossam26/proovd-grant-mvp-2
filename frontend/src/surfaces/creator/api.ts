@@ -930,7 +930,7 @@ export interface AccountPitch {
   /** The posts this account handed in for it, newest first. */
   posts: AccountPost[];
   /** The campaign's goal: how many backers it needs, in how many days (2026-11-29). Null while none is set. */
-  goal?: { backers: number; days: number; creators?: number } | null;
+  target?: { backers: number; days: number; creators?: number } | null;
   /** The campaign's plans, as its page sells them (2026-12-01). Absent from an older reply. */
   plans?: AccountPlan[];
 }

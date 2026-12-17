@@ -229,7 +229,12 @@ const policyRoutes: RouteObject[] = POLICY_DOCUMENTS.map((document) => ({
   element: <PolicyPage document={document} />,
 }));
 
+import { pilotRedirect } from './pilot/redirect.js';
+const Pilot = lazy(() => import('./pilot/Pilot.js'));
 const rootChildren: RouteObject[] = [
+  ...['draft/:token/pilot/*','pilot/:role/:id/*'].map(path => ({
+    path, element: <Suspense fallback={<PageLoading />}><Pilot /></Suspense>,
+  })),
   // The root address has no page of its own: `app.proovd.co` opens on the
   // sign-in form. Somebody already signed in passes straight through it to
   // their own home (`RedirectIfAuthenticated` on `/signin`), so the wordmark
@@ -272,6 +277,7 @@ const rootChildren: RouteObject[] = [
     // it. `LiveCampaignPage` puts the public shell back itself for the two
     // things that still belong in it, an ended campaign and an unknown address.
     path: 'campaign/:campaignId',
+
     element: <LiveCampaignPage />,
   },
   {
@@ -899,6 +905,14 @@ const rootChildren: RouteObject[] = [
       §34 walkthrough steps, and any link a Founder kept. `/draft/:token/vetting`
       was retired the same way in Session C.
     */
+    path: 'campaigns/:campaignId/setup/campaign-type',
+    element: <WorkspaceRedirect />,
+  },
+  {
+    path: 'campaigns/:campaignId/setup/brand-voice',
+    element: <WorkspaceRedirect />,
+  },
+  {
     path: 'campaigns/:campaignId/workspace',
     element: <WorkspaceRedirect />,
   },
@@ -1103,6 +1117,30 @@ const rootChildren: RouteObject[] = [
     element: <NotFoundSurface />,
   },
 ];
+
+function registerPilotLoaders(routes: RouteObject[]) {
+  for (const route of routes) {
+    if (route.children) registerPilotLoaders(route.children);
+    if (
+      route.path === 'campaign/:campaignId' ||
+      route.path?.startsWith('draft/:token') ||
+      route.path?.startsWith('campaigns/:campaignId/') ||
+      route.path?.startsWith('creator/campaigns/:associationId') ||
+      route.path === 'creator/earnings' ||
+      route.path === 'admin/founders/:prospectId?'
+    ) {
+      route.loader = pilotRedirect;
+      // A cold visit waits for the ownership lookup before rendering the destination.
+      route.hydrateFallbackElement = route.path === 'campaign/:campaignId' ? (
+        <div className="campaign-host__loading" role="status">
+          <img src="/assets/proovd-logo.svg" alt="Proovd" />
+          <h1>Opening this campaign page…</h1>
+        </div>
+      ) : <PageLoading />;
+    }
+  }
+}
+registerPilotLoaders(rootChildren);
 
 if (Gallery) {
   rootChildren.push({

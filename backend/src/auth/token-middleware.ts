@@ -179,8 +179,21 @@ export function requireFounderDraftAccess(
         return true;
       };
 
+      // Recheck the campaign even when an older flow cookie is still valid.
+      const isLegacyDraft = async (draftId: string) => {
+        const [row] = await db.select({ version: campaigns.rulesVersion })
+          .from(campaignDrafts)
+          .innerJoin(campaigns, eq(campaigns.id, campaignDrafts.campaignId))
+          .where(eq(campaignDrafts.id, draftId))
+          .limit(1);
+        return row?.version === 'legacy';
+      };
       const verified = await tokens.verify(raw, 'founder_draft');
       if (verified.ok && verified.subject.scope === 'founder_draft') {
+        if (!(await isLegacyDraft(verified.subject.campaignDraftId))) {
+          await sendTokenRejection(res,startedAt);
+          return;
+        }
         req.secureToken = verified.token;
         req.draftSubject = verified.subject;
         // A live invite remains sufficient for initial access. Restoring a
@@ -196,7 +209,11 @@ export function requireFounderDraftAccess(
       }
 
       const reference = await tokens.resolveFounderDraftReference(raw);
-      if (!reference || !(await restorePersistentAccess(reference.subject.campaignDraftId))) {
+      if (
+        !reference ||
+        !(await isLegacyDraft(reference.subject.campaignDraftId)) ||
+        !(await restorePersistentAccess(reference.subject.campaignDraftId))
+      ) {
         await sendTokenRejection(res, startedAt);
         return;
       }

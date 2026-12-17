@@ -33,7 +33,7 @@ export const SAMPLE_SHOP: ShopEdits = {
   ],
   faqs: [
     { id: 'shop-faq-1', question: 'When will I get access?', answer: 'Backers get the app the week it ships, before it opens to everyone else.' },
-    { id: 'shop-faq-2', question: 'What if the funding goal isn’t reached?', answer: 'You aren’t charged. Your preorder is cancelled and nothing is taken.' },
+    { id: 'shop-faq-2', question: 'What if the funding target isn’t reached?', answer: 'You aren’t charged. Your preorder is cancelled and nothing is taken.' },
   ],
   community: 'https://discord.gg/clipzy',
   updates: [],

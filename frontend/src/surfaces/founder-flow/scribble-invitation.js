@@ -1,4 +1,5 @@
 import React from 'react';
+import { motionLive } from '../../components/anim.js';
 import './scribble-invitation.css';
 
 // Adapted directly from the user-supplied once-a-scribble.html.
@@ -906,11 +907,11 @@ void main() {
     return beat;
   }
 
-  function Title({ state, word, recipientName, productName }) {
+  function Title({ pilot, state, word, recipientName, productName }) {
   const TITLE_WORDS = [
     { text: recipientName + ',', group: 0 },
-    { text: 'let\u2019s', group: 0 },
-    { text: 'get', group: 0 },
+    { text: pilot ? 'you' : 'let\u2019s', group: 0 },
+    { text: pilot ? 'got' : 'get', group: 0 },
     { text: productName, group: 0, brand: true },
     { text: 'off', group: 1 },
     { text: 'the', group: 1 }
@@ -959,13 +960,13 @@ void main() {
       h('span', { className: 't-measure', 'aria-hidden': 'true' }, TITLE_LEAD));
   }
 
-  function AcceptButton({ mode, onAccept }) {
+  function AcceptButton({ mode, busy, onAccept }) {
     const layer = (cls) => h('span', { className: 'acc-layer ' + cls, 'aria-hidden': 'true' }, ACCEPT_TEXT);
     return h('button', {
       type: 'button',
       className: 'accept is-' + mode,
       tabIndex: mode === 'off' ? -1 : 0,
-      'aria-label': ACCEPT_TEXT,
+      'aria-label': ACCEPT_TEXT, disabled: busy,
       onClick: onAccept
     }, layer('acc-stroke'), layer('acc-fill'), layer('acc-shine'), layer('acc-hover'));
   }
@@ -994,7 +995,7 @@ void main() {
       }, SEQUENCE[i].on)));
   }
 
-  export function ScribbleInvitation({ recipientName, productName, onAccept, renderHelp }) {
+  export function ScribbleInvitation({ pilot, busy, error, recipientName, productName, onAccept, renderHelp }) {
     const rootRef = useRef(null);
     const canvasRef = useRef(null);
     const engineRef = useRef(null);
@@ -1023,7 +1024,7 @@ void main() {
       let alive = true;
       let stillFrame = 0;
       let cancelWait = () => {};
-      const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const calm = !motionLive() || window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       scatterRef.current = createScatter(bitsRef.current);
       const goStill = () => {
         if (!alive) return;
@@ -1119,8 +1120,9 @@ void main() {
           'aria-hidden': inviteOn ? undefined : 'true',
           'aria-label': 'Invitation'
         },
-        h(Title, { state: beat.title, word: beat.word, recipientName, productName }),
-        h(AcceptButton, { mode: beat.accept, onAccept }),
+        h(Title, { pilot, state: beat.title, word: pilot ? BEAT_END.word : beat.word, recipientName, productName }),
+        h(AcceptButton, { mode: beat.accept, busy, onAccept }),
+        pilot ? h('p', { className: 'terms' + (beat.terms ? ' is-on' : ''), role: error ? 'alert' : undefined }, error || 'Now let\u2019s help it grow.') :
         h('p', { className: 'terms' + (beat.terms ? ' is-on' : '') },
           'By continuing you’re agreeing to Proovd’s ',
           h('span', { className: 'm-br', 'aria-hidden': 'true' }),

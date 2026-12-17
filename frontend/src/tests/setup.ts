@@ -4,7 +4,30 @@ import { cleanup, configure } from '@testing-library/react';
 import { toHaveNoViolations } from 'jest-axe';
 import { invalidateSession } from '../lib/session.js';
 
+import { transferableAbortController } from 'node:util';
+
 expect.extend(toHaveNoViolations);
+
+// React Router gives the host's fetch Request a jsdom AbortSignal. Recent
+// undici releases check the realm as well as the interface. Bridge cancellation
+// without replacing jsdom's own controller (DOM listeners need that realm).
+try {
+  new Request('http://localhost/', { signal: new AbortController().signal });
+} catch (error) {
+  if (!String(error).includes('AbortSignal')) throw error;
+  const NativeRequest = globalThis.Request;
+  globalThis.Request = class extends NativeRequest {
+    constructor(input: RequestInfo | URL, init?: RequestInit) {
+      const source = init?.signal;
+      if (source instanceof AbortSignal) {
+        const controller = transferableAbortController();
+        if (source.aborted) controller.abort(source.reason);
+        else source.addEventListener('abort', () => controller.abort(source.reason), { once: true });
+        super(input, { ...init, signal: controller.signal });
+      } else super(input, init);
+    }
+  };
+}
 
 /**
  * `waitFor`'s deadline, raised from Testing Library's 1s default (Phase 23a).

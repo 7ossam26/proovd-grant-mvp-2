@@ -360,10 +360,10 @@ describe('AffiliatePreview', () => {
 
   it('draws a match with nothing to show: the name, their share and the screen’s own placeholders', () => {
     render(<AffiliatePreview match={match({ handle: null, photo: null, platform: null, profileUrl: null, audience: null, niche: null, bio: null })} />);
-    expect(screen.getByText('Affiliate 1').className).toBe('creator-matches__name');
+    expect(screen.getByText('Creator 1').className).toBe('creator-matches__name');
     expect(terms()).toEqual([['Followers', '—'], ['Total followers', '—'], ['Total all-time views', '—'], ['Their share', '30%']]);
-    expect(screen.getByLabelText('No photo available for Affiliate 1').textContent).toBe('AF');
-    expect(screen.getByText('This affiliate has not added a bio yet.')).toBeTruthy();
+    expect(screen.getByLabelText('No photo available for Creator 1').textContent).toBe('CR');
+    expect(screen.getByText('This creator has not added a bio yet.')).toBeTruthy();
     expect(screen.queryByRole('group', { name: /’s work/ })).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
     // One with a picture and nothing else shows it in the card, as the screen does.

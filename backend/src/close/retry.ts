@@ -463,7 +463,7 @@ export async function endRetryWindow(
   const [campaign] = await db
     .select({ status: campaigns.status })
     .from(campaigns)
-    .where(eq(campaigns.id, campaignId))
+    .where(and(eq(campaigns.id, campaignId), eq(campaigns.rulesVersion, 'legacy')))
     .limit(1);
   if (!campaign) return { campaignId, status: 'not_found', recovered: 0, dropped: 0, unresolved: 0 };
   if (campaign.status !== 'capture_retry_window') {
@@ -713,6 +713,7 @@ export async function sweepRetryWindowEnds(
     .innerJoin(campaignCloseBatches, eq(campaignCloseBatches.campaignId, campaigns.id))
     .where(
       and(
+        eq(campaigns.rulesVersion, 'legacy'),
         eq(campaigns.status, 'capture_retry_window'),
         lte(campaignCloseBatches.retryDeadlineAt, now),
       ),

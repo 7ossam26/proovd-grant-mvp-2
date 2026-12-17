@@ -13,7 +13,7 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { BackerPage, type BackerPageProps } from './BackerPage.js';
@@ -80,7 +80,11 @@ function stubFetch(handler: (url: string, init?: RequestInit) => { status: numbe
   );
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  // Unmount while the support, digest and comment reads still have their transport.
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('§33.5.13 — the Backer magic-link page', () => {
   it('renders the transactions with the not-charged fact and cancels', async () => {

@@ -92,14 +92,14 @@ const MOST_ROWS = 6;
 export function matchCreator(match: FounderMatch, index: number): CreatorMatch {
   return {
     id: match.associationId,
-    name: match.handle || `Affiliate ${index + 1}`,
+    name: match.handle || `Creator ${index + 1}`,
     handle: channelOf(match.platform),
     // Their profile picture, when Proovd has one; the screen draws their initial otherwise.
     avatar: match.photo ?? '', portrait: match.photo ?? '',
     // `250000` → `250K`, `184K followers` → `184K`: the channel supplies the word.
     rawAudience: match.showcase?.reach?.audience ?? match.audience,
     followers: compactAudience(match.showcase?.reach?.audience ?? match.audience) || '—', reach: '—', engagement: '—',
-    bio: match.bio || match.niche || 'This affiliate has not added a bio yet.',
+    bio: match.bio || match.niche || 'This creator has not added a bio yet.',
     ...(match.niche?.trim() ? { niche: match.niche.trim() } : {}),
     socials: [],
     ...(match.decision ? { decision: match.decision === 'accept' ? 'accepted' as const : 'passed' as const } : {}),
@@ -910,7 +910,7 @@ function MatchesLoader({ campaignId }: { campaignId: string }) {
     <h1>{error ? 'Your matches couldn’t load' : creators ? 'Your creator matches are on their way.' : 'Loading your creator matches…'}</h1>
     {error && <p role="alert">{error}</p>}
     {error ? <button onClick={() => setAttempt(value => value + 1)}>Try again</button> : creators && <button onClick={finish}>Continue to dashboard</button>}
-    <button onClick={() => leaveToPage('live', -1)}>Back</button>
+    <button aria-label="Back to creator introduction" onClick={() => leaveToPage('live', -1)}>Back</button>
   </section>;
 
   return <CreatorMatchesScreen campaignId={campaignId} creators={creators} demo={sample} {...(sample ? {} : { onDecide: save })} onFinalize={finish} onBack={() => leaveToPage('live', -1)} />;
@@ -1153,7 +1153,7 @@ export function CreatorMatchesScreen({ campaignId, creators, demo, onDecide, onF
             {item.avatar ? <img src={item.avatar} alt="" draggable="false" /> : <span className="creator-matches__initials" aria-hidden="true">{item.name.replace(/^@/, '').slice(0, 2).toUpperCase()}</span>}
           </button>)}
         </div>
-        <button className="creator-matches__next" type="button" disabled={index === creators.length - 1 || busy} onClick={() => select(index + 1)}>Next<Arrow direction="right" /></button>
+        <button className="creator-matches__next" aria-label="Next creator" type="button" disabled={index === creators.length - 1 || busy} onClick={() => select(index + 1)}>Next<Arrow direction="right" /></button>
       </nav>
     </div>
     {/* No Back here on a computer (2026-11-27, the owner): Previous, the faces and Next are the ways about. */}

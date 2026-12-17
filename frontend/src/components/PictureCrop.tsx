@@ -22,7 +22,7 @@ import './picture-crop.css';
  * wide card, or a video's tall card.
  */
 export const PICTURE_FRAMES = {
-  card: 376 / 556.5, strip: 376 / 259.5, side: 121.55 / 176.8, wide: 325 / 176.8, tall: 379.83 / 681.19,
+  square: 1, card: 376 / 556.5, strip: 376 / 259.5, side: 121.55 / 176.8, wide: 325 / 176.8, tall: 379.83 / 681.19,
   // A community's message (2026-12-04): Live Posts' picture panel, or the room under its words where it has some; and
   // Active posts' room under its coloured band.
   panel: 356 / 412.5, under: 356 / 285, band: 325 / 116.8,

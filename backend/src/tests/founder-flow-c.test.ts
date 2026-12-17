@@ -173,11 +173,9 @@ describe('the email-code constants are restated, not re-decided', () => {
       'problem',
       'solution',
       'reach',
-      'campaign-type',
       'email',
       'code',
-      'confirm-problem',
-      'confirm-solution',
+      'draft-password',
       'positioning',
     ]);
     for (const page of stageOne) expect(page.param, page.id).toBe('token');
@@ -397,10 +395,18 @@ describe('the six-digit code', () => {
     await askForCode(invited);
     const before = h.sentEmails.messages.length;
 
-    const responses = await Promise.all([
-      request(h.app).post(`/api/draft/${invited.raw}/email-code`).send({}),
-      request(h.app).post(`/api/draft/${invited.raw}/email-code`).send({}),
-    ]);
+    // Keep the first delivery in flight until the second request arrives.
+    // An immediate stub can finish the first POST before the other reaches the lock.
+    let release!: () => void;
+    const paused = new Promise<void>((resolve) => { release = resolve; });
+    let entered!: () => void;
+    const sending = new Promise<void>((resolve) => { entered = resolve; });
+    h.sentEmails.beforeNextSend = async () => { entered(); await paused; };
+    const resend = () => request(h.app).post(`/api/draft/${invited.raw}/email-code`).send({});
+    const first = resend().then((result) => result);
+    await Promise.race([sending, first]);
+    const second = await Promise.resolve(resend().timeout(5000)).finally(release);
+    const responses = [await first, second];
     expect(responses.map((response) => response.status).sort()).toEqual([202, 503]);
     expect(h.sentEmails.messages).toHaveLength(before + 1);
 
@@ -500,6 +506,20 @@ describe('the six-digit code', () => {
     // Both directions of the scope check. Six digits is also below the token
     // service's own length guard, so this never reaches a lookup.
     await request(h.app).get(`/api/draft/${code}/vetting`).expect(TOKEN_REJECTION_STATUS);
+  });
+
+  it('denies a previously authorized browser once the draft leaves legacy rules', async () => {
+    for (const version of ['review', 'superseded']) {
+      const invited = await invite('retired-draft-' + version);
+      const founder = request.agent(h.app);
+      const code = await askForCode(invited);
+      const path = `/api/draft/${invited.raw}`;
+      await founder.post(path + '/email-code/verify').send({ code }).expect(200);
+      await founder.get(path + '/vetting').expect(200);
+      await h.db.execute(sql`update campaigns set rules_version=${version} where id=${invited.campaignId}`);
+      await founder.get(path + '/vetting').expect(TOKEN_REJECTION_STATUS);
+      await founder.patch(path + '/vetting').send({ problem: 'Forbidden' }).expect(TOKEN_REJECTION_STATUS);
+    }
   });
 
   it('restores one persistent Founder session across refresh, direct steps, resend, and claim', async () => {

@@ -1164,7 +1164,7 @@ export function buildLaunchGroups(ctx: PanelContext): LaunchGroup[] {
       control: 'textarea',
       value: v('brandVoiceContext', panel.setup?.fields?.['brandVoiceContext']?.value),
     },
-    { key: 'founderOrderGoal', label: 'Founder order goal', control: 'number', value: v('founderOrderGoal') },
+    { key: 'founderOrderGoal', label: 'Founder order target', control: 'number', value: v('founderOrderGoal') },
     {
       key: 'refundsUrl',
       label: 'Refunds page',

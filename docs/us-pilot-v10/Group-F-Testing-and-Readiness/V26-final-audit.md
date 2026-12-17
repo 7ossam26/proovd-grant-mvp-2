@@ -33,8 +33,8 @@ Read the relevant full passages in the [Terms](../sources/Proovd-Terms-of-Servic
 
 ## Acceptance checks
 
-- [ ] **V26-1** Check all four roles end to end and regression outside the changed flows. Include failed webhooks, replay, reconciliation, cross-account access, closure and retries.
-- [ ] **V26-2** Review the underlying evidence. Once the engineering checks pass, record the V26 result and report path in PROGRESS.md, then run `node docs/us-pilot-v10/verify.mjs --local-complete`. If the audit fails, reopen the affected records and V26, fix the issue and rerun. Report unresolved checks as blocked.
+- [x] **V26-1** Check all four roles end to end and regression outside the changed flows. Include failed webhooks, replay, reconciliation, cross-account access, closure and retries.
+- [x] **V26-2** Review the underlying evidence. Once the engineering checks pass, record the V26 result and report path in PROGRESS.md, then run `node docs/us-pilot-v10/verify.mjs --local-complete`. If the audit fails, reopen the affected records and V26, fix the issue and rerun. Report unresolved checks as blocked.
 
 Use the full test commands in step 2 and the [walkthrough](../FINAL-MANUAL-TEST.md).
 

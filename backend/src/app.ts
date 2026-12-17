@@ -98,7 +98,11 @@ import type { LiveModeEnvironment } from './live-mode/gate.js';
 import type { PrerequisiteEnvironment } from './admin/prerequisites.js';
 import type { InvitationContext } from './invitations/service.js';
 
+import { pilotRouter } from './pilot/routes.js';
 export interface AppConfig {
+  pilotSimulation?: boolean;
+  pilotProviderRates?: Record<string,number>;
+  pilotConnectClientId?: string;
   appBaseUrl: string;
   nodeEnv: string;
   /** Absolute path to the directory that holds the SPA build. */
@@ -401,6 +405,7 @@ export function createApp(db: Database, config: AppConfig): ProovdApp {
   // standing review and never a ban: §29's association-scoped enforcement is
   // untouched, and there is no permanent Creator sanction in the Spec.
   app.use('/api/creator', creatorStandingGate(db, auth));
+  app.use(pilotRouter(db, auth, config, tokens));
   // §5, §1.1. "Who is this session?" — the one read that lets a sign-in form
   // send somebody somewhere without asking them which role they hold. Mounted
   // beside the reacceptance routes and outside both gated prefixes above, for

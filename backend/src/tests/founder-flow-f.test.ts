@@ -17,6 +17,7 @@
  * violation it is one column away from.
  */
 
+import { legacySubmission } from './legacy-submission.js';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
@@ -83,7 +84,7 @@ describe('the fixed-payment openness (§16, §14.3)', () => {
     expect(first.body.openness.applicable).toBe(true);
     expect(first.body.openness.stance).toBeNull();
     // §14.3's two percentages, from the §6 settings in force — never typed here.
-    expect(first.body.openness.standardBasePercent).toBe(30);
+    expect(first.body.openness.standardBasePercent).toBe(35);
     expect(first.body.openness.withFixedBasePercent).toBe(20);
 
     await request(h.app)
@@ -222,25 +223,28 @@ describe('the four build steps (§14.4)', () => {
     ).toEqual([
       'voice',
       'threshold',
-      'faqs',
       'rewards',
-      'payouts',
-      'in-review',
+      'faqs',
+      'community',
+      'campaign-reveal',
+      'campaign-ready',
       'live',
+      'creator-matches',
       'password',
     ]);
   });
 
-  it('walks the threshold on an Idea campaign and never on a Product one', () => {
+  it('asks for a threshold or internal target depending on campaign type', () => {
     // §14.4 gives a Product campaign no public threshold. A hand-written walk
     // would send every Product Founder to a page with nothing on it.
     expect(buildFlowStepsFor('idea').map((s) => s.id)).toEqual([
       'voice',
       'threshold',
-      'faqs',
       'rewards',
+      'faqs',
+      'community',
     ]);
-    expect(buildFlowStepsFor('product').map((s) => s.id)).toEqual(['voice', 'faqs', 'rewards']);
+    expect(buildFlowStepsFor('product').map((s) => s.id)).toEqual(['voice', 'threshold', 'rewards', 'faqs', 'community']);
   });
 
   it('registers a page for every step, and writes through §14.4’s own records', () => {
@@ -251,9 +255,10 @@ describe('the four build steps (§14.4)', () => {
     }
     expect(BUILD_FLOW_STEPS.map((s) => s.writes)).toEqual([
       'campaign_build.brand_voice',
-      'campaign_build.order_threshold',
-      'campaign_faqs',
+      'campaign_build.order_threshold | campaign_build.internal_target_cents',
       'campaign_reward_packages',
+      'campaign_faqs',
+      'campaign_build.community_url',
     ]);
   });
 
@@ -312,8 +317,8 @@ describe('the four build steps (§14.4)', () => {
 
 /* ── The two claims that are about the whole flow ─────────────────────────── */
 
-describe('nothing in the flow advances on a clock', () => {
-  it('has no timer that navigates, and none at all on the two waiting screens', () => {
+describe('a clock never authorizes a campaign transition', () => {
+  it('restricts timed transitions to the reach animation and confirmed outcomes', () => {
     // The reference auto-advances both waiting screens after five seconds. What
     // stands between a submitted campaign and a live one is §15's review,
     // §14.2's bilateral decisions, §16's readiness checklist and §17's launch —
@@ -341,10 +346,15 @@ describe('nothing in the flow advances on a clock', () => {
         }
       }
     }
-    expect(navigating).toEqual([]);
+    // These transitions present a result already received, without simulating it.
+    expect(navigating.sort()).toEqual(['ApplicationReviewStep.tsx','CampaignRevealStep.tsx','ReachStep.tsx']);
+    const readStep = (file:string) => withoutComments(readFileSync(path.join(FRONTEND_SRC,'surfaces','founder-flow',file+'.tsx'),'utf8'));
+    expect(readStep('ApplicationReviewStep')).toMatch(/state\?\.mayContinue === true && sawWaiting\.current[^]*?if \(!movingOn\) return;\s+const timer/);
+    expect(readStep('CampaignRevealStep')).toMatch(/if \(!acceptance\.arrived\) return;\s+const timer/);
+    expect(readStep('ReachStep')).toContain("founderFlowPath('email', token)");
 
     // And the two waiting screens carry no timer of any kind.
-    for (const name of ['InReviewStep.tsx', 'LiveStep.tsx']) {
+    for (const name of ['InReviewStep.tsx', 'AffiliatesParadeStep.tsx']) {
       const source = withoutComments(
         readFileSync(path.join(FRONTEND_SRC, 'surfaces', 'founder-flow', name), 'utf8'),
       );
@@ -433,10 +443,10 @@ async function claimedFounder(
       problem: 'Cancelled appointments go unfilled because nobody has time to call the list.',
       solution: 'A waitlist that texts the next person the moment a slot opens.',
       competition: 'A paper list by the front desk, and doing nothing.',
-      selectedType: type,
+      selectedType: 'pre_build',
     })
     .expect(200);
-  await request(h.app).post(`/api/draft/${token}/vetting/submit`).send({}).expect(201);
+  await legacySubmission(h, created.body.draftId, type);
 
   await request(h.app)
     .patch(`/api/draft/${token}/claim`)

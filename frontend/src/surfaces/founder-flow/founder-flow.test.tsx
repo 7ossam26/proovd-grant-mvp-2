@@ -20,6 +20,8 @@
  * is why it is the one the suite drives rather than a mock.
  */
 
+import { clearMatchPrefetch } from './MatchStep.js';
+import { home as qaHome, livePageContent, preview as qaPreview } from '../../features/qa/fixtures.js';
 import * as uploadCompression from '../../lib/uploadCompression.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -97,6 +99,7 @@ beforeEach(() => {
   invalidateSession();
   clearDraftFlowCache();
   clearFounderWorkspaceCache();
+  clearMatchPrefetch();
   sessionStorage.clear();
   handlers = [];
   requests = [];
@@ -1543,6 +1546,8 @@ describe('positioning', () => {
       }
     }
 
+    vi.spyOn(window, 'matchMedia').mockImplementation((media) => ({ media, matches: false, onchange: null, addListener() {}, removeListener() {}, dispatchEvent: () => false, addEventListener() {}, removeEventListener() {} }) as MediaQueryList);
+    vi.stubGlobal('isSecureContext', true);
     vi.stubGlobal('SpeechRecognition', MockRecognition);
     stubVetting({ ...ANSWERED, transcription: { available: true } });
     const { container } = renderAt(at('positioning'));
@@ -2556,9 +2561,9 @@ describe('the five §12 answers (10–14)', () => {
     await user.click(screen.getByRole('button', { name: 'Continue to Your profile picture' }));
     await screen.findByRole('heading', { name: 'Pick your profile picture' });
     // It opens on the upload, so Confirm waits for a photo or an avatar.
-    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Confirm profile picture' })).toBeDisabled();
     await user.click(screen.getByRole('radio', { name: 'Avatar 1' }));
-    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm profile picture' }));
     await screen.findByLabelText('Username:');
   });
 });
@@ -2786,7 +2791,7 @@ describe('retired payout and review screens', () => {
     });
     render(<RouterProvider router={router} />);
 
-    expect(await screen.findByRole('heading', { name: /You.re about to choose from your 2 affiliates!/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /You.re about to choose from your 2 creators!/ })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(at('live'));
     expect(router.state.historyAction).toBe('REPLACE');
     expect(document.body.textContent).not.toMatch(/how you get paid|all set to get paid|campaign in review|where your campaign stands/i);
@@ -2974,7 +2979,7 @@ describe('the listing fee (20)', () => {
 
   it('renders §24.6’s record and §31.6’s decision once the fee is paid', async () => {
     stubMoney({ state: 'complete', listingFeeEligible: true }, paidListing());
-    renderAt(at('fee'));
+    renderAt(at('fee') + '?listing=record');
     // UPDATED 2026-08-21: the paid state keeps the reference's composition —
     // a headline, the amount, a line, one quiet control and one loud one — so
     // §24.6's record and §31.6's decision are behind `See what you paid`, and
@@ -3022,7 +3027,7 @@ describe('what Session E moved', () => {
     stubStage3();
     renderAt(at('last-look'));
     await userEvent.click(await screen.findByRole('button', { name: 'Match me with creators' }));
-    await screen.findByRole('heading', { name: '4 Affiliates' });
+    await screen.findByRole('heading', { name: '4 Creators' });
   });
 
   it('requires a birthdate, and opens an old phone with extra digits as empty boxes without a word about it', async () => {
@@ -3078,7 +3083,7 @@ describe('what Session E moved', () => {
     stubStage3();
     renderAt(at('match'));
 
-    expect(await screen.findByRole('heading', { name: '4 Affiliates' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '4 Creators' })).toBeInTheDocument();
     expect(screen.getByText('4 Community owners')).toBeInTheDocument();
   });
 
@@ -3115,7 +3120,7 @@ describe('what Session E moved', () => {
     );
     renderAt(at('match'));
 
-    expect(await screen.findByRole('heading', { name: '2 Affiliates' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '2 Creators' })).toBeInTheDocument();
     const types = document.querySelector('.match-sequence__types');
     expect(types).not.toBeNull();
     expect(Array.from(types!.children).map((item) => item.textContent)).toEqual([
@@ -3127,6 +3132,7 @@ describe('what Session E moved', () => {
 
   it('hides the next screen loading record during the Match handoff', async () => {
     stubStage3();
+    stubStage5();
     let release = () => {};
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -3150,7 +3156,7 @@ describe('what Session E moved', () => {
     });
     renderAt(at('match'));
 
-    await screen.findByRole('heading', { name: '4 Affiliates' });
+    await screen.findByRole('heading', { name: '4 Creators' });
     await userEvent.click(screen.getByRole('button', { name: 'Lets start' }));
     expect(document.documentElement).toHaveClass('ff-transitioning');
 
@@ -3328,6 +3334,16 @@ function stubStage5(
     if (init?.method === 'POST' || !init?.method) {
       return { status: 200, body: { applicationReview: review } };
     }
+    return undefined;
+  });
+
+  handlers.push((url) => {
+    if (url.endsWith('/preview')) return { status: 200, body: { preview: { ...qaPreview, campaignId: CAMPAIGN } } };
+    if (url.endsWith('/home')) return { status: 200, body: { home: { ...qaHome, campaignId: CAMPAIGN } } };
+    if (url.endsWith('/home/seen')) return { status: 200, body: { acknowledged: true, advanced: true } };
+    if (url.endsWith('/page-content')) return { status: 200, body: { approved: true, accepted: false, content: livePageContent } };
+    if (url.endsWith('/page-status')) return { status: 200, body: { approved: true, accepted: false } };
+    if (url.endsWith('/setup-change-requests')) return { status: 200, body: { requests: [] } };
     return undefined;
   });
   const readBuild = stubBuild(build, buildOptions);
@@ -3600,7 +3616,7 @@ describe('the build steps (23–26)', () => {
       build: { ...BUILD_FIELDS, brandVoice: 'Fun' },
     });
     renderAt(at('voice'));
-    await screen.findByRole('heading', { name: /You.re in!/ });
+    await screen.findByRole('heading', { name: 'Test campaign dashboard' });
 
     expect(document.querySelector('[data-flow-page="voice"]')).toBeNull();
     expect(
@@ -3615,7 +3631,7 @@ describe('the build steps (23–26)', () => {
       build: { ...BUILD_FIELDS, brandVoice: 'Fun' },
     });
     renderAt(at('voice'));
-    await screen.findByRole('heading', { name: /You.re in!/ });
+    await screen.findByRole('heading', { name: 'Test campaign dashboard' });
 
     expect(
       requests.some((request) => request.method === 'PATCH' && /\/build$/.test(request.url)),
@@ -3648,7 +3664,7 @@ describe('the build steps (23–26)', () => {
 
     await userEvent.clear(input);
     await userEvent.type(input, '39');
-    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to plans' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Enter at least 40 pre-orders');
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(requests.some((request) => request.method === 'PATCH' && request.body?.['orderThreshold'] === 39)).toBe(false);
@@ -3658,7 +3674,7 @@ describe('the build steps (23–26)', () => {
     await userEvent.type(input, '75000');
     await userEvent.tab();
     expect(input).toHaveValue('75,000');
-    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to plans' }));
     await waitFor(() =>
       expect(
         requests.some(
@@ -3683,13 +3699,13 @@ describe('the build steps (23–26)', () => {
     await userEvent.clear(input);
     expect(screen.getByText(/Max\.\s*\$50K/)).toBeInTheDocument();
     await userEvent.type(input, '50001');
-    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to plans' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Maximum $50K');
 
     // No $500 floor: the server takes anything from US$0.01.
     await userEvent.clear(input);
     await userEvent.type(input, '499');
-    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to plans' }));
     await waitFor(() =>
       expect(
         requests.some(
@@ -3747,7 +3763,14 @@ describe('the build steps (23–26)', () => {
       expect(requests.some((request) => request.url.endsWith('/build/faqs'))).toBe(true),
     );
 
-    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Next — set up your community' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Add at least 3');
+    for (const index of [2, 3]) {
+      await user.click(screen.getByRole('button', { name: 'Add a question' }));
+      fireEvent.change(screen.getByLabelText('FAQ ' + index + ' Title'), { target: { value: 'Question ' + index + '?' } });
+      fireEvent.change(screen.getByLabelText('FAQ ' + index + ' Body'), { target: { value: 'Answer ' + index } });
+    }
+    await user.click(screen.getByRole('button', { name: 'Next — set up your community' }));
     expect(screen.getByRole('heading', { name: 'Edit your FAQs.' })).toBeInTheDocument();
 
     releaseSave();
@@ -3773,7 +3796,7 @@ describe('the build steps (23–26)', () => {
     await user.click(screen.getByRole('button', { name: 'Discord' }));
     await user.type(screen.getByLabelText('Community link for Discord'), 'discord.gg/proovd');
     await user.click(screen.getByRole('button', { name: 'Save community link' }));
-    await screen.findByRole('button', { name: 'Continue' }, { timeout: 2500 });
+    await screen.findByRole('button', { name: 'Continue to your campaign' }, { timeout: 2500 });
     expect(requests).toContainEqual(expect.objectContaining({ method: 'PATCH', body: { communityUrl: 'https://discord.gg/proovd' } }));
     expect(screen.getByRole('button', { name: 'Discord, saved' })).toBeVisible();
     page.unmount();
@@ -3793,15 +3816,15 @@ describe('the build steps (23–26)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('We couldn’t save your link. Please try again.');
     expect(screen.getByLabelText('Community link for Reddit')).toHaveValue('https://reddit.com/r/proovd');
     expect(screen.getByRole('button', { name: 'Save community link' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue to your campaign' })).not.toBeInTheDocument();
   });
 
   it.each([null, 'https://discord.gg/proovd'])('continues from community (%s) to the dashboard handoff and back without a write', async (communityUrl) => {
     stubStage5({ build: { ...BUILD_FIELDS, communityUrl } });
     renderAt(at('community'));
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: communityUrl ? 'Continue' : 'Skip' }));
-    expect(await screen.findByRole('heading', { name: /You.re about to choose from your 2 affiliates!/ })).toBeVisible();
+    await user.click(await screen.findByRole('button', { name: communityUrl ? 'Continue to your campaign' : 'Skip community setup' }));
+    expect(await screen.findByRole('heading', { name: /You.re about to choose from your 2 creators!/ })).toBeVisible();
     await user.click(screen.getByRole('button', { name: /back to your backer community/i }));
     expect(await screen.findByRole('heading', { name: 'Backers need a community' })).toBeVisible();
     expect(requests.every(request => request.method === 'GET')).toBe(true);
@@ -3820,7 +3843,7 @@ describe('the build steps (23–26)', () => {
     await userEvent.type(screen.getByLabelText('After launch price'), '250.75');
     await userEvent.type(screen.getByLabelText('Feature 1'), 'One lamp.');
     await userEvent.type(screen.getByLabelText('Plan description'), 'For early supporters.');
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next — review your FAQs' }));
     await waitFor(() => expect(requests.some((r) => r.url.endsWith('/build/rewards'))).toBe(true));
     const sent = requests.find((r) => r.url.endsWith('/build/rewards'))!;
     // A new plan is billed every month until the Founder says otherwise (billing.ts).
@@ -3862,7 +3885,7 @@ describe('the build steps (23–26)', () => {
     renderAt(at('faqs'));
     await screen.findByRole('heading', { name: 'Edit your FAQs.' });
     fireEvent.change(screen.getByLabelText('FAQ 1 Title'), { target: { value: 'When?' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next — set up your community' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Add a question and answer');
     expect(screen.getByLabelText('FAQ 1 Body')).toHaveFocus();
     fireEvent.change(screen.getByLabelText('FAQ 1 Body'), { target: { value: 'Soon.' } });
@@ -3880,42 +3903,38 @@ describe('the build steps (23–26)', () => {
     stubStage5({}, {}, false, { beforeRewardSave: () => saveGate });
     const user = userEvent.setup();
     renderAt(at('rewards'));
-    await screen.findByRole('heading', { name: /backer rewards/i });
-
-    await user.type(screen.getByLabelText('Reward title'), 'Founding Edition');
-    await user.type(screen.getByLabelText('Reward description'), 'One lamp.');
-    await user.type(screen.getByLabelText('Reward price'), '120.5');
-    await user.type(screen.getByLabelText('Delivered by'), '0327');
-    await user.click(screen.getByRole('button', { name: /1\/3 add rewards/i }));
-
-    await waitFor(() =>
-      expect(requests.some((request) => request.url.endsWith('/build/rewards'))).toBe(true),
-    );
-    expect(screen.getByLabelText('Reward title')).toHaveValue('Founding Edition');
-
+    await user.click(await screen.findByRole('button', { name: 'Close guide recommendation' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const values = { 'Plan name': 'Founding Edition', 'Preorder price': '120.5', 'After launch price': '250.75', 'Feature 1': 'One lamp.', 'Plan description': 'Early supporters' };
+    for (const [label, value] of Object.entries(values)) await user.type(screen.getByLabelText(label), value);
+    await user.click(screen.getByRole('button', { name: 'Next — review your FAQs' }));
+    await waitFor(() => expect(requests.some(request => request.url.endsWith('/build/rewards'))).toBe(true));
+    expect(screen.getByLabelText('Plan name')).toHaveValue(values['Plan name']);
+    expect(screen.queryByRole('heading', { name: 'Edit your FAQs.' })).toBeNull();
     releaseSave();
-    await waitFor(() => expect(screen.getByLabelText('Reward title')).toHaveValue(''));
-    await user.click(screen.getByRole('button', { name: /back to your faqs/i }));
-    await screen.findByRole('heading', { name: /add your faq/i });
-    await user.click(screen.getByRole('button', { name: /next.*backer rewards/i }));
-
-    await waitFor(() =>
-      expect(screen.getByLabelText('Reward title')).toHaveValue('Founding Edition'),
-    );
-    expect(screen.getByLabelText('Reward description')).toHaveValue('One lamp.');
-    expect(screen.getByLabelText('Reward price')).toHaveValue('$120.50');
-    expect(screen.getByLabelText('Delivered by')).toHaveValue('03/27');
+    await screen.findByRole('heading', { name: 'Edit your FAQs.' });
+    await user.click(screen.getByRole('button', { name: /back to your plans/i }));
+    await screen.findByText('Set your plans');
+    const close = screen.queryByRole('button', { name: 'Close guide recommendation' });
+    if (close) await user.click(close);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    for (const [label, value] of Object.entries(values)) {
+      const input = screen.getByLabelText<HTMLInputElement>(label);
+      if (label.includes('price')) expect(Number(input.value)).toBe(Number(value));
+      else expect(input).toHaveValue(value);
+    }
   });
 
   it('does not claim the build is finished when it is not', async () => {
     stubStage5();
     renderAt(at('rewards'));
-    await screen.findByRole('heading', { name: /backer rewards/i });
-
-    expect(screen.getByLabelText('Reward title')).toBeInTheDocument();
-    expect(screen.getByLabelText('Reward description')).toBeInTheDocument();
-    expect(screen.getByLabelText('Reward price')).toBeInTheDocument();
-    expect(screen.getByLabelText('Delivered by')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Close guide recommendation' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('heading', { name: 'Set your plans' })).toBeVisible();
+    for (const label of ['Plan name', 'Plan description', 'Preorder price', 'After launch price', 'Feature 1']) {
+      expect(screen.getByLabelText(label)).toBeInTheDocument();
+    }
+    expect(screen.getByRole('button', { name: 'Next — review your FAQs' })).toHaveAttribute('aria-disabled', 'true');
     expect(document.body.textContent).not.toMatch(/your campaign is (built|ready|complete)/i);
   });
 
@@ -3928,7 +3947,7 @@ describe('the founder dashboard handoff', () => {
     renderAt(`/campaigns/${CAMPAIGN}/setup/live`);
 
     // The screen counts this campaign's own matches, and shows a face for each of the two, never a stock face.
-    expect(await screen.findByRole('heading', { name: /You.re about to choose from your 2 affiliates!/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /You.re about to choose from your 2 creators!/ })).toBeInTheDocument();
     expect(document.querySelectorAll('.affiliate-sentence__split img')).toHaveLength(2);
     expect(document.body.innerHTML).not.toMatch(/affiliates-parade/);
     await userEvent.click(screen.getByRole('button', { name: 'Take me to matches' }));
@@ -3942,11 +3961,10 @@ describe('the founder dashboard handoff', () => {
     expect(await screen.findByRole('heading', { name: '@creator-two' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Accept' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Finalize' }, { timeout: 3000 }));
-    const frame = await screen.findByTitle<HTMLIFrameElement>('Founder dashboard', {}, { timeout: 3000 });
-    expect(new URL(frame.src).pathname).toBe('/founder-dashboard-final.html');
-    expect(new URL(frame.src).searchParams.get('campaign')).toBe(CAMPAIGN);
+    expect(await screen.findByRole('heading', { name: 'Test campaign dashboard' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View creators' })).toHaveAttribute('href', '/campaigns/' + CAMPAIGN + '/roster');
     // Nothing but the two answers is sent.
-    expect(requests.filter(request => request.method !== 'GET').map(request => new URL(request.url, 'http://localhost').pathname))
+    expect(requests.filter(request => request.method !== 'GET' && !request.url.endsWith('/home/seen')).map(request => new URL(request.url, 'http://localhost').pathname))
       .toEqual([`/api/founder/campaigns/${CAMPAIGN}/matches/creator-1/decision`, `/api/founder/campaigns/${CAMPAIGN}/matches/creator-2/decision`]);
   });
 
@@ -3954,7 +3972,7 @@ describe('the founder dashboard handoff', () => {
     stubStage5({ campaignStatus: 'live' });
     renderAt(`/campaigns/${CAMPAIGN}/setup/password`);
 
-    const frame = await screen.findByTitle<HTMLIFrameElement>('Founder dashboard');
-    expect(new URL(frame.src).pathname).toBe('/founder-dashboard-final.html');
+    expect(await screen.findByRole('heading', { name: 'Test campaign dashboard' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View creators' })).toHaveAttribute('href', '/campaigns/' + CAMPAIGN + '/roster');
   });
 });

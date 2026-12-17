@@ -176,16 +176,16 @@ function createDockOrbit(dock: HTMLElement) {
     if (next === up) return;
     up = next;
     dock.classList.toggle('is-up', up);
-    const goal = up ? 1 : 0;
+    const target = up ? 1 : 0;
     if (!motionLive()) {
-      riders.forEach(rider => { rider.progress = goal; place(rider); });
+      riders.forEach(rider => { rider.progress = target; place(rider); });
       return;
     }
     dock.classList.add('is-orbiting');
     // Whichever is further along the direction of travel sets off first.
     const order = up ? riders : [...riders].reverse();
     order.forEach((rider, index) => gsap.to(rider, {
-      progress: goal,
+      progress: target,
       duration: ORBIT_SECONDS,
       delay: index * ORBIT_GAP,
       ease: 'sine.inOut',

@@ -500,7 +500,7 @@ export function formatShare(share: number): string {
 
 export const QUICK_FACTS = {
   raised: 3_900,
-  goal: 5_000,
+  target: 5_000,
   /** Shown as drawn in the design, which doesn't derive it from the two amounts above. */
   percent: 87,
   channel: { name: 'Social Media', sales: 950 },
@@ -1059,8 +1059,8 @@ export interface MoneyProgress {
   dailyIncome: number;
 }
 export const MONEY_PROGRESS: Record<ProgressState, MoneyProgress> = {
-  over: { title: 'You’re Overperforming!', note: 'With 1 day Left you’ve hit your goal', raised: 120, dailyIncome: 250 },
-  'on-track': { title: 'You’re on Track!', note: 'With 3 days Left you’re likely to hit your goal', raised: 85, dailyIncome: 158 },
+  over: { title: 'You’re Overperforming!', note: 'With 1 day Left you’ve hit your target', raised: 120, dailyIncome: 250 },
+  'on-track': { title: 'You’re on Track!', note: 'With 3 days Left you’re likely to hit your target', raised: 85, dailyIncome: 158 },
   under: { title: 'You’re underperforming :(', note: '...But we can fix that look for tasks below', raised: 60, dailyIncome: 158 },
 };
 /** The state the sample campaign is in. The other two are kept ready for when it changes. */
@@ -1210,8 +1210,8 @@ export function moneyProgressAt(day: SimDay): Record<ProgressState, MoneyProgres
     dailyIncome: Math.round((MONEY_PROGRESS[state].dailyIncome * grown(day) * CAMPAIGN_DAYS) / on),
   });
   return {
-    over: { ...at('over'), note: `${when} you’ve hit your goal` },
-    'on-track': { ...at('on-track'), note: `${when} you’re likely to hit your goal` },
+    over: { ...at('over'), note: `${when} you’ve hit your target` },
+    'on-track': { ...at('on-track'), note: `${when} you’re likely to hit your target` },
     under: at('under'),
   };
 }

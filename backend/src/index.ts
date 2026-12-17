@@ -55,6 +55,8 @@ async function main() {
   const { createDbPool, createDb } = await import('./db/client.js');
   const pool = createDbPool(env.DATABASE_URL);
   const db = createDb(pool);
+  const { assertDatabaseMode }=await import("./pilot/isolation.js");
+  assertDatabaseMode((await pool.query("select current_database() as name")).rows[0].name,false);
 
   // Run migrations before the server accepts requests.
   // The migrations folder is at dist/db/migrations/ in production (copied
@@ -204,7 +206,22 @@ async function main() {
       : null;
 
   const publicDir = path.join(__dirname, '..', 'public');
+  // Separate opt-in for later provider verification. Never enabled by the Lab.
+  const pilotRates = process.env.PROOVD_PILOT_TEST_TAX_RATES;
+  const pilotProviderRates:Record<string,number>|undefined = pilotRates ? JSON.parse(pilotRates) : undefined;
+  if (pilotProviderRates && (env.NODE_ENV==="production"||env.SIMULATED_PREORDERS||env.STRIPE_MODE!=="test"||
+      !stripeConfigured(env)||!env.APP_BASE_URL.startsWith("https://")||
+      !Object.entries(pilotProviderRates).every(([state,bps])=>/^[A-Z]{2}$/.test(state)&& Number.isInteger(bps)&&bps>=0&&bps<=10000)))
+    throw Error("Invalid isolated provider verification configuration");
+  const pilotMailbox = process.env.PROOVD_PILOT_TEST_MAIL_TO;
+  const mailTarget = pilotMailbox
+    ? (await import("./pilot/outbox.js")).mailTarget(
+        pilotMailbox, env.EMAIL_FROM, env.APP_BASE_URL,
+        Boolean(pilotProviderRates && env.RESEND_API_KEY && !env.LOCAL_EMAIL_TESTING),
+      )
+    : undefined;
   const { app, tokens, notifier } = createApp(db, {
+    ...(pilotProviderRates?{pilotProviderRates}:{}),
     appBaseUrl: env.APP_BASE_URL,
     nodeEnv: env.NODE_ENV,
     publicDir,
@@ -224,6 +241,7 @@ async function main() {
     objectStorage,
     interviewScheduler,
     stripeGateway,
+    ...(env.STRIPE_CONNECT_CLIENT_ID ? {pilotConnectClientId:env.STRIPE_CONNECT_CLIENT_ID} : {}),
     simulatedListingPayments: env.SIMULATED_LISTING_PAYMENTS,
     ...(env.STRIPE_CONNECT_RETURN_URL && env.STRIPE_CONNECT_REFRESH_URL
       ? {
@@ -268,6 +286,17 @@ async function main() {
   // rather than serve traffic while quietly doing so.
   const { startScheduler } = await import('./jobs/scheduler.js');
   const scheduler = await startScheduler({
+    ...(pilotProviderRates?{pilotSweep:async()=>{
+      const {readPolicyGate}=await import("./policies/policy-gate.js");
+      if((await readPolicyGate(db)).blocking)return;
+      const {providerServices,providerSweep}=await import("./pilot/provider.js");
+      await providerSweep(db.$client,providerServices(stripeGateway,env.APP_BASE_URL,env.BETTER_AUTH_SECRET,pilotProviderRates));
+      if (mailTarget) {
+        const { deliverPilotMail } = await import("./pilot/outbox.js");
+        const accepted = await deliverPilotMail(db.$client, emailTransport, mailTarget);
+        if (accepted.length) logger.info({ accepted }, "Pilot test messages accepted by provider");
+      }
+    }}:{}),
     db,
     storage: objectStorage,
     tokens,

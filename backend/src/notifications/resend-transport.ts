@@ -38,7 +38,7 @@ export function createResendTransport(apiKey: string): EmailTransport {
         ...(message.attachments?.length
           ? { attachments: message.attachments.map((file) => ({ filename: file.filename, content: file.content, contentType: file.contentType })) }
           : {}),
-      });
+      }, ...(message.idempotencyKey ? [{ idempotencyKey: message.idempotencyKey }] as const : [] as const));
 
       if (result.error) {
         // The provider's own words. This reaches the audit log, never a

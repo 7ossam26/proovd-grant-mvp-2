@@ -123,9 +123,9 @@ describe('the sim’s figures, by day', () => {
     expect(fifth.money.total).toBe(moneyMadeAt(5).raised);
     expect(fifth.money.total).toBeLessThan(FOUNDER_KIT.money.total);
     expect(fifth.money.cut).toBeLessThan(FOUNDER_KIT.money.cut);
-    expect(fifth.money.progress['on-track'].note).toBe('With 9 days Left you’re likely to hit your goal');
-    expect(moneyProgressAt(13)['on-track'].note).toBe('With 1 day Left you’re likely to hit your goal');
-    expect(moneyProgressAt(14)['over'].note).toBe('On the last day you’ve hit your goal');
+    expect(fifth.money.progress['on-track'].note).toBe('With 9 days Left you’re likely to hit your target');
+    expect(moneyProgressAt(13)['on-track'].note).toBe('With 1 day Left you’re likely to hit your target');
+    expect(moneyProgressAt(14)['over'].note).toBe('On the last day you’ve hit your target');
     expect(fifth.money.series.week.labels).toEqual(['day 1', 'day 2', 'day 3', 'day 4', 'day 5']);
     expect(fifth.money.series.week.values[fifth.money.series.week.values.length - 1]).toBe(fifth.money.series.week.total);
     // Nothing has gone to a bank while the campaign is running, and the balance never asks for more than there is.

@@ -213,6 +213,16 @@ async function journey(label: string): Promise<Journey> {
   const waiting = await creator('signed_up_waiting_for_founder', false);
   const revoked = await creator('preparing', true);
 
+  // Regular checkout fixtures have already passed the mandatory application review.
+  // The simulated-payment test records its own decision.
+  if (label !== 'simulated') {
+    await h.db.insert(campaignApplicationReviews).values({
+      campaignId, round: 1, outcome: 'approved', reviewer: 'admin:test',
+      decidedAt: new Date(), internalReason: 'Approved for the legacy checkout scenario.',
+      customerExplanation: 'Your application is approved.',
+    });
+  }
+
   // Opening the workspace creates the five items and the first calculation.
   await request(h.app)
     .get(`/api/founder/campaigns/${campaignId}/workspace`)

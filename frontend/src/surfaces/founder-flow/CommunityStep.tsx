@@ -184,7 +184,7 @@ export function CommunityScreen({ campaignId, initialUrl, locked, save, onBack, 
           {locked && <p>This campaign’s community link is read-only.</p>}
         </div>}
       </div>
-      {!picked && <button className="community__continue" type="button" onClick={onContinue}>{savedUrl ? 'Continue' : 'Skip'}</button>}
+      {!picked && <button className="community__continue" aria-label={savedUrl ? "Continue to your campaign" : "Skip community setup"} type="button" onClick={onContinue}>{savedUrl ? 'Continue' : 'Skip'}</button>}
       <p className="community__sr" aria-live="polite">{announcement}</p>
     </div>
     <FlowBackButton type="button" className="community__back" aria-label={backLabel} disabled={phase === 'saving' || phase === 'done'} onClick={onBack}>

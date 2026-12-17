@@ -419,7 +419,7 @@ const build: BuildState = {
   reviewReadiness: { rosterStatus: 'launch_ready', buildStatus: 'complete', reviewReady: true },
 };
 
-const preview: CampaignPreview = {
+export const preview: CampaignPreview = {
   model: 'product',
   title: QA.title,
   tagline: 'A bench lamp that holds its position.',
@@ -670,7 +670,7 @@ const creatorPosts: CreatorPostView[] = [
   },
 ];
 
-const home: CampaignHomeView = {
+export const home: CampaignHomeView = {
   campaignId: QA.campaignId,
   status: 'live',
   glance: {
@@ -1765,7 +1765,7 @@ const liveCampaign: LiveCampaignResponse = {
  * The same campaign's designed page (2026-11-20): what a live campaign's
  * address frames and feeds. Its one plan is the reward above, by id.
  */
-const livePageContent: CampaignPageContent = {
+export const livePageContent: CampaignPageContent = {
   campaignId: QA.campaignId,
   name: QA.title,
   logo: null,
@@ -1992,6 +1992,9 @@ const adminIdentity: AdminIdentity = {
 
 
 export const QA_ROUTES: StubRoute[] = [
+  { match: /\/api\/creator\/notifications$/, body: { notifications: [], unread: 0 } },
+  { match: /\/api\/creator\/pilot\/resolve\/earnings$/, body: { id: null } },
+  { match: /\/api\/admin\/post-submissions\/awaiting$/, body: { total: 0, campaigns: {} } },
   /*
    * The session read, first — every Founder and Creator address is behind a
    * role guard, so a flow that cannot answer "who is signed in?" renders the
@@ -2023,6 +2026,15 @@ export const QA_ROUTES: StubRoute[] = [
   { match: /\/api\/draft\/[^/]+$/, body: draftLanding },
 
   /* Founder (§12–§22) */
+  { match: /\/api\/founder\/campaigns\/[^/]+\/matches$/, body: { matches: [{
+    associationId: 'assoc-qa-1', handle: '@workshop', platform: 'youtube', audience: '96K subscribers',
+    niche: null, bio: null, percent: 35, decision: null, affiliateDecision: null, state: 'waiting',
+  }] } },
+  { match: /\/api\/founder\/campaigns\/[^/]+\/application-review$/,
+    body: { applicationReview: { required: true, mayContinue: false, review: null } } },
+  { match: /\/api\/founder\/campaigns\/[^/]+\/setup-change-requests$/, body: { requests: [] } },
+  { match: /\/api\/founder\/campaigns\/[^/]+\/page-content$/, body: { approved: true, accepted: false, content: livePageContent } },
+  { match: /\/api\/founder\/campaigns\/[^/]+\/page-status$/, body: { approved: true, accepted: false } },
   { match: /\/api\/founder\/campaigns\/[^/]+\/workspace/, body: { workspace } },
   // Screen 16 (2026-08-21). A phone already on file and no date of birth, so
   // the sweep renders the field in both of its two colours — the prompt and a

@@ -89,6 +89,7 @@ import {
   type DisputeDeps,
 } from '../disputes/service.js';
 
+import {sellerEvent} from '../pilot/seller.js';
 export const STRIPE_PROVIDER = 'stripe';
 
 export interface HandlerContext {
@@ -270,6 +271,10 @@ export async function ingestStripeEvent(
     return { status: 'duplicate' };
   }
 
+  if (await (await import('../pilot/provider.js')).flagProviderEvent(db.$client,context.gateway,event)){
+    await markProcessed(db,event.id);
+    return {status:'handled',type:event.type};
+  }
   const handler = handlersFor(event.endpoint)[event.type];
 
   if (!handler) {
@@ -332,6 +337,7 @@ async function handleAccountUpdated(
     typeof event.object['id'] === 'string' ? event.object['id'] : event.account;
 
   if (!stripeAccountId) return;
+  await sellerEvent(context.db.$client, context.gateway, stripeAccountId, event.id, false);
 
   const known = await findAccountByStripeId(context.db, stripeAccountId);
   if (!known) {
@@ -419,6 +425,7 @@ async function handleAccountDeauthorized(
 ): Promise<void> {
   const stripeAccountId = event.account ?? null;
   if (!stripeAccountId) return;
+  await sellerEvent(context.db.$client, context.gateway, stripeAccountId, event.id, true);
 
   const known = await findAccountByStripeId(context.db, stripeAccountId);
   if (!known) return;

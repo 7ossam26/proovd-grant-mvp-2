@@ -141,7 +141,7 @@ function PlansCanvas({founderFlow,campaignId,card,plans,count,busy,error,onPatch
   </div>
   <div className="plans-editor__canvas">
   <FlowPageHeader as="header" className="plans-editor__header" inert={preview}><img src="/assets/proovd-logo.svg" alt="Proovd"/><HelpDrawer pageId="rewards" param={campaignId} trigger={<button type="button">HELP</button>}/></FlowPageHeader>
-  <FlowBackButton inert={preview} className="plans-editor__back" onClick={onBack}>Back</FlowBackButton>
+  <FlowBackButton inert={preview} className="plans-editor__back" aria-label="Back to your target" onClick={onBack}>Back</FlowBackButton>
   <div className="plans-editor__stage" inert={preview} aria-hidden={preview}>
    {phone && <FlowHeading><h1>Set your plans</h1></FlowHeading>}
    <div className="plans-editor__board" data-kb-group>

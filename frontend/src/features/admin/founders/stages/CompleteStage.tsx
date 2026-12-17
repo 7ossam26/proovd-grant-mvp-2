@@ -247,7 +247,7 @@ export function CompleteStage({ detail, panel, onSaved, onOpenStage }: StageProp
     downloadFile(
       `${campaignId || header.prospectId}-backers.csv`,
       [
-        'Name,Pledge,Source,Comment',
+        'Name,Pre-order,Source,Comment',
         ...backers.map((b) =>
           [
             b.name ?? '',

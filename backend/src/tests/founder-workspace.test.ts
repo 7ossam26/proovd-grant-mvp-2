@@ -21,6 +21,7 @@
  *     response because every entry names the table it came from.
  */
 
+import { legacySubmission } from './legacy-submission.js';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
@@ -193,14 +194,7 @@ async function completeVetting(
   type: 'pre_build' | 'pre_launch',
   draftId: string,
 ): Promise<void> {
-  // Admin's discovery answer for the campaign path — it stays beside the
-  // Founder's own (§9 step 1, reverted 2026-08-18), and this exercises it,
-  // because a workspace test is exactly where Admin's route belongs.
-  await request(h.app)
-    .put(`/api/admin/founders/${draftId}/campaign-path`)
-    .set('cookie', admin.cookie)
-    .send({ campaignPath: type })
-    .expect(200);
+  // Only Idea campaigns can be created today. Launch records are historical.
   await request(h.app)
     .patch(`/api/draft/${raw}/vetting`)
     .send({ problem: VETTING_ANSWERS.problem, solution: VETTING_ANSWERS.solution })
@@ -209,7 +203,8 @@ async function completeVetting(
     .patch(`/api/draft/${raw}/vetting`)
     .send({ competition: VETTING_ANSWERS.competition })
     .expect(200);
-  await request(h.app).post(`/api/draft/${raw}/vetting/submit`).send({}).expect(201);
+  if (type === 'pre_launch') await legacySubmission(h, draftId, type);
+  else await request(h.app).post(`/api/draft/${raw}/vetting/submit`).send({}).expect(201);
 }
 
 /**
@@ -1135,6 +1130,7 @@ describe('§22.7 a ban is refused unless the record already meets a defined trig
     // a locked type for the per-type triggers to be gated on) and owns an
     // account. Nothing about the record meets any of the four.
     const founder = await invited('ban-not-met');
+    await claimAccount(founder, 'ban-not-met');
     await completeVetting(founder.raw, 'pre_launch', founder.draftId);
 
     const res = await request(h.app)

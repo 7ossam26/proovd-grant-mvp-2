@@ -54,6 +54,7 @@ export interface IsolatedDatabase {
 export async function provisionIsolatedDatabase(
   maintenanceUrl: string,
   label: string,
+  migrationsFolder = MIGRATIONS_FOLDER,
 ): Promise<IsolatedDatabase> {
   const name = `proovd_t_${label.replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 12)}_${randomBytes(
     6,
@@ -74,7 +75,7 @@ export async function provisionIsolatedDatabase(
 
     const owned = new Pool({ connectionString });
     try {
-      await runMigrations(owned, MIGRATIONS_FOLDER);
+      await runMigrations(owned, migrationsFolder);
     } finally {
       await owned.end();
     }
@@ -87,7 +88,9 @@ export async function provisionIsolatedDatabase(
     connectionString,
     drop: async () => {
       try {
-        await maintenance.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+        // Pool shutdown can resolve while PostgreSQL is still closing the socket.
+        // Let DROP wait for it. A leaked client should fail teardown explicitly.
+        await maintenance.query(`DROP DATABASE IF EXISTS "${name}"`);
       } finally {
         await maintenance.end();
       }

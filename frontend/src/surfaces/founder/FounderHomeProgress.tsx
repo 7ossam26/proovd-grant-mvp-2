@@ -59,7 +59,7 @@ export function ProgressCard({ state }: { state: ProgressState }) {
   return <div
     className={`home-progress home-progress--${state}`}
     role="group"
-    aria-label={`${progress.title} ${progress.note}. ${progressLabel} ${progress.raised}% of the goal, averaging $${progress.dailyIncome} a day.`}
+    aria-label={`${progress.title} ${progress.note}. ${progressLabel} ${progress.raised}% of the target, averaging $${progress.dailyIncome} a day.`}
   >
     <div className="home-progress__panel" ref={panel}>
       <Copy center base={text.titleBase} size={text.titleSize} weight={600} className="home-progress__title">{progress.title}</Copy>

@@ -106,12 +106,12 @@ function PitchSequence({ invite, index }: { invite: Invite; index: number }) {
         gsap.to(tally, { value: final, duration: 1.2, ease: 'power2.out', delay: 0.25, onUpdate: () => { count.textContent = `${Math.round(tally.value)}%`; } });
       }
       // The goal's number counts up to itself, after the share's.
-      const goal = host.querySelector<HTMLElement>('[data-pitch-tally]');
-      if (goal) {
-        const final = Number(goal.dataset.pitchTally);
+      const target = host.querySelector<HTMLElement>('[data-pitch-tally]');
+      if (target) {
+        const final = Number(target.dataset.pitchTally);
         const tally = { value: 0 };
-        goal.textContent = '0';
-        gsap.to(tally, { value: final, duration: 1.4, ease: 'power2.out', delay: 0.6, onUpdate: () => { goal.textContent = Math.round(tally.value).toLocaleString('en-US'); } });
+        target.textContent = '0';
+        gsap.to(tally, { value: final, duration: 1.4, ease: 'power2.out', delay: 0.6, onUpdate: () => { target.textContent = Math.round(tally.value).toLocaleString('en-US'); } });
       }
       /*
        * The founder's pieces on the head start (2026-11-29, the owner: "bigger and floating and some animation gsap
@@ -197,10 +197,10 @@ function Beat({ stage, invite, pitch, index, count }: { stage: PitchStage; invit
         {pitch.reservationBonus != null && <p className="ci-pitch__bonus">+ ${pitch.reservationBonus} on every reservation</p>}
       </div>
     </div>
-    {/* What the campaign is going for (2026-11-29, the owner: "the affiliate should also know the goal in the pitch"). */}
-    {pitch.goal && <p className="ci-pitch__goal" data-pitch-in>
+    {/* What the campaign is going for (2026-11-29, the owner: "the affiliate should also know the target in the pitch"). */}
+    {pitch.target && <p className="ci-pitch__goal" data-pitch-in>
       <GoalMark />
-      <span>{goalAcross(pitch.goal)}: <b data-pitch-tally={pitch.goal.backers}>{pitch.goal.backers.toLocaleString('en-US')}</b>{goalWords(pitch.goal).slice(pitch.goal.backers.toLocaleString('en-US').length)}</span>
+      <span>{goalAcross(pitch.target)}: <b data-pitch-tally={pitch.target.backers}>{pitch.target.backers.toLocaleString('en-US')}</b>{goalWords(pitch.target).slice(pitch.target.backers.toLocaleString('en-US').length)}</span>
     </p>}
   </div>;
 
@@ -300,7 +300,7 @@ export function FounderPieces({ pitch }: { pitch: Pitch }) {
 
 /** The goal line's mark: the target sticker from the goal book's cover (owner, 2026-12-03). */
 function GoalMark() {
-  return <img className="ci-pitch__goal-mark" src="/assets/goal-target.webp" alt="" aria-hidden="true" />;
+  return <img className="ci-pitch__goal-mark" src="/assets/target-sticker.webp" alt="" aria-hidden="true" />;
 }
 
 /** Every picture and video the founder gave, in their order: the page's own, else the shots. */

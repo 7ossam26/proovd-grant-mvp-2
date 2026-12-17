@@ -253,6 +253,7 @@ export const SUPPORT_PROMISE_CRON = '23 * * * *';
 export const INTERVIEW_SCHEDULE_CRON = '*/15 * * * *';
 
 export interface SchedulerDeps {
+  pilotSweep?:()=>Promise<void>;
   db: Database;
   storage?: ObjectStorage;
   tokens: TokenService;
@@ -322,6 +323,7 @@ export interface Scheduler {
 }
 
 export async function startScheduler({
+  pilotSweep,
   db,
   storage,
   tokens,
@@ -340,6 +342,12 @@ export async function startScheduler({
   });
 
   await boss.start();
+  if(pilotSweep){
+    const q="pilot-v10-provider";
+    await boss.createQueue(q);
+    await boss.work(q,async()=>{await pilotSweep();});
+    await boss.schedule(q,"* * * * *",undefined,{tz:"UTC"});
+  }
   if (storage?.configured && storage.putObject) {
     const imageJob = 'optimize-received-images';
     await boss.createQueue(imageJob);

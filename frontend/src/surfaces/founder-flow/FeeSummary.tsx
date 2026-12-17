@@ -93,7 +93,7 @@ export function FeeSummary({ fee, busy, onCheckout, notice = null }: { fee: FeeS
                   ? <span className="ff-fee-summary__receipt" role="status">{receipt.text}</span>
                   : <span className="ff-fee-summary__receipt ff-fee-summary__receipt--unlocked">Lowest fee unlocked</span>}
               </p>
-            : !allDone && <p className="ff-fee-summary__intro">Help your affiliates and your wallet:</p>}
+            : !allDone && <p className="ff-fee-summary__intro">Help your creators and your wallet</p>}
           {/* Phones keep the five bonuses once all are done: the checks are the reward. */}
           {(narrow || !allDone) && <div className="ff-fee-summary__rows" role="group" aria-label="Optional bonuses">
             {ordered.map(([key, title, description]) => {

@@ -1,0 +1,450 @@
+V26 recheck   |   17 December 2026   |   local engineering verification
+Working tree on codex/us-pilot-v10, base e3388819a865. Input inventory and hash in V26-PACKAGE.txt.
+Windows, Node 26.13.1, npm 11.1.0, Vite 6.4.3 and Vitest 3.2.7. No live provider credentials.
+Extracts retain test file names, times, totals and scenario results. Raw logs and private data excluded.
+The focused runs overlap the root run. They must not be added to its total.
+
+Original developer review   5,140 passed / 139 failed / 48 skipped, 17 failing files
+Additional full runs caught four failures, then one asynchronous title assertion plus a teardown disconnect.
+Final run exited 0. No failed files, failed tests, unhandled errors or database disconnects.
+The 48 skips are three visuals-only keyboard tests times sixteen other page types in keyboardLift.test.ts.
+
+Original failing files compared with the final run
+  5 before  |  ✓ |backend| src/tests/affiliate-decisions.test.ts (30 tests) 71390ms
+  1 before  |  ✓ |backend| src/tests/founder-flow-c.test.ts (26 tests) 60364ms
+  1 before  |  ✓ |backend| src/tests/founder-flow-d.test.ts (13 tests) 51586ms
+  1 before  |  ✓ |backend| src/tests/founder-flow-e.test.ts (5 tests) 58781ms
+  5 before  |  ✓ |backend| src/tests/founder-flow-f.test.ts (12 tests) 78569ms
+  1 before  |  ✓ |backend| src/tests/founder-workspace.test.ts (78 tests) 62941ms
+  5 before  |  ✓ |backend| src/tests/vetting.test.ts (61 tests) 87297ms
+  1 before  |  ✓ |frontend| src/features/admin/tasks/tasks.test.tsx (17 tests) 5069ms
+  1 before  |  ✓ |frontend| src/features/public/campaign/designed-campaign.test.tsx (15 tests) 1820ms
+  2 before  |  ✓ |frontend| src/features/qa/bundle.test.ts (15 tests) 177ms
+ 90 before  |  ✓ |frontend| src/features/qa/qa.test.tsx (811 tests) 79771ms
+  1 before  |  ✓ |frontend| src/surfaces/creator-invite/campaign-manage.test.tsx (5 tests) 7840ms
+  2 before  |  ✓ |frontend| src/surfaces/creator-invite/creator-invite.test.tsx (67 tests) 18789ms
+  1 before  |  ✓ |frontend| src/surfaces/founder-flow/creator-matches.test.tsx (24 tests) 8080ms
+ 19 before  |  ✓ |frontend| src/surfaces/founder-flow/founder-flow.test.tsx (186 tests) 131097ms
+  1 before  |  ✓ |frontend| src/surfaces/founder/founder-campaign-page.test.tsx (11 tests) 3635ms
+  2 before  |  ✓ |frontend| src/surfaces/founder/founder-dashboard.test.tsx (2 tests) 397ms
+
+Original files compared to the three repository snapshots, LF-normalized SHA-256
+94990e3ccd20442cb626593e87de7b81d75546e0d287b267039e0043ee05754f  Proovd-Developer-Checklist.md
+2e313aea39b68dfe51466c88b651125c020085513bbc06da240c0ad62f4f26b8  Proovd-Screen-Changes.md
+a2abf1486e07b1a31193db290dab7b99434ed2871f9670b2bbcf35a35d480ef7  Proovd-Terms-of-Service-v10.md
+The Terms display and download also matched the v10 snapshot in the local HTTP check.
+
+Clean source export, npm ci --offline --no-audit --no-fund (759 packages), VITE_PITCH_DEMO=false
+npm run typecheck and npm run build both exited 0. Deprecation, mixed import and chunk size warnings remain.
+> proovd-app@0.0.0 typecheck
+> tsc --noEmit -p shared/tsconfig.json && tsc --noEmit -p backend/tsconfig.json && tsc --noEmit -p frontend/tsconfig.json
+> proovd-app@0.0.0 build
+> npm run build --workspace=@proovd/shared && npm run build --workspace=@proovd/backend && npm run build --workspace=@proovd/frontend
+> @proovd/shared@0.0.0 build
+> tsc -p tsconfig.json
+> @proovd/backend@0.0.0 build
+> tsc -p tsconfig.json
+> @proovd/frontend@0.0.0 build
+> tsc --noEmit && vite build
+✓ 782 modules transformed.
+dist/assets/index-D9f9Fhnk.js                       2,582.43 kB │ gzip: 778.02 kB
+✓ built in 14.61s
+node node_modules/vitest/vitest.mjs run backend/src/tests/env.test.ts frontend/src/features/qa/bundle.test.ts backend/src/pilot/provider.test.ts --maxWorkers=2 --minWorkers=1
+ ✓ |backend| src/tests/env.test.ts (23 tests) 28ms
+ ✓ |backend| src/pilot/provider.test.ts (7 tests) 24ms
+ ✓ |frontend| src/features/qa/bundle.test.ts (15 tests) 156ms
+ Test Files  3 passed (3)
+      Tests  45 passed (45)
+   Start at  01:24:03
+   Duration  9.64s (transform 2.53s, setup 1.73s, collect 4.16s, tests 208ms, environment 2.52s, prepare 719ms)
+Compiled listing route checked with an isolated founder session and a gateway mode double.
+HTTP 409 for default, explicitly disabled and live-mode simulation. Enabled test flow in listing-checkout.test.ts.
+Compiled app, scheduler, payment adapter, pilot routes and outbox imported successfully.
+
+Docker Engine 29.7.2   |   docker build --progress=plain --build-arg VITE_PITCH_DEMO=false -t proovd-v26-review:f466a8ea .
+Local image from the clean export, disposable PostgreSQL 16, internal network, no real service keys.
+PASS PostgreSQL 16 on an internal Docker network with ephemeral storage
+PASS image startup with production config and Stripe test mode, no ports published
+PASS simulation disabled on Node v22.24.0
+PASS HTTP 200 /healthz
+PASS HTTP 200 /
+GATED /api/pilot/terms 404 application/json; charset=utf-8
+GATED /api/pilot/terms?download=1 404 application/json; charset=utf-8
+PASS unauthenticated invitation rejected 401
+PASS both migration 0142 sequences present
+Removed disposable test containers and network
+PASS compiled v10 text matched the source digest. Production rejected a forced simulation override.
+
+node --import tsx tools/pilot-restore.mjs
+PASS compiled previous backend and shared rules e3388819a865
+PASS disposable backup restored with prior and pilot financial history
+PASS prior application health in read-only mode with no schedulers
+PASS current version resumed paused with identical histories and no repeated event
+
+node --import tsx tools/pilot-test.mjs 0
+ ✓ |backend| src/pilot/provider.test.ts (7 tests) 22ms
+ ✓ |backend| src/pilot/settlement.test.ts (4 tests) 245ms
+ ✓ |backend| src/tests/domain-kernel.test.ts (17 tests) 907ms
+ ✓ |backend| src/pilot/kernel.test.ts (3 tests) 50114ms
+ ✓ |backend| src/pilot/journey.test.ts (39 tests) 49063ms
+ Test Files  5 passed (5)
+      Tests  70 passed (70)
+   Start at  01:10:26
+   Duration  63.92s (transform 9.14s, setup 0ms, collect 22.02s, tests 100.35s, environment 1ms, prepare 1.33s)
+
+node tools/pilot-rehearsal.mjs [scenario]   |   9/9 on an isolated loopback lab with its own disposable database
+The first command has no argument. Review used port 4398 in place of 4310 to protect the existing workspace.
+Scenario (default)
+PASS scoped private community, repeat subscription preference and opt-out
+PASS four roles, $20.00 gross, $8.40 seller, $10.00 creator, $1.60 platform, CSV withheld
+PASS two independent bonuses and invalid code fallback
+PASS one-time sale, 8.25% simulated tax excluded from fees
+PASS payout timeline and privacy at actual public end
+PASS late referral, recovery, two zero-fee renewals, cancellation, archive
+PASS same buyer in a second campaign for this product, no second fee or credit
+PASS four protected and unprotected refund examples, pending credit succeeds or fails, replay
+PASS annual reminder at 14 days, archived subscription and replay
+PASS short collection, itemized debt, blocked reopen and successful matrix retest
+PASS partial correction limited to collected fee, remaining debt offset and reversal
+PASS Ready deadline full listing return and replay
+PASS Posting deadline full listing return and replay
+Done
+Scenario operations
+PASS verified email and receipt lookup, secure resend, private notes, assignment and one overdue escalation
+PASS failed buyer refund pauses sales, one escalation, recovery to the original method and no duplicate payment
+PASS restricted location and work review, unsuitable fixed duties excluded and existing assignments preserved
+PASS disclosure corrections for four formats, synthetic presenter refused and launch unchanged
+PASS protective pause and reply, resumption, private data restriction and retained order
+PASS restricted notice, evidence, forwarded counter-notice and restoration at the first permitted instant
+PASS 14-day notice, surviving receipt and timely post-closure review
+Done
+Scenario replacement
+PASS 48-hour escalation to founder and support once, delayed trial activation and fixed launch
+PASS sole removal and exact deadline replacement, original clicks and agreement, fresh end, extension and CSV release
+PASS archived evidence uses actual sale time, excluding prelaunch, replacement gap and unrelated direct sale at extended end
+PASS missed replacement, dated closure, full listing return once and unchanged signed record
+Done
+Scenario exceptions
+PASS regional reminder scoped and delivered once, closure with and without cancellation
+PASS invalid referral affects one sale, direct fee retained and overturned commission restored
+PASS documented net cost, rejected protected offset, same-founder statement, later credit and replay
+PASS failed payout protected, secure tax evidence, withholding, verified alternate and no duplicate
+PASS scoped publicity, separate accuracy review, stop, controlled removal and stable payout
+PASS separate creator earnings signature, dated copy, approval, expiry, single removal notice and no payout change
+PASS unrecoverable commission requires a paid transfer and confirmed finding, caps loss, applies fault and later recovery
+PASS destination change fails closed until reverified and leaves other accounts and paid transfers intact
+PASS planned route, retained orders and one notice to each creator, checkout closed with receipt available
+Done
+Scenario governance
+PASS restricted privacy review requires identity and retention evidence, security response requires notice
+PASS documented breach response before direct loss allocation, excess share refused and no automatic invoice
+PASS rejected unverified aggregate, withheld results and documented confidentiality exception in restricted review
+PASS copyright agent routing, repeat review, technical measures, counter-notice and court exception
+PASS activated free trial, independent paid conversion, self-code denied and repeat fee excluded
+PASS checked sender, subject, ad and unsubscribe, separate call and text requirements and stale email permission rejected
+PASS one opt-out suppresses both product orders, communications review recorded, service receipt preserved
+PASS mandatory promotion stop rejects new clicks and codes while preserving earlier eligible credit
+PASS advance closure notice, stopped billing and one unused-period refund after provider recovery
+Done
+Scenario revisions
+PASS paid replacement, seller and reviewer boundaries, new tests and signatures, original receipt and dates, two prices, both previews
+Done
+Scenario order-edits
+PASS both display and download match every line of Terms v10 including the schedules
+PASS both directions of 16 same-time plan changes, order identity, price and reload
+PASS tied and distinct clicks, latest creator in both directions, invalid code fallback and valid code priority
+Done
+Scenario pending-renewal
+PASS duplicate purchase blocked, two due renewals and a refund continue during an unknown charge, no duplicates on replay
+Done
+Scenario late-payment
+PASS payment succeeded after cutoff, actual charge time and no referral or platform fee
+Done
+
+Buyer browser checks on local fixtures
+One-time and monthly navigation both placed focus on H1 at scroll Y=0. No horizontal overflow.
+At 375 x 812 the first input began around 401 CSS px for Entry and 447 px for Plus.
+At 1600 x 900 the Plus input began around 550 px. Back returned to the product.
+Reduced-motion comparison fixture showed the Founder Flow and checkout in paired 375 and 1600 px frames.
+
+node --import tsx tools/pilot-test.mjs full   |   npm test against isolated local PostgreSQL
+ ✓ |frontend| src/surfaces/founder/founder-campaign-page.test.tsx (11 tests) 3635ms
+ ✓ |frontend| src/pilot/Pilot.test.tsx (13 tests) 5723ms
+ ✓ |frontend| src/surfaces/founder-flow/creator-matches.test.tsx (24 tests) 8080ms
+ ✓ |frontend| src/surfaces/creator-invite/creator-practice-sample.test.tsx (4 tests) 6646ms
+ ✓ |frontend| src/surfaces/creator-app/creator-pitches.test.tsx (31 tests) 4300ms
+ ✓ |frontend| src/features/admin/founders/stages/CampaignSetupStage.test.tsx (33 tests) 12711ms
+ ✓ |frontend| src/surfaces/creator-invite/campaign-manage.test.tsx (5 tests) 7840ms
+ ✓ |frontend| src/surfaces/founder-flow/reveal-math.test.ts (9 tests) 4884ms
+ ✓ |frontend| src/surfaces/founder-flow/keyboardLift.test.ts (187 tests | 48 skipped) 3952ms
+ ✓ |frontend| src/features/public/public-site.test.tsx (112 tests) 4531ms
+ ✓ |frontend| src/surfaces/founder/founder-practice.test.tsx (17 tests) 15851ms
+ ✓ |frontend| src/surfaces/tour/TourLayer.test.tsx (20 tests) 21036ms
+ ✓ |frontend| src/features/admin/founders/Directory.test.tsx (6 tests) 4688ms
+ ✓ |frontend| src/surfaces/creator-invite/creator-practice.test.tsx (8 tests) 4567ms
+ ✓ |frontend| src/surfaces/founder/founder-bonus.test.tsx (10 tests) 3545ms
+ ✓ |frontend| src/surfaces/creator-app/creator-work.test.tsx (21 tests) 3964ms
+ ✓ |frontend| src/surfaces/auth/signin.test.tsx (39 tests) 17324ms
+ ✓ |frontend| src/surfaces/creator-invite/creator-invite.test.tsx (67 tests) 18789ms
+ ✓ |frontend| src/components/ChannelTotals.test.tsx (6 tests) 4264ms
+ ✓ |frontend| src/surfaces/founder/founder-sim.test.tsx (29 tests) 4310ms
+ ✓ |frontend| src/features/admin/founders/stages/checkoutQuestions.test.tsx (6 tests) 4422ms
+ ✓ |frontend| src/surfaces/founder-flow/reveal-motion.test.ts (7 tests) 4130ms
+ ✓ |frontend| src/surfaces/campaign-page/pageContent.test.tsx (8 tests) 3604ms
+ ✓ |frontend| src/features/admin/tasks/tasks.test.tsx (17 tests) 5069ms
+ ✓ |frontend| src/surfaces/founder-flow/creator-matches-phone.test.tsx (4 tests) 4122ms
+ ✓ |frontend| src/surfaces/founder/listing-payment.test.tsx (14 tests) 4299ms
+ ✓ |frontend| src/features/public/campaign/follow.test.tsx (6 tests) 2708ms
+ ✓ |frontend| src/surfaces/founder-flow/sentence-loop.test.ts (6 tests) 2361ms
+ ✓ |frontend| src/surfaces/creator-app/creator-home.test.tsx (15 tests) 3664ms
+ ✓ |frontend| src/surfaces/founder-flow/affiliate-preview.test.tsx (25 tests) 3301ms
+ ✓ |frontend| src/features/public/checkout/checkout-page.test.tsx (9 tests) 2657ms
+ ✓ |frontend| src/surfaces/founder/founder-account.test.tsx (25 tests) 2991ms
+ ✓ |frontend| src/surfaces/founder-flow/begin-tour.test.tsx (3 tests) 2322ms
+ ✓ |frontend| src/features/public/a11y.test.tsx (42 tests) 3879ms
+ ✓ |frontend| src/features/admin/postsAwaiting.test.tsx (9 tests) 2133ms
+ ✓ |frontend| src/features/admin/founders/stages/pageExtras.test.tsx (9 tests) 1773ms
+ ✓ |frontend| src/surfaces/founder/founder-backers.test.tsx (16 tests) 2268ms
+ ✓ |frontend| src/features/admin/settings/settings.test.tsx (2 tests) 1840ms
+ ✓ |frontend| src/features/admin/founders/dialogs/DeletionRequestDialog.test.tsx (1 test) 1509ms
+ ✓ |frontend| src/features/public/checkout/checkout.test.tsx (24 tests) 37718ms
+ ✓ |frontend| src/features/public/campaign/designed-campaign.test.tsx (15 tests) 1820ms
+ ✓ |frontend| src/surfaces/founder-flow/plans-editor.phone.test.tsx (9 tests) 1491ms
+ ✓ |frontend| src/surfaces/founder/founder-home.test.tsx (116 tests) 35683ms
+ ✓ |frontend| src/surfaces/notifications/notification-settings.test.tsx (9 tests) 2156ms
+ ✓ |frontend| src/surfaces/founder-flow/plans-desk.test.tsx (8 tests) 1815ms
+ ✓ |frontend| src/components/ChannelLogo.test.tsx (3 tests) 1352ms
+ ✓ |frontend| src/features/public/backer/backer.test.tsx (8 tests) 1383ms
+ ✓ |frontend| src/surfaces/creator/creator-campaigns.test.tsx (12 tests) 1551ms
+ ✓ |frontend| src/surfaces/founder-flow/SupportBookshelf.test.tsx (7 tests) 1069ms
+ ✓ |frontend| src/components/components.test.tsx (14 tests) 1289ms
+ ✓ |frontend| src/surfaces/founder-flow/DetailsPhone.test.tsx (3 tests) 868ms
+ ✓ |frontend| src/surfaces/founder/founder-home-waiting.test.tsx (6 tests) 972ms
+ ✓ |frontend| src/features/admin/affiliates/profileReader.test.ts (22 tests) 1089ms
+ ✓ |frontend| src/components/PostContent.test.tsx (3 tests) 979ms
+ ✓ |frontend| src/surfaces/founder-flow/affiliate-reveal.test.tsx (17 tests) 849ms
+ ✓ |frontend| src/features/public/campaign/campaign-live.test.tsx (11 tests) 983ms
+ ✓ |frontend| src/surfaces/founder-flow/faqs-minimum.test.tsx (2 tests) 1272ms
+ ✓ |frontend| src/surfaces/founder-flow/PositioningNotes.test.tsx (7 tests) 746ms
+ ✓ |frontend| src/features/admin/founders/stages/founderPicture.test.tsx (4 tests) 747ms
+ ✓ |frontend| src/surfaces/founder-flow/plans-editor.test.tsx (5 tests) 734ms
+ ✓ |frontend| src/gallery/gallery.test.tsx (1 test) 677ms
+ ✓ |frontend| src/surfaces/backer/satisfaction.test.tsx (12 tests) 598ms
+ ✓ |frontend| src/surfaces/founder-flow/application-review-local.test.tsx (4 tests) 499ms
+ ✓ |frontend| src/surfaces/founder-flow/profile-picture-suggestion.test.tsx (3 tests) 782ms
+ ✓ |frontend| src/surfaces/founder-flow/plans-guide.test.tsx (3 tests) 426ms
+ ✓ |frontend| src/surfaces/tour/laptop-advice.test.tsx (7 tests) 459ms
+ ✓ |frontend| src/surfaces/founder-flow/campaign-reveal.test.tsx (10 tests) 548ms
+ ✓ |frontend| src/surfaces/founder-flow/invite-sample.test.tsx (3 tests) 508ms
+ ✓ |frontend| src/surfaces/founder-flow/begin-tour-production.test.tsx (1 test) 345ms
+ ✓ |frontend| src/features/admin/founders/dialogs/TestJourneyDialog.test.tsx (1 test) 435ms
+ ✓ |frontend| src/surfaces/campaign-page/campaignScripts.test.ts (2 tests) 349ms
+ ✓ |frontend| src/surfaces/founder/founder-dashboard.test.tsx (2 tests) 397ms
+ ✓ |frontend| src/components/ErrorBoundary.test.tsx (3 tests) 336ms
+ ✓ |frontend| src/motion/button-progress.test.tsx (3 tests) 390ms
+ ✓ |frontend| src/features/admin/founders/FounderPhoneInput.test.tsx (2 tests) 318ms
+ ✓ |frontend| src/features/admin/pastedPictures.test.tsx (7 tests) 348ms
+ ✓ |frontend| src/surfaces/founder/SetupChangeRequests.test.tsx (3 tests) 310ms
+ ✓ |frontend| src/surfaces/founder/founder-home-x.test.tsx (5 tests) 295ms
+ ✓ |frontend| src/surfaces/founder-flow/FlowMobileChrome.test.tsx (3 tests) 312ms
+ ✓ |frontend| src/surfaces/founder-flow/voice-meter.test.ts (5 tests) 292ms
+ ✓ |frontend| src/surfaces/founder-flow/application-review-live-demo.test.tsx (2 tests) 381ms
+ ✓ |frontend| src/surfaces/creator-invite/ask-founder.test.tsx (4 tests) 429ms
+ ✓ |frontend| src/features/admin/founders/FoundersPanel.test.tsx (1 test) 331ms
+ ✓ |frontend| src/surfaces/founder-flow/support-book-motion.test.ts (7 tests) 282ms
+ ✓ |frontend| src/surfaces/founder-flow/plans-preview.test.tsx (2 tests) 226ms
+ ✓ |frontend| src/surfaces/campaign-page/pageBrand.test.tsx (5 tests) 237ms
+ ✓ |frontend| src/surfaces/founder-flow/DiscountPill.test.tsx (3 tests) 204ms
+ ✓ |frontend| src/surfaces/founder/founder-review.test.tsx (4 tests) 435ms
+ ✓ |frontend| src/surfaces/campaign-page/brandGradient.test.ts (10 tests) 173ms
+ ✓ |frontend| src/surfaces/founder-flow/campaign-ready.test.tsx (6 tests) 379ms
+ ✓ |frontend| src/features/qa/bundle.test.ts (15 tests) 177ms
+ ✓ |frontend| src/surfaces/founder/founder-home-disc.test.tsx (5 tests) 280ms
+ ✓ |frontend| src/surfaces/founder/founder-practice-production.test.tsx (1 test) 196ms
+ ✓ |frontend| src/surfaces/creator-invite/reveal-below.test.ts (4 tests) 149ms
+ ✓ |frontend| src/surfaces/founder-flow/support-book-dock.test.ts (3 tests) 66ms
+ ✓ |frontend| src/surfaces/founder/upload.test.ts (5 tests) 40ms
+ ✓ |frontend| src/features/admin/affiliates/original-images.test.ts (5 tests) 42ms
+ ✓ |frontend| src/lib/uploadCompression.test.ts (10 tests) 22ms
+ ✓ |frontend| src/surfaces/tour/tour.test.ts (14 tests) 26ms
+ ✓ |frontend| src/components/reach-layout.test.ts (4 tests) 23ms
+ ✓ |frontend| src/pilot/redirect.test.tsx (5 tests) 265ms
+ ✓ |frontend| src/features/public/support-hours.test.ts (15 tests) 21ms
+ ✓ |frontend| src/surfaces/founder-flow/speech.test.ts (3 tests) 20ms
+ ✓ |frontend| src/surfaces/founder-flow/perk-and-return.test.ts (4 tests) 10ms
+ ✓ |frontend| src/surfaces/founder/api.test.ts (1 test) 11ms
+ ✓ |frontend| src/lib/squareImage.test.ts (2 tests) 7ms
+ ✓ |frontend| src/features/admin/founders/dialogs/BulkDeleteFoundersDialog.test.ts (3 tests) 5ms
+ ✓ |frontend| src/features/admin/founders/stages/InviteStage.test.ts (5 tests) 12ms
+ ✓ |frontend| src/features/qa/qa.test.tsx (811 tests) 79771ms
+ ✓ |backend| src/tests/creator-flow-e.test.ts (23 tests) 23061ms
+ ✓ |backend| src/tests/founder-notifications.test.ts (7 tests) 34171ms
+ ✓ |backend| src/tests/creator-earnings.test.ts (25 tests) 34000ms
+ ✓ |backend| src/tests/affiliate-recruitment.test.ts (46 tests) 34014ms
+ ✓ |backend| src/tests/creator-payment-funding.test.ts (23 tests) 51521ms
+ ✓ |backend| src/tests/close-recovery.test.ts (12 tests) 51900ms
+ ✓ |frontend| src/features/admin/affiliates/affiliates.test.tsx (91 tests) 121278ms
+ ✓ |backend| src/tests/checkout-form.test.ts (27 tests) 56523ms
+ ✓ |backend| src/tests/affiliate-preparing.test.ts (30 tests) 60056ms
+ ✓ |backend| src/tests/founder-test-journey.test.ts (2 tests) 60299ms
+ ✓ |backend| src/tests/refunds.test.ts (21 tests) 60052ms
+ ✓ |backend| src/tests/dev-test-invites.test.ts (2 tests) 60306ms
+ ✓ |backend| src/tests/launch.test.ts (19 tests) 60057ms
+ ✓ |frontend| src/surfaces/founder-flow/founder-flow.test.tsx (186 tests) 131097ms
+ ✓ |backend| src/tests/support-workspace.test.ts (47 tests) 57119ms
+ ✓ |backend| src/tests/founder-flow-d.test.ts (13 tests) 51586ms
+ ✓ |backend| src/tests/campaign-updates.test.ts (11 tests) 38419ms
+ ✓ |backend| src/tests/creator-relationship.test.ts (26 tests) 41875ms
+ ✓ |backend| src/tests/attribution.test.ts (12 tests) 42153ms
+ ✓ |backend| src/tests/fulfillment.test.ts (22 tests) 60012ms
+ ✓ |backend| src/tests/affiliate-decisions.test.ts (30 tests) 71390ms
+ ✓ |backend| src/tests/admin-tasks.test.ts (30 tests) 40821ms
+ ✓ |backend| src/tests/static-assets.test.ts (5 tests) 37286ms
+ ✓ |backend| src/tests/admin-posts-awaiting.test.ts (6 tests) 54506ms
+ ✓ |backend| src/tests/founder-dashboard-e.test.ts (21 tests) 54309ms
+ ✓ |backend| src/tests/tiktok-import-route.test.ts (3 tests) 54569ms
+ ✓ |backend| src/tests/campaign-page-v2.test.ts (24 tests) 61445ms
+ ✓ |backend| src/pilot/kernel.test.ts (3 tests) 97083ms
+ ✓ |backend| src/tests/interview-webhook.test.ts (32 tests) 69747ms
+ ✓ |backend| src/tests/founder-invitation.test.ts (54 tests) 58562ms
+ ✓ |backend| src/tests/backer-cancellation.test.ts (9 tests) 48075ms
+ ✓ |backend| src/tests/live-editing.test.ts (45 tests) 78608ms
+ ✓ |backend| src/tests/founder-flow-f.test.ts (12 tests) 78569ms
+ ✓ |backend| src/tests/listing-checkout.test.ts (25 tests) 78423ms
+ ✓ |backend| src/tests/affiliate-matches.test.ts (22 tests) 78822ms
+ ✓ |backend| src/tests/campaign-sim.test.ts (23 tests) 85601ms
+ ✓ |backend| src/tests/live-operations.test.ts (55 tests) 82440ms
+ ✓ |backend| src/tests/completion.test.ts (46 tests) 82396ms
+ ✓ |backend| src/tests/creator-workspace.test.ts (54 tests) 81011ms
+ ✓ |backend| src/tests/creator-flow-f.test.ts (22 tests) 80854ms
+ ✓ |backend| src/tests/support-operations.test.ts (36 tests) 92644ms
+ ✓ |backend| src/tests/disputes.test.ts (8 tests) 85938ms
+ ✓ |backend| src/tests/affiliate-site-icons.test.ts (5 tests) 74150ms
+ ✓ |backend| src/tests/affiliate-post-icons.test.ts (7 tests) 74281ms
+ ✓ |backend| src/tests/auth-tokens.test.ts (40 tests) 48475ms
+ ✓ |backend| src/tests/vetting.test.ts (61 tests) 87297ms
+ ✓ |backend| src/pilot/journey.test.ts (39 tests) 101440ms
+ ✓ |backend| src/tests/stripe-onboarding.test.ts (27 tests) 48720ms
+ ✓ |backend| src/tests/affiliate-signup.test.ts (46 tests) 52677ms
+ ✓ |backend| src/tests/founder-password-reset.test.ts (7 tests) 46244ms
+ ✓ |backend| src/tests/close-batch.test.ts (20 tests) 52762ms
+ ✓ |backend| src/tests/measurement.test.ts (17 tests) 51674ms
+ ✓ |backend| src/tests/admin-operations.test.ts (24 tests) 54596ms
+ ✓ |backend| src/tests/account.test.ts (11 tests) 43242ms
+ ✓ |backend| src/tests/today.test.ts (9 tests) 45264ms
+ ✓ |backend| src/tests/founder-dashboard-c.test.ts (23 tests) 54853ms
+ ✓ |backend| src/tests/backer-workspace.test.ts (38 tests) 47766ms
+ ✓ |backend| src/tests/creator-partnership.test.ts (4 tests) 47986ms
+ ✓ |backend| src/tests/founder-hard-delete.test.ts (2 tests) 41041ms
+ ✓ |backend| src/tests/admin-content-edits.test.ts (21 tests) 61560ms
+ ✓ |backend| src/tests/p0-pass.test.ts (29 tests) 52855ms
+ ✓ |backend| src/tests/admin-integrations.test.ts (3 tests) 53013ms
+ ✓ |backend| src/tests/founder-flow-c.test.ts (26 tests) 60364ms
+ ✓ |backend| src/tests/admin-settings.test.ts (34 tests) 56515ms
+ ✓ |backend| src/tests/founder-workspace.test.ts (78 tests) 62941ms
+ ✓ |backend| src/tests/founder-flow-e.test.ts (5 tests) 58781ms
+ ✓ |backend| src/tests/live-mode.test.ts (35 tests) 53865ms
+ ✓ |backend| src/tests/founder-payments.test.ts (22 tests) 63901ms
+ ✓ |backend| src/tests/cross-surface.test.ts (5 tests) 60302ms
+ ✓ |backend| src/tests/authorization-matrix.test.ts (23 tests) 49015ms
+ ✓ |backend| src/tests/followers.test.ts (24 tests) 53323ms
+ ✓ |backend| src/tests/campaign-build.test.ts (12 tests) 75150ms
+ ✓ |backend| src/tests/notification-remainder.test.ts (25 tests) 62507ms
+ ✓ |backend| src/tests/affiliate-hard-delete.test.ts (4 tests) 56236ms
+ ✓ |backend| src/tests/founder-avatar-suggestion.test.ts (3 tests) 56242ms
+ ✓ |backend| src/tests/founder-flow-v2.test.ts (18 tests) 46507ms
+ ✓ |backend| src/tests/creator-flow.test.ts (37 tests) 44921ms
+ ✓ |backend| src/tests/founder-dashboard-d.test.ts (18 tests) 52898ms
+ ✓ |backend| src/tests/health.test.ts (1 test) 49475ms
+ ✓ |backend| src/tests/campaign-workspace.test.ts (36 tests) 56734ms
+ ✓ |backend| src/tests/founder-dashboard-f.test.ts (17 tests) 66865ms
+ ✓ |backend| src/tests/backer-preorder.test.ts (25 tests) 69545ms
+ ✓ |backend| src/tests/public-page-content.test.ts (9 tests) 56965ms
+ ✓ |backend| src/tests/notification-coverage.test.ts (32 tests) 463ms
+ ✓ |backend| src/tests/domain-kernel.test.ts (17 tests) 1074ms
+ ✓ |backend| src/tests/affiliate-showcase.test.ts (65 tests) 284ms
+ ✓ |backend| src/tests/policy-versions.test.ts (13 tests) 340ms
+ ✓ |backend| src/tests/tiktok-feed.test.ts (7 tests) 199ms
+ ✓ |backend| src/tests/founder-desktop-link.test.ts (4 tests) 208ms
+ ✓ |backend| src/live/post-media.test.ts (2 tests) 103ms
+ ✓ |backend| src/storage/object-storage.test.ts (5 tests) 36ms
+ ✓ |backend| src/tests/affiliate-blog.test.ts (17 tests) 67ms
+ ✓ |backend| src/tests/security-headers.test.ts (4 tests) 61ms
+ ✓ |backend| src/pilot/settlement.test.ts (4 tests) 304ms
+ ✓ |backend| src/tests/admin-founder-panel-registers.test.ts (31 tests) 46ms
+ ✓ |backend| src/tests/affiliate-spotify.test.ts (5 tests) 58ms
+ ✓ |shared| src/states/machines.test.ts (17 tests) 61ms
+ ✓ |backend| src/tests/enforcement-20b.test.ts (8 tests) 70405ms
+ ✓ |backend| src/tests/local-email-testing.test.ts (1 test) 58241ms
+ ✓ |backend| src/tests/founder-workspace-registers.test.ts (28 tests) 35ms
+ ✓ |shared| src/campaign/page-content.test.ts (29 tests) 19ms
+ ✓ |shared| src/calendar/business-days.test.ts (13 tests) 56ms
+ ✓ |backend| src/security-headers.test.ts (2 tests) 51ms
+ ✓ |shared| src/workspace/workspace.test.ts (16 tests) 21ms
+ ✓ |shared| src/qa/system.test.ts (30 tests) 25ms
+ ✓ |shared| src/qa/qa.test.ts (43 tests) 39ms
+ ✓ |backend| src/tests/creator-workspace-registers.test.ts (30 tests) 26ms
+ ✓ |shared| src/settings/registry.test.ts (54 tests) 34ms
+ ✓ |shared| src/close/close.test.ts (19 tests) 12ms
+ ✓ |backend| src/tests/env.test.ts (23 tests) 27ms
+ ✓ |shared| src/close/founder-payments.test.ts (15 tests) 17ms
+ ✓ |backend| src/pilot/provider.test.ts (7 tests) 27ms
+ ✓ |shared| src/refunds/refunds.test.ts (20 tests) 15ms
+ ✓ |shared| src/affiliates/affiliates.test.ts (29 tests) 36ms
+ ✓ |shared| src/measurement/measurement.test.ts (17 tests) 15ms
+ ✓ |shared| src/live/editing.test.ts (22 tests) 25ms
+ ✓ |shared| src/notifications/registry.test.ts (5 tests) 20ms
+ ✓ |shared| src/checkout/checkout-form.test.ts (10 tests) 16ms
+ ✓ |shared| src/live/live.test.ts (26 tests) 35ms
+ ✓ |shared| src/completion/completion.test.ts (21 tests) 19ms
+ ✓ |shared| src/close/earnings.test.ts (16 tests) 15ms
+ ✓ |shared| src/campaign/build.test.ts (11 tests) 16ms
+ ✓ |backend| src/tests/attribution-unit.test.ts (12 tests) 12ms
+ ✓ |backend| src/tests/campaign-page-content.test.ts (9 tests) 16ms
+ ✓ |shared| src/checkout/preorder-consent.test.ts (10 tests) 15ms
+ ✓ |shared| src/policies/documents.test.ts (8 tests) 9ms
+ ✓ |backend| src/tests/account-insights.test.ts (4 tests) 15ms
+ ✓ |shared| src/reservation/reservation.test.ts (9 tests) 17ms
+ ✓ |backend| src/founders/panel/page-design-updates.test.ts (4 tests) 14ms
+ ✓ |backend| src/tests/page-videos.test.ts (2 tests) 9ms
+ ✓ |shared| src/money/compensation.test.ts (12 tests) 11ms
+ ✓ |shared| src/enforcement/enforcement.test.ts (6 tests) 7ms
+ ✓ |shared| src/affiliates/audience.test.ts (5 tests) 9ms
+ ✓ |shared| src/money/listing-fee.test.ts (4 tests) 8ms
+ ✓ |shared| src/payments/descriptors.test.ts (7 tests) 18ms
+ ✓ |shared| src/money/waterfall.test.ts (8 tests) 13ms
+ ✓ |backend| src/founders/panel/page-design-brand.test.ts (4 tests) 10ms
+ ✓ |backend| src/tests/workspace-evidence.test.ts (7 tests) 11ms
+ ✓ |shared| src/vetting/flow.test.ts (5 tests) 9ms
+ ✓ |backend| src/notifications/resend-transport.test.ts (2 tests) 10ms
+ ✓ |shared| src/checkout/consent.test.ts (4 tests) 10ms
+ ✓ |shared| src/money/high-effort.test.ts (2 tests) 7ms
+ ✓ |shared| src/money/attribution.test.ts (10 tests) 7ms
+ ✓ |shared| src/money/format.test.ts (4 tests) 7ms
+ ✓ |backend| src/tests/application-request-keys.test.ts (2 tests) 9ms
+ ✓ |shared| src/admin/founder-workflow.test.ts (2 tests) 5ms
+ ✓ |shared| src/disputes/disputes.test.ts (4 tests) 5ms
+ ✓ |shared| src/money/schedule.test.ts (3 tests) 4ms
+ ✓ |backend| src/tests/founder-age.test.ts (3 tests) 4ms
+ ✓ |backend| src/tests/setup-change-requests.test.ts (9 tests) 63682ms
+ ✓ |backend| src/tests/creator-flow-d.test.ts (24 tests) 65474ms
+ ✓ |backend| src/tests/invite-prefill-limits.test.ts (1 test) 58693ms
+ ✓ |backend| src/tests/founder-backers.test.ts (5 tests) 70523ms
+ ✓ |backend| src/tests/notification-digest.test.ts (25 tests) 83610ms
+ ✓ |backend| src/tests/application-change-pictures.test.ts (3 tests) 82155ms
+ ✓ |backend| src/tests/founder-admin-e2e.test.ts (3 tests) 81704ms
+ ✓ |backend| src/tests/creator-notifications.test.ts (5 tests) 94178ms
+ ✓ |backend| src/tests/background-image-optimization.test.ts (4 tests) 80348ms
+ ✓ |backend| src/tests/stripe-foundations.test.ts (42 tests) 87366ms
+ ✓ |backend| src/tests/system-contract.test.ts (20 tests) 67227ms
+ Test Files  269 passed (269)
+      Tests  5283 passed | 48 skipped (5331)
+   Start at  01:16:21
+   Duration  541.02s (transform 24.61s, setup 75.80s, collect 766.07s, tests 6412.44s, environment 110.91s, prepare 43.22s)
+
+node docs/us-pilot-v10/verify.mjs --local-complete
+Package verified: 3 source hashes, 6 groups, 27 checkpoints, 39 screen briefs, 26 focused test commands, 484 internal links.
+Coverage: 39 tasks, 118 main clauses, 13 Schedule A clauses, B1–B4.
+Locally verified records: 27/27 checkpoints, 39/39 tasks, 135/135 Terms rows.
+The application snapshot matches the full v10 source.
+Records populated. Review the underlying evidence. External signoffs remain separate.

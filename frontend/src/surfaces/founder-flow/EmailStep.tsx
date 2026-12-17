@@ -99,7 +99,7 @@ export function EmailStep() {
  * whole mechanism — there is no flag to set and no branch in `FlowPage` to keep
  * in step.
  */
-function VerifyScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
+export function VerifyScreen({ token, loaded, pilot }: { token: string; loaded?: ClaimView; pilot?: {email:string;error:string;send:(email:string)=>Promise<void>} }) {
   const { leave } = useFlowNav();
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -110,17 +110,17 @@ function VerifyScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
   const direction = useRef<1 | -1 | null>(null);
   if (direction.current === null) direction.current = flowDirection();
 
-  const [address, setAddress] = useState(loaded.profile.fields.email.value ?? '');
+  const [address, setAddress] = useState(pilot?.email ?? loaded?.profile.fields.email.value ?? '');
   // Phones: while the address is being edited, keyboardLift.ts (FlowPage)
   // seats the group (`data-kb-group`) just above the keyboard.
   const [focused, setFocused] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
-  const localTesting = loaded.localEmailTesting === true || canSkipEmailForLocalTesting({
+  const localTesting = !pilot && (loaded?.localEmailTesting === true || canSkipEmailForLocalTesting({
     dev: import.meta.env.DEV,
     mode: import.meta.env.MODE,
     hostname: window.location.hostname,
-  });
+  }));
 
   const autosave = useAutosave<ClaimPatch>(
     useCallback((patch: ClaimPatch) => saveClaim(token, patch), [token]),
@@ -167,7 +167,7 @@ function VerifyScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
   function change(next: string) {
     setAddress(next);
     setSendError(null);
-    autosave.queue({ email: next });
+    if (!pilot) autosave.queue({ email: next });
   }
 
   async function send() {
@@ -178,6 +178,7 @@ function VerifyScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
       // The address has to be stored before the code is minted — the code's
       // hash binds it, so a code sent against a half-saved address would not
       // verify against the saved one.
+      if (pilot) return await pilot.send(address);
       await autosave.flush();
       // Local walkthroughs use 000000 on the next screen without sending mail.
       if (!localTesting) await requestEmailCode(token);
@@ -258,7 +259,8 @@ function VerifyScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
             >
               {busy ? (localTesting ? 'Continuing...' : 'Sending code...') : 'Confirm email'}
             </button>
-            {sendError ? <p className="ff-verify__error" role="alert">{sendError}</p> : null}
+            {pilot && <a className="pilot-privacy" href="/api/pilot/privacy" target="_blank" rel="noreferrer noopener">Privacy Notice</a>}
+            {sendError || pilot?.error ? <p className="ff-verify__error" role="alert">{sendError || pilot?.error}</p> : null}
 
             {/* Failed saves remain visible and announced. */}
             <p
@@ -267,7 +269,7 @@ function VerifyScreen({ token, loaded }: { token: string; loaded: ClaimView }) {
               aria-live="polite"
               data-state={autosave.state.status}
             >
-              {status}
+              {pilot ? null : status}
             </p>
           </div>
         </div>

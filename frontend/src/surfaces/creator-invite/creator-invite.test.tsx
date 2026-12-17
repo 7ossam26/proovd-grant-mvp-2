@@ -509,12 +509,12 @@ describe('the founder pitches', () => {
     expect(stagesOf({ ...clipzy, problem: null, commission: null })).toEqual(['intro', 'solution', 'headstart', 'story', 'ready', 'pricing', 'headsup']);
   });
 
-  it('says who the goal is across: them and the other creators on it (2026-11-30)', () => {
-    expect(goalAcross({ backers: 40, days: 14, creators: 4 })).toBe('The goal across you and 4 creators');
-    expect(goalAcross({ backers: 40, days: 14, creators: 1 })).toBe('The goal across you and 1 creator');
+  it('says who the target is across: them and the other creators on it (2026-11-30)', () => {
+    expect(goalAcross({ backers: 40, days: 14, creators: 4 })).toBe('The target across you and 4 creators');
+    expect(goalAcross({ backers: 40, days: 14, creators: 1 })).toBe('The target across you and 1 creator');
     // No one else on it yet: just the goal.
-    expect(goalAcross({ backers: 40, days: 14, creators: 0 })).toBe('The goal');
-    expect(goalAcross({ backers: 40, days: 14 })).toBe('The goal');
+    expect(goalAcross({ backers: 40, days: 14, creators: 0 })).toBe('The target');
+    expect(goalAcross({ backers: 40, days: 14 })).toBe('The target');
   });
 });
 
@@ -540,7 +540,8 @@ describe('the creator’s homepage', () => {
     expect(stagesOf(everything)).toEqual(['intro', 'problem', 'solution', 'cake', 'headstart', 'story', 'ready', 'pricing', 'headsup']);
     // The interview photo, product shots and logo were Clipzy's own pictures, gone since 2026-11-30: those are things
     // a Founder uploads. The fullest stand-in still has the recording, its transcript, the story and the competition.
-    expect([everything.media?.audio, everything.media?.transcript, everything.story, everything.competition].every(Boolean)).toBe(true);
+    expect(everything.media?.audio).toBeNull();
+    expect([everything.media?.transcript, everything.story, everything.competition].every(Boolean)).toBe(true);
     expect([everything.interview, everything.logo, everything.shots.length]).toEqual([null, null, 0]);
     expect(everything.solution).toContain('Reelup');
     // Its product shots were Clipzy's sample pictures (gone 2026-11-30), so only its one line is left.
@@ -1133,7 +1134,7 @@ describe('a campaign’s figures', () => {
     }
     expect(standingLine(campaignBoard(sample, clipzy), clipzy)).toMatch(/^You’re 5th of 9 creators\. 3 more sales and you pass @/);
     // A stand-in founder who wears one of the creators' pictures keeps that creator off their own board.
-    const bubble = campaignBoard(sample, SAMPLE_RUNNING[0]!)!.find(creator => creator.id === 'bubble')!;
+    const bubble = campaignBoard(sample, { ...SAMPLE_RUNNING[0]!, founderPhoto: null })!.find(creator => creator.id === 'bubble')!;
     expect(campaignBoard(sample, { ...SAMPLE_RUNNING[0]!, founderPhoto: bubble.image })!.some(creator => creator.id === 'bubble')).toBe(false);
     expect(campaignBoard(sample, { ...clipzy, running: { ...clipzy.running!, rank: null } })).toBeNull();
   });
@@ -1164,7 +1165,9 @@ describe('a campaign’s figures', () => {
     expect(hooksText(clipzy, 'https://proovd.co/clipzy/mayaspeaks')).toContain('1. “I turned a 3-hour stream into 12 TikToks without opening an editor.”');
     expect(hooksFor({ ...clipzy, id: 'nothing-written', problem: null })).toEqual([clipzy.tagline, 'You need to see Clipzy.']);
     // Only what the sample pitch has: no interview photo, product shots or logo (Founder uploads, 2026-11-30).
-    expect(assetFiles(sample, clipzy).map(file => file.name)).toEqual([
+    expect(assetFiles(sample, clipzy).some(file => file.name.startsWith('founder-interview/recording.'))).toBe(false);
+    const recorded = { ...clipzy, media: { ...clipzy.media!, audio: { src: '/recording.mp3', contentType: 'audio/mpeg' } } };
+    expect(assetFiles(sample, recorded).map(file => file.name)).toEqual([
       'founder-interview/recording.mp3', 'founder-interview/transcript.txt',
       'brand/colours.txt',
       'scripts/15s-script.txt', 'scripts/30s-script.txt', 'scripts/90s-script.txt',

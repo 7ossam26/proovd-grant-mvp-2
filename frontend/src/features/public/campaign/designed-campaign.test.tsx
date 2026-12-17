@@ -162,7 +162,7 @@ describe('a live campaign’s address is the designed page', () => {
     expect(container.querySelector('footer')).toBeNull();
 
     // Both reads are the public ones: nothing here needs a session.
-    expect(asked.sort()).toEqual([`/api/campaign/${ID}`, `/api/campaign/${ID}/page-content`]);
+    expect(asked.sort()).toEqual([`/api/campaign/${ID}`, `/api/campaign/${ID}/page-content`, `/api/pilot/public/${ID}`]);
 
     // The page asks for its content as soon as it is listening, and is given the saved page.
     const sent = vi.spyOn(frame.contentWindow!, 'postMessage');

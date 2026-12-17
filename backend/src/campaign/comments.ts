@@ -157,6 +157,16 @@ export async function postComment(
     };
   }
 
+  const pilot = await db.execute(sql`select 1 from pilot_campaigns where rules_version=10 and (id=${input.campaignId} or predecessor=${input.campaignId}) limit 1`);
+  if (pilot.rows.length) {
+    return {
+      ok: false,
+      code: 'comments_closed',
+      message: 'Public comments are closed for this campaign.',
+      next: 'Open your receipt for private feedback or contact support.',
+    };
+  }
+
   const [campaign] = await db
     .select({ id: campaigns.id, status: campaigns.status })
     .from(campaigns)

@@ -159,6 +159,7 @@ export const campaigns = pgTable(
   'campaigns',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    rulesVersion: text('rules_version').notNull().default('legacy'),
 
     /** Nullable until vetting locks it (§33.1.7); `typeLockedAt` records when. */
     type: campaignType('type'),

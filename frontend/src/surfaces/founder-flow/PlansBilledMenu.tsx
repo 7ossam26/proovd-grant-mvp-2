@@ -20,11 +20,11 @@ export const BILLING_CHOICES = [
   { value: 'both', label: 'Monthly & yearly' },
 ] as const;
 
-export function PlansBilledMenu({ value, onChoose }: { value: string; onChoose: (value: string) => void }) {
+export function PlansBilledMenu({ value, onChoose, choices = BILLING_CHOICES }: { choices?: readonly {value:string;label:string}[]; value: string; onChoose: (value: string) => void }) {
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { if (open && panel.current) animateMenuOpen(panel.current); }, [open]);
-  const shown = BILLING_CHOICES.find((choice) => choice.value === value)?.label ?? BILLING_CHOICES[0].label;
+  const shown = choices.find((choice) => choice.value === value)?.label ?? (choices === BILLING_CHOICES ? BILLING_CHOICES[0].label : "Choose billing");
   return (
     <DropdownMenu.Root open={open} onOpenChange={setOpen} modal={false}>
       <DropdownMenu.Trigger asChild>
@@ -34,9 +34,9 @@ export function PlansBilledMenu({ value, onChoose }: { value: string; onChoose: 
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="plans-desk-menu" side="bottom" align="start" sideOffset={8} collisionPadding={12} aria-label="How often it’s billed">
+        <DropdownMenu.Content className={choices === BILLING_CHOICES ? "plans-desk-menu" : "plans-desk-menu pilot-billing-options"} side="bottom" align="start" sideOffset={8} collisionPadding={12} aria-label="How often it’s billed">
           <DropdownMenu.RadioGroup ref={panel} className="plans-desk-menu__panel" value={value} onValueChange={onChoose}>
-            {BILLING_CHOICES.map((choice) => (
+            {choices.map((choice) => (
               <DropdownMenu.RadioItem key={choice.value} value={choice.value} className="plans-desk-menu__row">
                 <span>{choice.label}</span>
                 <DropdownMenu.ItemIndicator className="plans-desk-menu__tick">

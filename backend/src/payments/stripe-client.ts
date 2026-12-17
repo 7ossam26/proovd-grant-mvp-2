@@ -32,6 +32,7 @@
  */
 
 import Stripe from 'stripe';
+import {pilotPayment,pilotCredit} from './pilot-provider.js';
 import {
   CREATOR_PAYMENT_DESCRIPTOR,
   DESCRIPTOR_PREFIX,
@@ -61,6 +62,8 @@ export interface AccountLink {
 }
 
 export interface CreateAccountInput {
+  /** Pilot Standard accounts use hosted onboarding or an authorized OAuth grant. */
+  pilot?: { idempotencyKey: string; authorizationCode?: string };
   /** §24.1's two roles. Decides which capabilities are requested. */
   role: 'founder_seller' | 'affiliate_recipient';
   email?: string | undefined;
@@ -230,6 +233,12 @@ export interface DetachPaymentMethodInput {
 
 /* ── The close-batch off-session PaymentIntent (§21, §24.2 — Phase 18) ─────── */
 
+export type PilotResult={id:string;status:string;fee:number;hosted?:string;customer?:string;method?:string;processing?:number;charge?:string;applicationFee?:string};
+export interface PilotCharge {
+  lookup?:string; returnUrl?:string; expire?:boolean;
+  account: string; order: string; attempt: string; amount: number; fee: number;
+  customer: string; method: string; monthly: boolean; period: number;
+}
 export interface OffSessionPaymentIntentInput {
   /** The Founder's seller account — §24.1's direct-charge model. The saved
       Customer and PaymentMethod live there, so the charge is made there. */
@@ -363,6 +372,9 @@ export interface StripeGateway {
    * transport error — where the intent's existence is unknown — throws, and
    * the caller retries under the SAME idempotency key (§33.7.7).
    */
+  creditPilotFee(feeId:string,cents:number,reference:string):Promise<string>;
+  chargePilotOrder(input: PilotCharge): Promise<PilotResult>;
+  inspectPilotCredit(id:string,destination:string,amount:number,obligation:string):Promise<boolean>;
   createOffSessionPaymentIntent(
     input: OffSessionPaymentIntentInput,
   ): Promise<OffSessionPaymentIntentResult>;
@@ -550,6 +562,22 @@ export function createStripeGateway(config: StripeGatewayConfig): StripeGateway 
       );
     },
 
+    async creditPilotFee(feeId,cents,reference) {
+      if(config.mode!=="test" || !/^fee_/.test(feeId) || !Number.isSafeInteger(cents) || cents<=0) throw Error("Invalid pilot fee credit");
+      const refund = await client.applicationFees.createRefund(feeId,
+        {amount:cents,metadata:{reference}}, {idempotencyKey:"pilot-fee-"+reference});
+      if(refund.amount!==cents || refund.currency!=="usd" ||
+        (typeof refund.fee==="string"?refund.fee:refund.fee.id)!==feeId) throw Error("Fee credit mismatch");
+      return refund.id;
+    },
+    async chargePilotOrder(input) {
+      if(config.mode!=="test")throw Error("Pilot payment unavailable");
+      return pilotPayment(client,input);
+    },
+    async inspectPilotCredit(id,destination,amount,obligation){
+      if(config.mode!=="test")throw Error("Pilot transfer unavailable");
+      return pilotCredit(client,id,destination,amount,obligation);
+    },
     async createOffSessionPaymentIntent(input) {
       try {
         const intent = await client.paymentIntents.create(
@@ -722,6 +750,20 @@ export function createStripeGateway(config: StripeGatewayConfig): StripeGateway 
     },
 
     async createConnectedAccount(input) {
+      if (input.pilot) {
+        if(input.role==="affiliate_recipient" && input.country==="US" && !input.pilot.authorizationCode && config.mode==="test"){
+          const recipient=await client.accounts.create({type:"express",country:"US",capabilities:{transfers:{requested:true}}},{idempotencyKey:input.pilot.idempotencyKey});
+          return recipient.id;
+        }
+        if (input.role !== 'founder_seller' || input.country !== 'US') throw Error('Unsupported seller');
+        if (input.pilot.authorizationCode) {
+          const grant = await client.oauth.token({grant_type:'authorization_code',code:input.pilot.authorizationCode});
+          if (!grant.stripe_user_id || grant.scope !== 'read_write' || grant.livemode !== (config.mode === 'live')) throw Error('Invalid seller grant');
+          return grant.stripe_user_id;
+        }
+        const seller = await client.accounts.create({type:'standard',country:'US'}, {idempotencyKey:input.pilot.idempotencyKey});
+        return seller.id;
+      }
       const account = await client.accounts.create({
         country: input.country,
         ...(input.email ? { email: input.email } : {}),
@@ -1123,6 +1165,12 @@ export function createMemoryStripeGateway(config: {
       });
     },
 
+    async creditPilotFee(_fee,_amount,ref){return "local_credit_"+ref;},
+    async inspectPilotCredit(){return false;},
+    async chargePilotOrder(input) {
+      if (!input.account.startsWith('local_') || (input.period && input.fee)) throw Error('Invalid local charge');
+      return {id:'local_pi_'+input.attempt,status:input.method,fee:input.fee};
+    },
     async createOffSessionPaymentIntent(input) {
       if (nextPaymentIntentFailure) {
         // A transport error: whether the intent exists is unknown. The caller
@@ -1461,6 +1509,9 @@ export function createUnconfiguredStripeGateway(mode: StripeModeValue): StripeGa
     createCustomer: () => refuse('creating a customer'),
     confirmSetupIntent: () => refuse('saving a card'),
     detachPaymentMethod: () => refuse('detaching a card'),
+    creditPilotFee: () => refuse('crediting a pilot fee'),
+    inspectPilotCredit: () => refuse('reading a pilot transfer'),
+    chargePilotOrder: () => refuse('charging a pilot order'),
     createOffSessionPaymentIntent: () => refuse('capturing a pre-order'),
     createListingCheckoutSession: () => refuse('opening the listing-fee Checkout'),
     createFundingCheckoutSession: () => refuse('opening the Creator-payment Checkout'),

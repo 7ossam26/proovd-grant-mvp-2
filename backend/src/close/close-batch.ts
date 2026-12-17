@@ -156,7 +156,7 @@ export async function runCloseBatch(
       campaignCloseAt: campaigns.campaignCloseAt,
     })
     .from(campaigns)
-    .where(eq(campaigns.id, campaignId))
+    .where(and(eq(campaigns.id, campaignId), eq(campaigns.rulesVersion, 'legacy')))
     .limit(1);
   if (!campaign) return summary('not_found', campaignId);
   if (campaign.status !== 'live' && campaign.status !== 'closed_pending_capture') {
@@ -198,7 +198,7 @@ export async function runCloseBatch(
     const [locked] = await tx
       .select({ status: campaigns.status })
       .from(campaigns)
-      .where(eq(campaigns.id, campaignId))
+      .where(and(eq(campaigns.id, campaignId), eq(campaigns.rulesVersion, 'legacy')))
       .for('update')
       .limit(1);
     if (!locked) return null;
@@ -1050,10 +1050,10 @@ export async function sweepCampaignCloses(
     .select({ id: campaigns.id, status: campaigns.status })
     .from(campaigns)
     .where(
-      or(
+      and(eq(campaigns.rulesVersion, 'legacy'), or(
         and(eq(campaigns.status, 'live'), lte(campaigns.campaignCloseAt, now)),
         eq(campaigns.status, 'closed_pending_capture'),
-      ),
+      )),
     );
 
   const result: CloseSweepResult = { started: [], resumed: [], complete: [], waiting: [] };

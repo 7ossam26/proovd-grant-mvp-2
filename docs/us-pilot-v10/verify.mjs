@@ -145,6 +145,14 @@ console.log('Package verified: 3 source hashes, 6 groups, '+count+' checkpoints,
 console.log('Coverage: 39 tasks, 118 main clauses, 13 Schedule A clauses, B1–B4.')
 console.log('Locally verified records: '+totals[0]+'/27 checkpoints, '+totals[1]+'/39 tasks, '+totals[2]+'/135 Terms rows.')
 if(finish) {
+  // Validate the exact text served by the API as well as the ledger ranges.
+  // Do not execute application source or expose the body on a failed assertion.
+  const snapshot = read('../../backend/src/pilot/revision10.ts')
+  const literal = snapshot.match(/export const terms: string\s*=\s*([\s\S]+?);\s*$/)
+  assert(literal, 'Missing revision 10 application snapshot')
+  const runtime = JSON.parse(literal[1]).replaceAll('\r\n','\n')
+  assert(runtime === terms.join('\n'), 'Application Terms differ from supplied v10')
+  console.log('The application snapshot matches the full v10 source.')
   assert.deepEqual(totals,[27,39,135],'Local work or evidence is incomplete')
   for (const f of ['FINAL-REPORT.md','OPERATIONS.md']) assert(read(f).trim().length>0,'Missing '+f)
   console.log('Records populated. Review the underlying evidence. External signoffs remain separate.')

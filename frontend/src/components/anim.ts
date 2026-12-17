@@ -3591,6 +3591,7 @@ export function reachIntro(
   /** `animatedOut`: true when the headline has already animated away. */
   onCta: (animatedOut: boolean) => void,
   target: number = REACH_TARGET,
+  readingSeconds = 0,
 ): () => void {
   if (!root) return () => {};
 
@@ -3958,7 +3959,7 @@ export function reachIntro(
   // pushed off the screen whatever its place (`frame`).
   const exitStagger = { amount: refDur(0.1), from: 'center' as const };
   // Give the fuller mobile orbit one extra beat without slowing the count or exit.
-  const orbitHold = refDur(0.6) + ((stage.clientWidth || window.innerWidth) <= 600 ? 0.9 : 0);
+  const orbitHold = readingSeconds + refDur(0.6) + ((stage.clientWidth || window.innerWidth) <= 600 ? 0.9 : 0);
   tl.to(cards, { spread: REACH_EXIT_SPREAD, duration: refDur(0.38), ease: 'power1.in', stagger: exitStagger }, '+=' + orbitHold);
   tl.to(cards, { pop: 0, duration: refDur(0.14), ease: 'power1.in', stagger: exitStagger }, '<' + refDur(0.26));
 

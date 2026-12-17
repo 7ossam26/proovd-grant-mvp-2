@@ -104,7 +104,7 @@ export async function evaluateThresholdCrossing(
         status: campaigns.status,
       })
       .from(campaigns)
-      .where(eq(campaigns.id, input.campaignId))
+      .where(and(eq(campaigns.id, input.campaignId), eq(campaigns.rulesVersion, 'legacy')))
       .for('update')
       .limit(1);
     if (!campaign) return { crossing: null, milestones: [] as CampaignMilestone[] };
@@ -269,7 +269,7 @@ export async function sweepThresholdCrossings(
   const live = await db
     .select({ id: campaigns.id })
     .from(campaigns)
-    .where(and(eq(campaigns.status, 'live'), eq(campaigns.type, 'pre_build')));
+    .where(and(eq(campaigns.rulesVersion, 'legacy'), eq(campaigns.status, 'live'), eq(campaigns.type, 'pre_build')));
 
   let crossings = 0;
   for (const campaign of live) {

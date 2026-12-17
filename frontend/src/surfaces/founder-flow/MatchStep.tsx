@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { motionLive } from '../../components/anim.js';
 import { useNavigate, useParams } from 'react-router';
 import { founderFlowPath, summarizeAssignedCreatorTypes } from '@proovd/shared';
 import { FlowPage, HelpDrawer, startFlowTransition } from './FlowPage.js';
@@ -35,6 +36,7 @@ const FACES_SHOWN = 12;
   forgotten, so coming back to the screen reads it again.
 */
 const aheadOfTime = new Map<string, Promise<MatchFace[]>>();
+export function clearMatchPrefetch() { aheadOfTime.clear(); }
 export function prefetchMatchChannels(campaignId: string): Promise<MatchFace[]> {
   let read = aheadOfTime.get(campaignId);
   if (!read) {
@@ -66,12 +68,12 @@ export function preloadMatchArtwork():Promise<void> {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const pageGsap=():any=>(typeof window==='undefined'?undefined:(window as unknown as {gsap?:unknown}).gsap);
-const wantsMotion=()=>Boolean(pageGsap()) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wantsMotion=()=>motionLive() && Boolean(pageGsap());
 
 export function MatchStep() {
   const {campaignId=''}=useParams();
   const navigate=useNavigate();
-  const root=useRef<HTMLElement>(null);
+  const root=useRef<HTMLDivElement>(null);
   const leaving=useRef(false);
   const sample=PITCH_DEMO && campaignId==='reference';
   const [faces,setFaces]=useState<MatchFace[]|null>(sample?SAMPLE_MATCHES:null);
@@ -90,6 +92,12 @@ export function MatchStep() {
     if(leaving.current)return; leaving.current=true;
     startFlowTransition(1); void navigate(founderFlowPath('creator-payment',campaignId));
   },[campaignId,navigate]);
+  const goBack=()=>{
+    if(leaving.current)return;
+    leaving.current=true;
+    startFlowTransition(-1);
+    void navigate(founderFlowPath('details',campaignId));
+  };
   const parts=useCallback(():MatchIntroParts|null=>{
     const host=root.current; if(!host)return null;
     return {host,sticker:host.querySelector('[data-match-sticker]'),left:host.querySelector('[data-cupid=left]'),right:host.querySelector('[data-cupid=right]')};
@@ -137,7 +145,7 @@ export function MatchStep() {
   const summary=matchSummary(channels);
   const count=summary && summary.count>0 ? summary.count : null;
   const lines=summary?.lines.length ? summary.lines : ['Finding the right creator types'];
-  return <FlowPage pageId="match" param={campaignId}><main className="match-sequence" ref={root} data-phase={motion?'motion':'result'}>
+  return <FlowPage pageId="match" param={campaignId}><div className="match-sequence" ref={root} data-phase={motion?'motion':'result'}>
     <header className="match-sequence__header"><img src="/assets/proovd-logo.svg" alt="Proovd"/><HelpDrawer pageId="match" param={campaignId} trigger={<button className="match-sequence__help">HELP</button>}/></header>
     {motion && <div className="match-sequence__intro" aria-hidden="true">
       <div className="match-sequence__group">
@@ -147,13 +155,17 @@ export function MatchStep() {
       </div>
     </div>}
     {/* Nothing stands in while the matches are read: the sticker covers that moment, or the page simply waits. */}
-    {summary && <section className="match-sequence__result" data-match-result aria-label="Your affiliate matches">
-      <div className="match-sequence__copy"><div className="match-sequence__row"><h1>{count==null?'Matches pending':<><span data-match-count>{count}</span> {count===1?'Affiliate':'Affiliates'}</>}</h1><div className="match-sequence__types">{lines.map(line=><p key={line}>{line}</p>)}</div></div><p className="match-sequence__subtitle">{count ? 'In your category are ready to promote this' : 'We’re finding affiliates for your category'}</p>
+    {summary && <section className="match-sequence__result" data-match-result aria-label="Your creator matches">
+      <div className="match-sequence__copy"><div className="match-sequence__row"><h1>{count==null?'Matches pending':<><span data-match-count>{count}</span> {count===1?'Creator':'Creators'}</>}</h1><div className="match-sequence__types">{lines.map(line=><p key={line}>{line}</p>)}</div></div><p className="match-sequence__subtitle">{count ? 'In your category are ready to promote this' : 'We’re finding creators for your category'}</p>
         {/* Who they are, at a glance (2026-12-01, the owner: "add the images of the affiliates under that sentence circles overlapping"). */}
         {count ? <div className="match-sequence__faces" aria-hidden="true">
           {faces!.slice(0,FACES_SHOWN).map((face,index)=><span key={index} className="match-sequence__face" data-match-face style={{zIndex:FACES_SHOWN-index}}>{face.photo?<img src={face.photo} alt=""/>:<span>{initialOf(face)}</span>}</span>)}
           {faces!.length>FACES_SHOWN && <span className="match-sequence__face match-sequence__face--more" data-match-face><span>+{faces!.length-FACES_SHOWN}</span></span>}
         </div> : null}</div>
     </section>}
-  </main></FlowPage>;
+    {introDone && <nav className="match-sequence__actions" aria-label="Match navigation">
+      <button type="button" onClick={goBack} aria-label="Back to Your details">Back</button>
+      {summary && <button type="button" onClick={advance}>Lets start</button>}
+    </nav>}
+  </div></FlowPage>;
 }

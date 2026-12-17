@@ -148,7 +148,18 @@ const REFUSAL: Record<string, string> = {
     'Dictation stopped and nothing more was recorded. Anything already written down is still there — carry on typing, it is the same box either way.',
 };
 
-function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }) {
+type PilotPositionProps = {
+  title:string; initial:string; busy:boolean; error:string; correction?:string;
+  change:(answer:string)=>void; confirm:(answer:string)=>Promise<void>;
+  edit:(step:string)=>void;
+};
+export function PilotPositioning(props:PilotPositionProps) {
+  return <CompetScreen token="" pilot={props} loaded={{
+    competition:props.initial,completeness:{problem:true,solution:true,competition:!!props.initial},
+    transcription:{available:false,absentBecause:'Use browser dictation or type your answer.'}
+  }}/>;
+}
+function CompetScreen({ token, loaded, pilot }: { token: string; loaded: Pick<VettingState,'competition'|'completeness'|'transcription'>; pilot?:PilotPositionProps }) {
   const { leave } = useFlowNav();
   const root = useRef<HTMLDivElement>(null);
 
@@ -361,7 +372,8 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
 
   function change(next: string) {
     setAnswer(next);
-    autosave.queue({ competition: next });
+    if (pilot) pilot.change(next);
+    else autosave.queue({ competition: next });
   }
 
   /**
@@ -817,6 +829,7 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
     setBusy(true);
     setAlert(null);
     try {
+      if (pilot) return await pilot.confirm(answer);
       await autosave.flush();
       const result = await submitVetting(token);
       if (result.submittedAt) {
@@ -860,9 +873,10 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
     }
   }
 
-  const backButton = (<FlowBackButton type="button" className="ff-position__back" disabled={busy || phase !== 'idle'} onClick={async () => {
+  const backButton = (<FlowBackButton type="button" className="ff-position__back" aria-label={pilot ? "Back to your solution" : "Back to your password"} disabled={busy || phase !== 'idle'} onClick={async () => {
         setBusy(true);
         try {
+          if (pilot) return pilot.edit('solution');
           await autosave.flush();
           leave(founderFlowPath('draft-password', token), -1);
         } catch (error) {
@@ -874,7 +888,7 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
 
   return (
     <div className="ff-position" ref={root} data-recording={recording || phase === 'arming' || undefined}>
-      {backButton}
+      {!pilot?.correction && backButton}
 
       <FlowPageHeader className="ff-position__top" role="navigation" aria-label="Page navigation">
         {/* Not a link. A draft address is not a site, and the way out of a
@@ -882,6 +896,7 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
         <img className="ff-position__logo" src="/assets/proovd-logo.svg" alt="Proovd" />
         <HelpDrawer
           pageId="positioning"
+          topicOverride={pilot && {title:pilot.title, body:"Type your answer or use browser dictation. You can edit the transcript before continuing."}}
           param={token}
           trigger={
             <button type="button" className="ff-position__help">
@@ -895,11 +910,12 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
         <div className="ff-position__col" data-kb-group data-kb-anchor>
           <div className="ff-position__heading-row">
           <h1 className="ff-position__head" data-stage-anim="head" data-prob-part="head">
-            Lets talk about your <span className="ff-position__heading-end">competitors...<span className="ff-position__required" aria-hidden="true">*</span></span>
+            {pilot ? pilot.title : <>Lets talk about your <span className="ff-position__heading-end">competitors...<span className="ff-position__required" aria-hidden="true">*</span></span></>}
           </h1>
           <span className="ff-position__guide-dock" data-position-guide-dock data-flow-guide-dock aria-hidden="true" />
           </div>
 
+          {pilot?.correction && <p className="pilot-fix" data-stage-anim="panel">{pilot.correction}</p>}
           {/* `arming`: the box takes its recording shape from the press, while
               the microphone opens; `on` also hands the words to the live
               transcript. */}
@@ -910,8 +926,8 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
               ref={field}
               // A 315px box with no label is unusable with a screen reader, and
               // an `aria-label` renders nothing. The reference gives it none.
-              aria-label={STEP.title}
-              placeholder={"My direct competitors are x, y, z. My indirect\ncompetitors are 1, 2, 3."}
+              aria-label={pilot?.title ?? STEP.title}
+              placeholder={pilot ? "Your answer" : "My direct competitors are x, y, z. My indirect\ncompetitors are 1, 2, 3."}
               required
               readOnly={recording || phone}
               onPointerDown={event => { if (phone && !recording) { event.preventDefault(); openNotes(); } }}
@@ -961,11 +977,11 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
                 type="button"
                 className="ff-position__next"
                 data-say-next="1"
-                aria-label="Next — submit your answers and continue to campaign visuals"
+                aria-label={pilot?.correction ? 'Resubmit' : "Next — submit your answers and continue to campaign visuals"}
                 disabled={busy || !answer.trim()}
                 onClick={() => void submit()}
               >
-                Next
+                {pilot?.correction ? 'Resubmit' : 'Next'}
               </button>
             </div>
           )}
@@ -993,12 +1009,15 @@ function CompetScreen({ token, loaded }: { token: string; loaded: VettingState }
                   autosaving surfaces were dropping it. */}
               {phase === 'working'
                 ? 'Turning your recording into words. Nothing is written for you, and the recording is not kept.'
-                : status}
+                : pilot ? null : status}
             </p>
 
-            {alert ? (
+            {pilot && !pilot.correction && phase === 'idle' && <nav aria-label="Edit earlier answers" className="pilot-earlier">
+              {['problem','solution','website'].map(key=><button key={key} type="button" disabled={busy} onClick={()=>pilot.edit(key)}>Edit {key}</button>)}
+            </nav>}
+            {alert || pilot?.error ? (
               <p className="ff-position__alert" role="alert">
-                {alert}
+                {alert || pilot?.error}
                 {needsSignIn && <> <Link to={`/signin?next=${encodeURIComponent(founderFlowPath('positioning', token))}`}>Sign in to continue</Link> · <Link to="/reset-password">Reset your password</Link></>}
               </p>
             ) : null}

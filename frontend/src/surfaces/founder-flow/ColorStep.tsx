@@ -372,7 +372,7 @@ function ColorScreen({ campaignId, setup }: { campaignId: string; setup: SetupWo
           {Array.from({ length: SLOTS }, (_, index) => {
             const color = saved[index];
             if (!color && index === saved.length) return <div key={`draft-${index}`} className="ff-colors__addcard" data-palette-slot={index + 1} data-stage-each>
-              <div style={{ background: paint }} aria-label="Selected color preview" />
+              <div style={{ background: paint }} role="img" aria-label="Selected color preview" />
               <button type="button" disabled={locked || !validInput} onClick={() => commit()}>Add</button>
             </div>;
             return color ? <div key={color} className="ff-colors__saved" data-palette-slot={index + 1} data-stage-each style={{ background: color }}>

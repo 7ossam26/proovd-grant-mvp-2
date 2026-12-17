@@ -47,6 +47,8 @@ export interface EmailTransport {
 }
 
 export interface OutgoingEmail {
+  /** Stable across retries of the same delivery. */
+  idempotencyKey?: string;
   to: string;
   from: string;
   replyTo?: string | undefined;
@@ -89,7 +91,7 @@ export interface NotifierDeps {
 /** Product copy rule: no outbound email may contain an em dash in any part. */
 export function removeEmailEmDashes(value: string): string {
   return value
-    .replaceAll('\u2014', ',')
+    .replace(/ *\u2014 */g, ', ')
     .replace(/&mdash;|&#8212;|&#x2014;/gi, ',');
 }
 

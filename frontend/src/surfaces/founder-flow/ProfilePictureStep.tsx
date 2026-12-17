@@ -34,12 +34,14 @@ export function ProfilePictureStep() {
   return <FlowPage pageId="profile-picture" param={campaignId}><ProfilePictureScreen campaignId={campaignId} /></FlowPage>;
 }
 
-function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
+export function ProfilePictureScreen({ campaignId, pilot }: { campaignId: string; pilot?: {
+  value: string; upload: (file: File) => void; confirm: (avatar: string) => void; back: () => void;
+} }) {
   const { leaveToPage } = useFlowNav();
   // It opens on the first choice, the Founder's own photo; one already on the account wins.
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() => pilot ? AVATARS.indexOf(pilot.value) + 1 : 0);
   const [direction, setDirection] = useState<1 | -1>(1);
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<string | null>(pilot?.value.startsWith('data:image/jpeg;') ? pilot.value : null);
   /** The picture Admin uploaded for this Founder, if any (`avatarSuggestion`). */
   const [suggestion, setSuggestion] = useState<string | null>(null);
   // Slot 0 is the Founder's own upload, slot 1 Admin's picture when there is
@@ -58,6 +60,7 @@ function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
 
   // Start from the picture already on the account, if there is one.
   useEffect(() => {
+    if (pilot) return;
     let cancelled = false;
     fetchFounderDetails(campaignId)
       .then(({ details }) => {
@@ -98,6 +101,12 @@ function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
 
   async function choosePhoto(chosen: File | undefined) {
     if (!chosen) return;
+    if (pilot) {
+      if (!['image/jpeg','image/png','image/webp'].includes(chosen.type) || chosen.size > 10 * 1024 * 1024) {
+        setError('Choose a JPG, PNG or WebP up to 10 MB.'); return;
+      }
+      pilot.upload(chosen); return;
+    }
     try {
       const resized = await squarePhoto(chosen);
       setPhoto(resized);
@@ -112,6 +121,7 @@ function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
   async function confirm() {
     const avatar = index === 0 ? photo : suggestion && index === 1 ? suggestion : `preset:${AVATARS[index - 1 - extra]}`;
     if (!avatar || saving) return;
+    if (pilot) { pilot.confirm(avatar.replace(/^preset:/, '')); return; }
     setSaving(true);
     setError(null);
     try {
@@ -196,15 +206,15 @@ function ProfilePictureScreen({ campaignId }: { campaignId: string }) {
             <img src={avatarSrc(n)} alt="" loading={i < 6 ? 'eager' : 'lazy'} draggable={false} />
           </button>)}
         </div>
-        <input ref={file} type="file" accept="image/png,image/jpeg,image/webp,image/*" hidden
+        <input ref={file} type="file" aria-label="Choose a profile picture" accept="image/png,image/jpeg,image/webp,image/*" hidden
           onChange={event => { void choosePhoto(event.target.files?.[0]); event.target.value = ''; }} />
       </div>
 
-      <button type="button" className="ff-pp__confirm" data-stage-anim="cta" disabled={!ready || saving} onClick={() => void confirm()}>{saving ? 'Saving…' : 'Confirm'}</button>
+      <button type="button" className="ff-pp__confirm" aria-label="Confirm profile picture" data-stage-anim="cta" disabled={!ready || saving} onClick={() => void confirm()}>{saving ? 'Saving…' : 'Confirm'}</button>
       <p className="ff-pp__error" role="alert">{error ?? ''}</p>
     </div>
 
-    <FlowBackButton type="button" className="ff-pp__back" aria-label="Back to Your socials" onClick={() => leaveToPage('socials', -1)}>
+    <FlowBackButton type="button" className="ff-pp__back" aria-label={pilot ? 'Back' : 'Back to Your socials'} onClick={() => pilot ? pilot.back() : leaveToPage('socials', -1)}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>Back
     </FlowBackButton>
   </section>;

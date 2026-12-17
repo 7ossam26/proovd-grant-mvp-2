@@ -181,6 +181,7 @@ export interface DraftLanding {
    Reusing it prevents a route transition from exposing a loading panel while
    the next screen repeats the same request. A full reload starts fresh. */
 const draftLandingCache = new Map<string, DraftLanding>();
+export const clearDraftLandingCache = () => draftLandingCache.clear();
 
 export const fetchDraftLanding = async (token: string): Promise<DraftLanding> => {
   const cached = draftLandingCache.get(token);

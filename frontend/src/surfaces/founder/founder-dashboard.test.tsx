@@ -1,11 +1,6 @@
-/**
- * The founder dashboard route is now a full-screen host for the supplied,
- * self-contained dashboard. These tests deliberately exercise the real route
- * table so the handoff URL and the document it opens cannot drift apart.
- */
-
+import { home } from '../../features/qa/fixtures.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { invalidateSession } from '../../lib/session.js';
 import { appRoutes } from '../../routes.js';
@@ -18,7 +13,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      const body = url.endsWith(`/api/founder/campaigns/${CAMPAIGN}/dashboard`)
+      const body = url.endsWith('/home') ? { home: { ...home, campaignId: CAMPAIGN } } : url.endsWith(`/api/founder/campaigns/${CAMPAIGN}/dashboard`)
         ? {
             dashboard: {
               campaignId: CAMPAIGN,
@@ -47,43 +42,20 @@ function renderAt(path: string) {
 }
 
 describe('the final founder dashboard', () => {
-  it('loads the supplied dashboard document from its intro at the founder home route', async () => {
-    renderAt(`/campaigns/${CAMPAIGN}/home`);
-
-    expect(await screen.findByRole('heading', { name: 'You’re in!' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Secure account and open my dashboard' }));
-
-    const frame = await screen.findByTitle<HTMLIFrameElement>('Founder dashboard');
-    const source = new URL(frame.src);
-
-    expect(source.pathname).toBe('/founder-dashboard-final.html');
-    expect(Object.fromEntries(source.searchParams)).toEqual({
-      campaign: CAMPAIGN,
-      type: 'idea',
-      effort: 'standard',
-      phase: 'matching',
-      day: '1',
-      name: 'Connected campaign',
-      founder: 'Real Founder',
-      email: 'founder@example.com',
-    });
+  it('shows the connected campaign and links to its creators', async () => {
+    renderAt('/campaigns/' + CAMPAIGN + '/home');
+    expect(await screen.findByRole('heading', { name: 'Connected campaign dashboard' })).toBeInTheDocument();
+    expect(screen.getByText('approved')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'View creators' })).toHaveAttribute('href', '/campaigns/' + CAMPAIGN + '/roster');
+    expect(screen.getByText(home.glance.notYetChargedNotice)).toBeVisible();
   });
 
-  it('uses recorded campaign facts instead of address parameters', async () => {
-    renderAt(
-      `/campaigns/${CAMPAIGN}/home?phase=live&day=9&type=product&effort=high&upfront=1&chapter=payouts`,
-    );
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Secure account and open my dashboard' }),
-    );
-
-    const frame = await screen.findByTitle<HTMLIFrameElement>('Founder dashboard');
-    const source = new URL(frame.src);
-
-    expect(source.searchParams.get('type')).toBe('idea');
-    expect(source.searchParams.get('effort')).toBe('standard');
-    expect(source.searchParams.get('phase')).toBe('matching');
-    expect(source.searchParams.has('upfront')).toBe(false);
+  it('uses recorded campaign facts even when an address requests a different phase and chapter', async () => {
+    renderAt('/campaigns/' + CAMPAIGN + '/home?phase=live&day=9&type=product&effort=high&upfront=1&chapter=payouts');
+    expect(await screen.findByRole('heading', { name: 'Results' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Connected campaign dashboard' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'View creators' })).toBeNull();
+    expect(document.querySelector('a[href="/campaign/' + CAMPAIGN + '"]')).toBeNull();
+    expect(document.querySelector('a[href="/campaigns/' + CAMPAIGN + '/page"]')).toBeTruthy();
   });
 });

@@ -13,6 +13,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
+import { approvedApplication } from './approved-application.js';
 import Stripe from 'stripe';
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -183,6 +184,7 @@ async function paidJourney(
     })
     .returning({ id: campaigns.id });
   const campaignId = campaign!.id;
+  await approvedApplication(h, campaignId);
 
   const [draft] = await h.db
     .insert(campaignDrafts)

@@ -60,6 +60,7 @@ export interface StoryFacts {
 }
 
 export interface InterviewFacts {
+  externalSource?: string | null;
   status: InterviewStatus | null;
 }
 
@@ -197,6 +198,11 @@ function decideInterview(snapshot: WorkspaceSnapshot): ItemDecision {
   const status = snapshot.interview.status;
   const evidence = { status };
 
+  // Cal.com BOOKING_REQUESTED is awaiting provider acceptance. A directly
+  // saved legacy platform/time selection has no external confirmation step.
+  if (status === 'selected' && snapshot.interview.externalSource === 'calcom') {
+    return { item: 'interview', complete: false, rejections: ['booking_unconfirmed'], evidence };
+  }
   if (interviewCompletesItem(status)) {
     return { item: 'interview', complete: true, rejections: [], evidence };
   }

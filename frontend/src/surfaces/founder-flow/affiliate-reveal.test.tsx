@@ -65,7 +65,7 @@ describe('the affiliates reveal on a phone', () => {
   it('shows one affiliate as a portrait with their handle and channel, meeting them', () => {
     reveal(1, { lead: { name: '@maya', detail: 'YouTube · 48K subscribers' } });
     expect(faces()).toHaveLength(1);
-    expect(screen.getByRole('heading', { name: 'You’re about to meet your affiliate!' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'You’re about to meet your creator!' })).toBeInTheDocument();
     expect(screen.getByText('@maya')).toBeInTheDocument();
     expect(screen.getByText('YouTube · 48K subscribers')).toBeInTheDocument();
   });
@@ -73,7 +73,7 @@ describe('the affiliates reveal on a phone', () => {
   it('draws every one of eleven, the headline saying how many, the number in its own box to count up', () => {
     reveal(11);
     expect(faces()).toHaveLength(11);
-    expect(screen.getByRole('heading', { name: 'You’re about to choose from your 11 affiliates!' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'You’re about to choose from your 11 creators!' })).toBeInTheDocument();
     // No motion engine here: the number simply stands at the count.
     expect(document.querySelector('.affiliate-reveal__count')?.textContent).toBe('11');
     expect(document.querySelector('.affiliate-reveal__caption')).toBeNull();
@@ -83,7 +83,7 @@ describe('the affiliates reveal on a phone', () => {
     reveal(0);
     expect(faces()).toHaveLength(0);
     expect(document.querySelector('.affiliate-reveal--empty')).not.toBeNull();
-    expect(screen.getByRole('heading', { name: 'Your affiliates are on their way!' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Your creators are on their way!' })).toBeInTheDocument();
   });
 
   it('rings a long list round the headline, as many as fit of thirty, each face at half its drawn size, and never sums up the rest', async () => {
@@ -112,7 +112,7 @@ describe('the affiliates reveal on a phone', () => {
     expect(shown.some(face => drawnAt(face).y > TITLE.bottom)).toBe(true);
     expect(titleDrop()).toBe(0);
     expect(document.body.textContent).not.toMatch(/\+\d/);
-    expect(screen.getByRole('heading', { name: 'You’re about to choose from your 47 affiliates!' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'You’re about to choose from your 47 creators!' })).toBeInTheDocument();
   });
 
   it('puts one affiliate above the headline, their caption under their face, the headline moved down to make room', async () => {
@@ -233,9 +233,9 @@ describe('the affiliates’ sentence on a computer', () => {
 
   it('says the headline whole, the number in it, with a space between each two words', () => {
     sentence(11);
-    expect(screen.getByRole('heading', { name: 'You’re about to choose from your 11 affiliates!' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'You’re about to choose from your 11 creators!' })).toBeInTheDocument();
     expect(document.querySelector('.affiliate-sentence__count')?.textContent).toBe('11');
-    // Four spaces in "You’re about to choose from", two in "your 11 affiliates!", each with room for three faces.
+    // Four spaces in "You’re about to choose from", two in "your 11 creators!", each with room for three faces.
     expect(spaces()).toHaveLength(6);
     for (const space of spaces()) expect(space.querySelectorAll('img')).toHaveLength(3);
     expect(document.querySelector('.affiliate-sentence__split')).toBeNull();
@@ -262,7 +262,7 @@ describe('the affiliates’ sentence on a computer', () => {
 
   it('with nobody yet, says so and goes on, with no faces', () => {
     sentence(0);
-    expect(screen.getByRole('heading', { name: 'Your affiliates are on their way!' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Your creators are on their way!' })).toBeInTheDocument();
     for (const space of spaces()) expect(space.querySelector('img')!.getAttribute('src')).toBeNull();
     expect(screen.getByRole('button', { name: 'Continue to my homepage' })).toBeInTheDocument();
   });

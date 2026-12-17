@@ -53,7 +53,8 @@ describe('the campaign page as a backer sees it', () => {
     const frame = await page();
     // Under a name of its own: what the Founder changed in the editor in this browser is kept under the campaign's.
     expect(frame.getAttribute('src')).toBe(OWN_PAGE);
-    expect(document.title).toBe('Lumen');
+    // The iframe commits before the passive effect that names the tab.
+    await waitFor(() => expect(document.title).toBe('Lumen'));
 
     // The page asks for its content as soon as it is listening, and is given it.
     const sent = vi.spyOn(frame.contentWindow!, 'postMessage');
@@ -181,6 +182,7 @@ describe('Preorder on the Founder’s own page opens the checkout form, as a pre
     await user.type(within(preview).getByLabelText('Name'), 'Dana Rivera');
     await user.type(within(preview).getByLabelText('Email'), 'dana@example.com');
     await user.type(within(preview).getByLabelText('Billing postal code'), '10001');
+    await user.click(within(preview).getByRole('checkbox', { name: /18 or older/ }));
     await user.click(within(preview).getByRole('button', { name: 'Continue' }));
     expect(within(preview).getByRole('group', { name: 'What do you mostly use today to plan a release?' })).toBeTruthy();
     await user.click(within(preview).getByRole('radio', { name: 'Linear' }));

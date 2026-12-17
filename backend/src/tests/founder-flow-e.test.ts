@@ -26,6 +26,8 @@
  *     an address a payment should land on.
  */
 
+import { approvedApplication } from './approved-application.js';
+import { legacySubmission } from './legacy-submission.js';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
@@ -105,14 +107,15 @@ describe('the order is a refusal, not a preference', () => {
     expect(gateway.sessions).toHaveLength(0);
   });
 
-  it('registers both money screens in stage 4, after Last look', async () => {
+  it('keeps payment setup and application review ahead of the listing fee', async () => {
     // The register the router, the help drawer and §33.11 all read. Asserted
     // here as well as in `shared` because this is the file that proves the
     // server refusal those two pages are ordered by.
     const ids = FOUNDER_FLOW_PAGES.map((page) => page.id);
-    expect(ids.indexOf('payouts')).toBeGreaterThan(ids.indexOf('last-look'));
-    expect(ids.indexOf('fee')).toBeGreaterThan(ids.indexOf('payouts'));
-    for (const id of ['payouts', 'fee']) {
+    expect(ids.indexOf('creator-payment')).toBeGreaterThan(ids.indexOf('last-look'));
+    expect(ids.indexOf('application-review')).toBeGreaterThan(ids.indexOf('creator-payment'));
+    expect(ids.indexOf('fee')).toBeGreaterThan(ids.indexOf('application-review'));
+    for (const id of ['creator-payment', 'application-review', 'fee']) {
       const page = FOUNDER_FLOW_PAGES.find((p) => p.id === id)!;
       expect(page.stage, id).toBe(4);
       expect(page.param, id).toBe('campaignId');
@@ -284,7 +287,7 @@ async function claimedFounder(
       selectedType: 'pre_build',
     })
     .expect(200);
-  await request(h.app).post(`/api/draft/${token}/vetting/submit`).send({}).expect(201);
+  await legacySubmission(h, created.body.draftId);
 
   await request(h.app)
     .patch(`/api/draft/${token}/claim`)
@@ -318,6 +321,7 @@ async function claimedFounder(
     .send({ email, password })
     .expect(200);
 
+  await approvedApplication(h, created.body.campaignId);
   // The claim answers with the campaign, not the account (`routes/vetting.ts`),
   // so the id comes from the record the claim created.
   const [account] = await h.db

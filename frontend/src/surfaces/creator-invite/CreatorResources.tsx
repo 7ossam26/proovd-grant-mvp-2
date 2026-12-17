@@ -47,7 +47,7 @@ export function CreatorResources({ invite }: { invite: Invite }) {
  * away, then the link. Nothing the Creator says names Proovd, and nothing
  * claims more than is true for every Creator (a partnership they chose, not a
  * friendship). What they say about paying keeps to the reservation model: the
- * card saved and nothing charged today, a $3 reservation fee only if enough
+ * card saved and nothing charged today, a $3 pre-order fee only if enough
  * people reserve, and the app's price only once it's built, with a chance to
  * cancel first.
  */
@@ -76,7 +76,7 @@ const BEATS: readonly { title: string; line: string; say: ReactNode; sticker: st
      * price once it's out unless they cancel. The number is the campaign's own goal.
      */
     title: 'Say what it costs',
-    line: 'It’s the first thing viewers wonder, so tell them before they ask. Use your campaign’s goal for the number.',
+    line: 'It’s the first thing viewers wonder, so tell them before they ask. Use your campaign’s target for the number.',
     // The $3 holds their spot until the app is out, and the plan is paid once it works (2026-11-29, the owner's words).
     // Since 2026-12-04 the $3 is a fee on top of the plan, not part of it, so "you pay the rest" became "for your plan".
     say: <>You pay nothing today, and nothing at all unless <Blank>300</Blank> people pre-order. Then it’s $3 to hold your spot until the app is out. Once it’s out and fully working, you pay for your plan, unless you cancel.</>,
@@ -86,7 +86,7 @@ const BEATS: readonly { title: string; line: string; say: ReactNode; sticker: st
   },
   {
     title: 'Make it easy',
-    line: 'Say where your link is and when pre-orders close. Your link is how they reserve, and how your reservations count.',
+    line: 'Say where your link is and when pre-orders close. Your link is how they reserve, and how your pre-orders count.',
     say: <>Link’s in my bio. Pre-orders close <Blank>the close date</Blank>.</>,
     sticker: '/assets/beat-easy.webp',
     tall: 200,
@@ -147,7 +147,7 @@ const ASKS: readonly { face: string; who: string; when: string; likes: number; a
     when: '2h',
     likes: 214,
     ask: 'wait do i pay now??',
-    answer: 'Nope, your card’s just saved. If it hits its goal it’s a $3 reservation fee, and your plan only once the app is built. If it doesn’t hit its goal, you pay nothing.',
+    answer: 'Nope, your card’s just saved. If it hits its target it’s a $3 pre-order fee, and your plan only once the app is built. If it doesn’t hit its target, you pay nothing.',
   },
   {
     face: '/assets/creator-matches/avatar-2.png',

@@ -238,7 +238,7 @@ function ThresholdScreen({
               {limitError === 'low' ? screen.tooLow : screen.tooHigh}
             </span>
           ) : null}
-          {!empty ? <button type="button" className="ff-threshold__continue" data-guide-reveal data-stage-anim="cta"
+          {!empty ? <button type="button" className="ff-threshold__continue" aria-label="Continue to plans" data-guide-reveal data-stage-anim="cta"
             onClick={continueToVoice}>Continue</button> : null}
         </div>
       </div>
